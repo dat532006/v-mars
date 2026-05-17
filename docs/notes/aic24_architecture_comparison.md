@@ -31,7 +31,209 @@
 
 ---
 
-## 2. So sánh chi tiết theo Task Brief yêu cầu
+## 2. SO SÁNH THUẬT TOÁN SEARCH (CHI TIẾT)
+
+### 2.1 Ý tưởng Search của V-MARS
+
+V-MARS thiết kế **Hybrid Multi-Channel Retrieval** với 4 giai đoạn:
+
+```
+Query → M08 Parse → M09 Hybrid Retrieval → M10 RRF Fusion → M11 VLM Rerank → Top K
+```
+
+**Chi tiết pipeline:**
+
+| Giai đoạn | Module | Thuật toán | Công cụ |
+|---|---|---|---|
+| **1. Query Understanding** | M08 | LLM parse query → `QueryPlan{query_type, channels, filters}` | Gemini API / local Qwen |
+| **2. Vector Search** | M09 ch.1 | Text → OpenCLIP encode → FAISS cosine similarity → top_k×3 | OpenCLIP `ViT-L-14` + FAISS `IndexFlatIP` |
+| **3. Text Search** | M09 ch.2 | BM25 keyword match trên OCR text + ASR transcript | SQLite FTS5 (W3+) |
+| **4. Object Filter** | M09 ch.3 | Metadata filter (object count, color, position) | SQLite query |
+| **5. Caption Search** | M09 ch.4 | Semantic match trên caption text | SQLite FTS5 / vector (W4+) |
+| **6. Fusion** | M10 | **RRF** (Reciprocal Rank Fusion) k=60, không cần normalize | Custom Python |
+| **7. VLM Rerank** | M11 | VLM (Gemini/Qwen2-VL) score top 10-30 candidates | API hoặc local model |
+
+**Code hiện tại (`engine.py`):**
+```python
+# W1: Chỉ có Vector Search (channel 1)
+class VectorSearchEngine:
+    # OpenCLIP encode text → FAISS IndexFlatIP search
+    def search_by_text(query, top_k=20, video_ids=None):
+        text_features = model.encode_text(tokenizer([query]))
+        text_features /= text_features.norm(...)  # L2 normalize
+        scores, indices = index.search(query_vec, search_k)
+        # filter by video_ids nếu có
+        return results
+
+    # Reconstruct frame vector → FAISS search similar
+    def search_by_frame(frame_id, top_k=20):
+        vec = index.reconstruct(idx)
+        scores, indices = index.search(vec, top_k + 1)
+```
+
+**RRF Fusion đã có plan (`ranking_fusion.md`):**
+```python
+def rrf(ranked_lists, k=60):
+    scores = {}
+    for ranked_list in ranked_lists:
+        for rank, doc_id in enumerate(ranked_list, 1):
+            scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (k + rank)
+    return sorted(scores.items(), key=lambda item: item[1], reverse=True)
+```
+
+---
+
+### 2.2 Thuật toán Search của NaiveNotNice AIC24
+
+NaiveNotNice dùng **Multi-Model Ensemble + Elasticsearch**, phức tạp nhất trong 3 repos:
+
+```
+Query → Translation(VI→EN) → [8 CLIP models song song] + [Elasticsearch OCR/ASR/OD] → kết quả riêng lẻ
+```
+
+**Chi tiết từ source code `main.py`:**
+
+| Search Mode | Thuật toán | Endpoint | Models |
+|---|---|---|---|
+| **CLIP text search** | Text → CLIP encode → FAISS `.bin` search, k=400 | `/clip?faiss=N` | **8 models** chọn qua param `faiss` (1-7) |
+| **Image similarity** | Image → CLIP encode → FAISS image search, k=400 | `/img?imgid=N&faiss=N` | Cùng 8 models |
+| **OCR search** | Query → Elasticsearch `search_by_ocr()`, 180 results | `/ocr` | Elasticsearch 7.x index `ocr` |
+| **ASR search** | Query → Elasticsearch `search_by_asr()` | `/asr` | Elasticsearch 7.x index `asr` |
+| **Object Detection** | Query → Elasticsearch `search_by_od()` | `/od` | Elasticsearch 7.x |
+| **Image Captioning** | Text → RoBERTa encode → FAISS (`robert.bin` + `is.bin`) | `/ic` | RoBERTa model |
+
+**8 CLIP models họ load:**
+
+| Model | Config key | Kiến trúc | Pretrained |
+|---|---|---|---|
+| `bigg14_laion` | `faiss=1` | ViT-bigG-14 | LAION-2B |
+| `bigg14_datacomp` | `faiss=2` | ViT-bigG-14 | DataComp-1B |
+| `g14_laion` | `faiss=3` | ViT-g-14 | LAION-2B |
+| `h14_quickgelu` | `faiss=4` | ViT-H-14-378-quickgelu | dfn5b |
+| `h14_apple` | `faiss=5` | ViT-H-14-378 | Apple DFN5B |
+| `l14` | `faiss=6` | ViT-L/14@336px | OpenAI |
+| `b32` | `faiss=7` | ViT-B/32 | OpenAI |
+| `robert` | `faiss=0` | RoBERTa (Image Captioning) | Custom |
+
+**⚠️ Điểm yếu của NaiveNotNice:**
+- **KHÔNG có fusion tự động.** User phải chọn model bằng tay qua dropdown `faiss=1..7`.
+- **KHÔNG có RRF/reranking.** Mỗi search mode trả kết quả riêng, không kết hợp.
+- **Query translation thủ công.** Dùng `Translation()` class nhưng không rõ cơ chế.
+- **1000+ dòng `main.py`** — code lặp lại rất nhiều (mỗi model copy-paste if/elif).
+
+---
+
+### 2.3 Thuật toán Search của VISIONE (VBS Champion 2024)
+
+VISIONE là hệ thống mature nhất, dùng **Multi-Modal Router + Lucene + FAISS:**
+
+```
+Query → Router phân loại → [Text encoding | Visual similarity | Object query | Temporal] → Lucene/FAISS → UI
+```
+
+**Các search mode (từ README features):**
+
+| Mode | Thuật toán | Chi tiết |
+|---|---|---|
+| **Text-to-Video** | Multilingual text → visual embedding → FAISS | Hỗ trợ nhiều ngôn ngữ |
+| **Visual Similarity** | Image → visual embedding → FAISS KNN | Search by image |
+| **Object Search** | Object name + count + color + position → Lucene query | Structured query trên metadata |
+| **Temporal Query** | "First this, then that" → sequence matching | 2 queries liên tiếp theo thời gian |
+| **Keyframe Browse** | Video → timeline → click frame | Manual browsing |
+
+**Pipeline: `visione init → import → analyze → index → serve`**
+- `visione/services/analysis/` — GPU Docker containers chạy từng analysis
+- `visione/services/index/` — Build Lucene (text) + FAISS (vector) indexes
+- `visione/services/router/` — Search router
+- `visione/services/web-ui/` — Frontend
+
+---
+
+### 2.4 Thuật toán Search của trnKhanh AIC24
+
+trnKhanh có kiến trúc đơn giản nhất, CLI-based:
+
+```
+Query → CLI search → CLIP encode → Index search → JSON output
+```
+
+**Plan trong README:**
+- ✅ Import videos → Process → Index → Search → REST API
+- Dùng Python 57.5% + JavaScript 42% (có WebUI)
+- Folder `aic51/` chứa core logic
+- Folder `keyframes/L01_V001` — sample keyframes
+
+**Không đủ source code public** để phân tích chi tiết thuật toán. Tuy nhiên từ structure, có khả năng họ dùng CLIP + FAISS tương tự V-MARS.
+
+---
+
+### 2.5 So sánh tổng hợp thuật toán Search
+
+| Tiêu chí | V-MARS | NaiveNotNice | VISIONE | trnKhanh |
+|---|---|---|---|---|
+| **Visual models** | OpenCLIP ViT-L-14 (1 model) | **8 CLIP models** + RoBERTa | CLIP-based (multilingual) | CLIP (1 model?) |
+| **Text search** | SQLite FTS5 (planned W3) | **Elasticsearch 7.x** | **Lucene** | Không rõ |
+| **OCR search** | Planned W3 | ✅ Elasticsearch `ocr` index | ✅ Lucene index | Không rõ |
+| **ASR search** | Planned W3 | ✅ Elasticsearch `asr` index | ❌ Không mention | Không rõ |
+| **Object search** | Planned metadata filter | ✅ Elasticsearch `od` index | ✅ Object + color + position | Không rõ |
+| **Image similarity** | ✅ `search_by_frame()` | ✅ `/img` endpoint | ✅ Visual similarity | Không rõ |
+| **Temporal query** | ❌ Chưa có | ❌ Không có | ✅ **"First this, then that"** | ❌ Không |
+| **Fusion** | ✅ **RRF planned** | ❌ **KHÔNG CÓ** | Có (internal router) | Không rõ |
+| **VLM Reranking** | ✅ **Planned (M11)** | ❌ Không có | ❌ Không rõ | ❌ Không |
+| **Query Understanding** | ✅ **LLM parse (M08)** | ❌ Manual chọn mode | ❌ Manual chọn mode | ❌ N/A |
+| **video_ids filter** | ✅ Có | ❌ Hardcode L01_V001-V031 | ❌ Không rõ | ❌ Không |
+| **Score normalization** | RRF (không cần normalize) | ❌ Raw FAISS scores | Có (internal) | Không rõ |
+
+---
+
+### 2.6 Đánh giá: V-MARS tối ưu hơn ở đâu?
+
+#### ✅ V-MARS VƯỢT TRỘI
+
+| Điểm | So với ai | Chi tiết |
+|---|---|---|
+| **RRF Fusion** | NaiveNotNice | Họ KHÔNG fusion — user chọn model thủ công. V-MARS tự động merge channels |
+| **Query Understanding (M08)** | Tất cả | Không repo nào dùng LLM parse query → V-MARS tự động phân loại query_type |
+| **VLM Reranking (M11)** | Tất cả | Không repo nào rerank bằng VLM → lợi thế chất lượng rất lớn |
+| **video_ids filter** | NaiveNotNice | Họ hardcode `L01_V001-V031` — V-MARS dùng `scope_id`/`video_ids` linh hoạt |
+| **Clean architecture** | NaiveNotNice | Họ 1000+ dòng `main.py` copy-paste — V-MARS tách `engine.py`/`routes.py`/`provider.py` |
+| **Abstraction layer** | Tất cả | `BaseSearchEngine` → swap MockEngine/VectorEngine dễ dàng |
+
+#### ⚠️ NaiveNotNice VƯỢT V-MARS (cần học)
+
+| Điểm | Chi tiết | V-MARS action |
+|---|---|---|
+| **8 CLIP models** | Ensemble nhiều model tăng recall | W4: Thêm SigLIP/DFN5B bên cạnh OpenCLIP |
+| **Elasticsearch OCR/ASR** | Text search production-ready | W3: Thêm SQLite FTS5 (nhẹ hơn ES nhưng đủ dùng) |
+| **RoBERTa captioning search** | Search trên image caption embeddings | W4: Thêm caption channel vào M09 |
+| **Google Translation** | Query VI→EN tự động | W2: Integrate translation vào M08 |
+
+#### ⚠️ VISIONE VƯỢT V-MARS (cần học)
+
+| Điểm | Chi tiết | V-MARS action |
+|---|---|---|
+| **Temporal query** | "First this, then that" — sequence search | W5: Implement temporal search |
+| **Object position query** | Search by object position in frame | W4: Thêm vào M05 metadata |
+| **Multilingual text** | Hỗ trợ nhiều ngôn ngữ | OpenCLIP multilingual đã hỗ trợ sẵn |
+| **Pipeline CLI** | `visione init/import/analyze/index/serve` | W3: Tạo CLI pipeline orchestration |
+
+---
+
+### 2.7 Action Items cho V-MARS Search
+
+| Priority | Cần làm | Tuần | Lý do |
+|---|---|---|---|
+| 🔴 **P0** | Hoàn thiện `VectorSearchEngine` (OpenCLIP + FAISS) | W2 | Core search — đang là skeleton |
+| 🔴 **P0** | Thêm `search_by_text` cho OCR/ASR (SQLite FTS5) | W3 | NaiveNotNice + VISIONE đều có text search |
+| 🟡 **P1** | Implement RRF fusion (đã có code plan) | W3 | Lợi thế lớn — NaiveNotNice KHÔNG có fusion |
+| 🟡 **P1** | Thêm query VI→EN translation vào M08 | W3 | CLIP performance tốt hơn với English query |
+| 🟢 **P2** | Thêm SigLIP/DFN model bên cạnh OpenCLIP | W4 | Multi-model ensemble như NaiveNotNice |
+| 🟢 **P2** | VLM Reranking (M11) top-10 | W4 | Không repo nào có — lợi thế competitive |
+| 🔵 **P3** | Temporal query support | W5+ | Chỉ VISIONE có — đây là tính năng nâng cao |
+
+---
+
+## 3. So sánh chi tiết theo Task Brief yêu cầu
 
 ### Task 1.1: Repository & Infrastructure
 
@@ -124,7 +326,7 @@
 
 ---
 
-## 3. Những gì V-MARS làm TỐT HƠN repos
+## 4. Những gì V-MARS làm TỐT HƠN repos
 
 | Điểm mạnh | Chi tiết |
 |---|---|
@@ -138,9 +340,9 @@
 
 ---
 
-## 4. Những gì V-MARS CẦN CẢI THIỆN (học từ repos)
+## 5. Những gì V-MARS CẦN CẢI THIỆN (học từ repos)
 
-### 4.1 Ưu tiên cao — Nên làm W2-W3
+### 5.1 Ưu tiên cao — Nên làm W2-W3
 
 | Gap | Học từ repo nào | Action item | Tuần |
 |---|---|---|---|
@@ -149,7 +351,7 @@
 | **routes.py quá lớn (465 dòng)** | VISIONE (tách services) | Tách thành `backend/services/search.py`, `submission.py` | W2 |
 | **Thiếu CLI pipeline tool** | trnKhanh (`aic51-cli`) | Tạo `pipelines/run_pipeline.py` thay vì chạy scripts rời | W3 |
 
-### 4.2 Ưu tiên trung — Nên làm W4-W5
+### 5.2 Ưu tiên trung — Nên làm W4-W5
 
 | Gap | Học từ repo nào | Action item | Tuần |
 |---|---|---|---|
@@ -157,7 +359,7 @@
 | **Chưa có temporal query** | VISIONE ("first this, then that") | Thêm temporal query support | W5 |
 | **Chưa có config.yaml cho pipeline** | VISIONE | Tạo pipeline config thay vì hardcode params | W4 |
 
-### 4.3 Không cần thay đổi
+### 5.3 Không cần thay đổi
 
 | Quyết định hiện tại | So với repos | Lý do giữ nguyên |
 |---|---|---|
@@ -168,7 +370,7 @@
 
 ---
 
-## 5. Workflow áp dụng
+## 6. Workflow áp dụng
 
 ```
 Đọc repo → Lấy ý tưởng → Code → Test → Enhance/Fix nếu lỗi
@@ -188,7 +390,7 @@
 
 ---
 
-## 6. Kết luận
+## 7. Kết luận
 
 > **V-MARS W1 đã hoàn thành vượt mong đợi so với 3 repo tham khảo.**
 > Kiến trúc V-MARS chuyên nghiệp hơn (CI, DB schema, API design, evaluation tools).
