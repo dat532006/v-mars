@@ -1,0 +1,250 @@
+-- V-MARS Database Schema (SQLite MVP)
+-- Source: docs/Architecture/database_schema.md v1.0
+-- Engine: SQLite with FTS5
+
+-- ============================================================
+-- 1. CORE DATA TABLES
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS videos (
+    video_id    TEXT PRIMARY KEY,
+    filename    TEXT NOT NULL,
+    filepath    TEXT NOT NULL,
+    duration    REAL,
+    fps         REAL,
+    width       INTEGER,
+    height      INTEGER,
+    filesize    INTEGER,
+    format      TEXT DEFAULT 'mp4',
+    has_audio   BOOLEAN DEFAULT TRUE,
+    metadata    TEXT,
+    created_at  TEXT DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_videos_filename ON videos(filename);
+
+CREATE TABLE IF NOT EXISTS frames (
+    frame_id        TEXT PRIMARY KEY,
+    video_id        TEXT NOT NULL REFERENCES videos(video_id),
+    frame_index     INTEGER NOT NULL,
+    timestamp       REAL NOT NULL,
+    frame_path      TEXT NOT NULL,
+    thumbnail_path  TEXT,
+    shot_id         TEXT,
+    scene_type      TEXT,
+    is_keyframe     BOOLEAN DEFAULT TRUE,
+    extraction_method TEXT DEFAULT 'scene_detect',
+    release_id      TEXT,
+    metadata        TEXT,
+    created_at      TEXT DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_frames_video ON frames(video_id);
+CREATE INDEX IF NOT EXISTS idx_frames_timestamp ON frames(video_id, timestamp);
+CREATE INDEX IF NOT EXISTS idx_frames_shot ON frames(shot_id);
+
+-- ============================================================
+-- 2. FEATURE TABLES (populated by offline pipelines)
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS ocr_results (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    frame_id        TEXT NOT NULL REFERENCES frames(frame_id),
+    text_raw        TEXT NOT NULL,
+    text_normalized TEXT NOT NULL,
+    bbox_x          REAL,
+    bbox_y          REAL,
+    bbox_w          REAL,
+    bbox_h          REAL,
+    confidence      REAL,
+    language        TEXT DEFAULT 'vi',
+    ocr_engine      TEXT DEFAULT 'paddleocr+vietocr',
+    created_at      TEXT DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_ocr_frame ON ocr_results(frame_id);
+CREATE INDEX IF NOT EXISTS idx_ocr_text ON ocr_results(text_normalized);
+
+CREATE TABLE IF NOT EXISTS asr_segments (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    video_id        TEXT NOT NULL REFERENCES videos(video_id),
+    start_time      REAL NOT NULL,
+    end_time        REAL NOT NULL,
+    transcript      TEXT NOT NULL,
+    transcript_normalized TEXT NOT NULL,
+    language        TEXT DEFAULT 'vi',
+    confidence      REAL,
+    speaker_id      TEXT,
+    asr_model       TEXT DEFAULT 'faster-whisper-large-v3',
+    created_at      TEXT DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_asr_video ON asr_segments(video_id);
+CREATE INDEX IF NOT EXISTS idx_asr_time ON asr_segments(video_id, start_time);
+
+CREATE TABLE IF NOT EXISTS objects (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    frame_id        TEXT NOT NULL REFERENCES frames(frame_id),
+    label           TEXT NOT NULL,
+    bbox_x          REAL,
+    bbox_y          REAL,
+    bbox_w          REAL,
+    bbox_h          REAL,
+    confidence      REAL,
+    color_primary   TEXT,
+    color_secondary TEXT,
+    area_ratio      REAL,
+    position        TEXT,
+    detector        TEXT DEFAULT 'yolov8m',
+    created_at      TEXT DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_objects_frame ON objects(frame_id);
+CREATE INDEX IF NOT EXISTS idx_objects_label ON objects(label);
+CREATE INDEX IF NOT EXISTS idx_objects_color ON objects(color_primary);
+
+CREATE TABLE IF NOT EXISTS captions (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    frame_id        TEXT NOT NULL REFERENCES frames(frame_id),
+    caption_en      TEXT NOT NULL,
+    caption_vi      TEXT,
+    caption_model   TEXT DEFAULT 'blip2',
+    confidence      REAL,
+    created_at      TEXT DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_captions_frame ON captions(frame_id);
+
+CREATE TABLE IF NOT EXISTS embeddings (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    frame_id        TEXT NOT NULL REFERENCES frames(frame_id),
+    model_name      TEXT NOT NULL,
+    vector_dim      INTEGER NOT NULL,
+    vector_path     TEXT NOT NULL,
+    vector_index    INTEGER NOT NULL,
+    norm            REAL,
+    created_at      TEXT DEFAULT (datetime('now')),
+    UNIQUE(frame_id, model_name)
+);
+
+CREATE INDEX IF NOT EXISTS idx_emb_frame ON embeddings(frame_id);
+CREATE INDEX IF NOT EXISTS idx_emb_model ON embeddings(model_name);
+
+-- ============================================================
+-- 3. LOGGING & COMPETITION TABLES
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS search_logs (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id      TEXT,
+    query_raw       TEXT NOT NULL,
+    query_parsed    TEXT,
+    search_mode     TEXT DEFAULT 'manual',
+    retrieval_channels TEXT,
+    fusion_weights  TEXT,
+    results_top10   TEXT,
+    selected_result TEXT,
+    was_correct     BOOLEAN,
+    total_time_ms   INTEGER,
+    notes           TEXT,
+    created_at      TEXT DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_search_session ON search_logs(session_id);
+
+CREATE TABLE IF NOT EXISTS submission_log (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    query_id        TEXT,
+    query_text      TEXT NOT NULL,
+    submitted_frame TEXT NOT NULL,
+    submitted_video TEXT,
+    submitted_time  REAL,
+    confidence      REAL,
+    submission_rank INTEGER,
+    is_correct      BOOLEAN,
+    time_to_submit  INTEGER,
+    method          TEXT DEFAULT 'manual',
+    created_at      TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS dataset_releases (
+    release_id      TEXT PRIMARY KEY,
+    source          TEXT NOT NULL,
+    manifest_path   TEXT NOT NULL,
+    created_at      TEXT DEFAULT (datetime('now')),
+    notes           TEXT
+);
+
+CREATE TABLE IF NOT EXISTS data_scopes (
+    scope_id        TEXT PRIMARY KEY,
+    release_id      TEXT NOT NULL REFERENCES dataset_releases(release_id),
+    description     TEXT,
+    video_ids_json  TEXT NOT NULL,
+    created_at      TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS query_batches (
+    batch_id        TEXT PRIMARY KEY,
+    source_type     TEXT NOT NULL,
+    source_path     TEXT,
+    scope_id        TEXT REFERENCES data_scopes(scope_id),
+    total_queries   INTEGER DEFAULT 0,
+    status          TEXT DEFAULT 'imported',
+    created_at      TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS query_items (
+    query_id        TEXT PRIMARY KEY,
+    batch_id        TEXT NOT NULL REFERENCES query_batches(batch_id),
+    query_text      TEXT NOT NULL,
+    query_type      TEXT DEFAULT 'unknown',
+    status          TEXT DEFAULT 'todo',
+    selected_answer TEXT,
+    confidence      REAL,
+    notes           TEXT,
+    updated_at      TEXT DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_query_items_batch ON query_items(batch_id);
+CREATE INDEX IF NOT EXISTS idx_query_items_status ON query_items(status);
+
+-- ============================================================
+-- 4. FULL-TEXT SEARCH INDEXES (FTS5)
+-- ============================================================
+
+CREATE VIRTUAL TABLE IF NOT EXISTS ocr_fts USING fts5(
+    frame_id,
+    text_normalized,
+    content=ocr_results,
+    content_rowid=id
+);
+
+CREATE VIRTUAL TABLE IF NOT EXISTS asr_fts USING fts5(
+    video_id,
+    transcript_normalized,
+    content=asr_segments,
+    content_rowid=id
+);
+
+CREATE VIRTUAL TABLE IF NOT EXISTS caption_fts USING fts5(
+    frame_id,
+    caption_en,
+    content=captions,
+    content_rowid=id
+);
+
+-- ============================================================
+-- 5. AGGREGATED VIEWS
+-- ============================================================
+
+CREATE VIEW IF NOT EXISTS frame_object_summary AS
+SELECT
+    frame_id,
+    GROUP_CONCAT(DISTINCT label) AS labels,
+    COUNT(*) AS total_objects,
+    SUM(CASE WHEN label = 'person' THEN 1 ELSE 0 END) AS num_people,
+    SUM(CASE WHEN label IN ('car','truck','bus','motorcycle') THEN 1 ELSE 0 END) AS num_vehicles,
+    GROUP_CONCAT(DISTINCT color_primary) AS colors
+FROM objects
+WHERE confidence >= 0.5
+GROUP BY frame_id;

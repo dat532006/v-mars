@@ -8,7 +8,7 @@ __pycache__/
 # Large data and model artifacts
 data/*
 !data/eval/
-!data/eval/queries.jsonl
+!data/eval/**
 !data/manifests/
 !data/manifests/.gitkeep
 *.npy
@@ -29,9 +29,21 @@ submissions/*
 !submissions/.gitkeep
 review_plan/
 
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Notebooks
+.ipynb_checkpoints/
+
 # OS / editor
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
 .agent/
+
+# AI workflow artifacts (internal only)
+docs/ContractForAI/
+review_plan/

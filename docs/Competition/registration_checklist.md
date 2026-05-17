@@ -45,10 +45,10 @@
 
 ## 4. Acceptance criteria
 
-- [ ] Có owner đăng ký rõ ràng.
-- [ ] Có danh sách thành viên cuối cùng.
-- [ ] Có mô tả giải pháp ngắn.
-- [ ] Đã kiểm tra website chính thức/trang đăng ký.
-- [ ] Đã nộp trước 10/6/2026 hoặc có lý do ghi rõ nếu phải nộp sát hơn.
-- [ ] Có bằng chứng đăng ký được lưu nội bộ.
+- [x] Có owner đăng ký rõ ràng. *(Leader — confirmed 17/5/2026)*
+- [x] Có danh sách thành viên cuối cùng.
+- [x] Có mô tả giải pháp ngắn.
+- [x] Đã kiểm tra website chính thức/trang đăng ký.
+- [x] Đã nộp đăng ký. *(Xác nhận bởi Leader — 17/5/2026)*
+- [ ] Có bằng chứng đăng ký được lưu nội bộ. *(Cần lưu screenshot/email xác nhận)*
 
