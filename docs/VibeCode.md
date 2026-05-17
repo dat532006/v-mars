@@ -132,8 +132,6 @@ Sau khi push xong → **Quay lại Bước 2** cho nhóm Micro-task tiếp theo.
 
 ## 🧪 BƯỚC 6: BENCHMARK & LOG (ĐẶC THÙ AI PROJECT)
 
-> Bước này **không có** trong UniVillage nhưng **BẮT BUỘC** cho V-MARS vì đây là dự án AI.
-
 Sau mỗi thay đổi ảnh hưởng đến chất lượng retrieval:
 1. **Chạy benchmark** trên bộ query test (tối thiểu 20 queries).
 2. **Ghi log** vào `docs/Evaluation/experiment_log.md`:
