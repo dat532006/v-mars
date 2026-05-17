@@ -1,0 +1,449 @@
+# V-MARS API Contract
+
+> **Mục đích:** Chuẩn hóa request/response giữa backend, UI và agent. Khi implementation lệch contract này phải cập nhật tài liệu trước.
+
+---
+
+## 1. Response envelope
+
+Mọi API trả cùng format:
+
+```json
+{
+  "success": true,
+  "data": {},
+  "message": "",
+  "meta": {
+    "query_time_ms": 0,
+    "request_id": "req_001"
+  }
+}
+```
+
+Khi lỗi:
+
+```json
+{
+  "success": false,
+  "data": null,
+  "message": "Index not loaded",
+  "meta": {
+    "error_code": "INDEX_NOT_READY",
+    "request_id": "req_001"
+  }
+}
+```
+
+---
+
+## 2. Common types
+
+### SearchResult
+
+```json
+{
+  "frame_id": "video_001_f0032",
+  "video_id": "video_001",
+  "timestamp": 32.5,
+  "rank": 1,
+  "score": 0.87,
+  "thumbnail_url": "/thumbnails/video_001/thumb_0032.jpg",
+  "frame_url": "/frames/video_001/frame_0032_32.5s.jpg",
+  "channel_scores": {
+    "openclip": 0.83,
+    "siglip": 0.78,
+    "ocr": 0.0,
+    "asr": 0.0,
+    "object": 1.0,
+    "caption": 0.0,
+    "vlm": null
+  },
+  "evidence": {
+    "ocr_matches": [],
+    "asr_matches": [],
+    "objects": [{"label": "person", "count": 2}],
+    "caption": null
+  }
+}
+```
+
+### SearchFilters
+
+```json
+{
+  "use_openclip": true,
+  "use_siglip": false,
+  "use_ocr": true,
+  "use_asr": true,
+  "use_objects": true,
+  "use_caption": false,
+  "use_rerank": false,
+  "scope_id": null,
+  "video_ids": [],
+  "time_range": {"start": null, "end": null},
+  "objects": [{"label": "person", "min_count": 1}],
+  "colors": ["red"],
+  "top_k": 50
+}
+```
+
+---
+
+## 3. POST `/api/search`
+
+Manual search cho UI.
+
+Request:
+
+```json
+{
+  "query": "người phụ nữ đứng trước biển UBND",
+  "top_k": 50,
+  "filters": {
+    "scope_id": "batch_1_l21_l30",
+    "video_ids": ["L21", "L22", "L23", "L24", "L25", "L26", "L27", "L28", "L29", "L30"],
+    "use_ocr": true,
+    "use_asr": true,
+    "use_objects": true,
+    "use_rerank": false
+  },
+  "mode": "manual"
+}
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "query_plan": {
+      "query_en": "a woman standing in front of a UBND sign",
+      "query_type": "mixed",
+      "ocr_keywords": ["UBND"],
+      "objects": ["person"]
+    },
+    "results": [],
+    "total": 50
+  },
+  "message": "Tìm kiếm thành công",
+  "meta": {
+    "query_time_ms": 420,
+    "models_used": ["openclip", "ocr_bm25", "rrf"]
+  }
+}
+```
+
+Acceptance:
+
+- Không rerank: target <1000ms với dataset mẫu.
+- Nếu channel lỗi, response vẫn trả kết quả từ channel còn lại và `meta.warnings`.
+
+---
+
+## 4. POST `/api/search/similar`
+
+Search bằng frame anchor.
+
+Request:
+
+```json
+{
+  "frame_id": "video_001_f0032",
+  "top_k": 50,
+  "model": "openclip"
+}
+```
+
+Response data:
+
+```json
+{
+  "anchor_frame_id": "video_001_f0032",
+  "results": []
+}
+```
+
+---
+
+## 5. GET `/api/frame/{frame_id}`
+
+Trả chi tiết frame.
+
+Response data:
+
+```json
+{
+  "frame_id": "video_001_f0032",
+  "video_id": "video_001",
+  "timestamp": 32.5,
+  "frame_url": "/frames/video_001/frame_0032_32.5s.jpg",
+  "thumbnail_url": "/thumbnails/video_001/thumb_0032.jpg",
+  "ocr": [{"text": "UBND PHUONG 5", "confidence": 0.92, "bbox": [10, 20, 100, 40]}],
+  "asr": [{"start": 30.0, "end": 35.0, "text": "hôm nay chúng tôi..."}],
+  "objects": [{"label": "person", "count": 1}],
+  "caption": "A woman standing in front of a government sign"
+}
+```
+
+---
+
+## 6. GET `/api/video/{video_id}/preview`
+
+Query params:
+
+- `t`: timestamp giây.
+- `range`: số giây quanh timestamp, mặc định 10.
+
+Response:
+
+- Có thể trả video stream, signed/static URL hoặc metadata preview tùy implementation.
+- UI chỉ phụ thuộc vào `video_url`, `start`, `end`.
+
+---
+
+## 7. POST `/api/submit`
+
+Ghi submission nội bộ. Format chính thức phụ thuộc BTC công bố 25/6/2026.
+
+Request:
+
+```json
+{
+  "query_id": "q001",
+  "query_text": "người đi xe máy",
+  "frame_id": "video_001_f0032",
+  "video_id": "video_001",
+  "timestamp": 32.5,
+  "method": "manual",
+  "confidence": 0.87
+}
+```
+
+Response data:
+
+```json
+{
+  "submission_id": 123,
+  "export_status": "pending",
+  "submitted_frame": "video_001_f0032"
+}
+```
+
+---
+
+## 8. POST `/api/agent/search`
+
+Agent mode MVP.
+
+Request:
+
+```json
+{
+  "query": "người phụ nữ đứng trước biển UBND",
+  "max_iterations": 1,
+  "time_budget_ms": 5000,
+  "auto_submit": false,
+  "filters": {
+    "scope_id": "all",
+    "video_ids": []
+  }
+}
+```
+
+Response data:
+
+```json
+{
+  "plan": {
+    "strategy": "all_tools_rrf",
+    "tools": ["semantic_search", "ocr_search", "object_filter"]
+  },
+  "results": [],
+  "confidence": 0.74,
+  "explanation": "Kết quả top 1 có OCR UBND và detect person.",
+  "auto_submitted": false
+}
+```
+
+MVP rule:
+
+- Nếu LLM planner fail, chạy all available tools + RRF.
+- Không auto-submit nếu `confidence < 0.85`.
+- Agent phải truyền `scope_id`/`video_ids` xuống mọi tool search; không được đề xuất kết quả ngoài scope hiện tại.
+
+---
+
+## 9. GET `/api/health`
+
+Response data:
+
+```json
+{
+  "status": "ok",
+  "dataset_release": "sample_v001",
+  "index_version": "openclip_v001",
+  "vector_backend": "faiss",
+  "text_backend": "sqlite",
+  "models_loaded": ["openclip"]
+}
+```
+
+---
+
+## 10. POST `/api/query-batch/import`
+
+Import query list từ CSV/XLSX/JSON hoặc file tải từ nền tảng thi.
+
+Request:
+
+```json
+{
+  "source_type": "csv",
+  "source_path": "data/eval/prequal_round_1_queries.csv",
+  "batch_id": "prequal_round_1",
+  "default_scope_id": "batch_1_l21_l30"
+}
+```
+
+Response data:
+
+```json
+{
+  "batch_id": "prequal_round_1",
+  "total_queries": 25,
+  "queries": [
+    {
+      "query_id": "q001",
+      "query_text": "người phụ nữ đứng trước biển UBND",
+      "query_type": "kis",
+      "status": "todo",
+      "scope_id": "batch_1_l21_l30"
+    }
+  ],
+  "warnings": []
+}
+```
+
+---
+
+## 11. GET `/api/query-batch/{batch_id}`
+
+Trả trạng thái toàn bộ query trong batch.
+
+Response data:
+
+```json
+{
+  "batch_id": "prequal_round_1",
+  "scope_id": "batch_1_l21_l30",
+  "total": 25,
+  "status_counts": {"todo": 10, "searching": 2, "selected": 13},
+  "queries": []
+}
+```
+
+---
+
+## 12. PATCH `/api/query/{query_id}/selection`
+
+Lưu answer đã chọn cho một query.
+
+Request KIS:
+
+```json
+{
+  "batch_id": "prequal_round_1",
+  "selected_answer": {
+    "type": "kis",
+    "video_id": "L21",
+    "frame_id": "L21_f0032",
+    "timestamp": 32.5
+  },
+  "confidence": 0.87,
+  "notes": "OCR UBND + visual match"
+}
+```
+
+Request Q&A:
+
+```json
+{
+  "batch_id": "prequal_round_1",
+  "selected_answer": {
+    "type": "qa",
+    "answer_text": "Ủy ban nhân dân phường 5",
+    "evidence_frame_id": "L21_f0032"
+  },
+  "confidence": 0.78,
+  "notes": "Answer from OCR evidence"
+}
+```
+
+---
+
+## 13. POST `/api/submission/export`
+
+Export submission từ query batch state.
+
+Request:
+
+```json
+{
+  "batch_id": "prequal_round_1",
+  "adapter": "generic_csv",
+  "output_path": "submissions/sub_001.csv",
+  "include_confidence": true
+}
+```
+
+Response data:
+
+```json
+{
+  "submission_id": "sub_001",
+  "file": "submissions/sub_001.csv",
+  "adapter": "generic_csv",
+  "query_count": 25,
+  "status": "exported"
+}
+```
+
+---
+
+## 14. POST `/api/submission/validate`
+
+Validate file trước khi upload.
+
+Request:
+
+```json
+{
+  "adapter": "generic_csv",
+  "file": "submissions/sub_001.csv",
+  "batch_id": "prequal_round_1"
+}
+```
+
+Response data:
+
+```json
+{
+  "valid": false,
+  "errors": [
+    {"row": 3, "field": "video_id", "message": "Unknown video id"}
+  ],
+  "warnings": []
+}
+```
+
+---
+
+## 15. Contract change rule
+
+Khi sửa API:
+
+- Update file này trước hoặc cùng PR.
+- Update UI type definitions.
+- Update benchmark/smoke test nếu response đổi.
+- Ghi breaking change trong contract/task brief.

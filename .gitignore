@@ -1,0 +1,36 @@
+# Environment
+.env
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Large data and model artifacts
+data/*
+!data/eval/
+!data/eval/queries.jsonl
+!data/manifests/
+!data/manifests/.gitkeep
+*.npy
+*.faiss
+*.pkl
+*.pt
+*.pth
+models/
+
+# Frontend
+node_modules/
+dist/
+.vite/
+
+# Logs and local output
+*.log
+submissions/*
+!submissions/.gitkeep
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.agent/

@@ -1,0 +1,177 @@
+# 📅 TUẦN 4 — RERANK + UI THI ĐẤU (MVP4)
+
+> **Thời gian:** 9/6 → 15/6/2026
+> **Milestone:** Hệ thống đủ mock test kiểu VBS. Precision@10 > 0.5.
+> **Modules:** M02 (SigLIP), M10, M11, M12
+> **⚠️ Deadline đăng ký thi: 15/6!**
+
+---
+
+## 🎯 MỤC TIÊU CUỐI TUẦN
+
+- [ ] SigLIP embedding bổ sung (multi-model fusion)
+- [ ] VLM reranking top 30 candidates (Qwen2.5-VL)
+- [ ] Dynamic weight by query type
+- [ ] UI: full keyboard shortcuts + submit workflow
+- [ ] Search similar frame (image-to-image)
+- [ ] **Mock test 50 queries → p@10 > 0.5**
+- [ ] **ĐĂNG KÝ THI trước 15/6**
+
+---
+
+## 👤 AI RETRIEVAL ENGINEER
+
+### Task 4.1: SigLIP Multi-model
+- **Module:** M02 (secondary)
+- **Ước lượng:** 1.5 ngày
+- **Checklist:**
+  - [ ] `pipelines/run_siglip.py`: SigLIP base embedding
+  - [ ] Build FAISS index cho SigLIP
+  - [ ] `backend/search/vector_search.py` update: support multi-model
+  - [ ] Benchmark: OpenCLIP+SigLIP fusion vs OpenCLIP-only
+
+### Task 4.2: Dynamic Weighted Fusion
+- **Module:** M10
+- **Ước lượng:** 1 ngày
+- **Checklist:**
+  - [ ] `backend/search/fusion.py` update:
+    - Nhận query_type từ M08
+    - Apply weight preset theo type
+    - Config weights qua YAML/JSON file (dễ tune)
+  - [ ] Benchmark: dynamic > fixed weights
+
+### Task 4.3: Search Similar (Image-to-Image)
+- **Ước lượng:** 0.5 ngày
+- **Checklist:**
+  - [ ] `backend/search/similar_search.py`:
+    - Input: frame_id → lấy embedding → query FAISS → top-K
+  - [ ] API: `POST /api/search/similar {frame_id, top_k}`
+
+---
+
+## 👤 LLM/AGENT ENGINEER
+
+### Task 4.4: VLM Reranking
+- **Module:** M11
+- **Ước lượng:** 2.5 ngày
+- **Checklist:**
+  - [ ] `backend/search/rerank.py`:
+    - Load Qwen2.5-VL 7B (hoặc MiniCPM-V 2B fallback)
+    - Input: top 30 candidates + query
+    - Score each: "Rate 0-10 how well this image matches: {query}"
+    - Combine: 0.7 × fusion_score + 0.3 × vlm_score
+  - [ ] Benchmark: rerank p@5 vs no-rerank p@5
+  - [ ] Optimize: batch images, preload model
+  - [ ] Tích hợp vào pipeline: toggle rerank on/off qua API param
+
+---
+
+## 👤 UI ENGINEER
+
+### Task 4.5: Keyboard Shortcuts
+- **Module:** M12
+- **Ước lượng:** 1 ngày
+- **Checklist:**
+  - [ ] Install Mousetrap.js
+  - [ ] Shortcuts:
+    - `Ctrl+Enter` / `/` → focus search
+    - `Enter` → submit search
+    - Arrow keys → navigate grid
+    - `Space` → select frame
+    - `S` → search similar
+    - `P` → toggle preview
+    - `[` `]` → temporal neighbors
+    - `1-9` → quick select
+
+### Task 4.6: Submit Workflow
+- **Ước lượng:** 1 ngày
+- **Checklist:**
+  - [ ] `SubmitPanel.tsx`:
+    - Select frame → "Submit" button
+    - Confirmation dialog (toggleable)
+    - Submission log (history)
+    - Undo last submit
+  - [ ] API: `POST /api/submit {frame_id, query_id}`
+  - [ ] Query batch panel: import/list query, save selected answer
+  - [ ] Export submissions bằng adapter `generic_csv`/`generic_jsonl` trước khi BTC công bố format thật
+  - [ ] Local validator chạy qua `/api/submission/validate`
+  - [ ] Public/private score log có chỗ nhập sau mock/platform upload
+
+### Task 4.7: Search Similar UI
+- **Ước lượng:** 0.5 ngày
+- **Checklist:**
+  - [ ] Right-click frame → "Search Similar"
+  - [ ] Hoặc phím `S` khi chọn frame
+  - [ ] Hiển thị kết quả similar trên grid mới
+
+---
+
+## 👤 LEADER / SYSTEM ARCHITECT
+
+### Task 4.8: Mock Competition + Đăng ký
+- **Ước lượng:** 2 ngày
+- **Checklist:**
+  - [ ] **ĐĂNG KÝ THI trên website cuộc thi trước 15/6**
+  - [ ] Tổ chức mock test:
+    - Chuẩn bị 50 queries (từ Task 1.8 + bổ sung)
+    - Ground truth (đáp án đúng)
+    - Mỗi người tự search → ghi submission qua query batch workflow
+    - Kiểm tra `scope_id` trước khi export
+  - [ ] Chạy benchmark script → tính precision@5, p@10, MRR
+  - [ ] Viết experiment_log.md:
+    - Baseline (W1): OpenCLIP-only → p@10 = ?
+    - W2: + OCR → p@10 = ?
+    - W3: + Hybrid → p@10 = ?
+    - W4: + Rerank → p@10 = ?
+  - [ ] Identify top 3 yếu điểm → plan W5-6
+
+### Task 4.9: Performance Audit
+- **Ước lượng:** 0.5 ngày
+- **Checklist:**
+  - [ ] Search latency: target < 500ms (không rerank), < 30s (có rerank)
+  - [ ] UI: grid smooth 100 items
+  - [ ] Memory: không OOM khi search liên tục
+
+---
+
+## 👤 MULTIMEDIA PROCESSING ENGINEER
+
+### Task 4.10: Data Quality Audit
+- **Ước lượng:** 2 ngày
+- **Checklist:**
+  - [ ] Review OCR output: fix pipeline bugs, adjust thresholds
+  - [ ] Review ASR output: fix hallucination, adjust params
+  - [ ] Review object detection: check accuracy
+  - [ ] Re-run pipeline nếu cần fix
+  - [ ] Verify: tất cả data consistent, metadata đúng
+
+---
+
+## 🧪 MOCK COMPETITION (Thứ 7)
+
+### Format
+- 10 queries KIS-style (tìm 1 frame chính xác)
+- 5 phút/query
+- Ghi lại: query → các bước search → kết quả → thời gian
+
+### Đánh giá
+
+| Metric | Target | Actual |
+|--------|--------|--------|
+| Precision@5 | > 0.4 | ⬜ |
+| Precision@10 | > 0.5 | ⬜ |
+| MRR | > 0.5 | ⬜ |
+| Avg search time | < 3 phút/query | ⬜ |
+| System crashes | 0 | ⬜ |
+
+---
+
+## 🏁 PHASE 1 CHECKLIST TỔNG KẾT
+
+- [ ] Pipeline offline: frame → embed → OCR → ASR → object → index
+- [ ] Pipeline online: query → parse → hybrid search → fusion → rerank → UI
+- [ ] UI: search → grid → preview → submit → shortcuts
+- [ ] Benchmark: p@10 > 0.5 trên 50 queries
+- [ ] Đã đăng ký thi AI Challenge 2026
+- [ ] experiment_log.md có dữ liệu 4 tuần
+- [ ] Toàn bộ code trên GitHub, nhánh `develop` stable
