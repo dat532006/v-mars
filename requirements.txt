@@ -4,17 +4,26 @@ uvicorn[standard]
 pydantic
 pydantic-settings
 python-dotenv
+python-multipart
 
-# Data / retrieval baseline
-numpy
+# Data processing
+numpy>=1.24
 pandas
+Pillow>=10.0
+tqdm
+openpyxl
+
+# CV / retrieval baseline
 opencv-python
 faiss-cpu
-open-clip-torch
+open-clip-torch>=2.24.0
 
 # Pipeline
-scenedetect
+scenedetect[opencv]
 
-# Evaluation
+# Evaluation & fusion
 ranx
 
+# Linting
+ruff
+httpx
