@@ -46,4 +46,6 @@ Thumbs.db
 
 # AI workflow artifacts (internal only)
 docs/ContractForAI/
+docs/note/
+docs/notes/
 review_plan/
