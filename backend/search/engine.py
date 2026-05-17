@@ -38,9 +38,7 @@ class BaseSearchEngine(ABC):
         """Search frames by text query. Returns list of SearchResult-compatible dicts."""
 
     @abstractmethod
-    def search_by_frame(
-        self, frame_id: str, top_k: int = 20
-    ) -> list[dict]:
+    def search_by_frame(self, frame_id: str, top_k: int = 20) -> list[dict]:
         """Search similar frames by anchor frame_id."""
 
     @property
@@ -80,24 +78,24 @@ class MockSearchEngine(BaseSearchEngine):
             for rank, row in enumerate(rows):
                 vid = row["video_id"]
                 fid = row["frame_id"]
-                results.append({
-                    "frame_id": fid,
-                    "video_id": vid,
-                    "timestamp": row["timestamp"],
-                    "rank": rank + 1,
-                    "score": round(0.95 - rank * 0.01, 3),
-                    "thumbnail_url": _static_url(row["thumbnail_path"], "thumbnails"),
-                    "frame_url": _static_url(row["frame_path"], "frames"),
-                    "channel_scores": {"mock": round(0.95 - rank * 0.01, 3)},
-                    "evidence": {},
-                })
+                results.append(
+                    {
+                        "frame_id": fid,
+                        "video_id": vid,
+                        "timestamp": row["timestamp"],
+                        "rank": rank + 1,
+                        "score": round(0.95 - rank * 0.01, 3),
+                        "thumbnail_url": _static_url(row["thumbnail_path"], "thumbnails"),
+                        "frame_url": _static_url(row["frame_path"], "frames"),
+                        "channel_scores": {"mock": round(0.95 - rank * 0.01, 3)},
+                        "evidence": {},
+                    }
+                )
             return results
         finally:
             conn.close()
 
-    def search_by_frame(
-        self, frame_id: str, top_k: int = 20
-    ) -> list[dict]:
+    def search_by_frame(self, frame_id: str, top_k: int = 20) -> list[dict]:
         conn = get_connection()
         try:
             row = conn.execute(
@@ -122,7 +120,6 @@ class VectorSearchEngine(BaseSearchEngine):
         from pathlib import Path
 
         import faiss
-        import numpy as np
 
         logger.info("Loading FAISS index: %s", index_path)
         self.index = faiss.read_index(index_path)
@@ -151,7 +148,6 @@ class VectorSearchEngine(BaseSearchEngine):
     def search_by_text(
         self, query: str, top_k: int = 20, video_ids: list[str] | None = None
     ) -> list[dict]:
-        import numpy as np
         import torch
 
         text = self.tokenizer([query])
@@ -172,23 +168,25 @@ class VectorSearchEngine(BaseSearchEngine):
                 continue
             vid = meta["video_id"]
             fid = meta["frame_id"]
-            results.append({
-                "frame_id": fid,
-                "video_id": vid,
-                "timestamp": meta.get("timestamp", 0.0),
-                "rank": len(results) + 1,
-                "score": float(score),
-                "thumbnail_url": _static_url(
-                    meta.get("thumbnail_path") or f"data/thumbnails/{vid}/{fid}.jpg",
-                    "thumbnails",
-                ),
-                "frame_url": _static_url(
-                    meta.get("frame_path") or f"data/frames/{vid}/{fid}.jpg",
-                    "frames",
-                ),
-                "channel_scores": {"openclip": float(score)},
-                "evidence": {},
-            })
+            results.append(
+                {
+                    "frame_id": fid,
+                    "video_id": vid,
+                    "timestamp": meta.get("timestamp", 0.0),
+                    "rank": len(results) + 1,
+                    "score": float(score),
+                    "thumbnail_url": _static_url(
+                        meta.get("thumbnail_path") or f"data/thumbnails/{vid}/{fid}.jpg",
+                        "thumbnails",
+                    ),
+                    "frame_url": _static_url(
+                        meta.get("frame_path") or f"data/frames/{vid}/{fid}.jpg",
+                        "frames",
+                    ),
+                    "channel_scores": {"openclip": float(score)},
+                    "evidence": {},
+                }
+            )
             if len(results) >= top_k:
                 break
         return results
@@ -209,23 +207,25 @@ class VectorSearchEngine(BaseSearchEngine):
             meta = self.frame_metadata[found_idx]
             vid = meta["video_id"]
             fid = meta["frame_id"]
-            results.append({
-                "frame_id": fid,
-                "video_id": vid,
-                "timestamp": meta.get("timestamp", 0.0),
-                "rank": len(results) + 1,
-                "score": float(score),
-                "thumbnail_url": _static_url(
-                    meta.get("thumbnail_path") or f"data/thumbnails/{vid}/{fid}.jpg",
-                    "thumbnails",
-                ),
-                "frame_url": _static_url(
-                    meta.get("frame_path") or f"data/frames/{vid}/{fid}.jpg",
-                    "frames",
-                ),
-                "channel_scores": {"openclip": float(score)},
-                "evidence": {},
-            })
+            results.append(
+                {
+                    "frame_id": fid,
+                    "video_id": vid,
+                    "timestamp": meta.get("timestamp", 0.0),
+                    "rank": len(results) + 1,
+                    "score": float(score),
+                    "thumbnail_url": _static_url(
+                        meta.get("thumbnail_path") or f"data/thumbnails/{vid}/{fid}.jpg",
+                        "thumbnails",
+                    ),
+                    "frame_url": _static_url(
+                        meta.get("frame_path") or f"data/frames/{vid}/{fid}.jpg",
+                        "frames",
+                    ),
+                    "channel_scores": {"openclip": float(score)},
+                    "evidence": {},
+                }
+            )
             if len(results) >= top_k:
                 break
         return results

@@ -158,9 +158,9 @@ def main() -> None:
             p5_scores.append(p5)
             p10_scores.append(p10)
             mrr_scores.append(rr)
-            print(f"-> {len(search_results)} results, {int(elapsed*1000)}ms, P@5={p5:.2f}")
+            print(f"-> {len(search_results)} results, {int(elapsed * 1000)}ms, P@5={p5:.2f}")
         else:
-            print(f"-> {len(search_results)} results, {int(elapsed*1000)}ms")
+            print(f"-> {len(search_results)} results, {int(elapsed * 1000)}ms")
 
         results.append(entry)
 

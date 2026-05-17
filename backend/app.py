@@ -1,7 +1,7 @@
 """V-MARS FastAPI application entry point."""
 
-from contextlib import asynccontextmanager
 import logging
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -19,10 +19,12 @@ async def lifespan(app: FastAPI):
 
     # Init database schema
     from backend.database.connection import init_database
+
     init_database()
 
     # Init search engine (auto-detect mock vs real)
     from backend.search.provider import init_search_engine
+
     init_search_engine()
 
     yield

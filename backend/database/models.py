@@ -6,7 +6,7 @@ Bám theo docs/Architecture/database_schema.md.
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 
 class VideoRecord(BaseModel):

@@ -418,7 +418,9 @@ async def export_submission(request: SubmissionExportRequest) -> ApiResponse:
         conn.close()
 
     if not rows:
-        return ApiResponse(success=False, data=None, message=f"No query items for batch {request.batch_id}")
+        return ApiResponse(
+            success=False, data=None, message=f"No query items for batch {request.batch_id}"
+        )
 
     with output_path.open("w", encoding="utf-8", newline="") as file:
         writer = csv.DictWriter(

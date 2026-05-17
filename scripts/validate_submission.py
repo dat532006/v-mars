@@ -27,19 +27,33 @@ def validate_csv(filepath: str, db_path: str | None = None) -> dict[str, Any]:
     path = Path(filepath)
 
     if not path.exists():
-        return {"valid": False, "errors": [{"row": 0, "field": "", "message": f"File not found: {filepath}"}], "warnings": []}
+        return {
+            "valid": False,
+            "errors": [{"row": 0, "field": "", "message": f"File not found: {filepath}"}],
+            "warnings": [],
+        }
 
     # Read CSV
     try:
         with path.open(encoding="utf-8") as f:
             reader = csv.DictReader(f)
             if reader.fieldnames is None:
-                return {"valid": False, "errors": [{"row": 0, "field": "", "message": "Empty CSV file"}], "warnings": []}
+                return {
+                    "valid": False,
+                    "errors": [{"row": 0, "field": "", "message": "Empty CSV file"}],
+                    "warnings": [],
+                }
 
             headers = set(reader.fieldnames)
             missing = REQUIRED_COLUMNS_CSV - headers
             if missing:
-                errors.append({"row": 0, "field": ",".join(missing), "message": f"Missing required columns: {missing}"})
+                errors.append(
+                    {
+                        "row": 0,
+                        "field": ",".join(missing),
+                        "message": f"Missing required columns: {missing}",
+                    }
+                )
                 return {"valid": False, "errors": errors, "warnings": warnings}
 
             extra = headers - REQUIRED_COLUMNS_CSV - OPTIONAL_COLUMNS_CSV
@@ -48,7 +62,11 @@ def validate_csv(filepath: str, db_path: str | None = None) -> dict[str, Any]:
 
             rows = list(reader)
     except Exception as e:
-        return {"valid": False, "errors": [{"row": 0, "field": "", "message": f"CSV parse error: {e}"}], "warnings": []}
+        return {
+            "valid": False,
+            "errors": [{"row": 0, "field": "", "message": f"CSV parse error: {e}"}],
+            "warnings": [],
+        }
 
     if not rows:
         errors.append({"row": 0, "field": "", "message": "CSV has no data rows"})
@@ -59,14 +77,18 @@ def validate_csv(filepath: str, db_path: str | None = None) -> dict[str, Any]:
     seen = set()
     for i, qid in enumerate(query_ids):
         if qid in seen:
-            errors.append({"row": i + 2, "field": "query_id", "message": f"Duplicate query_id: {qid}"})
+            errors.append(
+                {"row": i + 2, "field": "query_id", "message": f"Duplicate query_id: {qid}"}
+            )
         seen.add(qid)
 
     # Check empty fields
     for i, row in enumerate(rows):
         for col in REQUIRED_COLUMNS_CSV:
             if not row.get(col, "").strip():
-                errors.append({"row": i + 2, "field": col, "message": f"Empty required field: {col}"})
+                errors.append(
+                    {"row": i + 2, "field": col, "message": f"Empty required field: {col}"}
+                )
 
     # Validate frame_ids against DB if available
     if db_path and Path(db_path).exists():
@@ -78,7 +100,9 @@ def validate_csv(filepath: str, db_path: str | None = None) -> dict[str, Any]:
             for i, row in enumerate(rows):
                 fid = row.get("frame_id", "").strip()
                 if fid and fid not in valid_frames:
-                    errors.append({"row": i + 2, "field": "frame_id", "message": f"Unknown frame_id: {fid}"})
+                    errors.append(
+                        {"row": i + 2, "field": "frame_id", "message": f"Unknown frame_id: {fid}"}
+                    )
         except Exception:
             warnings.append("Could not validate frame_ids against database")
 
@@ -93,8 +117,12 @@ def validate_csv(filepath: str, db_path: str | None = None) -> dict[str, Any]:
 def main() -> None:
     parser = argparse.ArgumentParser(description="V-MARS Submission Validator")
     parser.add_argument("file", help="Submission file path")
-    parser.add_argument("--format", default="generic_csv", choices=["generic_csv"], help="Submission format")
-    parser.add_argument("--db-path", default="data/vmars.db", help="Database for frame_id validation")
+    parser.add_argument(
+        "--format", default="generic_csv", choices=["generic_csv"], help="Submission format"
+    )
+    parser.add_argument(
+        "--db-path", default="data/vmars.db", help="Database for frame_id validation"
+    )
     args = parser.parse_args()
 
     print(f"[validate] Checking: {args.file} (format: {args.format})")

@@ -44,7 +44,17 @@ def insert_demo_data(conn: sqlite3.Connection) -> None:
             "INSERT OR IGNORE INTO videos "
             "(video_id, filename, filepath, duration, fps, width, height, format, has_audio) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (vid, f"{vid}.mp4", f"data/raw/sample_v001/{vid}.mp4", 120.0, 29.97, 1920, 1080, "mp4", True),
+            (
+                vid,
+                f"{vid}.mp4",
+                f"data/raw/sample_v001/{vid}.mp4",
+                120.0,
+                29.97,
+                1920,
+                1080,
+                "mp4",
+                True,
+            ),
         )
 
     # Demo frames (10 per video)
@@ -58,7 +68,10 @@ def insert_demo_data(conn: sqlite3.Connection) -> None:
                 "(frame_id, video_id, frame_index, timestamp, frame_path, thumbnail_path) "
                 "VALUES (?, ?, ?, ?, ?, ?)",
                 (
-                    fid, vid, f_idx, ts,
+                    fid,
+                    vid,
+                    f_idx,
+                    ts,
                     f"data/frames/{vid}/frame_{f_idx:04d}_{ts:.0f}s.jpg",
                     f"data/thumbnails/{vid}/thumb_{f_idx:04d}.jpg",
                 ),
@@ -102,9 +115,17 @@ def insert_from_metadata(conn: sqlite3.Connection, metadata_dir: str) -> None:
             "INSERT OR IGNORE INTO videos "
             "(video_id, filename, filepath, duration, fps, width, height, has_audio, metadata) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (vid, data.get("filename", ""), data.get("filepath", ""),
-             data.get("duration"), data.get("fps"), data.get("width"), data.get("height"),
-             data.get("has_audio", True), json.dumps(video_metadata, ensure_ascii=False)),
+            (
+                vid,
+                data.get("filename", ""),
+                data.get("filepath", ""),
+                data.get("duration"),
+                data.get("fps"),
+                data.get("width"),
+                data.get("height"),
+                data.get("has_audio", True),
+                json.dumps(video_metadata, ensure_ascii=False),
+            ),
         )
 
         for frame_index, frame in enumerate(data.get("frames", [])):
@@ -113,9 +134,16 @@ def insert_from_metadata(conn: sqlite3.Connection, metadata_dir: str) -> None:
                 "(frame_id, video_id, frame_index, timestamp, frame_path, thumbnail_path, "
                 "shot_id, release_id) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (frame["frame_id"], vid, frame.get("frame_index", frame_index),
-                 frame["timestamp"], frame["frame_path"], frame.get("thumbnail_path"),
-                 frame.get("shot_id"), release_id),
+                (
+                    frame["frame_id"],
+                    vid,
+                    frame.get("frame_index", frame_index),
+                    frame["timestamp"],
+                    frame["frame_path"],
+                    frame.get("thumbnail_path"),
+                    frame.get("shot_id"),
+                    release_id,
+                ),
             )
 
         conn.commit()
