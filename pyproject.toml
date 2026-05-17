@@ -1,0 +1,17 @@
+[project]
+name = "v-mars"
+version = "0.1.0"
+description = "Vietnamese Multimedia AI Retrieval System"
+requires-python = ">=3.11"
+
+[tool.pyrefly]
+venv_path = ".venv"
+python_version = "3.14"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+ignore = ["E501"]

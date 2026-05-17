@@ -1,0 +1,89 @@
+name: V-MARS CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop]
+
+jobs:
+  lint:
+    name: Lint & Type Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install lint dependencies
+        run: pip install ruff
+
+      - name: Ruff check
+        run: ruff check backend/ scripts/
+
+      - name: Ruff format check
+        run: ruff format --check backend/ scripts/
+
+  test:
+    name: Smoke Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          pip install fastapi uvicorn pydantic pydantic-settings python-dotenv httpx
+
+      - name: Compile check
+        run: python -m compileall backend/ scripts/ -q
+
+      - name: Init database
+        run: python scripts/init_db.py --demo
+
+      - name: Verify DB created
+        run: python -c "import sqlite3; c=sqlite3.connect('data/vmars.db'); print('videos:', c.execute('SELECT COUNT(*) FROM videos').fetchone()[0]); print('frames:', c.execute('SELECT COUNT(*) FROM frames').fetchone()[0])"
+
+      - name: API smoke test
+        run: |
+          cp .env.example .env
+          python -c "
+          from fastapi.testclient import TestClient
+          from backend.app import app
+
+          with TestClient(app) as client:
+              # Health
+              r = client.get('/api/health')
+              assert r.status_code == 200
+              data = r.json()
+              assert data['success'] == True
+              assert data['data']['status'] == 'ok'
+              print('Health: OK')
+
+              # Search
+              r = client.post('/api/search', json={'query': 'test', 'top_k': 5})
+              assert r.status_code == 200
+              data = r.json()
+              assert data['success'] == True
+              assert 'results' in data['data']
+              print(f'Search: OK ({data[\"data\"][\"total\"]} results)')
+
+              # Frame detail
+              r = client.get('/api/frame/video_001_f0000')
+              assert r.status_code == 200
+              print('Frame: OK')
+
+              # Unknown scope
+              r = client.post('/api/search', json={'query': 'test', 'top_k': 5, 'filters': {'scope_id': 'nonexistent'}})
+              assert r.json()['success'] == False
+              print('Scope guard: OK')
+
+              print('All smoke tests passed!')
+          "
