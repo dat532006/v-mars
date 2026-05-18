@@ -24,9 +24,11 @@
 
 ---
 
-## 🔵 GIAI ĐOẠN 3: AI EXECUTION — 7 BƯỚC VIBE-CODE
+## 🔵 GIAI ĐOẠN 3: AI EXECUTION — VIBECODE 0-6
 
-### Bước 1: Nạp Ngữ Cảnh
+Phần này phải khớp với `docs/VibeCode.md`. `Review & Approve` là cổng kiểm duyệt giữa Bước 2 và Bước 3, không phải một protocol riêng.
+
+### Bước 0: Nạp Ngữ Cảnh
 AI đọc theo thứ tự:
 1. `docs/VibeCode.md`
 2. `docs/Guideline.md`
@@ -34,35 +36,42 @@ AI đọc theo thứ tự:
 4. `docs/Conventions/Rule.md`
 5. `docs/Conventions/CodingStandard.md`
 
-### Bước 2: Lập Plan Micro-Tasks
+### Bước 1: Lập Plan Micro-Tasks
 Phân rã task thành nhóm nhỏ, liệt kê file `[NEW]` / `[MODIFY]`, đánh giá rủi ro.
 
-### Bước 3: Tạo Contract
+### Bước 2: Tạo Contract
 Trước mỗi nhóm micro-task, tạo contract gồm: Checklist + Risk + Code sketch. **Chờ Approve.**
 
-### Bước 4: Review & Approve
+### Bước 2b: Review & Approve
 Developer kiểm tra logic, naming, dependencies. Approve hoặc yêu cầu sửa.
 
-### Bước 5: Sinh Code
-Tuân thủ Luật 200 dòng. Code khớp contract. Không import lậu.
+### Bước 3: Sinh Code Theo Luật 200 Dòng
+Tuân thủ Luật 200 dòng. Code khớp contract.
 
-### Bước 6: Push GitHub
+### Bước 4: Strict Ecosystem
+Không import lậu, bảo toàn data precompute, giữ nguyên schema nếu chưa có contract được approve.
+
+### Bước 5: Push GitHub
 Lint → đúng nhánh → commit convention → push ngay.
 
-### Bước 7: Lặp lại
-Quay Bước 3 cho nhóm tiếp theo cho tới khi xong toàn bộ.
+### Bước 6: Benchmark & Log
+Nếu thay đổi ảnh hưởng retrieval/search/rerank/submit, chạy benchmark và ghi `docs/Evaluation/experiment_log.md`.
+
+Sau khi push và log xong, quay lại Bước 2 cho nhóm micro-task tiếp theo cho tới khi xong toàn bộ.
 
 ```
 ┌─────────────────────────────────────────────────┐
-│  Bước 1: Nạp Ngữ Cảnh                          │
-│  Bước 2: Lập Plan Micro-Tasks                   │
+│  Bước 0: Nạp Ngữ Cảnh                          │
+│  Bước 1: Lập Plan Micro-Tasks                   │
 │  ┌────────────────────────────────────────────┐ │
-│  │  Bước 3: Tạo Contract    ←──── Lặp lại    │ │
-│  │  Bước 4: Review & Approve                  │ │
-│  │  Bước 5: Sinh Code                         │ │
-│  │  Bước 6: Push GitHub     ────→ Nhóm tiếp  │ │
+│  │  Bước 2: Tạo Contract    ←──── Lặp lại    │ │
+│  │  Bước 2b: Review & Approve                 │ │
+│  │  Bước 3: Sinh Code                         │ │
+│  │  Bước 4: Strict Ecosystem                  │ │
+│  │  Bước 5: Push GitHub                       │ │
+│  │  Bước 6: Benchmark & Log nếu cần           │ │
 │  └────────────────────────────────────────────┘ │
-│  Bước 7: Hoàn tất → Tạo PR vào develop         │
+│  Hoàn tất → Tạo PR vào develop                 │
 └─────────────────────────────────────────────────┘
 ```
 

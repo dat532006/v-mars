@@ -49,7 +49,7 @@
 | Kịch bản | Nguy cơ | Cách sống sót | Kết quả dự kiến |
 |----------|---------|---------------|-----------------|
 | **Không có GPU** | Không chạy được model lớn | CPU FAISS + small models + Colab offline | Vẫn search được, chậm hơn, accuracy giảm ~20% |
-| **Không được dùng API** | Mất Gemini/GPT cho query parse | Qwen2.5 7B local + rule-based fallback | Query parse chậm hơn nhưng vẫn hoạt động |
+| **Không được dùng API** | Mất Gemini Flash/API cloud cho query parse | Qwen2.5 7B local + rule-based fallback | Query parse chậm hơn nhưng vẫn hoạt động |
 | **Data >500k frames** | Index chậm, storage đầy | IVFPQ index, chỉ giữ scene-change frames | Giảm recall nhẹ nhưng search vẫn <500ms |
 | **BTC giới hạn batch/range** | Search/export nhầm ngoài scope | Dùng `scope_id`, validate video_ids trước submit/export | Không mất điểm vì nộp nhầm batch |
 | **Live score chỉ partial** | Tune sai theo public score | Giữ internal benchmark, versioned submissions | Tránh giảm private/final score |

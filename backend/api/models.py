@@ -90,13 +90,20 @@ class SimilarSearchRequest(BaseModel):
 class SubmitRequest(BaseModel):
     """POST /api/submit request body."""
 
+    batch_id: str | None = None
     query_id: str = ""
+    query_type: str = "unknown"
     query_text: str
+    dataset_scope: str = "all"
     frame_id: str
     video_id: str
     timestamp: float = 0.0
+    answer_text: str | None = None
     method: str = "manual"
     confidence: float = 0.0
+    adapter: str | None = None
+    config_version: str | None = None
+    index_version: str | None = None
 
 
 # --- Query Batch ---

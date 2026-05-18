@@ -1,5 +1,5 @@
 -- V-MARS Database Schema (SQLite MVP)
--- Source: docs/Architecture/database_schema.md v1.0
+-- Source: docs/Architecture/database_schema.md v1.1
 -- Engine: SQLite with FTS5
 
 -- ============================================================
@@ -151,19 +151,30 @@ CREATE TABLE IF NOT EXISTS search_logs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_search_session ON search_logs(session_id);
+CREATE INDEX IF NOT EXISTS idx_search_time ON search_logs(created_at);
 
 CREATE TABLE IF NOT EXISTS submission_log (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    batch_id        TEXT,
     query_id        TEXT,
+    query_type      TEXT DEFAULT 'unknown',
     query_text      TEXT NOT NULL,
+    dataset_scope   TEXT DEFAULT 'all',
     submitted_frame TEXT NOT NULL,
     submitted_video TEXT,
     submitted_time  REAL,
+    answer_text     TEXT,
     confidence      REAL,
     submission_rank INTEGER,
     is_correct      BOOLEAN,
     time_to_submit  INTEGER,
     method          TEXT DEFAULT 'manual',
+    adapter         TEXT,
+    export_file     TEXT,
+    config_version  TEXT,
+    index_version   TEXT,
+    public_score    REAL,
+    private_score_if_available REAL,
     created_at      TEXT DEFAULT (datetime('now'))
 );
 
@@ -194,7 +205,8 @@ CREATE TABLE IF NOT EXISTS query_batches (
 );
 
 CREATE TABLE IF NOT EXISTS query_items (
-    query_id        TEXT PRIMARY KEY,
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    query_id        TEXT NOT NULL,
     batch_id        TEXT NOT NULL REFERENCES query_batches(batch_id),
     query_text      TEXT NOT NULL,
     query_type      TEXT DEFAULT 'unknown',
@@ -202,7 +214,8 @@ CREATE TABLE IF NOT EXISTS query_items (
     selected_answer TEXT,
     confidence      REAL,
     notes           TEXT,
-    updated_at      TEXT DEFAULT (datetime('now'))
+    updated_at      TEXT DEFAULT (datetime('now')),
+    UNIQUE(batch_id, query_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_query_items_batch ON query_items(batch_id);
@@ -211,6 +224,10 @@ CREATE INDEX IF NOT EXISTS idx_query_items_status ON query_items(status);
 -- ============================================================
 -- 4. FULL-TEXT SEARCH INDEXES (FTS5)
 -- ============================================================
+
+-- FTS tables are populated or rebuilt by the offline indexing pipeline.
+-- They intentionally do not use triggers in the SQLite MVP so bulk imports
+-- stay deterministic and can rebuild text indexes explicitly per release.
 
 CREATE VIRTUAL TABLE IF NOT EXISTS ocr_fts USING fts5(
     frame_id,

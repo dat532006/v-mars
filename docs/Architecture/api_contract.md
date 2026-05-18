@@ -210,13 +210,20 @@ Request:
 
 ```json
 {
+  "batch_id": "prequal_round_1",
   "query_id": "q001",
+  "query_type": "kis",
   "query_text": "người đi xe máy",
+  "dataset_scope": "batch_1_l21_l30",
   "frame_id": "video_001_f0032",
   "video_id": "video_001",
   "timestamp": 32.5,
+  "answer_text": null,
   "method": "manual",
-  "confidence": 0.87
+  "confidence": 0.87,
+  "adapter": "generic_csv",
+  "config_version": "fusion_rrf_v003",
+  "index_version": "openclip_b1_v002"
 }
 ```
 

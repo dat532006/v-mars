@@ -146,7 +146,7 @@ Agent/auto-search là module riêng **M13** trong `docs/Modules/2.OnlineLayer/M1
 | `/api/search/similar` | POST | `{frame_id, top_k}` | Same as above |
 | `/api/frame/{frame_id}` | GET | — | `{frame_id, video_id, timestamp, ocr, objects, ...}` |
 | `/api/video/{video_id}/preview` | GET | `?t=10.5&range=10` | Video stream/URL |
-| `/api/submit` | POST | `{frame_id, query_id}` | `{success, submission_id}` |
+| `/api/submit` | POST | `{batch_id?, query_id, query_type?, query_text, dataset_scope?, frame_id, video_id, timestamp, answer_text?, method, confidence, adapter?, config_version?, index_version?}` | `{success, submission_id}` |
 | `/api/query-batch/import` | POST | `{source_type, source_path, batch_id, default_scope_id}` | `{batch_id, total_queries, queries}` |
 | `/api/query-batch/{batch_id}` | GET | — | `{status_counts, queries}` |
 | `/api/query/{query_id}/selection` | PATCH | `{selected_answer, confidence}` | `{query_id, status}` |
