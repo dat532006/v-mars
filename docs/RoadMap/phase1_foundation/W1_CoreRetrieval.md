@@ -174,7 +174,7 @@
   - [ ] Mỗi query có `ground_truth_status="pending_annotation"` nếu chưa có frame/timestamp thật
   - [ ] Sau khi có video/frame mẫu, Leader + LLM annotate tối thiểu 20 query đầu tiên thành `ground_truth_status="verified"`
   - [ ] Viết prompt template cho query decomposition, có `answer_mode`: `frame|text|segment`
-  - [ ] Test 10 queries trên Gemini/GPT → đánh giá chất lượng parse
+  - [ ] Test 10 queries trên Gemini Flash API hoặc Qwen local; model/API khác chỉ dùng nếu có approve riêng → đánh giá chất lượng parse
   - [ ] Nghiên cứu VBS/AIC query patterns
 - **Output:** `data/eval/queries.jsonl`, prompt templates
 

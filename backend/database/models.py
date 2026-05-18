@@ -38,6 +38,8 @@ class FrameRecord(BaseModel):
     scene_type: str | None = None
     is_keyframe: bool = True
     extraction_method: str = "scene_detect"
+    release_id: str | None = None
+    metadata: str | None = None
 
 
 class OcrRecord(BaseModel):
@@ -86,6 +88,57 @@ class ObjectRecord(BaseModel):
     detector: str = "yolov8m"
 
 
+class CaptionRecord(BaseModel):
+    """Record in captions table."""
+
+    frame_id: str
+    caption_en: str
+    caption_vi: str | None = None
+    caption_model: str = "blip2"
+    confidence: float | None = None
+
+
+class SearchLogRecord(BaseModel):
+    """Record in search_logs table."""
+
+    session_id: str | None = None
+    query_raw: str
+    query_parsed: str | None = None
+    search_mode: str = "manual"
+    retrieval_channels: str | None = None
+    fusion_weights: str | None = None
+    results_top10: str | None = None
+    selected_result: str | None = None
+    was_correct: bool | None = None
+    total_time_ms: int | None = None
+    notes: str | None = None
+
+
+class SubmissionLogRecord(BaseModel):
+    """Record in submission_log table."""
+
+    batch_id: str | None = None
+    query_id: str | None = None
+    query_type: str = "unknown"
+    query_text: str
+    dataset_scope: str = "all"
+    submitted_frame: str
+    submitted_video: str | None = None
+    submitted_time: float | None = None
+    answer_text: str | None = None
+    confidence: float | None = None
+    submission_rank: int | None = None
+    is_correct: bool | None = None
+    time_to_submit: int | None = None
+    method: str = "manual"
+    adapter: str | None = None
+    export_file: str | None = None
+    config_version: str | None = None
+    index_version: str | None = None
+    public_score: float | None = None
+    private_score_if_available: float | None = None
+
+
 class DatasetReleaseRecord(BaseModel):
     """Record in dataset_releases table."""
 
@@ -102,6 +155,30 @@ class DataScopeRecord(BaseModel):
     release_id: str
     description: str | None = None
     video_ids_json: str = "[]"
+
+
+class QueryBatchRecord(BaseModel):
+    """Record in query_batches table."""
+
+    batch_id: str
+    source_type: str
+    source_path: str | None = None
+    scope_id: str | None = None
+    total_queries: int = 0
+    status: str = "imported"
+
+
+class QueryItemRecord(BaseModel):
+    """Record in query_items table."""
+
+    query_id: str
+    batch_id: str
+    query_text: str
+    query_type: str = "unknown"
+    status: str = "todo"
+    selected_answer: str | None = None
+    confidence: float | None = None
+    notes: str | None = None
 
 
 class EmbeddingRecord(BaseModel):

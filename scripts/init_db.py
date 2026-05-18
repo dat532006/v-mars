@@ -112,6 +112,17 @@ def insert_from_metadata(conn: sqlite3.Connection, metadata_dir: str) -> None:
         )
 
         conn.execute(
+            "INSERT OR IGNORE INTO data_scopes (scope_id, release_id, description, video_ids_json) "
+            "VALUES (?, ?, ?, ?)",
+            (
+                "all",
+                release_id,
+                "Default all scope",
+                "[]",
+            ),
+        )
+
+        conn.execute(
             "INSERT OR IGNORE INTO videos "
             "(video_id, filename, filepath, duration, fps, width, height, has_audio, metadata) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
