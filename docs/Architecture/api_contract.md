@@ -4,6 +4,27 @@
 
 ---
 
+## 0. Trạng thái implementation hiện tại
+
+> Snapshot W1 sau Leader Fix P0/P1/P2. Bảng này phân biệt phần đã có trong code hiện tại với phần contract/planned cho W2+.
+
+| Endpoint / capability | Trạng thái W1 | Ghi chú |
+|---|---|---|
+| `GET /api/health` | Implemented | Trả `search_mode`, `fallback_reason` khi đang mock mode. |
+| `POST /api/search` | Implemented | Mock-mode verified; xử lý `scope_id`/`video_ids`; ghi `search_logs` best-effort. |
+| `POST /api/search/similar` | Implemented skeleton | Chạy qua search engine; real vector behavior phụ thuộc FAISS/OpenCLIP artifacts. |
+| `GET /api/frame/{frame_id}` | Implemented | Trả metadata frame từ SQLite. |
+| `POST /api/submit` | Implemented W1 internal log | Ghi `submission_log`; format thi đấu thật chờ BTC công bố. |
+| `POST /api/query-batch/import` | Implemented for CSV/JSON/JSONL | XLSX chưa hỗ trợ trong W1; request `source_type=xlsx` phải bị reject rõ. |
+| `GET /api/query-batch/{batch_id}` | Implemented | Trả trạng thái batch từ DB. |
+| `PATCH /api/query/{query_id}/selection` | Implemented | Lưu selected answer vào `query_items`. |
+| `POST /api/submission/export` | Implemented for `generic_csv` | Adapter khác `generic_csv` phải bị reject rõ. |
+| `POST /api/submission/validate` | Implemented for `generic_csv` | Adapter khác `generic_csv` phải bị reject rõ. |
+| `GET /api/video/{video_id}/preview` | Planned W2/W3 | Chưa implement trong W1. |
+| `POST /api/agent/search` | Planned W3+ | Chưa implement trong W1; phụ thuộc LLM query understanding/agent workflow. |
+
+---
+
 ## 1. Response envelope
 
 Mọi API trả cùng format:
@@ -190,6 +211,8 @@ Response data:
 
 ## 6. GET `/api/video/{video_id}/preview`
 
+**Trạng thái W1:** Planned, chưa implement. Không xem endpoint này là bằng chứng W1 đã hoàn tất.
+
 Query params:
 
 - `t`: timestamp giây.
@@ -240,6 +263,8 @@ Response data:
 ---
 
 ## 8. POST `/api/agent/search`
+
+**Trạng thái W1:** Planned W3+, chưa implement. W1 chỉ chuẩn hóa contract để tránh UI/agent thiết kế lệch.
 
 Agent mode MVP.
 
@@ -300,7 +325,9 @@ Response data:
 
 ## 10. POST `/api/query-batch/import`
 
-Import query list từ CSV/XLSX/JSON hoặc file tải từ nền tảng thi.
+Import query list từ CSV/JSON/JSONL hoặc file tải từ nền tảng thi.
+
+**Trạng thái W1:** code hiện tại chỉ hỗ trợ `csv`, `json`, `jsonl`. `xlsx` là planned format, chưa implement; API phải reject rõ `source_type=xlsx`.
 
 Request:
 

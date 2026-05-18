@@ -1,0 +1,139 @@
+{
+  "timestamp": "2026-05-18T12:45:24.867189+00:00",
+  "api_url": "http://127.0.0.1:8010",
+  "queries_file": "data/eval/sample_queries.jsonl",
+  "total_queries": 10,
+  "avg_latency_ms": 23,
+  "results": [
+    {
+      "query_id": "q001",
+      "query": "a person riding a motorbike",
+      "num_results": 20,
+      "latency_ms": 16,
+      "top5_frames": [
+        "video_001_f0000",
+        "video_001_f0001",
+        "video_001_f0002",
+        "video_001_f0003",
+        "video_001_f0004"
+      ]
+    },
+    {
+      "query_id": "q002",
+      "query": "a car on the road",
+      "num_results": 20,
+      "latency_ms": 30,
+      "top5_frames": [
+        "video_001_f0000",
+        "video_001_f0001",
+        "video_001_f0002",
+        "video_001_f0003",
+        "video_001_f0004"
+      ]
+    },
+    {
+      "query_id": "q003",
+      "query": "a group of people talking",
+      "num_results": 20,
+      "latency_ms": 12,
+      "top5_frames": [
+        "video_001_f0000",
+        "video_001_f0001",
+        "video_001_f0002",
+        "video_001_f0003",
+        "video_001_f0004"
+      ]
+    },
+    {
+      "query_id": "q004",
+      "query": "text on a sign",
+      "num_results": 20,
+      "latency_ms": 14,
+      "top5_frames": [
+        "video_001_f0000",
+        "video_001_f0001",
+        "video_001_f0002",
+        "video_001_f0003",
+        "video_001_f0004"
+      ]
+    },
+    {
+      "query_id": "q005",
+      "query": "an outdoor market",
+      "num_results": 20,
+      "latency_ms": 28,
+      "top5_frames": [
+        "video_001_f0000",
+        "video_001_f0001",
+        "video_001_f0002",
+        "video_001_f0003",
+        "video_001_f0004"
+      ]
+    },
+    {
+      "query_id": "q006",
+      "query": "a building with trees",
+      "num_results": 20,
+      "latency_ms": 25,
+      "top5_frames": [
+        "video_001_f0000",
+        "video_001_f0001",
+        "video_001_f0002",
+        "video_001_f0003",
+        "video_001_f0004"
+      ]
+    },
+    {
+      "query_id": "q007",
+      "query": "a person wearing a red shirt",
+      "num_results": 20,
+      "latency_ms": 25,
+      "top5_frames": [
+        "video_001_f0000",
+        "video_001_f0001",
+        "video_001_f0002",
+        "video_001_f0003",
+        "video_001_f0004"
+      ]
+    },
+    {
+      "query_id": "q008",
+      "query": "a river or lake",
+      "num_results": 20,
+      "latency_ms": 13,
+      "top5_frames": [
+        "video_001_f0000",
+        "video_001_f0001",
+        "video_001_f0002",
+        "video_001_f0003",
+        "video_001_f0004"
+      ]
+    },
+    {
+      "query_id": "q009",
+      "query": "food on a table",
+      "num_results": 20,
+      "latency_ms": 35,
+      "top5_frames": [
+        "video_001_f0000",
+        "video_001_f0001",
+        "video_001_f0002",
+        "video_001_f0003",
+        "video_001_f0004"
+      ]
+    },
+    {
+      "query_id": "q010",
+      "query": "a night street scene",
+      "num_results": 20,
+      "latency_ms": 31,
+      "top5_frames": [
+        "video_001_f0000",
+        "video_001_f0001",
+        "video_001_f0002",
+        "video_001_f0003",
+        "video_001_f0004"
+      ]
+    }
+  ]
+}
