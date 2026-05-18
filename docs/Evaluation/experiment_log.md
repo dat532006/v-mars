@@ -40,7 +40,24 @@ Mỗi entry theo format:
 
 ## Week 1
 
-*(Ghi log experiment đầu tiên ở đây khi có kết quả benchmark)*
+### [2026-05-18] W1 mock-mode API benchmark baseline
+- **Người:** Leader / System Architect
+- **Nhánh:** `feature/W1-leader-infra-setup`
+- **Module:** M07/M09/M12 baseline integration
+- **Thay đổi:** Chạy benchmark qua FastAPI local server ở mock search mode sau P0/P1/P2. Docker `up --build` đã thử nhưng bị chặn do Docker Desktop service stopped và không start được từ phiên hiện tại.
+- **Config:** `DB_PATH=data/vmars_benchmark_mock.db`, `api_url=http://127.0.0.1:8010`, `top_k=20`, search mode `mock`.
+- **Dataset:** 5 demo videos, 50 demo frames, 10 sample queries từ `data/eval/sample_queries.jsonl`.
+- **Report:** `data/eval/reports/benchmark_report_20260518_194524.json`
+- **Kết quả:**
+  | Metric | Trước | Sau | Delta |
+  |--------|-------|-----|-------|
+  | p@5 | - | N/A | N/A |
+  | p@10 | - | N/A | N/A |
+  | recall@20 | - | N/A | N/A |
+  | MRR | - | N/A | N/A |
+  | Avg query time (ms) | - | 23 | N/A |
+- **Kết luận:** Giữ làm W1 mock baseline cho API/runtime. Không dùng để kết luận chất lượng retrieval vì chưa có ground truth và chưa có real FAISS/OpenCLIP artifact.
+- **Notes:** Benchmark trả 20 results/query cho 10/10 sample queries. Docker runtime vẫn cần verify lại sau khi Docker Desktop engine chạy được.
 
 ---
 
@@ -60,4 +77,4 @@ Mỗi entry theo format:
 
 | Ngày | Thay đổi | p@5 | p@10 | recall@20 | MRR | Query time |
 |------|---------|-----|------|-----------|-----|------------|
-| (chưa có) | Baseline MVP1 | - | - | - | - | - |
+| 2026-05-18 | W1 mock-mode API benchmark baseline | N/A | N/A | N/A | N/A | 23ms |
