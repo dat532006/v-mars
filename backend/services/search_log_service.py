@@ -14,7 +14,7 @@ class SearchLogService:
         results: list[dict],
         total_time_ms: int,
         session_id: str | None = None,
-        filters: dict[str, Any] | None = None
+        filters: dict[str, Any] | None = None,
     ) -> None:
         """Persist search log to database."""
         conn = get_connection()

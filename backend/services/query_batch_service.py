@@ -55,7 +55,10 @@ class QueryBatchService:
         """Import batch and return queries list or error."""
         supported_types = {"csv", "json", "jsonl"}
         if request.source_type.lower() not in supported_types:
-            return [], f"Unsupported source_type: {request.source_type}. Supported types: {', '.join(supported_types)}"
+            return (
+                [],
+                f"Unsupported source_type: {request.source_type}. Supported types: {', '.join(supported_types)}",
+            )
 
         try:
             rows = QueryBatchService.read_query_source(request.source_path, request.source_type)

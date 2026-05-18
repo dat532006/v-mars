@@ -91,7 +91,14 @@ class SubmissionService:
         with output_path.open("w", encoding="utf-8", newline="") as file:
             writer = csv.DictWriter(
                 file,
-                fieldnames=["query_id", "video_id", "frame_id", "timestamp", "confidence", "method"],
+                fieldnames=[
+                    "query_id",
+                    "video_id",
+                    "frame_id",
+                    "timestamp",
+                    "confidence",
+                    "method",
+                ],
             )
             writer.writeheader()
             for row in rows:
@@ -100,7 +107,8 @@ class SubmissionService:
                     {
                         "query_id": row["query_id"],
                         "video_id": selected.get("video_id", ""),
-                        "frame_id": selected.get("frame_id") or selected.get("evidence_frame_id", ""),
+                        "frame_id": selected.get("frame_id")
+                        or selected.get("evidence_frame_id", ""),
                         "timestamp": selected.get("timestamp", ""),
                         "confidence": row["confidence"] if request.include_confidence else "",
                         "method": "manual",
@@ -119,7 +127,18 @@ class SubmissionService:
     def validate_submission(request, db_path: str) -> dict:
         """Validate submission file."""
         if request.adapter != "generic_csv":
-            return {"valid": False, "errors": [{"row": 0, "field": "adapter", "message": f"Unsupported adapter: {request.adapter}"}], "warnings": []}
+            return {
+                "valid": False,
+                "errors": [
+                    {
+                        "row": 0,
+                        "field": "adapter",
+                        "message": f"Unsupported adapter: {request.adapter}",
+                    }
+                ],
+                "warnings": [],
+            }
 
         from scripts.validate_submission import validate_csv
+
         return validate_csv(request.file, db_path=db_path)

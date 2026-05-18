@@ -101,7 +101,7 @@ async def search(request: SearchRequest) -> ApiResponse:
         search_mode=request.mode,
         results=results,
         total_time_ms=elapsed,
-        filters=request.filters.model_dump()
+        filters=request.filters.model_dump(),
     )
 
     return ApiResponse(
