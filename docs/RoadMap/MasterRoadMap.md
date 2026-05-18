@@ -112,8 +112,8 @@
 | MVP2: + OCR VN | 1/6 | ⬜ |
 | MVP3: + ASR + Object | 8/6 | ⬜ |
 | MVP4: + Rerank + UI | 15/6 | ⬜ |
-| Đăng ký thi: checklist + owner | 25/5 | ⬜ |
-| Đăng ký thi: nộp/xác nhận | Trước 15/6 | ⬜ |
+| Đăng ký thi: checklist + owner | 25/5 | ✅ Owner + checklist đã cập nhật 17/5 |
+| Đăng ký thi: nộp/xác nhận | Trước 15/6 | ✅ Đã nộp 17/5; ⬜ còn lưu bằng chứng nội bộ |
 | Đề sơ tuyển công bố | 25/6 | ⬜ |
 | Pipeline stable | 13/7 | ⬜ |
 | Sơ tuyển | Tháng 8 | ⬜ |

@@ -3,7 +3,7 @@
 > **Thời gian:** 9/6 → 15/6/2026
 > **Milestone:** Hệ thống đủ mock test kiểu VBS. Precision@10 > 0.5.
 > **Modules:** M02 (SigLIP), M10, M11, M12
-> **⚠️ Deadline đăng ký thi: 15/6!**
+> **⚠️ Deadline đăng ký thi: 15/6!** Checklist hiện ghi đã nộp 17/5; W4 cần xác nhận lại và lưu bằng chứng nội bộ.
 
 ---
 
@@ -15,7 +15,7 @@
 - [ ] UI: full keyboard shortcuts + submit workflow
 - [ ] Search similar frame (image-to-image)
 - [ ] **Mock test 50 queries → p@10 > 0.5**
-- [ ] **ĐĂNG KÝ THI trước 15/6**
+- [ ] **Xác nhận đăng ký + lưu bằng chứng nội bộ trước 15/6**
 
 ---
 
@@ -91,7 +91,7 @@
     - Confirmation dialog (toggleable)
     - Submission log (history)
     - Undo last submit
-  - [ ] API: `POST /api/submit {frame_id, query_id}`
+  - [ ] API: `POST /api/submit` ghi đủ `batch_id`, `query_id`, `dataset_scope`, answer, adapter/config/index version nếu có
   - [ ] Query batch panel: import/list query, save selected answer
   - [ ] Export submissions bằng adapter `generic_csv`/`generic_jsonl` trước khi BTC công bố format thật
   - [ ] Local validator chạy qua `/api/submission/validate`
@@ -108,10 +108,11 @@
 
 ## 👤 LEADER / SYSTEM ARCHITECT
 
-### Task 4.8: Mock Competition + Đăng ký
+### Task 4.8: Mock Competition + Xác nhận đăng ký
 - **Ước lượng:** 2 ngày
 - **Checklist:**
-  - [ ] **ĐĂNG KÝ THI trên website cuộc thi trước 15/6**
+  - [ ] **Xác nhận trạng thái đăng ký trên website/email trước 15/6**
+  - [ ] Lưu screenshot/email xác nhận vào thư mục team quản lý riêng, không commit thông tin cá nhân
   - [ ] Tổ chức mock test:
     - Chuẩn bị 50 queries (từ Task 1.8 + bổ sung)
     - Ground truth (đáp án đúng)
@@ -172,6 +173,6 @@
 - [ ] Pipeline online: query → parse → hybrid search → fusion → rerank → UI
 - [ ] UI: search → grid → preview → submit → shortcuts
 - [ ] Benchmark: p@10 > 0.5 trên 50 queries
-- [ ] Đã đăng ký thi AI Challenge 2026
+- [ ] Đã đăng ký thi AI Challenge 2026 và đã lưu bằng chứng nội bộ
 - [ ] experiment_log.md có dữ liệu 4 tuần
 - [ ] Toàn bộ code trên GitHub, nhánh `develop` stable

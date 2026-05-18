@@ -18,7 +18,8 @@ Phân tích query tiếng Việt tự nhiên của user thành cấu trúc JSON 
 |-------|------|---------|-------|
 | **Gemini Flash API** | 0 (cloud) | Nhanh, giá rẻ, tiếng Việt tốt | Cần internet |
 | **Qwen2.5 7B** (local) | ~8GB | Offline, tiếng Việt khá | Cần GPU mạnh |
-| GPT-4o-mini API | 0 (cloud) | Rất tốt | Tốn tiền hơn |
+
+> Theo `docs/Conventions/Rule.md`, approved stack mặc định cho M08 là Gemini Flash API hoặc Qwen2.5 7B local. Model/API khác chỉ dùng khi có approve riêng.
 
 ### Flow xử lý
 

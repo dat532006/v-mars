@@ -156,7 +156,7 @@ class VectorSearchEngine(BaseSearchEngine):
             text_features /= text_features.norm(dim=-1, keepdim=True)
 
         query_vec = text_features.cpu().numpy().astype("float32")
-        search_k = top_k * 3 if video_ids else top_k
+        search_k = min(self.index.ntotal, top_k * 50) if video_ids else top_k
         scores, indices = self.index.search(query_vec, search_k)
 
         results = []
