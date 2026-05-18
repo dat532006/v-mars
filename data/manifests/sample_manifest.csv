@@ -1,0 +1,4 @@
+release_id,video_id,filename,source_url,license,duration,description,has_audio
+sample_v001,video_001,video_001.mp4,https://www.youtube.com/watch?v=sample1,CC-BY,120,"news sample",true
+sample_v001,video_002,video_002.mp4,https://www.youtube.com/watch?v=sample2,CC-BY,60,"traffic sample",true
+sample_v001,video_003,video_003.mp4,https://www.youtube.com/watch?v=sample3,CC-BY,150,"event sample",true
