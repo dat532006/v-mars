@@ -89,10 +89,15 @@ def insert_from_metadata(conn: sqlite3.Connection, metadata_dir: str) -> None:
         print("  Use --demo flag for test data instead.")
         return
 
+    loaded_video_ids: list[str] = []
+    scope_release_id: str | None = None
+
     for json_file in sorted(meta_path.glob("*.json")):
-        data = json.loads(json_file.read_text(encoding="utf-8"))
+        data = json.loads(json_file.read_text(encoding="utf-8-sig"))
         vid = data.get("video_id", json_file.stem)
         release_id = data.get("release_id", "sample_v001")
+        scope_release_id = scope_release_id or release_id
+        loaded_video_ids.append(vid)
         video_metadata = {
             "release_id": release_id,
             "source_url": data.get("source_url"),
@@ -108,17 +113,6 @@ def insert_from_metadata(conn: sqlite3.Connection, metadata_dir: str) -> None:
                 data.get("source", "sample"),
                 data.get("manifest_path", "data/manifests/sample_manifest.csv"),
                 "Imported from M01 metadata JSON",
-            ),
-        )
-
-        conn.execute(
-            "INSERT OR IGNORE INTO data_scopes (scope_id, release_id, description, video_ids_json) "
-            "VALUES (?, ?, ?, ?)",
-            (
-                "all",
-                release_id,
-                "Default all scope",
-                "[]",
             ),
         )
 
@@ -159,6 +153,20 @@ def insert_from_metadata(conn: sqlite3.Connection, metadata_dir: str) -> None:
 
         conn.commit()
         print(f"  Loaded: {vid} ({len(data.get('frames', []))} frames)")
+
+    if loaded_video_ids:
+        conn.execute(
+            "INSERT OR REPLACE INTO data_scopes "
+            "(scope_id, release_id, description, video_ids_json) "
+            "VALUES (?, ?, ?, ?)",
+            (
+                "all",
+                scope_release_id or "sample_v001",
+                "Default all scope",
+                json.dumps(loaded_video_ids),
+            ),
+        )
+        conn.commit()
 
 
 def main() -> None:

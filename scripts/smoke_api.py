@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -74,6 +75,13 @@ def main() -> None:
         assert search_body["data"]["total"] == 3, search_body
         assert len(search_body["data"]["results"]) == 3, search_body
 
+        conn = sqlite3.connect(db_path)
+        try:
+            log_count = conn.execute("SELECT COUNT(*) FROM search_logs").fetchone()[0]
+        finally:
+            conn.close()
+        assert log_count == 1, f"expected one search log row, got {log_count}"
+
         scoped = client.post(
             "/api/search",
             json={
@@ -86,6 +94,37 @@ def main() -> None:
         scoped_body = scoped.json()
         assert scoped_body["success"] is False, scoped_body
         assert "Unknown scope_id" in scoped_body["message"], scoped_body
+
+        unsupported_import = client.post(
+            "/api/query-batch/import",
+            json={
+                "source_type": "xlsx",
+                "source_path": "data/eval/sample_queries.jsonl",
+                "batch_id": "smoke_unsupported",
+            },
+        )
+        assert unsupported_import.status_code == 200, unsupported_import.text
+        unsupported_import_body = unsupported_import.json()
+        assert unsupported_import_body["success"] is False, unsupported_import_body
+        assert "Unsupported source_type" in unsupported_import_body["message"]
+
+        unsupported_export = client.post(
+            "/api/submission/export",
+            json={"batch_id": "smoke", "adapter": "codabench_2025"},
+        )
+        assert unsupported_export.status_code == 200, unsupported_export.text
+        unsupported_export_body = unsupported_export.json()
+        assert unsupported_export_body["success"] is False, unsupported_export_body
+        assert "Unsupported adapter" in unsupported_export_body["message"]
+
+        unsupported_validate = client.post(
+            "/api/submission/validate",
+            json={"file": "submissions/missing.csv", "adapter": "codabench_2025"},
+        )
+        assert unsupported_validate.status_code == 200, unsupported_validate.text
+        unsupported_validate_body = unsupported_validate.json()
+        assert unsupported_validate_body["success"] is False, unsupported_validate_body
+        assert unsupported_validate_body["data"]["errors"][0]["field"] == "adapter"
 
     fallback_reason = get_search_fallback_reason()
     print("smoke_api: PASS")
