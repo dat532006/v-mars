@@ -40,11 +40,20 @@ Bất cứ khi nào Agent AI (hoặc thành viên Team mới) được khởi đ
 
 | # | File | Khi nào đọc |
 |---|------|-------------|
-| 10 | **`docs/Modules/1.OfflineLayer/M01_KeyframeExtraction.md`** ... `M07_Indexing.md` | Khi code Keyframe, Embedding, OCR, ASR, Object, Caption, Index |
-| 11 | **`docs/Modules/2.OnlineLayer/M08_QueryUnderstanding.md`** ... `M11_VLMReranking.md` | Khi code Query parse, Hybrid search, Fusion, Reranking |
+| 10.1 | **`docs/Modules/1.OfflineLayer/M01_KeyframeExtraction.md`** | Khi code keyframe extraction, audio extraction, timestamp mapping, frame/thumbnail metadata |
+| 10.2 | **`docs/Modules/1.OfflineLayer/M02_VisualEmbedding.md`** | Khi code OpenCLIP/SigLIP embedding cho keyframe |
+| 10.3 | **`docs/Modules/1.OfflineLayer/M03_OCR.md`** | Khi code OCR tiếng Việt, text detection/recognition, OCR metadata |
+| 10.4 | **`docs/Modules/1.OfflineLayer/M04_ASR.md`** | Khi code ASR, transcript, audio timestamp alignment |
+| 10.5 | **`docs/Modules/1.OfflineLayer/M05_ObjectDetection.md`** | Khi code object detection, bbox, count, color/object metadata |
+| 10.6 | **`docs/Modules/1.OfflineLayer/M06_Captioning.md`** | Khi code captioning cho selected keyframes/shots |
+| 10.7 | **`docs/Modules/1.OfflineLayer/M07_Indexing.md`** | Khi code indexing, vector/text index, metadata DB import |
+| 11.1 | **`docs/Modules/2.OnlineLayer/M08_QueryUnderstanding.md`** | Khi code query parse, query decomposition, query expansion |
+| 11.2 | **`docs/Modules/2.OnlineLayer/M09_HybridRetrieval.md`** | Khi code hybrid search, vector/BM25/object/filter retrieval |
+| 11.3 | **`docs/Modules/2.OnlineLayer/M10_ScoreFusion.md`** | Khi code score fusion, weighted fusion, RRF, dynamic weights |
+| 11.4 | **`docs/Modules/2.OnlineLayer/M11_VLMReranking.md`** | Khi code VLM reranking, top-K rerank, rerank scoring |
 | 12 | **`docs/Modules/3.InterfaceLayer/M12_SearchUI.md`** | Khi code Search UI manual, preview, filters, submit workflow |
 | 13 | **`docs/Modules/2.OnlineLayer/M13_AgentMode.md`** | Khi code Agent planner, tool executor, evaluator, auto-search |
-| 13 | **`docs/Process/Role.md`** | Khi cần biết ai làm module nào, phân vai thi đấu |
+| 14 | **`docs/Process/Role.md`** | Khi cần biết ai làm module nào, phân vai thi đấu |
 
 > 💡 **Prompt gợi ý cho đầu phiên:**
 > *"Đọc file `docs/VibeCode.md` và toàn bộ tài liệu nó trỏ tới. Đọc cả brief task của tôi (`<Role>`) và mọi người, rồi lên plan công việc cho tôi."*
