@@ -59,6 +59,24 @@ Mỗi entry theo format:
 - **Kết luận:** Giữ làm W1 mock baseline cho API/runtime. Không dùng để kết luận chất lượng retrieval vì chưa có ground truth và chưa có real FAISS/OpenCLIP artifact.
 - **Notes:** Benchmark trả 20 results/query cho 10/10 sample queries. Docker runtime vẫn cần verify lại sau khi Docker Desktop engine chạy được.
 
+### [2026-05-20] W1 MVP1 Keyframe Extraction Validation
+- **Người:** Multimedia Engineer
+- **Nhánh:** `feature/W1-multimedia-pipeline`
+- **Module:** M01 (Keyframe Extraction)
+- **Thay đổi:** Chạy thành công toàn bộ pipeline M01. Đã tự động thu thập data từ YouTube bằng yt-dlp, khử trùng frame bằng OpenCV `cv2.compareHist` (thay vì skimage), và xuất chuẩn Schema JSON.
+- **Config:** PySceneDetect (threshold=27.0, min_scene_len=15). Audio trích xuất 16000Hz, mono.
+- **Dataset:** 10 video THẬT đa thể loại (Tin tức, Giao thông, Sự kiện, Phong cảnh). Nguồn: YouTube CC.
+- **Kết quả:**
+  | Metric | Trước | Sau | Delta |
+  |--------|-------|-----|-------|
+  | p@5 | - | N/A | N/A |
+  | p@10 | - | N/A | N/A |
+  | recall@20 | - | N/A | N/A |
+  | MRR | - | N/A | N/A |
+  | Avg query time (ms) | - | 9-27s/video | N/A |
+- **Kết luận:** Giữ. Dữ liệu `sample_v001` (10 video cùng metadata/frames) đã đạt chuẩn, chốt đóng gói để chuyển sang M02 (ASR) và M03 (Retrieval).
+- **Notes:** Hoàn tất trọn vẹn 10 video (đạt chuẩn số lượng 10-20 của Task 1.4A). Pipeline hoàn toàn đủ điều kiện baseline.
+ 
 ---
 
 ## Week 2

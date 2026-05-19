@@ -12,7 +12,6 @@ import traceback
 from pathlib import Path
 from tqdm import tqdm
 from scenedetect import detect, ContentDetector
-from skimage.metrics import structural_similarity as ssim
 
 
 def parse_args():
@@ -40,8 +39,10 @@ def read_manifest(csv_path: str) -> dict:
 
 
 def extract_audio(video_path: Path, output_path: Path):
+    import os
+    ffmpeg_cmd = "ffmpeg.exe" if os.path.exists("ffmpeg.exe") else "ffmpeg"
     cmd = [
-        "ffmpeg", "-i", str(video_path),
+        ffmpeg_cmd, "-i", str(video_path),
         "-vn", "-acodec", "pcm_s16le", "-ar", "16000", "-ac", "1",
         str(output_path), "-y"
     ]
@@ -51,13 +52,18 @@ def extract_audio(video_path: Path, output_path: Path):
 def is_duplicate(img1, img2, threshold: float = 0.95) -> bool:
     if img1 is None or img2 is None:
         return False
-    # Convert to grayscale for SSIM
-    gray1 = cv2.cvtColor(img1, cv2.COLOR_BGR2GRAY)
-    gray2 = cv2.cvtColor(img2, cv2.COLOR_BGR2GRAY)
-    # Resize img2 to img1 size just in case, though they should be same
-    if gray1.shape != gray2.shape:
-        gray2 = cv2.resize(gray2, (gray1.shape[1], gray1.shape[0]))
-    score, _ = ssim(gray1, gray2, full=True)
+    # Use OpenCV Correlation Histogram comparison to avoid external dependencies like scikit-image
+    # Convert to HSV and compute histogram for Hue and Saturation
+    hsv1 = cv2.cvtColor(img1, cv2.COLOR_BGR2HSV)
+    hsv2 = cv2.cvtColor(img2, cv2.COLOR_BGR2HSV)
+    
+    hist1 = cv2.calcHist([hsv1], [0, 1], None, [50, 60], [0, 180, 0, 256])
+    hist2 = cv2.calcHist([hsv2], [0, 1], None, [50, 60], [0, 180, 0, 256])
+    
+    cv2.normalize(hist1, hist1, 0, 1, cv2.NORM_MINMAX)
+    cv2.normalize(hist2, hist2, 0, 1, cv2.NORM_MINMAX)
+    
+    score = cv2.compareHist(hist1, hist2, cv2.HISTCMP_CORREL)
     return score > threshold
 
 

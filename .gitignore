@@ -17,6 +17,9 @@ data/*
 *.pt
 *.pth
 models/
+ffmpeg.exe
+ffmpeg.zip
+ffmpeg-master-*/
 
 # Frontend
 node_modules/

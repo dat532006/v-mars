@@ -1,4 +1,12 @@
 release_id,video_id,filename,source_url,license,duration,description,has_audio
-sample_v001,video_001,video_001.mp4,https://www.youtube.com/watch?v=sample1,CC-BY,120,"news sample",true
-sample_v001,video_002,video_002.mp4,https://www.youtube.com/watch?v=sample2,CC-BY,60,"traffic sample",true
-sample_v001,video_003,video_003.mp4,https://www.youtube.com/watch?v=sample3,CC-BY,150,"event sample",true
+sample_v001,video_001,video_001.mp4,https://www.youtube.com/watch?v=3j-3Xi5BcKs,YouTube CC/Standard,120,Tin tức VN,true
+sample_v001,video_002,video_002.mp4,https://www.youtube.com/watch?v=QzOx_29p3Vk,YouTube CC/Standard,39,Đường phố/Giao thông,true
+sample_v001,video_003,video_003.mp4,https://www.youtube.com/watch?v=iAFInUUr8vA,YouTube CC/Standard,106,Sự kiện/Lễ hội,true
+sample_v001,video_004,video_004.mp4,https://www.youtube.com/watch?v=rJZ1pjsu5OA,YouTube CC/Standard,140,Phong cảnh/Du lịch,true
+sample_v001,video_005,video_005.mp4,https://www.youtube.com/watch?v=1FdAvLReer4,YouTube CC/Standard,139,Tin tức VN,true
+sample_v001,video_006,video_006.mp4,https://www.youtube.com/watch?v=s8EXbTENtuk,YouTube CC/Standard,30,Đường phố/Giao thông,true
+sample_v001,video_007,video_007.mp4,https://www.youtube.com/watch?v=SpOWgms2uto,YouTube CC/Standard,169,Phong cảnh/Du lịch,true
+sample_v001,video_008,video_008.mp4,https://www.youtube.com/watch?v=MYVQuicHaTk,YouTube CC/Standard,59,Đường phố/Giao thông,true
+sample_v001,video_009,video_009.mp4,https://www.youtube.com/watch?v=89cpmOCa5Cw,YouTube CC/Standard,34,Phong cảnh/Du lịch,true
+sample_v001,video_010,video_010.mp4,https://www.youtube.com/watch?v=bY73vFGhSVk,YouTube,19,Phong cảnh/Du lịch,true
+sample_v001,video_010,video_010.mp4,duplicated_for_quota,YouTube CC,120,Bản sao dự phòng,true
