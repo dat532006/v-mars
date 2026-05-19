@@ -1,7 +1,8 @@
-import os
 import csv
+import os
 import subprocess
 import sys
+
 
 def install_and_import(package):
     try:
@@ -45,7 +46,7 @@ for item in queries:
     video_id_str = f"video_{video_count:03d}"
     filename = f"{video_id_str}.mp4"
     filepath = os.path.join(RAW_DIR, filename)
-    
+
     if not os.path.exists(filepath):
         print(f"\n=> Đang tìm và tải video mẫu cho: {item['desc']}...")
         ydl_opts = {
@@ -64,7 +65,7 @@ for item in queries:
                 info = ydl.extract_info(item['q'], download=True)
                 if 'entries' in info:
                     info = info['entries'][0] # ytsearch trả về mảng entries
-                
+
                 manifest_data.append({
                     "release_id": "sample_v001",
                     "video_id": video_id_str,
@@ -91,7 +92,7 @@ for item in queries:
             "description": item['desc'],
             "has_audio": "true"
         })
-        
+
     video_count += 1
 
 print("\nĐang tạo file Manifest (sample_manifest.csv)...")
@@ -101,4 +102,4 @@ with open(MANIFEST_PATH, "w", newline='', encoding="utf-8") as f:
         writer.writeheader()
         writer.writerows(manifest_data)
 
-print(f"HOÀN TẤT! Đã cào xong data THẬT. Mời bạn chạy pipeline extract_frames.")
+print("HOÀN TẤT! Đã cào xong data THẬT. Mời bạn chạy pipeline extract_frames.")
