@@ -125,7 +125,7 @@ Raw Multimedia Data (Video/Image/Audio/Text)
 - **Input:** Vietnamese natural language query
 - **Output JSON:** `{main_subject, objects, attributes, scene, spatial, ocr_keywords, asr_keywords, query_variants[], scope_id}`
 - **Translation:** Vietnamese ↔ English tự động
-- **Model:** Gemini Flash / GPT-4o-mini (nếu được phép API) hoặc Qwen2.5 7B local
+- **Model:** Gemini Flash API nếu được phép API, hoặc Qwen2.5 7B local. Model/API khác chỉ dùng khi có approve riêng theo `docs/Conventions/Rule.md`.
 - **Độ ưu tiên:** P1 (tuần 3)
 
 ### M09: Hybrid Retrieval
@@ -224,6 +224,8 @@ Raw Multimedia Data (Video/Image/Audio/Text)
 
 ## 6.4. Data Schema
 
+> **Không dùng block SQL bên dưới để generate DDL.** Đây là core schema rút gọn để giải thích plan; source of truth cho schema đầy đủ là `docs/Architecture/database_schema.md`.
+
 ```sql
 CREATE TABLE videos (
     video_id TEXT PRIMARY KEY,
@@ -292,8 +294,8 @@ Latest schema update after review:
 
 - Bổ sung `dataset_releases` để version data/index theo release.
 - Bổ sung `data_scopes` để lọc batch/range qua `scope_id` hoặc `video_ids`.
-- Bổ sung `query_batches` và `query_items` để quản lý file truy vấn sơ tuyển.
-- Bổ sung `submission_log` để trace mọi lần export/upload, gồm public/private score nếu nền tảng hỗ trợ.
+- Bổ sung `query_batches` và `query_items` để quản lý file truy vấn sơ tuyển; `query_items` phải chống trùng bằng `UNIQUE(batch_id, query_id)`.
+- Bổ sung `submission_log` để trace mọi lần export/upload theo batch/scope/adapter/config/index, gồm public/private score nếu nền tảng hỗ trợ.
 - Chi tiết triển khai nằm ở `docs/Architecture/database_schema.md`; phần SQL trên là core schema rút gọn, không còn là schema đầy đủ cuối cùng.
 
 ---

@@ -1,6 +1,6 @@
 # 🗄️ DATABASE SCHEMA — V-MARS
 
-> **Version:** 1.0
+> **Version:** 1.1
 > **Source:** Plan P2 §6.4 + validation against M01-M13 module requirements
 > **Owner:** Leader / System Architect
 > **DB Engine:** SQLite (MVP W1-W2) → PostgreSQL (W3+)
@@ -81,6 +81,7 @@ CREATE TABLE frames (
     scene_type      TEXT,                -- 'outdoor', 'indoor', 'news_studio'
     is_keyframe     BOOLEAN DEFAULT TRUE,
     extraction_method TEXT DEFAULT 'scene_detect', -- 'scene_detect', 'fixed_interval'
+    release_id      TEXT,                -- data/index release, VD: 'sample_v001'
     metadata        TEXT,                -- JSON mở rộng
     created_at      TEXT DEFAULT (datetime('now'))
 );
@@ -124,6 +125,7 @@ CREATE INDEX idx_ocr_text ON ocr_results(text_normalized);
 **FTS Index cho OCR search:**
 ```sql
 -- SQLite FTS5
+-- Populated/rebuilt by offline indexing pipeline; no auto-sync triggers in W1.
 CREATE VIRTUAL TABLE ocr_fts USING fts5(
     frame_id,
     text_normalized,
@@ -167,6 +169,7 @@ CREATE INDEX idx_asr_time ON asr_segments(video_id, start_time);
 
 **FTS Index cho ASR search:**
 ```sql
+-- Populated/rebuilt by offline indexing pipeline; no auto-sync triggers in W1.
 CREATE VIRTUAL TABLE asr_fts USING fts5(
     video_id,
     transcript_normalized,
@@ -252,6 +255,7 @@ CREATE INDEX idx_captions_frame ON captions(frame_id);
 
 **FTS cho caption search:**
 ```sql
+-- Populated/rebuilt by offline indexing pipeline; no auto-sync triggers in W1.
 CREATE VIRTUAL TABLE caption_fts USING fts5(
     frame_id,
     caption_en,
@@ -332,21 +336,31 @@ CREATE INDEX idx_search_time ON search_logs(created_at);
 ```sql
 CREATE TABLE submission_log (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    batch_id        TEXT,               -- batch/query file hiện tại, nếu có
     query_id        TEXT,               -- ID query từ BTC (nếu có)
+    query_type      TEXT DEFAULT 'unknown', -- kis, qa, temporal, unknown
     query_text      TEXT NOT NULL,
+    dataset_scope   TEXT DEFAULT 'all', -- scope_id hoặc 'all'
     submitted_frame TEXT NOT NULL,       -- frame_id đã nộp
     submitted_video TEXT,               -- video_id
     submitted_time  REAL,               -- timestamp trong video
+    answer_text     TEXT,               -- cho Q&A/text answer nếu BTC yêu cầu
     confidence      REAL,               -- confidence score
     submission_rank INTEGER,            -- lần nộp thứ mấy cho query này
     is_correct      BOOLEAN,            -- kết quả (fill sau)
     time_to_submit  INTEGER,            -- ms từ lúc nhận query → submit
     method          TEXT DEFAULT 'manual', -- 'manual', 'agent'
+    adapter         TEXT,               -- generic_csv, generic_jsonl, manual_web_form, ...
+    export_file     TEXT,               -- file/version đã export hoặc upload
+    config_version  TEXT,               -- fusion/query config version
+    index_version   TEXT,               -- vector/text index version
+    public_score    REAL,
+    private_score_if_available REAL,
     created_at      TEXT DEFAULT (datetime('now'))
 );
 ```
 
-> **Lưu ý:** Format chính xác phụ thuộc BTC công bố 25/6. Bảng này là placeholder.
+> **Lưu ý:** Format chính xác phụ thuộc BTC công bố 25/6. Bảng này lưu internal submission record linh hoạt để adapter map sang CSV/JSONL/API/web-form chính thức.
 
 **Validation:**
 - ✅ M12 cần: ghi lại submission
@@ -407,7 +421,8 @@ CREATE TABLE query_batches (
 );
 
 CREATE TABLE query_items (
-    query_id        TEXT PRIMARY KEY,
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    query_id        TEXT NOT NULL,
     batch_id        TEXT NOT NULL REFERENCES query_batches(batch_id),
     query_text      TEXT NOT NULL,
     query_type      TEXT DEFAULT 'unknown', -- kis, qa, temporal, unknown
@@ -415,7 +430,8 @@ CREATE TABLE query_items (
     selected_answer TEXT,                    -- JSON: frame/time/answer_text
     confidence      REAL,
     notes           TEXT,
-    updated_at      TEXT DEFAULT (datetime('now'))
+    updated_at      TEXT DEFAULT (datetime('now')),
+    UNIQUE(batch_id, query_id)
 );
 
 CREATE INDEX idx_query_items_batch ON query_items(batch_id);
@@ -431,10 +447,10 @@ CREATE INDEX idx_query_items_status ON query_items(status);
 
 ## 3. SO SÁNH VỚI PLAN GỐC
 
-| Bảng | Plan P2 §6.4 | Schema v1.0 | Thay đổi |
+| Bảng | Plan P2 §6.4 | Schema v1.1 | Thay đổi |
 |------|:------------:|:-----------:|----------|
 | videos | ✅ | ✅ | Thêm: width, height, filesize, format, has_audio |
-| frames | ✅ | ✅ | Thêm: frame_index, extraction_method, is_keyframe |
+| frames | ✅ | ✅ | Thêm: frame_index, extraction_method, is_keyframe, release_id |
 | ocr_results | ✅ | ✅ | Thêm: language, ocr_engine. Tách bbox thành 4 cột |
 | asr_segments | ✅ | ✅ | Thêm: speaker_id, asr_model |
 | objects | ✅ | ✅ | Thêm: color_secondary, area_ratio, position, detector |

@@ -143,7 +143,7 @@ Các endpoint chính được chuẩn hóa trong `docs/Architecture/api_contract
 |---|---|---|
 | MVP local | Tuần 1-2, ít video | SQLite + FAISS + filesystem |
 | Production local | Trước sơ tuyển | PostgreSQL + Qdrant + filesystem |
-| API-enabled | Khi được phép internet/API | Gemini/GPT for query/VLM fallback |
+| API-enabled | Khi được phép internet/API | Gemini Flash API hoặc API/model khác đã được approve riêng |
 | Offline competition | Khi không chắc API được phép | Qwen local hoặc regex fallback, MiniCPM-V/top-K small, no network |
 | CPU fallback | Không có GPU | Precompute bằng Colab/Kaggle, runtime FAISS/FTS CPU |
 

@@ -36,7 +36,9 @@ docs/
 ├── Deployment/               ← 🚀 Setup/runbook/offline mode
 │   ├── setup.md
 │   └── deployment_guide.md
-├── Competition/              ← 🏆 Chiến thuật thi, submission, Codabench tham khảo
+├── Competition/              ← 🏆 Thông tin thi, đăng ký, submission, Codabench tham khảo
+│   ├── ai_challenge_2026_thong_tin_chi_tiet.md
+│   ├── registration_checklist.md
 │   ├── competition_strategy.md
 │   ├── submission_strategy.md
 │   └── codabench_submission_guide.md
@@ -65,23 +67,30 @@ docs/
 │   └── 3.InterfaceLayer/
 │       └── M12_SearchUI.md
 │
-├── Process/                  ← 👥 "Vai trò" — Phân chia công việc team
-│   └── Role.md
+├── Process/                  ← 👥 Vai trò, learning path, risk matrix
+│   ├── Role.md
+│   ├── LearningPath.md
+│   └── RiskMatrix.md
 │
 ├── TaskBrief/                ← 📋 "Hành động" — Task cụ thể cho từng người mỗi tuần
+│   ├── README.md
+│   ├── phase2_phase3_taskbriefs.md
 │   ├── Leader/
 │   ├── RetrievalEngineer/
 │   ├── MultimediaEngineer/
 │   ├── UIEngineer/
 │   └── LLMEngineer/
 │
+├── ContractForAI/            ← 📜 Contract đã/đang chờ approve trước khi code
+│
 ├── RoadMap/                  ← 🗺️ "Lộ trình" — Kế hoạch tổng thể & chi tiết tuần
 │   ├── MasterRoadMap.md
-│   ├── phase1_foundation/
-│   ├── phase2_enhance/
-│   └── phase3_competition/
+│   └── phase1_foundation/       ← Phase 2-3 hiện nằm trong TaskBrief/phase2_phase3_taskbriefs.md
 │
-└── PLAN-ai-challenge-research-p1/p2/p3.md  ← 📊 Nghiên cứu ban đầu
+└── Plan/
+    ├── PLAN-ai-challenge-research-p1.md
+    ├── PLAN-ai-challenge-research-p2.md
+    └── PLAN-ai-challenge-research-p3.md  ← 📊 Nghiên cứu ban đầu
 ```
 
 ---
@@ -113,7 +122,7 @@ Các file đã được gom theo nhóm thư mục, nhưng vẫn là tài liệu 
 3. **[AI Agent Rules](./Conventions/Rule.md):** Luật chơi cho AI Agent khi gen code.
 
 ### 🤖 BƯỚC 3.5: VIBE CODING
-📄 **[VibeCode Protocol](./VibeCode.md)** — Bộ 5 Bước Kim Cô khi dùng AI:
+📄 **[VibeCode Protocol](./VibeCode.md)** — Bộ 7 bước Kim Cô khi dùng AI (đánh số từ 0 đến 6):
 
 | Bước | Tên | Ý nghĩa |
 |:----:|:----|:--------|
@@ -121,7 +130,9 @@ Các file đã được gom theo nhóm thư mục, nhưng vẫn là tài liệu 
 | 1 | **Planning Mode** | Phân rã Micro-Task, đánh giá rủi ro |
 | 2 | **Ký Hợp Đồng** | Tạo contract.md, chờ Approve |
 | 3 | **Luật 200 Dòng** | Chống ảo giác, code incremental |
+| 4 | **Strict Ecosystem** | Không import lậu, bảo toàn data, giữ schema |
 | 5 | **Push Code Chuẩn** | Lint → đúng nhánh → commit convention → push |
+| 6 | **Benchmark & Log** | Chạy benchmark và ghi experiment log khi ảnh hưởng retrieval |
 
 ### 🗺️ BƯỚC 4: LỘ TRÌNH & THỰC THI
 1. **[Master RoadMap](./RoadMap/MasterRoadMap.md):** Kế hoạch 18 tuần thi đấu.
