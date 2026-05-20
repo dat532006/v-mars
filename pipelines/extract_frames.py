@@ -118,8 +118,7 @@ def process_video(video_path: Path, manifest_info: dict, args) -> dict | None:
             
             if existing.get("has_audio"):
                 audio_path = Path(args.output_audio) / f"{video_id}.wav"
-                audio_status = existing.get("audio_status", "")
-                if audio_status == "ok" and (not audio_path.exists() or audio_path.stat().st_size == 0):
+                if not audio_path.exists() or audio_path.stat().st_size == 0:
                     raise FileNotFoundError(f"Missing or empty audio file: {audio_path}")
 
             return None  # Valid, skip
