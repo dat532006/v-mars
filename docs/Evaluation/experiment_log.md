@@ -61,7 +61,7 @@ Mỗi entry theo format:
 
 ### [2026-05-20] W1 MVP1 Keyframe Extraction Validation
 - **Người:** Multimedia Engineer
-- **Nhánh:** `feature/W1-multimedia-pipeline`
+- **Nhánh:** `feature/W1-multimedia-keyframe-extraction`
 - **Module:** M01 (Keyframe Extraction)
 - **Thay đổi:** Chạy thành công toàn bộ pipeline M01. Đã tự động thu thập data từ YouTube bằng yt-dlp, khử trùng frame bằng OpenCV `cv2.compareHist` (thay vì skimage), và xuất chuẩn Schema JSON.
 - **Config:** PySceneDetect (threshold=27.0, min_scene_len=15). Audio trích xuất 16000Hz, mono.
@@ -74,8 +74,8 @@ Mỗi entry theo format:
   | recall@20 | - | N/A | N/A |
   | MRR | - | N/A | N/A |
   | Avg query time (ms) | - | 9-27s/video | N/A |
-- **Kết luận:** Giữ. Dữ liệu `sample_v001` (10 video cùng metadata/frames) đã đạt chuẩn, chốt đóng gói để chuyển sang M02 (ASR) và M03 (Retrieval).
-- **Notes:** Hoàn tất trọn vẹn 10 video (đạt chuẩn số lượng 10-20 của Task 1.4A). Pipeline hoàn toàn đủ điều kiện baseline.
+- **Kết luận:** Giữ làm baseline. Dữ liệu `sample_v001` (10 video cùng metadata/frames) chốt đóng gói để chuyển sang M02 (Visual Embedding), M03 (OCR), M04 (ASR). Lưu ý: dataset chưa đạt 30-60 phút tổng duration theo contract — cần bổ sung video.
+- **Notes:** Pipeline hoàn tất 10 video. Cần bổ sung thêm video 1-5 phút/clip để đạt mốc 30 phút tổng duration theo Task 1.4A.
  
 ---
 
