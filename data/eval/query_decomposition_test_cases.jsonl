@@ -1,0 +1,20 @@
+{"id":"t001","query_vi":"người đi xe máy trên cầu vào buổi sáng","expected_query_type":"visual","expected_answer_mode":"frame","expected_signals":["openclip"],"expected_objects":["person","motorbike","bridge"]}
+{"id":"t002","query_vi":"biển hiệu có chữ UBND phường","expected_query_type":"ocr","expected_answer_mode":"frame","expected_signals":["ocr_bm25","openclip"],"expected_ocr_keywords":["UBND","phường"]}
+{"id":"t003","query_vi":"ai đó nói về trường đại học trong phóng sự","expected_query_type":"asr","expected_answer_mode":"segment","expected_signals":["asr_bm25"],"expected_asr_keywords":["trường đại học"]}
+{"id":"t004","query_vi":"ba người mặc áo trắng đứng cạnh xe buýt","expected_query_type":"object","expected_answer_mode":"frame","expected_signals":["object_filter","openclip"],"expected_counts":{"person":3}}
+{"id":"t005","query_vi":"người phụ nữ đứng trước biển UBND nói về giáo dục","expected_query_type":"mixed","expected_answer_mode":"segment","expected_signals":["openclip","ocr_bm25","asr_bm25"]}
+{"id":"t006","query_vi":"dòng chữ trên bảng thông báo là gì","expected_query_type":"qa","expected_answer_mode":"text","expected_signals":["ocr_bm25"],"evidence_required":true}
+{"id":"t007","query_vi":"sau khi phóng viên kết thúc phần giới thiệu, cảnh nào xuất hiện","expected_query_type":"temporal","expected_answer_mode":"segment","expected_signals":["asr_bm25","temporal_expand"]}
+{"id":"t008","query_vi":"một chiếc xe máy màu đỏ chạy qua ngã tư","expected_query_type":"object","expected_answer_mode":"frame","expected_signals":["object_filter","openclip"],"expected_attributes":{"color":["red"]}}
+{"id":"t009","query_vi":"người đàn ông đang phát biểu trong hội trường","expected_query_type":"mixed","expected_answer_mode":"segment","expected_signals":["openclip","asr_bm25"]}
+{"id":"t010","query_vi":"logo Vinamilk xuất hiện trên bảng quảng cáo","expected_query_type":"ocr","expected_answer_mode":"frame","expected_signals":["ocr_bm25","openclip"],"expected_ocr_keywords":["Vinamilk"]}
+{"id":"t011","query_vi":"cảnh bãi biển có nhiều người đi bộ","expected_query_type":"visual","expected_answer_mode":"frame","expected_signals":["openclip"]}
+{"id":"t012","query_vi":"hai học sinh mặc đồng phục xanh đang qua đường","expected_query_type":"object","expected_answer_mode":"frame","expected_signals":["object_filter","openclip"],"expected_counts":{"person":2}}
+{"id":"t013","query_vi":"người trong video nhắc đến biến đổi khí hậu","expected_query_type":"asr","expected_answer_mode":"segment","expected_signals":["asr_bm25"],"expected_asr_keywords":["biến đổi khí hậu"]}
+{"id":"t014","query_vi":"tên đơn vị trên biển hiệu trước cổng trường là gì","expected_query_type":"qa","expected_answer_mode":"text","expected_signals":["ocr_bm25","openclip"],"evidence_required":true}
+{"id":"t015","query_vi":"trước cảnh xe cứu thương đi qua có hình ảnh gì","expected_query_type":"temporal","expected_answer_mode":"segment","expected_signals":["openclip","temporal_expand"]}
+{"id":"t016","query_vi":"một nhóm người ngồi trong quán cà phê ngoài trời","expected_query_type":"visual","expected_answer_mode":"frame","expected_signals":["openclip"]}
+{"id":"t017","query_vi":"bảng chỉ dẫn có chữ lối ra ở bên phải khung hình","expected_query_type":"ocr","expected_answer_mode":"frame","expected_signals":["ocr_bm25","openclip"],"expected_spatial":"right"}
+{"id":"t018","query_vi":"người mặc áo vàng cầm micro trên sân khấu","expected_query_type":"object","expected_answer_mode":"frame","expected_signals":["object_filter","openclip"],"expected_objects":["person","microphone"]}
+{"id":"t019","query_vi":"đoạn video nói về an toàn giao thông và có cảnh đường phố đông xe","expected_query_type":"mixed","expected_answer_mode":"segment","expected_signals":["asr_bm25","openclip","object_filter"]}
+{"id":"t020","query_vi":"màu áo của người đang đứng cạnh biển hiệu UBND là gì","expected_query_type":"qa","expected_answer_mode":"text","expected_signals":["openclip","ocr_bm25"],"evidence_required":true}
