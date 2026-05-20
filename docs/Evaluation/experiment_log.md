@@ -65,7 +65,7 @@ Mỗi entry theo format:
 - **Module:** M01 (Keyframe Extraction)
 - **Thay đổi:** Chạy thành công toàn bộ pipeline M01. Đã tự động thu thập data từ YouTube bằng yt-dlp, khử trùng frame bằng OpenCV SSIM/GaussianBlur (thay vì skimage), và xuất chuẩn Schema JSON.
 - **Config:** PySceneDetect (threshold=27.0, min_scene_len=15). Audio trích xuất 16000Hz, mono.
-- **Dataset:** 15 video THẬT đa thể loại (Tin tức, Giao thông, Sự kiện, Phong cảnh). Nguồn: YouTube CC.
+- **Dataset:** 15 video THẬT đa thể loại (Tin tức, Giao thông, Sự kiện, Phong cảnh). Nguồn: YouTube CC và YouTube Standard.
 - **Kết quả:**
   | Metric | Trước | Sau | Delta |
   |--------|-------|-----|-------|
@@ -74,7 +74,7 @@ Mỗi entry theo format:
   | recall@20 | - | N/A | N/A |
   | MRR | - | N/A | N/A |
   | Avg query time (ms) | - | 9-27s/video | N/A |
-- **Kết luận:** Giữ làm baseline. Dữ liệu `sample_v001` (15 video cùng metadata/frames) chốt đóng gói để chuyển sang M02 (Visual Embedding), M03 (OCR), M04 (ASR). Lưu ý: dataset ĐÃ đạt 30-60 phút tổng duration theo contract.
+- **Kết luận:** Giữ làm baseline. Dữ liệu `sample_v001` (15 video cùng metadata/frames) chốt đóng gói để chuyển sang M02 (Visual Embedding), M03 (OCR), M04 (ASR). Lưu ý: dataset ĐÃ đạt tổng duration ~35.3 phút theo contract.
 - **Notes:** Pipeline hoàn tất 15 video.
  
 ---

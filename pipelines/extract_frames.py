@@ -105,11 +105,25 @@ def process_video(video_path: Path, manifest_info: dict, args) -> dict | None:
         try:
             with open(metadata_out_path, 'r', encoding='utf-8') as mf:
                 existing = json.load(mf)
-            for fr in existing.get("frames", []):
+            
+            frames = existing.get("frames", [])
+            if not frames or existing.get("total_frames_extracted", 0) == 0:
+                raise ValueError("Metadata contains no frames")
+
+            for fr in frames:
                 if not Path(fr["frame_path"]).exists():
                     raise FileNotFoundError(f"Missing frame: {fr['frame_path']}")
+                if not Path(fr["thumbnail_path"]).exists():
+                    raise FileNotFoundError(f"Missing thumbnail: {fr['thumbnail_path']}")
+            
+            if existing.get("has_audio"):
+                audio_path = Path(args.output_audio) / f"{video_id}.wav"
+                audio_status = existing.get("audio_status", "")
+                if audio_status == "ok" and (not audio_path.exists() or audio_path.stat().st_size == 0):
+                    raise FileNotFoundError(f"Missing or empty audio file: {audio_path}")
+
             return None  # Valid, skip
-        except (json.JSONDecodeError, KeyError, FileNotFoundError) as e:
+        except (json.JSONDecodeError, KeyError, ValueError, FileNotFoundError) as e:
             print(f"  [WARN] Corrupt/incomplete output for {video_id}, re-processing: {e}")
 
     # Create video specific output dirs
