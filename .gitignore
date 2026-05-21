@@ -48,6 +48,7 @@ Thumbs.db
 .agent/
 
 # AI workflow artifacts (internal only)
+.codegraph/
 docs/ContractForAI/
 docs/note/
 docs/notes/
