@@ -1,3 +1,5 @@
+import { FiList } from 'react-icons/fi';
+
 interface QueryItem {
   query_id: string;
   query_text: string;
@@ -17,59 +19,143 @@ const MOCK_QUERIES: QueryItem[] = [
   { query_id: 'q005', query_text: 'người nói về giáo dục', query_type: 'qa', status: 'todo' },
 ];
 
-const STATUS_COLORS: Record<string, string> = {
-  todo: 'text-slate-500',
-  searching: 'text-yellow-400',
-  selected: 'text-green-400',
-  exported: 'text-blue-400',
+/** Chip colors: secondary-tinted for both types (single-accent rule) */
+const TYPE_CHIP_STYLES: Record<string, React.CSSProperties> = {
+  kis: {
+    background: 'rgba(139, 122, 165, 0.15)',
+    color: 'var(--color-secondary)',
+    border: '1px solid rgba(139, 122, 165, 0.25)',
+  },
+  qa: {
+    background: 'rgba(246, 238, 255, 0.08)',
+    color: 'var(--color-primary)',
+    border: '1px solid rgba(246, 238, 255, 0.15)',
+  },
+  temporal: {
+    background: 'rgba(139, 122, 165, 0.1)',
+    color: 'var(--color-secondary)',
+    border: '1px solid rgba(139, 122, 165, 0.2)',
+  },
+  unknown: {
+    background: 'rgba(111, 95, 136, 0.1)',
+    color: 'var(--text-muted)',
+    border: '1px solid rgba(111, 95, 136, 0.2)',
+  },
 };
 
-const TYPE_BADGES: Record<string, string> = {
-  kis: 'bg-purple-500/20 text-purple-300',
-  qa: 'bg-emerald-500/20 text-emerald-300',
-  temporal: 'bg-amber-500/20 text-amber-300',
-  unknown: 'bg-slate-500/20 text-slate-300',
+const STATUS_CHIP_STYLES: Record<string, React.CSSProperties> = {
+  todo: {
+    background: 'rgba(111, 95, 136, 0.1)',
+    color: 'var(--text-muted)',
+    border: '1px solid rgba(111, 95, 136, 0.2)',
+  },
+  searching: {
+    background: 'rgba(255, 61, 202, 0.1)',
+    color: 'var(--color-tertiary)',
+    border: '1px solid rgba(255, 61, 202, 0.25)',
+  },
+  selected: {
+    background: 'rgba(246, 238, 255, 0.08)',
+    color: 'var(--color-primary)',
+    border: '1px solid rgba(246, 238, 255, 0.15)',
+  },
+  exported: {
+    background: 'rgba(139, 122, 165, 0.12)',
+    color: 'var(--color-secondary)',
+    border: '1px solid rgba(139, 122, 165, 0.2)',
+  },
 };
 
 export default function QueryBatchPanel({ onSelectQuery }: QueryBatchPanelProps) {
   return (
-    <div className="bg-slate-900/80 rounded-xl p-4 border border-slate-700/50">
-      <div className="flex items-center justify-between mb-3">
-        <h3 className="text-sm font-semibold text-slate-300">
-          📋 Query Batch (Mock)
+    <div
+      className="p-5"
+      style={{
+        background: 'var(--color-surface)',
+        borderRadius: 'var(--rounded-lg)',
+        border: '1px solid var(--border-subtle)',
+      }}
+    >
+      <div
+        className="flex items-center justify-between mb-4 pb-3"
+        style={{ borderBottom: '1px solid var(--border-subtle)' }}
+      >
+        <h3
+          className="text-xs font-bold uppercase tracking-wider flex items-center gap-2"
+          style={{ color: 'var(--color-primary)', letterSpacing: '0.06em' }}
+        >
+          <FiList size={14} style={{ color: 'var(--color-secondary)' }} />
+          Danh sách Truy vấn
         </h3>
-        <span className="text-xs text-slate-500">
-          Scope: <span className="text-slate-400">all</span>
+        <span
+          className="text-[10px] px-2 py-0.5 font-label"
+          style={{
+            background: 'var(--color-neutral)',
+            borderRadius: 'var(--rounded-sm)',
+            border: '1px solid var(--border-subtle)',
+            color: 'var(--color-secondary)',
+          }}
+        >
+          Scope: <span style={{ color: 'var(--color-tertiary)', fontWeight: 600 }}>all</span>
         </span>
       </div>
 
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         {MOCK_QUERIES.map((q) => (
           <button
             key={q.query_id}
             onClick={() => onSelectQuery(q.query_text)}
-            className="w-full text-left px-3 py-2.5 rounded-lg bg-slate-800/50
-                       hover:bg-slate-700/70 text-sm transition-colors
-                       flex items-center gap-3 group"
+            className="w-full text-left px-3 py-3 text-sm transition-all duration-200
+                       flex items-center gap-2 group cursor-pointer
+                       focus-visible:ring-2 focus-visible:outline-none"
+            style={{
+              background: 'var(--color-neutral)',
+              borderRadius: 'var(--rounded-md)',
+              border: '1px solid var(--border-subtle)',
+            }}
+            onMouseEnter={(e) => {
+              (e.currentTarget as HTMLElement).style.borderColor = 'var(--color-tertiary)';
+            }}
+            onMouseLeave={(e) => {
+              (e.currentTarget as HTMLElement).style.borderColor = 'var(--border-subtle)';
+            }}
           >
-            <span className="text-slate-500 font-mono text-xs shrink-0">
+            <span className="font-label text-[10px] shrink-0" style={{ color: 'var(--text-muted)' }}>
               {q.query_id}
             </span>
-            <span className={`text-xs px-1.5 py-0.5 rounded ${TYPE_BADGES[q.query_type]} shrink-0`}>
+            <span
+              className="text-[10px] uppercase font-label px-2 py-0.5 shrink-0"
+              style={{
+                borderRadius: 'var(--rounded-sm)',
+                ...TYPE_CHIP_STYLES[q.query_type],
+              }}
+            >
               {q.query_type}
             </span>
-            <span className="text-slate-300 truncate flex-1 group-hover:text-white transition-colors">
+            <span
+              className="text-xs truncate flex-1 transition-colors"
+              style={{ color: 'var(--color-secondary)' }}
+            >
               {q.query_text}
             </span>
-            <span className={`text-xs shrink-0 ${STATUS_COLORS[q.status]}`}>
+            <span
+              className="text-[10px] px-2 py-0.5 shrink-0 font-label"
+              style={{
+                borderRadius: 'var(--rounded-sm)',
+                ...STATUS_CHIP_STYLES[q.status],
+              }}
+            >
               {q.status}
             </span>
           </button>
         ))}
       </div>
 
-      <p className="text-xs text-slate-600 mt-3 text-center">
-        Click query để đưa vào ô tìm kiếm
+      <p
+        className="text-[10px] mt-4 text-center leading-relaxed font-label"
+        style={{ color: 'var(--text-muted)' }}
+      >
+        Click một dòng để nhập tự động và thực hiện truy xuất
       </p>
     </div>
   );

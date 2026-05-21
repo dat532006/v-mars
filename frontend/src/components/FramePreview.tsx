@@ -1,4 +1,4 @@
-import { useEffect, useCallback } from 'react';
+import { useEffect, useCallback, useRef } from 'react';
 import { FiX } from 'react-icons/fi';
 import type { SearchResult } from '../types';
 import { getImageUrl } from '../utils/api';
@@ -11,6 +11,7 @@ interface FramePreviewProps {
 
 export default function FramePreview({ result, onClose }: FramePreviewProps) {
   const frameSrc = getImageUrl(result.frame_url ?? result.thumbnail_url);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
@@ -21,60 +22,140 @@ export default function FramePreview({ result, onClose }: FramePreviewProps) {
 
   useEffect(() => {
     document.addEventListener('keydown', handleKeyDown);
+    // Tự động focus vào hộp thoại khi mount để phím tắt hoạt động ngay lập tức
+    dialogRef.current?.focus();
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [handleKeyDown]);
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center
-                 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      style={{ background: 'rgba(20, 10, 31, 0.85)', backdropFilter: 'blur(8px)' }}
       onClick={onClose}
+      role="presentation"
     >
       <div
-        className="bg-slate-900 rounded-xl p-5 max-w-lg w-full mx-4 relative
-                   border border-slate-700 shadow-2xl"
+        ref={dialogRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="modal-title"
+        className="p-6 max-w-xl w-full relative focus:outline-none transition-all duration-300"
+        style={{
+          background: 'var(--color-surface)',
+          border: '1px solid var(--border-subtle)',
+          borderRadius: 'var(--rounded-lg)',
+          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
+        }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Close button */}
-        <button
-          onClick={onClose}
-          className="absolute top-3 right-3 text-slate-400 hover:text-white
-                     transition-colors p-1 rounded-lg hover:bg-slate-800"
+        {/* Header Modal */}
+        <div
+          className="flex items-center justify-between mb-4 pb-3"
+          style={{ borderBottom: '1px solid var(--border-subtle)' }}
         >
-          <FiX size={22} />
-        </button>
+          <h3
+            id="modal-title"
+            className="text-base font-bold flex items-center gap-2"
+            style={{ color: 'var(--color-primary)' }}
+          >
+            <span
+              className="w-2.5 h-2.5 rounded-full animate-ping"
+              style={{ background: 'var(--color-tertiary)' }}
+            ></span>
+            Chi tiết Khung hình #{result.rank}
+          </h3>
+          <button
+            onClick={onClose}
+            aria-label="Đóng hộp thoại"
+            className="p-1.5 transition-colors cursor-pointer
+                       focus-visible:ring-2 focus-visible:outline-none"
+            style={{
+              color: 'var(--color-secondary)',
+              borderRadius: 'var(--rounded-md)',
+            }}
+            onMouseEnter={(e) => {
+              (e.currentTarget as HTMLElement).style.color = 'var(--color-primary)';
+              (e.currentTarget as HTMLElement).style.background = 'var(--color-neutral)';
+            }}
+            onMouseLeave={(e) => {
+              (e.currentTarget as HTMLElement).style.color = 'var(--color-secondary)';
+              (e.currentTarget as HTMLElement).style.background = 'transparent';
+            }}
+          >
+            <FiX size={20} />
+          </button>
+        </div>
 
         {/* Frame image */}
-        <ImageWithFallback
-          key={frameSrc}
-          src={frameSrc}
-          alt={result.frame_id}
-          className="w-full max-h-[336px] object-contain rounded-lg bg-slate-800"
-        />
+        <div
+          className="relative overflow-hidden flex items-center justify-center p-1"
+          style={{
+            background: 'var(--color-neutral)',
+            border: '1px solid var(--border-subtle)',
+            borderRadius: 'var(--rounded-md)',
+          }}
+        >
+          <ImageWithFallback
+            key={frameSrc}
+            src={frameSrc}
+            alt={`Khung hình phóng to số ${result.frame_id}`}
+            className="w-full max-h-[380px] object-contain"
+            style={{ borderRadius: 'var(--rounded-md)' }}
+          />
+        </div>
 
-        {/* Frame metadata */}
-        <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
-          <div className="bg-slate-800 rounded-lg px-3 py-2">
-            <span className="text-slate-500 text-xs">Frame</span>
-            <p className="text-slate-200 font-mono truncate">{result.frame_id}</p>
-          </div>
-          <div className="bg-slate-800 rounded-lg px-3 py-2">
-            <span className="text-slate-500 text-xs">Video</span>
-            <p className="text-slate-200 font-mono truncate">{result.video_id}</p>
-          </div>
-          <div className="bg-slate-800 rounded-lg px-3 py-2">
-            <span className="text-slate-500 text-xs">Timestamp</span>
-            <p className="text-slate-200 font-mono">{result.timestamp.toFixed(1)}s</p>
-          </div>
-          <div className="bg-slate-800 rounded-lg px-3 py-2">
-            <span className="text-slate-500 text-xs">Score</span>
-            <p className="text-slate-200 font-mono">{result.score.toFixed(4)}</p>
+        {/* Frame metadata grid */}
+        <div className="mt-5 space-y-3">
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            {[
+              { label: 'Mã Frame', value: result.frame_id, isAccent: false },
+              { label: 'Mã Video', value: result.video_id, isAccent: false },
+              { label: 'Thời điểm', value: `${result.timestamp.toFixed(2)}s`, isAccent: true },
+              { label: 'Độ tương đồng', value: result.score.toFixed(5), isAccent: true },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="p-3"
+                style={{
+                  background: 'var(--color-neutral)',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: 'var(--rounded-md)',
+                }}
+              >
+                <span
+                  className="text-[10px] font-semibold uppercase tracking-wider font-label block"
+                  style={{ color: 'var(--text-muted)', letterSpacing: '0.06em' }}
+                >
+                  {item.label}
+                </span>
+                <p
+                  className={`font-label text-xs truncate mt-0.5 ${item.isAccent ? 'text-sm font-bold' : ''}`}
+                  title={typeof item.value === 'string' ? item.value : undefined}
+                  style={{ color: item.isAccent ? 'var(--color-tertiary)' : 'var(--color-primary)' }}
+                >
+                  {item.value}
+                </p>
+              </div>
+            ))}
           </div>
         </div>
 
         {/* Keyboard hint */}
-        <p className="text-xs text-slate-600 text-center mt-3">
-          Nhấn <kbd className="bg-slate-800 px-1.5 py-0.5 rounded text-slate-400">Esc</kbd> để đóng
+        <p className="text-[10px] text-center mt-4" style={{ color: 'var(--text-muted)' }}>
+          Nhấn{' '}
+          <kbd
+            className="px-1.5 py-0.5 font-label"
+            style={{
+              background: 'var(--color-neutral)',
+              border: '1px solid var(--border-subtle)',
+              borderRadius: 'var(--rounded-sm)',
+              color: 'var(--color-secondary)',
+            }}
+          >
+            Esc
+          </kbd>{' '}
+          hoặc click ngoài vùng để đóng hộp thoại
         </p>
       </div>
     </div>

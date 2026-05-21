@@ -1,1 +1,76 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
 @import "tailwindcss";
+
+/* ═══════════════════════════════════════════════════════════════
+   V-MARS Design Tokens — Neon Arcade (design.md compliant)
+   ═══════════════════════════════════════════════════════════════ */
+:root {
+  /* Canonical palette (design.md) */
+  --color-primary: #F6EEFF;
+  --color-secondary: #8B7AA5;
+  --color-tertiary: #FF3DCA;
+  --color-neutral: #140A1F;
+  --color-surface: #1E1330;
+  --color-on-primary: #140A1F;
+
+  /* Derived tokens */
+  --text-muted: #6f5f88;
+  --border-subtle: rgba(139, 122, 165, 0.18);
+  --surface-elevated: #231740;
+
+  /* Error tokens */
+  --danger-bg: rgba(127, 29, 29, 0.22);
+  --danger-border: rgba(248, 113, 113, 0.35);
+  --danger-text: #ff7b8a;
+
+  /* Border radius (design.md) */
+  --rounded-sm: 4px;
+  --rounded-md: 8px;
+  --rounded-lg: 12px;
+
+  /* Typography (design.md) */
+  --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  --font-label: 'Space Mono', monospace;
+
+  font-family: var(--font-display);
+  color: var(--color-primary);
+  background-color: var(--color-neutral);
+}
+
+.font-label {
+  font-family: var(--font-label);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   Animations
+   ═══════════════════════════════════════════════════════════════ */
+@keyframes pulse-shimmer {
+  0%, 100% {
+    opacity: 1;
+    background-color: rgba(30, 19, 48, 0.6);
+  }
+  50% {
+    opacity: 0.4;
+    background-color: rgba(20, 10, 31, 0.6);
+  }
+}
+
+.animate-pulse-shimmer {
+  animation: pulse-shimmer 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.animate-spin-slow {
+  animation: spin-slow 1.2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse-shimmer,
+  .animate-spin-slow {
+    animation: none;
+  }
+}

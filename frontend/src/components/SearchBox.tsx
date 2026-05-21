@@ -22,34 +22,52 @@ export default function SearchBox({ value, onChange, onSearch, loading }: Search
   };
 
   return (
-    <form onSubmit={handleSubmit} className="flex gap-3 w-full max-w-3xl mx-auto">
+    <form
+      onSubmit={handleSubmit}
+      className="flex gap-3 w-full max-w-[920px] mx-auto"
+      style={{ marginTop: '40px' }}
+    >
       <input
         ref={inputRef}
+        id="search-input"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Nhập truy vấn tìm kiếm..."
-        className="flex-1 px-4 py-3 rounded-lg bg-slate-800 border border-slate-600
-                   text-white placeholder-slate-400 focus:outline-none focus:ring-2
-                   focus:ring-blue-500 focus:border-transparent transition-all"
+        placeholder="Nhập truy vấn tìm kiếm để định vị khung hình..."
+        aria-label="Truy vấn tìm kiếm hình ảnh"
+        className="flex-1 py-3.5 px-5 text-base transition-all duration-200
+                   focus:outline-none focus-visible:ring-2"
+        style={{
+          height: '60px',
+          borderRadius: 'var(--rounded-lg)',
+          border: '1px solid var(--border-subtle)',
+          background: 'var(--color-surface)',
+          color: 'var(--color-primary)',
+          fontFamily: 'var(--font-display)',
+        }}
       />
       <button
         type="submit"
         disabled={loading || !value.trim()}
-        className="px-6 py-3 rounded-lg bg-gradient-to-r from-blue-600 to-purple-600
-                   text-white font-medium hover:from-blue-500 hover:to-purple-500
-                   disabled:opacity-50 disabled:cursor-not-allowed
-                   flex items-center gap-2 transition-all"
+        aria-label="Tìm kiếm"
+        className="flex items-center justify-center transition-all duration-200
+                   disabled:opacity-40 disabled:cursor-not-allowed
+                   focus-visible:ring-2 focus-visible:outline-none cursor-pointer
+                   hover:opacity-85 active:scale-95"
+        style={{
+          width: '60px',
+          height: '60px',
+          borderRadius: 'var(--rounded-lg)',
+          background: 'var(--color-tertiary)',
+          color: 'var(--color-on-primary)',
+          border: 'none',
+        }}
       >
         {loading ? (
-          <FiLoader className="animate-spin" size={18} />
+          <FiLoader className="animate-spin-slow" size={22} />
         ) : (
-          <>
-            <FiSearch size={18} />
-            Tìm kiếm
-          </>
+          <FiSearch size={22} />
         )}
       </button>
     </form>
   );
 }
-

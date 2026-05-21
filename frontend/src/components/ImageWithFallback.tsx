@@ -7,6 +7,7 @@ interface ImageWithFallbackProps {
   alt: string;
   className?: string;
   loading?: 'lazy' | 'eager';
+  style?: React.CSSProperties;
 }
 
 /**
@@ -18,6 +19,7 @@ export default function ImageWithFallback({
   alt,
   className,
   loading,
+  style,
 }: ImageWithFallbackProps) {
   const [hasError, setHasError] = useState(false);
 
@@ -27,10 +29,10 @@ export default function ImageWithFallback({
       alt={alt}
       className={className}
       loading={loading}
+      style={style}
       onError={() => {
         setHasError(true);
       }}
     />
   );
 }
-
