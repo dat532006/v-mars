@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
 import api from '../utils/api';
 import type { SearchResult, SearchResponse } from '../types';
@@ -12,8 +12,16 @@ export default function useSearch() {
   const [warnings, setWarnings] = useState<string[]>([]);
   const [hasSearched, setHasSearched] = useState(false);
 
-  // AbortController ref: hủy request cũ khi user gõ query mới
+  // AbortController ref (nullable): hủy request cũ khi user gõ query mới
   const abortRef = useRef<AbortController | null>(null);
+
+  // Cleanup: abort request active khi component unmount
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+      abortRef.current = null;
+    };
+  }, []);
 
   const search = async (query: string) => {
     // Hủy request đang pending (nếu có) trước khi gửi request mới
@@ -37,6 +45,9 @@ export default function useSearch() {
         { signal: controller.signal }
       );
 
+      // Guard success path: chỉ update state nếu đây vẫn là request mới nhất
+      if (abortRef.current !== controller) return;
+
       if (res.data.success) {
         setResults(res.data.data.results);
         setTotal(res.data.data.total);
@@ -50,6 +61,9 @@ export default function useSearch() {
       // Bỏ qua lỗi do abort (user gõ query mới) — không cập nhật state
       if (axios.isCancel(err)) return;
 
+      // Guard catch path: không ghi đè state nếu request đã bị thay thế
+      if (abortRef.current !== controller) return;
+
       // Trích xuất message từ backend error response (api_contract.md §1)
       if (axios.isAxiosError(err) && err.response?.data) {
         const serverMsg =
@@ -60,7 +74,11 @@ export default function useSearch() {
       }
       setResults([]);
     } finally {
-      setLoading(false);
+      // Chỉ clear loading + dọn ref nếu đây vẫn là request mới nhất
+      if (abortRef.current === controller) {
+        setLoading(false);
+        abortRef.current = null;
+      }
     }
   };
 

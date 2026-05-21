@@ -1,5 +1,6 @@
 import type { SearchResult } from '../types';
 import { getImageUrl } from '../utils/api';
+import ImageWithFallback from './ImageWithFallback';
 
 interface FrameCardProps {
   result: SearchResult;
@@ -31,7 +32,8 @@ export default function FrameCard({ result, onClick }: FrameCardProps) {
       </span>
 
       {/* Thumbnail */}
-      <img
+      <ImageWithFallback
+        key={getImageUrl(result.thumbnail_url)}
         src={getImageUrl(result.thumbnail_url)}
         alt={`Frame ${result.frame_id}`}
         className="w-full h-[150px] object-cover"

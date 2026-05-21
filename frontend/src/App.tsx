@@ -14,16 +14,20 @@ export default function App() {
 
   const handleSearch = useCallback(
     (query: string) => {
-      setSearchQuery(query);
-      search(query);
+      const trimmed = query.trim();
+      if (!trimmed) return;
+      setSearchQuery(trimmed);
+      search(trimmed);
     },
     [search]
   );
 
   const handleQuerySelect = useCallback(
     (queryText: string) => {
-      setSearchQuery(queryText);
-      search(queryText);
+      const trimmed = queryText.trim();
+      if (!trimmed) return;
+      setSearchQuery(trimmed);
+      search(trimmed);
     },
     [search]
   );
@@ -42,8 +46,13 @@ export default function App() {
 
       {/* Main content */}
       <main className="px-4 max-w-7xl mx-auto pb-12">
-        {/* Search Box */}
-        <SearchBox onSearch={handleSearch} loading={loading} />
+        {/* Search Box — controlled by App state */}
+        <SearchBox
+          value={searchQuery}
+          onChange={setSearchQuery}
+          onSearch={handleSearch}
+          loading={loading}
+        />
 
         {/* Stats bar */}
         {hasSearched && !loading && !error && (

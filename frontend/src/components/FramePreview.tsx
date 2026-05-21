@@ -2,6 +2,7 @@ import { useEffect, useCallback } from 'react';
 import { FiX } from 'react-icons/fi';
 import type { SearchResult } from '../types';
 import { getImageUrl } from '../utils/api';
+import ImageWithFallback from './ImageWithFallback';
 
 interface FramePreviewProps {
   result: SearchResult;
@@ -44,7 +45,8 @@ export default function FramePreview({ result, onClose }: FramePreviewProps) {
         </button>
 
         {/* Frame image */}
-        <img
+        <ImageWithFallback
+          key={frameSrc}
           src={frameSrc}
           alt={result.frame_id}
           className="w-full max-h-[336px] object-contain rounded-lg bg-slate-800"

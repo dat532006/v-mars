@@ -5,8 +5,8 @@
 > **Nguồn Task Brief:** `docs/TaskBrief/UIEngineer/phase1/w1.md`
 > **Nhánh:** `feature/W1-ui-search-grid`
 > **Ngày tạo contract:** 2026-05-20
-> **Revision:** v2 — 2026-05-20 (sửa 3 lỗi critical từ Tech Lead review)
-> **Trạng thái:** ⏳ CHỜ APPROVE (v2)
+> **Revision:** v3 — 2026-05-21 (status update sau code review)
+> **Trạng thái:** 🔧 CODE GENERATED - REVIEWED, CHỜ FIX P1/P2
 
 ---
 
@@ -489,7 +489,22 @@ export default function FramePreview({ result, onClose }: FramePreviewProps) {
 |---------|------|----------|
 | v1 | 2026-05-20 | Contract ban đầu |
 | v2 | 2026-05-20 | Fix 3 lỗi critical từ Tech Lead review: (1) Thay hard-code `localhost:8000` bằng `VITE_API_BASE_URL` env var + helper `getImageUrl()` trong G1/G3/G5; (2) Thêm `AbortController` chống race condition trong G4 `useSearch`; (3) Phân biệt axios error / network error / abort error thay vì catch-all trong G4 |
+| v3 | 2026-05-21 | Cập nhật trạng thái sau code review. Thêm Review Log section. |
 
 ---
 
-> ⏸️ **WAIT FOR APPROVE** — Chờ User approve trước khi sinh code.
+## 9. Review Log — 2026-05-21
+
+- Code đã được sinh trên branch `feature/W1-ui-search-grid`.
+- Verification:
+  - `npm run lint`: TBD (chưa chạy — sẽ verify sau khi fix code)
+  - `npm run build`: TBD
+  - Smoke API: TBD
+- Findings còn mở (fix contract: `docs/ContractForAI/UIEngineer/break_task/fix_w1_p1p2_review_findings_contract.md`):
+  - **P1** Loading race condition (`useSearch.ts`) — `finally` set loading false sớm
+  - **P1** Thumbnail fallback — broken image khi static files chưa có
+  - **P2** Query batch click không sync text vào SearchBox input
+  - **P2** Contract status chưa cập nhật sau khi code đã sinh
+  - **P2** UI layout thiên demo page, chưa tối ưu cho thao tác thi đấu (ghi nhận gap, xử lý W2+)
+
+> **Lưu ý:** Verification status sẽ được cập nhật thành `pass`/`fail` sau khi code fix thực tế được sinh và kiểm thử.
