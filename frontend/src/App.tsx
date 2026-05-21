@@ -6,6 +6,7 @@ import FramePreview from './components/FramePreview';
 import QueryBatchPanel from './components/QueryBatchPanel';
 import useSearch from './hooks/useSearch';
 import type { SearchResult } from './types';
+import { AppLogo } from './components/brand/AppLogo';
 
 /* ─────────────────────────────────────────────
    State rendering helpers (contract §4)
@@ -252,7 +253,7 @@ function renderState({
     <div className="flex-1 flex flex-col items-center justify-center text-center py-8">
       <div
         className="w-14 h-14 rounded-full flex items-center justify-center mb-4"
-        style={{ background: 'rgba(255, 61, 202, 0.08)' }}
+        style={{ background: 'var(--color-neutral)', border: '1px solid var(--border-subtle)' }}
       >
         <FiSearch size={28} className="animate-pulse" style={{ color: 'var(--color-tertiary)' }} />
       </div>
@@ -283,58 +284,7 @@ function renderState({
   );
 }
 
-/* ─────────────────────────────────────────────
-   TopNav — minimal navigation bar
-   ───────────────────────────────────────────── */
-
-function TopNav() {
-  return (
-    <nav
-      className="flex items-center justify-between px-6 sm:px-10"
-      style={{
-        height: '64px',
-        background: 'var(--color-neutral)',
-        borderBottom: '1px solid var(--border-subtle)',
-      }}
-    >
-      <div className="flex items-center gap-3">
-        <span
-          className="w-6 h-6 flex items-center justify-center"
-          style={{
-            background: 'var(--color-tertiary)',
-            borderRadius: 'var(--rounded-sm)',
-          }}
-        >
-          <span className="text-[10px] font-bold" style={{ color: 'var(--color-on-primary)' }}>■</span>
-        </span>
-        <span className="text-sm font-semibold" style={{ color: 'var(--color-primary)' }}>
-          V-MARS
-        </span>
-        <span className="text-xs" style={{ color: 'var(--text-muted)' }}>/</span>
-        <span className="text-xs font-label" style={{ color: 'var(--color-secondary)' }}>
-          UI
-        </span>
-      </div>
-      <div className="flex items-center gap-6">
-        {['Search', 'Dataset', 'Docs'].map((item) => (
-          <span
-            key={item}
-            className="text-xs font-label cursor-pointer transition-colors duration-200"
-            style={{ color: 'var(--color-secondary)', letterSpacing: '0.06em' }}
-            onMouseEnter={(e) => {
-              (e.currentTarget as HTMLElement).style.color = 'var(--color-primary)';
-            }}
-            onMouseLeave={(e) => {
-              (e.currentTarget as HTMLElement).style.color = 'var(--color-secondary)';
-            }}
-          >
-            {item}
-          </span>
-        ))}
-      </div>
-    </nav>
-  );
-}
+/* TopNav removed — search moved into header (contract G2) */
 
 /* ─────────────────────────────────────────────
    App — Root layout
@@ -380,35 +330,50 @@ export default function App() {
         color: 'var(--color-primary)',
       }}
     >
-      {/* TopNav */}
-      <TopNav />
-
-      {/* Main content */}
-      <main
-        className="flex-1 w-full mx-auto pb-16 flex flex-col"
+      {/* AppHeader — logo + search same row */}
+      <header
         style={{
-          maxWidth: '1240px',
-          paddingLeft: '48px',
-          paddingRight: '48px',
+          height: '72px',
+          background: 'var(--color-surface)',
+          borderBottom: '1px solid var(--border-subtle)',
         }}
       >
-        {/* SearchCommandBar */}
-        <section className="w-full">
+        <div
+          className="flex items-center gap-4 h-full mx-auto"
+          style={{ maxWidth: '1280px', padding: '0 32px' }}
+        >
+          <div className="flex items-center shrink-0">
+            {/* Header logo full for desktop, mark for mobile */}
+            <AppLogo variant="header" className="hidden sm:flex" />
+            <AppLogo variant="mark" className="flex sm:hidden" />
+          </div>
+
           <SearchBox
             value={searchQuery}
             onChange={setSearchQuery}
             onSearch={handleSearch}
             loading={loading}
           />
-        </section>
+        </div>
+      </header>
 
-        {/* RetrievalWorkbench — 2-col grid on desktop */}
+      {/* Main content */}
+      <main
+        className="flex-1 w-full mx-auto flex flex-col"
+        style={{
+          maxWidth: '1280px',
+          padding: '32px',
+        }}
+      >
+        {/* RetrievalWorkbench — 7fr 3fr grid on desktop */}
         <div
-          className="flex-1 mt-8"
+          className="flex-1"
           style={{
             display: 'grid',
-            gridTemplateColumns: 'minmax(0, 1fr) 340px',
+            gridTemplateColumns: '7fr 3fr',
             gap: '32px',
+            alignItems: 'stretch',
+            minHeight: 'calc(100vh - 72px - 64px)',
           }}
           id="retrieval-workbench"
         >
@@ -440,13 +405,13 @@ export default function App() {
 
       {/* Responsive overrides */}
       <style>{`
-        @media (max-width: 768px) {
+        @media (max-width: 1023px) {
           #retrieval-workbench {
             grid-template-columns: 1fr !important;
+            min-height: auto !important;
           }
           main {
-            padding-left: 16px !important;
-            padding-right: 16px !important;
+            padding: 16px !important;
           }
         }
       `}</style>
