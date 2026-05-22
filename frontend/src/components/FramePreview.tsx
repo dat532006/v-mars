@@ -30,7 +30,7 @@ export default function FramePreview({ result, onClose }: FramePreviewProps) {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: 'rgba(20, 10, 31, 0.85)', backdropFilter: 'blur(8px)' }}
+      style={{ background: 'rgba(0, 0, 0, 0.5)', backdropFilter: 'blur(8px)' }}
       onClick={onClose}
       role="presentation"
     >

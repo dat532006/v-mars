@@ -46,7 +46,7 @@ export default function FrameCard({ result, onClick }: FrameCardProps) {
         <span
           className="absolute top-2 left-2 text-xs font-semibold z-10 font-label"
           style={{
-            background: 'rgba(20, 10, 31, 0.7)',
+            background: 'rgba(0, 0, 0, 0.6)',
             border: '1px solid var(--border-subtle)',
             color: 'var(--color-secondary)',
             padding: '2px 6px',
@@ -61,7 +61,7 @@ export default function FrameCard({ result, onClick }: FrameCardProps) {
         <span
           className="absolute top-2 right-2 text-xs font-semibold z-10 font-label"
           style={{
-            background: 'rgba(30, 19, 48, 0.8)',
+            background: 'rgba(0, 0, 0, 0.65)',
             border: '1px solid var(--border-subtle)',
             color: 'var(--color-tertiary)',
             padding: '2px 6px',
