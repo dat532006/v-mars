@@ -24,8 +24,7 @@ export default function SearchBox({ value, onChange, onSearch, loading }: Search
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex gap-3 w-full max-w-[920px] mx-auto"
-      style={{ marginTop: '40px' }}
+      className="flex gap-3 min-w-0 flex-1 items-center"
     >
       <input
         ref={inputRef}
@@ -34,11 +33,11 @@ export default function SearchBox({ value, onChange, onSearch, loading }: Search
         onChange={(e) => onChange(e.target.value)}
         placeholder="Nhập truy vấn tìm kiếm để định vị khung hình..."
         aria-label="Truy vấn tìm kiếm hình ảnh"
-        className="flex-1 py-3.5 px-5 text-base transition-all duration-200
+        className="flex-1 min-w-0 py-3 px-4 text-[0.95rem] leading-[1.55] transition-all duration-200
                    focus:outline-none focus-visible:ring-2"
         style={{
-          height: '60px',
-          borderRadius: 'var(--rounded-lg)',
+          height: '48px',
+          borderRadius: 'var(--rounded-md)',
           border: '1px solid var(--border-subtle)',
           background: 'var(--color-surface)',
           color: 'var(--color-primary)',
@@ -54,18 +53,19 @@ export default function SearchBox({ value, onChange, onSearch, loading }: Search
                    focus-visible:ring-2 focus-visible:outline-none cursor-pointer
                    hover:opacity-85 active:scale-95"
         style={{
-          width: '60px',
-          height: '60px',
-          borderRadius: 'var(--rounded-lg)',
+          width: '48px',
+          height: '48px',
+          flexShrink: 0,
+          borderRadius: 'var(--rounded-md)',
           background: 'var(--color-tertiary)',
           color: 'var(--color-on-primary)',
           border: 'none',
         }}
       >
         {loading ? (
-          <FiLoader className="animate-spin-slow" size={22} />
+          <FiLoader className="animate-spin-slow" size={20} />
         ) : (
-          <FiSearch size={22} />
+          <FiSearch size={20} />
         )}
       </button>
     </form>

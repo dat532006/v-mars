@@ -19,50 +19,50 @@ const MOCK_QUERIES: QueryItem[] = [
   { query_id: 'q005', query_text: 'người nói về giáo dục', query_type: 'qa', status: 'todo' },
 ];
 
-/** Chip colors: secondary-tinted for both types (single-accent rule) */
+/** Chip colors: Glassline-compliant neutral tones */
 const TYPE_CHIP_STYLES: Record<string, React.CSSProperties> = {
   kis: {
-    background: 'rgba(139, 122, 165, 0.15)',
-    color: 'var(--color-secondary)',
-    border: '1px solid rgba(139, 122, 165, 0.25)',
+    background: '#F1F3F5',
+    color: '#4A5568',
+    border: '1px solid #E2E8F0',
   },
   qa: {
-    background: 'rgba(246, 238, 255, 0.08)',
-    color: 'var(--color-primary)',
-    border: '1px solid rgba(246, 238, 255, 0.15)',
+    background: '#EBF5FF',
+    color: '#2C5EF5',
+    border: '1px solid #BFD4FE',
   },
   temporal: {
-    background: 'rgba(139, 122, 165, 0.1)',
-    color: 'var(--color-secondary)',
-    border: '1px solid rgba(139, 122, 165, 0.2)',
+    background: '#F1F3F5',
+    color: '#4A5568',
+    border: '1px solid #E2E8F0',
   },
   unknown: {
-    background: 'rgba(111, 95, 136, 0.1)',
-    color: 'var(--text-muted)',
-    border: '1px solid rgba(111, 95, 136, 0.2)',
+    background: '#F1F3F5',
+    color: '#718096',
+    border: '1px solid #E2E8F0',
   },
 };
 
 const STATUS_CHIP_STYLES: Record<string, React.CSSProperties> = {
   todo: {
-    background: 'rgba(111, 95, 136, 0.1)',
-    color: 'var(--text-muted)',
-    border: '1px solid rgba(111, 95, 136, 0.2)',
+    background: '#F1F3F5',
+    color: '#718096',
+    border: '1px solid #E2E8F0',
   },
   searching: {
-    background: 'rgba(255, 61, 202, 0.1)',
-    color: 'var(--color-tertiary)',
-    border: '1px solid rgba(255, 61, 202, 0.25)',
+    background: '#EBF5FF',
+    color: '#2C5EF5',
+    border: '1px solid #BFD4FE',
   },
   selected: {
-    background: 'rgba(246, 238, 255, 0.08)',
-    color: 'var(--color-primary)',
-    border: '1px solid rgba(246, 238, 255, 0.15)',
+    background: '#F0FFF4',
+    color: '#16A34A',
+    border: '1px solid #BBF7D0',
   },
   exported: {
-    background: 'rgba(139, 122, 165, 0.12)',
-    color: 'var(--color-secondary)',
-    border: '1px solid rgba(139, 122, 165, 0.2)',
+    background: '#F1F3F5',
+    color: '#4A5568',
+    border: '1px solid #E2E8F0',
   },
 };
 

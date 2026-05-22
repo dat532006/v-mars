@@ -1,36 +1,38 @@
-@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
 @import "tailwindcss";
 
 /* ═══════════════════════════════════════════════════════════════
-   V-MARS Design Tokens — Neon Arcade (design.md compliant)
+   V-MARS Design Tokens — Glassline (design.md compliant)
+   Fog-grey neutrals with a cobalt pinprick.
    ═══════════════════════════════════════════════════════════════ */
 :root {
-  /* Canonical palette (design.md) */
-  --color-primary: #F6EEFF;
-  --color-secondary: #8B7AA5;
-  --color-tertiary: #FF3DCA;
-  --color-neutral: #140A1F;
-  --color-surface: #1E1330;
-  --color-on-primary: #140A1F;
+  /* Canonical palette (design.md Glassline) */
+  --color-primary: #0F1419;
+  --color-secondary: #4A5568;
+  --color-tertiary: #2C5EF5;
+  --color-neutral: #F1F3F5;
+  --color-surface: #FFFFFF;
+  --color-on-primary: #FFFFFF;
 
   /* Derived tokens */
-  --text-muted: #6f5f88;
-  --border-subtle: rgba(139, 122, 165, 0.18);
-  --surface-elevated: #231740;
+  --text-muted: #718096;
+  --border-subtle: #E2E8F0;
+  --surface-elevated: #F7FAFC;
 
   /* Error tokens */
-  --danger-bg: rgba(127, 29, 29, 0.22);
-  --danger-border: rgba(248, 113, 113, 0.35);
-  --danger-text: #ff7b8a;
+  --danger-bg: #FEF2F2;
+  --danger-border: #FECACA;
+  --danger-text: #DC2626;
 
   /* Border radius (design.md) */
-  --rounded-sm: 4px;
-  --rounded-md: 8px;
-  --rounded-lg: 12px;
+  --rounded-sm: 6px;
+  --rounded-md: 10px;
+  --rounded-lg: 16px;
 
-  /* Typography (design.md) */
-  --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
-  --font-label: 'Space Mono', monospace;
+  /* Typography — system font stack (offline-first, no external deps) */
+  --font-display: system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, sans-serif;
+  --font-label: ui-monospace, SFMono-Regular, Menlo, Monaco,
+    Consolas, "Liberation Mono", monospace;
 
   font-family: var(--font-display);
   color: var(--color-primary);
@@ -47,11 +49,11 @@
 @keyframes pulse-shimmer {
   0%, 100% {
     opacity: 1;
-    background-color: rgba(30, 19, 48, 0.6);
+    background-color: #E2E8F0;
   }
   50% {
-    opacity: 0.4;
-    background-color: rgba(20, 10, 31, 0.6);
+    opacity: 0.5;
+    background-color: #EDF2F7;
   }
 }
 
