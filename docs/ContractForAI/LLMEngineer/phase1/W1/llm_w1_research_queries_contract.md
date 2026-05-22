@@ -5,7 +5,7 @@
 > Week: W1 — 19/05/2026 → 25/05/2026  
 > Branch bắt buộc: `feature/W1-llm-research-queries`  
 > Commit format: `feat(llm): <mô tả tiếng Việt>`  
-> Trạng thái: **WAITING FOR APPROVAL**  
+> Trạng thái: **IMPLEMENTED WITH REQUIRED FIXES**  
 > Nguyên tắc: W1 là nghiên cứu, chưa code production M08/M13.
 
 ---
@@ -323,3 +323,21 @@
 ## 8. STOP CONDITION
 
 Sau khi tạo contract này, AI Agent phải **dừng lại** và chờ user phản hồi `Approve`, `Bắt đầu sinh code`, hoặc chỉ dẫn tương đương trước khi tạo/sửa các file tiếp theo như `queries.jsonl` hay notes.
+
+
+---
+
+## 9. Implementation / Review Status
+
+- Contract ban đầu: WAITING FOR APPROVAL.
+- Implementation đã được merge qua PR #15 vào `develop`.
+- Review ngày 2026-05-22 phát hiện các gap còn lại:
+  - Thiếu `qa` và `temporal` query type.
+  - Thiếu prompt template/test log.
+  - Thiếu translation/public-private/Q&A caveat artifact.
+- Trạng thái hiện tại: IMPLEMENTED WITH REQUIRED FIXES.
+- Fix artifact đi kèm:
+  - `data/eval/queries.jsonl` append `q051`–`q060` cho `qa` và `temporal`.
+  - `query_decomposition_prompt_v1.md`.
+  - `prompt_engineering_log.md`.
+  - `translation_score_caveat_notes.md`.
