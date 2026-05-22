@@ -19,6 +19,7 @@ data/*
 models/
 ffmpeg.exe
 ffmpeg.zip
+ffmpeg-master/
 ffmpeg-master-*/
 
 # Frontend
@@ -49,7 +50,10 @@ Thumbs.db
 
 # AI workflow artifacts (internal only)
 .codegraph/
-docs/ContractForAI/
+docs/ContractForAI/**
+!docs/ContractForAI/**/
+!docs/ContractForAI/**/*review*.md
+!docs/ContractForAI/**/*findings*.md
 docs/note/
 docs/notes/
 review_plan/

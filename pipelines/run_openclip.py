@@ -46,13 +46,57 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--batch-size", type=int, default=16, help="Image batch size")
     parser.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto")
     parser.add_argument("--release-id", default="sample_v001", help="Fallback dataset release id")
-    parser.add_argument("--overwrite", action="store_true", help="Recompute per-video embeddings")
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="Recompute per-video embeddings and allow existing output artifacts to be overwritten",
+    )
+    parser.add_argument(
+        "--version",
+        default="",
+        help=(
+            "Optional artifact version suffix, e.g. v002. "
+            "Writes all_embeddings_<version>.npy and frame_metadata_<version>.json"
+        ),
+    )
     return parser.parse_args()
 
 
 def setup_logging() -> None:
     """Configure console logging."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+
+
+def validate_version_suffix(version: str) -> str:
+    """Validate an optional filesystem-safe artifact version suffix."""
+    if version and not re.fullmatch(r"[A-Za-z0-9_.-]+", version):
+        raise ValueError(
+            "Version may only contain letters, numbers, underscore, dash, and dot"
+        )
+    return version
+
+
+def resolve_combined_output_paths(output_dir: Path, version: str) -> tuple[Path, Path, Path]:
+    """Resolve combined embedding, metadata, and manifest paths."""
+    suffix = f"_{version}" if version else ""
+    return (
+        output_dir / f"all_embeddings{suffix}.npy",
+        output_dir / f"frame_metadata{suffix}.json",
+        output_dir / f"run_manifest{suffix}.json",
+    )
+
+
+def ensure_artifacts_can_be_written(paths: list[Path], overwrite: bool) -> None:
+    """Refuse to overwrite existing expensive artifacts unless explicitly allowed."""
+    existing = [path for path in paths if path.exists()]
+    if not existing or overwrite:
+        return
+
+    joined = ", ".join(str(path) for path in existing)
+    raise FileExistsError(
+        "Refusing to overwrite existing OpenCLIP artifact(s): "
+        f"{joined}. Use --overwrite to replace them, or --version vNNN to write a new version."
+    )
 
 
 def resolve_device(device_arg: str) -> str:
@@ -284,6 +328,9 @@ def main() -> None:
 
     output_dir = Path(args.output)
     output_dir.mkdir(parents=True, exist_ok=True)
+    version = validate_version_suffix(args.version)
+    combined_path, metadata_path, manifest_path = resolve_combined_output_paths(output_dir, version)
+    ensure_artifacts_can_be_written([combined_path, metadata_path, manifest_path], args.overwrite)
 
     records_by_video = load_frame_records(args)
     total_frames = sum(len(records) for records in records_by_video.values())
@@ -317,16 +364,32 @@ def main() -> None:
         all_metadata.extend(metadata)
 
     combined = np.concatenate(all_embeddings, axis=0).astype("float32")
-    combined_path = output_dir / "all_embeddings.npy"
-    metadata_path = output_dir / "frame_metadata.json"
     np.save(combined_path, combined)
     metadata_path.write_text(
         json.dumps(all_metadata, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
+    manifest = {
+        "model": args.model,
+        "pretrained": args.pretrained,
+        "device": device,
+        "release_id": args.release_id,
+        "input": args.input,
+        "metadata_dir": args.metadata_dir,
+        "output_dir": str(output_dir),
+        "version": version or None,
+        "combined_embeddings": str(combined_path),
+        "frame_metadata": str(metadata_path),
+        "video_count": len(records_by_video),
+        "frame_count": len(all_metadata),
+        "embedding_shape": list(combined.shape),
+        "elapsed_seconds": round(time.time() - start, 3),
+    }
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
 
     logger.info("Wrote combined embeddings: %s %s", combined_path, combined.shape)
     logger.info("Wrote frame metadata: %s (%d records)", metadata_path, len(all_metadata))
+    logger.info("Wrote run manifest: %s", manifest_path)
     logger.info("Elapsed: %.1fs", time.time() - start)
 
 

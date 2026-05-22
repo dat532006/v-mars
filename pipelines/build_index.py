@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -34,13 +35,23 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--output",
-        default="data/indexes/openclip_sample_v001_v001.faiss",
-        help="Output FAISS index path",
+        default=None,
+        help="Output FAISS index path. Defaults to data/indexes/openclip_sample_v001_<version>.faiss",
     )
     parser.add_argument(
         "--manifest",
-        default="data/indexes/openclip_sample_v001_v001_manifest.json",
+        default=None,
         help="Output index manifest path",
+    )
+    parser.add_argument(
+        "--version",
+        default="v001",
+        help="Index artifact version used when --output is not provided, e.g. v002",
+    )
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="Allow replacing an existing FAISS index or manifest",
     )
     parser.add_argument(
         "--skip-normalize",
@@ -53,6 +64,44 @@ def parse_args() -> argparse.Namespace:
 def setup_logging() -> None:
     """Configure console logging."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+
+
+def validate_version_suffix(version: str) -> str:
+    """Validate a filesystem-safe artifact version suffix."""
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", version):
+        raise ValueError(
+            "Version may only contain letters, numbers, underscore, dash, and dot"
+        )
+    return version
+
+
+def resolve_output_paths(args: argparse.Namespace) -> tuple[Path, Path, str]:
+    """Resolve index and manifest output paths from CLI args."""
+    version = validate_version_suffix(args.version)
+    output_path = (
+        Path(args.output)
+        if args.output
+        else Path(f"data/indexes/openclip_sample_v001_{version}.faiss")
+    )
+    manifest_path = (
+        Path(args.manifest)
+        if args.manifest
+        else output_path.with_name(f"{output_path.stem}_manifest.json")
+    )
+    return output_path, manifest_path, version
+
+
+def ensure_artifacts_can_be_written(paths: list[Path], overwrite: bool) -> None:
+    """Refuse to overwrite index artifacts unless explicitly allowed."""
+    existing = [path for path in paths if path.exists()]
+    if not existing or overwrite:
+        return
+
+    joined = ", ".join(str(path) for path in existing)
+    raise FileExistsError(
+        "Refusing to overwrite existing FAISS artifact(s): "
+        f"{joined}. Use --overwrite to replace them, or --version vNNN to write a new version."
+    )
 
 
 def load_metadata(path: Path) -> list[dict[str, Any]]:
@@ -94,8 +143,8 @@ def main() -> None:
 
     embeddings_path = Path(args.embeddings)
     metadata_path = Path(args.metadata)
-    output_path = Path(args.output)
-    manifest_path = Path(args.manifest)
+    output_path, manifest_path, version = resolve_output_paths(args)
+    ensure_artifacts_can_be_written([output_path, manifest_path], args.overwrite)
 
     embeddings = load_embeddings(embeddings_path)
     metadata = load_metadata(metadata_path)
@@ -119,6 +168,7 @@ def main() -> None:
 
     manifest = {
         "index_type": "IndexFlatIP",
+        "version": version,
         "embeddings": str(embeddings_path),
         "metadata": str(metadata_path),
         "output": str(output_path),
