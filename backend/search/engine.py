@@ -128,6 +128,11 @@ class VectorSearchEngine(BaseSearchEngine):
         logger.info("Loading frame metadata: %s", metadata_path)
         with Path(metadata_path).open(encoding="utf-8") as f:
             self.frame_metadata: list[dict] = json.load(f)
+        if len(self.frame_metadata) != self.index.ntotal:
+            raise ValueError(
+                "FAISS index and frame metadata are out of sync: "
+                f"index.ntotal={self.index.ntotal}, metadata_records={len(self.frame_metadata)}"
+            )
 
         logger.info("Loading OpenCLIP model: %s (%s)", model_name, pretrained)
         import open_clip

@@ -76,6 +76,71 @@ Mỗi entry theo format:
   | Avg query time (ms) | - | 9-27s/video | N/A |
 - **Kết luận:** Giữ làm baseline. Dữ liệu `sample_v001` (15 video cùng metadata/frames) chốt đóng gói để chuyển sang M02 (Visual Embedding), M03 (OCR), M04 (ASR). Lưu ý: dataset ĐÃ đạt tổng duration ~35.3 phút theo contract.
 - **Notes:** Pipeline hoàn tất 15 video.
+
+### [2026-05-21] W1 OpenCLIP + FAISS real retrieval baseline
+- **Người:** Cường / Retrieval Engineer
+- **Nhánh:** `feature/W1-retrieval-openclip-faiss`
+- **Module:** M02/M07/M09 retrieval baseline integration
+- **Thay đổi:** Merge `origin/develop`, sync CodeGraph, rebuild OpenCLIP embeddings và FAISS index từ keyframes thật, verify FastAPI `/api/health` và `/api/search` ở real mode.
+- **Config:** OpenCLIP `ViT-L-14`, pretrained `laion2b_s32b_b82k`, CPU encode, batch size 8, FAISS `IndexFlatIP`, vectors L2-normalized.
+- **Dataset:** `sample_v001`, 14/15 raw videos available locally, 1,027 extracted frames, 1,027 embedding vectors, 50 queries từ `origin/feature/W1-llm-query-research:data/eval/queries.jsonl`.
+- **Report:** Local temp report `C:\tmp\vmars_benchmark_reports\benchmark_report_20260521_211118.json` (không commit artifact benchmark).
+- **Kết quả:**
+  | Metric | Trước | Sau | Delta |
+  |--------|-------|-----|-------|
+  | p@5 | N/A | N/A | N/A |
+  | p@10 | N/A | N/A | N/A |
+  | recall@20 | N/A | N/A | N/A |
+  | MRR | N/A | N/A | N/A |
+  | Avg query time (ms) | 23 mock | 2369 real CPU | +2346ms |
+- **Validation:**
+  - `all_embeddings.npy.shape == (1027, 768)`.
+  - `len(frame_metadata.json) == 1027`.
+  - FAISS `ntotal == 1027`, `dim == 768`.
+  - Embedding norm min/avg/max: `1.0 / 1.0 / 1.0`.
+  - `/api/health`: `search_mode=openclip_faiss`, `fallback_reason=null`.
+  - `scripts/smoke_api.py`: PASS, `search_fallback_reason=none`.
+- **Subjective top-5 spot-check:** Dựa trên expected video hints trong query notes, chưa thay thế human annotation.
+  - PASS: q001 Vietnam War archival/interview -> top-5 `video_001`.
+  - PASS: q002 car backing into storefront -> top-5 `video_002`.
+  - PASS: q004 Ha Giang mountain pass -> top-5 `video_004`.
+  - PASS: q008 Saigon rear-scooter traffic -> top-5 `video_008`.
+  - PASS: q011 VinFast electric SUV -> top-5 `video_011`.
+  - PASS: q015 Mui Ne fishing village / sand dunes -> top-5 `video_015`.
+  - PARTIAL: q007 Ha Long Bay -> top-5 includes `video_007` but rank is behind `video_012`.
+  - PARTIAL: q012 traditional market -> top-5 includes `video_012` but other travel/market-like videos rank higher.
+  - FAIL/MISSING DATA: q009 expected `video_009` not in top-5; q010 expected `video_010` but `video_010` is absent from local artifact.
+- **Kết luận:** Giữ làm W1 real retrieval baseline end-to-end. Chưa có p@k/MRR chính thức vì ground truth còn `pending_annotation`. OpenCLIP-only phù hợp visual scene/object coarse retrieval, nhưng OCR/ASR/object-count/mixed queries chưa phải thế mạnh và cần M03/M04/M05 hoặc fusion.
+- **Notes:** `video_010` cần Cường/team cung cấp clipped raw video hoặc cho phép tải bản cắt nhỏ; lần tải trực tiếp nguồn hiện kéo stream rất lớn nên đã dừng để tránh artifact quá nặng. CPU query latency real mode khoảng 2.37s/query; GPU hoặc model nhỏ hơn sẽ cần nếu yêu cầu latency thấp.
+
+### [2026-05-22] W1 OpenCLIP + FAISS full sample_v001 rebuild
+- **Người:** Codex review / Retrieval verification
+- **Nhánh:** `feature/W1-retrieval-openclip-faiss`
+- **Module:** M01/M02/M07/M09 retrieval baseline integration
+- **Thay đổi:** Rebuild lại từ đầu sau approve contract review: tải đủ 15 raw videos, tạo bản `data/raw/sample_v001_clipped` theo `duration` trong manifest để tránh extract ngoài scope sample, chạy M01 extract, chạy OpenCLIP embeddings, build FAISS index và benchmark `/api/search` real mode.
+- **Config:** ffmpeg `8.1.1`, PySceneDetect `threshold=27.0`, `min_scene_len=15`, OpenCLIP `ViT-L-14`, pretrained `laion2b_s32b_b82k`, CPU encode, batch size 4, FAISS `IndexFlatIP`, vectors L2-normalized, `top_k=20`.
+- **Dataset:** `sample_v001`, 15/15 raw videos available locally, 15/15 clipped videos theo manifest duration, 1,185 extracted frames, 1,185 embedding vectors, 50 queries từ `data/eval/queries.jsonl`.
+- **Report:** `data/eval/reports/benchmark_report_20260522_161557.json`
+- **Kết quả:**
+  | Metric | Trước | Sau | Delta |
+  |--------|-------|-----|-------|
+  | p@5 | N/A | N/A | N/A |
+  | p@10 | N/A | N/A | N/A |
+  | recall@20 | N/A | N/A | N/A |
+  | MRR | N/A | N/A | N/A |
+  | Avg query time (ms) | 2369 real CPU previous run | 74 local CPU warmed API | -2295ms |
+- **Validation:**
+  - `all_embeddings.npy.shape == (1185, 768)`.
+  - `len(frame_metadata.json) == 1185`.
+  - FAISS `ntotal == 1185`, `dim == 768`.
+  - 15 unique videos present in metadata/index.
+  - Embedding norm min/avg/max: `1.0 / 1.0 / 1.0`.
+  - `video_010`: 159 extracted frames from manifest-duration clipped raw.
+  - `scripts/smoke_api.py`: PASS, `search_fallback_reason=none`.
+  - Benchmark: 50/50 queries returned 20 results, 0 errors, latency range 68-112ms/request after model load.
+  - Human review packet generated: `data/eval/reports/human_review_top10_20260522.csv` with 50 queries x top10 rows.
+- **Kết luận:** Giữ làm current W1 real retrieval artifact evidence. PR note cũ cần sửa từ 1,180 vectors/frames sang 1,185 nếu dùng pipeline và raw clipped hiện tại. Chưa có p@5/p@10/recall@20/MRR chính thức vì ground truth vẫn `pending_annotation`.
+- **Notes:** Lần tải trực tiếp bằng `yt-dlp` trả về một số full-length videos dài hơn manifest (`video_010`, `video_011`, `video_013`, `video_014`), nên rebuild này dùng bản clipped không phá raw gốc. Benchmark đã rerun full 50 queries trên local CPU, nhưng chưa phải gate "stronger machine" GPU/large-RAM. Human review top-2/top-10 CSV packet đã tạo, nhưng vẫn cần reviewer thật đánh dấu trước quality sign-off.
  
 ---
 
@@ -96,3 +161,5 @@ Mỗi entry theo format:
 | Ngày | Thay đổi | p@5 | p@10 | recall@20 | MRR | Query time |
 |------|---------|-----|------|-----------|-----|------------|
 | 2026-05-18 | W1 mock-mode API benchmark baseline | N/A | N/A | N/A | N/A | 23ms |
+| 2026-05-21 | W1 OpenCLIP + FAISS real retrieval baseline | N/A | N/A | N/A | N/A | 2369ms |
+| 2026-05-22 | W1 OpenCLIP + FAISS full sample_v001 rebuild | N/A | N/A | N/A | N/A | 74ms |
