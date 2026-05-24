@@ -71,6 +71,10 @@ class SearchRequest(BaseModel):
     """POST /api/search request body."""
 
     query: str
+    query_vi: str | None = None
+    query_en: str | None = None
+    query_variants_en: list[str] = Field(default_factory=list)
+    ocr_keywords: list[str] = Field(default_factory=list)
     top_k: int = 50
     filters: SearchFilters = Field(default_factory=SearchFilters)
     mode: str = "manual"

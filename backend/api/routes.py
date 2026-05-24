@@ -8,6 +8,8 @@ W2: hybrid dispatch + OCR detail.
 
 from __future__ import annotations
 
+import importlib
+import inspect
 import logging
 import time
 import uuid
@@ -62,6 +64,41 @@ def _static_url(data_path: str | None, mount: str) -> str | None:
     return normalized
 
 
+def _append_warning(warnings: list[str], warning: str) -> None:
+    """Append a warning once while preserving order."""
+    if warning not in warnings:
+        warnings.append(warning)
+
+
+def _get_translated_query(request: SearchRequest) -> str | None:
+    """Return the preferred English query when LLM output is provided."""
+    if request.query_en:
+        return request.query_en
+    if request.query_variants_en:
+        return request.query_variants_en[0]
+    return None
+
+
+def _get_vector_query(request: SearchRequest) -> str:
+    """Use LLM English output for vector search, otherwise fall back to raw query."""
+    return _get_translated_query(request) or request.query
+
+
+def _build_query_plan(request: SearchRequest) -> dict[str, Any]:
+    """Build transparent query routing metadata for W2 hybrid search."""
+    translated_query = _get_translated_query(request)
+    return {
+        "query_vi": request.query_vi or request.query,
+        "query_en": translated_query,
+        "query_variants_en": request.query_variants_en,
+        "vector_query": translated_query or request.query,
+        "query_type": "hybrid" if request.filters.use_ocr else "visual",
+        "ocr_keywords": request.ocr_keywords,
+        "objects": [],
+        "scope_id": request.filters.scope_id or settings.default_scope_id,
+    }
+
+
 @router.get("/health")
 async def health_check() -> ApiResponse:
     """GET /api/health - System health and status."""
@@ -103,6 +140,11 @@ async def search(request: SearchRequest) -> ApiResponse:
 
     models_used = [engine.engine_name]
     search_warnings = list(warnings)
+    query_plan = _build_query_plan(request)
+    if request.filters.use_ocr and not (
+        request.query_en or request.query_variants_en
+    ):
+        _append_warning(search_warnings, "translation_not_available")
 
     if request.filters.use_ocr:
         results = _dispatch_hybrid(
@@ -110,7 +152,7 @@ async def search(request: SearchRequest) -> ApiResponse:
         )
     else:
         results = engine.search_by_text(
-            request.query, request.top_k, video_ids=video_ids,
+            _get_vector_query(request), request.top_k, video_ids=video_ids,
         )
 
     # Persist search log (CR-02)
@@ -120,18 +162,17 @@ async def search(request: SearchRequest) -> ApiResponse:
         search_mode=request.mode,
         results=results,
         total_time_ms=elapsed,
-        filters=request.filters.model_dump(),
+        filters={
+            "filters": request.filters.model_dump(),
+            "query_plan": query_plan,
+        },
+        retrieval_channels=models_used,
+        warnings=search_warnings,
     )
 
     return ApiResponse(
         data={
-            "query_plan": {
-                "query_en": request.query,
-                "query_type": "visual",
-                "ocr_keywords": [],
-                "objects": [],
-                "scope_id": request.filters.scope_id or settings.default_scope_id,
-            },
+            "query_plan": query_plan,
             "results": results,
             "total": len(results),
         },
@@ -152,23 +193,62 @@ def _dispatch_hybrid(
     Retrieval W2 owns backend/search/hybrid_search.py.
     Leader only provides this import-guard dispatch hook.
     """
-    try:
-        from backend.search.hybrid_search import hybrid_search  # noqa: WPS433
+    module_name = "backend.search.hybrid_search"
+    if importlib.util.find_spec(module_name) is None:
+        logger.info("hybrid_search not available, falling back to vector-only")
+        _append_warning(search_warnings, "ocr_engine_not_available")
+        return engine.search_by_text(
+            _get_vector_query(request), request.top_k, video_ids=video_ids,
+        )
 
-        results = hybrid_search(
-            query=request.query,
-            top_k=request.top_k,
-            video_ids=video_ids,
-            filters=request.filters,
+    try:
+        module = importlib.import_module(module_name)
+        hybrid_search = module.hybrid_search
+    except Exception:
+        logger.exception("hybrid_search import failed, falling back to vector-only")
+        _append_warning(search_warnings, "ocr_engine_failed")
+        return engine.search_by_text(
+            _get_vector_query(request), request.top_k, video_ids=video_ids,
+        )
+
+    try:
+        results = _call_hybrid_search(
+            hybrid_search,
+            {
+                "query": request.query,
+                "query_vi": request.query_vi or request.query,
+                "query_en": _get_translated_query(request),
+                "query_variants_en": request.query_variants_en,
+                "vector_query": _get_vector_query(request),
+                "ocr_keywords": request.ocr_keywords,
+                "top_k": request.top_k,
+                "video_ids": video_ids,
+                "filters": request.filters,
+            },
         )
         models_used.append("ocr_bm25")
         return results
-    except ImportError:
-        logger.info("hybrid_search not available, falling back to vector-only")
-        search_warnings.append("ocr_engine_not_available")
+    except Exception:
+        logger.exception("hybrid_search failed, falling back to vector-only")
+        _append_warning(search_warnings, "ocr_engine_failed")
         return engine.search_by_text(
-            request.query, request.top_k, video_ids=video_ids,
+            _get_vector_query(request), request.top_k, video_ids=video_ids,
         )
+
+
+def _call_hybrid_search(hybrid_search: Any, kwargs: dict[str, Any]) -> list[dict]:
+    """Call Retrieval hybrid function with only the kwargs it supports."""
+    signature = inspect.signature(hybrid_search)
+    if any(
+        param.kind == inspect.Parameter.VAR_KEYWORD
+        for param in signature.parameters.values()
+    ):
+        return hybrid_search(**kwargs)
+    supported_kwargs = {
+        key: value for key, value in kwargs.items()
+        if key in signature.parameters
+    }
+    return hybrid_search(**supported_kwargs)
 
 
 @router.post("/search/similar")
@@ -253,12 +333,7 @@ def _query_ocr_evidence(
         {
             "text": r["text_raw"],
             "normalized": r["text_normalized"],
-            "bbox": {
-                "x": r["bbox_x"],
-                "y": r["bbox_y"],
-                "w": r["bbox_w"],
-                "h": r["bbox_h"],
-            },
+            "bbox": [r["bbox_x"], r["bbox_y"], r["bbox_w"], r["bbox_h"]],
             "confidence": r["confidence"],
             "language": r["language"],
         }

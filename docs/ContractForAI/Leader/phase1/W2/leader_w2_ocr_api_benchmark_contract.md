@@ -4,6 +4,9 @@
 > **Nhánh:** `feature/W2-leader-ocr-api-benchmark`
 > **Ngày tạo:** 2026-05-24
 > **Trạng thái:** ✅ APPROVED (2026-05-24)
+> **Tiến độ:** 🟡 A+B+C + review bugfix code done — chờ C4 benchmark run + 2.4D integration test
+> **Commit gốc:** `72e4d76` trên `feature/W2-leader-ocr-api-benchmark`
+> **Bugfix sau review:** `leader_w2_ocr_api_benchmark_review_contract.md` đã approve và implement local
 > **Ref:** `docs/TaskBrief/Leader/phase1/w2.md`
 
 ---
@@ -12,7 +15,7 @@
 
 | # | Nhóm | Files | Ước lượng |
 |---|------|-------|-----------|
-| A | Route dispatch + `/api/frame` OCR detail | `backend/api/routes.py` [MODIFY] | 0.75 ngày |
+| A | Route dispatch + `/api/frame` OCR detail | `backend/api/routes.py` [MODIFY], `backend/api/models.py` [MODIFY], `backend/services/search_log_service.py` [MODIFY] | 0.75 ngày |
 | B | Schema verify + FTS5 smoke-test | Không sửa file — chỉ verify + SQL test | 0.5 ngày |
 | C | Benchmark `--use-ocr` + experiment log | `scripts/benchmark.py` [MODIFY], `docs/Evaluation/experiment_log.md` [MODIFY] | 0.5 ngày |
 
@@ -24,12 +27,14 @@
 
 ### Checklist Plan
 
-- [ ] **[MODIFY] `backend/api/routes.py`**
-  - [ ] A1. `/api/search` (line 80-121): Thêm dispatch hook cho hybrid engine
-  - [ ] A2. `/api/frame/{frame_id}` (line 139-167): Query `ocr_results` table, trả OCR detail
+- [x] **[MODIFY] `backend/api/routes.py`** — commit `72e4d76` + bugfix review
+  - [x] A1. `/api/search`: `_dispatch_hybrid()` import-guard → hybrid khi available, vector-only + `"ocr_engine_not_available"` warning khi chưa
+  - [x] A2. `/api/frame/{frame_id}`: `_query_ocr_evidence()` query `ocr_results` (bbox_x/y/w/h, language), trả `bbox: [x, y, w, h]` theo API/UI contract hoặc `ocr: []`
+  - [x] A3. `query_plan`: không overclaim translation; có `query_vi`, `query_en`, `query_variants_en`, `vector_query`, `ocr_keywords`
+- [x] **[MODIFY] `backend/api/models.py`** — thêm optional `query_vi`, `query_en`, `query_variants_en`, `ocr_keywords`
+- [x] **[MODIFY] `backend/services/search_log_service.py`** — log optional `retrieval_channels`, `fusion_weights`, warnings trong `notes`
 
 **Không sửa:**
-- `backend/api/models.py` — `use_ocr: bool = True` đã đúng tại line 20
 - `backend/search/engine.py` — VectorSearchEngine interface giữ nguyên (query, top_k, video_ids)
 - `backend/search/provider.py` — Singleton pattern giữ nguyên
 
@@ -37,7 +42,8 @@
 
 | Rủi ro | Mức | Giải pháp |
 |--------|-----|-----------|
-| Hybrid engine chưa tồn tại khi code | Cao | Import guard `try/except ImportError`, fallback vector-only + warning |
+| Hybrid engine chưa tồn tại khi code | Cao | `find_spec()` guard, fallback vector-only + warning |
+| Hybrid module tồn tại nhưng import/call lỗi | Medium | Log exception + warning `"ocr_engine_failed"`, không che thành `"ocr_engine_not_available"` |
 | Merge conflict với Retrieval `hybrid_search.py` | Medium | Leader chỉ viết dispatch hook ở `routes.py`; Retrieval viết toàn bộ `hybrid_search.py` |
 | OCR data chưa import khi test `/api/frame` | Cao | Trả `ocr: []` + warning `"ocr_data_not_available"`, không fail request |
 
@@ -49,32 +55,21 @@
 # --- HIỆN TẠI (line 95) ---
 results = engine.search_by_text(request.query, request.top_k, video_ids=video_ids)
 
-# --- SAU KHI SỬA ---
+# --- SAU KHI SỬA + BUGFIX REVIEW ---
 # Dispatch: nếu use_ocr=true VÀ hybrid engine available → gọi hybrid
-# Nếu không → giữ nguyên vector-only path
+# Nếu không có module → vector-only + ocr_engine_not_available
+# Nếu module có nhưng import/call lỗi → vector-only + ocr_engine_failed
 models_used = [engine.engine_name]
 search_warnings = list(warnings)  # copy scope warnings
+query_plan = _build_query_plan(request)
 
 if request.filters.use_ocr:
-    try:
-        from backend.search.hybrid_search import hybrid_search  # Retrieval W2
-
-        results = hybrid_search(
-            query=request.query,
-            top_k=request.top_k,
-            video_ids=video_ids,
-            filters=request.filters,
-        )
-        models_used.append("ocr_bm25")
-    except ImportError:
-        # Retrieval chưa deliver hybrid_search.py
-        results = engine.search_by_text(
-            request.query, request.top_k, video_ids=video_ids
-        )
-        search_warnings.append("ocr_engine_not_available")
+    results = _dispatch_hybrid(
+        request, engine, video_ids, models_used, search_warnings
+    )
 else:
     results = engine.search_by_text(
-        request.query, request.top_k, video_ids=video_ids
+        _get_vector_query(request), request.top_k, video_ids=video_ids
     )
 ```
 
@@ -124,12 +119,7 @@ ocr_matches = [
     {
         "text": r["text_raw"],
         "normalized": r["text_normalized"],
-        "bbox": {
-            "x": r["bbox_x"],
-            "y": r["bbox_y"],
-            "w": r["bbox_w"],
-            "h": r["bbox_h"],
-        },
+        "bbox": [r["bbox_x"], r["bbox_y"], r["bbox_w"], r["bbox_h"]],
         "confidence": r["confidence"],
         "language": r["language"],
     }
@@ -174,11 +164,11 @@ return ApiResponse(
 
 ### Checklist Plan
 
-- [ ] B1. Verify `schema.sql` `ocr_results` (line 50-63) khớp `database_schema.md` (line 106-119)
-- [ ] B2. Verify `database/models.py` `OcrRecord` (line 45-57) khớp schema.sql
-- [ ] B3. Verify FTS5 available: `PRAGMA compile_options` chứa `ENABLE_FTS5`
-- [ ] B4. Smoke-test FTS5: insert sample → MATCH query → delete sample
-- [ ] B5. Verify scope safety: OCR query cần JOIN `frames` table cho `video_id` filter
+- [x] B1. Verify `schema.sql` `ocr_results` (line 50-63) khớp `database_schema.md` (line 106-119) — ✅ 12 cột khớp chính xác
+- [x] B2. Verify `database/models.py` `OcrRecord` (line 45-57) khớp schema.sql — ✅ khớp
+- [x] B3. Verify FTS5 available: `ENABLE_FTS5` có trong `PRAGMA compile_options` — ✅
+- [x] B4. Smoke-test FTS5: `MATCH 'ubnd'` → 1 hit, `MATCH 'phuong'` → 1 hit — ✅ PASS
+- [x] B5. Verify scope safety: `SELECT ... FROM ocr_results o INNER JOIN frames f ON o.frame_id = f.frame_id WHERE f.video_id IN (?)` — ✅ PASS
 
 **⚠️ KHÔNG sửa file nào.** Chỉ verify + ghi kết quả. Nếu phát hiện lệch → tạo contract riêng.
 
@@ -236,12 +226,12 @@ DELETE FROM ocr_results WHERE frame_id = '_test_smoke';
 
 ### Checklist Plan
 
-- [ ] **[MODIFY] `scripts/benchmark.py`**
-  - [ ] C1. Thêm CLI arg `--use-ocr` (default: không gửi, dùng API default)
-  - [ ] C2. `search_api()` (line 46-51) gửi `filters.use_ocr` khi specified
-  - [ ] C3. Report ghi rõ `use_ocr` setting
+- [x] **[MODIFY] `scripts/benchmark.py`** — commit `72e4d76` + bugfix review
+  - [x] C1. Thêm CLI arg `--use-ocr` (choices: true/false, default: None = API default)
+  - [x] C2. `search_api()` gửi `filters.use_ocr` khi specified; report ghi `top_k` + `use_ocr`
+  - [x] C3. Report ghi rõ `use_ocr`, `top_k`, per-query `warnings`, `models_used`, `query_plan`, `ocr_status`, completed/failed/skipped counts
 - [ ] **[MODIFY] `docs/Evaluation/experiment_log.md`**
-  - [ ] C4. Thêm W2 entry với benchmark results hoặc blockers
+  - [ ] C4. ⏳ Chờ start API server → chạy benchmark 20 query → ghi W2 entry
 
 ### Risk Assessment
 
@@ -381,12 +371,36 @@ Leader Contract C (benchmark)
 
 ## ✅ ACCEPTANCE CRITERIA
 
-- [ ] `routes.py` dispatch: hybrid khi available, vector-only + warning khi không
-- [ ] `/api/frame/{frame_id}` trả OCR từ `ocr_results` hoặc `ocr: []` + warning
-- [ ] VectorSearchEngine interface **không bị sửa**
-- [ ] Schema `ocr_results` **không bị sửa** — khớp `database_schema.md`
-- [ ] FTS5 smoke-test PASS
-- [ ] `benchmark.py --use-ocr false` gửi `filters.use_ocr=false` thành công
-- [ ] Experiment log W2 entry ghi rõ limitation
-- [ ] Lint pass: `ruff check backend/api/routes.py scripts/benchmark.py`
-- [ ] Code trên nhánh `feature/W2-leader-ocr-api-benchmark`
+- [x] `routes.py` dispatch: `_dispatch_hybrid()` — hybrid khi available, vector-only + warning khi không
+- [x] `/api/frame/{frame_id}` trả OCR từ `ocr_results` với `bbox: [x,y,w,h]` hoặc `ocr: []` + warning
+- [x] `query_plan` không overclaim translation; fallback có warning `translation_not_available`
+- [x] Benchmark report phân biệt hybrid/fallback qua `warnings`, `models_used`, `ocr_status`
+- [x] VectorSearchEngine interface **không bị sửa** — confirmed giữ nguyên `(query, top_k, video_ids)`
+- [x] Schema `ocr_results` **không bị sửa** — verified khớp `database_schema.md` (12 cột)
+- [x] FTS5 smoke-test PASS — `MATCH 'ubnd'` ✅, `MATCH 'phuong'` ✅
+- [x] `benchmark.py --use-ocr false` gửi `filters.use_ocr=false` — code done, chờ runtime test
+- [ ] Experiment log W2 entry ghi rõ limitation — ⏳ chờ benchmark run
+- [x] Lint pass: `ruff check backend/api/routes.py backend/api/models.py backend/services/search_log_service.py scripts/benchmark.py` All checks passed!
+- [x] Compile pass: `python -m compileall backend/api/routes.py backend/api/models.py backend/services/search_log_service.py scripts/benchmark.py`
+- [x] Source probes pass: hybrid missing/import-failure fallback, OCR bbox array, search log metadata, benchmark OCR status classifier
+- [ ] Runtime benchmark verified with API server — ⏳ chưa chạy trong lượt bugfix
+- [x] Code trên nhánh `feature/W2-leader-ocr-api-benchmark` — commit `72e4d76`
+
+---
+
+## 📊 EXECUTION LOG
+
+| Thời điểm | Action | Kết quả |
+|-----------|--------|--------|
+| 2026-05-24 22:54 | Contract approved | ✅ |
+| 2026-05-24 22:56 | A1+A2 code routes.py | ✅ `_dispatch_hybrid()` + `_query_ocr_evidence()` |
+| 2026-05-24 22:57 | C1-C3 code benchmark.py | ✅ `--use-ocr`, `search_api(use_ocr=)`, report fields |
+| 2026-05-24 23:00 | Lint `ruff check` | ✅ All checks passed |
+| 2026-05-24 23:00 | B1-B5 FTS5 smoke-test | ✅ Schema khớp, FTS5 MATCH works, scope JOIN works |
+| 2026-05-24 23:03 | Commit `72e4d76` | ✅ 3 files, +533/-12 lines |
+| 2026-05-24 | Review bugfix contract approved | ✅ `leader_w2_ocr_api_benchmark_review_contract.md` |
+| 2026-05-24 | Review bugfix code | ✅ bbox array, query_plan fallback, hybrid guard, benchmark truthfulness, search log metadata |
+| 2026-05-24 | Source verification gates | ✅ ruff, compileall, diff-check, helper probes |
+| 2026-05-24 | Pytest availability | ⚠️ `.venv` chưa có `pytest` |
+| — | C4 benchmark run | ⏳ Chờ start API server |
+| — | 2.4D integration test | ⏳ Chờ Multimedia OCR + Retrieval FTS |

@@ -100,6 +100,25 @@ def mrr(retrieved: list[str], relevant: set[str]) -> float:
     return 0.0
 
 
+def classify_ocr_status(
+    use_ocr_arg: str | None,
+    warnings: list[str],
+    models_used: list[str],
+) -> str:
+    """Classify whether an OCR benchmark call used OCR or fell back."""
+    if use_ocr_arg == "false":
+        return "disabled"
+    if "ocr_engine_not_available" in warnings:
+        return "fallback_vector_only"
+    if "ocr_engine_failed" in warnings:
+        return "fallback_vector_only"
+    if any("ocr" in model.lower() for model in models_used):
+        return "hybrid_used"
+    if use_ocr_arg == "true":
+        return "unknown_no_ocr_evidence"
+    return "api_default"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="V-MARS Benchmark")
     parser.add_argument("--queries", default="data/eval/queries.jsonl")
@@ -145,13 +164,25 @@ def main() -> None:
     results = []
     total_time = 0.0
     p5_scores, p10_scores, mrr_scores = [], [], []
+    completed_queries = 0
+    failed_queries = 0
+    skipped_queries = 0
+    fallback_count = 0
+    hybrid_used_count = 0
+    ocr_engine_not_available_count = 0
+    ocr_engine_failed_count = 0
 
     for index, q in enumerate(queries):
         qid = get_query_id(q, index)
         query_text = get_query_text(q)
         if not query_text:
             print(f"  [{qid}] SKIP: empty query text")
-            results.append({"query_id": qid, "error": "empty query text"})
+            skipped_queries += 1
+            results.append({
+                "query_id": qid,
+                "status": "skipped",
+                "error": "empty query text",
+            })
             continue
         print(f"  [{qid}] {query_text[:50]}...", end=" ")
 
@@ -160,17 +191,69 @@ def main() -> None:
             resp = search_api(args.api_url, query_text, args.top_k, use_ocr=ocr_flag)
         except Exception as e:
             print(f"ERROR: {e}")
-            results.append({"query_id": qid, "error": str(e)})
+            failed_queries += 1
+            results.append({
+                "query_id": qid,
+                "query": query_text,
+                "status": "request_failed",
+                "error": str(e),
+            })
             continue
         elapsed = time.time() - start
-        total_time += elapsed
+        data = resp.get("data") or {}
+        meta = resp.get("meta") or {}
+        warnings = list(meta.get("warnings") or [])
+        models_used = list(meta.get("models_used") or [])
+        query_plan = data.get("query_plan") or {}
+        ocr_status = classify_ocr_status(args.use_ocr, warnings, models_used)
 
-        search_results = resp.get("data", {}).get("results", [])
-        retrieved_ids = [r["frame_id"] for r in search_results]
+        if "ocr_engine_not_available" in warnings:
+            ocr_engine_not_available_count += 1
+        if "ocr_engine_failed" in warnings:
+            ocr_engine_failed_count += 1
+        if ocr_status == "fallback_vector_only":
+            fallback_count += 1
+        if ocr_status == "hybrid_used":
+            hybrid_used_count += 1
+
+        success = bool(resp.get("success", True))
+        if not success:
+            failed_queries += 1
+            entry = {
+                "query_id": qid,
+                "query": query_text,
+                "status": "api_failed",
+                "success": False,
+                "message": resp.get("message", ""),
+                "warnings": warnings,
+                "models_used": models_used,
+                "query_plan": query_plan,
+                "ocr_status": ocr_status,
+                "latency_ms": int(elapsed * 1000),
+            }
+            results.append(entry)
+            print(f"API_FAILED, {int(elapsed * 1000)}ms")
+            continue
+
+        total_time += elapsed
+        completed_queries += 1
+
+        search_results = data.get("results", [])
+        retrieved_ids = [
+            str(r.get("frame_id")) for r in search_results
+            if r.get("frame_id") is not None
+        ]
 
         entry = {
             "query_id": qid,
             "query": query_text,
+            "status": "completed",
+            "success": True,
+            "message": resp.get("message", ""),
+            "warnings": warnings,
+            "models_used": models_used,
+            "query_plan": query_plan,
+            "ocr_status": ocr_status,
             "num_results": len(search_results),
             "latency_ms": int(elapsed * 1000),
             "top5_frames": retrieved_ids[:5],
@@ -199,7 +282,14 @@ def main() -> None:
         "top_k": args.top_k,
         "use_ocr": args.use_ocr,
         "total_queries": len(queries),
-        "avg_latency_ms": int(total_time / max(len(queries), 1) * 1000),
+        "completed_queries": completed_queries,
+        "failed_queries": failed_queries,
+        "skipped_queries": skipped_queries,
+        "avg_latency_ms": int(total_time / max(completed_queries, 1) * 1000),
+        "fallback_count": fallback_count,
+        "hybrid_used_count": hybrid_used_count,
+        "ocr_engine_not_available_count": ocr_engine_not_available_count,
+        "ocr_engine_failed_count": ocr_engine_failed_count,
         "results": results,
     }
 
