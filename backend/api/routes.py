@@ -3,12 +3,17 @@
 Bám theo docs/Architecture/api_contract.md.
 Tất cả endpoints trả ApiResponse envelope chuẩn.
 Search endpoints use engine from backend.search.provider.
+W2: hybrid dispatch + OCR detail.
 """
 
 from __future__ import annotations
 
+import importlib
+import inspect
+import logging
 import time
 import uuid
+from typing import Any
 
 from fastapi import APIRouter, Path
 
@@ -25,12 +30,14 @@ from backend.api.models import (
 )
 from backend.config import settings
 from backend.database.connection import get_connection
+from backend.search.engine import BaseSearchEngine
 from backend.search.provider import get_search_engine, get_search_fallback_reason
 from backend.services.query_batch_service import QueryBatchService
 from backend.services.scope_service import ScopeService
 from backend.services.search_log_service import SearchLogService
 from backend.services.submission_service import SubmissionService
 
+logger = logging.getLogger("vmars.api")
 router = APIRouter()
 
 
@@ -57,6 +64,41 @@ def _static_url(data_path: str | None, mount: str) -> str | None:
     return normalized
 
 
+def _append_warning(warnings: list[str], warning: str) -> None:
+    """Append a warning once while preserving order."""
+    if warning not in warnings:
+        warnings.append(warning)
+
+
+def _get_translated_query(request: SearchRequest) -> str | None:
+    """Return the preferred English query when LLM output is provided."""
+    if request.query_en:
+        return request.query_en
+    if request.query_variants_en:
+        return request.query_variants_en[0]
+    return None
+
+
+def _get_vector_query(request: SearchRequest) -> str:
+    """Use LLM English output for vector search, otherwise fall back to raw query."""
+    return _get_translated_query(request) or request.query
+
+
+def _build_query_plan(request: SearchRequest) -> dict[str, Any]:
+    """Build transparent query routing metadata for W2 hybrid search."""
+    translated_query = _get_translated_query(request)
+    return {
+        "query_vi": request.query_vi or request.query,
+        "query_en": translated_query,
+        "query_variants_en": request.query_variants_en,
+        "vector_query": translated_query or request.query,
+        "query_type": "hybrid" if request.filters.use_ocr else "visual",
+        "ocr_keywords": request.ocr_keywords,
+        "objects": [],
+        "scope_id": request.filters.scope_id or settings.default_scope_id,
+    }
+
+
 @router.get("/health")
 async def health_check() -> ApiResponse:
     """GET /api/health - System health and status."""
@@ -79,7 +121,11 @@ async def health_check() -> ApiResponse:
 
 @router.post("/search")
 async def search(request: SearchRequest) -> ApiResponse:
-    """POST /api/search - Manual search."""
+    """POST /api/search - Manual search.
+
+    W2: dispatches to hybrid engine when use_ocr=true and hybrid is available,
+    otherwise falls back to vector-only search with a warning.
+    """
     start = time.time()
     engine = get_search_engine()
 
@@ -92,7 +138,26 @@ async def search(request: SearchRequest) -> ApiResponse:
             meta=_make_meta(start, warnings=[scope_error]),
         )
 
-    results = engine.search_by_text(request.query, request.top_k, video_ids=video_ids)
+    models_used = [engine.engine_name]
+    search_warnings = list(warnings)
+    query_plan = _build_query_plan(request)
+    if request.filters.use_ocr and not (request.query_en or request.query_variants_en):
+        _append_warning(search_warnings, "translation_not_available")
+
+    if request.filters.use_ocr:
+        results = _dispatch_hybrid(
+            request,
+            engine,
+            video_ids,
+            models_used,
+            search_warnings,
+        )
+    else:
+        results = engine.search_by_text(
+            _get_vector_query(request),
+            request.top_k,
+            video_ids=video_ids,
+        )
 
     # Persist search log (CR-02)
     elapsed = int((time.time() - start) * 1000)
@@ -101,24 +166,93 @@ async def search(request: SearchRequest) -> ApiResponse:
         search_mode=request.mode,
         results=results,
         total_time_ms=elapsed,
-        filters=request.filters.model_dump(),
+        filters={
+            "filters": request.filters.model_dump(),
+            "query_plan": query_plan,
+        },
+        retrieval_channels=models_used,
+        warnings=search_warnings,
     )
 
     return ApiResponse(
         data={
-            "query_plan": {
-                "query_en": request.query,
-                "query_type": "visual",
-                "ocr_keywords": [],
-                "objects": [],
-                "scope_id": request.filters.scope_id or settings.default_scope_id,
-            },
+            "query_plan": query_plan,
             "results": results,
             "total": len(results),
         },
         message="Search completed",
-        meta=_make_meta(start, models_used=[engine.engine_name], warnings=warnings),
+        meta=_make_meta(start, models_used=models_used, warnings=search_warnings),
     )
+
+
+def _dispatch_hybrid(
+    request: SearchRequest,
+    engine: BaseSearchEngine,
+    video_ids: list[str] | None,
+    models_used: list[str],
+    search_warnings: list[str],
+) -> list[dict]:
+    """Dispatch to hybrid search if available, else vector-only fallback.
+
+    Retrieval W2 owns backend/search/hybrid_search.py.
+    Leader only provides this import-guard dispatch hook.
+    """
+    module_name = "backend.search.hybrid_search"
+    if importlib.util.find_spec(module_name) is None:
+        logger.info("hybrid_search not available, falling back to vector-only")
+        _append_warning(search_warnings, "ocr_engine_not_available")
+        return engine.search_by_text(
+            _get_vector_query(request),
+            request.top_k,
+            video_ids=video_ids,
+        )
+
+    try:
+        module = importlib.import_module(module_name)
+        hybrid_search = module.hybrid_search
+    except Exception:
+        logger.exception("hybrid_search import failed, falling back to vector-only")
+        _append_warning(search_warnings, "ocr_engine_failed")
+        return engine.search_by_text(
+            _get_vector_query(request),
+            request.top_k,
+            video_ids=video_ids,
+        )
+
+    try:
+        results = _call_hybrid_search(
+            hybrid_search,
+            {
+                "query": request.query,
+                "query_vi": request.query_vi or request.query,
+                "query_en": _get_translated_query(request),
+                "query_variants_en": request.query_variants_en,
+                "vector_query": _get_vector_query(request),
+                "ocr_keywords": request.ocr_keywords,
+                "top_k": request.top_k,
+                "video_ids": video_ids,
+                "filters": request.filters,
+            },
+        )
+        models_used.append("ocr_bm25")
+        return results
+    except Exception:
+        logger.exception("hybrid_search failed, falling back to vector-only")
+        _append_warning(search_warnings, "ocr_engine_failed")
+        return engine.search_by_text(
+            _get_vector_query(request),
+            request.top_k,
+            video_ids=video_ids,
+        )
+
+
+def _call_hybrid_search(hybrid_search: Any, kwargs: dict[str, Any]) -> list[dict]:
+    """Call Retrieval hybrid function with only the kwargs it supports."""
+    signature = inspect.signature(hybrid_search)
+    if any(param.kind == inspect.Parameter.VAR_KEYWORD for param in signature.parameters.values()):
+        return hybrid_search(**kwargs)
+    supported_kwargs = {key: value for key, value in kwargs.items() if key in signature.parameters}
+    return hybrid_search(**supported_kwargs)
 
 
 @router.post("/search/similar")
@@ -138,7 +272,11 @@ async def search_similar(request: SimilarSearchRequest) -> ApiResponse:
 
 @router.get("/frame/{frame_id}")
 async def get_frame(frame_id: str = Path(..., description="Frame ID")) -> ApiResponse:
-    """GET /api/frame/{frame_id} - Frame metadata detail."""
+    """GET /api/frame/{frame_id} - Frame metadata + OCR detail.
+
+    W2: queries ocr_results table for OCR evidence.
+    Returns ocr: [] with warning when no data available.
+    """
     conn = get_connection()
     try:
         row = conn.execute(
@@ -146,11 +284,22 @@ async def get_frame(frame_id: str = Path(..., description="Frame ID")) -> ApiRes
             "FROM frames WHERE frame_id = ?",
             (frame_id,),
         ).fetchone()
+
+        ocr_matches: list[dict] = []
+        ocr_warning: str | None = None
+        if row:
+            ocr_matches, ocr_warning = _query_ocr_evidence(conn, frame_id)
     finally:
         conn.close()
 
     if not row:
         return ApiResponse(success=False, message=f"Frame {frame_id} not found")
+
+    frame_warnings: list[str] = []
+    if not ocr_matches and ocr_warning is None:
+        frame_warnings.append("ocr_data_not_available")
+    if ocr_warning:
+        frame_warnings.append(ocr_warning)
 
     return ApiResponse(
         data={
@@ -159,12 +308,43 @@ async def get_frame(frame_id: str = Path(..., description="Frame ID")) -> ApiRes
             "timestamp": row["timestamp"],
             "frame_url": _static_url(row["frame_path"], "frames"),
             "thumbnail_url": _static_url(row["thumbnail_path"], "thumbnails"),
-            "ocr": [],
+            "ocr": ocr_matches,
             "asr": [],
             "objects": [],
             "caption": None,
-        }
+        },
+        meta=ApiMeta(warnings=frame_warnings) if frame_warnings else ApiMeta(),
     )
+
+
+def _query_ocr_evidence(
+    conn: Any,
+    frame_id: str,
+) -> tuple[list[dict], str | None]:
+    """Query ocr_results table for a frame. Schema: schema.sql:50-63."""
+    try:
+        ocr_rows = conn.execute(
+            "SELECT text_raw, text_normalized, "
+            "bbox_x, bbox_y, bbox_w, bbox_h, "
+            "confidence, language "
+            "FROM ocr_results WHERE frame_id = ?",
+            (frame_id,),
+        ).fetchall()
+    except Exception:
+        logger.exception("Failed to query ocr_results for %s", frame_id)
+        return [], "ocr_table_query_failed"
+
+    matches = [
+        {
+            "text": r["text_raw"],
+            "normalized": r["text_normalized"],
+            "bbox": [r["bbox_x"], r["bbox_y"], r["bbox_w"], r["bbox_h"]],
+            "confidence": r["confidence"],
+            "language": r["language"],
+        }
+        for r in ocr_rows
+    ]
+    return matches, None
 
 
 @router.post("/submit")

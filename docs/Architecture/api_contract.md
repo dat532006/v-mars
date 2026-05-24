@@ -6,14 +6,14 @@
 
 ## 0. Trạng thái implementation hiện tại
 
-> Snapshot W1 sau Leader Fix P0/P1/P2. Bảng này phân biệt phần đã có trong code hiện tại với phần contract/planned cho W2+.
+> Snapshot W2 sau Leader OCR API bugfix. Bảng này phân biệt phần đã có trong code hiện tại với phần còn phụ thuộc Retrieval/Multimedia/LLM/UI.
 
-| Endpoint / capability | Trạng thái W1 | Ghi chú |
+| Endpoint / capability | Trạng thái hiện tại | Ghi chú |
 |---|---|---|
 | `GET /api/health` | Implemented | Trả `search_mode`, `fallback_reason` khi đang mock mode. |
-| `POST /api/search` | Implemented | Mock-mode verified; xử lý `scope_id`/`video_ids`; ghi `search_logs` best-effort. |
+| `POST /api/search` | Implemented W2 dispatch | Nhận `filters.use_ocr`, `scope_id`, `video_ids`; nhận optional `query_vi`, `query_en`, `query_variants_en`, `ocr_keywords`; fallback vector-only nếu hybrid chưa sẵn. |
 | `POST /api/search/similar` | Implemented skeleton | Chạy qua search engine; real vector behavior phụ thuộc FAISS/OpenCLIP artifacts. |
-| `GET /api/frame/{frame_id}` | Implemented | Trả metadata frame từ SQLite. |
+| `GET /api/frame/{frame_id}` | Implemented W2 OCR detail | Trả metadata frame từ SQLite và OCR detail từ `ocr_results` nếu đã import; nếu chưa có OCR thì `ocr: []` + warning. |
 | `POST /api/submit` | Implemented W1 internal log | Ghi `submission_log`; format thi đấu thật chờ BTC công bố. |
 | `POST /api/query-batch/import` | Implemented for CSV/JSON/JSONL | XLSX chưa hỗ trợ trong W1; request `source_type=xlsx` phải bị reject rõ. |
 | `GET /api/query-batch/{batch_id}` | Implemented | Trả trạng thái batch từ DB. |
@@ -36,7 +36,9 @@ Mọi API trả cùng format:
   "message": "",
   "meta": {
     "query_time_ms": 0,
-    "request_id": "req_001"
+    "request_id": "req_001",
+    "models_used": [],
+    "warnings": []
   }
 }
 ```
@@ -50,7 +52,8 @@ Khi lỗi:
   "message": "Index not loaded",
   "meta": {
     "error_code": "INDEX_NOT_READY",
-    "request_id": "req_001"
+    "request_id": "req_001",
+    "warnings": ["INDEX_NOT_READY"]
   }
 }
 ```
@@ -60,6 +63,8 @@ Khi lỗi:
 ## 2. Common types
 
 ### SearchResult
+
+`evidence.ocr_matches` dùng `OcrMatch[]` khi Retrieval hybrid/OCR search trả evidence. Với vector-only fallback, field này có thể rỗng hoặc không có.
 
 ```json
 {
@@ -87,6 +92,25 @@ Khi lỗi:
   }
 }
 ```
+
+### OcrMatch
+
+```json
+{
+  "text": "UBND PHƯỜNG 5",
+  "normalized": "ubnd phuong 5",
+  "bbox": [10, 20, 100, 40],
+  "confidence": 0.92,
+  "language": "vi",
+  "matched_terms": ["UBND"]
+}
+```
+
+Notes:
+
+- `bbox` là tuple `[x, y, w, h]`; không dùng object `{x,y,w,h}` trong API/UI contract.
+- Mỗi phần tử trong `bbox` có thể là `null` nếu OCR engine không trả đủ bounding box. Khi `bbox` thiếu hoặc incomplete, UI không nên vẽ highlight box.
+- `matched_terms` có thể vắng mặt ở `/api/frame/{frame_id}` vì endpoint này không nhận query terms.
 
 ### SearchFilters
 
@@ -119,6 +143,13 @@ Request:
 ```json
 {
   "query": "người phụ nữ đứng trước biển UBND",
+  "query_vi": "người phụ nữ đứng trước biển UBND",
+  "query_en": "a woman standing in front of a UBND sign",
+  "query_variants_en": [
+    "a woman standing in front of a UBND sign",
+    "female person near a Vietnamese government sign"
+  ],
+  "ocr_keywords": ["UBND"],
   "top_k": 50,
   "filters": {
     "scope_id": "batch_1_l21_l30",
@@ -132,6 +163,14 @@ Request:
 }
 ```
 
+Request fields:
+
+- `query` là field bắt buộc, dùng làm fallback raw query.
+- `query_vi` là query gốc tiếng Việt để log/UI/OCR channel; nếu không gửi thì backend dùng `query`.
+- `query_en` hoặc `query_variants_en[0]` là query ưu tiên cho vector/OpenCLIP channel.
+- `ocr_keywords` là keyword giữ nguyên tiếng Việt/tên riêng/text trên biển hiệu cho OCR channel.
+- Nếu thiếu `query_en` và `query_variants_en` khi `filters.use_ocr=true`, backend vẫn chạy fallback nhưng trả warning `translation_not_available`.
+
 Response:
 
 ```json
@@ -139,10 +178,17 @@ Response:
   "success": true,
   "data": {
     "query_plan": {
+      "query_vi": "người phụ nữ đứng trước biển UBND",
       "query_en": "a woman standing in front of a UBND sign",
-      "query_type": "mixed",
+      "query_variants_en": [
+        "a woman standing in front of a UBND sign",
+        "female person near a Vietnamese government sign"
+      ],
+      "vector_query": "a woman standing in front of a UBND sign",
+      "query_type": "hybrid",
       "ocr_keywords": ["UBND"],
-      "objects": ["person"]
+      "objects": [],
+      "scope_id": "batch_1_l21_l30"
     },
     "results": [],
     "total": 50
@@ -150,10 +196,22 @@ Response:
   "message": "Tìm kiếm thành công",
   "meta": {
     "query_time_ms": 420,
-    "models_used": ["openclip", "ocr_bm25", "rrf"]
+    "models_used": ["openclip", "ocr_bm25"],
+    "warnings": []
   }
 }
 ```
+
+Warning semantics:
+
+- `translation_not_available`: request chưa có `query_en`/`query_variants_en`; vector channel dùng raw `query` fallback.
+- `ocr_engine_not_available`: `filters.use_ocr=true` nhưng `backend.search.hybrid_search` chưa tồn tại; backend trả vector-only fallback.
+- `ocr_engine_failed`: hybrid module tồn tại nhưng import/call lỗi; backend log exception và trả vector-only fallback.
+
+Important:
+
+- `query_plan.query_type = "hybrid"` nghĩa là request bật OCR route, không tự chứng minh OCR đã chạy.
+- OCR/hybrid chỉ được xem là đã chạy khi `meta.models_used` có OCR channel như `ocr_bm25` và không có warning fallback tương ứng.
 
 Acceptance:
 
@@ -200,12 +258,25 @@ Response data:
   "timestamp": 32.5,
   "frame_url": "/frames/video_001/frame_0032_32.5s.jpg",
   "thumbnail_url": "/thumbnails/video_001/thumb_0032.jpg",
-  "ocr": [{"text": "UBND PHUONG 5", "confidence": 0.92, "bbox": [10, 20, 100, 40]}],
-  "asr": [{"start": 30.0, "end": 35.0, "text": "hôm nay chúng tôi..."}],
-  "objects": [{"label": "person", "count": 1}],
-  "caption": "A woman standing in front of a government sign"
+  "ocr": [
+    {
+      "text": "UBND PHUONG 5",
+      "normalized": "ubnd phuong 5",
+      "bbox": [10, 20, 100, 40],
+      "confidence": 0.92,
+      "language": "vi"
+    }
+  ],
+  "asr": [],
+  "objects": [],
+  "caption": null
 }
 ```
+
+Warnings:
+
+- Nếu frame tồn tại nhưng chưa có OCR rows, response vẫn success và `data.ocr = []`, `meta.warnings = ["ocr_data_not_available"]`.
+- Nếu query bảng OCR lỗi, response vẫn success và `data.ocr = []`, `meta.warnings = ["ocr_table_query_failed"]`.
 
 ---
 
