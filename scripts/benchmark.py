@@ -178,11 +178,13 @@ def main() -> None:
         if not query_text:
             print(f"  [{qid}] SKIP: empty query text")
             skipped_queries += 1
-            results.append({
-                "query_id": qid,
-                "status": "skipped",
-                "error": "empty query text",
-            })
+            results.append(
+                {
+                    "query_id": qid,
+                    "status": "skipped",
+                    "error": "empty query text",
+                }
+            )
             continue
         print(f"  [{qid}] {query_text[:50]}...", end=" ")
 
@@ -192,12 +194,14 @@ def main() -> None:
         except Exception as e:
             print(f"ERROR: {e}")
             failed_queries += 1
-            results.append({
-                "query_id": qid,
-                "query": query_text,
-                "status": "request_failed",
-                "error": str(e),
-            })
+            results.append(
+                {
+                    "query_id": qid,
+                    "query": query_text,
+                    "status": "request_failed",
+                    "error": str(e),
+                }
+            )
             continue
         elapsed = time.time() - start
         data = resp.get("data") or {}
@@ -240,8 +244,7 @@ def main() -> None:
 
         search_results = data.get("results", [])
         retrieved_ids = [
-            str(r.get("frame_id")) for r in search_results
-            if r.get("frame_id") is not None
+            str(r.get("frame_id")) for r in search_results if r.get("frame_id") is not None
         ]
 
         entry = {

@@ -29,10 +29,7 @@ class SearchLogService:
                 available_columns = {
                     row["name"] for row in conn.execute("PRAGMA table_info(search_logs)")
                 }
-                top10 = [
-                    f"{r.get('video_id', '')}:{r.get('frame_id', '')}"
-                    for r in results[:10]
-                ]
+                top10 = [f"{r.get('video_id', '')}:{r.get('frame_id', '')}" for r in results[:10]]
                 notes = {
                     "source": "automated",
                     "warnings": warnings or [],
@@ -64,8 +61,7 @@ class SearchLogService:
 
                 placeholders = ", ".join("?" for _ in columns)
                 conn.execute(
-                    f"INSERT INTO search_logs ({', '.join(columns)}) "
-                    f"VALUES ({placeholders})",
+                    f"INSERT INTO search_logs ({', '.join(columns)}) VALUES ({placeholders})",
                     values,
                 )
                 conn.commit()

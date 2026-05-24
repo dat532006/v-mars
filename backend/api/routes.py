@@ -141,18 +141,22 @@ async def search(request: SearchRequest) -> ApiResponse:
     models_used = [engine.engine_name]
     search_warnings = list(warnings)
     query_plan = _build_query_plan(request)
-    if request.filters.use_ocr and not (
-        request.query_en or request.query_variants_en
-    ):
+    if request.filters.use_ocr and not (request.query_en or request.query_variants_en):
         _append_warning(search_warnings, "translation_not_available")
 
     if request.filters.use_ocr:
         results = _dispatch_hybrid(
-            request, engine, video_ids, models_used, search_warnings,
+            request,
+            engine,
+            video_ids,
+            models_used,
+            search_warnings,
         )
     else:
         results = engine.search_by_text(
-            _get_vector_query(request), request.top_k, video_ids=video_ids,
+            _get_vector_query(request),
+            request.top_k,
+            video_ids=video_ids,
         )
 
     # Persist search log (CR-02)
@@ -198,7 +202,9 @@ def _dispatch_hybrid(
         logger.info("hybrid_search not available, falling back to vector-only")
         _append_warning(search_warnings, "ocr_engine_not_available")
         return engine.search_by_text(
-            _get_vector_query(request), request.top_k, video_ids=video_ids,
+            _get_vector_query(request),
+            request.top_k,
+            video_ids=video_ids,
         )
 
     try:
@@ -208,7 +214,9 @@ def _dispatch_hybrid(
         logger.exception("hybrid_search import failed, falling back to vector-only")
         _append_warning(search_warnings, "ocr_engine_failed")
         return engine.search_by_text(
-            _get_vector_query(request), request.top_k, video_ids=video_ids,
+            _get_vector_query(request),
+            request.top_k,
+            video_ids=video_ids,
         )
 
     try:
@@ -232,22 +240,18 @@ def _dispatch_hybrid(
         logger.exception("hybrid_search failed, falling back to vector-only")
         _append_warning(search_warnings, "ocr_engine_failed")
         return engine.search_by_text(
-            _get_vector_query(request), request.top_k, video_ids=video_ids,
+            _get_vector_query(request),
+            request.top_k,
+            video_ids=video_ids,
         )
 
 
 def _call_hybrid_search(hybrid_search: Any, kwargs: dict[str, Any]) -> list[dict]:
     """Call Retrieval hybrid function with only the kwargs it supports."""
     signature = inspect.signature(hybrid_search)
-    if any(
-        param.kind == inspect.Parameter.VAR_KEYWORD
-        for param in signature.parameters.values()
-    ):
+    if any(param.kind == inspect.Parameter.VAR_KEYWORD for param in signature.parameters.values()):
         return hybrid_search(**kwargs)
-    supported_kwargs = {
-        key: value for key, value in kwargs.items()
-        if key in signature.parameters
-    }
+    supported_kwargs = {key: value for key, value in kwargs.items() if key in signature.parameters}
     return hybrid_search(**supported_kwargs)
 
 
@@ -314,7 +318,8 @@ async def get_frame(frame_id: str = Path(..., description="Frame ID")) -> ApiRes
 
 
 def _query_ocr_evidence(
-    conn: Any, frame_id: str,
+    conn: Any,
+    frame_id: str,
 ) -> tuple[list[dict], str | None]:
     """Query ocr_results table for a frame. Schema: schema.sql:50-63."""
     try:
