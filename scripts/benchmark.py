@@ -43,10 +43,26 @@ def load_ground_truth(path: str) -> dict[str, list[str]]:
     return gt
 
 
-def search_api(api_url: str, query: str, top_k: int) -> dict:
-    """Call POST /api/search and return response."""
-    body = json.dumps({"query": query, "top_k": top_k}).encode("utf-8")
-    req = Request(f"{api_url}/api/search", data=body, headers={"Content-Type": "application/json"})
+def search_api(
+    api_url: str,
+    query: str,
+    top_k: int,
+    use_ocr: bool | None = None,
+) -> dict:
+    """Call POST /api/search and return response.
+
+    When use_ocr is specified, sends filters.use_ocr explicitly.
+    When None, uses the API default (currently True).
+    """
+    payload: dict[str, Any] = {"query": query, "top_k": top_k}
+    if use_ocr is not None:
+        payload["filters"] = {"use_ocr": use_ocr}
+    body = json.dumps(payload).encode("utf-8")
+    req = Request(
+        f"{api_url}/api/search",
+        data=body,
+        headers={"Content-Type": "application/json"},
+    )
     with urlopen(req, timeout=30) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
@@ -86,12 +102,23 @@ def mrr(retrieved: list[str], relevant: set[str]) -> float:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="V-MARS Benchmark")
-    parser.add_argument("--queries", default="data/eval/sample_queries.jsonl")
+    parser.add_argument("--queries", default="data/eval/queries.jsonl")
     parser.add_argument("--ground-truth", default=None, help="Ground truth JSONL (optional)")
     parser.add_argument("--api-url", default="http://localhost:8000")
     parser.add_argument("--top-k", type=int, default=20)
     parser.add_argument("--output-dir", default="data/eval/reports")
+    parser.add_argument(
+        "--use-ocr",
+        type=str,
+        default=None,
+        choices=["true", "false"],
+        help="Explicit use_ocr filter. Omit to use API default.",
+    )
     args = parser.parse_args()
+
+    ocr_flag: bool | None = None
+    if args.use_ocr is not None:
+        ocr_flag = args.use_ocr == "true"
 
     # Check API connection
     try:
@@ -130,7 +157,7 @@ def main() -> None:
 
         start = time.time()
         try:
-            resp = search_api(args.api_url, query_text, args.top_k)
+            resp = search_api(args.api_url, query_text, args.top_k, use_ocr=ocr_flag)
         except Exception as e:
             print(f"ERROR: {e}")
             results.append({"query_id": qid, "error": str(e)})
@@ -169,6 +196,8 @@ def main() -> None:
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "api_url": args.api_url,
         "queries_file": args.queries,
+        "top_k": args.top_k,
+        "use_ocr": args.use_ocr,
         "total_queries": len(queries),
         "avg_latency_ms": int(total_time / max(len(queries), 1) * 1000),
         "results": results,
