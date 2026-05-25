@@ -179,7 +179,7 @@ Submission score log:
   "private_score": null,
   "config_version": "fusion_rrf_v003",
   "index_version": "openclip_b1_v002",
-  "dataset_scope": "batch_1_l21_l30",
+  "dataset_scope": "all",
   "notes": "Public score based on partial ground truth"
 }
 ```
