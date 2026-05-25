@@ -69,9 +69,7 @@ def setup_logging() -> None:
 def validate_version_suffix(version: str) -> str:
     """Validate a filesystem-safe artifact version suffix."""
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", version):
-        raise ValueError(
-            "Version may only contain letters, numbers, underscore, dash, and dot"
-        )
+        raise ValueError("Version may only contain letters, numbers, underscore, dash, and dot")
     return version
 
 
