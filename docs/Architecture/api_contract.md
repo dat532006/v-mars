@@ -152,8 +152,8 @@ Request:
   "ocr_keywords": ["UBND"],
   "top_k": 50,
   "filters": {
-    "scope_id": "batch_1_l21_l30",
-    "video_ids": ["L21", "L22", "L23", "L24", "L25", "L26", "L27", "L28", "L29", "L30"],
+    "scope_id": "all",
+    "video_ids": [],
     "use_ocr": true,
     "use_asr": true,
     "use_objects": true,
@@ -188,7 +188,7 @@ Response:
       "query_type": "hybrid",
       "ocr_keywords": ["UBND"],
       "objects": [],
-      "scope_id": "batch_1_l21_l30"
+      "scope_id": "all"
     },
     "results": [],
     "total": 50
@@ -217,6 +217,7 @@ Acceptance:
 
 - Không rerank: target <1000ms với dataset mẫu.
 - Nếu channel lỗi, response vẫn trả kết quả từ channel còn lại và `meta.warnings`.
+- Ví dụ W2 dùng `scope_id="all"` để tránh hard-code batch 2025. Scope như `batch_1_l21_l30` chỉ là ví dụ lịch sử/prequal; không dùng làm default trong code/test nếu chưa được dataset adapter tạo rõ.
 
 ---
 
@@ -308,7 +309,7 @@ Request:
   "query_id": "q001",
   "query_type": "kis",
   "query_text": "người đi xe máy",
-  "dataset_scope": "batch_1_l21_l30",
+  "dataset_scope": "all",
   "frame_id": "video_001_f0032",
   "video_id": "video_001",
   "timestamp": 32.5,
@@ -407,7 +408,7 @@ Request:
   "source_type": "csv",
   "source_path": "data/eval/prequal_round_1_queries.csv",
   "batch_id": "prequal_round_1",
-  "default_scope_id": "batch_1_l21_l30"
+  "default_scope_id": "all"
 }
 ```
 
@@ -423,7 +424,7 @@ Response data:
       "query_text": "người phụ nữ đứng trước biển UBND",
       "query_type": "kis",
       "status": "todo",
-      "scope_id": "batch_1_l21_l30"
+      "scope_id": "all"
     }
   ],
   "warnings": []
@@ -441,7 +442,7 @@ Response data:
 ```json
 {
   "batch_id": "prequal_round_1",
-  "scope_id": "batch_1_l21_l30",
+  "scope_id": "all",
   "total": 25,
   "status_counts": {"todo": 10, "searching": 2, "selected": 13},
   "queries": []
@@ -461,8 +462,8 @@ Request KIS:
   "batch_id": "prequal_round_1",
   "selected_answer": {
     "type": "kis",
-    "video_id": "L21",
-    "frame_id": "L21_f0032",
+    "video_id": "video_001",
+    "frame_id": "video_001_f0032",
     "timestamp": 32.5
   },
   "confidence": 0.87,
@@ -478,7 +479,7 @@ Request Q&A:
   "selected_answer": {
     "type": "qa",
     "answer_text": "Ủy ban nhân dân phường 5",
-    "evidence_frame_id": "L21_f0032"
+    "evidence_frame_id": "video_001_f0032"
   },
   "confidence": 0.78,
   "notes": "Answer from OCR evidence"
