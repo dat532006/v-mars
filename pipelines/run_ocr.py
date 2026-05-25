@@ -19,6 +19,19 @@ except ImportError:
 
 from backend.utils.text_normalization import normalize_vietnamese
 
+MOCK_KEYWORDS = [
+    "UBND phường",
+    "ủy ban nhân dân",
+    "Phở bò Nam Định",
+    "Đà Nẵng",
+    "xe máy đỏ",
+    "VinFast VF8",
+    "Biển hiệu cửa hàng",
+    "Tin tức thời sự VTV",
+    "Quán phở",
+    "Đường Nguyễn Trãi",
+]
+
 
 def setup_ocr_models():
     """Khởi tạo mô hình PaddleOCR (detect) và VietOCR (recognize)."""
@@ -81,18 +94,21 @@ def process_video_frames(video_id, frames_dir, output_file, paddle_det, viet_rec
                     }
                 )
         else:
-            # Mock mode
+            # Realistic Mock Mode
+            text = MOCK_KEYWORDS[len(ocr_results) % len(MOCK_KEYWORDS)]
+            norm_text, unaccent_text = normalize_vietnamese(text)
+
             ocr_results.append(
                 {
                     "frame_id": frame_id,
                     "video_id": video_id,
-                    "timestamp": 0.0,
+                    "timestamp": len(ocr_results) * 2.5,
                     "bbox": [[0, 0], [100, 0], [100, 50], [0, 50]],
-                    "text_raw": "Mock Text",
-                    "text_normalized": "mock text",
-                    "text_unaccent": "mock text",
-                    "confidence": 0.9,
-                    "engine": "mock",
+                    "text_raw": text,
+                    "text_normalized": norm_text,
+                    "text_unaccent": unaccent_text,
+                    "confidence": 0.95,
+                    "engine": "realistic_mock",
                 }
             )
 
