@@ -39,7 +39,8 @@ export default function useSearch() {
         {
           query,
           top_k: 50,
-          filters: { scope_id: 'all', video_ids: [] },
+          // W1 vector baseline: W2 FilterPanel should own this flag once hybrid is ready.
+          filters: { scope_id: 'all', video_ids: [], use_ocr: false },
           mode: 'manual',
         },
         { signal: controller.signal }
