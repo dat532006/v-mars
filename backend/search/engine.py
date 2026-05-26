@@ -28,6 +28,13 @@ def _static_url(data_path: str | None, mount: str) -> str | None:
     return normalized
 
 
+def _result_asset_urls(meta: dict) -> tuple[str, str | None]:
+    """Return static URLs only for paths explicitly present in metadata."""
+    thumbnail_url = _static_url(meta.get("thumbnail_path"), "thumbnails")
+    frame_url = _static_url(meta.get("frame_path"), "frames")
+    return thumbnail_url or "", frame_url
+
+
 class BaseSearchEngine(ABC):
     """Abstract search engine interface."""
 
@@ -78,6 +85,12 @@ class MockSearchEngine(BaseSearchEngine):
             for rank, row in enumerate(rows):
                 vid = row["video_id"]
                 fid = row["frame_id"]
+                thumbnail_url, frame_url = _result_asset_urls(
+                    {
+                        "thumbnail_path": row["thumbnail_path"],
+                        "frame_path": row["frame_path"],
+                    }
+                )
                 results.append(
                     {
                         "frame_id": fid,
@@ -85,8 +98,8 @@ class MockSearchEngine(BaseSearchEngine):
                         "timestamp": row["timestamp"],
                         "rank": rank + 1,
                         "score": round(0.95 - rank * 0.01, 3),
-                        "thumbnail_url": _static_url(row["thumbnail_path"], "thumbnails"),
-                        "frame_url": _static_url(row["frame_path"], "frames"),
+                        "thumbnail_url": thumbnail_url,
+                        "frame_url": frame_url,
                         "channel_scores": {"mock": round(0.95 - rank * 0.01, 3)},
                         "evidence": {},
                     }
@@ -173,6 +186,7 @@ class VectorSearchEngine(BaseSearchEngine):
                 continue
             vid = meta["video_id"]
             fid = meta["frame_id"]
+            thumbnail_url, frame_url = _result_asset_urls(meta)
             results.append(
                 {
                     "frame_id": fid,
@@ -180,14 +194,8 @@ class VectorSearchEngine(BaseSearchEngine):
                     "timestamp": meta.get("timestamp", 0.0),
                     "rank": len(results) + 1,
                     "score": float(score),
-                    "thumbnail_url": _static_url(
-                        meta.get("thumbnail_path") or f"data/thumbnails/{vid}/{fid}.jpg",
-                        "thumbnails",
-                    ),
-                    "frame_url": _static_url(
-                        meta.get("frame_path") or f"data/frames/{vid}/{fid}.jpg",
-                        "frames",
-                    ),
+                    "thumbnail_url": thumbnail_url,
+                    "frame_url": frame_url,
                     "channel_scores": {"openclip": float(score)},
                     "evidence": {},
                 }
@@ -212,6 +220,7 @@ class VectorSearchEngine(BaseSearchEngine):
             meta = self.frame_metadata[found_idx]
             vid = meta["video_id"]
             fid = meta["frame_id"]
+            thumbnail_url, frame_url = _result_asset_urls(meta)
             results.append(
                 {
                     "frame_id": fid,
@@ -219,14 +228,8 @@ class VectorSearchEngine(BaseSearchEngine):
                     "timestamp": meta.get("timestamp", 0.0),
                     "rank": len(results) + 1,
                     "score": float(score),
-                    "thumbnail_url": _static_url(
-                        meta.get("thumbnail_path") or f"data/thumbnails/{vid}/{fid}.jpg",
-                        "thumbnails",
-                    ),
-                    "frame_url": _static_url(
-                        meta.get("frame_path") or f"data/frames/{vid}/{fid}.jpg",
-                        "frames",
-                    ),
+                    "thumbnail_url": thumbnail_url,
+                    "frame_url": frame_url,
                     "channel_scores": {"openclip": float(score)},
                     "evidence": {},
                 }

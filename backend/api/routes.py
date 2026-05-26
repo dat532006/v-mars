@@ -9,6 +9,7 @@ W2: hybrid dispatch + OCR detail.
 from __future__ import annotations
 
 import importlib
+import importlib.util
 import inspect
 import logging
 import time
