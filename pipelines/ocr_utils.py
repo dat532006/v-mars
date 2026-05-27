@@ -34,14 +34,6 @@ def _iou(a, b):
     return inter / union if union else 0.0
 
 
-def needs_vietocr(paddle_text, conf):
-    """PaddleOCR(lang=en) bỏ dấu nên KHÔNG route bằng diacritic của nó.
-    Mặc định DÙNG VietOCR; chỉ tin PaddleOCR khi text thuần Latin/số + conf cao."""
-    if paddle_text and _LATIN_NUM.match(paddle_text) and (conf or 0) >= 0.95:
-        return False
-    return True
-
-
 def has_vietnamese_diacritic(text):
     """Kiem tra xem text co the la tieng Viet co dau khong."""
     if not text:
@@ -180,81 +172,3 @@ def write_combined_sample(output_file, release_id, records, scanned):
     print(f"  Sample saved: {len(records)} records, "
           f"{len(frames_map)} frames w/text / {scanned} scanned -> {output_file}")
 
-
-def batch_recognize(viet_rec, crops, batch_size=16):
-    """Batch VietOCR recognition with fallback to individual predict.
-
-    Args:
-        viet_rec: VietOCR Predictor instance.
-        crops: List of PIL Images.
-        batch_size: Max crops per batch call.
-
-    Returns:
-        tuple: (texts, confs) — parallel lists.
-    """
-    all_texts, all_confs = [], []
-    for i in range(0, len(crops), batch_size):
-        batch = crops[i:i + batch_size]
-        try:
-            # predict_batch returns (sents_list, probs_list) — two parallel lists
-            sents, probs = viet_rec.predict_batch(batch, return_prob=True)
-            for text, conf in zip(sents, probs):
-                all_texts.append(text)
-                all_confs.append(float(conf) if conf is not None else None)
-        except (TypeError, AttributeError):
-            # Fallback: predict one by one
-            for crop in batch:
-                try:
-                    result = viet_rec.predict(crop, return_prob=True)
-                    if isinstance(result, tuple) and len(result) == 2:
-                        text, conf = result
-                        all_confs.append(float(conf) if conf is not None else None)
-                    else:
-                        text = result
-                        all_confs.append(None)
-                    all_texts.append(text)
-                except TypeError:
-                    text = viet_rec.predict(crop)
-                    all_texts.append(text)
-                    all_confs.append(None)
-    return all_texts, all_confs
-
-
-def process_cascade_batch(img, boxes_and_texts, recognizer, viet_rec, batch_size, upscale, preprocess_crop_fn):
-    """Xử lý routing và batch VietOCR cho các box trong 1 frame."""
-    crop_meta = []
-    paddle_texts = []
-    paddle_confs = []
-    vt_crops = []
-    vt_indices = []
-
-    for i, item in enumerate(boxes_and_texts):
-        box = item[0]
-        text, conf = item[1]
-        bbox_xywh = polygon_to_xywh(box, img.shape[1], img.shape[0])
-
-        crop_meta.append(bbox_xywh)
-        paddle_texts.append(text)
-        paddle_confs.append(conf)
-
-        if recognizer == "paddle-only":
-            continue
-        
-        # C1: Sử dụng needs_vietocr thay vì has_vietnamese_diacritic
-        if recognizer == "vietocr-only" or needs_vietocr(text, conf):
-            cropped_pil = crop_bbox(img, box)
-            if cropped_pil is not None:
-                processed = preprocess_crop_fn(cropped_pil, upscale=upscale)
-                vt_crops.append(processed)
-                vt_indices.append(i)
-
-    engine_sources = ["paddleocr_rec"] * len(paddle_texts)
-
-    if vt_crops and viet_rec is not None:
-        vt_texts, vt_confs = batch_recognize(viet_rec, vt_crops, batch_size)
-        for idx, vtext, vconf in zip(vt_indices, vt_texts, vt_confs):
-            paddle_texts[idx] = vtext
-            paddle_confs[idx] = vconf
-            engine_sources[idx] = "vietocr"
-            
-    return paddle_texts, paddle_confs, crop_meta, engine_sources

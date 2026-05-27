@@ -39,6 +39,7 @@ except (ImportError, OSError) as e:
     print(f"WARNING: OCR libs not available ({e}).")
 
 from backend.utils.text_normalization import normalize_vietnamese
+from pipelines.ocr_cascade import process_cascade_batch
 from pipelines.ocr_postcorrect import correct_text_tokens
 from pipelines.ocr_preprocess import preprocess_crop
 from pipelines.ocr_utils import (
@@ -47,7 +48,6 @@ from pipelines.ocr_utils import (
     log_error,
     parse_timestamp,
     write_ocr_output,
-    process_cascade_batch,
 )
 
 
