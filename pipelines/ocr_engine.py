@@ -1,4 +1,12 @@
-"""OCR engine — model setup and per-video frame processing logic."""
+"""OCR engine — model setup and per-video frame processing logic.
+
+Pha 1 improvements:
+- Batch VietOCR recognition (predict_batch)
+- Image preprocessing (upscale + CLAHE + denoise)
+- Confidence filtering (--min-confidence)
+- Angle classification (use_angle_cls=True)
+- Vietnamese post-correction (gazetteer fuzzy match)
+"""
 import glob
 import os
 import sys
@@ -31,8 +39,13 @@ except (ImportError, OSError) as e:
     print(f"WARNING: OCR libs not available ({e}).")
 
 from backend.utils.text_normalization import normalize_vietnamese
+from pipelines.ocr_postcorrect import correct_text_tokens
+from pipelines.ocr_preprocess import preprocess_crop
 from pipelines.ocr_utils import (
+    MOCK_KEYWORDS,
+    batch_recognize,
     crop_bbox,
+    has_vietnamese_diacritic,
     load_frame_index,
     log_error,
     parse_timestamp,
@@ -40,25 +53,22 @@ from pipelines.ocr_utils import (
     write_ocr_output,
 )
 
-# Engine string khớp schema.sql:61 default
-ENGINE_NAME = "paddleocr+vietocr"
 
-# Mock keywords cho --mock mode tường minh
-MOCK_KEYWORDS = [
-    "UBND phuong", "uy ban nhan dan", "Pho bo Nam Dinh", "Da Nang",
-    "xe may do", "VinFast VF8", "Bien hieu cua hang",
-    "Tin tuc thoi su VTV", "Quan pho", "Duong Nguyen Trai",
-]
+def setup_ocr_models(det_db_box_thresh=0.4, det_db_unclip_ratio=1.8):
+    """Khởi tạo PaddleOCR (detect) và VietOCR (recognize).
 
-
-def setup_ocr_models():
-    """Khởi tạo mô hình PaddleOCR (detect) và VietOCR (recognize)."""
+    Args:
+        det_db_box_thresh: Detection box threshold (lower = more boxes).
+        det_db_unclip_ratio: Unclip ratio (higher = larger boxes).
+    """
     if not HAS_OCR:
         return None, None
 
     paddle_det = PaddleOCR(
-        use_angle_cls=False, lang="en", use_gpu=False,
+        use_angle_cls=True, lang="en", use_gpu=False,
         enable_mkldnn=False,
+        det_db_box_thresh=det_db_box_thresh,
+        det_db_unclip_ratio=det_db_unclip_ratio,
     )
 
     config = Cfg.load_config_from_name("vgg_seq2seq")
@@ -72,7 +82,8 @@ def process_video_frames(
     video_id, frames_dir, paddle_det, viet_rec,
     overwrite=False, frame_budget=None, error_file=None,
     use_mock=False, metadata_dir="data/metadata/",
-    output_file=None,
+    output_file=None, min_confidence=0.3, upscale=2.0,
+    batch_size=16, recognizer="cascade"
 ):
     """Xử lý OCR cho tất cả keyframes của 1 video.
 
@@ -137,32 +148,57 @@ def process_video_frames(
                 log_error(error_file, video_id, frame_id, "cv2.imread returned None")
                 continue
 
-            result = paddle_det.ocr(frame_path, det=True, rec=False)
-            boxes = result[0] if result and len(result) > 0 else []
+            result = paddle_det.ocr(frame_path, det=True, rec=True)
+            boxes_and_texts = result[0] if result and len(result) > 0 else []
 
-            if not boxes:
+            if not boxes_and_texts:
                 continue
 
-            for box in boxes:
-                cropped_pil = crop_bbox(img, box)
-                if cropped_pil is None:
-                    continue
+            # Batch: collect crops + metadata
+            crop_meta = []
+            paddle_texts = []
+            paddle_confs = []
+            vt_crops = []
+            vt_indices = []
 
-                # Fix B5 — confidence thật từ VietOCR
-                try:
-                    text, conf = viet_rec.predict(cropped_pil, return_prob=True)
-                    conf = float(conf) if conf is not None else None
-                except TypeError:
-                    text = viet_rec.predict(cropped_pil)
-                    conf = None
-
-                if not text or len(text.strip()) <= 1:  # Fix m4 — lọc text rác
-                    continue
-
-                norm_text, unaccent_text = normalize_vietnamese(text)
-
-                # Fix B4 — bbox polygon → [x,y,w,h] int
+            for i, item in enumerate(boxes_and_texts):
+                box = item[0]
+                text, conf = item[1]
                 bbox_xywh = polygon_to_xywh(box, img.shape[1], img.shape[0])
+
+                crop_meta.append(bbox_xywh)
+                paddle_texts.append(text)
+                paddle_confs.append(conf)
+
+                if recognizer == "paddle-only":
+                    continue
+                # Chọn crop CẦN VietOCR: có dấu tiếng Việt HOẶC PaddleOCR conf thấp, hoặc vietocr-only
+                if recognizer == "vietocr-only" or has_vietnamese_diacritic(text) or conf < 0.8:
+                    cropped_pil = crop_bbox(img, box)
+                    if cropped_pil is not None:
+                        processed = preprocess_crop(cropped_pil, upscale=upscale)
+                        vt_crops.append(processed)
+                        vt_indices.append(i)
+
+            engine_sources = ["paddleocr_rec"] * len(paddle_texts)
+
+            # Batch VietOCR recognition trên subset
+            if vt_crops:
+                vt_texts, vt_confs = batch_recognize(viet_rec, vt_crops, batch_size)
+                for idx, vtext, vconf in zip(vt_indices, vt_texts, vt_confs):
+                    paddle_texts[idx] = vtext
+                    paddle_confs[idx] = vconf
+                    engine_sources[idx] = "vietocr"
+
+            for text, conf, bbox_xywh, source_engine in zip(paddle_texts, paddle_confs, crop_meta, engine_sources):
+                if not text or len(text.strip()) <= 1:
+                    continue
+                if conf is not None and conf < min_confidence:
+                    continue
+
+                # Post-correct Vietnamese diacritics
+                text_corrected = correct_text_tokens(text)
+                norm_text, unaccent_text = normalize_vietnamese(text_corrected)
 
                 ocr_results.append({
                     "frame_id": frame_id,
@@ -170,10 +206,11 @@ def process_video_frames(
                     "timestamp": timestamp,
                     "bbox": bbox_xywh,
                     "text_raw": text,
+                    "text_corrected": text_corrected,
                     "text_normalized": norm_text,
                     "text_unaccent": unaccent_text,
                     "confidence": round(conf, 4) if conf is not None else None,
-                    "engine": ENGINE_NAME,  # Fix m6
+                    "engine": source_engine,
                 })
         except Exception as e:
             log_error(error_file, video_id, frame_id, str(e))

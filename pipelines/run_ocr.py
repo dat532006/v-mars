@@ -39,6 +39,15 @@ def main():
     parser.add_argument("--overwrite", action="store_true", help="Ghi de file OCR cu")
     parser.add_argument("--mock", action="store_true",
                         help="Sinh data GIA de dev song song (KHONG phai OCR that)")
+    parser.add_argument("--min-confidence", type=float, default=0.3,
+                        help="Nguong confidence toi thieu (loc rac)")
+    parser.add_argument("--upscale", type=float, default=2.0,
+                        help="He so phong to crop nho")
+    parser.add_argument("--batch-size", type=int, default=16,
+                        help="Batch size cho VietOCR predict_batch")
+    parser.add_argument("--recognizer", type=str, default="cascade",
+                        choices=["cascade", "paddle-only", "vietocr-only"],
+                        help="Chiến lược nhận diện OCR")
     args = parser.parse_args()
 
     # Fix B7 — fail fast khi thiếu lib và không dùng --mock
@@ -80,6 +89,8 @@ def main():
             overwrite=args.overwrite, frame_budget=frame_limit,
             error_file=error_file, use_mock=use_mock,
             metadata_dir=args.metadata_dir, output_file=out_file,
+            min_confidence=args.min_confidence, upscale=args.upscale,
+            batch_size=args.batch_size, recognizer=args.recognizer,
         )
 
         total_records += records
@@ -108,10 +119,10 @@ def main():
 
     elapsed = time.time() - start_time
 
-    # Fix M3 — manifest reproducible
     manifest = {
         "mode": "sample" if is_sample else "full",
-        "engine": "paddleocr+vietocr" if (HAS_OCR and not use_mock) else "mock",
+        "engine": "mock" if use_mock else ("paddleocr+vietocr" if args.recognizer == "cascade" else args.recognizer),
+        "recognizer_strategy": args.recognizer,
         "model_versions": {
             "paddleocr": "2.6.2", "vietocr": "vgg_seq2seq", "device": "cpu",
         },

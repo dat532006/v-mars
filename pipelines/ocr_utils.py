@@ -11,8 +11,25 @@ import json
 import os
 import re
 
-# Regex parse timestamp từ filename M01: frame_NNNN_XX.XXXs.jpg
 TIMESTAMP_RE = re.compile(r"_(\d+(?:\.\d+)?)s\.jpg$")
+
+# Mock keywords cho --mock mode
+MOCK_KEYWORDS = [
+    "UBND phuong", "uy ban nhan dan", "Pho bo Nam Dinh", "Da Nang",
+    "xe may do", "VinFast VF8", "Bien hieu cua hang",
+    "Tin tuc thoi su VTV", "Quan pho", "Duong Nguyen Trai",
+]
+
+
+def has_vietnamese_diacritic(text):
+    """Kiem tra xem text co the la tieng Viet co dau khong."""
+    if not text:
+        return False
+    vi_chars = set(
+        "áàảãạâấầẩẫậăắằẳẵặéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵđ"
+        "ÁÀẢÃẠÂẤẦẨẪẬĂẮẰẲẴẶÉÈẺẼẸÊẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÚÙỦŨỤƯỨỪỬỮỰÝỲỶỸỴĐ"
+    )
+    return any(c in vi_chars for c in text)
 
 
 def load_frame_index(video_id, metadata_dir="data/metadata/"):
@@ -141,3 +158,42 @@ def write_combined_sample(output_file, release_id, records, scanned):
         json.dump(output_data, f, ensure_ascii=False, indent=2)
     print(f"  Sample saved: {len(records)} records, "
           f"{len(frames_map)} frames w/text / {scanned} scanned -> {output_file}")
+
+
+def batch_recognize(viet_rec, crops, batch_size=16):
+    """Batch VietOCR recognition with fallback to individual predict.
+
+    Args:
+        viet_rec: VietOCR Predictor instance.
+        crops: List of PIL Images.
+        batch_size: Max crops per batch call.
+
+    Returns:
+        tuple: (texts, confs) — parallel lists.
+    """
+    all_texts, all_confs = [], []
+    for i in range(0, len(crops), batch_size):
+        batch = crops[i:i + batch_size]
+        try:
+            # predict_batch returns (sents_list, probs_list) — two parallel lists
+            sents, probs = viet_rec.predict_batch(batch, return_prob=True)
+            for text, conf in zip(sents, probs):
+                all_texts.append(text)
+                all_confs.append(float(conf) if conf is not None else None)
+        except (TypeError, AttributeError):
+            # Fallback: predict one by one
+            for crop in batch:
+                try:
+                    result = viet_rec.predict(crop, return_prob=True)
+                    if isinstance(result, tuple) and len(result) == 2:
+                        text, conf = result
+                        all_confs.append(float(conf) if conf is not None else None)
+                    else:
+                        text = result
+                        all_confs.append(None)
+                    all_texts.append(text)
+                except TypeError:
+                    text = viet_rec.predict(crop)
+                    all_texts.append(text)
+                    all_confs.append(None)
+    return all_texts, all_confs
