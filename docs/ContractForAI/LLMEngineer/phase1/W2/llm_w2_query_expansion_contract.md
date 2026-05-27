@@ -5,7 +5,7 @@
 > Week: W2 (26/5 → 1/6/2026)  
 > Milestone: MVP2 — Vietnamese Query Expansion VI↔EN  
 > Branch target: `feature/W2-llm-query-expansion`  
-> Status: CONTRACT ONLY — stop before implementation until User says `Approve` or `Bắt đầu code`.
+> Status: IMPLEMENTED — code/eval/handoff committed on feature/W2-llm-query-expansion; pending code review. Runtime wiring deferred to W3 (cross-role với Leader/Retrieval).
 
 ---
 

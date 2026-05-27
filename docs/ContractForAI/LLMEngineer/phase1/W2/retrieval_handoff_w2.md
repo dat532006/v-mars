@@ -111,3 +111,4 @@
 - Fallback dictionary is intentionally small; it covers W2 smoke/eval queries but is not a production Vietnamese parser.
 - OCR quality benchmark is pending `hybrid_search.py` and OCR text index from Retrieval/Multimedia.
 - This handoff only defines payload shape and field routing for early hybrid testing.
+- Runtime integration (tự động sinh `query_en` trước CLIP) KHÔNG thuộc W2: utility chỉ được gọi khi search-path owner (Leader/Retrieval) wire vào `/api/search`. Theo taskbrief 2.6D đây là W3 production `query_parser.py`. Không wire `translation.py` hiện tại vào live trước khi fix lỗi residual-Vietnamese (xem findings BLOCKER-1).

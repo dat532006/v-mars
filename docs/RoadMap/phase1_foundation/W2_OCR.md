@@ -102,7 +102,8 @@
     - VI → EN translation (dùng Gemini API hoặc simple dictionary)
     - Query variants generation
   - [ ] Test: "xe máy đỏ" → ["red motorbike", "red motorcycle", "red scooter"]
-  - [ ] Tích hợp vào search pipeline: tự động translate trước khi CLIP search
+  - [x] (LLM/W2) Cung cấp utility translate + handoff payload cho search-path owner
+  - [ ] (Leader/Retrieval/W3) Wire auto-translate vào /api/search trước CLIP — deferred sang W3 production query_parser.py (xem taskbrief LLM 2.6B/2.6D)
   - [ ] Fallback: nếu không có API → dictionary-based mapping
 
 ---
