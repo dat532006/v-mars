@@ -43,14 +43,11 @@ from pipelines.ocr_postcorrect import correct_text_tokens
 from pipelines.ocr_preprocess import preprocess_crop
 from pipelines.ocr_utils import (
     MOCK_KEYWORDS,
-    batch_recognize,
-    crop_bbox,
-    has_vietnamese_diacritic,
     load_frame_index,
     log_error,
     parse_timestamp,
-    polygon_to_xywh,
     write_ocr_output,
+    process_cascade_batch,
 )
 
 
@@ -154,41 +151,9 @@ def process_video_frames(
             if not boxes_and_texts:
                 continue
 
-            # Batch: collect crops + metadata
-            crop_meta = []
-            paddle_texts = []
-            paddle_confs = []
-            vt_crops = []
-            vt_indices = []
-
-            for i, item in enumerate(boxes_and_texts):
-                box = item[0]
-                text, conf = item[1]
-                bbox_xywh = polygon_to_xywh(box, img.shape[1], img.shape[0])
-
-                crop_meta.append(bbox_xywh)
-                paddle_texts.append(text)
-                paddle_confs.append(conf)
-
-                if recognizer == "paddle-only":
-                    continue
-                # Chọn crop CẦN VietOCR: có dấu tiếng Việt HOẶC PaddleOCR conf thấp, hoặc vietocr-only
-                if recognizer == "vietocr-only" or has_vietnamese_diacritic(text) or conf < 0.8:
-                    cropped_pil = crop_bbox(img, box)
-                    if cropped_pil is not None:
-                        processed = preprocess_crop(cropped_pil, upscale=upscale)
-                        vt_crops.append(processed)
-                        vt_indices.append(i)
-
-            engine_sources = ["paddleocr_rec"] * len(paddle_texts)
-
-            # Batch VietOCR recognition trên subset
-            if vt_crops:
-                vt_texts, vt_confs = batch_recognize(viet_rec, vt_crops, batch_size)
-                for idx, vtext, vconf in zip(vt_indices, vt_texts, vt_confs):
-                    paddle_texts[idx] = vtext
-                    paddle_confs[idx] = vconf
-                    engine_sources[idx] = "vietocr"
+            paddle_texts, paddle_confs, crop_meta, engine_sources = process_cascade_batch(
+                img, boxes_and_texts, recognizer, viet_rec, batch_size, upscale, preprocess_crop
+            )
 
             for text, conf, bbox_xywh, source_engine in zip(paddle_texts, paddle_confs, crop_meta, engine_sources):
                 if not text or len(text.strip()) <= 1:

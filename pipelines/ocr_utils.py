@@ -20,6 +20,27 @@ MOCK_KEYWORDS = [
     "Tin tuc thoi su VTV", "Quan pho", "Duong Nguyen Trai",
 ]
 
+_LATIN_NUM = re.compile(r"^[A-Za-z0-9 .,\-/&%:()#'\"]+$")
+
+
+def _iou(a, b):
+    """Compute IoU between two [x, y, w, h] bounding boxes."""
+    ax2, ay2 = a[0] + a[2], a[1] + a[3]
+    bx2, by2 = b[0] + b[2], b[1] + b[3]
+    ix = max(0, min(ax2, bx2) - max(a[0], b[0]))
+    iy = max(0, min(ay2, by2) - max(a[1], b[1]))
+    inter = ix * iy
+    union = a[2] * a[3] + b[2] * b[3] - inter
+    return inter / union if union else 0.0
+
+
+def needs_vietocr(paddle_text, conf):
+    """PaddleOCR(lang=en) bỏ dấu nên KHÔNG route bằng diacritic của nó.
+    Mặc định DÙNG VietOCR; chỉ tin PaddleOCR khi text thuần Latin/số + conf cao."""
+    if paddle_text and _LATIN_NUM.match(paddle_text) and (conf or 0) >= 0.95:
+        return False
+    return True
+
 
 def has_vietnamese_diacritic(text):
     """Kiem tra xem text co the la tieng Viet co dau khong."""
@@ -197,3 +218,43 @@ def batch_recognize(viet_rec, crops, batch_size=16):
                     all_texts.append(text)
                     all_confs.append(None)
     return all_texts, all_confs
+
+
+def process_cascade_batch(img, boxes_and_texts, recognizer, viet_rec, batch_size, upscale, preprocess_crop_fn):
+    """Xử lý routing và batch VietOCR cho các box trong 1 frame."""
+    crop_meta = []
+    paddle_texts = []
+    paddle_confs = []
+    vt_crops = []
+    vt_indices = []
+
+    for i, item in enumerate(boxes_and_texts):
+        box = item[0]
+        text, conf = item[1]
+        bbox_xywh = polygon_to_xywh(box, img.shape[1], img.shape[0])
+
+        crop_meta.append(bbox_xywh)
+        paddle_texts.append(text)
+        paddle_confs.append(conf)
+
+        if recognizer == "paddle-only":
+            continue
+        
+        # C1: Sử dụng needs_vietocr thay vì has_vietnamese_diacritic
+        if recognizer == "vietocr-only" or needs_vietocr(text, conf):
+            cropped_pil = crop_bbox(img, box)
+            if cropped_pil is not None:
+                processed = preprocess_crop_fn(cropped_pil, upscale=upscale)
+                vt_crops.append(processed)
+                vt_indices.append(i)
+
+    engine_sources = ["paddleocr_rec"] * len(paddle_texts)
+
+    if vt_crops and viet_rec is not None:
+        vt_texts, vt_confs = batch_recognize(viet_rec, vt_crops, batch_size)
+        for idx, vtext, vconf in zip(vt_indices, vt_texts, vt_confs):
+            paddle_texts[idx] = vtext
+            paddle_confs[idx] = vconf
+            engine_sources[idx] = "vietocr"
+            
+    return paddle_texts, paddle_confs, crop_meta, engine_sources

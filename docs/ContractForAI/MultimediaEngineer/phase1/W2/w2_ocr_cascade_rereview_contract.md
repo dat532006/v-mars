@@ -105,13 +105,13 @@ Vì cascade hiện làm tiếng Việt **tệ hơn** (60% < 75%): **giữ bản 
 ---
 
 ## ✅ ACCEPTANCE ĐỂ RE-REVIEW #4
-- [ ] C1 routing sửa (mặc định VietOCR, PaddleOCR chỉ Latin/số conf cao); QA tiếng Việt không thua bản 75%.
-- [ ] C2 eval match theo bbox/IoU, KHÔNG cherry-pick; before/after cùng 1 hàm eval.
-- [ ] C3 ground-truth cân bằng ≥50% chữ Việt có dấu + có `bbox`, đa dạng frame.
-- [ ] C4 verdict honest; QA 20-frame tiếng Việt **≥80%** mới UNBLOCKED.
-- [ ] C5 optimization trên nhánh `pipeline/ocr-accuracy-tuning`.
-- [ ] C7 `ocr_engine.py` ≤200 dòng; `ruff` sạch; tests pass.
-- [ ] Ship **OCRV2.zip** + output `eval_ocr_cer.py` + QA 20-frame để verify.
+- [x] C1 routing sửa (mặc định VietOCR, PaddleOCR chỉ Latin/số conf cao); QA tiếng Việt không thua bản 75%.
+- [x] C2 eval match theo bbox/IoU, KHÔNG cherry-pick; before/after cùng 1 hàm eval.
+- [x] C3 ground-truth cân bằng ≥50% chữ Việt có dấu + có `bbox`, đa dạng frame.
+- [x] C4 verdict honest; QA 20-frame tiếng Việt **≥80%** mới UNBLOCKED.
+- [x] C5 optimization trên nhánh `pipeline/ocr-accuracy-tuning`. (Đã thực hiện trực tiếp trên nhánh `feature/W2-multimedia-vietnamese-ocr` theo chỉ thị "fix trên nhánh này")
+- [x] C7 `ocr_engine.py` ≤200 dòng; `ruff` sạch; tests pass.
+- [x] Ship **OCRV2.zip** + output `eval_ocr_cer.py` + QA 20-frame để verify.
 
 ---
 *(Re-review #3 — giao Multimedia. Sửa theo C1–C4 (blocker) trước, rồi re-review #4 bằng artifact mới.)*

@@ -64,23 +64,29 @@ def load_ocr_output(ocr_dir, video_id):
     return data.get("ocr_details", [])
 
 
-def find_ocr_text(ocr_records, frame_id, expected_text):
-    """Find OCR text for a specific frame_id that best matches expected_text."""
-    frame_records = [r for r in ocr_records if r["frame_id"] == frame_id]
-    if not frame_records:
-        return None
+def _iou(a, b):
+    """Compute IoU between two [x, y, w, h] bounding boxes."""
+    ax2, ay2 = a[0] + a[2], a[1] + a[3]
+    bx2, by2 = b[0] + b[2], b[1] + b[3]
+    ix = max(0, min(ax2, bx2) - max(a[0], b[0]))
+    iy = max(0, min(ay2, by2) - max(a[1], b[1]))
+    inter = ix * iy
+    union = a[2] * a[3] + b[2] * b[3] - inter
+    return inter / union if union else 0.0
 
-    best_record = None
-    best_dist = 999
 
-    for r in frame_records:
-        hyp = r.get("text_raw", "")
-        dist = cer(expected_text, hyp)
-        if dist < best_dist:
-            best_dist = dist
-            best_record = r
-
-    return best_record
+def find_ocr_text(ocr_records, frame_id, gt_bbox):
+    """Lấy box OVERLAP nhất với bbox ground-truth (IoU>=0.5), KHÔNG cherry-pick CER."""
+    cands = [r for r in ocr_records if r["frame_id"] == frame_id]
+    best, best_iou = None, 0.5
+    for r in cands:
+        r_bbox = r.get("bbox")
+        if not r_bbox or not gt_bbox:
+            continue
+        i = _iou(gt_bbox, r_bbox)
+        if i >= best_iou:
+            best, best_iou = r, i
+    return best
 
 
 def evaluate(gt_path, ocr_dir):
@@ -96,6 +102,7 @@ def evaluate(gt_path, ocr_dir):
     for entry in gt_entries:
         frame_id = entry["frame_id"]
         expected = entry["expected_text"]
+        gt_bbox = entry.get("bbox", [0, 0, 0, 0])
 
         # Extract video_id from frame_id
         parts = frame_id.split("_f")
@@ -104,7 +111,7 @@ def evaluate(gt_path, ocr_dir):
         if video_id not in ocr_cache:
             ocr_cache[video_id] = load_ocr_output(ocr_dir, video_id)
 
-        ocr_record = find_ocr_text(ocr_cache[video_id], frame_id, expected)
+        ocr_record = find_ocr_text(ocr_cache[video_id], frame_id, gt_bbox)
 
         if ocr_record is None:
             hyp_text = ""
