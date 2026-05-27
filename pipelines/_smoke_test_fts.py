@@ -5,6 +5,12 @@ import os
 import sqlite3
 import sys
 
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except AttributeError:
+    pass
+
 # Fix P1.2 — hỗ trợ direct invocation
 if __package__ in (None, ""):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -89,6 +95,7 @@ def run_smoke_queries(conn):
     c = conn.cursor()
     queries = ["VINFAST", "REPORTEURS", "TET", "CẦU GỖ", "THỜI TRANG", "HỢP TÁC"]
     total_hits = 0
+    zero_hit_queries = []
 
     print("\n--- SMOKE TEST FTS QUERIES ---")
     for q in queries:
@@ -105,12 +112,14 @@ def run_smoke_queries(conn):
         results = c.fetchall()
         total_hits += len(results)
         print(f"\nQuery: '{q}' (FTS match: '{unaccent_q}') -> {len(results)} hits:")
+        if len(results) == 0:
+            zero_hit_queries.append(q)
         for frame_id, text_raw, conf in results:
             # Fix P2.1 — guard confidence=None
             conf_str = f"{conf:.4f}" if conf is not None else "n/a"
             print(f"  {frame_id:25s} | conf={conf_str} | {text_raw}")
 
-    return total_hits
+    return total_hits, zero_hit_queries
 
 
 if __name__ == "__main__":
@@ -122,10 +131,15 @@ if __name__ == "__main__":
         conn.close()
         raise SystemExit("FAIL: 0 OCR records imported (data/ocr/*.json rỗng?)")
 
-    hits = run_smoke_queries(conn)
+    hits, zero_hit_queries = run_smoke_queries(conn)
     conn.close()
 
     if hits == 0:
         raise SystemExit("FAIL: smoke queries không có hit nào")
+
+    if zero_hit_queries:
+        print(f"\nWARNING: Các query sau có 0 hit: {', '.join(zero_hit_queries)}")
+        # Raise exception if we want strict gate, but prompt says "hoặc log rõ query nào 0 hit để theo dõi"
+        # Since these are key queries, let's keep it as a warning so it doesn't hard-fail if OCR misses one.
 
     print(f"\n[M5: Smoke Test Gate Handoff] -> PASS — {total} records, {hits} hits")
