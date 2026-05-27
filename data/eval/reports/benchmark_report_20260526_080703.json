@@ -1,0 +1,1787 @@
+{
+  "timestamp": "2026-05-26T08:07:03.346651+00:00",
+  "api_url": "http://localhost:8000",
+  "queries_file": "data/eval/queries.jsonl",
+  "top_k": 20,
+  "use_ocr": "true",
+  "total_queries": 60,
+  "completed_queries": 60,
+  "failed_queries": 0,
+  "skipped_queries": 0,
+  "avg_latency_ms": 12,
+  "fallback_count": 60,
+  "hybrid_used_count": 0,
+  "ocr_engine_not_available_count": 60,
+  "ocr_engine_failed_count": 0,
+  "results": [
+    {
+      "query_id": "q001",
+      "query": "archival footage or interview scene in a video about the Vietnam War",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "archival footage or interview scene in a video about the Vietnam War",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "archival footage or interview scene in a video about the Vietnam War",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 55,
+      "top5_frames": [],
+      "p@5": 0.0,
+      "p@10": 0.0,
+      "mrr": 0.0
+    },
+    {
+      "query_id": "q002",
+      "query": "a car backing into a store or storefront on the street",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "a car backing into a store or storefront on the street",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "a car backing into a store or storefront on the street",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 43,
+      "top5_frames": [],
+      "p@5": 0.0,
+      "p@10": 0.0,
+      "mrr": 0.0
+    },
+    {
+      "query_id": "q003",
+      "query": "an event or festival scene with many people gathered",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "an event or festival scene with many people gathered",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "an event or festival scene with many people gathered",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 36,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q004",
+      "query": "Ha Giang mountain pass with rocky mountains and motorbikes on the road",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "Ha Giang mountain pass with rocky mountains and motorbikes on the road",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "Ha Giang mountain pass with rocky mountains and motorbikes on the road",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 11,
+      "top5_frames": [],
+      "p@5": 0.0,
+      "p@10": 0.0,
+      "mrr": 0.0
+    },
+    {
+      "query_id": "q005",
+      "query": "young people or scientists appearing in a news segment about climate change",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "young people or scientists appearing in a news segment about climate change",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "young people or scientists appearing in a news segment about climate change",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 8,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q006",
+      "query": "a Vietnamese street with motorbikes and cars moving",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "a Vietnamese street with motorbikes and cars moving",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "a Vietnamese street with motorbikes and cars moving",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 10,
+      "top5_frames": [],
+      "p@5": 0.0,
+      "p@10": 0.0,
+      "mrr": 0.0
+    },
+    {
+      "query_id": "q007",
+      "query": "Ha Long Bay with limestone islands on the water",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "Ha Long Bay with limestone islands on the water",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "Ha Long Bay with limestone islands on the water",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 10,
+      "top5_frames": [],
+      "p@5": 0.0,
+      "p@10": 0.0,
+      "mrr": 0.0
+    },
+    {
+      "query_id": "q008",
+      "query": "rear scooter view moving through Saigon traffic",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "rear scooter view moving through Saigon traffic",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "rear scooter view moving through Saigon traffic",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 20,
+      "top5_frames": [],
+      "p@5": 0.0,
+      "p@10": 0.0,
+      "mrr": 0.0
+    },
+    {
+      "query_id": "q009",
+      "query": "Find a short travel landscape scene with mountains, water, or a road along natural scenery.",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "Find a short travel landscape scene with mountains, water, or a road along natural scenery.",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "Find a short travel landscape scene with mountains, water, or a road along natural scenery.",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 10,
+      "top5_frames": [],
+      "p@5": 0.0,
+      "p@10": 0.0,
+      "mrr": 0.0
+    },
+    {
+      "query_id": "q010",
+      "query": "a report about Agent Orange with an interview or war-related archival visuals",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "a report about Agent Orange with an interview or war-related archival visuals",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "a report about Agent Orange with an interview or war-related archival visuals",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 8,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q011",
+      "query": "a light-colored VinFast electric SUV displayed or driving on the road",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "a light-colored VinFast electric SUV displayed or driving on the road",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "a light-colored VinFast electric SUV displayed or driving on the road",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 10,
+      "top5_frames": [],
+      "p@5": 0.0,
+      "p@10": 0.0,
+      "mrr": 0.0
+    },
+    {
+      "query_id": "q012",
+      "query": "a Vietnamese traditional market with many stalls and shoppers",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "a Vietnamese traditional market with many stalls and shoppers",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "a Vietnamese traditional market with many stalls and shoppers",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 9,
+      "top5_frames": [],
+      "p@5": 0.0,
+      "p@10": 0.0,
+      "mrr": 0.0
+    },
+    {
+      "query_id": "q013",
+      "query": "Hanoi old quarter or travel scene with people walking around",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "Hanoi old quarter or travel scene with people walking around",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "Hanoi old quarter or travel scene with people walking around",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 10,
+      "top5_frames": [],
+      "p@5": 0.0,
+      "p@10": 0.0,
+      "mrr": 0.0
+    },
+    {
+      "query_id": "q014",
+      "query": "Hoi An ancient town or Central Vietnam scene with old architecture",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "Hoi An ancient town or Central Vietnam scene with old architecture",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "Hoi An ancient town or Central Vietnam scene with old architecture",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 8,
+      "top5_frames": [],
+      "p@5": 0.0,
+      "p@10": 0.0,
+      "mrr": 0.0
+    },
+    {
+      "query_id": "q015",
+      "query": "Mui Ne fishing village or red sand dunes at sunset",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "Mui Ne fishing village or red sand dunes at sunset",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "Mui Ne fishing village or red sand dunes at sunset",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 10,
+      "top5_frames": [],
+      "p@5": 0.0,
+      "p@10": 0.0,
+      "mrr": 0.0
+    },
+    {
+      "query_id": "q016",
+      "query": "a frame containing the text The Vietnam War or PBS",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "a frame containing the text The Vietnam War or PBS",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "a frame containing the text The Vietnam War or PBS",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 8,
+      "top5_frames": [],
+      "p@5": 0.0,
+      "p@10": 0.0,
+      "mrr": 0.0
+    },
+    {
+      "query_id": "q017",
+      "query": "a frame containing the text Vietnam or Vietnamese in a news segment",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "a frame containing the text Vietnam or Vietnamese in a news segment",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "a frame containing the text Vietnam or Vietnamese in a news segment",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 7,
+      "top5_frames": [],
+      "p@5": 0.0,
+      "p@10": 0.0,
+      "mrr": 0.0
+    },
+    {
+      "query_id": "q018",
+      "query": "a frame containing the text climate change in a VTV World news segment",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "a frame containing the text climate change in a VTV World news segment",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "a frame containing the text climate change in a VTV World news segment",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 9,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q019",
+      "query": "a frame containing the VTV World logo or text",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "a frame containing the VTV World logo or text",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "a frame containing the VTV World logo or text",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 10,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q020",
+      "query": "a frame containing the text Agent Orange",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "a frame containing the text Agent Orange",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "a frame containing the text Agent Orange",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 8,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q021",
+      "query": "a frame containing the text VinFast or VF 9",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "a frame containing the text VinFast or VF 9",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "a frame containing the text VinFast or VF 9",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 9,
+      "top5_frames": [],
+      "p@5": 0.0,
+      "p@10": 0.0,
+      "mrr": 0.0
+    },
+    {
+      "query_id": "q022",
+      "query": "a frame containing signage inside a Vietnamese traditional market",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "a frame containing signage inside a Vietnamese traditional market",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "a frame containing signage inside a Vietnamese traditional market",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 9,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q023",
+      "query": "a frame containing the text Hanoi or Hà Nội",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "a frame containing the text Hanoi or Hà Nội",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "a frame containing the text Hanoi or Hà Nội",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 9,
+      "top5_frames": [],
+      "p@5": 0.0,
+      "p@10": 0.0,
+      "mrr": 0.0
+    },
+    {
+      "query_id": "q024",
+      "query": "a frame containing the text Hoi An, Hue, or Da Nang",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "a frame containing the text Hoi An, Hue, or Da Nang",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "a frame containing the text Hoi An, Hue, or Da Nang",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 9,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q025",
+      "query": "a frame containing the text Mui Ne or Mũi Né",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "a frame containing the text Mui Ne or Mũi Né",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "a frame containing the text Mui Ne or Mũi Né",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 8,
+      "top5_frames": [],
+      "p@5": 0.0,
+      "p@10": 0.0,
+      "mrr": 0.0
+    },
+    {
+      "query_id": "q026",
+      "query": "audio segment mentioning Vietnam War or the Vietnam War",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "audio segment mentioning Vietnam War or the Vietnam War",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "audio segment mentioning Vietnam War or the Vietnam War",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 9,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q027",
+      "query": "audio segment talking about climate change",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "audio segment talking about climate change",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "audio segment talking about climate change",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 7,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q028",
+      "query": "audio segment mentioning Agent Orange or dioxin-related impacts",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "audio segment mentioning Agent Orange or dioxin-related impacts",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "audio segment mentioning Agent Orange or dioxin-related impacts",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 9,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q029",
+      "query": "audio segment introducing a VinFast electric SUV",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "audio segment introducing a VinFast electric SUV",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "audio segment introducing a VinFast electric SUV",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 9,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q030",
+      "query": "audio segment introducing travel in Central Vietnam",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "audio segment introducing travel in Central Vietnam",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "audio segment introducing travel in Central Vietnam",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 10,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q031",
+      "query": "many motorbikes appearing on a street",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "many motorbikes appearing on a street",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "many motorbikes appearing on a street",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 16,
+      "top5_frames": [],
+      "p@5": 0.0,
+      "p@10": 0.0,
+      "mrr": 0.0
+    },
+    {
+      "query_id": "q032",
+      "query": "a car close to a shop or building storefront",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "a car close to a shop or building storefront",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "a car close to a shop or building storefront",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 11,
+      "top5_frames": [],
+      "p@5": 0.0,
+      "p@10": 0.0,
+      "mrr": 0.0
+    },
+    {
+      "query_id": "q033",
+      "query": "many people standing or walking at an event",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "many people standing or walking at an event",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "many people standing or walking at an event",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 30,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q034",
+      "query": "motorbikes on a mountain road or pass",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "motorbikes on a mountain road or pass",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "motorbikes on a mountain road or pass",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 9,
+      "top5_frames": [],
+      "p@5": 0.0,
+      "p@10": 0.0,
+      "mrr": 0.0
+    },
+    {
+      "query_id": "q035",
+      "query": "rocky islands or limestone formations rising from the water",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "rocky islands or limestone formations rising from the water",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "rocky islands or limestone formations rising from the water",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 9,
+      "top5_frames": [],
+      "p@5": 0.0,
+      "p@10": 0.0,
+      "mrr": 0.0
+    },
+    {
+      "query_id": "q036",
+      "query": "a VinFast electric SUV appearing in the video",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "a VinFast electric SUV appearing in the video",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "a VinFast electric SUV appearing in the video",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 7,
+      "top5_frames": [],
+      "p@5": 0.0,
+      "p@10": 0.0,
+      "mrr": 0.0
+    },
+    {
+      "query_id": "q037",
+      "query": "many stalls or baskets of goods in a traditional market",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "many stalls or baskets of goods in a traditional market",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "many stalls or baskets of goods in a traditional market",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 24,
+      "top5_frames": [],
+      "p@5": 0.0,
+      "p@10": 0.0,
+      "mrr": 0.0
+    },
+    {
+      "query_id": "q038",
+      "query": "boats or small vessels appearing at the sea or a fishing village",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "boats or small vessels appearing at the sea or a fishing village",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "boats or small vessels appearing at the sea or a fishing village",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 18,
+      "top5_frames": [],
+      "p@5": 0.0,
+      "p@10": 0.0,
+      "mrr": 0.0
+    },
+    {
+      "query_id": "q039",
+      "query": "lanterns or old architecture in a Central Vietnam travel scene",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "lanterns or old architecture in a Central Vietnam travel scene",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "lanterns or old architecture in a Central Vietnam travel scene",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 9,
+      "top5_frames": [],
+      "p@5": 0.0,
+      "p@10": 0.0,
+      "mrr": 0.0
+    },
+    {
+      "query_id": "q040",
+      "query": "sand dunes or a wide sandy area in a Mui Ne scene",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "sand dunes or a wide sandy area in a Mui Ne scene",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "sand dunes or a wide sandy area in a Mui Ne scene",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 8,
+      "top5_frames": [],
+      "p@5": 0.0,
+      "p@10": 0.0,
+      "mrr": 0.0
+    },
+    {
+      "query_id": "q041",
+      "query": "a video segment with war archival visuals and narration about Vietnam",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "a video segment with war archival visuals and narration about Vietnam",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "a video segment with war archival visuals and narration about Vietnam",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 8,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q042",
+      "query": "a frame with a car near a store and signage or text on the storefront",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "a frame with a car near a store and signage or text on the storefront",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "a frame with a car near a store and signage or text on the storefront",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 9,
+      "top5_frames": [],
+      "p@5": 0.0,
+      "p@10": 0.0,
+      "mrr": 0.0
+    },
+    {
+      "query_id": "q043",
+      "query": "an event or festival segment with a crowd and speech or background music",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "an event or festival segment with a crowd and speech or background music",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "an event or festival segment with a crowd and speech or background music",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 10,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q044",
+      "query": "a Ha Giang mountain pass scene with motorbikes and rocky mountain landscape",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "a Ha Giang mountain pass scene with motorbikes and rocky mountain landscape",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "a Ha Giang mountain pass scene with motorbikes and rocky mountain landscape",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 10,
+      "top5_frames": [],
+      "p@5": 0.0,
+      "p@10": 0.0,
+      "mrr": 0.0
+    },
+    {
+      "query_id": "q045",
+      "query": "a news segment with the text climate change and a person speaking to camera",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "a news segment with the text climate change and a person speaking to camera",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "a news segment with the text climate change and a person speaking to camera",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 10,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q046",
+      "query": "Find a Saigon traffic segment viewed from the back of a motorbike, with many vehicles on the road and street audio or street context.",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "Find a Saigon traffic segment viewed from the back of a motorbike, with many vehicles on the road and street audio or street context.",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "Find a Saigon traffic segment viewed from the back of a motorbike, with many vehicles on the road and street audio or street context.",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 10,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q047",
+      "query": "a report containing the text Agent Orange and an interviewee",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "a report containing the text Agent Orange and an interviewee",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "a report containing the text Agent Orange and an interviewee",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 9,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q048",
+      "query": "a VinFast SUV introduction video with an electric car and VinFast text on screen",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "a VinFast SUV introduction video with an electric car and VinFast text on screen",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "a VinFast SUV introduction video with an electric car and VinFast text on screen",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 9,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q049",
+      "query": "a Vietnamese traditional market scene with many stalls and voices of buyers and sellers",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "a Vietnamese traditional market scene with many stalls and voices of buyers and sellers",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "a Vietnamese traditional market scene with many stalls and voices of buyers and sellers",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 10,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q050",
+      "query": "a Mui Ne scene with a fishing village or red sand dunes and Mui Ne text on screen",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "a Mui Ne scene with a fishing village or red sand dunes and Mui Ne text on screen",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "a Mui Ne scene with a fishing village or red sand dunes and Mui Ne text on screen",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 10,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q051",
+      "query": "In the frame, what topic is indicated by the sign or title?",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "In the frame, what topic is indicated by the sign or title?",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "In the frame, what topic is indicated by the sign or title?",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 11,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q052",
+      "query": "What issue related to Vietnam is the news or narration talking about?",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "What issue related to Vietnam is the news or narration talking about?",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "What issue related to Vietnam is the news or narration talking about?",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 9,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q053",
+      "query": "What car brand appears or is mentioned in the technology video?",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "What car brand appears or is mentioned in the technology video?",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "What car brand appears or is mentioned in the technology video?",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 9,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q054",
+      "query": "Which travel destination in Vietnam does the presenter or voice-over mention?",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "Which travel destination in Vietnam does the presenter or voice-over mention?",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "Which travel destination in Vietnam does the presenter or voice-over mention?",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 8,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q055",
+      "query": "What type of goods or market area is shown in the traditional market scene?",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "What type of goods or market area is shown in the traditional market scene?",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "What type of goods or market area is shown in the traditional market scene?",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 9,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q056",
+      "query": "Find the segment after the narrator mentions climate change.",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "Find the segment after the narrator mentions climate change.",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "Find the segment after the narrator mentions climate change.",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 11,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q057",
+      "query": "Find the segment before or when the car backs into the store.",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "Find the segment before or when the car backs into the store.",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "Find the segment before or when the car backs into the store.",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 9,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q058",
+      "query": "Find the segment around the frame where the VTV World text or logo appears.",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "Find the segment around the frame where the VTV World text or logo appears.",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "Find the segment around the frame where the VTV World text or logo appears.",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 9,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q059",
+      "query": "Find the segment in the market when the view moves to a crowded area with many stalls.",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "Find the segment in the market when the view moves to a crowded area with many stalls.",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "Find the segment in the market when the view moves to a crowded area with many stalls.",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 8,
+      "top5_frames": []
+    },
+    {
+      "query_id": "q060",
+      "query": "Find the segment that shows Central Vietnam travel scenery together with narration or text introducing the location.",
+      "status": "completed",
+      "success": true,
+      "message": "Search completed",
+      "warnings": [
+        "translation_not_available",
+        "ocr_engine_not_available"
+      ],
+      "models_used": [
+        "mock"
+      ],
+      "query_plan": {
+        "query_vi": "Find the segment that shows Central Vietnam travel scenery together with narration or text introducing the location.",
+        "query_en": null,
+        "query_variants_en": [],
+        "vector_query": "Find the segment that shows Central Vietnam travel scenery together with narration or text introducing the location.",
+        "query_type": "hybrid",
+        "ocr_keywords": [],
+        "objects": [],
+        "scope_id": "all"
+      },
+      "ocr_status": "fallback_vector_only",
+      "num_results": 0,
+      "latency_ms": 8,
+      "top5_frames": []
+    }
+  ],
+  "metrics": {
+    "mean_p@5": 0.0,
+    "mean_p@10": 0.0,
+    "mean_mrr": 0.0
+  }
+}

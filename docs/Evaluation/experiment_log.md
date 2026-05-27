@@ -163,3 +163,25 @@ Mỗi entry theo format:
 | 2026-05-18 | W1 mock-mode API benchmark baseline | N/A | N/A | N/A | N/A | 23ms |
 | 2026-05-21 | W1 OpenCLIP + FAISS real retrieval baseline | N/A | N/A | N/A | N/A | 2369ms |
 | 2026-05-22 | W1 OpenCLIP + FAISS full sample_v001 rebuild | N/A | N/A | N/A | N/A | 74ms |
+
+## 2026-05-26 — LLM W2 Query Expansion Smoke Test
+
+- Owner: LLM/Agent Engineer
+- Change: Added Vietnamese-to-English query expansion utility for MVP2.
+- Files:
+  - `backend/utils/translation.py`
+  - `docs/ContractForAI/LLMEngineer/phase1/W2/translation_eval_log_w2.md`
+  - `docs/ContractForAI/LLMEngineer/phase1/W2/retrieval_handoff_w2.md`
+- Method:
+  - Fallback dictionary works offline when `ENABLE_EXTERNAL_API=false`.
+  - Gemini personal-key smoke test passed with `gemini-2.5-flash`.
+- Smoke test result:
+  - `xe máy đỏ` → `red motorbike`
+  - `đường đèo Hà Giang` → `Ha Giang mountain pass`
+  - `biển UBND` → `UBND sign`
+  - `3 người mặc áo xanh` → `three people wearing blue shirts`
+- Status:
+  - Unit smoke tests: PASS
+  - Gemini personal-key API path: PASS
+  - Official project API approval: PENDING
+  - Retrieval quality benchmark: PENDING hybrid_search.py / FAISS availability
