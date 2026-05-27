@@ -4,13 +4,12 @@ OCR utility functions — shared helpers for M03 OCR pipeline.
 Fixes:
 - B3: frame_id mapping from M01 metadata (canonical key)
 - B4+M2: bbox polygon → [x,y,w,h] int, JSON-safe
+- m.1: write_ocr_output / write_combined_sample helpers (tách từ ocr_engine)
+- m.2: lazy import numpy/PIL (--mock không đòi lib nặng)
 """
 import json
 import os
 import re
-
-import numpy as np
-from PIL import Image
 
 # Regex parse timestamp từ filename M01: frame_NNNN_XX.XXXs.jpg
 TIMESTAMP_RE = re.compile(r"_(\d+(?:\.\d+)?)s\.jpg$")
@@ -39,6 +38,8 @@ def polygon_to_xywh(box, img_w, img_h):
 
     Khớp api_contract.md:111 và schema.sql:55-58.
     """
+    import numpy as np  # lazy import — m.2
+
     pts = np.array(box, dtype=float)
     x_min, y_min = pts.min(axis=0)
     x_max, y_max = pts.max(axis=0)
@@ -58,6 +59,8 @@ def parse_timestamp(filename):
 def crop_bbox(img, box):
     """Cắt ảnh theo bbox 4 điểm, trả về PIL Image hoặc None nếu lỗi."""
     import cv2
+    import numpy as np  # lazy import — m.2
+    from PIL import Image  # lazy import — m.2
 
     pts = np.array(box, dtype=int)
     x_min, y_min = np.clip(pts.min(axis=0), 0, [img.shape[1], img.shape[0]])
@@ -80,3 +83,61 @@ def log_error(error_file, video_id, frame_id, error):
     entry = {"video_id": video_id, "frame_id": frame_id, "error": str(error)}
     with open(error_file, "a", encoding="utf-8") as f:
         f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+
+def write_ocr_output(output_file, video_id, frame_count, frames_map, ocr_results):
+    """Ghi output JSON cho 1 video (tách từ ocr_engine — m.1)."""
+    output_data = {
+        "video_id": video_id,
+        "total_frames_scanned": frame_count,
+        "frames_with_text": len(frames_map),
+        "total_ocr_records": len(ocr_results),
+        "frame_texts": [
+            {
+                "frame_id": fid,
+                "full_text": " ".join(texts["raw"]),
+                "full_text_normalized": " ".join(texts["norm"]),
+                "full_text_unaccent": " ".join(texts["unacc"]),
+            }
+            for fid, texts in frames_map.items()
+        ],
+        "ocr_details": ocr_results,
+    }
+    with open(output_file, "w", encoding="utf-8") as f:
+        json.dump(output_data, f, ensure_ascii=False, indent=2)
+    print(f"  Saved {video_id}: {len(ocr_results)} records, "
+          f"{len(frames_map)} frames w/text / {frame_count} scanned -> {output_file}")
+
+
+def write_combined_sample(output_file, release_id, records, scanned):
+    """Ghi output JSON gộp cho sample mode (nhiều video) — P1.1."""
+    # Build frames_map từ records gộp
+    frames_map = {}
+    for r in records:
+        fid = r["frame_id"]
+        if fid not in frames_map:
+            frames_map[fid] = {"raw": [], "norm": [], "unacc": []}
+        frames_map[fid]["raw"].append(r["text_raw"])
+        frames_map[fid]["norm"].append(r["text_normalized"])
+        frames_map[fid]["unacc"].append(r["text_unaccent"])
+
+    output_data = {
+        "release_id": release_id,
+        "total_frames_scanned": scanned,
+        "frames_with_text": len(frames_map),
+        "total_ocr_records": len(records),
+        "frame_texts": [
+            {
+                "frame_id": fid,
+                "full_text": " ".join(texts["raw"]),
+                "full_text_normalized": " ".join(texts["norm"]),
+                "full_text_unaccent": " ".join(texts["unacc"]),
+            }
+            for fid, texts in frames_map.items()
+        ],
+        "ocr_details": records,
+    }
+    with open(output_file, "w", encoding="utf-8") as f:
+        json.dump(output_data, f, ensure_ascii=False, indent=2)
+    print(f"  Sample saved: {len(records)} records, "
+          f"{len(frames_map)} frames w/text / {scanned} scanned -> {output_file}")

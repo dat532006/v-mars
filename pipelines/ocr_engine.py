@@ -1,31 +1,19 @@
-"""
-OCR engine — model setup and per-video frame processing logic.
-
-Fixes:
-- M1: CLI Windows UTF-8 reconfigure
-- B5: confidence thật từ VietOCR return_prob=True
-- B7: fail fast khi thiếu lib (không mock fallback âm thầm)
-- m4: lọc text rác ≤1 ký tự
-- m6: engine string = "paddleocr+vietocr" (khớp schema.sql:61)
-"""
+"""OCR engine — model setup and per-video frame processing logic."""
 import glob
-import json
 import os
 import sys
 
-# Fix M1 — UTF-8 stdout/stderr trước mọi print tiếng Việt
+# UTF-8 stdout/stderr + tắt OneDNN trước khi import paddle
+
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 except AttributeError:
     pass
-
-# Tắt OneDNN (MKL-DNN) trước khi import paddle — tránh lỗi fused_conv2d trên Windows
 os.environ["FLAGS_use_mkldnn"] = "0"
 
-# Import torch trước tất cả để nạp đúng libiomp5md.dll trên Windows
 try:
-    import torch  # noqa: F401
+    import torch  # noqa: F401 — nạp libiomp5md.dll trước paddle
 except ImportError:
     pass
 
@@ -49,6 +37,7 @@ from pipelines.ocr_utils import (
     log_error,
     parse_timestamp,
     polygon_to_xywh,
+    write_ocr_output,
 )
 
 # Engine string khớp schema.sql:61 default
@@ -111,15 +100,19 @@ def process_video_frames(
         filename = os.path.basename(frame_path)
         frame_count += 1
 
-        # Fix B3 — map frame_id từ metadata, fallback filename nếu thiếu
+        # Fix B3 + P2.4 — map frame_id từ metadata
         mapped = frame_index.get(filename)
         if mapped:
             frame_id, timestamp = mapped
-        else:
+        elif use_mock:
+            # Chỉ mock mode mới fallback filename
             frame_id = filename.replace(".jpg", "")
             timestamp = parse_timestamp(filename)
-            log_error(error_file, video_id, frame_id,
-                      f"frame_id not in metadata, using filename fallback: {filename}")
+        else:
+            # Real mode: skip + log, không tái tạo key sai
+            log_error(error_file, video_id, filename,
+                      "frame_id not in metadata — skip (real mode)")
+            continue
 
         if use_mock:
             mock_text = MOCK_KEYWORDS[frame_count % len(MOCK_KEYWORDS)]
@@ -196,27 +189,8 @@ def process_video_frames(
         frames_map[fid]["norm"].append(r["text_normalized"])
         frames_map[fid]["unacc"].append(r["text_unaccent"])
 
-    # Ghi output JSON nếu có output_file
+    # Ghi output JSON nếu có output_file (m.1 — dùng helper từ ocr_utils)
     if output_file:
-        output_data = {
-            "video_id": video_id,
-            "total_frames_scanned": frame_count,
-            "frames_with_text": len(frames_map),
-            "total_ocr_records": len(ocr_results),
-            "frame_texts": [
-                {
-                    "frame_id": fid,
-                    "full_text": " ".join(texts["raw"]),
-                    "full_text_normalized": " ".join(texts["norm"]),
-                    "full_text_unaccent": " ".join(texts["unacc"]),
-                }
-                for fid, texts in frames_map.items()
-            ],
-            "ocr_details": ocr_results,
-        }
-        with open(output_file, "w", encoding="utf-8") as f:
-            json.dump(output_data, f, ensure_ascii=False, indent=2)
-        print(f"  Saved {video_id}: {len(ocr_results)} records, "
-              f"{len(frames_map)} frames w/text / {frame_count} scanned -> {output_file}")
+        write_ocr_output(output_file, video_id, frame_count, frames_map, ocr_results)
 
     return len(ocr_results), len(frames_map), frame_count, ocr_results

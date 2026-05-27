@@ -10,10 +10,16 @@ Fixes:
 import argparse
 import json
 import os
+import sys
 import time
 from datetime import datetime, timezone
 
+# Fix P1.2 — hỗ trợ cả `python pipelines/run_ocr.py` và `python -m pipelines.run_ocr`
+if __package__ in (None, ""):
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 from pipelines.ocr_engine import HAS_OCR, process_video_frames, setup_ocr_models
+from pipelines.ocr_utils import write_combined_sample
 
 
 def discover_video_ids(frames_dir):
@@ -58,16 +64,18 @@ def main():
     per_video_summary = []
     sample_budget = args.sample_target  # None for full mode
 
+    # Fix P1.1 — sample mode: gom records xuyên video, ghi 1 lần sau vòng lặp
+    sample_records = []
+
     for vid in video_ids:
-        # Fix B6 — sample mode: output vào 1 file duy nhất, budget toàn cục
         if is_sample:
-            out_file = os.path.join(args.output_dir, "sample_v001_ocr_sample.json")
+            out_file = None  # không ghi per-video, tránh skip-on-exists
             frame_limit = sample_budget
         else:
             out_file = os.path.join(args.output_dir, f"{vid}_ocr.json")
             frame_limit = None
 
-        records, with_text, scanned, _ = process_video_frames(
+        records, with_text, scanned, results = process_video_frames(
             vid, args.frames_dir, paddle_det, viet_rec,
             overwrite=args.overwrite, frame_budget=frame_limit,
             error_file=error_file, use_mock=use_mock,
@@ -83,11 +91,20 @@ def main():
             "with_text": with_text, "records": records,
         })
 
-        # Fix B6 — sample mode: giảm budget, dừng khi đủ (bỏ break sau video đầu)
         if is_sample:
+            sample_records.extend(results)
             sample_budget = max(0, sample_budget - scanned)
             if sample_budget <= 0:
                 break
+
+    # Fix P1.1 — ghi sample file gộp sau vòng lặp
+    if is_sample:
+        sample_path = os.path.join(args.output_dir, "sample_v001_ocr_sample.json")
+        write_combined_sample(
+            sample_path, release_id="sample_v001",
+            records=sample_records, scanned=total_frames_scanned,
+        )
+        print(f"Sample handoff -> {sample_path}")
 
     elapsed = time.time() - start_time
 
