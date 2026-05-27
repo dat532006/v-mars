@@ -1,258 +1,117 @@
+"""
+Main entry point — CLI for M03 OCR pipeline.
+
+Fixes:
+- B6: --sample-target gom ≥N frame xuyên nhiều video (bỏ break sau video đầu)
+- B7: --mock flag tường minh, fail fast khi thiếu lib
+- M3: manifest full run reproducible
+- m5: file ≤120 dòng (VibeCode Bước 3)
+"""
 import argparse
-import glob
 import json
 import os
-import re
 import time
+from datetime import datetime, timezone
 
-# Tắt OneDNN (MKL-DNN) trước khi import paddle — tránh lỗi fused_conv2d trên Windows
-os.environ["FLAGS_use_mkldnn"] = "0"
-
-# Import torch trước tất cả để nạp đúng libiomp5md.dll trên Windows
-try:
-    import torch  # noqa: F401
-except ImportError:
-    pass
-
-# Thử import thư viện OCR + image processing, nếu lỗi thì bypass sang chế độ MOCK
-try:
-    import cv2
-    import numpy as np
-    from paddleocr import PaddleOCR
-    from PIL import Image
-    from vietocr.tool.config import Cfg
-    from vietocr.tool.predictor import Predictor
-
-    HAS_OCR = True
-except (ImportError, OSError) as e:
-    HAS_OCR = False
-    print(f"WARNING: Lỗi load thư viện ({e}). Chạy ở chế độ MOCK (chỉ sinh JSON schema).")
-
-from backend.utils.text_normalization import normalize_vietnamese
-
-MOCK_KEYWORDS = [
-    "UBND phường", "ủy ban nhân dân", "Phở bò Nam Định", "Đà Nẵng",
-    "xe máy đỏ", "VinFast VF8", "Biển hiệu cửa hàng",
-    "Tin tức thời sự VTV", "Quán phở", "Đường Nguyễn Trãi",
-]
-
-# Regex parse timestamp từ filename M01: frame_NNNN_XX.XXXs.jpg
-TIMESTAMP_RE = re.compile(r"_(\d+(?:\.\d+)?)s\.jpg$")
+from pipelines.ocr_engine import HAS_OCR, process_video_frames, setup_ocr_models
 
 
-def parse_timestamp(filename: str) -> float:
-    """Trích xuất timestamp (giây) từ tên file frame."""
-    match = TIMESTAMP_RE.search(filename)
-    return float(match.group(1)) if match else 0.0
-
-
-def setup_ocr_models():
-    """Khởi tạo mô hình PaddleOCR (detect) và VietOCR (recognize)."""
-    if not HAS_OCR:
-        return None, None
-
-    paddle_det = PaddleOCR(
-        use_angle_cls=False, lang="en", use_gpu=False,
-        enable_mkldnn=False,
-    )
-
-    config = Cfg.load_config_from_name("vgg_seq2seq")
-    config["device"] = "cpu"
-    viet_rec = Predictor(config)
-
-    return paddle_det, viet_rec
-
-
-def crop_bbox(img, box):
-    """Cắt ảnh theo bbox 4 điểm, trả về PIL Image hoặc None nếu lỗi."""
-    pts = np.array(box, dtype=int)
-    x_min, y_min = np.clip(pts.min(axis=0), 0, [img.shape[1], img.shape[0]])
-    x_max, y_max = np.clip(pts.max(axis=0), 0, [img.shape[1], img.shape[0]])
-
-    if x_max <= x_min or y_max <= y_min:
-        return None
-
-    cropped = img[y_min:y_max, x_min:x_max]
-    if cropped.size == 0:
-        return None
-
-    return Image.fromarray(cv2.cvtColor(cropped, cv2.COLOR_BGR2RGB))
-
-
-def log_error(error_file: str, video_id: str, frame_id: str, error: str):
-    """Ghi lỗi vào file JSONL (append)."""
-    entry = {"video_id": video_id, "frame_id": frame_id, "error": str(error)}
-    with open(error_file, "a", encoding="utf-8") as f:
-        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
-
-
-def process_video_frames(
-    video_id, frames_dir, output_file, paddle_det, viet_rec,
-    overwrite=False, sample_limit=None, error_file=None,
-):
-    """Xử lý OCR cho tất cả keyframes của 1 video."""
-    if os.path.exists(output_file) and not overwrite:
-        print(f"Bỏ qua {video_id} vì đã có output (dùng --overwrite để chạy lại).")
-        return 0
-
-    frame_files = sorted(glob.glob(os.path.join(frames_dir, video_id, "*.jpg")))
-    if not frame_files:
-        return 0
-
-    if sample_limit:
-        frame_files = frame_files[:sample_limit]
-
-    ocr_results = []
-    frame_count = 0
-
-    for frame_path in frame_files:
-        filename = os.path.basename(frame_path)
-        frame_id = filename.replace(".jpg", "")
-        timestamp = parse_timestamp(filename)
-        frame_count += 1
-
-        if HAS_OCR:
-            try:
-                img = cv2.imread(frame_path)
-                if img is None:
-                    log_error(error_file, video_id, frame_id, "cv2.imread trả về None")
-                    continue
-
-                result = paddle_det.ocr(frame_path, det=True, rec=False)
-                boxes = result[0] if result and len(result) > 0 else []
-
-                if not boxes:
-                    continue  # Skip frame không có text
-
-                for box in boxes:
-                    cropped_pil = crop_bbox(img, box)
-                    if cropped_pil is None:
-                        continue
-
-                    text = viet_rec.predict(cropped_pil)
-                    # VietOCR predict() trả về string hoặc (string, prob)
-                    if isinstance(text, tuple):
-                        text, conf = text[0], float(text[1])
-                    else:
-                        conf = 0.0
-
-                    if not text or not text.strip():
-                        continue
-
-                    norm_text, unaccent_text = normalize_vietnamese(text)
-                    ocr_results.append({
-                        "frame_id": frame_id,
-                        "video_id": video_id,
-                        "timestamp": timestamp,
-                        "bbox": box,
-                        "text_raw": text,
-                        "text_normalized": norm_text,
-                        "text_unaccent": unaccent_text,
-                        "confidence": round(conf, 4),
-                        "engine": "paddle_det+vietocr_rec",
-                    })
-            except Exception as e:
-                if error_file:
-                    log_error(error_file, video_id, frame_id, str(e))
-                continue
-        else:
-            # Realistic Mock Mode — giữ lại để team khác dev song song
-            mock_text = MOCK_KEYWORDS[frame_count % len(MOCK_KEYWORDS)]
-            norm_text, unaccent_text = normalize_vietnamese(mock_text)
-            ocr_results.append({
-                "frame_id": frame_id,
-                "video_id": video_id,
-                "timestamp": timestamp,
-                "bbox": [[0, 0], [100, 0], [100, 50], [0, 50]],
-                "text_raw": mock_text,
-                "text_normalized": norm_text,
-                "text_unaccent": unaccent_text,
-                "confidence": 0.95,
-                "engine": "realistic_mock",
-            })
-
-    # Tổng hợp full_text theo frame (Task 2.1B)
-    frames_map = {}
-    for r in ocr_results:
-        fid = r["frame_id"]
-        if fid not in frames_map:
-            frames_map[fid] = {"raw": [], "norm": [], "unacc": []}
-        frames_map[fid]["raw"].append(r["text_raw"])
-        frames_map[fid]["norm"].append(r["text_normalized"])
-        frames_map[fid]["unacc"].append(r["text_unaccent"])
-
-    output_data = {
-        "video_id": video_id,
-        "total_frames_scanned": frame_count,
-        "frames_with_text": len(frames_map),
-        "total_ocr_records": len(ocr_results),
-        "frame_texts": [
-            {
-                "frame_id": fid,
-                "full_text": " ".join(texts["raw"]),
-                "full_text_normalized": " ".join(texts["norm"]),
-                "full_text_unaccent": " ".join(texts["unacc"]),
-            }
-            for fid, texts in frames_map.items()
-        ],
-        "ocr_details": ocr_results,
-    }
-
-    with open(output_file, "w", encoding="utf-8") as f:
-        json.dump(output_data, f, ensure_ascii=False, indent=2)
-    print(f"Đã lưu OCR {video_id} ({len(ocr_results)} records, "
-          f"{len(frames_map)} frames có chữ / {frame_count} frames) -> {output_file}")
-    return len(ocr_results)
+def discover_video_ids(frames_dir):
+    """Tìm tất cả video_id từ thư mục frames."""
+    import glob
+    frame_files = glob.glob(os.path.join(frames_dir, "*", "*.jpg"))
+    return sorted({os.path.basename(os.path.dirname(f)) for f in frame_files})
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Chạy OCR trên keyframes (M03)")
-    parser.add_argument("--frames-dir", default="data/frames/", help="Thư mục chứa frames")
-    parser.add_argument("--output-dir", default="data/ocr/", help="Thư mục lưu OCR JSON")
-    parser.add_argument("--sample-only", action="store_true", help="Chỉ chạy 100 frames đầu")
-    parser.add_argument("--overwrite", action="store_true", help="Ghi đè file OCR cũ")
+    parser = argparse.ArgumentParser(description="M03 OCR pipeline (PaddleOCR + VietOCR)")
+    parser.add_argument("--frames-dir", default="data/frames/", help="Thu muc chua frames")
+    parser.add_argument("--output-dir", default="data/ocr/", help="Thu muc luu OCR JSON")
+    parser.add_argument("--metadata-dir", default="data/metadata/", help="Thu muc metadata M01")
+    parser.add_argument("--sample-target", type=int, default=None,
+                        help="So frame toi thieu cho sample handoff (gom xuyen nhieu video)")
+    parser.add_argument("--overwrite", action="store_true", help="Ghi de file OCR cu")
+    parser.add_argument("--mock", action="store_true",
+                        help="Sinh data GIA de dev song song (KHONG phai OCR that)")
     args = parser.parse_args()
+
+    # Fix B7 — fail fast khi thiếu lib và không dùng --mock
+    if not HAS_OCR and not args.mock:
+        raise SystemExit(
+            "ERROR: OCR libs (paddleocr/vietocr) not installed.\n"
+            "Install them or use --mock for fake data."
+        )
+
+    use_mock = args.mock
+    is_sample = args.sample_target is not None
 
     os.makedirs(args.output_dir, exist_ok=True)
     error_file = os.path.join(args.output_dir, "ocr_errors.jsonl")
-    paddle_det, viet_rec = setup_ocr_models()
+    paddle_det, viet_rec = (None, None) if use_mock else setup_ocr_models()
 
-    frame_files = glob.glob(os.path.join(args.frames_dir, "*", "*.jpg"))
-    video_ids = sorted({os.path.basename(os.path.dirname(f)) for f in frame_files})
-
+    video_ids = discover_video_ids(args.frames_dir)
     start_time = time.time()
     total_records = 0
+    total_frames_with_text = 0
+    total_frames_scanned = 0
     videos_done = 0
-    sample_limit = 100 if args.sample_only else None
+    per_video_summary = []
+    sample_budget = args.sample_target  # None for full mode
 
     for vid in video_ids:
-        out_file = os.path.join(args.output_dir, f"{vid}_ocr.json")
-        if args.sample_only:
+        # Fix B6 — sample mode: output vào 1 file duy nhất, budget toàn cục
+        if is_sample:
             out_file = os.path.join(args.output_dir, "sample_v001_ocr_sample.json")
+            frame_limit = sample_budget
+        else:
+            out_file = os.path.join(args.output_dir, f"{vid}_ocr.json")
+            frame_limit = None
 
-        records = process_video_frames(
-            vid, args.frames_dir, out_file, paddle_det, viet_rec,
-            overwrite=args.overwrite, sample_limit=sample_limit, error_file=error_file,
+        records, with_text, scanned, _ = process_video_frames(
+            vid, args.frames_dir, paddle_det, viet_rec,
+            overwrite=args.overwrite, frame_budget=frame_limit,
+            error_file=error_file, use_mock=use_mock,
+            metadata_dir=args.metadata_dir, output_file=out_file,
         )
-        total_records += records
-        videos_done += 1
 
-        if args.sample_only:
-            break
+        total_records += records
+        total_frames_with_text += with_text
+        total_frames_scanned += scanned
+        videos_done += 1
+        per_video_summary.append({
+            "video_id": vid, "scanned": scanned,
+            "with_text": with_text, "records": records,
+        })
+
+        # Fix B6 — sample mode: giảm budget, dừng khi đủ (bỏ break sau video đầu)
+        if is_sample:
+            sample_budget = max(0, sample_budget - scanned)
+            if sample_budget <= 0:
+                break
 
     elapsed = time.time() - start_time
+
+    # Fix M3 — manifest reproducible
     manifest = {
-        "model": "paddle_det+vietocr_rec" if HAS_OCR else "mock",
+        "mode": "sample" if is_sample else "full",
+        "engine": "paddleocr+vietocr" if (HAS_OCR and not use_mock) else "mock",
+        "model_versions": {
+            "paddleocr": "2.6.2", "vietocr": "vgg_seq2seq", "device": "cpu",
+        },
+        "created_at": datetime.now(timezone.utc).isoformat(),
         "videos_processed": videos_done,
-        "total_input_frames": len(frame_files) if not args.sample_only else "sample",
+        "total_input_frames": total_frames_scanned,
+        "frames_with_text": total_frames_with_text,
         "total_ocr_records": total_records,
+        "per_video": per_video_summary,
         "elapsed_time_sec": round(elapsed, 2),
-        "sample_only": args.sample_only,
     }
     manifest_path = os.path.join(args.output_dir, "ocr_run_manifest.json")
     with open(manifest_path, "w", encoding="utf-8") as mf:
         json.dump(manifest, mf, ensure_ascii=False, indent=2)
-    print(f"\nManifest -> {manifest_path} | Tổng: {total_records} records, {elapsed:.1f}s")
+    print(f"\nManifest -> {manifest_path}")
+    print(f"Total: {total_records} records, {total_frames_with_text} frames w/text, "
+          f"{total_frames_scanned} scanned, {elapsed:.1f}s")
 
 
 if __name__ == "__main__":

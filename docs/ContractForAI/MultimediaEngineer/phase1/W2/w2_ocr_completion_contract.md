@@ -82,4 +82,4 @@ for box in boxes:
 - Sau khi chạy xong, output thực sự (không mock) sẽ nằm ở `data/ocr/`.
 
 ---
-*(Đang chờ Approve)*
+*(Đã chạy data thật — chờ re-review sau fix blockers từ code review)*
