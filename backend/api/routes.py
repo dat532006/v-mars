@@ -9,6 +9,7 @@ W2: hybrid dispatch + OCR detail.
 from __future__ import annotations
 
 import importlib
+import importlib.util
 import inspect
 import logging
 import time
@@ -231,7 +232,7 @@ def _dispatch_hybrid(
                 "ocr_keywords": request.ocr_keywords,
                 "top_k": request.top_k,
                 "video_ids": video_ids,
-                "filters": request.filters,
+                "filters": request.filters.model_dump(),
             },
         )
         models_used.append("ocr_bm25")
@@ -277,6 +278,7 @@ async def get_frame(frame_id: str = Path(..., description="Frame ID")) -> ApiRes
     W2: queries ocr_results table for OCR evidence.
     Returns ocr: [] with warning when no data available.
     """
+    start = time.time()
     conn = get_connection()
     try:
         row = conn.execute(
@@ -293,7 +295,11 @@ async def get_frame(frame_id: str = Path(..., description="Frame ID")) -> ApiRes
         conn.close()
 
     if not row:
-        return ApiResponse(success=False, message=f"Frame {frame_id} not found")
+        return ApiResponse(
+            success=False,
+            message=f"Frame {frame_id} not found",
+            meta=_make_meta(start),
+        )
 
     frame_warnings: list[str] = []
     if not ocr_matches and ocr_warning is None:
@@ -313,7 +319,7 @@ async def get_frame(frame_id: str = Path(..., description="Frame ID")) -> ApiRes
             "objects": [],
             "caption": None,
         },
-        meta=ApiMeta(warnings=frame_warnings) if frame_warnings else ApiMeta(),
+        meta=_make_meta(start, warnings=frame_warnings),
     )
 
 
