@@ -146,6 +146,30 @@ Mỗi entry theo format:
 
 ## Week 2
 
+### [2026-05-28] W2 Retrieval OCR BM25 + Hybrid V0 smoke
+- **Nguoi:** Cuong / Retrieval Engineer
+- **Nhanh:** `feature/W2-retrieval-ocr-bm25-hybrid`
+- **Module:** M03/M07/M09 OCR text retrieval and hybrid fusion
+- **Thay doi:** Implement SQLite OCR FTS5 index builder, OCR search channel, and OpenCLIP + OCR reciprocal-rank-fusion hybrid search. API `/api/search` now passes the loaded vector engine into hybrid dispatch and reports `ocr_bm25` when the OCR channel runs successfully.
+- **Config:** SQLite FTS5 `unicode61 remove_diacritics 2`, OCR min confidence default `0.3`, RRF `k=60`, vector query fallback order `vector_query -> query_en -> query_variants_en[0] -> query`.
+- **Dataset:** Repo branch currently has `data/metadata/*_frames.json`, `data/eval/queries.jsonl`, and `data/eval/ground_truth_w2_verified.jsonl`, but no local `data/ocr/*.json` to import.
+- **Report:** No quality benchmark report generated yet because OCR JSON is unavailable.
+- **Ket qua:**
+  | Metric | Truoc | Sau | Delta |
+  |--------|-------|-----|-------|
+  | p@5 | N/A | N/A | N/A |
+  | p@10 | N/A | N/A | N/A |
+  | recall@20 | N/A | N/A | N/A |
+  | MRR | N/A | N/A | N/A |
+  | Avg query time (ms) | N/A | N/A | N/A |
+- **Validation:**
+  - `ruff check --no-cache backend/search/ocr_search.py backend/search/hybrid_search.py backend/utils/text_normalization.py pipelines/build_text_index.py tests/test_ocr_retrieval.py backend/api/routes.py`: PASS.
+  - `python -m unittest tests.test_ocr_retrieval`: PASS with fixture terms `UBND`, `ubnd`, `uy ban`, `pho`, `phở`, `da nang`, `Đà Nẵng`, `VinFast`, and `video_ids` filtering.
+  - `pipelines/build_text_index.py --ocr-dir data/ocr --metadata-dir data/metadata --db-path data/vmars.db --overwrite`: exits clearly with `No OCR JSON found in data\ocr`.
+  - `scripts/smoke_api.py`: PASS in real OpenCLIP + FAISS mode; with empty OCR table, hybrid dispatch falls back vector-only and records `ocr_engine_failed` warning without breaking `/api/search`.
+- **Ket luan:** Code path is ready for Multimedia OCR handoff. Do not claim W2 quality pass yet.
+- **Blocker:** `ocr_data_not_available`. Once `data/ocr/*_ocr.json` or `data/ocr/sample_v001_ocr_sample.json` exists, rebuild `data/vmars.db`, run vector-only and hybrid benchmarks on `ground_truth_w2_verified.jsonl`, then compare hybrid `p@10 >= vector_only p@10`.
+
 ---
 
 ## Week 3
@@ -163,3 +187,4 @@ Mỗi entry theo format:
 | 2026-05-18 | W1 mock-mode API benchmark baseline | N/A | N/A | N/A | N/A | 23ms |
 | 2026-05-21 | W1 OpenCLIP + FAISS real retrieval baseline | N/A | N/A | N/A | N/A | 2369ms |
 | 2026-05-22 | W1 OpenCLIP + FAISS full sample_v001 rebuild | N/A | N/A | N/A | N/A | 74ms |
+| 2026-05-28 | W2 OCR BM25 + hybrid smoke, blocked by missing OCR JSON | N/A | N/A | N/A | N/A | N/A |

@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS ocr_results (
     frame_id        TEXT NOT NULL REFERENCES frames(frame_id),
     text_raw        TEXT NOT NULL,
     text_normalized TEXT NOT NULL,
+    text_unaccent   TEXT,
     bbox_x          REAL,
     bbox_y          REAL,
     bbox_w          REAL,
@@ -64,6 +65,7 @@ CREATE TABLE IF NOT EXISTS ocr_results (
 
 CREATE INDEX IF NOT EXISTS idx_ocr_frame ON ocr_results(frame_id);
 CREATE INDEX IF NOT EXISTS idx_ocr_text ON ocr_results(text_normalized);
+CREATE INDEX IF NOT EXISTS idx_ocr_text_unaccent ON ocr_results(text_unaccent);
 
 CREATE TABLE IF NOT EXISTS asr_segments (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -232,8 +234,10 @@ CREATE INDEX IF NOT EXISTS idx_query_items_status ON query_items(status);
 CREATE VIRTUAL TABLE IF NOT EXISTS ocr_fts USING fts5(
     frame_id,
     text_normalized,
+    text_unaccent,
     content=ocr_results,
-    content_rowid=id
+    content_rowid=id,
+    tokenize='unicode61 remove_diacritics 2'
 );
 
 CREATE VIRTUAL TABLE IF NOT EXISTS asr_fts USING fts5(
