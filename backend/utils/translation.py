@@ -12,14 +12,32 @@ import re
 import urllib.request
 
 PROTECTED_TERMS: tuple[str, ...] = (
-    "UBND", "VTV", "VTV4", "VNA", "VinFast", "VF9", "VF8", "VF 9", "VF 8",
-    "Hà Nội", "Hội An", "Mũi Né", "Ha Giang", "Sài Gòn", "Saigon", "PBS",
-    "Agent Orange", "The Vietnam War",
+    "UBND",
+    "VTV",
+    "VTV4",
+    "VNA",
+    "VinFast",
+    "VF9",
+    "VF8",
+    "VF 9",
+    "VF 8",
+    "Hà Nội",
+    "Hội An",
+    "Mũi Né",
+    "Ha Giang",
+    "Sài Gòn",
+    "Saigon",
+    "PBS",
+    "Agent Orange",
+    "The Vietnam War",
 )
 
 _ROMANIZED: tuple[tuple[str, str], ...] = (
-    ("Hà Nội", "Hanoi"), ("Hội An", "Hoi An"), ("Mũi Né", "Mui Ne"),
-    ("Sài Gòn", "Saigon"), ("Việt Nam", "Vietnam"),
+    ("Hà Nội", "Hanoi"),
+    ("Hội An", "Hoi An"),
+    ("Mũi Né", "Mui Ne"),
+    ("Sài Gòn", "Saigon"),
+    ("Việt Nam", "Vietnam"),
 )
 
 _PHRASES: tuple[tuple[str, str], ...] = (
@@ -55,20 +73,65 @@ _PHRASES: tuple[tuple[str, str], ...] = (
 )
 
 _WORDS: dict[str, str] = {
-    "đỏ": "red", "xanh": "blue", "vàng": "yellow", "trắng": "white",
-    "đen": "black", "cam": "orange", "tím": "purple", "xe máy": "motorbike",
-    "ô tô": "car", "xe hơi": "car", "xe đạp": "bicycle", "thuyền": "boat",
-    "tàu": "ship", "xe buýt": "bus", "người": "people", "phụ nữ": "woman",
-    "nam giới": "man", "áo": "shirt", "cửa hàng": "store", "đường": "road",
-    "chợ": "market", "biển hiệu": "sign", "biển": "sea", "núi đá": "rocky mountain",
-    "núi": "mountain", "đèo": "mountain pass", "làng": "village", "đi": "moving",
-    "đang": "", "di chuyển": "moving", "chạy": "riding", "đứng": "standing",
-    "trước": "in front of", "ngồi": "sitting", "mua bán": "buying and selling",
-    "xuất hiện": "appearing", "nhiều": "many", "một": "a", "chiếc": "a",
-    "hai": "two", "ba": "three", "3": "three", "hoặc": "or", "và": "and",
-    "trên": "on", "với": "with", "trong": "in", "về": "about", "của": "of",
-    "có": "with", "các": "", "khu": "", "giữa": "among", "từ": "from",
-    "phía sau": "behind", "video": "video", "chữ": "text", "logo": "logo", "màu": "",
+    "đỏ": "red",
+    "xanh": "blue",
+    "vàng": "yellow",
+    "trắng": "white",
+    "đen": "black",
+    "cam": "orange",
+    "tím": "purple",
+    "xe máy": "motorbike",
+    "ô tô": "car",
+    "xe hơi": "car",
+    "xe đạp": "bicycle",
+    "thuyền": "boat",
+    "tàu": "ship",
+    "xe buýt": "bus",
+    "người": "people",
+    "phụ nữ": "woman",
+    "nam giới": "man",
+    "áo": "shirt",
+    "cửa hàng": "store",
+    "đường": "road",
+    "chợ": "market",
+    "biển hiệu": "sign",
+    "biển": "sea",
+    "núi đá": "rocky mountain",
+    "núi": "mountain",
+    "đèo": "mountain pass",
+    "làng": "village",
+    "đi": "moving",
+    "đang": "",
+    "di chuyển": "moving",
+    "chạy": "riding",
+    "đứng": "standing",
+    "trước": "in front of",
+    "ngồi": "sitting",
+    "mua bán": "buying and selling",
+    "xuất hiện": "appearing",
+    "nhiều": "many",
+    "một": "a",
+    "chiếc": "a",
+    "hai": "two",
+    "ba": "three",
+    "3": "three",
+    "hoặc": "or",
+    "và": "and",
+    "trên": "on",
+    "với": "with",
+    "trong": "in",
+    "về": "about",
+    "của": "of",
+    "có": "with",
+    "các": "",
+    "khu": "",
+    "giữa": "among",
+    "từ": "from",
+    "phía sau": "behind",
+    "video": "video",
+    "chữ": "text",
+    "logo": "logo",
+    "màu": "",
 }
 
 _VI_RE = re.compile(r"[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]", re.I)
@@ -104,7 +167,12 @@ def _external_translate(query: str) -> str | None:
 
 
 def _clean_english(text: str) -> str:
-    text = re.sub(r"\b(motorbike|car|bus|bicycle)\s+(red|blue|yellow|white|black|orange|purple)\b", r"\2 \1", text, flags=re.I)
+    text = re.sub(
+        r"\b(motorbike|car|bus|bicycle)\s+(red|blue|yellow|white|black|orange|purple)\b",
+        r"\2 \1",
+        text,
+        flags=re.I,
+    )
     tokens = re.findall(r"[A-Za-z0-9]+(?:[-'][A-Za-z0-9]+)?", text)
     clean = [token for token in tokens if not _VI_RE.search(token)]
     text = " ".join(clean)
@@ -162,28 +230,53 @@ def generate_query_variants(query_vi: str, query_en: str | None = None) -> list[
     lower = query_vi.lower()
     variants = [base] if base else []
     if "hà giang" in lower and "đèo" in lower:
-        variants += ["Ha Giang mountain pass", "Ha Giang winding road", "motorbike on mountain road Vietnam"]
+        variants += [
+            "Ha Giang mountain pass",
+            "Ha Giang winding road",
+            "motorbike on mountain road Vietnam",
+        ]
     elif "xe máy" in lower:
         color = next((c for c in ("red", "blue", "yellow", "white", "black") if c in base), "")
-        variants += [f"{color} motorbike".strip(), f"{color} motorcycle".strip(), f"{color} scooter".strip(), "motorbike on road"]
+        variants += [
+            f"{color} motorbike".strip(),
+            f"{color} motorcycle".strip(),
+            f"{color} scooter".strip(),
+            "motorbike on road",
+        ]
     elif "ô tô" in lower or "xe hơi" in lower:
         variants += [base.replace("car", "vehicle"), "car on street", "vehicle near storefront"]
     elif re.search(r"\b3\b|ba người", lower) or "three people" in base.lower():
-        variants += ["three people wearing blue shirts", "three people in blue shirts", "group of three people"]
+        variants += [
+            "three people wearing blue shirts",
+            "three people in blue shirts",
+            "group of three people",
+        ]
     elif "vinfast" in lower:
         variants += ["VinFast electric SUV", "white VinFast SUV", "VinFast vehicle"]
     elif any(term in lower for term in ("ubnd", "vtv", "pbs", "logo", "chữ")):
         keywords = extract_ocr_keywords(query_vi)
         variants += [f"{kw} text sign" for kw in keywords[:2]] + ["OCR text in video frame"]
     elif "chợ" in lower:
-        variants += ["Vietnamese traditional market", "market stalls and shoppers", "people buying and selling"]
+        variants += [
+            "Vietnamese traditional market",
+            "market stalls and shoppers",
+            "people buying and selling",
+        ]
     elif "vịnh" in lower or "hạ long" in lower:
-        variants += ["Ha Long Bay limestone islands", "limestone islands on water", "Vietnam bay landscape"]
+        variants += [
+            "Ha Long Bay limestone islands",
+            "limestone islands on water",
+            "Vietnam bay landscape",
+        ]
     else:
         words = [w for w in base.split() if w.lower() not in _FILLER]
         variants += [" ".join(words[:5]), " ".join(words[-5:]), f"Vietnam {base}".strip()]
     if re.search(r"\bthree people\b", base, flags=re.I):
-        variants += ["three people in blue shirts", "group of three people", "people wearing blue clothes"]
+        variants += [
+            "three people in blue shirts",
+            "group of three people",
+            "people wearing blue clothes",
+        ]
     out: list[str] = []
     for variant in variants:
         clean = re.sub(r"\s+", " ", variant).strip()
