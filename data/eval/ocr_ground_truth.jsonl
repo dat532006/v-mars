@@ -1,20 +1,20 @@
-{"frame_id": "video_003_f0005", "bbox": [286, 60, 49, 22], "expected_text": "Thời trang"}
-{"frame_id": "video_005_f0011", "bbox": [55, 54, 88, 24], "expected_text": "HỢP TÁC QUỐC TẾ"}
-{"frame_id": "video_012_f0112", "bbox": [15, 75, 46, 27], "expected_text": "HÀN QUỐC"}
-{"frame_id": "video_013_f0024", "bbox": [6, 50, 37, 22], "expected_text": "Cầu Gỗ"}
-{"frame_id": "video_008_f0022", "bbox": [1, 23, 111, 36], "expected_text": "CHỢ HOA TẾT"}
-{"frame_id": "video_013_f0049", "bbox": [29, 132, 41, 14], "expected_text": "TRÀ BÍ ĐAO"}
-{"frame_id": "video_013_f0058", "bbox": [101, 164, 46, 23], "expected_text": "HÙNG TRỌNG"}
-{"frame_id": "video_013_f0084", "bbox": [102, 166, 44, 22], "expected_text": "HÙNG THỊ THU"}
-{"frame_id": "video_011_f0039", "bbox": [220, 122, 35, 13], "expected_text": "VINFAST"}
-{"frame_id": "video_001_f0008", "bbox": [9, 19, 59, 36], "expected_text": "biển"}
-{"frame_id": "video_002_f0025", "bbox": [32, 37, 269, 29], "expected_text": "SUBSCRIBE FOR NEW VIDEOS"}
-{"frame_id": "video_012_f0088", "bbox": [300, 290, 34, 36], "expected_text": "Nói"}
-{"frame_id": "video_003_f0001", "bbox": [72, 290, 192, 17], "expected_text": "The bustling atmosphere of Tet - Lunar New Year"}
-{"frame_id": "video_005_f0009", "bbox": [77, 261, 93, 17], "expected_text": "NGUYEN MINH QUANG"}
-{"frame_id": "video_006_f0001", "bbox": [104, 88, 128, 71], "expected_text": "Hanoi"}
-{"frame_id": "video_006_f0007", "bbox": [282, 67, 19, 18], "expected_text": "VIB"}
-{"frame_id": "video_012_f0142", "bbox": [253, 143, 70, 43], "expected_text": "20.000"}
-{"frame_id": "video_013_f0085", "bbox": [176, 214, 146, 39], "expected_text": "TIMELINE COFFEE"}
-{"frame_id": "video_013_f0098", "bbox": [101, 167, 125, 38], "expected_text": "NGÔI NHÀ DI SẢN"}
-{"frame_id": "video_005_f0001", "bbox": [140, 181, 54, 13], "expected_text": "VTVWORLD"}
+{"frame_id": "video_003_f0005", "bbox": [1089, 128, 186, 47], "expected_text": "Thời trang"}
+{"frame_id": "video_005_f0011", "bbox": [209, 115, 335, 51], "expected_text": "HỢP TÁC QUỐC TẾ"}
+{"frame_id": "video_012_f0112", "bbox": [57, 150, 175, 54], "expected_text": "HÀN QUỐC"}
+{"frame_id": "video_013_f0024", "bbox": [22, 107, 140, 47], "expected_text": "Cầu Gỗ"}
+{"frame_id": "video_008_f0022", "bbox": [3, 49, 422, 77], "expected_text": "CHỢ HOA TẾT"}
+{"frame_id": "video_013_f0049", "bbox": [110, 282, 156, 30], "expected_text": "TRÀ BÍ ĐAO"}
+{"frame_id": "video_013_f0058", "bbox": [384, 351, 175, 49], "expected_text": "HÙNG TRỌNG"}
+{"frame_id": "video_013_f0084", "bbox": [388, 355, 167, 47], "expected_text": "HÙNG THỊ THU"}
+{"frame_id": "video_011_f0039", "bbox": [838, 261, 133, 27], "expected_text": "VINFAST"}
+{"frame_id": "video_001_f0008", "bbox": [34, 40, 224, 77], "expected_text": "biển"}
+{"frame_id": "video_002_f0025", "bbox": [121, 79, 1024, 62], "expected_text": "SUBSCRIBE FOR NEW VIDEOS"}
+{"frame_id": "video_012_f0088", "bbox": [1142, 583, 129, 72], "expected_text": "Nói"}
+{"frame_id": "video_003_f0001", "bbox": [274, 621, 731, 36], "expected_text": "The bustling atmosphere of Tet - Lunar New Year"}
+{"frame_id": "video_005_f0009", "bbox": [293, 559, 354, 36], "expected_text": "NGUYEN MINH QUANG"}
+{"frame_id": "video_006_f0001", "bbox": [175, 83, 216, 67], "expected_text": "Hanoi"}
+{"frame_id": "video_006_f0007", "bbox": [476, 63, 32, 17], "expected_text": "VIB"}
+{"frame_id": "video_012_f0142", "bbox": [963, 287, 266, 86], "expected_text": "20.000"}
+{"frame_id": "video_013_f0085", "bbox": [670, 458, 556, 83], "expected_text": "TIMELINE COFFEE"}
+{"frame_id": "video_013_f0098", "bbox": [384, 357, 476, 81], "expected_text": "NGÔI NHÀ DI SẢN"}
+{"frame_id": "video_005_f0001", "bbox": [533, 387, 205, 27], "expected_text": "VTVWORLD"}

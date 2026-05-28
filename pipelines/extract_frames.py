@@ -242,16 +242,16 @@ def process_video(video_path: Path, manifest_info: dict, args) -> dict | None:
                 continue
 
             # Resize full and thumb for SSIM & saving
-            frame_resized = cv2.resize(frame, (336, 336))
+            frame_resized_ssim = cv2.resize(frame, (336, 336))
 
             # Deduplicate
             if last_saved_img is not None and is_duplicate(
-                last_saved_img, frame_resized, threshold=0.95
+                last_saved_img, frame_resized_ssim, threshold=0.95
             ):
                 continue
 
             thumb_resized = cv2.resize(frame, (150, 150))
-            last_saved_img = frame_resized
+            last_saved_img = frame_resized_ssim
 
             timestamp_sec = round(f / fps, 3)
             frame_id = f"{video_id}_f{frame_idx_counter:04d}"
@@ -262,7 +262,7 @@ def process_video(video_path: Path, manifest_info: dict, args) -> dict | None:
             frame_path = frames_dir / frame_name
             thumb_path = thumbs_dir / thumb_name
 
-            cv2.imwrite(str(frame_path), frame_resized)
+            cv2.imwrite(str(frame_path), frame) # LƯU ẢNH GỐC (FULL HD)
             cv2.imwrite(str(thumb_path), thumb_resized)
 
             extracted_frames_info.append(

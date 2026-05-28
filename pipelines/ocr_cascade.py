@@ -16,7 +16,7 @@ def needs_vietocr(paddle_text, conf):
     - Non-Latin text -> always VietOCR
     """
     if paddle_text and _LATIN_NUM.match(paddle_text):
-        if (conf or 0) >= 0.8:
+        if (conf or 0) >= 0.95:
             return False   # high-conf Latin -> trust PaddleOCR
         return True        # low-conf Latin -> retry with VietOCR
     return True
