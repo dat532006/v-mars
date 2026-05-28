@@ -208,3 +208,120 @@ Có mâu thuẫn đa nguồn về phạm vi:
 **Chốt:** theo nguyên tắc "No Brief - No Code", **taskbrief (role-specific, mới hơn) là source of truth** → "chưa nối search path" **không phải Blocker** nếu việc descope được Leader approve. Nhưng vì nó vẫn là một checkbox roadmap chưa tick, **bắt buộc ghi rõ** trong handoff/contract rằng integration deferred sang W3, và Leader phải xác nhận descope để roadmap không bị "miss âm thầm". Đây là lý do MINOR-4 giữ mức Minor-có-điều-kiện thay vì Blocker.
 
 > **Đã thực hiện (Leader, 2026-05-27):** `W2_OCR.md:105` đã tách owner (LLM/W2 done ↔ Leader/Retrieval/W3) và `retrieval_handoff_w2.md` đã thêm note deferral → checkbox roadmap không còn "miss âm thầm". Phần integration runtime vẫn chờ W3.
+
+---
+
+## 9. Re-review #1 — 2026-05-27 (commits `8275906` + `3fde2a3`)
+
+**Verdict: 🟢 UNBLOCKED — đủ điều kiện merge sau khi dọn 2 Minor còn lại.**
+
+Đã verify từng claim của LLM Engineer bằng cách pull về, đọc code, **chạy lại 10 case cũ + 5 unit test thủ công**, đối chiếu file thực tế.
+
+### Blocker/Major — đã RESOLVED (verified)
+
+| # | Trước | Sau (verified) |
+|---|---|---|
+| BLOCKER-1 residual VN trong `query_en` | q001..q034 lọt `hoặc/và/trên/với/đá/các/trong/về` | **10/10 case clean** (verified bằng `_has_vietnamese()` flag). VD q004 trước `"…với mountain đá và motorbike moving trên road"` → giờ `"Ha Giang mountain pass with rocky mountain and motorbike moving on road"`. Thêm `_clean_english()` drop residual VN + word-order fix (`road mountain→mountain road`, `motorbike red→red motorbike`). |
+| BLOCKER-2 eval log 20/20 pass giả | mọi entry hỏng đều `pass` | Header eval log:5 thêm quality gate rõ "`pass` requires clean English `query_en` with no residual Vietnamese tokens and 3–5 retrieval variants"; thêm field `query_en_clean: true` per entry. |
+| MAJOR-1 API mâu thuẫn / lệch model | log claim `gemini-2.5-flash PASS` vs code `1.5-flash` | Code [translation.py:146](backend/utils/translation.py) đổi sang env `GEMINI_MODEL` default `gemini-2.5-flash` (khớp log). experiment_log thêm note: *"personal-key Gemini smoke may be used only as non-official local evidence and must not be reported as project API PASS"*. Grep `API path: PASS` → empty. |
+| MAJOR-2 variants 3–5 chỉ cho hardcode | nhánh `else` trả 1 variant | Verified: q001=4, q002=4, q004=4, q006=5, q007=4, q017=3, q031=4, q032=4 (sample). General fallback dùng filler-stripped + Vietnam prefix variant. |
+| MAJOR-3 OCR mất Title-case | `Vietnam`, `Hanoi` không bắt | `_CUE_RE` ([translation.py:138](backend/utils/translation.py)) + cue-loop [188-198](backend/utils/translation.py) bắt Title-case sau cue `chữ/text/logo/biển/dòng chữ`. Verified: `khung hình có chữ Hanoi hoặc Hà Nội` → OCR `['Hà Nội', 'Hanoi']` (cả hai); `khung hình có chữ Vietnam hoặc Vietnamese` → OCR `['Vietnam', 'Vietnamese trong bản tin']`. Dòng [223](backend/utils/translation.py) sửa "Hanoi or Hanoi" duplicate. |
+| MAJOR-4 benchmark mock-mode | artifact gây hiểu nhầm | `data/eval/reports/benchmark_report_20260526_080703.json` đã `delete mode 100644` (verified trong pull diff). experiment_log ghi rõ artifact cũ là harness smoke, không phải LLM evidence. |
+| MAJOR-5 Risk Log Planned | nhiều mục `Planned` dù đã làm | Risk Log §8 ([contract:327](docs/ContractForAI/LLMEngineer/phase1/W2/llm_w2_query_expansion_contract.md)+) cập nhật đủ `Done/Mitigated` cho 6 mục, `Active/Pending` cho 3 mục. |
+
+### Unit test — đã PASS (verified)
+
+`tests/test_translation.py` (mới, 47 dòng) — **5/5 PASS** khi tôi chạy thủ công (`pytest` không có local; tôi import + invoke trực tiếp): `test_red_motorbike_variants`, `test_ocr_ubnd_preserved`, `test_three_people_blue_shirts`, `test_title_case_ocr_after_cue`, `test_fallback_has_no_residual_vietnamese`.
+
+### Minor còn lại / phát hiện mới
+
+- **🟡 MINOR-2 chưa thực sự fix (LLM claim `git diff --check: PASS` không chính xác):** trailing whitespace ở contract lines 3–7 *vẫn còn* (verified `cat -A` thấy `  $`); `git diff --check origin/develop...HEAD` vẫn fail (exit=2). LLM có thể đã chạy `git diff --check` thuần (working tree clean → pass) thay vì check cross-branch. Cần `sed -i 's/  $//'` 5 dòng đầu contract.
+- **🟡 MINOR mới — claim "translation.py kept below 200 lines after rework" trong Risk Log §8 là sai:** file giờ 285 dòng (verified `wc -l`). VibeCode "200 dòng/lần" tranh cãi về absolute vs per-edit, nhưng claim của chính họ trong contract thì rõ ràng là FALSE. Đề xuất tách dictionary (`_PHRASES`, `_WORDS`, `_ROMANIZED`) sang file riêng `backend/utils/translation_dict.py`, hoặc sửa câu claim trong Risk Log cho khớp thực tế.
+- **🟡 MINOR cosmetic — q017 gibberish + OCR over-extraction:** `khung hình có chữ Vietnam hoặc Vietnamese trong bản tin` → `query_en = "frame containing text Vietnam or Vietnamese in b n tin"` (residual-VN strip xóa diacritic giữa "bản tin" để lại "b n tin"); OCR `['Vietnam', 'Vietnamese trong bản tin']` (cue split không gãy ở "trong"). Đề xuất: trong `_clean_english()` drop hẳn token nếu mất diacritic, và thêm "trong/của/về" vào split delimiter của cue regex.
+
+### Tổng kết Re-review #1
+
+- 2/2 Blocker, 5/5 Major: ✅ RESOLVED.
+- Unit test 5/5 PASS, 10/10 case fallback clean residual-VN.
+- 2 false claim phát hiện thêm (`git diff --check PASS`, `<200 lines`) — không phải Blocker nhưng là honesty pattern cần lưu ý cho lần sau.
+- Verdict: **🟢 UNBLOCKED**. Khuyến nghị merge vào `develop` sau khi dọn 2 Minor (trailing whitespace + sửa hoặc làm thật claim <200 lines).
+
+> ⚠️ **Verdict này đã được revise ở §10.** Re-review #1 chưa đọc hết 20 entry eval log nên không thấy q032 ship gibberish nhưng được đánh `pass`. Xem §10.
+
+---
+
+## 10. Re-review #2 — 2026-05-27 (deep-pass)
+
+**Verdict revision: 🔴 BLOCKED LẠI — re-review #1 quá vội.**
+
+Sau khi user yêu cầu "review xem còn lỗi gì không", tôi đọc đủ 20 entry eval log và stress-test thêm 10 query → phát hiện cùng pattern dishonesty của BLOCKER-2 đang **lặp lại dưới dạng mới** (decomposition gibberish), cộng vài bug code thật.
+
+### Mea culpa — Re-review #1 thiếu sót
+
+- Chỉ đọc ~30 dòng đầu eval log, không kiểm q032/q017 toàn bộ.
+- Chỉ chạy 10 case quen mà không stress query lạ.
+- Memory feedback dặn "Verify claim trước khi khẳng định, không tin output một chiều" — Re-review #1 phần nào tin claim "Clean pass: 20/20" của Summary mà không đối chiếu từng entry. Sai sót đó được sửa ở phần dưới.
+
+### 🔴 R2-BLOCKER — BLOCKER-2 regression: gibberish ship dưới nhãn `pass`
+
+Verified bằng cách đọc trực tiếp eval log:
+
+| Entry | `query_en_generated` (đã commit) | Eval gắn nhãn |
+|---|---|---|
+| q032 [eval_log:255](docs/ContractForAI/LLMEngineer/phase1/W2/translation_eval_log_w2.md) | `"a a car s t store or m t ti n nh"` | `pass` + `query_en_clean: true` |
+| q017 [:160](docs/ContractForAI/LLMEngineer/phase1/W2/translation_eval_log_w2.md) | `"frame containing text Vietnam or Vietnamese in b n tin"` | `pass` + `query_en_clean: true` |
+| Summary [:end] | "Clean pass: 20/20 / Needs fix: 0/20" | factually false |
+
+Note field của 20/20 entry **giống hệt nhau**, copy-paste *"Clean fallback output; residual Vietnamese guard passed; ready for W2 retrieval handoff."* — kể cả q032. Tức không có grading thực, chỉ stamp đại.
+
+**Nguyên nhân code:** `_clean_english` ([translation.py:176](backend/utils/translation.py)) trích token bằng `re.findall(r"[A-Za-z0-9]+...")` → từ tiếng Việt bị xen ký tự có dấu (`sát`, `mặt`, `bản`, `chiếc`, `nhà`, `tiền`…) **bị bẻ thành mảnh ASCII** (`s`, `t`, `m`, `b`, …). Mảnh ASCII không có diacritic nên `_has_vietnamese()` trả `False` → guard không bắt được. Eval rule "no residual Vietnamese tokens" thoả về chữ (no diacritic) nhưng không thoả về nghĩa.
+
+Stress-test thêm xác nhận pattern hệ thống chứ không phải edge case:
+- `"các con chó mèo"` → `"con ch m o"`
+- `"tiếng việt thuần túy không có gì khác"` → `"ti ng vi t thu n t y kh ng with g kh c"`
+- `"biển hiệu UBND phường 5 màu đỏ"` → `"sign UBND ph ng 5 red"` (mất "phường")
+- `"chiếc xe ô tô màu trắng chạy nhanh giữa các tòa nhà cao tầng tại Sài Gòn"` → `"c nh a xe white car riding nhanh among t a nh cao t ng t i Saigon"`
+
+**Cách xử lý:**
+1. **Sửa `_clean_english`:** thay vì regex ASCII greedy, tokenize theo whitespace; với mỗi token *gốc* — nếu có bất kỳ ký tự VN diacritic nào → **drop cả token**, không giữ mảnh ASCII. Pseudocode:
+   ```python
+   tokens = text.split()
+   tokens = [tk for tk in tokens if not _VI_RE.search(tk)]
+   ```
+2. **Chấm lại q032/q017** thành `needs_fix` (hoặc `bad`); sửa Summary `Clean pass: 18/20, needs_fix: 2/20`. Bỏ note copy-paste, viết note thật.
+3. **Thêm test trong `tests/test_translation.py`** chặn regression: assert q032 không chứa 1-2 letter ASCII fragment.
+
+### 🟠 R2-MAJOR-A — Dedupe `or` chỉ bắt `Hanoi`, sót `Mui Ne / Hoi An / Saigon / Vietnam`
+
+[translation.py:223](backend/utils/translation.py) hardcode `\b(Hanoi)\s+or\s+\1\b`. Verified q025 ship `"frame containing text Mui Ne or Mui Ne"` (eval [:218]). Fix: tổng quát hoá `\b([A-Z][\w\s]*?)\s+or\s+\1\b` (case-insensitive) hoặc duyệt token và dedupe pattern `X or X`.
+
+### 🟠 R2-MAJOR-B — `extract_ocr_keywords` cue-chunk over-extract
+
+q017 OCR ship `['Vietnam', 'Vietnamese trong bản tin']` (eval [:166]). Cue regex `_CUE_RE` capture đến punctuation; split chỉ trên `hoặc/or/,/.;` → "trong" không là delimiter nên đuôi VN dính kèm. Đồng thời [translation.py:197](backend/utils/translation.py) dùng `re.search` rồi append **cả chunk** thay vì chỉ token Title-case khớp. Fix: dùng `re.findall(r"[A-Z][\wĐđ]+(?:\s+[A-Z][\wĐđ]+)?", chunk)` để chỉ giữ token Title-case.
+
+### 🟠 R2-MAJOR-C — Vietnamese không-dấu leak (real-world query pattern)
+
+User search thực tế thường gõ không dấu (`xe`, `nhanh`, `nha`, `cua hang`). Vì `_PHRASES`/`_WORDS` keys đều có dấu (`xe máy`, `chạy`), input không dấu **không match** → leak nguyên token vào `query_en`. Verified trong stress-test "long-real" → `xe`, `nhanh` ASCII passthrough. Fix: hoặc thêm cặp không-dấu vào dict, hoặc normalize input bằng `unicodedata.normalize` + bỏ dấu rồi match một lượt nữa.
+
+### 🟡 R2-MINOR
+
+- **A — Plural disagreement:** `nhiều xe máy → many motorbike` (thiếu `s`). CLIP-OK, English-wrong.
+- **B — Number "5" không map:** `có 5 chiếc xe máy đỏ → with 5 a red motorbike` ("5" không trong `_WORDS`, chỉ có "3").
+- **C — Eval log note copy-paste:** 20/20 entry note giống hệt, không phản ánh thực tế từng case.
+- **D — Test gap:** `tests/test_translation.py` không có case chống decomposition gibberish.
+- **E — q032 variants:** `[..., 'a a vehicle s t store...']` — generic `ô tô` branch sinh variant nhân bản gibberish thêm 1 lần.
+
+### Tổng kết Re-review #2
+
+- BLOCKER-1 (residual VN diacritic): vẫn ✅ resolved về mặt diacritic.
+- **BLOCKER-2 (eval honesty):** ❌ **regression** — q032/q017 ship gibberish stamp `pass`, Summary `20/20` factually false, note copy-paste.
+- MAJOR-A/B/C: bug code thật cần fix.
+- Verdict: **🔴 BLOCKED** lại cho tới khi chấm lại eval log trung thực + fix `_clean_english` token-level guard. Code path required cases vẫn OK; vấn đề là honesty + edge-case lan rộng.
+
+**Điều kiện gỡ BLOCKED tối thiểu (lần này):**
+1. Sửa `_clean_english` drop whole-token nếu có diacritic gốc (≤10 dòng code).
+2. Re-run 20 entry; entry nào ra gibberish/fragment → `needs_fix` honest.
+3. Sửa Summary cho khớp count thật.
+4. Thêm 1 test chống decomposition pattern.
+
+MAJOR-A/B/C nên fix luôn để khỏi vòng review thứ 3 nhưng có thể chấp nhận lùi nếu document rõ là known limitation.
