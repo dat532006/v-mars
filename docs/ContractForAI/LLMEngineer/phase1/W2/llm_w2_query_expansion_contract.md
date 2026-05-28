@@ -5,7 +5,7 @@
 > Week: W2 (26/5 → 1/6/2026)  
 > Milestone: MVP2 — Vietnamese Query Expansion VI↔EN  
 > Branch target: `feature/W2-llm-query-expansion`  
-> Status: IMPLEMENTED — code/eval/handoff committed on feature/W2-llm-query-expansion; pending code review. Runtime wiring deferred to W3 (cross-role với Leader/Retrieval).
+> Status: IMPLEMENTED — code/eval/handoff committed on `feature/W2-llm-query-expansion`; pending re-review after blocker fixes. Runtime wiring deferred to W3 with Leader/Retrieval.
 
 ---
 
@@ -45,14 +45,15 @@ Out of scope:
 
 Current runtime check:
 
-- `GEMINI_API_KEY`: not detected.
-- `GOOGLE_API_KEY`: not detected.
+- `GEMINI_API_KEY`: not detected in project runtime.
+- `GOOGLE_API_KEY`: not detected in project runtime.
 - `ENABLE_EXTERNAL_API`: not assumed enabled.
 
 Decision for W2 implementation:
 
-- Gemini Flash API status: **NO / BLOCKED in current runtime**.
-- Do not claim API translation pass until Leader provides and approves an API key.
+- Gemini Flash API status: **NO / BLOCKED in current project runtime**.
+- Do not claim official project API translation pass until Leader provides and approves an API key.
+- Personal-key smoke tests may be recorded only as non-official local validation.
 - Default method must be `fallback_dict` with offline-only behavior.
 - API path may exist only behind this explicit guard:
 
@@ -87,7 +88,7 @@ Specific risks:
 
 - API key may be missing; mitigation: default offline fallback dictionary.
 - Translation may remove OCR evidence such as `UBND`, `VTV`, `VinFast`; mitigation: protected list + `extract_ocr_keywords()`.
-- Raw Vietnamese may accidentally enter OpenCLIP; mitigation: explicit rule in handoff and tests.
+- Raw Vietnamese may accidentally enter OpenCLIP; mitigation: residual-Vietnamese guard, explicit handoff rule, and tests.
 
 ### Task 2.6B — `backend/utils/translation.py` [NEW]
 
@@ -113,7 +114,7 @@ Specific risks:
 - File exceeds 200 lines; mitigation: keep utility compact or split dictionary later if needed.
 - Hidden network call in fallback; mitigation: fallback dictionary must never call network.
 - External package drift; mitigation: no new `pip install`, use standard library only.
-- API status overclaim; mitigation: only log `gemini_api` after real key/runtime works.
+- API status overclaim; mitigation: only log official API pass after approved project key/runtime works.
 
 ### Task 2.6C — 20-query Evaluation Log
 
@@ -137,6 +138,7 @@ Output:
   "ocr_keywords": [],
   "method": "gemini_api|fallback_dict|manual|blocked",
   "quality": "pass|needs_fix|bad|blocked",
+  "query_en_clean": true,
   "notes": "..."
 }
 ```
@@ -208,6 +210,7 @@ Default W2 path now:
 - Preserve protected terms before translation.
 - Produce short English query strings optimized for OpenCLIP visual retrieval.
 - Generate 3–5 variants from specific to broader query forms.
+- Apply residual-Vietnamese guard so `query_en` does not contain raw Vietnamese tokens before vector handoff.
 
 Field routing:
 
@@ -280,6 +283,7 @@ Implementation note:
 
 - Protected terms should be detected first and returned by `extract_ocr_keywords()` when they appear in the query.
 - Some protected terms may also appear inside `query_en` unchanged for vector/context compatibility.
+- Cue-based OCR extraction should preserve text after cues such as `chữ`, `text`, `logo`, `biển`, and `dòng chữ`, including Title-case tokens like `Vietnam`, `Vietnamese`, and `Hanoi`.
 
 ---
 
@@ -302,7 +306,8 @@ def extract_ocr_keywords(query_vi: str) -> list[str]:
     # 1. Match protected terms.
     # 2. Match all-uppercase tokens like UBND, VTV, PBS.
     # 3. Match brand/location aliases like VinFast, VF8, VF9, Hà Nội.
-    # 4. Deduplicate while preserving order.
+    # 4. Extract cue-based visible text after chữ/text/logo/biển/dòng chữ.
+    # 5. Deduplicate while preserving order.
 
 
 def translate_vi_to_en(query: str) -> str:
@@ -310,6 +315,7 @@ def translate_vi_to_en(query: str) -> str:
     # 1. If ENABLE_EXTERNAL_API is true, call approved API path only.
     # 2. If API is unavailable/fails, continue to fallback dictionary.
     # 3. Preserve protected terms and build a compact English phrase.
+    # 4. Apply residual-Vietnamese guard before returning query_en.
 
 
 def generate_query_variants(query_vi: str, query_en: str | None = None) -> list[str]:
@@ -326,14 +332,15 @@ def generate_query_variants(query_vi: str, query_en: str | None = None) -> list[
 
 | Risk | Mitigation | Status |
 |---|---|---:|
-| Dịch mất OCR keyword | `extract_ocr_keywords()` + protected list before translation. | Planned |
-| Variants quá rộng | Limit 3–5 variants, concrete before broad. | Planned |
-| API blocked | Use fallback dictionary, record `BLOCKED`, do not claim API pass. | Active |
-| Lẫn scope W2 với M08 W3 | Do not implement full QueryPlan parser. | Active |
-| OCR/hybrid not ready | Translation eval can run; retrieval-quality benchmark marked pending. | Active |
-| Raw Vietnamese encoded into OpenCLIP | Handoff says `query_en`/variants only for vector when available. | Planned |
-| New package needed | No package additions; standard library only. | Planned |
-| File >200 lines | Keep `translation.py` <=200 lines or split later under new approval. | Planned |
+| Dịch mất OCR keyword | `extract_ocr_keywords()` + protected list plus cue-based OCR text extraction. | Done/Mitigated |
+| Variants quá rộng | Limit 3–5 variants, concrete before broad, dedupe and cap output. | Done/Mitigated |
+| API blocked | Use fallback dictionary by default; official project API approval remains pending; personal-key smoke is non-official only. | Active/Pending |
+| Lẫn scope W2 với M08 W3 | Do not implement full QueryPlan parser; runtime integration deferred to W3 per handoff note. | Active/Pending |
+| OCR/hybrid not ready | Translation eval can run; retrieval-quality benchmark marked pending. | Active/Pending |
+| Raw Vietnamese encoded into OpenCLIP | Fallback adds residual-Vietnamese guard; eval gate marks outputs clean before pass. | Done/Mitigated |
+| New package needed | No package additions; standard library only. | Done/Mitigated |
+| File >200 lines | `translation.py` kept below 200 lines after rework. | Done/Mitigated |
+| Mock benchmark artifact misread as LLM evidence | Mock benchmark removed/relabelled; LLM evidence is translation eval + manual smoke. | Done/Mitigated |
 
 ---
 
@@ -341,7 +348,7 @@ def generate_query_variants(query_vi: str, query_en: str | None = None) -> list[
 
 | Dependency | Owner | Current status | Impact |
 |---|---|---|---|
-| API key approval for Gemini/OpenAI | Leader | Waiting / not detected in current runtime | API path blocked; fallback is default. |
+| API key approval for Gemini/OpenAI | Leader | Waiting / not detected in current project runtime | API path blocked by default; fallback is default. |
 | Hybrid endpoint / `hybrid_search.py` | Retrieval | Waiting | Quality benchmark may be pending. |
 | OCR keywords/sample OCR data | Multimedia | Parallel handoff expected | OCR examples can be generated, but BM25 validation waits for OCR data. |
 | 28 verified ground truth queries | W1/Leader | Available in `ground_truth_w2_verified.jsonl` | Can run real benchmark after utility + retrieval path are ready. |
@@ -350,7 +357,7 @@ def generate_query_variants(query_vi: str, query_en: str | None = None) -> list[
 
 ## 10. Post-approval Execution Order
 
-Do not execute these until approved.
+Approved and implemented for W2 utility scope:
 
 1. Implement `extract_ocr_keywords()` first because Retrieval needs OCR BM25 fields.
 2. Implement fallback dictionary and `translate_vi_to_en()` with API disabled by default.
@@ -358,18 +365,17 @@ Do not execute these until approved.
 4. Run manual unit checks from the task brief.
 5. Create `translation_eval_log_w2.md` using 20 queries and required edge cases.
 6. Create `retrieval_handoff_w2.md` with 5–10 payload examples.
-7. Run lint/format/import checks.
-8. Run benchmark only if retrieval/hybrid path is ready; otherwise log smoke benchmark pending.
-9. Commit in the requested sequence on `feature/W2-llm-query-expansion`.
+7. Run lint/format/import checks where available.
+8. Run benchmark only if retrieval/hybrid path is ready; otherwise log benchmark pending.
+9. Commit on `feature/W2-llm-query-expansion` and request re-review.
 
 ---
 
 ## 11. Approval Gate
 
-This contract is the stopping point.
+The initial contract gate was approved before implementation.
 
-Next action requires explicit User approval:
+Current next action:
 
-- `Approve`
-- `Bắt đầu code`
-- or equivalent instruction to implement.
+- Re-review blocker fixes.
+- Do not wire runtime search integration in W2 unless Leader/Retrieval explicitly takes ownership.

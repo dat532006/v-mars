@@ -164,24 +164,12 @@ Mỗi entry theo format:
 | 2026-05-21 | W1 OpenCLIP + FAISS real retrieval baseline | N/A | N/A | N/A | N/A | 2369ms |
 | 2026-05-22 | W1 OpenCLIP + FAISS full sample_v001 rebuild | N/A | N/A | N/A | N/A | 74ms |
 
-## 2026-05-26 — LLM W2 Query Expansion Smoke Test
+## 2026-05-27 — W2 LLM Query Expansion Utility Smoke Benchmark \(corrected after review\)
 
-- Owner: LLM/Agent Engineer
-- Change: Added Vietnamese-to-English query expansion utility for MVP2.
-- Files:
-  - `backend/utils/translation.py`
-  - `docs/ContractForAI/LLMEngineer/phase1/W2/translation_eval_log_w2.md`
-  - `docs/ContractForAI/LLMEngineer/phase1/W2/retrieval_handoff_w2.md`
-- Method:
-  - Fallback dictionary works offline when `ENABLE_EXTERNAL_API=false`.
-  - Gemini personal-key smoke test passed with `gemini-2.5-flash`.
-- Smoke test result:
-  - `xe máy đỏ` → `red motorbike`
-  - `đường đèo Hà Giang` → `Ha Giang mountain pass`
-  - `biển UBND` → `UBND sign`
-  - `3 người mặc áo xanh` → `three people wearing blue shirts`
-- Status:
-  - Unit smoke tests: PASS
-  - Gemini personal-key API path: PASS
-  - Official project API approval: PENDING
-  - Retrieval quality benchmark: PENDING hybrid_search.py / FAISS availability
+- Thay đổi: sửa `backend/utils/translation.py` để fallback VI→EN không để lọt tiếng Việt thô vào `query_en`, thêm residual-Vietnamese guard, cue-based OCR keyword extraction, và variants 3–5 items cho query thường.
+- Method: `fallback_dict` official W2 path. Official Gemini/OpenAI project API approval remains **PENDING**. Personal-key Gemini smoke may be used only as non-official local evidence and must not be reported as project API PASS.
+- Config: external API disabled by default via `ENABLE_EXTERNAL_API=false`; optional API model default synced to `gemini-2.5-flash` behind `ENABLE_EXTERNAL_API=true`.
+- Queries tested: 20 query expansion/eval entries in `docs/ContractForAI/LLMEngineer/phase1/W2/translation_eval_log_w2.md`.
+- Translation smoke result: clean pass 20/20; all entries have `query_en_clean=true`; required cases pass (`xe máy đỏ`, `đường đèo Hà Giang`, `biển UBND`, `VTV/VinFast`, `3 người mặc áo xanh`).
+- Benchmark artifact note: previous `data/eval/reports/benchmark_report_20260526_080703.json` is mock vector-only / harness smoke and does **not** validate query expansion quality. It is not used as LLM W2 evidence.
+- Retrieval quality status: pending Retrieval hybrid runtime, real FAISS availability, and OCR BM25 index. No p@5/p@10/MRR quality claim is made here.
