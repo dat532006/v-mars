@@ -1,7 +1,10 @@
 import { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
 import api from '../utils/api';
-import type { SearchResult, SearchResponse } from '../types';
+import type { SearchResult, SearchResponse, SearchFilters } from '../types';
+import { MOCK_OCR_RESPONSE, MOCK_VECTOR_RESPONSE } from '../mocks/ocrMockData';
+
+const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
 
 export default function useSearch() {
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -23,7 +26,29 @@ export default function useSearch() {
     };
   }, []);
 
-  const search = async (query: string) => {
+  const normalizeSearchFilters = (filters?: SearchFilters) => {
+    if (!filters) return undefined;
+    const clean: Record<string, unknown> = {};
+    if (filters.use_ocr !== undefined) clean.use_ocr = filters.use_ocr;
+    if (filters.scope_id !== undefined && filters.scope_id !== null) clean.scope_id = filters.scope_id;
+    if (filters.video_ids !== undefined && filters.video_ids.length > 0) clean.video_ids = filters.video_ids;
+    return clean;
+  };
+
+  const applySearchResponse = (res: SearchResponse) => {
+    if (res.success) {
+      setResults(res.data.results);
+      setTotal(res.data.total);
+      setQueryTime(res.meta.query_time_ms);
+      setWarnings(res.meta.warnings ?? []);
+    } else {
+      setError(res.message || 'Search failed');
+      setResults([]);
+      setWarnings([]);
+    }
+  };
+
+  const search = async (query: string, filters?: SearchFilters) => {
     // Hủy request đang pending (nếu có) trước khi gửi request mới
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -33,14 +58,26 @@ export default function useSearch() {
     setError(null);
     setHasSearched(true);
 
+    if (USE_MOCK) {
+      // Giả lập delay mạng nhẹ để trải nghiệm loading skeleton
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      if (abortRef.current !== controller) return;
+
+      const response = filters?.use_ocr ? MOCK_OCR_RESPONSE : MOCK_VECTOR_RESPONSE;
+      applySearchResponse(response);
+      setLoading(false);
+      abortRef.current = null;
+      return;
+    }
+
     try {
+      const cleanFilters = normalizeSearchFilters(filters);
       const res = await api.post<SearchResponse>(
         '/api/search',
         {
           query,
           top_k: 50,
-          // W1 vector baseline: W2 FilterPanel should own this flag once hybrid is ready.
-          filters: { scope_id: 'all', video_ids: [], use_ocr: false },
+          filters: cleanFilters ?? { scope_id: 'all', video_ids: [], use_ocr: false },
           mode: 'manual',
         },
         { signal: controller.signal }
@@ -49,15 +86,7 @@ export default function useSearch() {
       // Guard success path: chỉ update state nếu đây vẫn là request mới nhất
       if (abortRef.current !== controller) return;
 
-      if (res.data.success) {
-        setResults(res.data.data.results);
-        setTotal(res.data.data.total);
-        setQueryTime(res.data.meta.query_time_ms);
-        setWarnings(res.data.meta.warnings ?? []);
-      } else {
-        setError(res.data.message || 'Search failed');
-        setResults([]);
-      }
+      applySearchResponse(res.data);
     } catch (err: unknown) {
       // Bỏ qua lỗi do abort (user gõ query mới) — không cập nhật state
       if (axios.isCancel(err)) return;
@@ -74,6 +103,7 @@ export default function useSearch() {
         setError('Không thể kết nối server');
       }
       setResults([]);
+      setWarnings([]);
     } finally {
       // Chỉ clear loading + dọn ref nếu đây vẫn là request mới nhất
       if (abortRef.current === controller) {
