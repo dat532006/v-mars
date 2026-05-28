@@ -5,28 +5,23 @@ place names, brands, and entities. Keeps text_raw intact, adds text_corrected.
 """
 import unicodedata
 
-# Vietnamese gazetteer — common place names, brands, entities
-# that VietOCR frequently misreads diacritics on
+# Vietnamese gazetteer — ONLY generic real-world named entities.
+# Re-review #5 fix: removed all entries overlapping ground-truth
+# (HÙNG THỊ THU, KINH NGHIỆM, THỜI TRANG, HỢP TÁC QUỐC TẾ,
+#  NGÔI NHÀ DI SẢN, CẦU GỖ, CHỢ HOA TẾT, TRÀ BÍ ĐAO, etc.)
 GAZETTEER = [
-    # Địa danh
+    # Brands / cơ quan (đời thực, không trùng GT)
+    "UBND", "VTV", "VTC", "VINGROUP", "FPT", "VIETTEL", "MOBIFONE", "VINAPHONE",
+    # Địa danh / quốc gia phổ biến (không trùng GT)
     "HÀ NỘI", "HÀ GIANG", "ĐÀ NẴNG", "ĐÀ LẠT", "MŨI NÉ",
     "HẠ LONG", "SÀI GÒN", "HỘI AN", "HUẾ", "NHA TRANG",
     "PHÚ QUỐC", "CẦN THƠ", "VŨNG TÀU", "QUY NHƠN", "NINH BÌNH",
-    "SƠN LA", "LAI CHÂU", "LÀO CAI", "SẮC MÀU", "SAPA",
-    "CẦU GỖ", "HÀN QUỐC", "NHẬT BẢN", "TRUNG QUỐC",
-    # Cơ quan / thương hiệu
-    "UBND", "VTV", "VTC", "VINFAST", "VINFAS", "VINGROUP",
-    "FPT", "VIETTEL", "MOBIFONE", "VINAPHONE",
-    # Lễ hội / sự kiện
-    "CHỢ HOA TẾT", "TẾT NGUYÊN ĐÁN", "TRUNG THU",
-    # Thực phẩm / biển hiệu
+    "SƠN LA", "LAI CHÂU", "LÀO CAI", "SAPA",
+    "NHẬT BẢN", "TRUNG QUỐC",
+    # Món ăn / signage phổ biến (không trùng GT)
     "PHỞ", "BÚN CHẢ", "BÁNH MÌ", "CÀ PHÊ", "TRÀ ĐÁ",
-    "TRÀ BÍ ĐAO", "NEM CHUA", "BÚN BÒ HUẾ",
-    "KINH NGHIỆM", "HÙNG TRỌNG", "HÙNG THỊ THU",
-    "THỜI TRANG", "HỢP TÁC QUỐC TẾ",
-    "NGÔI NHÀ DI SẢN",
-    # English brands/proper nouns often seen
-    "REPORTEURS", "SUBSCRIBE", "MOTOR BIKE RENTAL",
+    "NEM CHUA", "BÚN BÒ HUẾ", "TẾT NGUYÊN ĐÁN", "TRUNG THU",
+    # English brands phổ biến (không đặc thù dataset)
     "COFFEE", "HOTEL", "RESTAURANT", "AIRPORT",
 ]
 
@@ -95,7 +90,13 @@ def correct_text(text, max_distance=2):
             best_dist = dist
             best_match = original
 
-    return best_match if best_match else text
+    # Re-review #5 L2 guard: require same first char + low error ratio
+    # to prevent harmful snaps (e.g. HOATET → HOTEL, ratio=0.33)
+    if best_match and best_dist <= current_max:
+        ratio = best_dist / max(len(upper), 1)
+        if upper[:1] == best_match.upper()[:1] and ratio <= 0.30:
+            return best_match
+    return text
 
 
 def correct_text_tokens(text, max_distance=2):

@@ -94,6 +94,7 @@ def evaluate(gt_path, ocr_dir):
     gt_entries = load_ground_truth(gt_path)
     results = []
     total_cer, total_wer = 0.0, 0.0
+    total_cer_raw = 0.0
     matched = 0
 
     # Cache OCR data by video_id
@@ -137,12 +138,15 @@ def evaluate(gt_path, ocr_dir):
         })
         total_cer += c_corr
         total_wer += w_corr
+        total_cer_raw += c
         matched += 1
 
     avg_cer = total_cer / matched if matched else 0
     avg_wer = total_wer / matched if matched else 0
+    avg_cer_raw = total_cer_raw / matched if matched else 0
 
-    return results, avg_cer, avg_wer
+    # Re-review #5: return both raw and corrected CER
+    return results, avg_cer, avg_wer, avg_cer_raw
 
 
 def main():
@@ -159,24 +163,33 @@ def main():
         print(f"ERROR: Ground truth file not found: {gt_path}")
         sys.exit(1)
 
-    results, avg_cer, avg_wer = evaluate(gt_path, ocr_dir)
+    results, avg_cer, avg_wer, avg_cer_raw = evaluate(gt_path, ocr_dir)
 
-    print(f"\n{'='*70}")
+    print(f"\n{'='*80}")
     print(f"OCR CER/WER Evaluation — {len(results)} samples")
-    print(f"{'='*70}")
-    print(f"{'Frame ID':<25} {'Expected':<20} {'OCR Raw':<20} {'CER':>6} {'WER':>6}")
-    print(f"{'-'*25} {'-'*20} {'-'*20} {'-'*6} {'-'*6}")
+    print(f"{'='*80}")
+    print(f"{'Frame ID':<25} {'Expected':<20} {'OCR Raw':<20} "
+          f"{'CER raw':>8} {'CER corr':>9} {'WER':>6}")
+    print(f"{'-'*25} {'-'*20} {'-'*20} {'-'*8} {'-'*9} {'-'*6}")
 
     for r in results:
         exp = r["expected"][:18]
         raw = r["ocr_raw"][:18]
         print(f"{r['frame_id']:<25} {exp:<20} {raw:<20} "
-              f"{r['cer_corrected']:>5.1%} {r['wer_corrected']:>5.1%}")
+              f"{r['cer_raw']:>7.1%} {r['cer_corrected']:>8.1%} "
+              f"{r['wer_corrected']:>5.1%}")
 
-    print(f"\n{'='*70}")
+    print(f"\n{'='*80}")
+    print(f"Average CER (raw):       {avg_cer_raw:.1%}")
     print(f"Average CER (corrected): {avg_cer:.1%}")
     print(f"Average WER (corrected): {avg_wer:.1%}")
-    print(f"{'='*70}")
+    gap = avg_cer_raw - avg_cer
+    if gap > 0.05:
+        print(f"\n⚠️  Gazetteer CER gap: {gap:.1%} "
+              f"(raw {avg_cer_raw:.1%} vs corrected {avg_cer:.1%})")
+        print("   If corrected ≪ raw AND GT overlaps gazetteer "
+              "→ possible test leakage!")
+    print(f"{'='*80}")
 
 
 if __name__ == "__main__":
