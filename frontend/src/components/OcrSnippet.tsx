@@ -3,7 +3,7 @@ import type { OcrMatch } from '../types';
 
 export default function OcrSnippet({ ocrMatches }: { ocrMatches?: OcrMatch[] }) {
   if (!ocrMatches || ocrMatches.length === 0) return null;
-  const first = ocrMatches[0];
+  const first = ocrMatches.find(m => m?.text);
   if (!first?.text) return null;
 
   return (

@@ -96,6 +96,14 @@ export const MOCK_OCR_RESPONSE: SearchResponse = {
   meta: { query_time_ms: 42, warnings: [] },
 };
 
+// Mock response với OCR warning (api_contract.md §3 line 208) — dùng để test warning branch
+export const MOCK_OCR_WARNING_RESPONSE: SearchResponse = {
+  success: true,
+  data: { results: MOCK_OCR_RESULTS.slice(1, 3), total: 2 },
+  message: 'Mock OCR with engine warning',
+  meta: { query_time_ms: 55, warnings: ['ocr_engine_not_available'] },
+};
+
 export const MOCK_VECTOR_RESULTS: SearchResult[] = MOCK_OCR_RESULTS.map(
   (result) => ({
     ...result,

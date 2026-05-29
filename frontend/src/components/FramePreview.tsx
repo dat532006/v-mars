@@ -42,7 +42,7 @@ export default function FramePreview({ result, warnings, onClose }: FramePreview
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
-        className="p-6 max-w-xl w-full relative focus:outline-none transition-all duration-300 text-left"
+        className="p-6 max-w-xl w-full relative focus:outline-none transition-all duration-300 text-left max-h-[90vh] overflow-y-auto"
         style={{
           background: 'var(--color-surface)',
           border: '1px solid var(--border-subtle)',

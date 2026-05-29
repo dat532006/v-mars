@@ -410,7 +410,7 @@ export default function App() {
             gridTemplateColumns: 'minmax(240px, 3fr) minmax(0, 7fr)',
             gap: '32px',
             alignItems: 'stretch',
-            minHeight: 'calc(100vh - 72px - 64px)',
+            minHeight: '60vh',
           }}
           id="retrieval-workbench"
         >

@@ -7,7 +7,9 @@ interface OcrEvidencePanelProps {
 
 export default function OcrEvidencePanel({ ocrMatches, warnings }: OcrEvidencePanelProps) {
   const hasOcr = ocrMatches && ocrMatches.length > 0;
-  const hasOcrNotAvailable = warnings?.some((w) => w.toLowerCase().includes('ocr_not_available'));
+  // api_contract.md §3 (line 208-209) + §5 (line 279-280) — 4 OCR warnings thật
+  const OCR_WARN = ['ocr_engine_not_available', 'ocr_engine_failed', 'ocr_data_not_available', 'ocr_table_query_failed'];
+  const hasOcrNotAvailable = warnings?.some(w => OCR_WARN.some(t => w.toLowerCase().includes(t)));
 
   const formatConfidence = (conf?: number | null) => {
     if (conf === undefined || conf === null) return 'N/A';

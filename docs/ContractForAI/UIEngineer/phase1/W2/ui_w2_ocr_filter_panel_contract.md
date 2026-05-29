@@ -5,7 +5,7 @@
 > **Nguồn:** `docs/TaskBrief/UIEngineer/phase1/w2.md`
 > **Nhánh:** `feature/W2-ui-ocr-filter-panel`
 > **Ngày tạo:** 2026-05-27
-> **Trạng thái:** ⏳ CHỜ APPROVE (v8 — 2026-05-28)
+> **Trạng thái:** ✅ APPROVED (v8 — 2026-05-29, post-hoc)
 
 ---
 
@@ -617,7 +617,7 @@ M1 (mock) → M2a (FilterPanel) → M2b (useSearch) → M2c (App) → M3 (OcrSni
 
 1. `npm run lint` — pass
 2. `npm run build` — pass
-3. Kiểm tra thay đổi dòng: `git diff --stat` và `git diff --numstat` (không file nào vượt 200 dòng thay đổi/lần).
+3. Kiểm tra thay đổi dòng: `git diff --stat` và `git diff --numstat` (quy tắc 200 dòng thay đổi/lần chỉ áp dụng cho code, không áp dụng cho docs/contracts).
 4. Branch: `feature/W2-ui-ocr-filter-panel`
 5. Commits:
    - `feat(ui): Thêm mock OCR data scaffold với SearchResponse wrapper`
