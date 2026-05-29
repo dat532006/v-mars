@@ -31,7 +31,7 @@ export default function useSearch() {
     const clean: Record<string, unknown> = {};
     if (filters.use_ocr !== undefined) clean.use_ocr = filters.use_ocr;
     if (filters.scope_id !== undefined && filters.scope_id !== null) clean.scope_id = filters.scope_id;
-    if (filters.video_ids !== undefined && filters.video_ids.length > 0) clean.video_ids = filters.video_ids;
+    clean.video_ids = filters.video_ids ?? [];
     return clean;
   };
 
