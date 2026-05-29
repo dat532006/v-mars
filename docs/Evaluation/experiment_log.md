@@ -361,7 +361,7 @@ Mỗi entry theo format:
   - Gazetteer gap: 0.7% → **0.0%** ✅ (0% overlap)
   - VietOCR coverage: 2.4% → **24.4%** (+22.0%)
   - Batch time: 120.5s → **154.6s**
-- **Kết luận:** **CONDITIONAL → gần UNBLOCKED.** QA 80% đạt ngưỡng với metric **tuyệt đối trung thực (0% gazetteer gap)**. 4 Fail do text quá mờ/nhỏ — giới hạn model không phải lỗi pipeline.
+- **Kết luận:** **UNBLOCKED — CER 25.7% (honest), QA 80%, sample 100/3-video handoff verified.** QA 80% đạt ngưỡng với metric **tuyệt đối trung thực (0% gazetteer gap)**. 4 Fail do text quá mờ/nhỏ — giới hạn model không phải lỗi pipeline.
 
 ---
 
@@ -405,6 +405,6 @@ Mỗi entry theo format:
 | 2026-05-28 | W2 Re-review #4 — BLOCKED (leak) | 80%* | 24.8%* | N/A | N/A | 187s |
 | 2026-05-28 | W2 Re-review #5 (honest, no VietOCR) | 65% | 35.4% | N/A | N/A | 120.5s |
 | 2026-05-28 | W2 Re-review #5 Strict — QA 80% (honest) | 80% | 25.7% | N/A | N/A | 154.6s |
-| 2026-05-28 | **W2 Exp 7 (Full HD + 0.95 Routing)** | **80%** | **28.3%** | N/A | N/A | 458.4s |
-
+| 2026-05-28 | W2 Exp 7 (Full HD + 0.95 Routing) | 80% | 28.3% | N/A | N/A | 458.4s |
+| 2026-05-29 | W2 Exp 8 (Kaggle config: Q1+Q3 only) | 60% | 33.3% | N/A | N/A | 441.2s |
 

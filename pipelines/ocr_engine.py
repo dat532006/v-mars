@@ -44,6 +44,7 @@ from pipelines.ocr_postcorrect import correct_text_tokens
 from pipelines.ocr_preprocess import preprocess_crop
 from pipelines.ocr_utils import (
     MOCK_KEYWORDS,
+    has_vietnamese_diacritic,
     load_frame_index,
     log_error,
     parse_timestamp,
@@ -51,25 +52,36 @@ from pipelines.ocr_utils import (
 )
 
 
-def setup_ocr_models(det_db_box_thresh=0.4, det_db_unclip_ratio=1.8):
+def setup_ocr_models(
+    det_db_box_thresh=0.4,
+    det_db_unclip_ratio=1.8,
+    det_limit_side_len=960,
+    use_gpu=None,
+):
     """Khởi tạo PaddleOCR (detect) và VietOCR (recognize).
 
     Args:
         det_db_box_thresh: Detection box threshold (lower = more boxes).
         det_db_unclip_ratio: Unclip ratio (higher = larger boxes).
+        det_limit_side_len: Max side length for detection (Q1 — 960 for speed).
     """
     if not HAS_OCR:
         return None, None
 
+    if use_gpu is None:
+        use_gpu = os.environ.get("VMARS_OCR_GPU", "0") == "1"
+
     paddle_det = PaddleOCR(
-        use_angle_cls=True, lang="en", use_gpu=False,
+        use_angle_cls=True,
+        lang="en", use_gpu=use_gpu,
         enable_mkldnn=False,
         det_db_box_thresh=det_db_box_thresh,
         det_db_unclip_ratio=det_db_unclip_ratio,
+        det_limit_side_len=det_limit_side_len,
     )
 
     config = Cfg.load_config_from_name("vgg_seq2seq")
-    config["device"] = "cpu"
+    config["device"] = "cuda:0" if use_gpu else "cpu"
     viet_rec = Predictor(config)
 
     return paddle_det, viet_rec
@@ -176,6 +188,7 @@ def process_video_frames(
                     "text_unaccent": unaccent_text,
                     "confidence": round(conf, 4) if conf is not None else None,
                     "engine": source_engine,
+                    "language": "vi" if has_vietnamese_diacritic(text_corrected) else "en",
                 })
         except Exception as e:
             log_error(error_file, video_id, frame_id, str(e))

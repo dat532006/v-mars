@@ -1,0 +1,2225 @@
+{
+  "release_id": "sample_v001",
+  "total_frames_scanned": 100,
+  "frames_with_text": 66,
+  "total_ocr_records": 107,
+  "frame_texts": [
+    {
+      "frame_id": "video_001_f0000",
+      "full_text": "THE VIETNAM WARE CALITIMBYKENIBURNS LINOVICK",
+      "full_text_normalized": "the vietnam ware calitimbykeniburns linovick",
+      "full_text_unaccent": "the vietnam ware calitimbykeniburns linovick"
+    },
+    {
+      "frame_id": "video_001_f0001",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0002",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0003",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0004",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0007",
+      "full_text": "esaher",
+      "full_text_normalized": "esaher",
+      "full_text_unaccent": "esaher"
+    },
+    {
+      "frame_id": "video_001_f0008",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0009",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0012",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0015",
+      "full_text": "PBS KEN BURNS Director",
+      "full_text_normalized": "pbs ken burns director",
+      "full_text_unaccent": "pbs ken burns director"
+    },
+    {
+      "frame_id": "video_001_f0016",
+      "full_text": "4PBS",
+      "full_text_normalized": "4pbs",
+      "full_text_unaccent": "4pbs"
+    },
+    {
+      "frame_id": "video_001_f0018",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0019",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0020",
+      "full_text": "LYNN NOVICK Director",
+      "full_text_normalized": "lynn novick director",
+      "full_text_unaccent": "lynn novick director"
+    },
+    {
+      "frame_id": "video_001_f0021",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0022",
+      "full_text": "PBS UUST KLOLA",
+      "full_text_normalized": "pbs uust klola",
+      "full_text_unaccent": "pbs uust klola"
+    },
+    {
+      "frame_id": "video_001_f0023",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0025",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0026",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0027",
+      "full_text": "MIL",
+      "full_text_normalized": "mil",
+      "full_text_unaccent": "mil"
+    },
+    {
+      "frame_id": "video_001_f0028",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0029",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0030",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0032",
+      "full_text": "PBS SARAH BOTSTEIN Producer",
+      "full_text_normalized": "pbs sarah botstein producer",
+      "full_text_unaccent": "pbs sarah botstein producer"
+    },
+    {
+      "frame_id": "video_001_f0033",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0034",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0035",
+      "full_text": "RAPBS",
+      "full_text_normalized": "rapbs",
+      "full_text_unaccent": "rapbs"
+    },
+    {
+      "frame_id": "video_001_f0036",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0037",
+      "full_text": "4PBS",
+      "full_text_normalized": "4pbs",
+      "full_text_unaccent": "4pbs"
+    },
+    {
+      "frame_id": "video_001_f0038",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0040",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0042",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0043",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0044",
+      "full_text": "4PBS Le",
+      "full_text_normalized": "4pbs le",
+      "full_text_unaccent": "4pbs le"
+    },
+    {
+      "frame_id": "video_001_f0046",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0047",
+      "full_text": "THE VIETNAM WAR ANIFILIBYKENBARKS PREMIERES SEPTEMBER 17 Flietnamwarers",
+      "full_text_normalized": "the vietnam war anifilibykenbarks premieres september 17 flietnamwarers",
+      "full_text_unaccent": "the vietnam war anifilibykenbarks premieres september 17 flietnamwarers"
+    },
+    {
+      "frame_id": "video_002_f0003",
+      "full_text": "INGLE EL COCOBoutigue",
+      "full_text_normalized": "ingle el cocoboutigue",
+      "full_text_unaccent": "ingle el cocoboutigue"
+    },
+    {
+      "frame_id": "video_002_f0016",
+      "full_text": "SUBSCRIBEFOR NEWVIDGOS",
+      "full_text_normalized": "subscribefor newvidgos",
+      "full_text_unaccent": "subscribefor newvidgos"
+    },
+    {
+      "frame_id": "video_002_f0017",
+      "full_text": "SUBSCRIBE FOR NEW VIDEOS",
+      "full_text_normalized": "subscribe for new videos",
+      "full_text_unaccent": "subscribe for new videos"
+    },
+    {
+      "frame_id": "video_002_f0018",
+      "full_text": "SUBSCRIBE FOR NEW VIDEOS",
+      "full_text_normalized": "subscribe for new videos",
+      "full_text_unaccent": "subscribe for new videos"
+    },
+    {
+      "frame_id": "video_002_f0019",
+      "full_text": "SUBSCRIBE FOR NEW VIDEOS",
+      "full_text_normalized": "subscribe for new videos",
+      "full_text_unaccent": "subscribe for new videos"
+    },
+    {
+      "frame_id": "video_002_f0020",
+      "full_text": "SUBSCRIBE FOR NEW VIDEOS",
+      "full_text_normalized": "subscribe for new videos",
+      "full_text_unaccent": "subscribe for new videos"
+    },
+    {
+      "frame_id": "video_002_f0021",
+      "full_text": "SUBSCRIBE FOR NEW VIDEOS",
+      "full_text_normalized": "subscribe for new videos",
+      "full_text_unaccent": "subscribe for new videos"
+    },
+    {
+      "frame_id": "video_002_f0022",
+      "full_text": "SUBSCRIBE FOR NEW VIDEOS",
+      "full_text_normalized": "subscribe for new videos",
+      "full_text_unaccent": "subscribe for new videos"
+    },
+    {
+      "frame_id": "video_002_f0023",
+      "full_text": "SUBSCRIBE FOR NEW VIDEOS",
+      "full_text_normalized": "subscribe for new videos",
+      "full_text_unaccent": "subscribe for new videos"
+    },
+    {
+      "frame_id": "video_002_f0024",
+      "full_text": "SUBSCRIBE FOR NEW VIDEOS",
+      "full_text_normalized": "subscribe for new videos",
+      "full_text_unaccent": "subscribe for new videos"
+    },
+    {
+      "frame_id": "video_002_f0025",
+      "full_text": "SUBSCRIBE FOR NEW VIDEOS",
+      "full_text_normalized": "subscribe for new videos",
+      "full_text_unaccent": "subscribe for new videos"
+    },
+    {
+      "frame_id": "video_002_f0026",
+      "full_text": "SUBSCRIBE FOR NEW VIDEOS",
+      "full_text_normalized": "subscribe for new videos",
+      "full_text_unaccent": "subscribe for new videos"
+    },
+    {
+      "frame_id": "video_003_f0001",
+      "full_text": "McDor The bustling atmosphere of TET-Lunar New Vear can already be felt everywhere in Vetnam",
+      "full_text_normalized": "mcdor the bustling atmosphere of tet-lunar new vear can already be felt everywhere in vetnam",
+      "full_text_unaccent": "mcdor the bustling atmosphere of tet-lunar new vear can already be felt everywhere in vetnam"
+    },
+    {
+      "frame_id": "video_003_f0002",
+      "full_text": "GNAMMOT The busting mosphere of TET-Lunar New ear can already be felt everyhere in Vietnam",
+      "full_text_normalized": "gnammot the busting mosphere of tet-lunar new ear can already be felt everyhere in vietnam",
+      "full_text_unaccent": "gnammot the busting mosphere of tet-lunar new ear can already be felt everyhere in vietnam"
+    },
+    {
+      "frame_id": "video_003_f0004",
+      "full_text": "nag The streets are dressd vibranty with decorations and flowers",
+      "full_text_normalized": "nag the streets are dressd vibranty with decorations and flowers",
+      "full_text_unaccent": "nag the streets are dressd vibranty with decorations and flowers"
+    },
+    {
+      "frame_id": "video_003_f0005",
+      "full_text": "MAISON DEE Thori trang BE ARBERSHOP estreets are dressed vibranth withdecorations and flowers",
+      "full_text_normalized": "maison dee thori trang be arbershop estreets are dressed vibranth withdecorations and flowers",
+      "full_text_unaccent": "maison dee thori trang be arbershop estreets are dressed vibranth withdecorations and flowers"
+    },
+    {
+      "frame_id": "video_003_f0006",
+      "full_text": "ESVT Hang Ma Street Hanoi",
+      "full_text_normalized": "esvt hang ma street hanoi",
+      "full_text_unaccent": "esvt hang ma street hanoi"
+    },
+    {
+      "frame_id": "video_003_f0007",
+      "full_text": "Hang Ma Street Hanoi",
+      "full_text_normalized": "hang ma street hanoi",
+      "full_text_unaccent": "hang ma street hanoi"
+    },
+    {
+      "frame_id": "video_003_f0008",
+      "full_text": "People head tothestreet to buy drtits for os",
+      "full_text_normalized": "people head tothestreet to buy drtits for os",
+      "full_text_unaccent": "people head tothestreet to buy drtits for os"
+    },
+    {
+      "frame_id": "video_003_f0009",
+      "full_text": "People head to he street to buy decorative itms for their houses",
+      "full_text_normalized": "people head to he street to buy decorative itms for their houses",
+      "full_text_unaccent": "people head to he street to buy decorative itms for their houses"
+    },
+    {
+      "frame_id": "video_003_f0011",
+      "full_text": "CUABE People.head the streettobing decorative items tor.thet houses",
+      "full_text_normalized": "cuabe people.head the streettobing decorative items tor.thet houses",
+      "full_text_unaccent": "cuabe people.head the streettobing decorative items tor.thet houses"
+    },
+    {
+      "frame_id": "video_003_f0012",
+      "full_text": "e head toestreetto bun eco infortheir houses",
+      "full_text_normalized": "e head toestreetto bun eco infortheir houses",
+      "full_text_unaccent": "e head toestreetto bun eco infortheir houses"
+    },
+    {
+      "frame_id": "video_003_f0014",
+      "full_text": "colorishelieued d to bring more luck for the new yearto.come",
+      "full_text_normalized": "colorishelieued d to bring more luck for the new yearto.come",
+      "full_text_unaccent": "colorishelieued d to bring more luck for the new yearto.come"
+    },
+    {
+      "frame_id": "video_003_f0015",
+      "full_text": "Red color isbelieved to bringmore luck for the new year to come",
+      "full_text_normalized": "red color isbelieved to bringmore luck for the new year to come",
+      "full_text_unaccent": "red color isbelieved to bringmore luck for the new year to come"
+    },
+    {
+      "frame_id": "video_003_f0016",
+      "full_text": "ed l ieon k for the new year to come",
+      "full_text_normalized": "ed l ieon k for the new year to come",
+      "full_text_unaccent": "ed l ieon k for the new year to come"
+    },
+    {
+      "frame_id": "video_003_f0017",
+      "full_text": "Red color bhing more luck for year to come",
+      "full_text_normalized": "red color bhing more luck for year to come",
+      "full_text_unaccent": "red color bhing more luck for year to come"
+    },
+    {
+      "frame_id": "video_003_f0018",
+      "full_text": "Red oryd  brg me uck",
+      "full_text_normalized": "red oryd brg me uck",
+      "full_text_unaccent": "red oryd brg me uck"
+    },
+    {
+      "frame_id": "video_003_f0019",
+      "full_text": "Red color is believed to bri for the new vear to com",
+      "full_text_normalized": "red color is believed to bri for the new vear to com",
+      "full_text_unaccent": "red color is believed to bri for the new vear to com"
+    },
+    {
+      "frame_id": "video_003_f0020",
+      "full_text": "new.vear to.com",
+      "full_text_normalized": "new.vear to.com",
+      "full_text_unaccent": "new.vear to.com"
+    },
+    {
+      "frame_id": "video_003_f0021",
+      "full_text": "the new year to come",
+      "full_text_normalized": "the new year to come",
+      "full_text_unaccent": "the new year to come"
+    }
+  ],
+  "ocr_details": [
+    {
+      "frame_id": "video_001_f0000",
+      "video_id": "video_001",
+      "timestamp": 3.871,
+      "bbox": [
+        66,
+        109,
+        208,
+        40
+      ],
+      "text_raw": "THE VIETNAM WARE",
+      "text_corrected": "THE VIETNAM WARE",
+      "text_normalized": "the vietnam ware",
+      "text_unaccent": "the vietnam ware",
+      "confidence": 0.9509,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0000",
+      "video_id": "video_001",
+      "timestamp": 3.871,
+      "bbox": [
+        77,
+        168,
+        184,
+        17
+      ],
+      "text_raw": "CALITIMBYKENIBURNS LINOVICK",
+      "text_corrected": "CALITIMBYKENIBURNS LINOVICK",
+      "text_normalized": "calitimbykeniburns linovick",
+      "text_unaccent": "calitimbykeniburns linovick",
+      "confidence": 0.4756,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_001_f0001",
+      "video_id": "video_001",
+      "timestamp": 8.976,
+      "bbox": [
+        35,
+        29,
+        27,
+        20
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.9938,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0002",
+      "video_id": "video_001",
+      "timestamp": 10.611,
+      "bbox": [
+        12,
+        22,
+        54,
+        35
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.9239,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0003",
+      "video_id": "video_001",
+      "timestamp": 12.579,
+      "bbox": [
+        12,
+        21,
+        55,
+        35
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.9191,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0004",
+      "video_id": "video_001",
+      "timestamp": 14.815,
+      "bbox": [
+        33,
+        24,
+        31,
+        27
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.8458,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0007",
+      "video_id": "video_001",
+      "timestamp": 17.718,
+      "bbox": [
+        173,
+        259,
+        70,
+        54
+      ],
+      "text_raw": "esaher",
+      "text_corrected": "esaher",
+      "text_normalized": "esaher",
+      "text_unaccent": "esaher",
+      "confidence": 0.5129,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0008",
+      "video_id": "video_001",
+      "timestamp": 18.652,
+      "bbox": [
+        9,
+        19,
+        59,
+        36
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.8599,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0009",
+      "video_id": "video_001",
+      "timestamp": 20.32,
+      "bbox": [
+        14,
+        24,
+        51,
+        31
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.8499,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0012",
+      "video_id": "video_001",
+      "timestamp": 23.69,
+      "bbox": [
+        9,
+        20,
+        59,
+        37
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.8552,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0015",
+      "video_id": "video_001",
+      "timestamp": 28.028,
+      "bbox": [
+        14,
+        24,
+        52,
+        31
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.8572,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0015",
+      "video_id": "video_001",
+      "timestamp": 28.028,
+      "bbox": [
+        37,
+        254,
+        57,
+        18
+      ],
+      "text_raw": "KEN BURNS",
+      "text_corrected": "KEN BURNS",
+      "text_normalized": "ken burns",
+      "text_unaccent": "ken burns",
+      "confidence": 0.9773,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0015",
+      "video_id": "video_001",
+      "timestamp": 28.028,
+      "bbox": [
+        35,
+        274,
+        37,
+        18
+      ],
+      "text_raw": "Director",
+      "text_corrected": "Director",
+      "text_normalized": "director",
+      "text_unaccent": "director",
+      "confidence": 0.9601,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0016",
+      "video_id": "video_001",
+      "timestamp": 30.931,
+      "bbox": [
+        14,
+        24,
+        52,
+        30
+      ],
+      "text_raw": "4PBS",
+      "text_corrected": "4PBS",
+      "text_normalized": "4pbs",
+      "text_unaccent": "4pbs",
+      "confidence": 0.8346,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0018",
+      "video_id": "video_001",
+      "timestamp": 33.834,
+      "bbox": [
+        29,
+        25,
+        36,
+        27
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.9911,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0019",
+      "video_id": "video_001",
+      "timestamp": 35.002,
+      "bbox": [
+        12,
+        23,
+        53,
+        29
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.8603,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0020",
+      "video_id": "video_001",
+      "timestamp": 37.271,
+      "bbox": [
+        17,
+        279,
+        73,
+        21
+      ],
+      "text_raw": "LYNN NOVICK",
+      "text_corrected": "LYNN NOVICK",
+      "text_normalized": "lynn novick",
+      "text_unaccent": "lynn novick",
+      "confidence": 0.9787,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0020",
+      "video_id": "video_001",
+      "timestamp": 37.271,
+      "bbox": [
+        15,
+        297,
+        38,
+        24
+      ],
+      "text_raw": "Director",
+      "text_corrected": "Director",
+      "text_normalized": "director",
+      "text_unaccent": "director",
+      "confidence": 0.952,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0021",
+      "video_id": "video_001",
+      "timestamp": 40.24,
+      "bbox": [
+        15,
+        23,
+        50,
+        31
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.8246,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0022",
+      "video_id": "video_001",
+      "timestamp": 42.676,
+      "bbox": [
+        14,
+        23,
+        51,
+        31
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.821,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0022",
+      "video_id": "video_001",
+      "timestamp": 42.676,
+      "bbox": [
+        289,
+        74,
+        22,
+        10
+      ],
+      "text_raw": "UUST",
+      "text_corrected": "UUST",
+      "text_normalized": "uust",
+      "text_unaccent": "uust",
+      "confidence": 0.5281,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0022",
+      "video_id": "video_001",
+      "timestamp": 42.676,
+      "bbox": [
+        284,
+        88,
+        37,
+        16
+      ],
+      "text_raw": "KLOLA",
+      "text_corrected": "KLOLA",
+      "text_normalized": "klola",
+      "text_unaccent": "klola",
+      "confidence": 0.5467,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0023",
+      "video_id": "video_001",
+      "timestamp": 44.912,
+      "bbox": [
+        12,
+        23,
+        56,
+        32
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.9589,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0025",
+      "video_id": "video_001",
+      "timestamp": 47.681,
+      "bbox": [
+        12,
+        22,
+        54,
+        34
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.9133,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0026",
+      "video_id": "video_001",
+      "timestamp": 49.249,
+      "bbox": [
+        12,
+        23,
+        55,
+        33
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.8788,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0027",
+      "video_id": "video_001",
+      "timestamp": 51.885,
+      "bbox": [
+        282,
+        28,
+        46,
+        36
+      ],
+      "text_raw": "MIL",
+      "text_corrected": "MIL",
+      "text_normalized": "mil",
+      "text_unaccent": "mil",
+      "confidence": 0.9949,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0028",
+      "video_id": "video_001",
+      "timestamp": 56.723,
+      "bbox": [
+        15,
+        25,
+        49,
+        26
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.9581,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0029",
+      "video_id": "video_001",
+      "timestamp": 61.962,
+      "bbox": [
+        12,
+        22,
+        54,
+        34
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.9193,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0030",
+      "video_id": "video_001",
+      "timestamp": 66.767,
+      "bbox": [
+        9,
+        20,
+        59,
+        37
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.8444,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0032",
+      "video_id": "video_001",
+      "timestamp": 73.24,
+      "bbox": [
+        27,
+        25,
+        38,
+        27
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.9599,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0032",
+      "video_id": "video_001",
+      "timestamp": 73.24,
+      "bbox": [
+        230,
+        278,
+        86,
+        20
+      ],
+      "text_raw": "SARAH BOTSTEIN",
+      "text_corrected": "SARAH BOTSTEIN",
+      "text_normalized": "sarah botstein",
+      "text_unaccent": "sarah botstein",
+      "confidence": 0.9573,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0032",
+      "video_id": "video_001",
+      "timestamp": 73.24,
+      "bbox": [
+        276,
+        299,
+        41,
+        18
+      ],
+      "text_raw": "Producer",
+      "text_corrected": "Producer",
+      "text_normalized": "producer",
+      "text_unaccent": "producer",
+      "confidence": 0.9739,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0033",
+      "video_id": "video_001",
+      "timestamp": 75.309,
+      "bbox": [
+        14,
+        23,
+        51,
+        31
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.8388,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0034",
+      "video_id": "video_001",
+      "timestamp": 76.643,
+      "bbox": [
+        12,
+        21,
+        55,
+        34
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.9395,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0035",
+      "video_id": "video_001",
+      "timestamp": 78.145,
+      "bbox": [
+        13,
+        20,
+        54,
+        35
+      ],
+      "text_raw": "RAPBS",
+      "text_corrected": "RAPBS",
+      "text_normalized": "rapbs",
+      "text_unaccent": "rapbs",
+      "confidence": 0.7607,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0036",
+      "video_id": "video_001",
+      "timestamp": 79.78,
+      "bbox": [
+        36,
+        25,
+        28,
+        26
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.9946,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0037",
+      "video_id": "video_001",
+      "timestamp": 81.315,
+      "bbox": [
+        14,
+        23,
+        52,
+        29
+      ],
+      "text_raw": "4PBS",
+      "text_corrected": "4PBS",
+      "text_normalized": "4pbs",
+      "text_unaccent": "4pbs",
+      "confidence": 0.8508,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0038",
+      "video_id": "video_001",
+      "timestamp": 85.085,
+      "bbox": [
+        35,
+        29,
+        26,
+        20
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.9914,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0040",
+      "video_id": "video_001",
+      "timestamp": 95.362,
+      "bbox": [
+        12,
+        22,
+        55,
+        34
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.8722,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0042",
+      "video_id": "video_001",
+      "timestamp": 98.966,
+      "bbox": [
+        9,
+        19,
+        59,
+        37
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.8726,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0043",
+      "video_id": "video_001",
+      "timestamp": 101.068,
+      "bbox": [
+        12,
+        24,
+        54,
+        28
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.9331,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0044",
+      "video_id": "video_001",
+      "timestamp": 103.637,
+      "bbox": [
+        14,
+        24,
+        51,
+        30
+      ],
+      "text_raw": "4PBS",
+      "text_corrected": "4PBS",
+      "text_normalized": "4pbs",
+      "text_unaccent": "4pbs",
+      "confidence": 0.794,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0044",
+      "video_id": "video_001",
+      "timestamp": 103.637,
+      "bbox": [
+        135,
+        110,
+        15,
+        26
+      ],
+      "text_raw": "Le",
+      "text_corrected": "Le",
+      "text_normalized": "le",
+      "text_unaccent": "le",
+      "confidence": 0.7895,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0046",
+      "video_id": "video_001",
+      "timestamp": 110.777,
+      "bbox": [
+        14,
+        24,
+        52,
+        31
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.8445,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0047",
+      "video_id": "video_001",
+      "timestamp": 116.016,
+      "bbox": [
+        63,
+        101,
+        213,
+        41
+      ],
+      "text_raw": "THE VIETNAM WAR",
+      "text_corrected": "THE VIETNAM WAR",
+      "text_normalized": "the vietnam war",
+      "text_unaccent": "the vietnam war",
+      "confidence": 0.9929,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0047",
+      "video_id": "video_001",
+      "timestamp": 116.016,
+      "bbox": [
+        74,
+        161,
+        190,
+        16
+      ],
+      "text_raw": "ANIFILIBYKENBARKS",
+      "text_corrected": "ANIFILIBYKENBARKS",
+      "text_normalized": "anifilibykenbarks",
+      "text_unaccent": "anifilibykenbarks",
+      "confidence": 0.3315,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_001_f0047",
+      "video_id": "video_001",
+      "timestamp": 116.016,
+      "bbox": [
+        101,
+        198,
+        135,
+        20
+      ],
+      "text_raw": "PREMIERES SEPTEMBER 17",
+      "text_corrected": "PREMIERES SEPTEMBER 17",
+      "text_normalized": "premieres september 17",
+      "text_unaccent": "premieres september 17",
+      "confidence": 0.9683,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0047",
+      "video_id": "video_001",
+      "timestamp": 116.016,
+      "bbox": [
+        126,
+        262,
+        85,
+        20
+      ],
+      "text_raw": "Flietnamwarers",
+      "text_corrected": "Flietnamwarers",
+      "text_normalized": "flietnamwarers",
+      "text_unaccent": "flietnamwarers",
+      "confidence": 0.6947,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_002_f0003",
+      "video_id": "video_002",
+      "timestamp": 4.571,
+      "bbox": [
+        161,
+        63,
+        20,
+        16
+      ],
+      "text_raw": "INGLE",
+      "text_corrected": "INGLE",
+      "text_normalized": "ingle",
+      "text_unaccent": "ingle",
+      "confidence": 0.979,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_002_f0003",
+      "video_id": "video_002",
+      "timestamp": 4.571,
+      "bbox": [
+        201,
+        58,
+        12,
+        16
+      ],
+      "text_raw": "EL",
+      "text_corrected": "EL",
+      "text_normalized": "el",
+      "text_unaccent": "el",
+      "confidence": 0.9924,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_002_f0003",
+      "video_id": "video_002",
+      "timestamp": 4.571,
+      "bbox": [
+        233,
+        53,
+        77,
+        29
+      ],
+      "text_raw": "COCOBoutigue",
+      "text_corrected": "COCOBoutigue",
+      "text_normalized": "cocoboutigue",
+      "text_unaccent": "cocoboutigue",
+      "confidence": 0.803,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_002_f0016",
+      "video_id": "video_002",
+      "timestamp": 27.261,
+      "bbox": [
+        37,
+        36,
+        261,
+        29
+      ],
+      "text_raw": "SUBSCRIBEFOR NEWVIDGOS",
+      "text_corrected": "SUBSCRIBEFOR NEWVIDGOS",
+      "text_normalized": "subscribefor newvidgos",
+      "text_unaccent": "subscribefor newvidgos",
+      "confidence": 0.9443,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_002_f0017",
+      "video_id": "video_002",
+      "timestamp": 29.129,
+      "bbox": [
+        32,
+        36,
+        268,
+        29
+      ],
+      "text_raw": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_corrected": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_normalized": "subscribe for new videos",
+      "text_unaccent": "subscribe for new videos",
+      "confidence": 0.9774,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_002_f0018",
+      "video_id": "video_002",
+      "timestamp": 30.264,
+      "bbox": [
+        32,
+        37,
+        269,
+        29
+      ],
+      "text_raw": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_corrected": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_normalized": "subscribe for new videos",
+      "text_unaccent": "subscribe for new videos",
+      "confidence": 0.9685,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_002_f0019",
+      "video_id": "video_002",
+      "timestamp": 31.265,
+      "bbox": [
+        32,
+        37,
+        269,
+        29
+      ],
+      "text_raw": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_corrected": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_normalized": "subscribe for new videos",
+      "text_unaccent": "subscribe for new videos",
+      "confidence": 0.9703,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_002_f0020",
+      "video_id": "video_002",
+      "timestamp": 32.266,
+      "bbox": [
+        31,
+        37,
+        269,
+        28
+      ],
+      "text_raw": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_corrected": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_normalized": "subscribe for new videos",
+      "text_unaccent": "subscribe for new videos",
+      "confidence": 0.9451,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_002_f0021",
+      "video_id": "video_002",
+      "timestamp": 33.267,
+      "bbox": [
+        32,
+        37,
+        269,
+        29
+      ],
+      "text_raw": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_corrected": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_normalized": "subscribe for new videos",
+      "text_unaccent": "subscribe for new videos",
+      "confidence": 0.9748,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_002_f0022",
+      "video_id": "video_002",
+      "timestamp": 34.268,
+      "bbox": [
+        32,
+        37,
+        269,
+        29
+      ],
+      "text_raw": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_corrected": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_normalized": "subscribe for new videos",
+      "text_unaccent": "subscribe for new videos",
+      "confidence": 0.9746,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_002_f0023",
+      "video_id": "video_002",
+      "timestamp": 35.269,
+      "bbox": [
+        32,
+        37,
+        269,
+        29
+      ],
+      "text_raw": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_corrected": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_normalized": "subscribe for new videos",
+      "text_unaccent": "subscribe for new videos",
+      "confidence": 0.9754,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_002_f0024",
+      "video_id": "video_002",
+      "timestamp": 36.27,
+      "bbox": [
+        32,
+        37,
+        269,
+        29
+      ],
+      "text_raw": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_corrected": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_normalized": "subscribe for new videos",
+      "text_unaccent": "subscribe for new videos",
+      "confidence": 0.976,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_002_f0025",
+      "video_id": "video_002",
+      "timestamp": 37.271,
+      "bbox": [
+        32,
+        37,
+        269,
+        29
+      ],
+      "text_raw": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_corrected": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_normalized": "subscribe for new videos",
+      "text_unaccent": "subscribe for new videos",
+      "confidence": 0.9755,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_002_f0026",
+      "video_id": "video_002",
+      "timestamp": 38.272,
+      "bbox": [
+        32,
+        37,
+        269,
+        29
+      ],
+      "text_raw": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_corrected": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_normalized": "subscribe for new videos",
+      "text_unaccent": "subscribe for new videos",
+      "confidence": 0.9768,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0001",
+      "video_id": "video_003",
+      "timestamp": 4.463,
+      "bbox": [
+        281,
+        89,
+        54,
+        29
+      ],
+      "text_raw": "McDor",
+      "text_corrected": "McDor",
+      "text_normalized": "mcdor",
+      "text_unaccent": "mcdor",
+      "confidence": 0.9605,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0001",
+      "video_id": "video_003",
+      "timestamp": 4.463,
+      "bbox": [
+        72,
+        290,
+        192,
+        17
+      ],
+      "text_raw": "The bustling atmosphere of TET-Lunar New Vear",
+      "text_corrected": "The bustling atmosphere of TET-Lunar New Vear",
+      "text_normalized": "the bustling atmosphere of tet-lunar new vear",
+      "text_unaccent": "the bustling atmosphere of tet-lunar new vear",
+      "confidence": 0.9071,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0001",
+      "video_id": "video_003",
+      "timestamp": 4.463,
+      "bbox": [
+        86,
+        309,
+        166,
+        17
+      ],
+      "text_raw": "can already be felt everywhere in Vetnam",
+      "text_corrected": "can already be felt everywhere in Vetnam",
+      "text_normalized": "can already be felt everywhere in vetnam",
+      "text_unaccent": "can already be felt everywhere in vetnam",
+      "confidence": 0.9012,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0002",
+      "video_id": "video_003",
+      "timestamp": 9.092,
+      "bbox": [
+        112,
+        174,
+        89,
+        20
+      ],
+      "text_raw": "GNAMMOT",
+      "text_corrected": "GNAMMOT",
+      "text_normalized": "gnammot",
+      "text_unaccent": "gnammot",
+      "confidence": 0.8778,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0002",
+      "video_id": "video_003",
+      "timestamp": 9.092,
+      "bbox": [
+        71,
+        287,
+        194,
+        21
+      ],
+      "text_raw": "The busting mosphere of TET-Lunar New ear",
+      "text_corrected": "The busting mosphere of TET-Lunar New ear",
+      "text_normalized": "the busting mosphere of tet-lunar new ear",
+      "text_unaccent": "the busting mosphere of tet-lunar new ear",
+      "confidence": 0.8289,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0002",
+      "video_id": "video_003",
+      "timestamp": 9.092,
+      "bbox": [
+        87,
+        309,
+        166,
+        17
+      ],
+      "text_raw": "can already be felt everyhere in Vietnam",
+      "text_corrected": "can already be felt everyhere in Vietnam",
+      "text_normalized": "can already be felt everyhere in vietnam",
+      "text_unaccent": "can already be felt everyhere in vietnam",
+      "confidence": 0.8711,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0004",
+      "video_id": "video_003",
+      "timestamp": 14.514,
+      "bbox": [
+        1,
+        266,
+        31,
+        19
+      ],
+      "text_raw": "nag",
+      "text_corrected": "nag",
+      "text_normalized": "nag",
+      "text_unaccent": "nag",
+      "confidence": 0.56,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_003_f0004",
+      "video_id": "video_003",
+      "timestamp": 14.514,
+      "bbox": [
+        104,
+        290,
+        129,
+        17
+      ],
+      "text_raw": "The streets are dressd vibranty",
+      "text_corrected": "The streets are dressd vibranty",
+      "text_normalized": "the streets are dressd vibranty",
+      "text_unaccent": "the streets are dressd vibranty",
+      "confidence": 0.849,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0004",
+      "video_id": "video_003",
+      "timestamp": 14.514,
+      "bbox": [
+        110,
+        309,
+        117,
+        17
+      ],
+      "text_raw": "with decorations and flowers",
+      "text_corrected": "with decorations and flowers",
+      "text_normalized": "with decorations and flowers",
+      "text_unaccent": "with decorations and flowers",
+      "confidence": 0.9641,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0005",
+      "video_id": "video_003",
+      "timestamp": 17.976,
+      "bbox": [
+        99,
+        68,
+        92,
+        28
+      ],
+      "text_raw": "MAISON DEE",
+      "text_corrected": "MAISON DEE",
+      "text_normalized": "maison dee",
+      "text_unaccent": "maison dee",
+      "confidence": 0.8863,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0005",
+      "video_id": "video_003",
+      "timestamp": 17.976,
+      "bbox": [
+        286,
+        60,
+        49,
+        22
+      ],
+      "text_raw": "Thori trang",
+      "text_corrected": "Thori trang",
+      "text_normalized": "thori trang",
+      "text_unaccent": "thori trang",
+      "confidence": 0.8703,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0005",
+      "video_id": "video_003",
+      "timestamp": 17.976,
+      "bbox": [
+        286,
+        91,
+        47,
+        11
+      ],
+      "text_raw": "BE",
+      "text_corrected": "BE",
+      "text_normalized": "be",
+      "text_unaccent": "be",
+      "confidence": 0.5773,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0005",
+      "video_id": "video_003",
+      "timestamp": 17.976,
+      "bbox": [
+        1,
+        118,
+        64,
+        13
+      ],
+      "text_raw": "ARBERSHOP",
+      "text_corrected": "ARBERSHOP",
+      "text_normalized": "arbershop",
+      "text_unaccent": "arbershop",
+      "confidence": 0.9163,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0005",
+      "video_id": "video_003",
+      "timestamp": 17.976,
+      "bbox": [
+        114,
+        294,
+        116,
+        10
+      ],
+      "text_raw": "estreets are dressed vibranth",
+      "text_corrected": "estreets are dressed vibranth",
+      "text_normalized": "estreets are dressed vibranth",
+      "text_unaccent": "estreets are dressed vibranth",
+      "confidence": 0.9427,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0005",
+      "video_id": "video_003",
+      "timestamp": 17.976,
+      "bbox": [
+        112,
+        310,
+        114,
+        15
+      ],
+      "text_raw": "withdecorations and flowers",
+      "text_corrected": "withdecorations and flowers",
+      "text_normalized": "withdecorations and flowers",
+      "text_unaccent": "withdecorations and flowers",
+      "confidence": 0.9494,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0006",
+      "video_id": "video_003",
+      "timestamp": 20.646,
+      "bbox": [
+        215,
+        135,
+        40,
+        20
+      ],
+      "text_raw": "ESVT",
+      "text_corrected": "ESVT",
+      "text_normalized": "esvt",
+      "text_unaccent": "esvt",
+      "confidence": 0.5685,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0006",
+      "video_id": "video_003",
+      "timestamp": 20.646,
+      "bbox": [
+        6,
+        260,
+        120,
+        20
+      ],
+      "text_raw": "Hang Ma Street Hanoi",
+      "text_corrected": "Hang Ma Street Hanoi",
+      "text_normalized": "hang ma street hanoi",
+      "text_unaccent": "hang ma street hanoi",
+      "confidence": 0.9434,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0007",
+      "video_id": "video_003",
+      "timestamp": 21.855,
+      "bbox": [
+        6,
+        260,
+        117,
+        20
+      ],
+      "text_raw": "Hang Ma Street Hanoi",
+      "text_corrected": "Hang Ma Street Hanoi",
+      "text_normalized": "hang ma street hanoi",
+      "text_unaccent": "hang ma street hanoi",
+      "confidence": 0.8793,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0008",
+      "video_id": "video_003",
+      "timestamp": 23.106,
+      "bbox": [
+        106,
+        288,
+        124,
+        20
+      ],
+      "text_raw": "People head tothestreet to buy",
+      "text_corrected": "People head tothestreet to buy",
+      "text_normalized": "people head tothestreet to buy",
+      "text_unaccent": "people head tothestreet to buy",
+      "confidence": 0.7804,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0008",
+      "video_id": "video_003",
+      "timestamp": 23.106,
+      "bbox": [
+        102,
+        305,
+        129,
+        22
+      ],
+      "text_raw": "drtits for os",
+      "text_corrected": "drtits for os",
+      "text_normalized": "drtits for os",
+      "text_unaccent": "drtits for os",
+      "confidence": 0.6696,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0009",
+      "video_id": "video_003",
+      "timestamp": 24.358,
+      "bbox": [
+        104,
+        288,
+        130,
+        21
+      ],
+      "text_raw": "People head to he street to buy",
+      "text_corrected": "People head to he street to buy",
+      "text_normalized": "people head to he street to buy",
+      "text_unaccent": "people head to he street to buy",
+      "confidence": 0.8297,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0009",
+      "video_id": "video_003",
+      "timestamp": 24.358,
+      "bbox": [
+        103,
+        309,
+        133,
+        17
+      ],
+      "text_raw": "decorative itms for their houses",
+      "text_corrected": "decorative itms for their houses",
+      "text_normalized": "decorative itms for their houses",
+      "text_unaccent": "decorative itms for their houses",
+      "confidence": 0.8866,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0011",
+      "video_id": "video_003",
+      "timestamp": 26.443,
+      "bbox": [
+        20,
+        270,
+        72,
+        44
+      ],
+      "text_raw": "CUABE",
+      "text_corrected": "CUABE",
+      "text_normalized": "cuabe",
+      "text_unaccent": "cuabe",
+      "confidence": 0.8865,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0011",
+      "video_id": "video_003",
+      "timestamp": 26.443,
+      "bbox": [
+        105,
+        292,
+        49,
+        14
+      ],
+      "text_raw": "People.head",
+      "text_corrected": "People.head",
+      "text_normalized": "people.head",
+      "text_unaccent": "people.head",
+      "confidence": 0.9385,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0011",
+      "video_id": "video_003",
+      "timestamp": 26.443,
+      "bbox": [
+        169,
+        292,
+        60,
+        14
+      ],
+      "text_raw": "the streettobing",
+      "text_corrected": "the streettobing",
+      "text_normalized": "the streettobing",
+      "text_unaccent": "the streettobing",
+      "confidence": 0.7372,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_003_f0011",
+      "video_id": "video_003",
+      "timestamp": 26.443,
+      "bbox": [
+        106,
+        312,
+        43,
+        10
+      ],
+      "text_raw": "decorative",
+      "text_corrected": "decorative",
+      "text_normalized": "decorative",
+      "text_unaccent": "decorative",
+      "confidence": 0.9238,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0011",
+      "video_id": "video_003",
+      "timestamp": 26.443,
+      "bbox": [
+        145,
+        312,
+        87,
+        10
+      ],
+      "text_raw": "items tor.thet houses",
+      "text_corrected": "items tor.thet houses",
+      "text_normalized": "items tor.thet houses",
+      "text_unaccent": "items tor.thet houses",
+      "confidence": 0.8591,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0012",
+      "video_id": "video_003",
+      "timestamp": 27.319,
+      "bbox": [
+        118,
+        291,
+        111,
+        15
+      ],
+      "text_raw": "e head toestreetto bun",
+      "text_corrected": "e head toestreetto bun",
+      "text_normalized": "e head toestreetto bun",
+      "text_unaccent": "e head toestreetto bun",
+      "confidence": 0.781,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0012",
+      "video_id": "video_003",
+      "timestamp": 27.319,
+      "bbox": [
+        109,
+        309,
+        126,
+        17
+      ],
+      "text_raw": "eco infortheir houses",
+      "text_corrected": "eco infortheir houses",
+      "text_normalized": "eco infortheir houses",
+      "text_unaccent": "eco infortheir houses",
+      "confidence": 0.7701,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0014",
+      "video_id": "video_003",
+      "timestamp": 29.905,
+      "bbox": [
+        110,
+        294,
+        64,
+        9
+      ],
+      "text_raw": "colorishelieued",
+      "text_corrected": "colorishelieued",
+      "text_normalized": "colorishelieued",
+      "text_unaccent": "colorishelieued",
+      "confidence": 0.5827,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_003_f0014",
+      "video_id": "video_003",
+      "timestamp": 29.905,
+      "bbox": [
+        167,
+        289,
+        81,
+        19
+      ],
+      "text_raw": "d to bring more luck",
+      "text_corrected": "d to bring more luck",
+      "text_normalized": "d to bring more luck",
+      "text_unaccent": "d to bring more luck",
+      "confidence": 0.95,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0014",
+      "video_id": "video_003",
+      "timestamp": 29.905,
+      "bbox": [
+        116,
+        308,
+        103,
+        16
+      ],
+      "text_raw": "for the new yearto.come",
+      "text_corrected": "for the new yearto.come",
+      "text_normalized": "for the new yearto.come",
+      "text_unaccent": "for the new yearto.come",
+      "confidence": 0.918,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0015",
+      "video_id": "video_003",
+      "timestamp": 31.49,
+      "bbox": [
+        87,
+        289,
+        160,
+        18
+      ],
+      "text_raw": "Red color isbelieved to bringmore luck",
+      "text_corrected": "Red color isbelieved to bringmore luck",
+      "text_normalized": "red color isbelieved to bringmore luck",
+      "text_unaccent": "red color isbelieved to bringmore luck",
+      "confidence": 0.9005,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0015",
+      "video_id": "video_003",
+      "timestamp": 31.49,
+      "bbox": [
+        118,
+        309,
+        100,
+        17
+      ],
+      "text_raw": "for the new year to come",
+      "text_corrected": "for the new year to come",
+      "text_normalized": "for the new year to come",
+      "text_unaccent": "for the new year to come",
+      "confidence": 0.9578,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0016",
+      "video_id": "video_003",
+      "timestamp": 33.075,
+      "bbox": [
+        83,
+        284,
+        170,
+        25
+      ],
+      "text_raw": "ed l ieon k",
+      "text_corrected": "ed l ieon k",
+      "text_normalized": "ed l ieon k",
+      "text_unaccent": "ed l ieon k",
+      "confidence": 0.578,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0016",
+      "video_id": "video_003",
+      "timestamp": 33.075,
+      "bbox": [
+        117,
+        306,
+        102,
+        23
+      ],
+      "text_raw": "for the new year to come",
+      "text_corrected": "for the new year to come",
+      "text_normalized": "for the new year to come",
+      "text_unaccent": "for the new year to come",
+      "confidence": 0.9155,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0017",
+      "video_id": "video_003",
+      "timestamp": 34.243,
+      "bbox": [
+        88,
+        290,
+        45,
+        16
+      ],
+      "text_raw": "Red color",
+      "text_corrected": "Red color",
+      "text_normalized": "red color",
+      "text_unaccent": "red color",
+      "confidence": 0.9227,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0017",
+      "video_id": "video_003",
+      "timestamp": 34.243,
+      "bbox": [
+        182,
+        291,
+        65,
+        15
+      ],
+      "text_raw": "bhing more luck",
+      "text_corrected": "bhing more luck",
+      "text_normalized": "bhing more luck",
+      "text_unaccent": "bhing more luck",
+      "confidence": 0.9156,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0017",
+      "video_id": "video_003",
+      "timestamp": 34.243,
+      "bbox": [
+        118,
+        311,
+        16,
+        11
+      ],
+      "text_raw": "for",
+      "text_corrected": "for",
+      "text_normalized": "for",
+      "text_unaccent": "for",
+      "confidence": 0.9796,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0017",
+      "video_id": "video_003",
+      "timestamp": 34.243,
+      "bbox": [
+        163,
+        308,
+        55,
+        18
+      ],
+      "text_raw": "year to come",
+      "text_corrected": "year to come",
+      "text_normalized": "year to come",
+      "text_unaccent": "year to come",
+      "confidence": 0.9025,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0018",
+      "video_id": "video_003",
+      "timestamp": 35.035,
+      "bbox": [
+        85,
+        289,
+        163,
+        19
+      ],
+      "text_raw": "Red oryd  brg me uck",
+      "text_corrected": "Red oryd brg me uck",
+      "text_normalized": "red oryd brg me uck",
+      "text_unaccent": "red oryd brg me uck",
+      "confidence": 0.6861,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0019",
+      "video_id": "video_003",
+      "timestamp": 35.911,
+      "bbox": [
+        92,
+        291,
+        104,
+        13
+      ],
+      "text_raw": "Red color is believed to bri",
+      "text_corrected": "Red color is believed to bri",
+      "text_normalized": "red color is believed to bri",
+      "text_unaccent": "red color is believed to bri",
+      "confidence": 0.9275,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0019",
+      "video_id": "video_003",
+      "timestamp": 35.911,
+      "bbox": [
+        120,
+        312,
+        95,
+        10
+      ],
+      "text_raw": "for the new vear to com",
+      "text_corrected": "for the new vear to com",
+      "text_normalized": "for the new vear to com",
+      "text_unaccent": "for the new vear to com",
+      "confidence": 0.8458,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0020",
+      "video_id": "video_003",
+      "timestamp": 36.828,
+      "bbox": [
+        144,
+        311,
+        68,
+        10
+      ],
+      "text_raw": "new.vear to.com",
+      "text_corrected": "new.vear to.com",
+      "text_normalized": "new.vear to.com",
+      "text_unaccent": "new.vear to.com",
+      "confidence": 0.8961,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0021",
+      "video_id": "video_003",
+      "timestamp": 37.913,
+      "bbox": [
+        133,
+        309,
+        84,
+        16
+      ],
+      "text_raw": "the new year to come",
+      "text_corrected": "the new year to come",
+      "text_normalized": "the new year to come",
+      "text_unaccent": "the new year to come",
+      "confidence": 0.9078,
+      "engine": "paddleocr_rec"
+    }
+  ]
+}

@@ -49,7 +49,7 @@ Phiên bản trước đây đẩy mù quáng toàn bộ khung chữ (crop) vào
 Ngoài cải thiện độ chính xác, toàn bộ khoản nợ kỹ thuật (technical debt) của pipeline OCR đã được thanh toán sòng phẳng:
 1. **Rule 200 dòng:** Đã refactor logic, file `ocr_engine.py` rút gọn thành công xuống **196 dòng**.
 2. **Linting sạch:** `ruff check pipelines/` đạt chuẩn 100%, không còn bất kỳ warning nào.
-3. **Data Integrity (Backup):** Cơ chế lưu trữ backup an toàn tự động đẩy file cũ vào `data/ocr/_backup_v0/` đã được kích hoạt thành công.
+3. **Data Integrity:** OCR output files in `data/ocr/` are overwritable via `--overwrite` flag. Manual backup recommended before re-running.
 4. **Metadata minh bạch:** Tham số mới `--recognizer` đã được thêm vào CLI. Database lưu chuẩn xác field `engine` tương ứng nguồn trích xuất (`paddleocr_rec` hoặc `vietocr`) giúp team dễ dàng trace lỗi và optimize cho các phase sau.
 5. **Smoke Test:** File schema chuẩn xác (`frame_id`, `bbox`, `confidence`). FTS5 load thành công 900+ records không vỡ.
 

@@ -8,6 +8,12 @@ import os
 import sys
 import unicodedata
 
+# Support both `python pipelines/eval_ocr_cer.py` and `python -m pipelines.eval_ocr_cer`
+if __package__ in (None, ""):
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from pipelines.ocr_utils import _iou
+
 
 def levenshtein(s1, s2):
     """Compute Levenshtein edit distance between two strings."""
@@ -64,15 +70,8 @@ def load_ocr_output(ocr_dir, video_id):
     return data.get("ocr_details", [])
 
 
-def _iou(a, b):
-    """Compute IoU between two [x, y, w, h] bounding boxes."""
-    ax2, ay2 = a[0] + a[2], a[1] + a[3]
-    bx2, by2 = b[0] + b[2], b[1] + b[3]
-    ix = max(0, min(ax2, bx2) - max(a[0], b[0]))
-    iy = max(0, min(ay2, by2) - max(a[1], b[1]))
-    inter = ix * iy
-    union = a[2] * a[3] + b[2] * b[3] - inter
-    return inter / union if union else 0.0
+
+
 
 
 def find_ocr_text(ocr_records, frame_id, gt_bbox):

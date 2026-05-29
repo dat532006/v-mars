@@ -8,12 +8,11 @@ from pipelines.ocr_utils import crop_bbox, polygon_to_xywh
 _LATIN_NUM = re.compile(r'^[a-zA-Z0-9\s\.,\-\!\?]+$')
 
 def needs_vietocr(paddle_text, conf):
-    """
-    Re-review #5 L4 refined: Latin routing with confidence gate.
-    - Latin text + high confidence (>=0.8) -> PaddleOCR (genuinely Latin)
-    - Latin text + low confidence (<0.8) -> VietOCR (likely Vietnamese
-      that PaddleOCR stripped diacritics from, e.g. "HONGTUTES" for "HÙNG THỊ THU")
-    - Non-Latin text -> always VietOCR
+    """Routing Latin/Vietnamese.
+
+    - Latin + conf>=0.95 -> trust PaddleOCR (genuinely Latin)
+    - Latin + conf<0.95  -> retry VietOCR (may be stripped Vietnamese)
+    - Non-Latin          -> always VietOCR
     """
     if paddle_text and _LATIN_NUM.match(paddle_text):
         if (conf or 0) >= 0.95:
@@ -50,6 +49,9 @@ def batch_recognize(viet_rec, crops, batch_size=16):
                     all_confs.append(None)
     return all_texts, all_confs
 
+MIN_BOX_AREA = 200  # Q3 — skip tiny boxes below this pixel area
+
+
 def process_cascade_batch(img, boxes_and_texts, recognizer, viet_rec, batch_size, upscale, preprocess_crop_fn):
     """Xử lý routing và batch VietOCR cho các box trong 1 frame."""
 
@@ -63,6 +65,10 @@ def process_cascade_batch(img, boxes_and_texts, recognizer, viet_rec, batch_size
         box = item[0]
         text, conf = item[1]
         bbox_xywh = polygon_to_xywh(box, img.shape[1], img.shape[0])
+
+        # Q3 — skip boxes too small to contain readable text
+        if bbox_xywh[2] * bbox_xywh[3] < MIN_BOX_AREA:
+            continue
 
         crop_meta.append(bbox_xywh)
         paddle_texts.append(text)

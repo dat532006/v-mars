@@ -119,13 +119,22 @@ def main():
 
     elapsed = time.time() - start_time
 
+    # P1-B: read versions dynamically, only list models actually loaded
+    model_versions = {"device": "cuda:0" if os.environ.get("VMARS_OCR_GPU", "0") == "1" else "cpu"}
+    if not use_mock:
+        try:
+            import paddleocr as _po
+            model_versions["paddleocr"] = getattr(_po, "__version__", "unknown")
+        except ImportError:
+            pass
+        if args.recognizer != "paddle-only":
+            model_versions["vietocr"] = "vgg_seq2seq"
+
     manifest = {
         "mode": "sample" if is_sample else "full",
         "engine": "mock" if use_mock else ("paddleocr+vietocr" if args.recognizer == "cascade" else args.recognizer),
         "recognizer_strategy": args.recognizer,
-        "model_versions": {
-            "paddleocr": "2.6.2", "vietocr": "vgg_seq2seq", "device": "cpu",
-        },
+        "model_versions": model_versions,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "videos_processed": videos_done,
         "total_input_frames": total_frames_scanned,

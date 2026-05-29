@@ -20,8 +20,6 @@ MOCK_KEYWORDS = [
     "Tin tuc thoi su VTV", "Quan pho", "Duong Nguyen Trai",
 ]
 
-_LATIN_NUM = re.compile(r"^[A-Za-z0-9 .,\-/&%:()#'\"]+$")
-
 
 def _iou(a, b):
     """Compute IoU between two [x, y, w, h] bounding boxes."""
