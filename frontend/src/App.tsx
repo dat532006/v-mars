@@ -4,8 +4,9 @@ import SearchBox from './components/SearchBox';
 import ResultGrid from './components/ResultGrid';
 import FramePreview from './components/FramePreview';
 import QueryBatchPanel from './components/QueryBatchPanel';
+import FilterPanel from './components/FilterPanel';
 import useSearch from './hooks/useSearch';
-import type { SearchResult } from './types';
+import type { SearchResult, SearchFilters } from './types';
 import { AppLogo } from './components/brand/AppLogo';
 
 /* ─────────────────────────────────────────────
@@ -23,6 +24,7 @@ function MainStatePanel({
   total,
   searchQuery,
   warnings,
+  appliedFilters,
   onSelect,
   onRetry,
 }: {
@@ -34,6 +36,7 @@ function MainStatePanel({
   total: number;
   searchQuery: string;
   warnings: string[];
+  appliedFilters: SearchFilters;
   onSelect: (r: SearchResult) => void;
   onRetry: () => void;
 }) {
@@ -44,7 +47,7 @@ function MainStatePanel({
 
   return (
     <div
-      className="flex flex-col"
+      className="flex flex-col text-left"
       style={{
         background: 'var(--color-surface)',
         border: '1px solid var(--border-subtle)',
@@ -59,7 +62,7 @@ function MainStatePanel({
         style={{ borderBottom: '1px solid var(--border-subtle)' }}
       >
         <h2
-          className="text-xs font-bold uppercase font-label"
+          className="text-xs font-bold uppercase font-label text-left"
           style={{ color: 'var(--color-primary)', letterSpacing: '0.06em' }}
         >
           {panelTitle}
@@ -85,6 +88,12 @@ function MainStatePanel({
             <span style={{ color: 'var(--text-muted)' }}>|</span>
             <span>
               <span style={{ color: 'var(--color-tertiary)', fontWeight: 600 }}>{queryTime}ms</span>
+            </span>
+            <span style={{ color: 'var(--text-muted)' }}>|</span>
+            <span className="flex items-center gap-1">
+              Bộ lọc: <span style={{ fontWeight: 600, color: appliedFilters.use_ocr ? '#16A34A' : 'var(--text-muted)' }}>
+                OCR {appliedFilters.use_ocr ? 'ON' : 'OFF'}
+              </span>
             </span>
           </div>
         )}
@@ -295,112 +304,150 @@ export default function App() {
     useSearch();
   const [selected, setSelected] = useState<SearchResult | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchFilters, setSearchFilters] = useState<SearchFilters>({
+    use_ocr: false, scope_id: 'all', video_ids: [],
+  });
+  const [appliedFilters, setAppliedFilters] = useState<SearchFilters>({
+    use_ocr: false, scope_id: 'all', video_ids: [],
+  });
 
   const handleSearch = useCallback(
     (query: string) => {
       const trimmed = query.trim();
       if (!trimmed) return;
       setSearchQuery(trimmed);
-      search(trimmed);
+      setSelected(null); // Reset detail/modal cũ khi có search mới
+      setAppliedFilters(searchFilters); // snapshot
+      search(trimmed, searchFilters);
     },
-    [search]
+    [search, searchFilters]
   );
+
+  // Auto re-search khi filter thay đổi
+  const handleFilterChange = useCallback((newFilters: SearchFilters) => {
+    setSearchFilters(newFilters);
+    if (searchQuery.trim()) {
+      setSelected(null); // Reset detail/modal cũ khi auto re-search
+      setAppliedFilters(newFilters);
+      search(searchQuery.trim(), newFilters);
+    }
+  }, [search, searchQuery]);
 
   const handleQuerySelect = useCallback(
     (queryText: string) => {
       const trimmed = queryText.trim();
       if (!trimmed) return;
       setSearchQuery(trimmed);
-      search(trimmed);
+      setSelected(null); // Reset detail/modal cũ
+      setAppliedFilters(searchFilters); // snapshot using current draft filters
+      search(trimmed, searchFilters);
     },
-    [search]
+    [search, searchFilters]
   );
 
   const handleRetry = useCallback(() => {
     if (searchQuery.trim()) {
-      search(searchQuery.trim());
+      setAppliedFilters(searchFilters);
+      search(searchQuery.trim(), searchFilters);
     }
-  }, [search, searchQuery]);
+  }, [search, searchQuery, searchFilters]);
 
   return (
     <div
-      className="min-h-screen flex flex-col"
+      className="min-h-screen flex flex-col text-left"
       style={{
         background: 'var(--color-neutral)',
         color: 'var(--color-primary)',
       }}
     >
-      {/* AppHeader — logo + search same row */}
+      {/* AppHeader — logo + search + filter 2 rows */}
       <header
+        className="w-full text-left"
         style={{
-          height: '72px',
           background: 'var(--color-surface)',
           borderBottom: '1px solid var(--border-subtle)',
         }}
       >
         <div
-          className="flex items-center gap-4 h-full mx-auto"
-          style={{ maxWidth: '1280px', padding: '0 32px' }}
+          className="mx-auto flex flex-col justify-center w-full"
+          style={{ maxWidth: '1280px', padding: '12px 32px 8px 32px' }}
         >
-          <div className="flex items-center shrink-0">
-            {/* Header logo full for desktop, mark for mobile */}
-            <AppLogo variant="header" className="hidden sm:flex" />
-            <AppLogo variant="mark" className="flex sm:hidden" />
+          {/* Row 1: Logo + SearchBox */}
+          <div className="flex items-center gap-4 w-full">
+            <div className="flex items-center shrink-0">
+              <AppLogo variant="header" className="hidden sm:flex" />
+              <AppLogo variant="mark" className="flex sm:hidden" />
+            </div>
+
+            <SearchBox
+              value={searchQuery}
+              onChange={setSearchQuery}
+              onSearch={handleSearch}
+              loading={loading}
+            />
           </div>
 
-          <SearchBox
-            value={searchQuery}
-            onChange={setSearchQuery}
-            onSearch={handleSearch}
-            loading={loading}
-          />
+          {/* Row 2: FilterPanel (outside of form) */}
+          <div className="mt-2 w-full border-t border-dotted border-[var(--border-subtle)] pt-1">
+            <FilterPanel filters={searchFilters} onChange={handleFilterChange} />
+          </div>
         </div>
       </header>
 
       {/* Main content */}
       <main
-        className="flex-1 w-full mx-auto flex flex-col"
+        className="flex-1 w-full mx-auto flex flex-col text-left"
         style={{
           maxWidth: '1280px',
           padding: '32px',
         }}
       >
-        {/* RetrievalWorkbench — 7fr 3fr grid on desktop */}
+        {/* RetrievalWorkbench — Workbench đảo từ 7fr-3fr sang QueryBatch-trái, ResultGrid-phải */}
         <div
           className="flex-1"
           style={{
             display: 'grid',
-            gridTemplateColumns: '7fr 3fr',
+            gridTemplateColumns: 'minmax(240px, 3fr) minmax(0, 7fr)',
             gap: '32px',
             alignItems: 'stretch',
-            minHeight: 'calc(100vh - 72px - 64px)',
+            minHeight: '60vh',
           }}
           id="retrieval-workbench"
         >
-          {/* MainStatePanel */}
-          <MainStatePanel
-            error={error}
-            loading={loading}
-            results={results}
-            hasSearched={hasSearched}
-            queryTime={queryTime}
-            total={total}
-            searchQuery={searchQuery}
-            warnings={warnings}
-            onSelect={setSelected}
-            onRetry={handleRetry}
-          />
-
-          {/* QueryPanel */}
-          <div>
+          {/* Cột 1: QueryBatchPanel (left on desktop, bottom on mobile) */}
+          <div id="query-batch-column" className="flex flex-col text-left">
+            <h2 className="text-xs font-bold uppercase font-label mb-3 px-1 lg:hidden" style={{ color: 'var(--text-muted)' }}>
+              Danh sách truy vấn (Query Batch)
+            </h2>
             <QueryBatchPanel onSelectQuery={handleQuerySelect} />
+          </div>
+
+          {/* Cột 2: MainStatePanel (right on desktop, top on mobile) */}
+          <div id="result-panel-column">
+            <MainStatePanel
+              error={error}
+              loading={loading}
+              results={results}
+              hasSearched={hasSearched}
+              queryTime={queryTime}
+              total={total}
+              searchQuery={searchQuery}
+              warnings={warnings}
+              appliedFilters={appliedFilters}
+              onSelect={setSelected}
+              onRetry={handleRetry}
+            />
           </div>
         </div>
       </main>
 
       {/* Frame Preview Modal */}
       {selected && (
-        <FramePreview result={selected} onClose={() => setSelected(null)} />
+        <FramePreview
+          result={selected}
+          warnings={warnings}
+          onClose={() => setSelected(null)}
+        />
       )}
 
       {/* Responsive overrides */}
@@ -409,6 +456,12 @@ export default function App() {
           #retrieval-workbench {
             grid-template-columns: 1fr !important;
             min-height: auto !important;
+          }
+          #query-batch-column {
+            order: 2;
+          }
+          #result-panel-column {
+            order: 1;
           }
           main {
             padding: 16px !important;
