@@ -12,9 +12,9 @@
 ## 0. TÓM TẮT QUYẾT ĐỊNH
 
 1. Verdict review nhánh: **BLOCKED** — 3 P0 + 5 P1 (chi tiết §2).
-2. Quyết định trade-off "150s → 458s đổi lấy CER 36.1% → 28.3%": **TỪ CHỐI ở implementation hiện tại.** Lý do: ~85% của 308s tăng thêm là **config bug + routing chưa tối ưu**, KHÔNG phải chi phí nội tại của HD. Cùng accuracy có thể đạt ở ~150s. Không scale được lên dataset BTC thật (5000 video → 42h CPU).
-3. Hướng đi mới (pivot — §3): **Speed-Preserving HD** = giữ HD pipeline + 4 fix config ngắn → mục tiêu **≤180s** trên 1190 frames CPU mà GIỮ CER ≤ 30% / WER ≤ 42%. Nếu Q5 MKLDNN hoạt động an toàn thì target **≤150s**.
-4. Phase 2 (W3) — bỏ RealESRGAN, mở contract GPU enablement riêng + Tier-B brand correction ở Retrieval layer (không quay lại OCR post-correct).
+2. Quyết định trade-off "150s → 458s đổi lấy CER 36.1% → 28.3%": **TỪ CHỐI làm gate W2 ở local CPU.** Lý do: 458s/15 video không scale được lên dataset BTC thật (5000 video → ~42h CPU), nên W2 phải chuyển sang artifact Kaggle/GPU có evidence runtime.
+3. Hướng đi mới (pivot — §3): **W2 primary path = Kaggle/GPU OCR artifact + CPU fallback**. Kaggle/GPU là đường chính để tạo artifact W2 nhanh và reproducible; CPU fallback chỉ giữ 2 sửa kỹ thuật còn cần: Q1 và Q3.
+4. Phase 2 (W3) — bỏ RealESRGAN, mở Tier-B brand correction ở Retrieval layer (không quay lại OCR post-correct). GPU enablement không còn tách W3: được kéo vào W2 qua Kaggle runbook và phải có preflight/runtime evidence.
 5. Optimization report (`docs/Reports/phase1/w2_ocr_optimization_report.md`) phải sửa hoặc rút lại — claim "Full HD 1920×1080" + "UNBLOCKED" hiện sai sự thật (artifact thực 1280×720, Re-review #6 verdict cuối là CONDITIONAL).
 
 ---
@@ -72,33 +72,39 @@ P2 list (đầy đủ trong báo cáo review đã gửi user): bbox SSIM ở 336
 
 **Quyết định Leader: TỪ CHỐI lập luận này ở implementation hiện tại.** Lý do:
 
-| Nguồn 308s slowdown | % | Tránh được? |
+| Hạng mục | Nhận định | Hành động W2 |
 |---|---|---|
-| `enable_mkldnn=False` ở [ocr_engine.py:67](../../../../../pipelines/ocr_engine.py) | ~40-50% | Có — test lại MKLDNN trên paddle 2.6.2 + flag fallback |
-| Paddle detection ở `det_limit_side_len` default (~1536) trên 1280×720 | ~25-30% | Có — hạ xuống 960 |
-| `use_angle_cls=True` cho mọi crop | ~10% | Có — sample là news/banner ngang |
-| VietOCR coverage nhảy 2.4% → 46.3% do threshold 0.95 quá nghiêm | ~10-15% | Phần lớn — tighten routing |
-| Chi phí thực của HD detection | **~10-15%** | Không — đây mới là cost xứng đáng |
+| Paddle detection đang xử lý ảnh 1280×720 gần full size | Tốn thời gian/VRAM và dễ sinh box nhiễu hơn cần thiết | Q1: giới hạn `det_limit_side_len=960` |
+| Box quá nhỏ vẫn đi vào OCR JSON/FTS | Làm nhiễu index, không chỉ ảnh hưởng speed | Q3: bỏ bbox `w*h < 200` |
+| HD 720p vẫn cần để giữ CER/WER | Không quay lại 336×336 vì đã mất accuracy | Dùng Kaggle/GPU artifact làm đường chính |
 
-Tổng cộng ~85% slowdown là **technical debt + chưa tối ưu**, không phải HD intrinsic.
+**Scale risk:** 458s trên 15 video → ~42h CPU cho 5000 video (kịch bản BTC dataset thật). Mỗi iteration tuning/eval là +42h wall time nếu chỉ chạy CPU local → giết deadline.
 
-**Scale risk:** 458s trên 15 video → ~42h CPU cho 5000 video (kịch bản BTC dataset thật). Mỗi iteration tuning (threshold, gazetteer, routing) là +42h wall time → giết deadline.
+### 3.2 Pivot hướng — W2 primary path: Kaggle/GPU OCR artifact + CPU fallback
 
-### 3.2 Pivot hướng — "Speed-Preserving HD"
+**Mục tiêu:** Giữ accuracy 28.3% CER / 38.5% WER, nhưng không để W2 bị kẹt ở wall time CPU 458s. W2 dùng Kaggle/GPU làm đường chính để tạo OCR artifact; CPU path chỉ là fallback nếu Kaggle/GPU không khả dụng hoặc cần smoke nhỏ.
 
-**Mục tiêu:** Giữ accuracy 28.3% CER / 38.5% WER NHƯNG kéo time về ≤180s trên 15 video (≤ baseline cũ × 1.2).
+#### Path A — Kaggle/GPU primary path
 
-**Đường đi 4 bước, đo từng bước:**
+| Yêu cầu | File / bằng chứng | Acceptance |
+|---|---|---|
+| GPU flag thật | [pipelines/ocr_engine.py](../../../../../pipelines/ocr_engine.py) | Có `VMARS_OCR_GPU=1`, `use_gpu=True` cho PaddleOCR và `config["device"]="cuda:0"` cho VietOCR khi GPU bật |
+| Kaggle runbook | [docs/Deployment/kaggle_ocr_runbook.md](../../../../Deployment/kaggle_ocr_runbook.md) | Notebook chạy đúng thứ tự: preflight → OCR run → runtime checks → CER/WER → zip integrity |
+| CUDA preflight | Kaggle notebook log | `torch.cuda.is_available() == True`, `paddle.device.is_compiled_with_cuda() == True`, OCR imports OK |
+| Artifact manifest | `data/ocr/ocr_run_manifest.json` | Có `elapsed_time_sec`, `total_input_frames > 0`, `videos_processed > 0`, `total_ocr_records`, engine/device phản ánh GPU thật |
+| Quality gate | `pipelines/eval_ocr_cer.py` output | CER ≤ 30%, WER ≤ 42%, raw↔corrected gap ≤ 1% |
+| Handoff artifact | `OCRV5.zip` hoặc artifact tương đương | Zip verify local, chứa OCR JSON + manifest + errors nếu có |
 
-| # | Change | File | Effort | Time target | Risk |
-|---|---|---|---|---|---|
-| Q1 | `PaddleOCR(..., det_limit_side_len=960)` | [pipelines/ocr_engine.py:64](../../../../../pipelines/ocr_engine.py) `setup_ocr_models` | 5 phút | 458 → ~320s | Mất text <12px (GT min ~17px, OK) |
-| Q2 | `use_angle_cls=False` | [pipelines/ocr_engine.py:65](../../../../../pipelines/ocr_engine.py) | 5 phút | ~320 → ~285s | Reject text xoay >15° (rare) |
-| Q3 | Drop bbox `w*h < 200` post-detection | [pipelines/ocr_cascade.py:62](../../../../../pipelines/ocr_cascade.py) `process_cascade_batch` | 30 phút | ~285 → ~240s | Có thể bỏ chữ nhỏ (cần kiểm tra trên GT) |
-| Q4 | Routing tighten: `Paddle conf≥0.90 AND len≥6 AND Latin → no VietOCR retry` | [pipelines/ocr_cascade.py:10](../../../../../pipelines/ocr_cascade.py) `needs_vietocr` | 1h | ~240 → ~180s | CER có thể +0.5pp |
-| Q5 (optional, test riêng) | Thử `enable_mkldnn=True` + `FLAGS_use_mkldnn` flag controlled | [pipelines/ocr_engine.py:21,67](../../../../../pipelines/ocr_engine.py) | 30 phút test | ~180 → ~110s | OneDNN bug có thể quay lại — phải có fallback env var |
+#### Path B — CPU fallback path
 
-**Stop criteria:** dừng ngay nếu CER vượt 30% hoặc WER vượt 42% sau bất kỳ bước nào.
+CPU fallback không còn là primary target, nhưng vẫn cần đủ sạch để chạy smoke/local nếu Kaggle/GPU bị chặn:
+
+| # | Change | File | Lý do |
+|---|---|---|---|
+| Q1 | `PaddleOCR(..., det_limit_side_len=960)` | [pipelines/ocr_engine.py:64](../../../../../pipelines/ocr_engine.py) | Giảm pixel/VRAM/noise; vẫn hữu ích cả trên GPU |
+| Q3 | Drop bbox `w*h < 200` post-detection | [pipelines/ocr_cascade.py:62](../../../../../pipelines/ocr_cascade.py) | Đây là chất lượng OCR/FTS, không chỉ speed |
+
+**Stop criteria:** dừng ngay nếu CER vượt 30% hoặc WER vượt 42%, hoặc nếu Kaggle/GPU artifact không verify lại được local.
 
 ### 3.3 Pseudo-code đại diện
 
@@ -108,19 +114,20 @@ def setup_ocr_models(
     det_db_box_thresh: float = 0.4,
     det_db_unclip_ratio: float = 1.8,
     det_limit_side_len: int = 960,           # Q1
-    enable_mkldnn: bool | None = None,        # Q5 — None = read env
+    use_gpu: bool | None = None,              # Kaggle/GPU W2
 ) -> tuple:
-    if enable_mkldnn is None:
-        enable_mkldnn = os.environ.get("VMARS_OCR_MKLDNN", "0") == "1"
+    if use_gpu is None:
+        use_gpu = os.environ.get("VMARS_OCR_GPU", "0") == "1"
     paddle_det = PaddleOCR(
-        use_angle_cls=False,                  # Q2
-        lang="en", use_gpu=False,
-        enable_mkldnn=enable_mkldnn,
+        lang="en",
+        use_gpu=use_gpu,
         det_db_box_thresh=det_db_box_thresh,
         det_db_unclip_ratio=det_db_unclip_ratio,
         det_limit_side_len=det_limit_side_len,
     )
-    ...
+    config = Cfg.load_config_from_name("vgg_seq2seq")
+    config["device"] = "cuda:0" if use_gpu else "cpu"
+    viet_rec = Predictor(config)
 
 # pipelines/ocr_cascade.py — sửa process_cascade_batch
 MIN_BOX_AREA = 200  # Q3
@@ -135,23 +142,12 @@ def process_cascade_batch(img, boxes_and_texts, recognizer, viet_rec, batch_size
             continue
         ...
 
-# pipelines/ocr_cascade.py — sửa needs_vietocr (Q4 + đóng P0-C)
-def needs_vietocr(paddle_text: str | None, conf: float | None) -> bool:
-    """Routing Latin/Vietnamese.
-    - Latin + conf>=0.90 + len>=6 -> trust PaddleOCR (Q4)
-    - Latin + conf<0.90 OR len<6  -> retry VietOCR
-    - Non-Latin                   -> always VietOCR
-    """
-    if paddle_text and _LATIN_NUM.match(paddle_text):
-        if (conf or 0) >= 0.90 and len(paddle_text) >= 6:
-            return False
-        return True
-    return True
+# P0-C vẫn phải sửa docstring `needs_vietocr` để khớp code thật.
+# Không đổi routing trong W2 nếu không có benchmark riêng.
 ```
 
 ### 3.4 Tách W3 (không vào W2)
 
-- **GPU enablement contract** — Multimedia + Leader. Free Colab/Kaggle T4 → 458s CPU → ~50s GPU. Đã trong approved stack `paddlepaddle-gpu`. Tạo contract riêng W3.
 - **Tier-B brand correction ở Retrieval layer** — `VINFAST`, `HÀN QUỐC`, `UBND`, `VTV`... thành BM25 synonym/expand ở M07/M09, KHÔNG ở OCR post-correct. Eval OCR giữ sạch, retrieval vẫn brand-correct. Owner: Retrieval Engineer.
 - **Blur rejection (Laplacian Variance)** — đặt ở M01 trước SSIM dedup. Vừa tăng accuracy vừa giảm OCR input.
 - **Multi-frame voting (IoU tracking)** — dùng `_iou` đã consolidate ở P1-A.
@@ -163,12 +159,12 @@ def needs_vietocr(paddle_text: str | None, conf: float | None) -> bool:
 
 | Rủi ro | Mức | Phòng tránh |
 |---|---|---|
+| Kaggle/GPU claim sai nhưng code vẫn CPU | High | Preflight bắt buộc check `VMARS_OCR_GPU`, `use_gpu`, Paddle CUDA, VietOCR `cuda:0`; không claim GPU nếu fail |
+| Kaggle artifact không reproduce local | High | Zip integrity check + local `eval_ocr_cer.py` + build text index trước re-review |
 | Q1 (`det_limit_side_len=960`) drop text rất nhỏ → CER tăng | Med | Đo CER ngay sau Q1; nếu vượt 30% revert thresh về 1280 |
 | Q3 drop box nhỏ → mất evidence text quan trọng (logo nhỏ) | Med | Test trên 20 GT entries trước batch full; bbox của GT min ~32×17 = 544px² > 200, an toàn |
-| Q4 tighten routing → tên riêng Việt mất dấu lọt sang Paddle | Med | Conf gate 0.90 + len 6 đủ chặn HONGTUTES (conf thường <0.85); chạy lại 20-frame QA |
-| Q5 MKLDNN crash trên Windows | High (bug đã từng xảy ra) | Mặc định OFF, opt-in qua env `VMARS_OCR_MKLDNN=1`; test trên 50 frames trước batch full |
 | Phá artifact precompute W1 (frames, OpenCLIP embeddings, FAISS) | High | Pivot này CHỈ đụng OCR script + config — không re-extract frames, không rebuild index. Bảo toàn `data/embeddings/`, `data/indexes/` |
-| Báo cáo cũ tiếp tục bị trích dẫn sai | Med | Đóng P0-B (sửa report) cùng PR Q1-Q4 |
+| Báo cáo cũ tiếp tục bị trích dẫn sai | Med | Đóng P0-B (sửa report) cùng PR GPU/Q1/Q3 |
 | Owner Multimedia overclaim "UNBLOCKED" trở lại | Med | Verdict cuối phải kèm CER số reproducible + bằng chứng `data/ocr/sample_v001_ocr_sample.json` commit vào tree |
 
 ---
@@ -177,11 +173,11 @@ def needs_vietocr(paddle_text: str | None, conf: float | None) -> bool:
 
 | Cần từ | Cần gì | Khi nào |
 |---|---|---|
-| Multimedia | Đóng P0-A, P0-C, P1-A đến P1-E + thực hiện Q1-Q4 | Trước re-review |
-| Multimedia | Quyết định Q5 (MKLDNN) — opt-in hay skip | Cùng PR Q1-Q4 |
+| Multimedia | Đóng P0-A, P0-C, P1-A đến P1-E + thực hiện GPU/Kaggle path hoặc CPU fallback đủ bằng chứng | Trước re-review |
+| Multimedia | GPU path: `VMARS_OCR_GPU`, Kaggle preflight/runtime/eval/zip/local verify | Trước claim OCR artifact pass |
+| Multimedia | CPU fallback: Q1/Q3 | Cùng PR OCR cleanup |
 | Multimedia | Cập nhật `w2_ocr_optimization_report.md` (P0-B) | Cùng PR |
 | Leader | Approve contract này | Trước khi Multimedia code |
-| Leader | Mở contract W3 GPU enablement | Sau khi merge W2 |
 | Retrieval | Acknowledge plan Tier-B brand correction (W3) | Khi mở contract W3 |
 | Tất cả | Không rebuild OpenCLIP/FAISS — W2 chỉ đụng OCR | Suốt scope contract này |
 
@@ -191,18 +187,18 @@ def needs_vietocr(paddle_text: str | None, conf: float | None) -> bool:
 
 - [ ] **P0-A:** `pytest tests/test_ocr.py -q` PASS từ checkout sạch.
 - [ ] **P0-B:** `docs/Reports/phase1/w2_ocr_optimization_report.md` — resolution "HD 720p (1280×720)"; verdict "CONDITIONAL"; số liệu khớp Exp 7.
-- [ ] **P0-C:** Docstring `needs_vietocr` khớp threshold thực (sau Q4 là 0.90).
+- [ ] **P0-C:** Docstring `needs_vietocr` khớp threshold thực hiện tại (`0.95`) nếu không đổi routing.
 - [ ] **P1-A:** `_iou` consolidated; `_LATIN_NUM` single source; `has_vietnamese_diacritic` xoá hoặc dùng cho P1-C.
 - [ ] **P1-B:** Manifest đọc version động + engine field phản ánh recognizer thực.
 - [ ] **P1-C:** OCR record có `"language"` field.
 - [ ] **P1-D:** `data/ocr/sample_v001_ocr_sample.json` + `ocr_run_manifest.json` push lên branch.
 - [ ] **P1-E:** Backup mechanism — implement hoặc xoá claim.
-- [ ] **Q1+Q2+Q3+Q4 applied** + log time đo từng bước trong `docs/Evaluation/experiment_log.md`.
-- [ ] **Final time + accuracy** trên 15 video: time ≤ 180s (≤ 110s nếu Q5 enabled an toàn), CER ≤ 30%, WER ≤ 42%, gap raw↔corrected ≤ 1%.
+- [ ] **GPU/Kaggle path PASS hoặc CPU fallback được ghi rõ:** nếu dùng Kaggle, phải có notebook/preflight/runtime evidence; nếu CPU fallback, tối thiểu Q1/Q3 applied và log time trong `docs/Evaluation/experiment_log.md`.
+- [ ] **Kaggle artifact acceptance:** `ocr_run_manifest.elapsed_time_sec` có thật; notebook log có commit hash; CER ≤ 30%; WER ≤ 42%; raw↔corrected gap ≤ 1%; `OCRV5.zip` verify local và build được OCR text index.
 - [ ] **Re-review #6 acceptance §3.1** — note rõ trong PR: GT-coord mismatch đã resolve trong OCRV4 (GT zip ≡ GT repo, frames 1280×720); không cần action thêm.
 - [ ] **Lint:** `ruff check pipelines/ tests/` PASS.
 - [ ] **Smoke FTS:** `python pipelines/_smoke_test_fts.py` PASS từ commit OCR sample handoff.
-- [ ] **PR description** tóm tắt CER trước/sau pivot + time trước/sau + link contract này.
+- [ ] **PR description** tóm tắt OCR path đã dùng (Kaggle/GPU hay CPU fallback), CER/WER, elapsed time, artifact zip, local verify, và link contract này.
 
 ---
 
@@ -214,7 +210,8 @@ def needs_vietocr(paddle_text: str | None, conf: float | None) -> bool:
 - KHÔNG đổi API contract `OcrMatch` (chỉ thêm field `language` đã có trong contract sẵn).
 - KHÔNG mở lại gazetteer cho từ trùng GT (giữ 0% overlap).
 - KHÔNG quay lại 336×336 — pivot là giữ HD + giảm cost, không bỏ HD.
-- Nếu Q1-Q4 không đạt time ≤ 180s + CER ≤ 30% → STOP, báo Leader trước khi tự ý mở scope sang Q5/GPU.
+- KHÔNG mở thêm OCR speed tweak ngoài Q1/Q3 trong W2 nếu chưa có contract/benchmark riêng.
+- Nếu Kaggle/GPU preflight fail hoặc artifact không verify local → STOP, không claim OCR artifact pass.
 
 ---
 
@@ -224,12 +221,12 @@ def needs_vietocr(paddle_text: str | None, conf: float | None) -> bool:
 2. Multimedia mở task tracker theo §2 + §3 (12 acceptance items).
 3. Multimedia commit thành các micro-PR ≤200 dòng/lần per VibeCode Bước 3:
    - PR1: P0-A test fix + P1-A dead code cleanup.
-   - PR2: Q1+Q2 (5+5 phút) + đo time + log.
-   - PR3: Q3+Q4 + đo time + log + P0-C docstring đóng cùng Q4.
+   - PR2: GPU flag + Q1 + Kaggle preflight/runtime checks wired to `ocr_run_manifest`.
+   - PR3: Q3 + đo time/log + P0-C docstring truthfulness.
    - PR4: P1-B (manifest), P1-C (language), P1-E (backup).
    - PR5: P0-B report rewrite + P1-D sample handoff commit.
-4. Leader re-review sau PR5, mở W3 contract nếu Q5/GPU cần.
+4. Leader re-review sau PR5; W3 chỉ mở Tier-B retrieval correction / blur rejection / multi-frame voting nếu cần.
 
 ---
 
-*(Contract tạo ngày 2026-05-29 sau khi test OCRV4.zip reproducible CER 28.3% / WER 38.5%. Quyết định: KHÔNG chấp nhận trade-off 3× thời gian ở implementation hiện tại — pivot sang Speed-Preserving HD theo §3. Chờ approve.)*
+*(Contract tạo ngày 2026-05-29 sau khi test OCRV4.zip reproducible CER 28.3% / WER 38.5%. Revision: W2 primary path đổi sang Kaggle/GPU OCR artifact + CPU fallback; W2 chỉ giữ Q1/Q3. Chờ approve.)*
