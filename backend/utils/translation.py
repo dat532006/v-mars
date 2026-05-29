@@ -7,7 +7,14 @@ import os
 import re
 import urllib.request
 
-from backend.utils.translation_dict import FILLER, PHRASES, PROTECTED_TERMS, ROMANIZED, VI_RESIDUAL, WORDS
+from backend.utils.translation_dict import (
+    FILLER,
+    PHRASES,
+    PROTECTED_TERMS,
+    ROMANIZED,
+    VI_RESIDUAL,
+    WORDS,
+)
 
 VI_RE = re.compile(
     r"[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩị"
@@ -84,16 +91,20 @@ def _clean_english(text: str) -> str:
     )
     text = " ".join(token for token in WORD_RE.findall(text) if _looks_english_token(token))
     text = re.sub(r"\broad\s+mountain\b", "mountain road", text, flags=re.I)
-    text = re.sub(r"\bsign\s+(.+?)\s+(red|blue|yellow|white|black)\b", r"\2 \1 sign", text, flags=re.I)
+    text = re.sub(
+        r"\bsign\s+(.+?)\s+(red|blue|yellow|white|black)\b", r"\2 \1 sign", text, flags=re.I
+    )
     return _dedupe_or_phrases(re.sub(r"\s+", " ", text).strip())
 
 
 def _has_vietnamese(text: str) -> bool:
-    return VI_RE.search(text) is not None or any(token.lower() in VI_RESIDUAL for token in WORD_RE.findall(text))
+    return VI_RE.search(text) is not None or any(
+        token.lower() in VI_RESIDUAL for token in WORD_RE.findall(text)
+    )
 
 
 def _clean_ocr_candidate(text: str) -> str:
-    text = CONTEXT_TAIL_RE.sub("", text.strip(" .;:()[]{}\"\'"))
+    text = CONTEXT_TAIL_RE.sub("", text.strip(" .;:()[]{}\"'"))
     keep: list[str] = []
     for token in WORD_RE.findall(text):
         if re.fullmatch(r"[A-Z0-9]{2,}|VF\s?\d+", token) or token[:1].isupper() or token.isdigit():
@@ -150,27 +161,59 @@ def generate_query_variants(query_vi: str, query_en: str | None = None) -> list[
     lower = query_vi.lower()
     variants = [base] if base else []
     if "hà giang" in lower and "đèo" in lower:
-        variants += ["Ha Giang mountain pass", "Ha Giang winding road", "motorbike on mountain road Vietnam"]
+        variants += [
+            "Ha Giang mountain pass",
+            "Ha Giang winding road",
+            "motorbike on mountain road Vietnam",
+        ]
     elif "xe máy" in lower:
         variants += _motorbike_variants(base)
     elif "ô tô" in lower or "xe hơi" in lower or re.search(r"\bxe\b", lower):
-        variants += [base.replace("car", "vehicle"), "car on street", "vehicle near storefront", "vehicle on road"]
+        variants += [
+            base.replace("car", "vehicle"),
+            "car on street",
+            "vehicle near storefront",
+            "vehicle on road",
+        ]
     elif re.search(r"\b3\b|ba người", lower) or "three people" in base.lower():
-        variants += ["three people wearing blue shirts", "three people in blue shirts", "group of three people"]
+        variants += [
+            "three people wearing blue shirts",
+            "three people in blue shirts",
+            "group of three people",
+        ]
     elif "vinfast" in lower:
         variants += ["VinFast electric SUV", "white VinFast SUV", "VinFast vehicle"]
     elif any(term in lower for term in ("ubnd", "vtv", "pbs", "logo", "chữ", "text")):
-        variants += [f"{_keyword_for_variant(kw)} text sign" for kw in extract_ocr_keywords(query_vi)[:2]]
+        variants += [
+            f"{_keyword_for_variant(kw)} text sign" for kw in extract_ocr_keywords(query_vi)[:2]
+        ]
         variants.append("OCR text in video frame")
     elif "chợ" in lower:
-        variants += ["Vietnamese traditional market", "market stalls and shoppers", "people buying and selling"]
+        variants += [
+            "Vietnamese traditional market",
+            "market stalls and shoppers",
+            "people buying and selling",
+        ]
     elif "vịnh" in lower or "hạ long" in lower:
-        variants += ["Ha Long Bay limestone islands", "limestone islands on water", "Vietnam bay landscape"]
+        variants += [
+            "Ha Long Bay limestone islands",
+            "limestone islands on water",
+            "Vietnam bay landscape",
+        ]
     else:
         words = [word for word in base.split() if word.lower() not in FILLER]
-        variants += [" ".join(words[:5]), " ".join(words[-5:]), f"Vietnam {base}".strip(), "Vietnam visual scene"]
+        variants += [
+            " ".join(words[:5]),
+            " ".join(words[-5:]),
+            f"Vietnam {base}".strip(),
+            "Vietnam visual scene",
+        ]
     if re.search(r"\bthree people\b", base, flags=re.I):
-        variants += ["three people in blue shirts", "group of three people", "people wearing blue clothes"]
+        variants += [
+            "three people in blue shirts",
+            "group of three people",
+            "people wearing blue clothes",
+        ]
     return _dedupe_variants(variants)
 
 
@@ -183,7 +226,12 @@ def _motorbike_variants(base: str) -> list[str]:
             "motorbike on city road",
         ]
     color = next((c for c in ("red", "blue", "yellow", "white", "black") if c in base), "")
-    return [f"{color} motorbike".strip(), f"{color} motorcycle".strip(), f"{color} scooter".strip(), "motorbike on road"]
+    return [
+        f"{color} motorbike".strip(),
+        f"{color} motorcycle".strip(),
+        f"{color} scooter".strip(),
+        "motorbike on road",
+    ]
 
 
 def _dedupe_variants(variants: list[str]) -> list[str]:
