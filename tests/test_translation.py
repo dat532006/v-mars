@@ -1,47 +1,57 @@
 """Tests for W2 Vietnamese query expansion utility."""
 
-import re
-
 from backend.utils.translation import (
     extract_ocr_keywords,
     generate_query_variants,
     translate_vi_to_en,
 )
 
-_VI_RE = re.compile(
-    r"[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệ"
-    r"ìíỉĩịòóỏõọôồốổỗộơờớởỡợ"
-    r"ùúủũụưừứửữựỳýỷỹỵđ]",
-    re.IGNORECASE,
-)
+
+def test_required_smoke_cases() -> None:
+    assert translate_vi_to_en("xe máy đỏ") == "red motorbike"
+    assert {"red motorbike", "red motorcycle", "red scooter"}.issubset(
+        set(generate_query_variants("xe máy đỏ"))
+    )
+    assert "Ha Giang" in translate_vi_to_en("đường đèo Hà Giang")
+    assert extract_ocr_keywords("biển UBND") == ["UBND"]
+    assert translate_vi_to_en("3 người mặc áo xanh") == "three people wearing blue shirts"
 
 
-def test_red_motorbike_variants() -> None:
-    variants = generate_query_variants("xe máy đỏ")
-    assert "red motorbike" in variants
-    assert "red motorcycle" in variants
-    assert "red scooter" in variants
-    assert len(variants) <= 5
+def test_no_decomposed_vietnamese_fragments() -> None:
+    assert translate_vi_to_en("các con chó mèo") == "cats and dogs"
+    assert translate_vi_to_en("biển hiệu UBND phường 5 màu đỏ") == "red UBND ward 5 sign"
+    assert translate_vi_to_en("ô tô quan sát mặt tiền nhà") == "car near house facade"
 
 
-def test_ocr_ubnd_preserved() -> None:
-    assert "UBND" in extract_ocr_keywords("người phụ nữ đứng trước biển UBND")
-    assert translate_vi_to_en("biển UBND") == "UBND sign"
+def test_no_accent_vietnamese_residual_tokens_are_guarded() -> None:
+    assert translate_vi_to_en("xe đỏ chạy nhanh") == "red vehicle riding fast"
+    assert (
+        translate_vi_to_en("xe máy chạy nhanh giữa các tòa nhà cao tầng tại Sài Gòn")
+        == "motorbike riding fast among high-rise buildings in Saigon"
+    )
 
 
-def test_three_people_blue_shirts() -> None:
-    query_en = translate_vi_to_en("3 người mặc áo xanh")
-    assert query_en == "three people wearing blue shirts"
-    assert len(generate_query_variants("3 người mặc áo xanh", query_en)) >= 3
+def test_ocr_cue_does_not_over_extract_context() -> None:
+    assert extract_ocr_keywords("khung hình có chữ Vietnam hoặc Vietnamese trong bản tin") == [
+        "Vietnam",
+        "Vietnamese",
+    ]
 
 
-def test_title_case_ocr_after_cue() -> None:
-    keywords = extract_ocr_keywords("khung hình có chữ Vietnam hoặc Vietnamese")
-    assert "Vietnam" in keywords
-    assert "Vietnamese" in keywords
+def test_generic_or_dedupe_for_romanized_places() -> None:
+    assert translate_vi_to_en("khung hình có chữ Mũi Né hoặc Mui Ne") == "frame containing text Mui Ne"
+    assert translate_vi_to_en("khung hình có chữ Hội An hoặc Hoi An") == "frame containing text Hoi An"
+    assert translate_vi_to_en("khung hình có chữ Saigon hoặc Sài Gòn") == "frame containing text Saigon"
 
 
-def test_fallback_has_no_residual_vietnamese() -> None:
-    query_en = translate_vi_to_en("đường đèo Hà Giang với núi đá và xe máy đi trên đường")
-    assert not _VI_RE.search(query_en)
-    assert "Ha Giang" in query_en
+def test_variants_are_three_to_five_and_clean() -> None:
+    queries = [
+        "các con chó mèo",
+        "khung hình có chữ Vietnam hoặc Vietnamese trong bản tin",
+        "xe đỏ chạy nhanh",
+        "xe máy chạy nhanh giữa các tòa nhà cao tầng tại Sài Gòn",
+    ]
+    for query in queries:
+        variants = generate_query_variants(query)
+        assert 3 <= len(variants) <= 5
+        assert all("ph ng" not in variant and "t a" not in variant for variant in variants)

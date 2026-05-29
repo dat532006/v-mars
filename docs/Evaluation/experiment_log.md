@@ -164,12 +164,23 @@ Mỗi entry theo format:
 | 2026-05-21 | W1 OpenCLIP + FAISS real retrieval baseline | N/A | N/A | N/A | N/A | 2369ms |
 | 2026-05-22 | W1 OpenCLIP + FAISS full sample_v001 rebuild | N/A | N/A | N/A | N/A | 74ms |
 
-## 2026-05-27 — W2 LLM Query Expansion Utility Smoke Benchmark \(corrected after review\)
+## 2026-05-26 — W2 LLM Query Expansion Utility Smoke Benchmark
 
-- Thay đổi: sửa `backend/utils/translation.py` để fallback VI→EN không để lọt tiếng Việt thô vào `query_en`, thêm residual-Vietnamese guard, cue-based OCR keyword extraction, và variants 3–5 items cho query thường.
-- Method: `fallback_dict` official W2 path. Official Gemini/OpenAI project API approval remains **PENDING**. Personal-key Gemini smoke may be used only as non-official local evidence and must not be reported as project API PASS.
-- Config: external API disabled by default via `ENABLE_EXTERNAL_API=false`; optional API model default synced to `gemini-2.5-flash` behind `ENABLE_EXTERNAL_API=true`.
-- Queries tested: 20 query expansion/eval entries in `docs/ContractForAI/LLMEngineer/phase1/W2/translation_eval_log_w2.md`.
-- Translation smoke result: clean pass 20/20; all entries have `query_en_clean=true`; required cases pass (`xe máy đỏ`, `đường đèo Hà Giang`, `biển UBND`, `VTV/VinFast`, `3 người mặc áo xanh`).
-- Benchmark artifact note: previous `data/eval/reports/benchmark_report_20260526_080703.json` is mock vector-only / harness smoke and does **not** validate query expansion quality. It is not used as LLM W2 evidence.
-- Retrieval quality status: pending Retrieval hybrid runtime, real FAISS availability, and OCR BM25 index. No p@5/p@10/MRR quality claim is made here.
+- Thay đổi: thêm `backend/utils/translation.py` với fallback dictionary VI→EN, query variants, và OCR keyword preservation cho payload `query_vi/query_en/query_variants_en/ocr_keywords`.
+- Method: `fallback_dict`; Gemini/OpenAI API path chưa được claim pass vì runtime hiện tại không có API key, chỉ fallback khi `ENABLE_EXTERNAL_API=true` nhưng thiếu key.
+- Queries tested: 20 query expansion/eval entries trong `docs/ContractForAI/LLMEngineer/phase1/W2/translation_eval_log_w2.md`; benchmark API thử với 60 query seed và 28 verified ground truth.
+- Benchmark command: `python scripts/benchmark.py --queries data/eval/queries.jsonl --ground-truth data/eval/ground_truth_w2_verified.jsonl --output-dir data/eval/reports --use-ocr true`.
+- Benchmark artifact note: previous mock-mode benchmark artifact was removed from LLM evidence because it did not exercise `translation.py`.
+- Result note: API smoke connected, but backend reported mock mode / FAISS index not found, so all queries returned 0 results and quality metrics were `P@5=0.0`, `P@10=0.0`, `MRR=0.0`. This is not a valid retrieval quality sign-off; quality benchmark remains pending Retrieval hybrid v0 + real index/OCR BM25. It must not be used as LLM query-expansion quality evidence.
+
+
+### [2026-05-29] W2 LLM Query Expansion review-v2 fix
+- **Người:** LLM/Agent Engineer
+- **Nhánh:** `feature/W2-llm-query-expansion`
+- **Module:** M08 Query Understanding utility prototype
+- **Thay đổi:** Fixed review-v2 blockers in fallback translation: Unicode token-level guard, no-accent residual guard, OCR cue context trimming, generic romanized duplicate dedupe, and regenerated 20-entry eval log.
+- **Config:** `ENABLE_EXTERNAL_API=false`, fallback dictionary/rule-based mode; official Gemini/OpenAI API approval pending.
+- **Dataset:** 20 translation eval entries plus review-v2 stress cases.
+- **Kết quả:** Manual V2 review smoke PASS; `query_en` outputs contain no decomposed Vietnamese fragments; variants remain 3–5; OCR keywords preserve Vietnam/Vietnamese, Hanoi/Hà Nội, Mui Ne/Mũi Né, Hoi An/Hội An.
+- **Kết luận:** Keep for re-review. Retrieval-quality benchmark remains pending W3/runtime integration.
+- **Notes:** Fallback output is optimized as concise CLIP/search phrases, not natural sentence translation.

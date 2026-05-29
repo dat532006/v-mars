@@ -17,6 +17,53 @@
 
 ```json
 {
+  "query_vi": "ô tô quan sát mặt tiền nhà",
+  "query_en": "car near house facade",
+  "query_variants_en": [
+    "car near house facade",
+    "vehicle near house facade",
+    "car on street",
+    "vehicle near storefront",
+    "vehicle on road"
+  ],
+  "ocr_keywords": []
+}
+```
+
+```json
+{
+  "query_vi": "biển hiệu UBND phường 5 màu đỏ",
+  "query_en": "red UBND ward 5 sign",
+  "query_variants_en": [
+    "red UBND ward 5 sign",
+    "UBND text sign",
+    "OCR text in video frame"
+  ],
+  "ocr_keywords": [
+    "UBND"
+  ]
+}
+```
+
+```json
+{
+  "query_vi": "xe máy chạy nhanh giữa các tòa nhà cao tầng tại Sài Gòn",
+  "query_en": "motorbike riding fast among high-rise buildings in Saigon",
+  "query_variants_en": [
+    "motorbike riding fast among high-rise buildings in Saigon",
+    "motorcycle riding in Saigon street",
+    "motorbike among high-rise buildings",
+    "urban motorbike traffic in Saigon",
+    "motorbike on city road"
+  ],
+  "ocr_keywords": [
+    "Sài Gòn"
+  ]
+}
+```
+
+```json
+{
   "query_vi": "xe máy đỏ",
   "query_en": "red motorbike",
   "query_variants_en": [
@@ -59,23 +106,6 @@
 
 ```json
 {
-  "query_vi": "khung hình có chữ VinFast hoặc VF 9",
-  "query_en": "frame containing text VinFast or VF 9",
-  "query_variants_en": [
-    "frame containing text VinFast or VF 9",
-    "VinFast electric SUV",
-    "white VinFast SUV",
-    "VinFast vehicle"
-  ],
-  "ocr_keywords": [
-    "VinFast",
-    "VF 9"
-  ]
-}
-```
-
-```json
-{
   "query_vi": "khung hình có logo hoặc chữ VTV World",
   "query_en": "frame containing logo or text VTV World",
   "query_variants_en": [
@@ -105,41 +135,10 @@
 }
 ```
 
-```json
-{
-  "query_vi": "khung hình có chữ Hanoi hoặc Hà Nội",
-  "query_en": "frame containing text Hanoi",
-  "query_variants_en": [
-    "frame containing text Hanoi",
-    "Hanoi text sign",
-    "OCR text in video frame"
-  ],
-  "ocr_keywords": [
-    "Hà Nội",
-    "Hanoi"
-  ]
-}
-```
-
-```json
-{
-  "query_vi": "cảnh đường đèo Hà Giang có xe máy và phong cảnh núi đá",
-  "query_en": "Ha Giang mountain pass with motorbike and rocky mountain scenery",
-  "query_variants_en": [
-    "Ha Giang mountain pass with motorbike and rocky mountain scenery",
-    "Ha Giang mountain pass",
-    "Ha Giang winding road",
-    "motorbike on mountain road Vietnam"
-  ],
-  "ocr_keywords": []
-}
-```
-
 ## Known limitations
 
 - Official project API approval is pending; personal-key smoke tests are non-official evidence only.
 - API path is disabled by default and should only run with `ENABLE_EXTERNAL_API=true` plus approved Gemini/OpenAI credentials.
-- Fallback dictionary is a W2 best-effort utility, not a production Vietnamese parser.
+- Fallback dictionary is a W2 best-effort utility optimized for CLIP/search phrases, not natural sentence translation.
 - OCR/retrieval quality benchmark is pending `hybrid_search.py`, real FAISS runtime, and OCR text index from Retrieval/Multimedia.
-- This handoff only defines payload shape and field routing for early hybrid testing.
-- Runtime integration (tự động sinh `query_en` trước CLIP) KHÔNG thuộc W2: utility chỉ được gọi khi search-path owner (Leader/Retrieval) wire vào `/api/search`. Theo taskbrief 2.6D đây là W3 production `query_parser.py`; W2 chỉ bàn giao utility + payload contract.
+- Runtime integration (tự động sinh `query_en` trước CLIP) KHÔNG thuộc W2; W2 bàn giao utility + payload contract only.

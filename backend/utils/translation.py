@@ -1,8 +1,4 @@
-"""Vietnamese to English query expansion helpers for V-MARS W2.
-
-This module is a lightweight W2 prototype. It preserves OCR/proper-noun
-keywords for BM25 and produces English text for OpenCLIP vector search.
-"""
+"""Vietnamese to English query expansion helpers for V-MARS W2."""
 
 from __future__ import annotations
 
@@ -11,149 +7,32 @@ import os
 import re
 import urllib.request
 
-PROTECTED_TERMS: tuple[str, ...] = (
-    "UBND",
-    "VTV",
-    "VTV4",
-    "VNA",
-    "VinFast",
-    "VF9",
-    "VF8",
-    "VF 9",
-    "VF 8",
-    "Hà Nội",
-    "Hội An",
-    "Mũi Né",
-    "Ha Giang",
-    "Sài Gòn",
-    "Saigon",
-    "PBS",
-    "Agent Orange",
-    "The Vietnam War",
+from backend.utils.translation_dict import FILLER, PHRASES, PROTECTED_TERMS, ROMANIZED, VI_RESIDUAL, WORDS
+
+VI_RE = re.compile(
+    r"[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩị"
+    r"òóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]",
+    re.I,
 )
-
-_ROMANIZED: tuple[tuple[str, str], ...] = (
-    ("Hà Nội", "Hanoi"),
-    ("Hội An", "Hoi An"),
-    ("Mũi Né", "Mui Ne"),
-    ("Sài Gòn", "Saigon"),
-    ("Việt Nam", "Vietnam"),
-)
-
-_PHRASES: tuple[tuple[str, str], ...] = (
-    ("cảnh tư liệu hoặc phỏng vấn", "archival footage or interview scene"),
-    ("ô tô lùi vào cửa hàng", "car backing into a store"),
-    ("mặt tiền cửa hàng", "storefront"),
-    ("đường đèo Hà Giang", "Ha Giang mountain pass"),
-    ("đèo Hà Giang", "Ha Giang mountain pass"),
-    ("vịnh Hạ Long", "Ha Long Bay"),
-    ("đảo đá vôi", "limestone islands"),
-    ("mặt nước", "water surface"),
-    ("góc nhìn từ phía sau", "rear view from behind"),
-    ("dòng giao thông", "traffic flow"),
-    ("chợ truyền thống Việt Nam", "Vietnamese traditional market"),
-    ("chợ truyền thống", "traditional market"),
-    ("sạp hàng", "market stalls"),
-    ("biến đổi khí hậu", "climate change"),
-    ("Chiến tranh Việt Nam", "Vietnam War"),
-    ("khung hình có logo hoặc chữ", "frame containing logo or text"),
-    ("khung hình có chữ", "frame containing text"),
-    ("khung hình có logo", "frame containing logo"),
-    ("ba người mặc áo xanh", "three people wearing blue shirts"),
-    ("3 người mặc áo xanh", "three people wearing blue shirts"),
-    ("xe máy màu đỏ", "red motorbike"),
-    ("xe máy đỏ", "red motorbike"),
-    ("xe điện VinFast SUV", "VinFast electric SUV"),
-    ("biển UBND", "UBND sign"),
-    ("đồi cát", "sand dunes"),
-    ("làng chài", "fishing village"),
-    ("phố cổ", "old town"),
-    ("đường phố", "street"),
-    ("đường núi", "mountain road"),
-)
-
-_WORDS: dict[str, str] = {
-    "đỏ": "red",
-    "xanh": "blue",
-    "vàng": "yellow",
-    "trắng": "white",
-    "đen": "black",
-    "cam": "orange",
-    "tím": "purple",
-    "xe máy": "motorbike",
-    "ô tô": "car",
-    "xe hơi": "car",
-    "xe đạp": "bicycle",
-    "thuyền": "boat",
-    "tàu": "ship",
-    "xe buýt": "bus",
-    "người": "people",
-    "phụ nữ": "woman",
-    "nam giới": "man",
-    "áo": "shirt",
-    "cửa hàng": "store",
-    "đường": "road",
-    "chợ": "market",
-    "biển hiệu": "sign",
-    "biển": "sea",
-    "núi đá": "rocky mountain",
-    "núi": "mountain",
-    "đèo": "mountain pass",
-    "làng": "village",
-    "đi": "moving",
-    "đang": "",
-    "di chuyển": "moving",
-    "chạy": "riding",
-    "đứng": "standing",
-    "trước": "in front of",
-    "ngồi": "sitting",
-    "mua bán": "buying and selling",
-    "xuất hiện": "appearing",
-    "nhiều": "many",
-    "một": "a",
-    "chiếc": "a",
-    "hai": "two",
-    "ba": "three",
-    "3": "three",
-    "hoặc": "or",
-    "và": "and",
-    "trên": "on",
-    "với": "with",
-    "trong": "in",
-    "về": "about",
-    "của": "of",
-    "có": "with",
-    "các": "",
-    "khu": "",
-    "giữa": "among",
-    "từ": "from",
-    "phía sau": "behind",
-    "video": "video",
-    "chữ": "text",
-    "logo": "logo",
-    "màu": "",
-}
-
-_VI_RE = re.compile(r"[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]", re.I)
-_CUE_RE = re.compile(r"(?:chữ|text|logo|biển|dòng chữ)\s+([^,.;]+)", re.I)
-_FILLER = {"or", "and", "with", "on", "in", "about", "of", "a", "the", "from"}
+WORD_RE = re.compile(r"[^\W_]+(?:[-'][^\W_]+)?", re.UNICODE)
+CUE_RE = re.compile(r"(?:chữ|text|logo|biển|dòng chữ)\s+([^,.;]+)", re.I)
+CONTEXT_TAIL_RE = re.compile(r"\s+(?:trong|trên|ở|tại|với|của|về).*$", re.I)
 
 
 def _external_translate(query: str) -> str | None:
     api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
     if not api_key:
         return None
-    model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
-    model = model.removeprefix("models/")
+    model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").removeprefix("models/")
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
     prompt = (
         "Translate this Vietnamese multimedia retrieval query to concise English for CLIP search. "
-        "Preserve proper nouns and OCR terms exactly. Return only the English query. Query: "
-        f"{query}"
+        "Preserve proper nouns and OCR terms exactly. Return only the English query. "
+        f"Query: {query}"
     )
     request = urllib.request.Request(
         url,
-        data=json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8"),
+        data=json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode(),
         headers={"Content-Type": "application/json"},
         method="POST",
     )
@@ -166,23 +45,66 @@ def _external_translate(query: str) -> str | None:
     return text.strip().strip('"') or None
 
 
+def _looks_english_token(token: str) -> bool:
+    lower = token.lower()
+    asciiish = re.fullmatch(r"[A-Za-z0-9]+(?:[-'][A-Za-z0-9]+)?", token)
+    return bool(asciiish) and not VI_RE.search(token) and lower not in VI_RESIDUAL
+
+
+def _dedupe_or_phrases(text: str) -> str:
+    pattern = r"([A-Z][A-Za-z0-9]*(?:\s+[A-Z][A-Za-z0-9]*){0,3})\s+or\s+"
+    while True:
+        new_text = re.sub(pattern, r"\1", text, flags=re.I)
+        if new_text == text:
+            break
+        text = new_text
+    parts = [part.strip() for part in re.split(r"\s+or\s+", text, flags=re.I)]
+    if len(parts) < 2:
+        return text
+    out: list[str] = []
+    seen: set[str] = set()
+    for part in parts:
+        key = re.sub(r"[^a-z0-9]", "", part.lower())
+        if not key:
+            continue
+        if any(prev.endswith(key) for prev in seen):
+            continue
+        if key not in seen:
+            out.append(part)
+            seen.add(key)
+    return " or ".join(out)
+
+
 def _clean_english(text: str) -> str:
     text = re.sub(
-        r"\b(motorbike|car|bus|bicycle)\s+(red|blue|yellow|white|black|orange|purple)\b",
+        r"\b(motorbike|car|bus|bicycle|vehicle)\s+(red|blue|yellow|white|black|orange|purple)\b",
         r"\2 \1",
         text,
         flags=re.I,
     )
-    tokens = re.findall(r"[A-Za-z0-9]+(?:[-'][A-Za-z0-9]+)?", text)
-    clean = [token for token in tokens if not _VI_RE.search(token)]
-    text = " ".join(clean)
-    text = re.sub(r"\b(road)\s+(mountain)\b", "mountain road", text, flags=re.I)
-    text = re.sub(r"\s+", " ", text).strip()
-    return text
+    text = " ".join(token for token in WORD_RE.findall(text) if _looks_english_token(token))
+    text = re.sub(r"\broad\s+mountain\b", "mountain road", text, flags=re.I)
+    text = re.sub(r"\bsign\s+(.+?)\s+(red|blue|yellow|white|black)\b", r"\2 \1 sign", text, flags=re.I)
+    return _dedupe_or_phrases(re.sub(r"\s+", " ", text).strip())
 
 
 def _has_vietnamese(text: str) -> bool:
-    return bool(_VI_RE.search(text))
+    return VI_RE.search(text) is not None or any(token.lower() in VI_RESIDUAL for token in WORD_RE.findall(text))
+
+
+def _clean_ocr_candidate(text: str) -> str:
+    text = CONTEXT_TAIL_RE.sub("", text.strip(" .;:()[]{}\"\'"))
+    keep: list[str] = []
+    for token in WORD_RE.findall(text):
+        if re.fullmatch(r"[A-Z0-9]{2,}|VF\s?\d+", token) or token[:1].isupper() or token.isdigit():
+            keep.append(token)
+        elif keep:
+            break
+    return " ".join(keep).strip()
+
+
+def _keyword_for_variant(keyword: str) -> str:
+    return translate_vi_to_en(keyword) if _has_vietnamese(keyword) else keyword
 
 
 def extract_ocr_keywords(query_vi: str) -> list[str]:
@@ -191,10 +113,10 @@ def extract_ocr_keywords(query_vi: str) -> list[str]:
     for term in PROTECTED_TERMS:
         if re.search(re.escape(term), query_vi, flags=re.IGNORECASE) and term not in found:
             found.append(term)
-    for chunk in _CUE_RE.findall(query_vi):
+    for chunk in CUE_RE.findall(query_vi):
         for term in re.split(r"\s+hoặc\s+|\s+or\s+|/|,", chunk, flags=re.I):
-            clean = term.strip(" .;:()[]{}\"'")
-            if re.search(r"[A-ZĐ][\wĐđ]+|\b[A-ZĐ0-9]{2,}\b", clean) and clean not in found:
+            clean = _clean_ocr_candidate(term)
+            if clean and clean not in found:
                 found.append(clean)
     for match in re.findall(r"\b[A-ZĐ]{2,}(?:\s+[A-ZĐ0-9]{2,})*\b|\bVF\s?\d+\b", query_vi):
         clean = re.sub(r"\s+", " ", match.strip())
@@ -213,15 +135,13 @@ def translate_vi_to_en(query: str) -> str:
         if translated:
             return translated
     result = query_clean
-    for vi_text, en_text in sorted(_PHRASES, key=lambda item: len(item[0]), reverse=True):
+    for vi_text, en_text in sorted(PHRASES, key=lambda item: len(item[0]), reverse=True):
         result = re.sub(re.escape(vi_text), en_text, result, flags=re.I)
-    for vi_text, en_text in _ROMANIZED:
+    for vi_text, en_text in ROMANIZED:
         result = re.sub(re.escape(vi_text), en_text, result, flags=re.I)
-    for vi_text, en_text in sorted(_WORDS.items(), key=lambda item: len(item[0]), reverse=True):
+    for vi_text, en_text in sorted(WORDS.items(), key=lambda item: len(item[0]), reverse=True):
         result = re.sub(rf"(?<!\w){re.escape(vi_text)}(?!\w)", en_text, result, flags=re.I)
-    result = _clean_english(result)
-    result = re.sub(r"\b(Hanoi)\s+or\s+\1\b", r"\1", result, flags=re.I)
-    return result or "visual search query"
+    return _clean_english(result) or "visual search query"
 
 
 def generate_query_variants(query_vi: str, query_en: str | None = None) -> list[str]:
@@ -230,56 +150,46 @@ def generate_query_variants(query_vi: str, query_en: str | None = None) -> list[
     lower = query_vi.lower()
     variants = [base] if base else []
     if "hà giang" in lower and "đèo" in lower:
-        variants += [
-            "Ha Giang mountain pass",
-            "Ha Giang winding road",
-            "motorbike on mountain road Vietnam",
-        ]
+        variants += ["Ha Giang mountain pass", "Ha Giang winding road", "motorbike on mountain road Vietnam"]
     elif "xe máy" in lower:
-        color = next((c for c in ("red", "blue", "yellow", "white", "black") if c in base), "")
-        variants += [
-            f"{color} motorbike".strip(),
-            f"{color} motorcycle".strip(),
-            f"{color} scooter".strip(),
-            "motorbike on road",
-        ]
-    elif "ô tô" in lower or "xe hơi" in lower:
-        variants += [base.replace("car", "vehicle"), "car on street", "vehicle near storefront"]
+        variants += _motorbike_variants(base)
+    elif "ô tô" in lower or "xe hơi" in lower or re.search(r"\bxe\b", lower):
+        variants += [base.replace("car", "vehicle"), "car on street", "vehicle near storefront", "vehicle on road"]
     elif re.search(r"\b3\b|ba người", lower) or "three people" in base.lower():
-        variants += [
-            "three people wearing blue shirts",
-            "three people in blue shirts",
-            "group of three people",
-        ]
+        variants += ["three people wearing blue shirts", "three people in blue shirts", "group of three people"]
     elif "vinfast" in lower:
         variants += ["VinFast electric SUV", "white VinFast SUV", "VinFast vehicle"]
-    elif any(term in lower for term in ("ubnd", "vtv", "pbs", "logo", "chữ")):
-        keywords = extract_ocr_keywords(query_vi)
-        variants += [f"{kw} text sign" for kw in keywords[:2]] + ["OCR text in video frame"]
+    elif any(term in lower for term in ("ubnd", "vtv", "pbs", "logo", "chữ", "text")):
+        variants += [f"{_keyword_for_variant(kw)} text sign" for kw in extract_ocr_keywords(query_vi)[:2]]
+        variants.append("OCR text in video frame")
     elif "chợ" in lower:
-        variants += [
-            "Vietnamese traditional market",
-            "market stalls and shoppers",
-            "people buying and selling",
-        ]
+        variants += ["Vietnamese traditional market", "market stalls and shoppers", "people buying and selling"]
     elif "vịnh" in lower or "hạ long" in lower:
-        variants += [
-            "Ha Long Bay limestone islands",
-            "limestone islands on water",
-            "Vietnam bay landscape",
-        ]
+        variants += ["Ha Long Bay limestone islands", "limestone islands on water", "Vietnam bay landscape"]
     else:
-        words = [w for w in base.split() if w.lower() not in _FILLER]
-        variants += [" ".join(words[:5]), " ".join(words[-5:]), f"Vietnam {base}".strip()]
+        words = [word for word in base.split() if word.lower() not in FILLER]
+        variants += [" ".join(words[:5]), " ".join(words[-5:]), f"Vietnam {base}".strip(), "Vietnam visual scene"]
     if re.search(r"\bthree people\b", base, flags=re.I):
-        variants += [
-            "three people in blue shirts",
-            "group of three people",
-            "people wearing blue clothes",
+        variants += ["three people in blue shirts", "group of three people", "people wearing blue clothes"]
+    return _dedupe_variants(variants)
+
+
+def _motorbike_variants(base: str) -> list[str]:
+    if "saigon" in base.lower() or "high-rise" in base.lower():
+        return [
+            "motorcycle riding in Saigon street",
+            "motorbike among high-rise buildings",
+            "urban motorbike traffic in Saigon",
+            "motorbike on city road",
         ]
+    color = next((c for c in ("red", "blue", "yellow", "white", "black") if c in base), "")
+    return [f"{color} motorbike".strip(), f"{color} motorcycle".strip(), f"{color} scooter".strip(), "motorbike on road"]
+
+
+def _dedupe_variants(variants: list[str]) -> list[str]:
     out: list[str] = []
     for variant in variants:
-        clean = re.sub(r"\s+", " ", variant).strip()
+        clean = re.sub(r"\s+", " ", _clean_english(variant)).strip()
         if clean and not _has_vietnamese(clean) and clean not in out:
             out.append(clean)
     return out[:5]
