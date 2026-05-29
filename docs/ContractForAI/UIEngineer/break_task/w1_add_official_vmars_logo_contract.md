@@ -1,12 +1,12 @@
 # CONTRACT — V-MARS Official Logo Integration
 
-> **Role:** UI Engineer  
-> **Phase:** 1 — Foundation | **Tuần:** W1 / Brand polish  
-> **Type:** Break Task / Brand Integration  
-> **Nguồn:** Logo V-MARS đã được tách thành brand assets + cấu trúc mẫu contract `Pasted markdown(20).md`  
-> **Nhánh:** `fix/W1-add-official-vmars-logo`  
-> **Ngày tạo contract:** 2026-05-21  
-> **Trạng thái:** ✅ APPROVED (v1 — 2026-05-21)  
+> **Role:** UI Engineer
+> **Phase:** 1 — Foundation | **Tuần:** W1 / Brand polish
+> **Type:** Break Task / Brand Integration
+> **Nguồn:** Logo V-MARS đã được tách thành brand assets + cấu trúc mẫu contract `Pasted markdown(20).md`
+> **Nhánh:** `fix/W1-add-official-vmars-logo`
+> **Ngày tạo contract:** 2026-05-21
+> **Trạng thái:** ✅ APPROVED (v1 — 2026-05-21)
 
 ---
 
