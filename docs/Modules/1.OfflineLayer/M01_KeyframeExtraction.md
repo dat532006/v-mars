@@ -19,6 +19,9 @@ Tách các frame đại diện (keyframe) từ video gốc. Đây là bước **
 | **Fixed-interval sampling** | ffmpeg | Mặc định: 1 frame/giây hoặc 1 frame/2 giây |
 | **Scene-change detection** | PySceneDetect `ContentDetector` | Phát hiện cắt cảnh, đổi shot |
 | **Adaptive** | PySceneDetect `AdaptiveDetector` | Video có camera chuyển động nhanh |
+| **Dense motion sampling (Tier 0 – T0.3)** | ffmpeg uniform N fps | Bắt khoảnh khắc nhanh (va chạm/rẽ/chuyển làn) trong shot động — bổ sung cho câu truy vấn sự kiện |
+
+> **🧩 Tier 0 – T0.3 (overlay, kích hoạt W4):** thêm *chế độ* dense sampling, KHÔNG thay mặc định. Quy tắc bắt buộc: **versioned/additive**, không `--force` overwrite frames/metadata/embeddings/FAISS index v001 đã có; chỉ tăng mật độ ở shot có chuyển động cao; đo số frame/giờ GPU trên sample trước khi cân nhắc chạy rộng. Định nghĩa Tier: `docs/RoadMap/MasterRoadMap.md` §"Nâng cấp Event/Temporal". Tier 1 (tracking M14 đọc các frame dày này) bắt đầu W5.
 
 ### Flow xử lý
 

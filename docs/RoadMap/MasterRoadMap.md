@@ -38,17 +38,46 @@
 - 🎯 `run_objects.py`: YOLOv8 → object metadata.
 - 🔀 Score fusion v1 (RRF).
 - 🧠 LLM query decomposition prototype.
-- 🖥️ UI: video preview + temporal navigation.
+- 🖥️ UI: video preview + temporal navigation. **(Tier 0 – T0.2: làm mượt temporal browse để người vận hành tự xử câu động.)**
 - **Output:** Hybrid search: visual + OCR + ASR + object.
 
 ### Tuần 4: Reranking + UI thi đấu (MVP4)
 - 🧠 SigLIP embedding (multi-model).
-- ⭐ VLM reranking (Qwen2.5-VL 7B) top 50.
+- ⭐ VLM reranking (Qwen2.5-VL 7B) top 50. **(Tier 0 – T0.1: thêm chế độ clip-level — chấm trên cụm 3–5 frame, toggle; mặc định single-frame cho KIS.)**
 - 🔀 Dynamic weight by query type.
 - ⌨️ UI: keyboard shortcuts, submit workflow.
 - 🔍 Search similar frame.
+- 🎬 **(Tier 0 – T0.3: thêm chế độ dense motion sampling vào `extract_frames.py`, versioned/additive — KHÔNG overwrite artifact M01 cũ.)**
 - 📊 Mock test 50 queries, measure p@10.
 - **Output:** Hệ thống đủ mock test kiểu VBS.
+
+---
+
+## 🧩 NÂNG CẤP EVENT / TEMPORAL RETRIEVAL — TIER 0 / TIER 1 (SINGLE SOURCE OF TRUTH)
+
+> Bối cảnh: lớp truy vấn **NL-based Traffic/Soccer Event** (chuỗi sự kiện theo thời gian + tình huống động) cần năng lực ngoài KIS frame-tĩnh. Quyết định chốt: chia 2 tier để không phá nền static (75% điểm) và không lãng phí trước khi biết đề BTC (25/6).
+> Contract gốc: `docs/ContractForAI/Leader/phase2/event_temporal_retrieval_upgrade_contract.md`.
+
+### ✅ Tier 0 — Overlay Phase 1 (kích hoạt NGAY, no-regret, dùng chung cả static & dynamic)
+
+| Mã | Hạng mục | Module | Tuần | Ràng buộc |
+|---|---|---|---|---|
+| T0.1 | Clip-level VLM rerank (3–5 frame/clip, toggle) | M11 | W4 | Mặc định single-frame cho KIS để giữ latency |
+| T0.2 | Temporal browse UI mượt (preview ±giây, neighbor, search-similar) | M12 | W3–W4 | Mở rộng cái đã plan, không rewrite |
+| T0.3 | Dense motion sampling ở shot động | M01 | W4 | Versioned/additive, KHÔNG `--force` lên artifact cũ |
+
+→ Tier 0 **không tạo module mới**, chỉ nâng cấp M01/M11/M12 đã có → **W1–W4 giữ nguyên khung roadmap**, chỉ W3/W4 đầy hơn chút. **Week 1 và Week 2 KHÔNG bị ảnh hưởng.**
+
+### ⏸️ Tier 1 — Phase 2, bắt đầu **W5** (GATED theo đề BTC 25/6)
+
+| Module | Tên | Vai trò |
+|---|---|---|
+| M14 (mới) | Object Tracking & Tracklets | Nối detection per-frame thành quỹ đạo (ByteTrack/IoU) |
+| M15 (mới) | Event/Action Detection | Motion-primitive (hình học, no-train) + VLM clip verify |
+| M16 (mới) | Temporal Event & Sequence Search | Decompose chuỗi sự kiện + verify thứ tự → segment |
+| M08↑ / M10↑ / M13↑ | Nâng cấp | Event decomposition / sequence-aware fusion / agent sequence tools |
+
+**Tiêu chí kích hoạt đầy đủ Tier 1 (quyết sau 25/6):** tỉ lệ câu động > 25%, **hoặc** đề bắt buộc thi tự động (agent), **hoặc** câu động không cho human-browse, **hoặc** có partial-credit đáng kể. Nếu không thỏa → giữ Tier 1 ở mức "suggest mode", ưu tiên static.
 
 ---
 
@@ -62,6 +91,8 @@
 - 🤖 Agent/auto search mode prototype.
 - 🔧 Temporal expansion nâng cao (shot-level).
 - 🖥️ UI performance optimization (< 200ms).
+- 🚦 **Tier 1 — W5 spike (đường base no-dep):** IoU-tracker + 3 motion-primitive (stop/turn/lane_change) trên 1 video traffic mẫu → quyết định go/no-go (M14/M15 prototype). Xem contract `event_temporal_retrieval_upgrade_contract.md`.
+- 🚦 **Tier 1 — W6:** pipeline event offline + EVENT INDEX + `/api/search/event` (traffic). **Chỉ commit đầy đủ nếu đề BTC 25/6 thỏa tiêu chí kích hoạt.**
 - 📄 Duy trì `docs/Architecture/architecture_overview.md` và các runbook sau review.
 
 ### Tuần 7-8: Adapt theo đề chính thức (25/6)
