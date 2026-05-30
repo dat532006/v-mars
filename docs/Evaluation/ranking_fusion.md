@@ -72,6 +72,15 @@ Weights phải nằm trong config file, không hard-code.
 | Balanced | 30 | Mock/agent mode |
 | Deep | 50 | Offline analysis, không dùng mặc định khi thi |
 
+**Chiều input (Tier 0 – T0.1, từ W4):** ngoài TopK còn có `rerank_mode`:
+
+| `rerank_mode` | Input cho VLM | Khi dùng |
+|---|---|---|
+| `frame` (mặc định) | 1 ảnh candidate | KIS / câu tĩnh, giữ latency thấp |
+| `clip` | cụm 3–5 frame quanh candidate | Câu động/sự kiện (vượt/quay đầu/nhường…) |
+
+> `clip` chậm hơn `frame` → chỉ bật cho top-K nhỏ. Event/sequence reasoning đầy đủ là Tier 1 (M14–M16, W5+), không thay thế bằng `rerank_mode=clip`.
+
 Final score đề xuất:
 
 ```text
@@ -84,6 +93,7 @@ Benchmark cần so sánh:
 - Top10 rerank.
 - Top30 rerank.
 - VLM yes/no prompt vs 0-10 prompt.
+- `rerank_mode=frame` vs `rerank_mode=clip` (p@5 và latency).
 
 ---
 

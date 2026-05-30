@@ -86,6 +86,13 @@ Submission Adapter + Logs
 | M12 Manual UI | Human-in-the-loop search, preview, filter, submit | Không tự quyết định auto-submit |
 | M13 Agent Mode | Planner, tool executor, evaluator, explain | Không thay thế UI manual fallback |
 
+### Nâng cấp Event/Temporal (Tier 0 Phase 1 / Tier 1 Phase 2)
+
+> Single source of truth: `docs/RoadMap/MasterRoadMap.md` §"Nâng cấp Event/Temporal". Contract: `docs/ContractForAI/Leader/phase2/event_temporal_retrieval_upgrade_contract.md`.
+
+- **Tier 0 (overlay Phase 1, không tạo module mới):** clip-level VLM rerank (M11), temporal browse UI (M12), dense motion sampling (M01). Không đổi boundary/data flow hiện có — chỉ thêm *chế độ*.
+- **Tier 1 (Phase 2, từ W5, GATED 25/6):** module mới M14 Object Tracking, M15 Event/Action Detection, M16 Temporal Event & Sequence Search; nâng cấp M08 (event decomposition), M10 (sequence-aware fusion), M13 (sequence tools). Thêm artifact `data/tracks/`, `data/events/` + EVENT INDEX (versioned, scope-aware) và endpoint `POST /api/search/event`. KHÔNG phá luồng KIS; event là nhánh song song có fallback KIS.
+
 ---
 
 ## 4. Data flow khi nhận dữ liệu BTC

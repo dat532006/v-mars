@@ -98,6 +98,7 @@ Agent/auto-search là module riêng **M13** trong `docs/Modules/2.OnlineLayer/M1
 - Show 5 neighboring frames (before/after)
 - Click neighbor → navigate to that frame
 - Shot boundary indicators
+- **(Tier 0 – T0.2)** Browse mượt để người vận hành **tự xử câu động** (chuỗi sự kiện/tình huống giao thông) bằng tay: scrub timeline nhanh, phím `[` `]` nhảy neighbor, xem liên tiếp các frame trong shot. Đây là cách lấy ~80% giá trị câu động ở Phase 1 mà KHÔNG cần automation event (Tier 1: M14–M16, bắt đầu W5). Xem `docs/RoadMap/MasterRoadMap.md` §"Nâng cấp Event/Temporal".
 
 ### 5. Filter Panel
 - Toggle: OCR search on/off

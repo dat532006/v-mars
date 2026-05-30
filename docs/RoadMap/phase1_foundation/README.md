@@ -3,6 +3,8 @@
 > **Mục tiêu:** Có hệ thống MVP chạy end-to-end: nhập text query → hiển thị top frame kết quả.
 > **Thời gian:** 19/5 → 15/6/2026 (4 tuần)
 > **Milestone cuối phase:** Mock test 50 queries, precision@10 > 0.5
+>
+> **🧩 Tier 0 (overlay Phase 1):** nâng cấp nhẹ trên module có sẵn để hỗ trợ câu động mà KHÔNG tạo module mới — T0.1 clip-level rerank (M11, W4), T0.2 temporal browse UI (M12, W3), T0.3 dense motion sampling (M01, W4). **W1 và W2 không bị ảnh hưởng.** Tier 1 (M14–M16 event/temporal) bắt đầu **W5**, gated theo đề BTC 25/6. Định nghĩa chuẩn: `docs/RoadMap/MasterRoadMap.md` §"Nâng cấp Event/Temporal".
 
 ---
 

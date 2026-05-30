@@ -80,6 +80,7 @@ Mỗi benchmark phải so sánh ít nhất baseline gần nhất.
 | Object | Without object vs object filter |
 | Fusion | Single best channel vs RRF vs weighted |
 | Rerank | No rerank vs VLM top10 vs VLM top30 |
+| Rerank mode (Tier 0) | `rerank_mode=frame` vs `rerank_mode=clip` (p@5 + latency) |
 | Agent | Manual search top5 vs agent top5 |
 | UI | Mouse workflow vs keyboard workflow |
 

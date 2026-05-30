@@ -123,6 +123,7 @@ Notes:
   "use_objects": true,
   "use_caption": false,
   "use_rerank": false,
+  "rerank_mode": "frame",
   "scope_id": null,
   "video_ids": [],
   "time_range": {"start": null, "end": null},
@@ -131,6 +132,8 @@ Notes:
   "top_k": 50
 }
 ```
+
+- `rerank_mode` (Tier 0 – T0.1, áp dụng W4): `"frame"` (mặc định, chấm 1 ảnh — cho KIS, latency thấp) hoặc `"clip"` (chấm cụm 3–5 frame quanh candidate — cho câu động/sự kiện). Chỉ có hiệu lực khi `use_rerank=true`. Bỏ field này → backend coi như `"frame"`. Event/sequence reasoning đầy đủ là Tier 1 (`POST /api/search/event`, từ W5+), không thuộc contract `/api/search` hiện tại.
 
 ---
 
