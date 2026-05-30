@@ -65,7 +65,6 @@ CREATE TABLE IF NOT EXISTS ocr_results (
 
 CREATE INDEX IF NOT EXISTS idx_ocr_frame ON ocr_results(frame_id);
 CREATE INDEX IF NOT EXISTS idx_ocr_text ON ocr_results(text_normalized);
-CREATE INDEX IF NOT EXISTS idx_ocr_text_unaccent ON ocr_results(text_unaccent);
 
 CREATE TABLE IF NOT EXISTS asr_segments (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,

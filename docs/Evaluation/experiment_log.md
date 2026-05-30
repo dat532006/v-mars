@@ -170,6 +170,35 @@ Mỗi entry theo format:
 - **Ket luan:** Code path is ready for Multimedia OCR handoff. Do not claim W2 quality pass yet.
 - **Blocker:** `ocr_data_not_available`. Once `data/ocr/*_ocr.json` or `data/ocr/sample_v001_ocr_sample.json` exists, rebuild `data/vmars.db`, run vector-only and hybrid benchmarks on `ground_truth_w2_verified.jsonl`, then compare hybrid `p@10 >= vector_only p@10`.
 
+### [2026-05-30] W2 OCR handoff import + hybrid smoke benchmark
+- **Nguoi:** Cuong / Retrieval Engineer
+- **Nhanh:** `feature/W2-retrieval-ocr-bm25-hybrid`
+- **Module:** M03/M07/M09 OCR text retrieval and hybrid fusion
+- **Thay doi:** Imported Nghia's OCR handoff from `E:/Downloads/ocr.zip`, rebuilt SQLite OCR FTS, verified OCR evidence through `/api/search` and `/api/frame`, and ran vector-only vs OCR-hybrid benchmark smoke reports.
+- **Config:** OCR source `ocr.zip`, SQLite FTS5 `unicode61 remove_diacritics 2`, min confidence `0.3`, RRF `k=60`, `top_k=20`.
+- **Dataset:** `sample_v001`, 16 OCR JSON files discovered, 896 OCR records imported, 533 frames with OCR, 13/15 videos with OCR rows. `video_009` and `video_010` have 0 OCR records in this handoff. The source zip includes `ocr_errors.jsonl` with 617 error lines.
+- **Reports:**
+  - Vector-only smoke: `data/eval/reports/benchmark_report_20260530_210653.json`
+  - OCR-hybrid smoke: `data/eval/reports/benchmark_report_20260530_210916.json`
+- **Ket qua:**
+  | Metric | Vector-only smoke | OCR-hybrid smoke | Delta |
+  |--------|-------------------|------------------|-------|
+  | p@5 | 0.0214 | 0.0143 | -0.0071 |
+  | p@10 | 0.0107 | 0.0107 | 0.0000 |
+  | recall@20 | N/A | N/A | N/A |
+  | MRR | 0.1071 | 0.0774 | -0.0297 |
+  | Avg query time (ms) | 2057 | 2083 | +26 |
+- **Validation:**
+  - `pipelines/build_text_index.py --ocr-dir data/ocr --metadata-dir data/metadata --db-path data/vmars.db --overwrite`: PASS, 896 rows / 533 frames.
+  - Direct OCR search spot-check: `PBS`, `Hanoi`, `VinFast`, `Kenneth Bokor`, `Vietnam War` returned OCR matches.
+  - API smoke: `filters.use_ocr=false` returned vector/mock-only; `filters.use_ocr=true` returned `models_used=["mock","ocr_bm25"]` and OCR evidence for `VinFast` / `Kenneth Bokor`.
+  - `/api/frame/video_011_f0076`: returned OCR rows; `/api/frame/video_010_f0000`: returned `ocr: []` with `ocr_data_not_available`.
+  - `ruff check --no-cache ...`: PASS.
+  - `python -m unittest tests.test_ocr_retrieval`: PASS.
+  - `scripts/smoke_api.py` forced mock mode: PASS.
+- **Ket luan:** OCR import and hybrid code path are unblocked, but this is not a real W2 quality pass because the local server fell back to mock vector search.
+- **Blocker:** `real_openclip_oom`. Loading OpenCLIP `ViT-L-14` failed on this machine with `DefaultCPUAllocator: not enough memory`, so the benchmark reports above are smoke-only. Re-run the same benchmark on a stronger machine/GPU or with enough RAM before claiming `hybrid p@10 >= vector_only p@10`.
+
 ---
 
 ## Week 3
@@ -188,3 +217,4 @@ Mỗi entry theo format:
 | 2026-05-21 | W1 OpenCLIP + FAISS real retrieval baseline | N/A | N/A | N/A | N/A | 2369ms |
 | 2026-05-22 | W1 OpenCLIP + FAISS full sample_v001 rebuild | N/A | N/A | N/A | N/A | 74ms |
 | 2026-05-28 | W2 OCR BM25 + hybrid smoke, blocked by missing OCR JSON | N/A | N/A | N/A | N/A | N/A |
+| 2026-05-30 | W2 OCR handoff import + hybrid smoke benchmark, mock vector due OOM | 0.0143 | 0.0107 | N/A | 0.0774 | 2083ms |
