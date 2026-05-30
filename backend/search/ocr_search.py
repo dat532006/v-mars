@@ -218,7 +218,7 @@ def _search_like(
             1.0 AS rank_score
         FROM ocr_results o
         JOIN frames fr ON fr.frame_id = o.frame_id
-        WHERE ({' OR '.join(clauses)}) {video_sql}
+        WHERE ({" OR ".join(clauses)}) {video_sql}
         ORDER BY COALESCE(o.confidence, 0.0) DESC, fr.video_id, fr.timestamp
         LIMIT ?
         """,
