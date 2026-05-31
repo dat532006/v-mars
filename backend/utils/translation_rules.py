@@ -88,9 +88,7 @@ def _clean_english(text: str) -> str:
         text,
         flags=re.I,
     )
-    text = " ".join(
-        token for token in WORD_RE.findall(text) if _looks_english_token(token)
-    )
+    text = " ".join(token for token in WORD_RE.findall(text) if _looks_english_token(token))
     text = re.sub(r"\broad\s+mountain\b", "mountain road", text, flags=re.I)
     text = re.sub(
         r"\bsign\s+(.+?)\s+(red|blue|yellow|white|black)\b",
@@ -111,11 +109,7 @@ def _clean_ocr_candidate(text: str) -> str:
     text = CONTEXT_TAIL_RE.sub("", text.strip(" .;:()[]{}\"'"))
     keep: list[str] = []
     for token in WORD_RE.findall(text):
-        if (
-            re.fullmatch(r"[A-Z0-9]{2,}|VF\s?\d+", token)
-            or token[:1].isupper()
-            or token.isdigit()
-        ):
+        if re.fullmatch(r"[A-Z0-9]{2,}|VF\s?\d+", token) or token[:1].isupper() or token.isdigit():
             keep.append(token)
         elif keep:
             break
@@ -130,19 +124,14 @@ def extract_ocr_keywords(query_vi: str) -> list[str]:
     """Extract OCR/proper-noun keywords that must be preserved for BM25 search."""
     found: list[str] = []
     for term in PROTECTED_TERMS:
-        if (
-            re.search(re.escape(term), query_vi, flags=re.IGNORECASE)
-            and term not in found
-        ):
+        if re.search(re.escape(term), query_vi, flags=re.IGNORECASE) and term not in found:
             found.append(term)
     for chunk in CUE_RE.findall(query_vi):
         for term in re.split(r"\s+hoặc\s+|\s+or\s+|/|,", chunk, flags=re.I):
             clean = _clean_ocr_candidate(term)
             if clean and clean not in found:
                 found.append(clean)
-    for match in re.findall(
-        r"\b[A-ZĐ]{2,}(?:\s+[A-ZĐ0-9]{2,})*\b|\bVF\s?\d+\b", query_vi
-    ):
+    for match in re.findall(r"\b[A-ZĐ]{2,}(?:\s+[A-ZĐ0-9]{2,})*\b|\bVF\s?\d+\b", query_vi):
         clean = re.sub(r"\s+", " ", match.strip())
         if clean and clean != "VF" and clean not in found:
             found.append(clean)
@@ -159,18 +148,12 @@ def translate_vi_to_en(query: str) -> str:
         if translated:
             return translated
     result = query_clean
-    for vi_text, en_text in sorted(
-        PHRASES, key=lambda item: len(item[0]), reverse=True
-    ):
+    for vi_text, en_text in sorted(PHRASES, key=lambda item: len(item[0]), reverse=True):
         result = re.sub(re.escape(vi_text), en_text, result, flags=re.I)
     for vi_text, en_text in ROMANIZED:
         result = re.sub(re.escape(vi_text), en_text, result, flags=re.I)
-    for vi_text, en_text in sorted(
-        WORDS.items(), key=lambda item: len(item[0]), reverse=True
-    ):
-        result = re.sub(
-            rf"(?<!\w){re.escape(vi_text)}(?!\w)", en_text, result, flags=re.I
-        )
+    for vi_text, en_text in sorted(WORDS.items(), key=lambda item: len(item[0]), reverse=True):
+        result = re.sub(rf"(?<!\w){re.escape(vi_text)}(?!\w)", en_text, result, flags=re.I)
     return _clean_english(result) or "visual search query"
 
 
@@ -204,8 +187,7 @@ def generate_query_variants(query_vi: str, query_en: str | None = None) -> list[
         variants += ["VinFast electric SUV", "white VinFast SUV", "VinFast vehicle"]
     elif any(term in lower for term in ("ubnd", "vtv", "pbs", "logo", "chữ", "text")):
         variants += [
-            f"{_keyword_for_variant(kw)} text sign"
-            for kw in extract_ocr_keywords(query_vi)[:2]
+            f"{_keyword_for_variant(kw)} text sign" for kw in extract_ocr_keywords(query_vi)[:2]
         ]
         variants.append("OCR text in video frame")
     elif "chợ" in lower:
@@ -245,9 +227,7 @@ def _motorbike_variants(base: str) -> list[str]:
             "urban motorbike traffic in Saigon",
             "motorbike on city road",
         ]
-    color = next(
-        (c for c in ("red", "blue", "yellow", "white", "black") if c in base), ""
-    )
+    color = next((c for c in ("red", "blue", "yellow", "white", "black") if c in base), "")
     return [
         f"{color} motorbike".strip(),
         f"{color} motorcycle".strip(),
