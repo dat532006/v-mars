@@ -111,6 +111,7 @@
 ### Task 3.7: Video Preview + Temporal
 - **Module:** M12
 - **Ước lượng:** 2.5 ngày
+- **Tier 0 – T0.2:** đây là nền để người vận hành **tự crack câu động** (chuỗi sự kiện/tình huống giao thông) bằng thao tác tay → ưu tiên làm browse mượt, không cần automation event (Tier 1).
 - **Checklist:**
   - [ ] `VideoPreview.tsx`:
     - Click frame → load video at timestamp
@@ -119,6 +120,7 @@
   - [ ] Temporal navigation:
     - Show 5 neighboring frames (before/after)
     - Click neighbor → navigate
+    - [ ] (Tier 0) Phím `[` `]` nhảy nhanh neighbor + scrub timeline mượt để duyệt chuỗi sự kiện trong shot
   - [ ] Detail panel: hiện OCR text + ASR transcript + object list
   - [ ] API: `GET /api/video/{video_id}/preview?t=X`
 

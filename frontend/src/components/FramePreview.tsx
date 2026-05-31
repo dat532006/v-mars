@@ -3,13 +3,15 @@ import { FiX } from 'react-icons/fi';
 import type { SearchResult } from '../types';
 import { getImageUrl } from '../utils/api';
 import ImageWithFallback from './ImageWithFallback';
+import OcrEvidencePanel from './OcrEvidencePanel';
 
 interface FramePreviewProps {
   result: SearchResult;
+  warnings?: string[];
   onClose: () => void;
 }
 
-export default function FramePreview({ result, onClose }: FramePreviewProps) {
+export default function FramePreview({ result, warnings, onClose }: FramePreviewProps) {
   const frameSrc = getImageUrl(result.frame_url ?? result.thumbnail_url);
   const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -29,7 +31,7 @@ export default function FramePreview({ result, onClose }: FramePreviewProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 text-left"
       style={{ background: 'rgba(0, 0, 0, 0.5)', backdropFilter: 'blur(8px)' }}
       onClick={onClose}
       role="presentation"
@@ -40,7 +42,7 @@ export default function FramePreview({ result, onClose }: FramePreviewProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
-        className="p-6 max-w-xl w-full relative focus:outline-none transition-all duration-300"
+        className="p-6 max-w-xl w-full relative focus:outline-none transition-all duration-300 text-left max-h-[90vh] overflow-y-auto"
         style={{
           background: 'var(--color-surface)',
           border: '1px solid var(--border-subtle)',
@@ -124,13 +126,13 @@ export default function FramePreview({ result, onClose }: FramePreviewProps) {
                 }}
               >
                 <span
-                  className="text-[10px] font-semibold uppercase tracking-wider font-label block"
+                  className="text-[10px] font-semibold uppercase tracking-wider font-label block text-left"
                   style={{ color: 'var(--text-muted)', letterSpacing: '0.06em' }}
                 >
                   {item.label}
                 </span>
                 <p
-                  className={`font-label text-xs truncate mt-0.5 ${item.isAccent ? 'text-sm font-bold' : ''}`}
+                  className={`font-label text-xs truncate mt-0.5 text-left ${item.isAccent ? 'text-sm font-bold' : ''}`}
                   title={typeof item.value === 'string' ? item.value : undefined}
                   style={{ color: item.isAccent ? 'var(--color-tertiary)' : 'var(--color-primary)' }}
                 >
@@ -140,6 +142,9 @@ export default function FramePreview({ result, onClose }: FramePreviewProps) {
             ))}
           </div>
         </div>
+
+        {/* OCR Evidence Panel (W2 Scope) */}
+        <OcrEvidencePanel ocrMatches={result.evidence?.ocr_matches} warnings={warnings} />
 
         {/* Keyboard hint */}
         <p className="text-[10px] text-center mt-4" style={{ color: 'var(--text-muted)' }}>
