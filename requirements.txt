@@ -27,3 +27,8 @@ ranx
 # Linting
 ruff
 httpx
+
+# OCR (W2)
+paddlepaddle
+paddleocr
+vietocr
