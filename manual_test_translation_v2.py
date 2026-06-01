@@ -1,6 +1,15 @@
 """Manual smoke test for W2 query expansion review v2."""
 
-from backend.utils.translation import translate_vi_to_en, generate_query_variants, extract_ocr_keywords
+import sys
+
+from backend.utils.translation import (
+    extract_ocr_keywords,
+    generate_query_variants,
+    translate_vi_to_en,
+)
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
 
 QUERIES = [
     "các con chó mèo",
@@ -33,7 +42,10 @@ for query in QUERIES:
     assert 3 <= len(variants) <= 5, variants
     assert not any(pattern in en for pattern in BAD_PATTERNS), en
 
-assert extract_ocr_keywords("khung hình có chữ Vietnam hoặc Vietnamese trong bản tin") == ["Vietnam", "Vietnamese"]
+assert extract_ocr_keywords("khung hình có chữ Vietnam hoặc Vietnamese trong bản tin") == [
+    "Vietnam",
+    "Vietnamese",
+]
 assert translate_vi_to_en("khung hình có chữ Mũi Né hoặc Mui Ne") == "frame containing text Mui Ne"
 assert translate_vi_to_en("khung hình có chữ Hội An hoặc Hoi An") == "frame containing text Hoi An"
 assert translate_vi_to_en("khung hình có chữ Saigon hoặc Sài Gòn") == "frame containing text Saigon"

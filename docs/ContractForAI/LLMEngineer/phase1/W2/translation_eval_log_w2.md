@@ -447,4 +447,3 @@
   "notes": "q032: canonical object query kept exact; 'cửa hàng hoặc mặt tiền nhà' maps to shop/storefront context, OCR keywords none, variants cover car/storefront."
 }
 ```
-

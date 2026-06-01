@@ -18,33 +18,25 @@ def test_required_smoke_cases() -> None:
     )
     assert "Ha Giang" in translate_vi_to_en("đường đèo Hà Giang")
     assert extract_ocr_keywords("biển UBND") == ["UBND"]
-    assert (
-        translate_vi_to_en("3 người mặc áo xanh") == "three people wearing blue shirts"
-    )
+    assert translate_vi_to_en("3 người mặc áo xanh") == "three people wearing blue shirts"
 
 
 def test_no_decomposed_vietnamese_fragments() -> None:
     assert translate_vi_to_en("các con chó mèo") == "cats and dogs"
-    assert (
-        translate_vi_to_en("biển hiệu UBND phường 5 màu đỏ") == "red UBND ward 5 sign"
-    )
+    assert translate_vi_to_en("biển hiệu UBND phường 5 màu đỏ") == "red UBND ward 5 sign"
     assert translate_vi_to_en("ô tô quan sát mặt tiền nhà") == "car near house facade"
 
 
 def test_no_accent_vietnamese_queries_are_supported() -> None:
-    assert translate_vi_to_en(
-        "xe do chay nhanh giua cac toa nha cao tang tai Sai Gon"
-    ) == ("red vehicle riding fast among high-rise buildings in Saigon")
-    assert (
-        translate_vi_to_en("bien hieu UBND phuong 5 mau do") == "red UBND ward 5 sign"
+    assert translate_vi_to_en("xe do chay nhanh giua cac toa nha cao tang tai Sai Gon") == (
+        "red vehicle riding fast among high-rise buildings in Saigon"
     )
+    assert translate_vi_to_en("bien hieu UBND phuong 5 mau do") == "red UBND ward 5 sign"
     assert translate_vi_to_en("o to quan sat mat tien nha") == "car near house facade"
 
 
 def test_ocr_cue_does_not_over_extract_context() -> None:
-    assert extract_ocr_keywords(
-        "khung hình có chữ Vietnam hoặc Vietnamese trong bản tin"
-    ) == [
+    assert extract_ocr_keywords("khung hình có chữ Vietnam hoặc Vietnamese trong bản tin") == [
         "Vietnam",
         "Vietnamese",
     ]
@@ -52,12 +44,10 @@ def test_ocr_cue_does_not_over_extract_context() -> None:
 
 def test_generic_or_dedupe_for_romanized_places() -> None:
     assert (
-        translate_vi_to_en("khung hình có chữ Mũi Né hoặc Mui Ne")
-        == "frame containing text Mui Ne"
+        translate_vi_to_en("khung hình có chữ Mũi Né hoặc Mui Ne") == "frame containing text Mui Ne"
     )
     assert (
-        translate_vi_to_en("khung hình có chữ Hội An hoặc Hoi An")
-        == "frame containing text Hoi An"
+        translate_vi_to_en("khung hình có chữ Hội An hoặc Hoi An") == "frame containing text Hoi An"
     )
     assert (
         translate_vi_to_en("khung hình có chữ Saigon hoặc Sài Gòn")
@@ -69,9 +59,7 @@ def test_generic_or_dedupe_for_romanized_places() -> None:
 def test_regex_escape_bytes_are_not_control_characters() -> None:
     data = pathlib.Path("backend/utils/translation.py").read_bytes()
     control_bytes = [
-        byte
-        for byte in data
-        if byte < 9 or 9 < byte < 10 or 10 < byte < 13 or 13 < byte < 32
+        byte for byte in data if byte < 9 or 9 < byte < 10 or 10 < byte < 13 or 13 < byte < 32
     ]
     assert control_bytes == []
 
@@ -93,6 +81,4 @@ def test_variants_are_three_to_five_and_clean() -> None:
         variants = generate_query_variants(query)
         assert 3 <= len(variants) <= 5
         for variant in variants:
-            assert all(
-                re.search(pattern, variant.lower()) is None for pattern in bad_patterns
-            )
+            assert all(re.search(pattern, variant.lower()) is None for pattern in bad_patterns)
