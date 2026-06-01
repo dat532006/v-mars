@@ -82,13 +82,13 @@ data/ocr/
     {
       "text": "ủy ban nhân dân",
       "normalized": "uy ban nhan dan",
-      "bbox": [120, 30, 450, 80],
+      "bbox": [120, 30, 330, 50],
       "confidence": 0.92
     },
     {
       "text": "phường bình thọ",
       "normalized": "phuong binh tho",
-      "bbox": [130, 85, 440, 120],
+      "bbox": [130, 85, 310, 35],
       "confidence": 0.87
     }
   ],

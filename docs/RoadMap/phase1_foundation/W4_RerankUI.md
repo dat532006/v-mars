@@ -3,6 +3,7 @@
 > **Thời gian:** 9/6 → 15/6/2026
 > **Milestone:** Hệ thống đủ mock test kiểu VBS. Precision@10 > 0.5.
 > **Modules:** M02 (SigLIP), M10, M11, M12
+> **Tier 0 overlay tuần này:** T0.1 clip-level rerank (Task 4.4), T0.3 dense motion sampling (Task 4.10). Định nghĩa Tier xem `docs/RoadMap/MasterRoadMap.md` §"Nâng cấp Event/Temporal". Tier 1 (M14–M16) bắt đầu W5, KHÔNG làm trong Phase 1.
 > **⚠️ Deadline đăng ký thi: 15/6!** Checklist hiện ghi đã nộp 17/5; W4 cần xác nhận lại và lưu bằng chứng nội bộ.
 
 ---
@@ -60,9 +61,11 @@
     - Input: top 30 candidates + query
     - Score each: "Rate 0-10 how well this image matches: {query}"
     - Combine: 0.7 × fusion_score + 0.3 × vlm_score
-  - [ ] Benchmark: rerank p@5 vs no-rerank p@5
+  - [ ] **(Tier 0 – T0.1) Chế độ clip-level rerank:** input cụm 3–5 frame quanh candidate thay vì 1 ảnh; prompt hỏi sự kiện/nhân quả; toggle qua API param `rerank_mode=frame|clip`; **mặc định `frame` cho KIS** để giữ latency.
+  - [ ] Benchmark: rerank p@5 vs no-rerank p@5 (ghi riêng số liệu mode `frame` và `clip`)
   - [ ] Optimize: batch images, preload model
   - [ ] Tích hợp vào pipeline: toggle rerank on/off qua API param
+  - **Lưu ý:** Tier 0 chỉ thêm *chế độ* trên M11 hiện có, không tạo module mới. Event/sequence reasoning đầy đủ là Tier 1 (M14–M16), bắt đầu W5 — KHÔNG làm trong W4.
 
 ---
 
@@ -145,6 +148,7 @@
   - [ ] Review object detection: check accuracy
   - [ ] Re-run pipeline nếu cần fix
   - [ ] Verify: tất cả data consistent, metadata đúng
+  - [ ] **(Tier 0 – T0.3) Dense motion sampling:** thêm chế độ sampling dày (uniform N fps) ở shot chuyển động cao trong `pipelines/extract_frames.py`. **Versioned/additive — KHÔNG `--force` overwrite frames/metadata/embeddings/index v001.** Đo thêm số frame/giờ GPU trước khi chạy full; nếu đề BTC chưa rõ thì chỉ chạy trên sample.
 
 ---
 

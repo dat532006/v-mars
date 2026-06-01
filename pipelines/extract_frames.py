@@ -21,13 +21,33 @@ def parse_args():
     parser = argparse.ArgumentParser(description="Keyframe Extraction Pipeline")
     parser.add_argument("--input", type=str, required=True, help="Directory containing raw videos")
     parser.add_argument("--manifest", type=str, required=True, help="Path to manifest CSV file")
-    parser.add_argument("--output-frames", type=str, default="data/frames", help="Output directory for full frames")
-    parser.add_argument("--output-thumbs", type=str, default="data/thumbnails", help="Output directory for thumbnails")
-    parser.add_argument("--output-audio", type=str, default="data/audio", help="Output directory for audio files")
-    parser.add_argument("--output-metadata", type=str, default="data/metadata", help="Output directory for JSON metadata")
-    parser.add_argument("--threshold", type=float, default=27.0, help="PySceneDetect ContentDetector threshold")
-    parser.add_argument("--min-scene-len", type=int, default=15, help="PySceneDetect min scene length (frames)")
-    parser.add_argument("--sample-rate", type=int, default=1, help="Sampling rate (fps) for scenes > 10s")
+    parser.add_argument(
+        "--output-frames", type=str, default="data/frames", help="Output directory for full frames"
+    )
+    parser.add_argument(
+        "--output-thumbs",
+        type=str,
+        default="data/thumbnails",
+        help="Output directory for thumbnails",
+    )
+    parser.add_argument(
+        "--output-audio", type=str, default="data/audio", help="Output directory for audio files"
+    )
+    parser.add_argument(
+        "--output-metadata",
+        type=str,
+        default="data/metadata",
+        help="Output directory for JSON metadata",
+    )
+    parser.add_argument(
+        "--threshold", type=float, default=27.0, help="PySceneDetect ContentDetector threshold"
+    )
+    parser.add_argument(
+        "--min-scene-len", type=int, default=15, help="PySceneDetect min scene length (frames)"
+    )
+    parser.add_argument(
+        "--sample-rate", type=int, default=1, help="Sampling rate (fps) for scenes > 10s"
+    )
     parser.add_argument("--force", action="store_true", help="Re-process even if metadata exists")
     args = parser.parse_args()
     if args.sample_rate <= 0:
@@ -37,11 +57,11 @@ def parse_args():
 
 def read_manifest(csv_path: str) -> dict:
     manifest_data = {}
-    with open(csv_path, mode='r', encoding='utf-8') as f:
+    with open(csv_path, mode="r", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         for row in reader:
-            if 'video_id' in row:
-                manifest_data[row['video_id']] = row
+            if "video_id" in row:
+                manifest_data[row["video_id"]] = row
     return manifest_data
 
 
@@ -51,11 +71,21 @@ def extract_audio(video_path: Path, output_path: Path) -> bool:
     Returns True if extraction succeeded, False otherwise.
     """
     import os
+
     ffmpeg_cmd = "ffmpeg.exe" if os.path.exists("ffmpeg.exe") else "ffmpeg"
     cmd = [
-        ffmpeg_cmd, "-i", str(video_path),
-        "-vn", "-acodec", "pcm_s16le", "-ar", "16000", "-ac", "1",
-        str(output_path), "-y"
+        ffmpeg_cmd,
+        "-i",
+        str(video_path),
+        "-vn",
+        "-acodec",
+        "pcm_s16le",
+        "-ar",
+        "16000",
+        "-ac",
+        "1",
+        str(output_path),
+        "-y",
     ]
     result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode != 0:
@@ -78,12 +108,12 @@ def compute_ssim_gray(img1, img2) -> float:
     mu1 = cv2.GaussianBlur(g1, (11, 11), 1.5)
     mu2 = cv2.GaussianBlur(g2, (11, 11), 1.5)
 
-    sigma1_sq = cv2.GaussianBlur(g1 ** 2, (11, 11), 1.5) - mu1 ** 2
-    sigma2_sq = cv2.GaussianBlur(g2 ** 2, (11, 11), 1.5) - mu2 ** 2
+    sigma1_sq = cv2.GaussianBlur(g1**2, (11, 11), 1.5) - mu1**2
+    sigma2_sq = cv2.GaussianBlur(g2**2, (11, 11), 1.5) - mu2**2
     sigma12 = cv2.GaussianBlur(g1 * g2, (11, 11), 1.5) - mu1 * mu2
 
     numerator = (2 * mu1 * mu2 + C1) * (2 * sigma12 + C2)
-    denominator = (mu1 ** 2 + mu2 ** 2 + C1) * (sigma1_sq + sigma2_sq + C2)
+    denominator = (mu1**2 + mu2**2 + C1) * (sigma1_sq + sigma2_sq + C2)
 
     ssim_map = numerator / denominator
     return float(ssim_map.mean())
@@ -97,13 +127,13 @@ def is_duplicate(img1, img2, threshold: float = 0.95) -> bool:
 
 
 def process_video(video_path: Path, manifest_info: dict, args) -> dict | None:
-    video_id = manifest_info['video_id']
+    video_id = manifest_info["video_id"]
     metadata_out_path = Path(args.output_metadata) / f"{video_id}_frames.json"
 
     # 1. Resume mechanism — validate existing outputs before skipping
     if not args.force and metadata_out_path.exists():
         try:
-            with open(metadata_out_path, 'r', encoding='utf-8') as mf:
+            with open(metadata_out_path, "r", encoding="utf-8") as mf:
                 existing = json.load(mf)
 
             frames = existing.get("frames", [])
@@ -141,14 +171,16 @@ def process_video(video_path: Path, manifest_info: dict, args) -> dict | None:
 
     # 2. Extract Audio
     audio_out_path = Path(args.output_audio) / f"{video_id}.wav"
-    has_audio = manifest_info.get('has_audio', 'true').lower() == 'true'
+    has_audio = manifest_info.get("has_audio", "true").lower() == "true"
     audio_status = "no_audio"
     if has_audio:
         success = extract_audio(video_path, audio_out_path)
         audio_status = "ok" if success else "failed"
 
     # 3. Detect Scenes
-    scenes = detect(str(video_path), ContentDetector(threshold=args.threshold, min_scene_len=args.min_scene_len))
+    scenes = detect(
+        str(video_path), ContentDetector(threshold=args.threshold, min_scene_len=args.min_scene_len)
+    )
 
     # 4 & 5. Extract Frames and Deduplicate
     cap = cv2.VideoCapture(str(video_path))
@@ -169,8 +201,8 @@ def process_video(video_path: Path, manifest_info: dict, args) -> dict | None:
             scenes = [((0,), (total_frames,))]  # Dummy scene tuple format for fallback
 
     for j, scene in enumerate(scenes):
-        start_frame = scene[0].get_frames() if hasattr(scene[0], 'get_frames') else scene[0]
-        end_frame = scene[1].get_frames() if hasattr(scene[1], 'get_frames') else scene[1]
+        start_frame = scene[0].get_frames() if hasattr(scene[0], "get_frames") else scene[0]
+        end_frame = scene[1].get_frames() if hasattr(scene[1], "get_frames") else scene[1]
 
         # Handle tuple fallback case
         if isinstance(start_frame, tuple):
@@ -181,12 +213,14 @@ def process_video(video_path: Path, manifest_info: dict, args) -> dict | None:
         scene_len_frames = end_frame - start_frame
         scene_len_sec = scene_len_frames / fps
 
-        scenes_info.append({
-            "shot_id": f"shot_{j:03d}",
-            "start_frame": start_frame,
-            "end_frame": end_frame,
-            "duration_sec": round(scene_len_sec, 2)
-        })
+        scenes_info.append(
+            {
+                "shot_id": f"shot_{j:03d}",
+                "start_frame": start_frame,
+                "end_frame": end_frame,
+                "duration_sec": round(scene_len_sec, 2),
+            }
+        )
 
         frames_to_extract = []
         middle_frame = start_frame + scene_len_frames // 2
@@ -208,14 +242,16 @@ def process_video(video_path: Path, manifest_info: dict, args) -> dict | None:
                 continue
 
             # Resize full and thumb for SSIM & saving
-            frame_resized = cv2.resize(frame, (336, 336))
+            frame_resized_ssim = cv2.resize(frame, (336, 336))
 
             # Deduplicate
-            if last_saved_img is not None and is_duplicate(last_saved_img, frame_resized, threshold=0.95):
+            if last_saved_img is not None and is_duplicate(
+                last_saved_img, frame_resized_ssim, threshold=0.95
+            ):
                 continue
 
             thumb_resized = cv2.resize(frame, (150, 150))
-            last_saved_img = frame_resized
+            last_saved_img = frame_resized_ssim
 
             timestamp_sec = round(f / fps, 3)
             frame_id = f"{video_id}_f{frame_idx_counter:04d}"
@@ -226,16 +262,18 @@ def process_video(video_path: Path, manifest_info: dict, args) -> dict | None:
             frame_path = frames_dir / frame_name
             thumb_path = thumbs_dir / thumb_name
 
-            cv2.imwrite(str(frame_path), frame_resized)
+            cv2.imwrite(str(frame_path), frame) # LƯU ẢNH GỐC (FULL HD)
             cv2.imwrite(str(thumb_path), thumb_resized)
 
-            extracted_frames_info.append({
-                "frame_id": frame_id,
-                "timestamp": timestamp_sec,
-                "shot_id": f"shot_{j:03d}",
-                "frame_path": str(frame_path).replace("\\", "/"),
-                "thumbnail_path": str(thumb_path).replace("\\", "/")
-            })
+            extracted_frames_info.append(
+                {
+                    "frame_id": frame_id,
+                    "timestamp": timestamp_sec,
+                    "shot_id": f"shot_{j:03d}",
+                    "frame_path": str(frame_path).replace("\\", "/"),
+                    "thumbnail_path": str(thumb_path).replace("\\", "/"),
+                }
+            )
 
             frame_idx_counter += 1
 
@@ -250,15 +288,17 @@ def process_video(video_path: Path, manifest_info: dict, args) -> dict | None:
         "license": manifest_info.get("license", ""),
         "has_audio": has_audio,
         "audio_status": audio_status,
-        "duration": float(manifest_info.get("duration", 0) if manifest_info.get("duration") else 0.0),
+        "duration": float(
+            manifest_info.get("duration", 0) if manifest_info.get("duration") else 0.0
+        ),
         "fps": fps,
         "total_frames_extracted": len(extracted_frames_info),
         "scenes": scenes_info,
-        "frames": extracted_frames_info
+        "frames": extracted_frames_info,
     }
 
     Path(args.output_metadata).mkdir(parents=True, exist_ok=True)
-    with open(metadata_out_path, 'w', encoding='utf-8') as f:
+    with open(metadata_out_path, "w", encoding="utf-8") as f:
         json.dump(metadata, f, ensure_ascii=False, indent=2)
 
     return metadata
@@ -294,10 +334,7 @@ def main():
 
         if not manifest_info:
             print(f"\nWarning: {video_id} not found in manifest. Using default metadata.")
-            manifest_info = {
-                "video_id": video_id,
-                "filename": video_path.name
-            }
+            manifest_info = {"video_id": video_id, "filename": video_path.name}
 
         try:
             res = process_video(video_path, manifest_info, args)
@@ -309,7 +346,7 @@ def main():
                 "video_id": video_id,
                 "video_path": str(video_path),
                 "error": str(e),
-                "traceback": traceback.format_exc()
+                "traceback": traceback.format_exc(),
             }
             with open(error_log_path, "a", encoding="utf-8") as ef:
                 ef.write(json.dumps(error_entry, ensure_ascii=False) + "\n")

@@ -1,4 +1,4 @@
-"""Text normalization helpers shared by OCR indexing/search."""
+"""Text normalization helpers shared by OCR, translation, and retrieval."""
 
 from __future__ import annotations
 
@@ -29,6 +29,12 @@ def strip_accents(text: str | None) -> str:
     stripped = "".join(char for char in decomposed if unicodedata.category(char) != "Mn")
     stripped = stripped.replace("\u0111", "d").replace("\u0110", "d")
     return _WHITESPACE_RE.sub(" ", unicodedata.normalize("NFC", stripped)).strip()
+
+
+def normalize_vietnamese(text: str | None) -> tuple[str, str]:
+    """Return normalized and unaccented Vietnamese text variants."""
+    normalized = normalize_text(text)
+    return normalized, strip_accents(normalized)
 
 
 def tokenize_query(text: str | None, *, min_len: int = 2) -> list[str]:

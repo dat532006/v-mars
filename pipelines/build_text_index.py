@@ -166,11 +166,16 @@ def insert_metadata(conn: sqlite3.Connection, metadata_dir: Path) -> dict[str, F
 
 
 def ensure_ocr_schema(conn: sqlite3.Connection) -> None:
-    """Ensure W2 OCR columns and FTS tokenizer are available."""
+    """Ensure non-destructive W2 OCR columns are available."""
     columns = {row["name"] for row in conn.execute("PRAGMA table_info(ocr_results)")}
     if "text_unaccent" not in columns:
         conn.execute("ALTER TABLE ocr_results ADD COLUMN text_unaccent TEXT")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_ocr_text_unaccent ON ocr_results(text_unaccent)")
+    conn.commit()
+
+
+def recreate_fts_table(conn: sqlite3.Connection) -> None:
+    """Recreate OCR FTS only after overwrite policy has been checked."""
     conn.execute("DROP TABLE IF EXISTS ocr_fts")
     conn.execute(
         """
@@ -326,13 +331,17 @@ def build_text_index(
     conn = init_database(db_path)
     try:
         frame_lookup = insert_metadata(conn, metadata_dir)
-        ensure_ocr_schema(conn)
 
         if has_existing_ocr(conn):
             if not overwrite:
                 raise SystemExit("OCR rows already exist; rerun with --overwrite to rebuild")
+            ensure_ocr_schema(conn)
+            recreate_fts_table(conn)
             conn.execute("DELETE FROM ocr_results")
             conn.commit()
+        else:
+            ensure_ocr_schema(conn)
+            recreate_fts_table(conn)
 
         records = load_ocr_records(ocr_files, frame_lookup, min_confidence)
         if not records:

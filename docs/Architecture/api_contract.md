@@ -123,6 +123,7 @@ Notes:
   "use_objects": true,
   "use_caption": false,
   "use_rerank": false,
+  "rerank_mode": "frame",
   "scope_id": null,
   "video_ids": [],
   "time_range": {"start": null, "end": null},
@@ -131,6 +132,8 @@ Notes:
   "top_k": 50
 }
 ```
+
+- `rerank_mode` (Tier 0 – T0.1, áp dụng W4): `"frame"` (mặc định, chấm 1 ảnh — cho KIS, latency thấp) hoặc `"clip"` (chấm cụm 3–5 frame quanh candidate — cho câu động/sự kiện). Chỉ có hiệu lực khi `use_rerank=true`. Bỏ field này → backend coi như `"frame"`. Event/sequence reasoning đầy đủ là Tier 1 (`POST /api/search/event`, từ W5+), không thuộc contract `/api/search` hiện tại.
 
 ---
 
@@ -207,6 +210,7 @@ Warning semantics:
 - `translation_not_available`: request chưa có `query_en`/`query_variants_en`; vector channel dùng raw `query` fallback.
 - `ocr_engine_not_available`: `filters.use_ocr=true` nhưng `backend.search.hybrid_search` chưa tồn tại; backend trả vector-only fallback.
 - `ocr_engine_failed`: hybrid module tồn tại nhưng import/call lỗi; backend log exception và trả vector-only fallback.
+- `ocr_data_not_available`: hybrid module chạy được nhưng OCR rows/index chưa sẵn sàng; backend giữ vector-only results và không xem đây là lỗi engine.
 
 Important:
 

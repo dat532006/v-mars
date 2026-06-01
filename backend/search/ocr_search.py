@@ -65,6 +65,13 @@ def _ocr_count(conn: sqlite3.Connection) -> int:
         raise OcrIndexUnavailable("ocr_results table is not available") from exc
 
 
+def _ocr_columns(conn: sqlite3.Connection) -> set[str]:
+    try:
+        return {row["name"] for row in conn.execute("PRAGMA table_info(ocr_results)")}
+    except sqlite3.Error:
+        return set()
+
+
 def _score_from_bm25(value: Any, rank: int) -> float:
     """Convert SQLite bm25 lower-is-better value to a stable positive score."""
     try:
@@ -94,6 +101,7 @@ def _row_to_evidence(row: sqlite3.Row, terms: list[str]) -> dict[str, Any]:
         "normalized": row["text_normalized"],
         "bbox": _bbox_from_row(row),
         "confidence": row["confidence"],
+        "language": row["language"] if "language" in row.keys() else "vi",
         "matched_terms": _matched_terms(text_raw, terms),
     }
 
@@ -168,6 +176,7 @@ def _search_fts(
             o.bbox_w,
             o.bbox_h,
             o.confidence,
+            o.language,
             bm25(ocr_fts) AS rank_score
         FROM ocr_fts
         JOIN ocr_results o ON o.id = ocr_fts.rowid
@@ -190,16 +199,21 @@ def _search_like(
     if not terms:
         return []
     video_sql, video_params = _video_filter_sql(video_ids)
+    has_unaccent = "text_unaccent" in _ocr_columns(conn)
     clauses = []
     params: list[str] = []
     for term in terms:
         for variant in normalized_variants(term):
             pattern = f"%{variant}%"
-            clauses.append(
-                "(LOWER(o.text_raw) LIKE ? OR LOWER(o.text_normalized) LIKE ? "
-                "OR LOWER(COALESCE(o.text_unaccent, '')) LIKE ?)"
-            )
-            params.extend([pattern, pattern, pattern])
+            if has_unaccent:
+                clauses.append(
+                    "(LOWER(o.text_raw) LIKE ? OR LOWER(o.text_normalized) LIKE ? "
+                    "OR LOWER(COALESCE(o.text_unaccent, '')) LIKE ?)"
+                )
+                params.extend([pattern, pattern, pattern])
+            else:
+                clauses.append("(LOWER(o.text_raw) LIKE ? OR LOWER(o.text_normalized) LIKE ?)")
+                params.extend([pattern, pattern])
     rows = conn.execute(
         f"""
         SELECT
@@ -215,6 +229,7 @@ def _search_like(
             o.bbox_w,
             o.bbox_h,
             o.confidence,
+            o.language,
             1.0 AS rank_score
         FROM ocr_results o
         JOIN frames fr ON fr.frame_id = o.frame_id

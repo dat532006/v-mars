@@ -8,6 +8,12 @@
 
 Dùng Vision-Language Model (VLM) để **xếp hạng lại** top candidates từ M10. VLM nhìn trực tiếp vào ảnh + đọc query → cho điểm chính xác hơn embedding similarity. Đây là **vũ khí bí mật** giúp đưa kết quả đúng từ top-50 lên top-5.
 
+> **🧩 Tier 0 – T0.1 (overlay, W4):** M11 hỗ trợ 2 chế độ qua param `rerank_mode`:
+> - `frame` (mặc định, cho KIS): chấm trên **1 ảnh** candidate — giữ latency thấp.
+> - `clip`: chấm trên **cụm 3–5 frame** quanh candidate, prompt hỏi *sự kiện/nhân quả* — giúp câu động (vượt/quay đầu/nhường…).
+>
+> Đây chỉ là *chế độ thêm* trên M11, KHÔNG phải module mới. Event/sequence reasoning đầy đủ (decompose chuỗi + verify thứ tự) thuộc **Tier 1: M14–M16**, bắt đầu W5, gated theo đề BTC 25/6. Xem `docs/RoadMap/MasterRoadMap.md` §"Nâng cấp Event/Temporal".
+
 ---
 
 ## 🔧 MODEL & PIPELINE
@@ -103,3 +109,4 @@ Prompt (yes/no faster):
 - [ ] Precision@5 tăng ≥15% so với không rerank
 - [ ] Fallback: skip rerank nếu GPU không đủ
 - [ ] Benchmark được ghi log
+- [ ] **(Tier 0 – T0.1)** Param `rerank_mode=frame|clip`; mặc định `frame`; mode `clip` nhận 3–5 frame/candidate; benchmark riêng `frame` vs `clip` về p@5 và latency

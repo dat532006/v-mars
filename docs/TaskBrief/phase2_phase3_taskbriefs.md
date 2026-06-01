@@ -15,6 +15,9 @@
 | Multimedia | Data QA, OCR/ASR/object audit, caption selected shots nếu kịp | QA report, caption sample |
 | UI | Submit workflow, keyboard workflow, usability mock | Submit panel, shortcut test |
 | LLM/Agent | Agent MVP all-tools + RRF, query parser test suite | `/api/agent/search`, parser accuracy report |
+| Multimedia + Leader | **🚦 Tier 1 spike (W5, đường base no-dep):** IoU-tracker + 3 motion-primitive (stop/turn/lane_change) trên 1 video traffic → demo event JSON, quyết định go/no-go | `pipelines/run_tracking.py` prototype, `pipelines/run_events.py` prototype, go/no-go note |
+
+> **🧩 Tier 1 (Event/Temporal — M14/M15/M16):** bắt đầu **W5 spike**; pipeline event offline + EVENT INDEX + `/api/search/event` ở **W6**. **Commit đầy đủ GATED theo đề BTC 25/6** (câu động > 25%, hoặc thi auto, hoặc không cho human-browse). Tier 0 (clip rerank/temporal browse/dense sampling) đã làm ở Phase 1. SSOT: `docs/RoadMap/MasterRoadMap.md` §"Nâng cấp Event/Temporal"; contract: `docs/ContractForAI/Leader/phase2/event_temporal_retrieval_upgrade_contract.md`.
 
 Acceptance:
 
@@ -23,6 +26,7 @@ Acceptance:
 - [ ] Có mock competition đầu tiên.
 - [ ] Có offline mode không phụ thuộc API ngoài.
 - [ ] Query batch + submission validate/export chạy được với adapter generic.
+- [ ] **(Tier 1 spike)** Có demo event JSON từ 1 video traffic + note go/no-go; KHÔNG overwrite artifact M01/M05 cũ.
 
 ### W7-W8: Adapt theo yêu cầu BTC sau 25/6
 

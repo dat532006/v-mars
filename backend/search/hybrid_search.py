@@ -4,11 +4,16 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.search.ocr_search import search_ocr
+from backend.search.ocr_search import OcrIndexUnavailable, search_ocr
 from backend.search.provider import get_search_engine
 from backend.utils.text_normalization import tokenize_query
 
 RRF_K = 60
+
+
+def _append_warning(warnings: list[str] | None, warning: str) -> None:
+    if warnings is not None and warning not in warnings:
+        warnings.append(warning)
 
 
 def _pick_vector_query(
@@ -102,6 +107,7 @@ def hybrid_search(
     video_ids: list[str] | None = None,
     filters: dict | None = None,
     vector_engine=None,
+    warnings: list[str] | None = None,
 ) -> list[dict]:
     """Run vector + OCR channels and fuse with reciprocal rank fusion."""
     if filters and filters.get("use_ocr") is False:
@@ -121,7 +127,11 @@ def hybrid_search(
     )
 
     keywords = _pick_ocr_keywords(query, query_vi, ocr_keywords)
-    ocr_results = search_ocr(keywords, search_k, video_ids=video_ids) if keywords else []
+    try:
+        ocr_results = search_ocr(keywords, search_k, video_ids=video_ids) if keywords else []
+    except OcrIndexUnavailable:
+        _append_warning(warnings, "ocr_data_not_available")
+        return vector_results[:top_k]
 
     merged: dict[str, dict[str, Any]] = {}
     for rank, result in enumerate(vector_results, start=1):

@@ -41,11 +41,15 @@ class OcrRetrievalTest(unittest.TestCase):
             },
         ]
         (self.metadata_dir / "video_001_frames.json").write_text(
-            json.dumps({"video_id": "video_001", "release_id": "sample_v001", "frames": frames[:2]}),
+            json.dumps(
+                {"video_id": "video_001", "release_id": "sample_v001", "frames": frames[:2]}
+            ),
             encoding="utf-8",
         )
         (self.metadata_dir / "video_002_frames.json").write_text(
-            json.dumps({"video_id": "video_002", "release_id": "sample_v001", "frames": frames[2:]}),
+            json.dumps(
+                {"video_id": "video_002", "release_id": "sample_v001", "frames": frames[2:]}
+            ),
             encoding="utf-8",
         )
         (self.ocr_dir / "sample_v001_ocr_sample.json").write_text(
@@ -119,12 +123,38 @@ class OcrRetrievalTest(unittest.TestCase):
         self.assertEqual(search_ocr(["UBND"], top_k=1)[0]["frame_id"], "video_001_f0000")
         self.assertEqual(search_ocr(["ubnd"], top_k=1)[0]["frame_id"], "video_001_f0000")
         self.assertEqual(search_ocr(["uy ban"], top_k=1)[0]["frame_id"], "video_001_f0000")
+        self.assertEqual(
+            search_ocr(["ph\u01b0\u1eddng"], top_k=1)[0]["frame_id"], "video_001_f0000"
+        )
+        self.assertEqual(
+            search_ocr(["Ph\u01b0\u1eddng"], top_k=1)[0]["frame_id"], "video_001_f0000"
+        )
         self.assertEqual(search_ocr(["ph\u1edf"], top_k=1)[0]["frame_id"], "video_001_f0001")
         self.assertEqual(search_ocr(["pho"], top_k=1)[0]["frame_id"], "video_001_f0001")
-        self.assertEqual(search_ocr(["\u0110\u00e0 N\u1eb5ng"], top_k=1)[0]["frame_id"], "video_001_f0001")
+        self.assertEqual(
+            search_ocr(["\u0110\u00e0 N\u1eb5ng"], top_k=1)[0]["frame_id"], "video_001_f0001"
+        )
         self.assertEqual(search_ocr(["da nang"], top_k=1)[0]["frame_id"], "video_001_f0001")
         self.assertEqual(search_ocr(["VinFast"], top_k=1)[0]["frame_id"], "video_002_f0000")
         self.assertEqual(search_ocr(["VinFast"], top_k=5, video_ids=["video_001"]), [])
+        self.assertEqual(
+            search_ocr(["UBND"], top_k=1)[0]["evidence"]["ocr_matches"][0]["language"], "vi"
+        )
+
+    def test_build_without_overwrite_preserves_existing_fts(self) -> None:
+        from backend.search.ocr_search import search_ocr
+        from pipelines.build_text_index import build_text_index
+
+        self.assertEqual(search_ocr(["UBND"], top_k=1)[0]["frame_id"], "video_001_f0000")
+        with self.assertRaises(SystemExit):
+            build_text_index(
+                ocr_dir=self.ocr_dir,
+                metadata_dir=self.metadata_dir,
+                db_path=str(self.db_path),
+                overwrite=False,
+                min_confidence=0.3,
+            )
+        self.assertEqual(search_ocr(["UBND"], top_k=1)[0]["frame_id"], "video_001_f0000")
 
     def test_hybrid_preserves_ocr_scores_and_evidence(self) -> None:
         from backend.search.hybrid_search import hybrid_search
@@ -157,6 +187,48 @@ class OcrRetrievalTest(unittest.TestCase):
         self.assertIn("video_001_f0000", by_frame)
         self.assertIn("ocr", by_frame["video_001_f0000"]["channel_scores"])
         self.assertTrue(by_frame["video_001_f0000"]["evidence"]["ocr_matches"])
+        self.assertEqual(
+            by_frame["video_001_f0000"]["evidence"]["ocr_matches"][0]["language"], "vi"
+        )
+
+    def test_hybrid_empty_ocr_index_returns_vector_with_data_warning(self) -> None:
+        from backend.config import settings
+        from backend.database.connection import init_database
+        from backend.search.hybrid_search import hybrid_search
+
+        class FakeVectorEngine:
+            def search_by_text(self, query, top_k=20, video_ids=None):
+                return [
+                    {
+                        "frame_id": "video_002_f0000",
+                        "video_id": "video_002",
+                        "timestamp": 3.0,
+                        "rank": 1,
+                        "score": 0.5,
+                        "thumbnail_url": "/thumbnails/video_002/thumb_0000.jpg",
+                        "frame_url": "/frames/video_002/frame_0000_3.000s.jpg",
+                        "channel_scores": {"openclip": 0.5},
+                        "evidence": {},
+                    }
+                ]
+
+        empty_db = self.root / "empty_ocr.db"
+        conn = init_database(str(empty_db))
+        conn.close()
+        settings.db_path = str(empty_db)
+
+        warnings: list[str] = []
+        results = hybrid_search(
+            query="tim UBND",
+            query_vi="t\u00ecm UBND",
+            ocr_keywords=["UBND"],
+            top_k=5,
+            vector_engine=FakeVectorEngine(),
+            warnings=warnings,
+        )
+        self.assertEqual(results[0]["frame_id"], "video_002_f0000")
+        self.assertIn("ocr_data_not_available", warnings)
+        self.assertNotIn("ocr", results[0]["channel_scores"])
 
 
 if __name__ == "__main__":
