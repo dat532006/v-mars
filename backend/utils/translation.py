@@ -1,0 +1,19 @@
+"""Public W2 Vietnamese to English query expansion helpers."""
+
+from __future__ import annotations
+
+from backend.utils.translation_rules import (
+    _dedupe_or_phrases,
+    _has_vietnamese,
+    extract_ocr_keywords,
+    generate_query_variants,
+    translate_vi_to_en,
+)
+
+__all__ = [
+    "translate_vi_to_en",
+    "generate_query_variants",
+    "extract_ocr_keywords",
+    "_dedupe_or_phrases",
+    "_has_vietnamese",
+]
