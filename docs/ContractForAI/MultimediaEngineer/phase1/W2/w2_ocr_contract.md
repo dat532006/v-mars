@@ -44,18 +44,18 @@ viet_ocr = Predictor(config)
 def process_frame(frame_path):
     # 1. PaddleOCR detect BBox
     boxes = paddle_ocr.ocr(frame_path, det=True, rec=False)
-    
+
     ocr_results = []
     for box in boxes:
         # Crop frame theo box
         cropped_img = crop_image(frame_path, box)
-        
+
         # 2. VietOCR recognize Tiếng Việt
         text, conf = viet_ocr.predict(cropped_img)
-        
+
         # 3. Chuẩn hóa Text
         norm_text, unaccent_text = normalize_vietnamese(text)
-        
+
         ocr_results.append({
             "bbox": box,
             "text_raw": text,

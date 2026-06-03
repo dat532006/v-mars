@@ -55,22 +55,22 @@ for box in boxes:
     box_pts = np.array(box).astype(int)
     x_min, y_min = np.min(box_pts, axis=0)
     x_max, y_max = np.max(box_pts, axis=0)
-    
+
     # Clip tránh lỗi out of bounds
     x_min, y_min = max(0, x_min), max(0, y_min)
     x_max, y_max = min(img.shape[1], x_max), min(img.shape[0], y_max)
-    
+
     # Crop ảnh
     cropped_img_cv2 = img[y_min:y_max, x_min:x_max]
     if cropped_img_cv2.size == 0:
          continue
-         
+
     # Convert cv2 sang PIL để feed cho VietOCR
     cropped_img_pil = Image.fromarray(cv2.cvtColor(cropped_img_cv2, cv2.COLOR_BGR2RGB))
-    
+
     # Recognize Tiếng Việt
     text, conf = viet_rec.predict(cropped_img_pil)
-    
+
     # ... phần normalization & JSON append giữ nguyên ...
 ```
 

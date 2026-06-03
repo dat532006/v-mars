@@ -1,9 +1,14 @@
-# Evaluation Experiment Log
+# 🧪 EXPERIMENT LOG — V-MARS
 
-## 2026-05-27 — LLM W2 Query Expansion Review-v2 Fix
+> **Mục đích:** Ghi lại mọi thay đổi ảnh hưởng đến chất lượng retrieval. Đây là **sổ nhật ký thí nghiệm** bắt buộc theo VibeCode Bước 6.
+> **Quy tắc:** Không merge code nếu metric giảm mà không có lý do chính đáng.
+
+---
+
+## 2026-05-27 - LLM W2 Query Expansion Review-v2 Fix
 
 - Owner: LLM/Agent Engineer
-- Change: Resolved review-v2 blockers in W2 VI↔EN query expansion utility.
+- Change: Resolved review-v2 blockers in W2 VI<->EN query expansion utility.
 - Files:
   - `backend/utils/translation.py`
   - `backend/utils/translation_dict.py`
@@ -27,3 +32,219 @@
   - Control-byte scan: PASS (`[]`).
   - Import / py_compile: PASS.
   - Retrieval-quality benchmark: PENDING Retrieval hybrid runtime.
+
+---
+
+## Cách ghi log
+
+Mỗi entry theo format:
+
+```
+### [YYYY-MM-DD] <Mô tả thay đổi>
+- **Người:** <tên>
+- **Nhánh:** feature/WX-...
+- **Module:** M0X
+- **Thay đổi:** <mô tả chi tiết>
+- **Config:** <model, params, threshold...>
+- **Dataset:** <số video, số frame, số queries>
+- **Kết quả:**
+  | Metric | Trước | Sau | Delta |
+  |--------|-------|-----|-------|
+  | p@5    |       |     |       |
+  | p@10   |       |     |       |
+  | recall@20 |    |     |       |
+  | MRR    |       |     |       |
+  | Avg query time (ms) | | | |
+- **Kết luận:** <giữ/revert/cần thêm test>
+- **Notes:** <ghi chú thêm>
+```
+
+---
+
+## Baseline (trước khi bắt đầu)
+
+> Chưa có baseline. Sẽ thiết lập sau khi MVP1 (W1) hoàn thành với `data/eval/queries.jsonl`.
+> Tối thiểu W1 có thể dùng subjective baseline; trước 25/6/2026 phải có 50 query có ground truth theo `docs/Evaluation/evaluation_protocol.md`.
+
+---
+
+## Week 1
+
+### [2026-05-18] W1 mock-mode API benchmark baseline
+- **Người:** Leader / System Architect
+- **Nhánh:** `feature/W1-leader-infra-setup`
+- **Module:** M07/M09/M12 baseline integration
+- **Thay đổi:** Chạy benchmark qua FastAPI local server ở mock search mode sau P0/P1/P2. Docker `up --build` đã thử nhưng bị chặn do Docker Desktop service stopped và không start được từ phiên hiện tại.
+- **Config:** `DB_PATH=data/vmars_benchmark_mock.db`, `api_url=http://127.0.0.1:8010`, `top_k=20`, search mode `mock`.
+- **Dataset:** 5 demo videos, 50 demo frames, 10 sample queries từ `data/eval/sample_queries.jsonl`.
+- **Report:** `data/eval/reports/benchmark_report_20260518_194524.json`
+- **Kết quả:**
+  | Metric | Trước | Sau | Delta |
+  |--------|-------|-----|-------|
+  | p@5 | - | N/A | N/A |
+  | p@10 | - | N/A | N/A |
+  | recall@20 | - | N/A | N/A |
+  | MRR | - | N/A | N/A |
+  | Avg query time (ms) | - | 23 | N/A |
+- **Kết luận:** Giữ làm W1 mock baseline cho API/runtime. Không dùng để kết luận chất lượng retrieval vì chưa có ground truth và chưa có real FAISS/OpenCLIP artifact.
+- **Notes:** Benchmark trả 20 results/query cho 10/10 sample queries. Docker runtime vẫn cần verify lại sau khi Docker Desktop engine chạy được.
+
+### [2026-05-20] W1 MVP1 Keyframe Extraction Validation
+- **Người:** Multimedia Engineer
+- **Nhánh:** `feature/W1-multimedia-keyframe-extraction`
+- **Module:** M01 (Keyframe Extraction)
+- **Thay đổi:** Chạy thành công toàn bộ pipeline M01. Đã tự động thu thập data từ YouTube bằng yt-dlp, khử trùng frame bằng OpenCV SSIM/GaussianBlur (thay vì skimage), và xuất chuẩn Schema JSON.
+- **Config:** PySceneDetect (threshold=27.0, min_scene_len=15). Audio trích xuất 16000Hz, mono.
+- **Dataset:** 15 video THẬT đa thể loại (Tin tức, Giao thông, Sự kiện, Phong cảnh). Nguồn: YouTube CC và YouTube Standard.
+- **Kết quả:**
+  | Metric | Trước | Sau | Delta |
+  |--------|-------|-----|-------|
+  | p@5 | - | N/A | N/A |
+  | p@10 | - | N/A | N/A |
+  | recall@20 | - | N/A | N/A |
+  | MRR | - | N/A | N/A |
+  | Avg query time (ms) | - | 9-27s/video | N/A |
+- **Kết luận:** Giữ làm baseline. Dữ liệu `sample_v001` (15 video cùng metadata/frames) chốt đóng gói để chuyển sang M02 (Visual Embedding), M03 (OCR), M04 (ASR). Lưu ý: dataset ĐÃ đạt tổng duration ~35.3 phút theo contract.
+- **Notes:** Pipeline hoàn tất 15 video.
+
+### [2026-05-21] W1 OpenCLIP + FAISS real retrieval baseline
+- **Người:** Cường / Retrieval Engineer
+- **Nhánh:** `feature/W1-retrieval-openclip-faiss`
+- **Module:** M02/M07/M09 retrieval baseline integration
+- **Thay đổi:** Merge `origin/develop`, sync CodeGraph, rebuild OpenCLIP embeddings và FAISS index từ keyframes thật, verify FastAPI `/api/health` và `/api/search` ở real mode.
+- **Config:** OpenCLIP `ViT-L-14`, pretrained `laion2b_s32b_b82k`, CPU encode, batch size 8, FAISS `IndexFlatIP`, vectors L2-normalized.
+- **Dataset:** `sample_v001`, 14/15 raw videos available locally, 1,027 extracted frames, 1,027 embedding vectors, 50 queries từ `origin/feature/W1-llm-query-research:data/eval/queries.jsonl`.
+- **Report:** Local temp report `C:\tmp\vmars_benchmark_reports\benchmark_report_20260521_211118.json` (không commit artifact benchmark).
+- **Kết quả:**
+  | Metric | Trước | Sau | Delta |
+  |--------|-------|-----|-------|
+  | p@5 | N/A | N/A | N/A |
+  | p@10 | N/A | N/A | N/A |
+  | recall@20 | N/A | N/A | N/A |
+  | MRR | N/A | N/A | N/A |
+  | Avg query time (ms) | 23 mock | 2369 real CPU | +2346ms |
+- **Validation:**
+  - `all_embeddings.npy.shape == (1027, 768)`.
+  - `len(frame_metadata.json) == 1027`.
+  - FAISS `ntotal == 1027`, `dim == 768`.
+  - Embedding norm min/avg/max: `1.0 / 1.0 / 1.0`.
+  - `/api/health`: `search_mode=openclip_faiss`, `fallback_reason=null`.
+  - `scripts/smoke_api.py`: PASS, `search_fallback_reason=none`.
+- **Subjective top-5 spot-check:** Dựa trên expected video hints trong query notes, chưa thay thế human annotation.
+  - PASS: q001 Vietnam War archival/interview -> top-5 `video_001`.
+  - PASS: q002 car backing into storefront -> top-5 `video_002`.
+  - PASS: q004 Ha Giang mountain pass -> top-5 `video_004`.
+  - PASS: q008 Saigon rear-scooter traffic -> top-5 `video_008`.
+  - PASS: q011 VinFast electric SUV -> top-5 `video_011`.
+  - PASS: q015 Mui Ne fishing village / sand dunes -> top-5 `video_015`.
+  - PARTIAL: q007 Ha Long Bay -> top-5 includes `video_007` but rank is behind `video_012`.
+  - PARTIAL: q012 traditional market -> top-5 includes `video_012` but other travel/market-like videos rank higher.
+  - FAIL/MISSING DATA: q009 expected `video_009` not in top-5; q010 expected `video_010` but `video_010` is absent from local artifact.
+- **Kết luận:** Giữ làm W1 real retrieval baseline end-to-end. Chưa có p@k/MRR chính thức vì ground truth còn `pending_annotation`. OpenCLIP-only phù hợp visual scene/object coarse retrieval, nhưng OCR/ASR/object-count/mixed queries chưa phải thế mạnh và cần M03/M04/M05 hoặc fusion.
+- **Notes:** `video_010` cần Cường/team cung cấp clipped raw video hoặc cho phép tải bản cắt nhỏ; lần tải trực tiếp nguồn hiện kéo stream rất lớn nên đã dừng để tránh artifact quá nặng. CPU query latency real mode khoảng 2.37s/query; GPU hoặc model nhỏ hơn sẽ cần nếu yêu cầu latency thấp.
+
+### [2026-05-22] W1 OpenCLIP + FAISS full sample_v001 rebuild
+- **Người:** Codex review / Retrieval verification
+- **Nhánh:** `feature/W1-retrieval-openclip-faiss`
+- **Module:** M01/M02/M07/M09 retrieval baseline integration
+- **Thay đổi:** Rebuild lại từ đầu sau approve contract review: tải đủ 15 raw videos, tạo bản `data/raw/sample_v001_clipped` theo `duration` trong manifest để tránh extract ngoài scope sample, chạy M01 extract, chạy OpenCLIP embeddings, build FAISS index và benchmark `/api/search` real mode.
+- **Config:** ffmpeg `8.1.1`, PySceneDetect `threshold=27.0`, `min_scene_len=15`, OpenCLIP `ViT-L-14`, pretrained `laion2b_s32b_b82k`, CPU encode, batch size 4, FAISS `IndexFlatIP`, vectors L2-normalized, `top_k=20`.
+- **Dataset:** `sample_v001`, 15/15 raw videos available locally, 15/15 clipped videos theo manifest duration, 1,185 extracted frames, 1,185 embedding vectors, 50 queries từ `data/eval/queries.jsonl`.
+- **Report:** `data/eval/reports/benchmark_report_20260522_161557.json`
+- **Kết quả:**
+  | Metric | Trước | Sau | Delta |
+  |--------|-------|-----|-------|
+  | p@5 | N/A | N/A | N/A |
+  | p@10 | N/A | N/A | N/A |
+  | recall@20 | N/A | N/A | N/A |
+  | MRR | N/A | N/A | N/A |
+  | Avg query time (ms) | 2369 real CPU previous run | 74 local CPU warmed API | -2295ms |
+- **Validation:**
+  - `all_embeddings.npy.shape == (1185, 768)`.
+  - `len(frame_metadata.json) == 1185`.
+  - FAISS `ntotal == 1185`, `dim == 768`.
+  - 15 unique videos present in metadata/index.
+  - Embedding norm min/avg/max: `1.0 / 1.0 / 1.0`.
+  - `video_010`: 159 extracted frames from manifest-duration clipped raw.
+  - `scripts/smoke_api.py`: PASS, `search_fallback_reason=none`.
+  - Benchmark: 50/50 queries returned 20 results, 0 errors, latency range 68-112ms/request after model load.
+  - Human review packet generated: `data/eval/reports/human_review_top10_20260522.csv` with 50 queries x top10 rows.
+- **Kết luận:** Giữ làm current W1 real retrieval artifact evidence. PR note cũ cần sửa từ 1,180 vectors/frames sang 1,185 nếu dùng pipeline và raw clipped hiện tại. Chưa có p@5/p@10/recall@20/MRR chính thức vì ground truth vẫn `pending_annotation`.
+- **Notes:** Lần tải trực tiếp bằng `yt-dlp` trả về một số full-length videos dài hơn manifest (`video_010`, `video_011`, `video_013`, `video_014`), nên rebuild này dùng bản clipped không phá raw gốc. Benchmark đã rerun full 50 queries trên local CPU, nhưng chưa phải gate "stronger machine" GPU/large-RAM. Human review top-2/top-10 CSV packet đã tạo, nhưng vẫn cần reviewer thật đánh dấu trước quality sign-off.
+ 
+---
+
+## Week 2
+
+### [2026-05-28] W2 Retrieval OCR BM25 + Hybrid V0 smoke
+- **Nguoi:** Cuong / Retrieval Engineer
+- **Nhanh:** `feature/W2-retrieval-ocr-bm25-hybrid`
+- **Module:** M03/M07/M09 OCR text retrieval and hybrid fusion
+- **Thay doi:** Implement SQLite OCR FTS5 index builder, OCR search channel, and OpenCLIP + OCR reciprocal-rank-fusion hybrid search. API `/api/search` now passes the loaded vector engine into hybrid dispatch and reports `ocr_bm25` when the OCR channel runs successfully.
+- **Config:** SQLite FTS5 `unicode61 remove_diacritics 2`, OCR min confidence default `0.3`, RRF `k=60`, vector query fallback order `vector_query -> query_en -> query_variants_en[0] -> query`.
+- **Dataset:** Repo branch currently has `data/metadata/*_frames.json`, `data/eval/queries.jsonl`, and `data/eval/ground_truth_w2_verified.jsonl`, but no local `data/ocr/*.json` to import.
+- **Report:** No quality benchmark report generated yet because OCR JSON is unavailable.
+- **Ket qua:**
+  | Metric | Truoc | Sau | Delta |
+  |--------|-------|-----|-------|
+  | p@5 | N/A | N/A | N/A |
+  | p@10 | N/A | N/A | N/A |
+  | recall@20 | N/A | N/A | N/A |
+  | MRR | N/A | N/A | N/A |
+  | Avg query time (ms) | N/A | N/A | N/A |
+- **Validation:**
+  - `ruff check --no-cache backend/search/ocr_search.py backend/search/hybrid_search.py backend/utils/text_normalization.py pipelines/build_text_index.py tests/test_ocr_retrieval.py backend/api/routes.py`: PASS.
+  - `python -m unittest tests.test_ocr_retrieval`: PASS with fixture terms `UBND`, `ubnd`, `uy ban`, `pho`, `phở`, `da nang`, `Đà Nẵng`, `VinFast`, and `video_ids` filtering.
+  - `pipelines/build_text_index.py --ocr-dir data/ocr --metadata-dir data/metadata --db-path data/vmars.db --overwrite`: exits clearly with `No OCR JSON found in data\ocr`.
+  - `scripts/smoke_api.py`: PASS in real OpenCLIP + FAISS mode; with empty OCR table, hybrid dispatch falls back vector-only and records `ocr_engine_failed` warning without breaking `/api/search`.
+- **Ket luan:** Code path is ready for Multimedia OCR handoff. Do not claim W2 quality pass yet.
+- **Blocker:** `ocr_data_not_available`. Once `data/ocr/*_ocr.json` or `data/ocr/sample_v001_ocr_sample.json` exists, rebuild `data/vmars.db`, run vector-only and hybrid benchmarks on `ground_truth_w2_verified.jsonl`, then compare hybrid `p@10 >= vector_only p@10`.
+
+### [2026-05-30] W2 OCR handoff import + hybrid smoke benchmark
+- **Nguoi:** Cuong / Retrieval Engineer
+- **Nhanh:** `feature/W2-retrieval-ocr-bm25-hybrid`
+- **Module:** M03/M07/M09 OCR text retrieval and hybrid fusion
+- **Thay doi:** Imported Nghia's OCR handoff from `E:/Downloads/ocr.zip`, rebuilt SQLite OCR FTS, verified OCR evidence through `/api/search` and `/api/frame`, and ran vector-only vs OCR-hybrid benchmark smoke reports.
+- **Config:** OCR source `ocr.zip`, SQLite FTS5 `unicode61 remove_diacritics 2`, min confidence `0.3`, RRF `k=60`, `top_k=20`.
+- **Dataset:** `sample_v001`, 16 OCR JSON files discovered, 896 OCR records imported, 533 frames with OCR, 13/15 videos with OCR rows. `video_009` and `video_010` have 0 OCR records in this handoff. The source zip includes `ocr_errors.jsonl` with 617 error lines.
+- **Reports:**
+  - Vector-only smoke: `data/eval/reports/benchmark_report_20260530_210653.json`
+  - OCR-hybrid smoke: `data/eval/reports/benchmark_report_20260530_210916.json`
+- **Ket qua:**
+  | Metric | Vector-only smoke | OCR-hybrid smoke | Delta |
+  |--------|-------------------|------------------|-------|
+  | p@5 | 0.0214 | 0.0143 | -0.0071 |
+  | p@10 | 0.0107 | 0.0107 | 0.0000 |
+  | recall@20 | N/A | N/A | N/A |
+  | MRR | 0.1071 | 0.0774 | -0.0297 |
+  | Avg query time (ms) | 2057 | 2083 | +26 |
+- **Validation:**
+  - `pipelines/build_text_index.py --ocr-dir data/ocr --metadata-dir data/metadata --db-path data/vmars.db --overwrite`: PASS, 896 rows / 533 frames.
+  - Direct OCR search spot-check: `PBS`, `Hanoi`, `VinFast`, `Kenneth Bokor`, `Vietnam War` returned OCR matches.
+  - API smoke: `filters.use_ocr=false` returned vector/mock-only; `filters.use_ocr=true` returned `models_used=["mock","ocr_bm25"]` and OCR evidence for `VinFast` / `Kenneth Bokor`.
+  - `/api/frame/video_011_f0076`: returned OCR rows; `/api/frame/video_010_f0000`: returned `ocr: []` with `ocr_data_not_available`.
+  - `ruff check --no-cache ...`: PASS.
+  - `python -m unittest tests.test_ocr_retrieval`: PASS.
+  - `scripts/smoke_api.py` forced mock mode: PASS.
+- **Ket luan:** OCR import and hybrid code path are unblocked, but this is not a real W2 quality pass because the local server fell back to mock vector search.
+- **Blocker:** `real_openclip_oom`. Loading OpenCLIP `ViT-L-14` failed on this machine with `DefaultCPUAllocator: not enough memory`, so the benchmark reports above are smoke-only. Re-run the same benchmark on a stronger machine/GPU or with enough RAM before claiming `hybrid p@10 >= vector_only p@10`.
+
+---
+
+## Week 3
+
+---
+
+## Week 4
+
+---
+
+## Tổng hợp so sánh
+
+| Ngày | Thay đổi | p@5 | p@10 | recall@20 | MRR | Query time |
+|------|---------|-----|------|-----------|-----|------------|
+| 2026-05-18 | W1 mock-mode API benchmark baseline | N/A | N/A | N/A | N/A | 23ms |
+| 2026-05-21 | W1 OpenCLIP + FAISS real retrieval baseline | N/A | N/A | N/A | N/A | 2369ms |
+| 2026-05-22 | W1 OpenCLIP + FAISS full sample_v001 rebuild | N/A | N/A | N/A | N/A | 74ms |
+| 2026-05-28 | W2 OCR BM25 + hybrid smoke, blocked by missing OCR JSON | N/A | N/A | N/A | N/A | N/A |
+| 2026-05-30 | W2 OCR handoff import + hybrid smoke benchmark, mock vector due OOM | 0.0143 | 0.0107 | N/A | 0.0774 | 2083ms |

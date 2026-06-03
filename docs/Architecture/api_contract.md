@@ -210,6 +210,7 @@ Warning semantics:
 - `translation_not_available`: request chưa có `query_en`/`query_variants_en`; vector channel dùng raw `query` fallback.
 - `ocr_engine_not_available`: `filters.use_ocr=true` nhưng `backend.search.hybrid_search` chưa tồn tại; backend trả vector-only fallback.
 - `ocr_engine_failed`: hybrid module tồn tại nhưng import/call lỗi; backend log exception và trả vector-only fallback.
+- `ocr_data_not_available`: hybrid module chạy được nhưng OCR rows/index chưa sẵn sàng; backend giữ vector-only results và không xem đây là lỗi engine.
 
 Important:
 

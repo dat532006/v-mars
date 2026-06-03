@@ -169,4 +169,3 @@ def write_combined_sample(output_file, release_id, records, scanned):
         json.dump(output_data, f, ensure_ascii=False, indent=2)
     print(f"  Sample saved: {len(records)} records, "
           f"{len(frames_map)} frames w/text / {scanned} scanned -> {output_file}")
-

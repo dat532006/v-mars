@@ -22,7 +22,7 @@ Nhằm tuân thủ nguyên tắc **"Accuracy trước, tốc độ sau"** của 
 
 ### Điểm sáng (Breakthroughs)
 *   **WER (Word Error Rate) giảm sâu:** Từ `51.4%` xuống còn **`38.5%`**. Điều này chứng tỏ tỷ lệ đọc đúng nguyên vẹn *cả một cụm từ* đã tăng mạnh, rất có lợi cho Full Text Search.
-*   **Chiến thắng về mặt Định tính (Qualitative):** 
+*   **Chiến thắng về mặt Định tính (Qualitative):**
     Khôi phục thành công các từ khóa "ăn điểm" của tiếng Việt:
     - `HOP TAC QUOC` ➔ **`HỢP TÁC QUỐC`**
     - `HON QUOC` ➔ **`HÀN QUỐC`**

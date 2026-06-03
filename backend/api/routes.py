@@ -233,9 +233,12 @@ def _dispatch_hybrid(
                 "top_k": request.top_k,
                 "video_ids": video_ids,
                 "filters": request.filters.model_dump(),
+                "vector_engine": engine,
+                "warnings": search_warnings,
             },
         )
-        models_used.append("ocr_bm25")
+        if "ocr_data_not_available" not in search_warnings:
+            _append_warning(models_used, "ocr_bm25")
         return results
     except Exception:
         logger.exception("hybrid_search failed, falling back to vector-only")

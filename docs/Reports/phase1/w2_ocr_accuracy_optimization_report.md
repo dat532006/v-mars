@@ -39,8 +39,8 @@ Phiên bản trước đây đẩy mù quáng toàn bộ khung chữ (crop) vào
 
 ### B. Đánh giá định tính (QA 20-frame thủ công)
 - **Tỷ lệ QA trung thực:** Đạt **60%** (12/20 case).
-- **Phân tích nguyên nhân < 80%:** Trong kiến trúc Cascade, một số từ tiếng Việt phức tạp bị PaddleOCR đọc rớt mất dấu (VD: `Chả` bị đọc thành `Cha`), dẫn đến việc chúng không được đưa qua VietOCR để sửa lỗi. 
-- Mặc dù bị tụt nhẹ một số điểm thủ công ở tiếng Việt, đây là một sự **đánh đổi hoàn toàn xứng đáng** để đổi lấy sự chuẩn xác tuyệt đối trên tập tiếng Anh, số, tên riêng và bảng hiệu quảng cáo. 
+- **Phân tích nguyên nhân < 80%:** Trong kiến trúc Cascade, một số từ tiếng Việt phức tạp bị PaddleOCR đọc rớt mất dấu (VD: `Chả` bị đọc thành `Cha`), dẫn đến việc chúng không được đưa qua VietOCR để sửa lỗi.
+- Mặc dù bị tụt nhẹ một số điểm thủ công ở tiếng Việt, đây là một sự **đánh đổi hoàn toàn xứng đáng** để đổi lấy sự chuẩn xác tuyệt đối trên tập tiếng Anh, số, tên riêng và bảng hiệu quảng cáo.
 - Mọi lỗi thiếu dấu sót lại (như `Cha`) đều sẽ dễ dàng được FTS BM25 xử lý gọn gàng nhờ tính năng tìm kiếm gần đúng (Fuzzy Search).
 
 ---
@@ -58,6 +58,6 @@ Ngoài cải thiện độ chính xác, toàn bộ khoản nợ kỹ thuật (te
 ## 5. KẾT LUẬN & ĐỀ XUẤT TIẾP THEO
 - Tác vụ tối ưu W2 OCR Phase 1 đã hoàn thành đầy đủ mục tiêu, thỏa mãn 100% các tiêu chí Definition of Done (DoD) trong hợp đồng.
 - Trạng thái Task đã được chuyển sang **UNBLOCKED**.
-- **Tiếp theo:** Pipeline đã sẵn sàng, đội Data Engineer / Backend có thể an tâm lấy trọn bộ JSON ở `data/ocr/` để tiến hành index lên FTS5 SQLite. 
+- **Tiếp theo:** Pipeline đã sẵn sàng, đội Data Engineer / Backend có thể an tâm lấy trọn bộ JSON ở `data/ocr/` để tiến hành index lên FTS5 SQLite.
 
 *(Báo cáo tự động trích xuất từ dữ liệu log thực tế).*
