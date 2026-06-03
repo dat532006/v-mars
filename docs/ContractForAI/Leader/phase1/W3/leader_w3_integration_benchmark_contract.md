@@ -227,5 +227,30 @@ CREATE VIRTUAL TABLE IF NOT EXISTS ocr_fts USING fts5(
 
 ---
 
-## 🛑 TRẠNG THÁI: ⏳ CHỜ APPROVE
-Sau khi tạo contract: IM LẶNG, KHÔNG sửa source, KHÔNG tạo dependency map / sửa doc kiến trúc, KHÔNG chạy benchmark. Chờ User "Approve" / "Bắt đầu sinh code". Ưu tiên giải R1 + §9 trước.
+## 📊 EXECUTION LOG
+
+| Thời điểm | Action | Kết quả |
+|-----------|--------|--------|
+| 2026-06-04 | Contract APPROVED (§4 YES toàn bộ + R1=A) | ✅ |
+| 2026-06-04 | Nhánh `feature/W3-leader-integration-benchmark` | ✅ từ develop `61d83d4` |
+| 2026-06-04 | Schema gate: schema.sql + database_schema.md canonical | ✅ `ff92c8b` — FTS tokenizer/unaccent, objects 1-row/instance, đồng bộ ocr_fts |
+| 2026-06-04 | API: dispatch đa kênh + /api/frame asr/object | ✅ `a25dc9e` — no-overclaim channel report (positive evidence) |
+| 2026-06-04 | api_contract.md doc delta | ✅ `4504a29` |
+| 2026-06-04 | benchmark.py label + honesty gate | ✅ `bff4246` |
+| 2026-06-04 | **Bug fix**: startup vỡ trên DB cũ (CREATE INDEX cột chưa migrate) | ✅ `64e5fad` — bỏ unaccent btree index khỏi startup (runtime builder tạo); + UTF-8 stdout, classifier `fallback_data_missing` |
+| 2026-06-04 | Verify: schema executescript trên copy DB cũ | ✅ frames/ocr preserved (A3) |
+| 2026-06-04 | Verify: helper asr/object + _report_channels probe | ✅ no overclaim, ASR per-video overlap đúng |
+| 2026-06-04 | Verify: regression `tests.test_ocr_retrieval` | ✅ 4 passed |
+| 2026-06-04 | **Real benchmark** vector_only + hybrid (28 verified GT) | ✅ `0f2f5e1` — openclip_faiss (KHÔNG mock); vector_only p@10=0.0714 |
+| — | Gate W2 đóng đầy đủ (ocr_only/hybrid có OCR data) | ⏳ Chờ handoff Multimedia/Retrieval W3 (OCR/ASR/object rows=0) |
+| — | Review chéo 4 role W3 | ⏳ Chờ PR các role |
+| — | build_text_index ASR/object (R1=A) | ⏳ Retrieval thực hiện, Leader verify |
+
+### Lint/compile/verify gates đã chạy
+- `ruff check backend/api/routes.py scripts/benchmark.py` → All checks passed
+- `python -m compileall` / `py_compile` routes.py, benchmark.py → OK
+- schema.sql executescript trên fresh DB + copy DB cũ → OK (migration-safe)
+- FTS smoke: `asr_fts`/`ocr_fts` MATCH khử dấu (`chào`/`chao`) → OK
+- `tests.test_ocr_retrieval` → 4 passed (không regression)
+
+> Trạng thái: ✅ APPROVED + Leader-codeable W3 **DONE**. Còn lại phụ thuộc handoff cross-role (OCR/ASR/object data) và PR các role để review.
