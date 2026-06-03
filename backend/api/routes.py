@@ -289,8 +289,7 @@ def _channel_contributed(results: list[dict], channel_key: str) -> bool:
     channel before Retrieval's hybrid actually merges it.
     """
     return any(
-        (result.get("channel_scores") or {}).get(channel_key) is not None
-        for result in results
+        (result.get("channel_scores") or {}).get(channel_key) is not None for result in results
     )
 
 
@@ -363,9 +362,7 @@ async def get_frame(frame_id: str = Path(..., description="Frame ID")) -> ApiRes
         object_warning: str | None = None
         if row:
             ocr_matches, ocr_warning = _query_ocr_evidence(conn, frame_id)
-            asr_matches, asr_warning = _query_asr_evidence(
-                conn, row["video_id"], row["timestamp"]
-            )
+            asr_matches, asr_warning = _query_asr_evidence(conn, row["video_id"], row["timestamp"])
             object_matches, object_warning = _query_object_evidence(conn, frame_id)
     finally:
         conn.close()

@@ -368,8 +368,10 @@ def main() -> None:
         or ("asr" in requested_text_channels and asr_data_missing_count > 0)
         or ("object" in requested_text_channels and object_data_missing_count > 0)
     )
-    channel_fallback = fallback_count > 0 or missing_requested_channel or (
-        bool(requested_text_channels) and hybrid_used_count == 0
+    channel_fallback = (
+        fallback_count > 0
+        or missing_requested_channel
+        or (bool(requested_text_channels) and hybrid_used_count == 0)
     )
     quality_claimable = bool(has_gt and p5_scores) and not mock_detected and not channel_fallback
 
@@ -433,7 +435,9 @@ def main() -> None:
     if "metrics" in report:
         m: dict[str, Any] = report["metrics"]
         tag = "QUALITY" if quality_claimable else "smoke (not claimable)"
-        print(f"[benchmark] [{tag}] Mean P@5={m['mean_p@5']}, P@10={m['mean_p@10']}, MRR={m['mean_mrr']}")
+        print(
+            f"[benchmark] [{tag}] Mean P@5={m['mean_p@5']}, P@10={m['mean_p@10']}, MRR={m['mean_mrr']}"
+        )
 
 
 if __name__ == "__main__":
