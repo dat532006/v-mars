@@ -254,3 +254,19 @@ CREATE VIRTUAL TABLE IF NOT EXISTS ocr_fts USING fts5(
 - `tests.test_ocr_retrieval` → 4 passed (không regression)
 
 > Trạng thái: ✅ APPROVED + Leader-codeable W3 **DONE**. Còn lại phụ thuộc handoff cross-role (OCR/ASR/object data) và PR các role để review.
+
+## 🔁 PHẢN HỒI REVIEW W3 (2026-06-04)
+
+Review chéo trả verdict BLOCKED. Phân định theo phạm vi:
+
+| Finding | Phán định | Hành động |
+|---|---|---|
+| **P1** `/api/search` ASR/object warning im lặng | ✅ ĐÚNG (Leader) | Đã sửa `c6e0d6c`: `_ensure_channel_warnings` emit `asr/object_data_not_available`. Verify: `use_ocr=false+use_asr=true` → warnings có, models=`[mock]` (no overclaim). |
+| **P1** benchmark `quality_claimable=true` cho hybrid fallback | ✅ ĐÚNG (Leader) | Đã sửa `c6e0d6c`: `channel_fallback` → hybrid report `quality_claimable=false`. |
+| **P1** thiếu test W3 | ✅ ĐÚNG (Leader) | Đã thêm `tests/test_w3_integration.py` (12 test); suite 26 pass. |
+| **P2** schema.sql header v1.1 | ✅ ĐÚNG | Đã bump v1.2. |
+| **P0** `build_text_index` chưa ingest ASR/object | ⚠️ ĐÚNG hiện trạng, **SAI attribution** | File này **Retrieval-owned theo R1=A (User đã duyệt)** — KHÔNG phải Leader sửa. Verdict BLOCKED cho PR *Leader* trên cơ sở thiếu code *Retrieval* là sai phạm vi. Leader chốt schema + verify; Retrieval implement ingest + no-overwrite guard ASR/object. KHÔNG tự commit chéo (tránh lặp lỗi W2). |
+| **P1** thiếu config `ocr_only` / gate W2 chưa đóng | ⚠️ ĐÚNG, **data-gated** | OCR/ASR/object rows = 0 → `ocr_only`/`hybrid` thật chưa chạy được; benchmark.py đã hỗ trợ 3 config qua flag. Đóng gate chờ handoff Multimedia/Retrieval (hoặc Kaggle §11). KHÔNG claim — log đã ghi `quality_claimable=false`. |
+| **P2** untracked mock W2 reports + `prompt_playbook.md` | Ngoài phạm vi Leader W3 | Mock report W2 = backlog hygiene #6 (Retrieval); `prompt_playbook.md` không do contract này tạo. |
+
+**Kết luận:** Mọi finding thuộc phạm vi Leader đã đóng (`c6e0d6c`). Phần còn khiến W3 chưa merge-able toàn cục là **cross-role** (Retrieval ingest + data handoff), không phải lỗi code Leader. PR Leader nên review theo Leader-scope.
