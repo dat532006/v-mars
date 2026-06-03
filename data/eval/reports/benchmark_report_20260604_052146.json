@@ -2,9 +2,18 @@
   "timestamp": "2026-06-03T22:21:46.078119+00:00",
   "api_url": "http://localhost:8023",
   "config_label": "hybrid_w3_local",
+  "benchmark_config": null,
   "queries_file": "data/eval/queries.jsonl",
   "top_k": 20,
   "use_ocr": "true",
+  "filters": {
+    "use_ocr": true
+  },
+  "requested_text_channels": [
+    "ocr",
+    "asr",
+    "object"
+  ],
   "mock_detected": false,
   "mock_query_count": 0,
   "channel_fallback": true,
@@ -19,6 +28,8 @@
   "ocr_engine_not_available_count": 0,
   "ocr_engine_failed_count": 0,
   "ocr_data_missing_count": 60,
+  "asr_data_missing_count": 60,
+  "object_data_missing_count": 60,
   "results": [
     {
       "query_id": "q001",

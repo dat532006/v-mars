@@ -2,13 +2,21 @@
   "timestamp": "2026-06-03T22:19:34.188297+00:00",
   "api_url": "http://localhost:8023",
   "config_label": "vector_only_w3_local",
+  "benchmark_config": null,
   "queries_file": "data/eval/queries.jsonl",
   "top_k": 20,
   "use_ocr": "false",
+  "filters": {
+    "use_ocr": false
+  },
+  "requested_text_channels": [
+    "asr",
+    "object"
+  ],
   "mock_detected": false,
   "mock_query_count": 0,
-  "channel_fallback": false,
-  "quality_claimable": true,
+  "channel_fallback": true,
+  "quality_claimable": false,
   "total_queries": 60,
   "completed_queries": 60,
   "failed_queries": 0,
@@ -19,6 +27,8 @@
   "ocr_engine_not_available_count": 0,
   "ocr_engine_failed_count": 0,
   "ocr_data_missing_count": 0,
+  "asr_data_missing_count": 60,
+  "object_data_missing_count": 60,
   "results": [
     {
       "query_id": "q001",

@@ -268,6 +268,9 @@ def _ensure_channel_warnings(
     such a channel is enabled but contributed no score and emitted no warning. OCR is
     excluded: its data/engine warnings are owned by hybrid_search (W2 semantics).
     """
+    if "ocr_engine_not_available" in search_warnings or "ocr_engine_failed" in search_warnings:
+        return
+
     for enabled, channel_key, warning in (
         (request.filters.use_asr, "asr", "asr_data_not_available"),
         (request.filters.use_objects, "object", "object_data_not_available"),

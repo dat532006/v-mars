@@ -240,12 +240,12 @@ Mỗi entry theo format:
 - **Thay đổi:**
   - Schema canonical: `asr_segments.transcript_unaccent`, `asr_fts`/`ocr_fts` tokenizer `unicode61 remove_diacritics 2` + cột unaccent (schema.sql ≡ database_schema.md, xoá drift W2); hợp đồng `objects` = 1 row/instance.
   - API: `/api/search` dispatch hybrid khi `use_ocr|use_asr|use_objects`; `/api/frame` trả `asr[]`/`objects[]`; warning codes `asr/object_data_not_available`, `asr/objects_table_query_failed`; channel `asr_bm25`/`object_filter` chỉ báo khi có channel_score thật (no overclaim).
-  - Benchmark harness: `--label`, honesty gate `mock_detected`/`quality_claimable`, fix UTF-8 stdout + classifier `fallback_data_missing`.
+  - Benchmark harness: `--label` + `--config vector_only|ocr_only|hybrid`, explicit filters (no accidental ASR/object defaults), honesty gate `mock_detected`/`quality_claimable`, fix UTF-8 stdout + classifier `fallback_data_missing`.
 - **Config:** OpenCLIP `ViT-L-14` (`laion2b_s32b_b82k`), FAISS `IndexFlatIP`, CPU, `top_k=20`, `search_mode=openclip_faiss` (KHÔNG mock).
 - **Dataset:** `sample_v001`; 60 query (`queries.jsonl`), chấm trên 28 `ground_truth_w2_verified.jsonl`. **OCR/ASR/object rows = 0** (chưa có handoff Multimedia/Retrieval W3).
 - **Reports:**
-  - vector_only: `data/eval/reports/benchmark_report_20260604_051934.json` (`quality_claimable=true`, `channel_fallback=false`)
-  - hybrid (fallback): `data/eval/reports/benchmark_report_20260604_052146.json` (`quality_claimable=false`, `channel_fallback=true`, `ocr_data_missing=60`)
+  - vector_only legacy run: `data/eval/reports/benchmark_report_20260604_051934.json` (`quality_claimable=false`, `channel_fallback=true`) — `--use-ocr false` lúc chạy vẫn để ASR/object default bật, nên artifact chỉ giữ làm real smoke/baseline tham khảo; cần rerun bằng `--config vector_only` để có clean vector-only report.
+  - hybrid (fallback): `data/eval/reports/benchmark_report_20260604_052146.json` (`quality_claimable=false`, `channel_fallback=true`, `ocr_data_missing=60`, `asr/object_data_missing=60`)
 - **Kết quả (REAL OpenCLIP — không mock):**
   | Metric | vector_only | hybrid (fallback) | Delta |
   |--------|-------------|-------------------|-------|
@@ -253,9 +253,9 @@ Mỗi entry theo format:
   | p@10   | 0.0714      | 0.0714            | 0.0000 |
   | MRR    | 0.2526      | 0.2526            | 0.0000 |
   | Avg query time (ms) | 2122 | 2141 | +19 |
-- **Gate W2 `hybrid p@10 ≥ vector_only p@10`:** ✅ thoả nhưng **VACUOUS** — hybrid == vector_only do `ocr_data_not_available` (chưa có OCR data), hybrid fallback vector-only. **CHƯA đóng gate thật.** Benchmark honesty gate đánh dấu hybrid report `quality_claimable=false` (channel_fallback) — KHÔNG claim hybrid quality pass. Cần OCR/ASR/object index (Multimedia handoff + Retrieval build) để hybrid có đóng góp kênh.
+- **Gate W2 `hybrid p@10 ≥ vector_only p@10`:** ⚠️ **CHƯA đóng gate thật** — hybrid == vector-only do `ocr/asr/object_data_not_available` (chưa có data), hybrid fallback vector-only. Benchmark honesty gate đánh dấu các report fallback `quality_claimable=false` (channel_fallback) — KHÔNG claim hybrid quality pass. Cần OCR/ASR/object index (Multimedia handoff + Retrieval build) và rerun clean `vector_only`/`ocr_only`/`hybrid`.
 - **Bằng chứng chạy thật:** server `openclip_faiss` mode (real, không OOM lần này); hybrid run: `models_used=["openclip_faiss"]` (KHÔNG báo nhầm `ocr_bm25`), warning `ocr_data_not_available`, `ocr_status=fallback_data_missing` → dispatch + no-overclaim path verified end-to-end.
-- **Kết luận:** Establish **vector_only real baseline** (p@10=0.0714 trên 28 verified). Vector-only yếu trên query text/OCR (VTV/VinFast/biển hiệu) — đúng kỳ vọng, là lý do cần hybrid. Đóng gate đầy đủ chờ OCR/ASR/object data + chạy `ocr_only`/`hybrid` thật (ưu tiên Kaggle/GPU nếu local OOM trở lại).
+- **Kết luận:** Establish **real OpenCLIP smoke baseline tham khảo** (p@10=0.0714 trên 28 verified) nhưng chưa phải clean quality gate vì legacy vector run vẫn bật ASR/object defaults. Đóng gate đầy đủ chờ OCR/ASR/object data + rerun clean `vector_only`/`ocr_only`/`hybrid` bằng `--config` (ưu tiên Kaggle/GPU nếu local OOM trở lại).
 - **Notes:** Local lần này load được ViT-L-14 (khác blocker W2 `real_openclip_oom`); nếu máy khác OOM thì theo plan Kaggle trong contract §11.
 
 ---

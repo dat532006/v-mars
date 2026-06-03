@@ -47,16 +47,16 @@ def search_api(
     api_url: str,
     query: str,
     top_k: int,
-    use_ocr: bool | None = None,
+    filters: dict[str, Any] | None = None,
 ) -> dict:
     """Call POST /api/search and return response.
 
-    When use_ocr is specified, sends filters.use_ocr explicitly.
-    When None, uses the API default (currently True).
+    When filters is specified, sends the complete search filter set for the
+    benchmark config instead of relying on API defaults.
     """
     payload: dict[str, Any] = {"query": query, "top_k": top_k}
-    if use_ocr is not None:
-        payload["filters"] = {"use_ocr": use_ocr}
+    if filters is not None:
+        payload["filters"] = filters
     body = json.dumps(payload).encode("utf-8")
     req = Request(
         f"{api_url}/api/search",
@@ -65,6 +65,57 @@ def search_api(
     )
     with urlopen(req, timeout=30) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+def build_search_filters(config: str | None, use_ocr_arg: str | None) -> dict[str, Any] | None:
+    """Build explicit filters for benchmark configs.
+
+    Backward compatibility:
+    - `--use-ocr false` now means clean vector-only, disabling ASR/object too.
+    - `--use-ocr true` means W3 hybrid intent with OCR/ASR/object enabled.
+    """
+    if config == "vector_only" or use_ocr_arg == "false":
+        return {
+            "use_openclip": True,
+            "use_siglip": False,
+            "use_ocr": False,
+            "use_asr": False,
+            "use_objects": False,
+            "use_caption": False,
+        }
+    if config == "ocr_only":
+        return {
+            "use_openclip": False,
+            "use_siglip": False,
+            "use_ocr": True,
+            "use_asr": False,
+            "use_objects": False,
+            "use_caption": False,
+        }
+    if config == "hybrid" or use_ocr_arg == "true":
+        return {
+            "use_openclip": True,
+            "use_siglip": False,
+            "use_ocr": True,
+            "use_asr": True,
+            "use_objects": True,
+            "use_caption": False,
+        }
+    return None
+
+
+def requested_channels(filters: dict[str, Any] | None) -> set[str]:
+    """Return non-vector channels explicitly requested by the benchmark config."""
+    if filters is None:
+        return set()
+    channels: set[str] = set()
+    if filters.get("use_ocr"):
+        channels.add("ocr")
+    if filters.get("use_asr"):
+        channels.add("asr")
+    if filters.get("use_objects"):
+        channels.add("object")
+    return channels
 
 
 def get_query_id(query: dict, index: int) -> str:
@@ -140,15 +191,20 @@ def main() -> None:
         help="Explicit use_ocr filter. Omit to use API default.",
     )
     parser.add_argument(
+        "--config",
+        default=None,
+        choices=["vector_only", "ocr_only", "hybrid"],
+        help="Explicit benchmark config. Overrides API defaults and avoids accidental channel defaults.",
+    )
+    parser.add_argument(
         "--label",
         default="smoke",
         help="Config label for the report/experiment log (e.g. smoke, vector_only, hybrid).",
     )
     args = parser.parse_args()
 
-    ocr_flag: bool | None = None
-    if args.use_ocr is not None:
-        ocr_flag = args.use_ocr == "true"
+    search_filters = build_search_filters(args.config, args.use_ocr)
+    requested_text_channels = requested_channels(search_filters)
 
     # Check API connection
     try:
@@ -183,6 +239,8 @@ def main() -> None:
     ocr_engine_not_available_count = 0
     ocr_engine_failed_count = 0
     ocr_data_missing_count = 0
+    asr_data_missing_count = 0
+    object_data_missing_count = 0
     mock_query_count = 0
 
     for index, q in enumerate(queries):
@@ -203,7 +261,7 @@ def main() -> None:
 
         start = time.time()
         try:
-            resp = search_api(args.api_url, query_text, args.top_k, use_ocr=ocr_flag)
+            resp = search_api(args.api_url, query_text, args.top_k, filters=search_filters)
         except Exception as e:
             print(f"ERROR: {e}")
             failed_queries += 1
@@ -230,6 +288,10 @@ def main() -> None:
             ocr_engine_failed_count += 1
         if "ocr_data_not_available" in warnings:
             ocr_data_missing_count += 1
+        if "asr_data_not_available" in warnings:
+            asr_data_missing_count += 1
+        if "object_data_not_available" in warnings:
+            object_data_missing_count += 1
         if ocr_status == "fallback_vector_only":
             fallback_count += 1
         if ocr_status == "hybrid_used":
@@ -301,9 +363,13 @@ def main() -> None:
     #    vector-only (engine missing/failed or no OCR data, no hybrid contribution)
     #    must NOT claim quality for that config: the numbers are vector-only in disguise.
     mock_detected = mock_query_count > 0
-    multichannel_intended = args.use_ocr == "true"
-    channel_fallback = fallback_count > 0 or (
-        multichannel_intended and (hybrid_used_count == 0 or ocr_data_missing_count > 0)
+    missing_requested_channel = (
+        ("ocr" in requested_text_channels and ocr_data_missing_count > 0)
+        or ("asr" in requested_text_channels and asr_data_missing_count > 0)
+        or ("object" in requested_text_channels and object_data_missing_count > 0)
+    )
+    channel_fallback = fallback_count > 0 or missing_requested_channel or (
+        bool(requested_text_channels) and hybrid_used_count == 0
     )
     quality_claimable = bool(has_gt and p5_scores) and not mock_detected and not channel_fallback
 
@@ -311,9 +377,12 @@ def main() -> None:
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "api_url": args.api_url,
         "config_label": args.label,
+        "benchmark_config": args.config,
         "queries_file": args.queries,
         "top_k": args.top_k,
         "use_ocr": args.use_ocr,
+        "filters": search_filters,
+        "requested_text_channels": sorted(requested_text_channels),
         "mock_detected": mock_detected,
         "mock_query_count": mock_query_count,
         "channel_fallback": channel_fallback,
@@ -328,6 +397,8 @@ def main() -> None:
         "ocr_engine_not_available_count": ocr_engine_not_available_count,
         "ocr_engine_failed_count": ocr_engine_failed_count,
         "ocr_data_missing_count": ocr_data_missing_count,
+        "asr_data_missing_count": asr_data_missing_count,
+        "object_data_missing_count": object_data_missing_count,
         "results": results,
     }
 
@@ -354,7 +425,9 @@ def main() -> None:
     if channel_fallback and not mock_detected:
         print(
             "[benchmark] WARNING: requested OCR/hybrid fell back to vector-only "
-            f"(hybrid_used={hybrid_used_count}, ocr_data_missing={ocr_data_missing_count}) "
+            f"(hybrid_used={hybrid_used_count}, ocr_data_missing={ocr_data_missing_count}, "
+            f"asr_data_missing={asr_data_missing_count}, "
+            f"object_data_missing={object_data_missing_count}) "
             "-> NOT a hybrid quality pass; numbers are vector-only."
         )
     if "metrics" in report:

@@ -262,8 +262,8 @@ Review chéo trả verdict BLOCKED. Phân định theo phạm vi:
 | Finding | Phán định | Hành động |
 |---|---|---|
 | **P1** `/api/search` ASR/object warning im lặng | ✅ ĐÚNG (Leader) | Đã sửa `c6e0d6c`: `_ensure_channel_warnings` emit `asr/object_data_not_available`. Verify: `use_ocr=false+use_asr=true` → warnings có, models=`[mock]` (no overclaim). |
-| **P1** benchmark `quality_claimable=true` cho hybrid fallback | ✅ ĐÚNG (Leader) | Đã sửa `c6e0d6c`: `channel_fallback` → hybrid report `quality_claimable=false`. |
-| **P1** thiếu test W3 | ✅ ĐÚNG (Leader) | Đã thêm `tests/test_w3_integration.py` (12 test); suite 26 pass. |
+| **P1** benchmark `quality_claimable=true` cho hybrid fallback / vector-only legacy bật nhầm ASR-object default | ✅ ĐÚNG (Leader) | Đã sửa: `channel_fallback` → fallback report `quality_claimable=false`; `benchmark.py --config vector_only|ocr_only|hybrid` gửi full filters, `--use-ocr false` giờ tắt cả ASR/object; report legacy được đánh dấu not-claimable. |
+| **P1** thiếu test W3 | ✅ ĐÚNG (Leader) | Đã thêm `tests/test_w3_integration.py` (15 test sau review follow-up); suite 29 pass. |
 | **P2** schema.sql header v1.1 | ✅ ĐÚNG | Đã bump v1.2. |
 | **P0** `build_text_index` chưa ingest ASR/object | ⚠️ ĐÚNG hiện trạng, **SAI attribution** | File này **Retrieval-owned theo R1=A (User đã duyệt)** — KHÔNG phải Leader sửa. Verdict BLOCKED cho PR *Leader* trên cơ sở thiếu code *Retrieval* là sai phạm vi. Leader chốt schema + verify; Retrieval implement ingest + no-overwrite guard ASR/object. KHÔNG tự commit chéo (tránh lặp lỗi W2). |
 | **P1** thiếu config `ocr_only` / gate W2 chưa đóng | ⚠️ ĐÚNG, **data-gated** | OCR/ASR/object rows = 0 → `ocr_only`/`hybrid` thật chưa chạy được; benchmark.py đã hỗ trợ 3 config qua flag. Đóng gate chờ handoff Multimedia/Retrieval (hoặc Kaggle §11). KHÔNG claim — log đã ghi `quality_claimable=false`. |

@@ -142,6 +142,12 @@ class ChannelReportingTest(unittest.TestCase):
         self.assertNotIn("asr_data_not_available", warnings)
         self.assertIn("object_data_not_available", warnings)
 
+    def test_ensure_channel_warnings_skips_engine_failure(self) -> None:
+        results = [{"frame_id": "f1", "channel_scores": {"openclip": 0.8}}]
+        warnings = ["ocr_engine_failed"]
+        routes._ensure_channel_warnings(self._req(), results, warnings)
+        self.assertEqual(warnings, ["ocr_engine_failed"])
+
 
 class BenchmarkClassifierTest(unittest.TestCase):
     def test_data_missing_classified(self) -> None:
@@ -149,6 +155,29 @@ class BenchmarkClassifierTest(unittest.TestCase):
 
         status = classify_ocr_status("true", ["ocr_data_not_available"], ["openclip_faiss"])
         self.assertEqual(status, "fallback_data_missing")
+
+    def test_use_ocr_false_builds_clean_vector_only_filters(self) -> None:
+        from scripts.benchmark import build_search_filters, requested_channels
+
+        filters = build_search_filters(None, "false")
+        self.assertEqual(
+            filters,
+            {
+                "use_openclip": True,
+                "use_siglip": False,
+                "use_ocr": False,
+                "use_asr": False,
+                "use_objects": False,
+                "use_caption": False,
+            },
+        )
+        self.assertEqual(requested_channels(filters), set())
+
+    def test_hybrid_config_requests_all_w3_text_channels(self) -> None:
+        from scripts.benchmark import build_search_filters, requested_channels
+
+        filters = build_search_filters("hybrid", None)
+        self.assertEqual(requested_channels(filters), {"ocr", "asr", "object"})
 
 
 if __name__ == "__main__":
