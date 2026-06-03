@@ -145,7 +145,12 @@ async def search(request: SearchRequest) -> ApiResponse:
     if request.filters.use_ocr and not (request.query_en or request.query_variants_en):
         _append_warning(search_warnings, "translation_not_available")
 
-    if request.filters.use_ocr:
+    # W3: hybrid handles every text/metadata channel (OCR, ASR, object).
+    # Trigger when any of them is enabled; Retrieval reads the flags from filters.
+    use_multichannel = (
+        request.filters.use_ocr or request.filters.use_asr or request.filters.use_objects
+    )
+    if use_multichannel:
         results = _dispatch_hybrid(
             request,
             engine,
@@ -153,6 +158,7 @@ async def search(request: SearchRequest) -> ApiResponse:
             models_used,
             search_warnings,
         )
+        _ensure_channel_warnings(request, results, search_warnings)
     else:
         results = engine.search_by_text(
             _get_vector_query(request),
@@ -237,8 +243,7 @@ def _dispatch_hybrid(
                 "warnings": search_warnings,
             },
         )
-        if "ocr_data_not_available" not in search_warnings:
-            _append_warning(models_used, "ocr_bm25")
+        _report_channels(request, results, models_used, search_warnings)
         return results
     except Exception:
         logger.exception("hybrid_search failed, falling back to vector-only")
@@ -248,6 +253,65 @@ def _dispatch_hybrid(
             request.top_k,
             video_ids=video_ids,
         )
+
+
+def _ensure_channel_warnings(
+    request: SearchRequest,
+    results: list[dict],
+    search_warnings: list[str],
+) -> None:
+    """Emit `<channel>_data_not_available` for ASR/object filters that ran silently.
+
+    W2 hybrid short-circuits to vector-only when use_ocr is false and never signals
+    that ASR/object produced nothing, so a request with use_asr/use_objects could
+    return vector results with empty warnings. We add the data-missing warning when
+    such a channel is enabled but contributed no score and emitted no warning. OCR is
+    excluded: its data/engine warnings are owned by hybrid_search (W2 semantics).
+    """
+    if "ocr_engine_not_available" in search_warnings or "ocr_engine_failed" in search_warnings:
+        return
+
+    for enabled, channel_key, warning in (
+        (request.filters.use_asr, "asr", "asr_data_not_available"),
+        (request.filters.use_objects, "object", "object_data_not_available"),
+    ):
+        if not enabled or warning in search_warnings:
+            continue
+        if not _channel_contributed(results, channel_key):
+            _append_warning(search_warnings, warning)
+
+
+def _channel_contributed(results: list[dict], channel_key: str) -> bool:
+    """True when any result carries a real score for a hybrid channel.
+
+    Vector-only results never include `asr`/`object` in channel_scores, so this is
+    positive proof the channel ran rather than fell back — avoids over-claiming a
+    channel before Retrieval's hybrid actually merges it.
+    """
+    return any(
+        (result.get("channel_scores") or {}).get(channel_key) is not None for result in results
+    )
+
+
+def _report_channels(
+    request: SearchRequest,
+    results: list[dict],
+    models_used: list[str],
+    search_warnings: list[str],
+) -> None:
+    """Record which retrieval channels actually ran.
+
+    OCR keeps the W2 warning-based semantics (engine ran when no
+    `ocr_data_not_available`). ASR/object are reported only on positive evidence
+    (a channel score in results) so a default request does not claim channels that
+    Retrieval has not wired yet. See api_contract.md warning/channel semantics.
+    """
+    if request.filters.use_ocr and "ocr_data_not_available" not in search_warnings:
+        _append_warning(models_used, "ocr_bm25")
+    if request.filters.use_asr and _channel_contributed(results, "asr"):
+        _append_warning(models_used, "asr_bm25")
+    if request.filters.use_objects and _channel_contributed(results, "object"):
+        _append_warning(models_used, "object_filter")
 
 
 def _call_hybrid_search(hybrid_search: Any, kwargs: dict[str, Any]) -> list[dict]:
@@ -292,8 +356,14 @@ async def get_frame(frame_id: str = Path(..., description="Frame ID")) -> ApiRes
 
         ocr_matches: list[dict] = []
         ocr_warning: str | None = None
+        asr_matches: list[dict] = []
+        asr_warning: str | None = None
+        object_matches: list[dict] = []
+        object_warning: str | None = None
         if row:
             ocr_matches, ocr_warning = _query_ocr_evidence(conn, frame_id)
+            asr_matches, asr_warning = _query_asr_evidence(conn, row["video_id"], row["timestamp"])
+            object_matches, object_warning = _query_object_evidence(conn, frame_id)
     finally:
         conn.close()
 
@@ -309,6 +379,12 @@ async def get_frame(frame_id: str = Path(..., description="Frame ID")) -> ApiRes
         frame_warnings.append("ocr_data_not_available")
     if ocr_warning:
         frame_warnings.append(ocr_warning)
+    # ASR/object helpers own their data-missing decision (ASR is per-video with
+    # timestamp overlap, so empty != no data); append whatever they report.
+    if asr_warning:
+        frame_warnings.append(asr_warning)
+    if object_warning:
+        frame_warnings.append(object_warning)
 
     return ApiResponse(
         data={
@@ -318,8 +394,8 @@ async def get_frame(frame_id: str = Path(..., description="Frame ID")) -> ApiRes
             "frame_url": _static_url(row["frame_path"], "frames"),
             "thumbnail_url": _static_url(row["thumbnail_path"], "thumbnails"),
             "ocr": ocr_matches,
-            "asr": [],
-            "objects": [],
+            "asr": asr_matches,
+            "objects": object_matches,
             "caption": None,
         },
         meta=_make_meta(start, warnings=frame_warnings),
@@ -352,6 +428,87 @@ def _query_ocr_evidence(
             "language": r["language"],
         }
         for r in ocr_rows
+    ]
+    return matches, None
+
+
+def _query_asr_evidence(
+    conn: Any,
+    video_id: str,
+    timestamp: float | None,
+) -> tuple[list[dict], str | None]:
+    """Query asr_segments covering a frame timestamp. Schema: schema.sql:68-84.
+
+    ASR is per-video with [start_time, end_time] spans, so an empty result does
+    not imply missing data. Returns `asr_data_not_available` only when the video
+    has no ASR rows at all.
+    """
+    try:
+        ts = float(timestamp) if timestamp is not None else 0.0
+        asr_rows = conn.execute(
+            "SELECT transcript, transcript_normalized, start_time, end_time, "
+            "confidence, language "
+            "FROM asr_segments WHERE video_id = ? "
+            "AND start_time <= ? AND end_time >= ? "
+            "ORDER BY start_time",
+            (video_id, ts, ts),
+        ).fetchall()
+        if not asr_rows:
+            has_any = conn.execute(
+                "SELECT 1 FROM asr_segments WHERE video_id = ? LIMIT 1",
+                (video_id,),
+            ).fetchone()
+            return [], None if has_any else "asr_data_not_available"
+    except Exception:
+        logger.exception("Failed to query asr_segments for %s", video_id)
+        return [], "asr_table_query_failed"
+
+    matches = [
+        {
+            "transcript": r["transcript"],
+            "normalized": r["transcript_normalized"],
+            "start_time": r["start_time"],
+            "end_time": r["end_time"],
+            "confidence": r["confidence"],
+            "language": r["language"],
+        }
+        for r in asr_rows
+    ]
+    return matches, None
+
+
+def _query_object_evidence(
+    conn: Any,
+    frame_id: str,
+) -> tuple[list[dict], str | None]:
+    """Query objects table for a frame. Schema: schema.sql:85-104.
+
+    One row per detected instance; counts derive from COUNT(*) at query time.
+    """
+    try:
+        object_rows = conn.execute(
+            "SELECT label, bbox_x, bbox_y, bbox_w, bbox_h, "
+            "confidence, color_primary, area_ratio, position "
+            "FROM objects WHERE frame_id = ?",
+            (frame_id,),
+        ).fetchall()
+    except Exception:
+        logger.exception("Failed to query objects for %s", frame_id)
+        return [], "objects_table_query_failed"
+
+    if not object_rows:
+        return [], "object_data_not_available"
+
+    matches = [
+        {
+            "label": r["label"],
+            "bbox": [r["bbox_x"], r["bbox_y"], r["bbox_w"], r["bbox_h"]],
+            "confidence": r["confidence"],
+            "color_primary": r["color_primary"],
+            "area_ratio": r["area_ratio"],
+            "position": r["position"],
+        }
+        for r in object_rows
     ]
     return matches, None
 

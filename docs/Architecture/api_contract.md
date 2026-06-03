@@ -11,9 +11,9 @@
 | Endpoint / capability | Trạng thái hiện tại | Ghi chú |
 |---|---|---|
 | `GET /api/health` | Implemented | Trả `search_mode`, `fallback_reason` khi đang mock mode. |
-| `POST /api/search` | Implemented W2 dispatch | Nhận `filters.use_ocr`, `scope_id`, `video_ids`; nhận optional `query_vi`, `query_en`, `query_variants_en`, `ocr_keywords`; fallback vector-only nếu hybrid chưa sẵn. |
+| `POST /api/search` | Implemented W3 multi-channel dispatch | Nhận full filter set (`use_ocr`/`use_asr`/`use_objects`, `objects`, `colors`, `time_range`, `scope_id`, `video_ids`) + optional `query_vi`/`query_en`/`query_variants_en`/`ocr_keywords`. Hybrid dispatch khi bật bất kỳ kênh text/metadata; fallback vector-only nếu hybrid chưa sẵn. |
 | `POST /api/search/similar` | Implemented skeleton | Chạy qua search engine; real vector behavior phụ thuộc FAISS/OpenCLIP artifacts. |
-| `GET /api/frame/{frame_id}` | Implemented W2 OCR detail | Trả metadata frame từ SQLite và OCR detail từ `ocr_results` nếu đã import; nếu chưa có OCR thì `ocr: []` + warning. |
+| `GET /api/frame/{frame_id}` | Implemented W3 OCR+ASR+object detail | Trả metadata frame + OCR (`ocr_results`), ASR (`asr_segments` phủ timestamp), objects (`objects`, per-instance). Mỗi kênh thiếu data trả `[]` + warning tương ứng. |
 | `POST /api/submit` | Implemented W1 internal log | Ghi `submission_log`; format thi đấu thật chờ BTC công bố. |
 | `POST /api/query-batch/import` | Implemented for CSV/JSON/JSONL | XLSX chưa hỗ trợ trong W1; request `source_type=xlsx` phải bị reject rõ. |
 | `GET /api/query-batch/{batch_id}` | Implemented | Trả trạng thái batch từ DB. |
@@ -205,17 +205,28 @@ Response:
 }
 ```
 
+Dispatch trigger (W3):
+
+- Backend gọi hybrid khi `filters.use_ocr` **HOẶC** `use_asr` **HOẶC** `use_objects` = true (bất kỳ kênh text/metadata). Filters đầy đủ (`objects`, `colors`, `time_range`, `video_ids`) truyền nguyên vào hybrid; Retrieval đọc cờ từ `filters`.
+- Nếu không bật kênh nào → vector-only thuần.
+
 Warning semantics:
 
 - `translation_not_available`: request chưa có `query_en`/`query_variants_en`; vector channel dùng raw `query` fallback.
-- `ocr_engine_not_available`: `filters.use_ocr=true` nhưng `backend.search.hybrid_search` chưa tồn tại; backend trả vector-only fallback.
+- `ocr_engine_not_available`: `backend.search.hybrid_search` chưa tồn tại; backend trả vector-only fallback.
 - `ocr_engine_failed`: hybrid module tồn tại nhưng import/call lỗi; backend log exception và trả vector-only fallback.
-- `ocr_data_not_available`: hybrid module chạy được nhưng OCR rows/index chưa sẵn sàng; backend giữ vector-only results và không xem đây là lỗi engine.
+- `ocr_data_not_available`: hybrid chạy được nhưng OCR rows/index chưa sẵn sàng; vector-only results, không phải lỗi engine.
+- `asr_data_not_available` / `object_data_not_available`: kênh ASR/object chưa có index data; không phải lỗi engine (Retrieval emit từ hybrid). *(W3)*
+
+Channel labels trong `meta.models_used` (W3):
+
+- `ocr_bm25`: OCR channel chạy (use_ocr=true, không có `ocr_data_not_available`) — giữ nghĩa W2.
+- `asr_bm25` / `object_filter`: chỉ xuất hiện khi kênh **đóng góp score thật** vào kết quả (positive evidence trong `channel_scores`), tránh overclaim khi kênh chưa được Retrieval wire.
 
 Important:
 
-- `query_plan.query_type = "hybrid"` nghĩa là request bật OCR route, không tự chứng minh OCR đã chạy.
-- OCR/hybrid chỉ được xem là đã chạy khi `meta.models_used` có OCR channel như `ocr_bm25` và không có warning fallback tương ứng.
+- `query_plan.query_type = "hybrid"` nghĩa là request bật route hybrid, không tự chứng minh kênh đã chạy.
+- Một kênh chỉ được xem là đã chạy khi `meta.models_used` có label kênh đó và không có warning fallback tương ứng.
 
 Acceptance:
 
@@ -272,16 +283,41 @@ Response data:
       "language": "vi"
     }
   ],
-  "asr": [],
-  "objects": [],
+  "asr": [
+    {
+      "transcript": "Xin chào quý vị",
+      "normalized": "xin chào quý vị",
+      "start_time": 30.0,
+      "end_time": 34.5,
+      "confidence": 0.88,
+      "language": "vi"
+    }
+  ],
+  "objects": [
+    {
+      "label": "person",
+      "bbox": [12, 40, 80, 200],
+      "confidence": 0.91,
+      "color_primary": "red",
+      "area_ratio": 0.18,
+      "position": "center"
+    }
+  ],
   "caption": null
 }
 ```
 
+ASR/object shape (W3):
+
+- `asr[]`: các segment trong `asr_segments` của cùng `video_id` **phủ timestamp frame** (`start_time <= t <= end_time`), sắp theo `start_time`. Frame không có lời thoại → `asr: []` (không warning nếu video vẫn có ASR data).
+- `objects[]`: **per-instance** từ bảng `objects` theo `frame_id`; count theo label suy ra phía client/Retrieval bằng đếm. `bbox` là `[x,y,w,h]`.
+
 Warnings:
 
-- Nếu frame tồn tại nhưng chưa có OCR rows, response vẫn success và `data.ocr = []`, `meta.warnings = ["ocr_data_not_available"]`.
-- Nếu query bảng OCR lỗi, response vẫn success và `data.ocr = []`, `meta.warnings = ["ocr_table_query_failed"]`.
+- OCR: `ocr_data_not_available` (frame chưa có OCR rows) / `ocr_table_query_failed` (query lỗi).
+- ASR: `asr_data_not_available` chỉ khi **video không có row ASR nào**; `asr_table_query_failed` khi query lỗi.
+- Object: `object_data_not_available` (frame chưa có object rows) / `objects_table_query_failed` (query lỗi).
+- Mọi trường hợp response vẫn `success=true` với mảng rỗng tương ứng.
 
 ---
 

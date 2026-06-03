@@ -1,5 +1,5 @@
 -- V-MARS Database Schema (SQLite MVP)
--- Source: docs/Architecture/database_schema.md v1.1
+-- Source: docs/Architecture/database_schema.md v1.2
 -- Engine: SQLite with FTS5
 
 -- ============================================================
@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS ocr_results (
     frame_id        TEXT NOT NULL REFERENCES frames(frame_id),
     text_raw        TEXT NOT NULL,
     text_normalized TEXT NOT NULL,
+    text_unaccent   TEXT,
     bbox_x          REAL,
     bbox_y          REAL,
     bbox_w          REAL,
@@ -64,6 +65,9 @@ CREATE TABLE IF NOT EXISTS ocr_results (
 
 CREATE INDEX IF NOT EXISTS idx_ocr_frame ON ocr_results(frame_id);
 CREATE INDEX IF NOT EXISTS idx_ocr_text ON ocr_results(text_normalized);
+-- idx_ocr_text_unaccent: created at index-build time after the additive
+-- text_unaccent column exists (see pipelines/build_text_index.py), so a fresh
+-- start against an older DB does not fail on a not-yet-migrated column.
 
 CREATE TABLE IF NOT EXISTS asr_segments (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -72,6 +76,7 @@ CREATE TABLE IF NOT EXISTS asr_segments (
     end_time        REAL NOT NULL,
     transcript      TEXT NOT NULL,
     transcript_normalized TEXT NOT NULL,
+    transcript_unaccent TEXT,
     language        TEXT DEFAULT 'vi',
     confidence      REAL,
     speaker_id      TEXT,
@@ -81,6 +86,8 @@ CREATE TABLE IF NOT EXISTS asr_segments (
 
 CREATE INDEX IF NOT EXISTS idx_asr_video ON asr_segments(video_id);
 CREATE INDEX IF NOT EXISTS idx_asr_time ON asr_segments(video_id, start_time);
+-- idx_asr_unaccent: created at index-build time after transcript_unaccent exists
+-- (mirrors OCR; keeps startup safe on a not-yet-migrated older DB).
 
 CREATE TABLE IF NOT EXISTS objects (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -229,18 +236,26 @@ CREATE INDEX IF NOT EXISTS idx_query_items_status ON query_items(status);
 -- They intentionally do not use triggers in the SQLite MVP so bulk imports
 -- stay deterministic and can rebuild text indexes explicitly per release.
 
+-- ocr_fts / asr_fts use the unicode61 remove_diacritics 2 tokenizer plus a
+-- *_unaccent column so accent-insensitive Vietnamese BM25 matches. This
+-- definition is the single source of truth and must match what the offline
+-- index builder recreates (see pipelines/build_text_index.py).
 CREATE VIRTUAL TABLE IF NOT EXISTS ocr_fts USING fts5(
-    frame_id,
+    frame_id UNINDEXED,
     text_normalized,
-    content=ocr_results,
-    content_rowid=id
+    text_unaccent,
+    content='ocr_results',
+    content_rowid='id',
+    tokenize='unicode61 remove_diacritics 2'
 );
 
 CREATE VIRTUAL TABLE IF NOT EXISTS asr_fts USING fts5(
-    video_id,
+    video_id UNINDEXED,
     transcript_normalized,
-    content=asr_segments,
-    content_rowid=id
+    transcript_unaccent,
+    content='asr_segments',
+    content_rowid='id',
+    tokenize='unicode61 remove_diacritics 2'
 );
 
 CREATE VIRTUAL TABLE IF NOT EXISTS caption_fts USING fts5(
