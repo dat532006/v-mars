@@ -133,6 +133,11 @@ def main() -> None:
         choices=["true", "false"],
         help="Explicit use_ocr filter. Omit to use API default.",
     )
+    parser.add_argument(
+        "--label",
+        default="smoke",
+        help="Config label for the report/experiment log (e.g. smoke, vector_only, hybrid).",
+    )
     args = parser.parse_args()
 
     ocr_flag: bool | None = None
@@ -171,6 +176,7 @@ def main() -> None:
     hybrid_used_count = 0
     ocr_engine_not_available_count = 0
     ocr_engine_failed_count = 0
+    mock_query_count = 0
 
     for index, q in enumerate(queries):
         qid = get_query_id(q, index)
@@ -219,6 +225,8 @@ def main() -> None:
             fallback_count += 1
         if ocr_status == "hybrid_used":
             hybrid_used_count += 1
+        if any("mock" in model.lower() for model in models_used):
+            mock_query_count += 1
 
         success = bool(resp.get("success", True))
         if not success:
@@ -278,12 +286,21 @@ def main() -> None:
         results.append(entry)
 
     # Build report
+    # Honesty gate: quality (p@k) is claimable only on real models with ground truth.
+    # Any mock vector run is smoke-only regardless of the metrics computed.
+    mock_detected = mock_query_count > 0
+    quality_claimable = bool(has_gt and p5_scores) and not mock_detected
+
     report: dict[str, Any] = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "api_url": args.api_url,
+        "config_label": args.label,
         "queries_file": args.queries,
         "top_k": args.top_k,
         "use_ocr": args.use_ocr,
+        "mock_detected": mock_detected,
+        "mock_query_count": mock_query_count,
+        "quality_claimable": quality_claimable,
         "total_queries": len(queries),
         "completed_queries": completed_queries,
         "failed_queries": failed_queries,
@@ -310,10 +327,16 @@ def main() -> None:
     Path(out_path).write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
 
     print(f"\n[benchmark] Report saved: {out_path}")
-    print(f"[benchmark] Avg latency: {report['avg_latency_ms']}ms")
+    print(f"[benchmark] Label: {args.label} | Avg latency: {report['avg_latency_ms']}ms")
+    if mock_detected:
+        print(
+            f"[benchmark] WARNING: mock vector in {mock_query_count} queries -> SMOKE ONLY, "
+            "do NOT claim quality (p@k below is not a quality pass)."
+        )
     if "metrics" in report:
         m: dict[str, Any] = report["metrics"]
-        print(f"[benchmark] Mean P@5={m['mean_p@5']}, P@10={m['mean_p@10']}, MRR={m['mean_mrr']}")
+        tag = "QUALITY" if quality_claimable else "smoke (not claimable)"
+        print(f"[benchmark] [{tag}] Mean P@5={m['mean_p@5']}, P@10={m['mean_p@10']}, MRR={m['mean_mrr']}")
 
 
 if __name__ == "__main__":
