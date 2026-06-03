@@ -122,7 +122,9 @@ CREATE TABLE ocr_results (
 
 CREATE INDEX idx_ocr_frame ON ocr_results(frame_id);
 CREATE INDEX idx_ocr_text ON ocr_results(text_normalized);
-CREATE INDEX idx_ocr_text_unaccent ON ocr_results(text_unaccent);
+-- idx_ocr_text_unaccent created at index-build time (build_text_index.py) after
+-- the additive text_unaccent column exists; not in startup schema to stay safe
+-- against older DBs not yet migrated.
 ```
 
 **FTS Index cho OCR search:**
@@ -171,7 +173,8 @@ CREATE TABLE asr_segments (
 
 CREATE INDEX idx_asr_video ON asr_segments(video_id);
 CREATE INDEX idx_asr_time ON asr_segments(video_id, start_time);
-CREATE INDEX idx_asr_unaccent ON asr_segments(transcript_unaccent);
+-- idx_asr_unaccent created at index-build time after transcript_unaccent exists
+-- (mirrors OCR; keeps startup safe on older DBs not yet migrated).
 ```
 
 **FTS Index cho ASR search:**

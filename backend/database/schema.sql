@@ -65,7 +65,9 @@ CREATE TABLE IF NOT EXISTS ocr_results (
 
 CREATE INDEX IF NOT EXISTS idx_ocr_frame ON ocr_results(frame_id);
 CREATE INDEX IF NOT EXISTS idx_ocr_text ON ocr_results(text_normalized);
-CREATE INDEX IF NOT EXISTS idx_ocr_text_unaccent ON ocr_results(text_unaccent);
+-- idx_ocr_text_unaccent: created at index-build time after the additive
+-- text_unaccent column exists (see pipelines/build_text_index.py), so a fresh
+-- start against an older DB does not fail on a not-yet-migrated column.
 
 CREATE TABLE IF NOT EXISTS asr_segments (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -84,7 +86,8 @@ CREATE TABLE IF NOT EXISTS asr_segments (
 
 CREATE INDEX IF NOT EXISTS idx_asr_video ON asr_segments(video_id);
 CREATE INDEX IF NOT EXISTS idx_asr_time ON asr_segments(video_id, start_time);
-CREATE INDEX IF NOT EXISTS idx_asr_unaccent ON asr_segments(transcript_unaccent);
+-- idx_asr_unaccent: created at index-build time after transcript_unaccent exists
+-- (mirrors OCR; keeps startup safe on a not-yet-migrated older DB).
 
 CREATE TABLE IF NOT EXISTS objects (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,

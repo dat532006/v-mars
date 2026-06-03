@@ -112,6 +112,8 @@ def classify_ocr_status(
         return "fallback_vector_only"
     if "ocr_engine_failed" in warnings:
         return "fallback_vector_only"
+    if "ocr_data_not_available" in warnings:
+        return "fallback_data_missing"
     if any("ocr" in model.lower() for model in models_used):
         return "hybrid_used"
     if use_ocr_arg == "true":
@@ -120,6 +122,10 @@ def classify_ocr_status(
 
 
 def main() -> None:
+    # Vietnamese query text crashes a cp1252 Windows console; force UTF-8 output.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
     parser = argparse.ArgumentParser(description="V-MARS Benchmark")
     parser.add_argument("--queries", default="data/eval/queries.jsonl")
     parser.add_argument("--ground-truth", default=None, help="Ground truth JSONL (optional)")
