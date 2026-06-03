@@ -244,8 +244,8 @@ Mỗi entry theo format:
 - **Config:** OpenCLIP `ViT-L-14` (`laion2b_s32b_b82k`), FAISS `IndexFlatIP`, CPU, `top_k=20`, `search_mode=openclip_faiss` (KHÔNG mock).
 - **Dataset:** `sample_v001`; 60 query (`queries.jsonl`), chấm trên 28 `ground_truth_w2_verified.jsonl`. **OCR/ASR/object rows = 0** (chưa có handoff Multimedia/Retrieval W3).
 - **Reports:**
-  - vector_only: `data/eval/reports/benchmark_report_20260604_044708.json`
-  - hybrid (fallback): `data/eval/reports/benchmark_report_20260604_045453.json`
+  - vector_only: `data/eval/reports/benchmark_report_20260604_051934.json` (`quality_claimable=true`, `channel_fallback=false`)
+  - hybrid (fallback): `data/eval/reports/benchmark_report_20260604_052146.json` (`quality_claimable=false`, `channel_fallback=true`, `ocr_data_missing=60`)
 - **Kết quả (REAL OpenCLIP — không mock):**
   | Metric | vector_only | hybrid (fallback) | Delta |
   |--------|-------------|-------------------|-------|
@@ -253,7 +253,7 @@ Mỗi entry theo format:
   | p@10   | 0.0714      | 0.0714            | 0.0000 |
   | MRR    | 0.2526      | 0.2526            | 0.0000 |
   | Avg query time (ms) | 2122 | 2141 | +19 |
-- **Gate W2 `hybrid p@10 ≥ vector_only p@10`:** ✅ thoả nhưng **VACUOUS** — hybrid == vector_only do `ocr_data_not_available` (chưa có OCR data), hybrid fallback vector-only. **CHƯA đóng gate thật.** Cần OCR/ASR/object index (Multimedia handoff + Retrieval build) để hybrid có đóng góp kênh.
+- **Gate W2 `hybrid p@10 ≥ vector_only p@10`:** ✅ thoả nhưng **VACUOUS** — hybrid == vector_only do `ocr_data_not_available` (chưa có OCR data), hybrid fallback vector-only. **CHƯA đóng gate thật.** Benchmark honesty gate đánh dấu hybrid report `quality_claimable=false` (channel_fallback) — KHÔNG claim hybrid quality pass. Cần OCR/ASR/object index (Multimedia handoff + Retrieval build) để hybrid có đóng góp kênh.
 - **Bằng chứng chạy thật:** server `openclip_faiss` mode (real, không OOM lần này); hybrid run: `models_used=["openclip_faiss"]` (KHÔNG báo nhầm `ocr_bm25`), warning `ocr_data_not_available`, `ocr_status=fallback_data_missing` → dispatch + no-overclaim path verified end-to-end.
 - **Kết luận:** Establish **vector_only real baseline** (p@10=0.0714 trên 28 verified). Vector-only yếu trên query text/OCR (VTV/VinFast/biển hiệu) — đúng kỳ vọng, là lý do cần hybrid. Đóng gate đầy đủ chờ OCR/ASR/object data + chạy `ocr_only`/`hybrid` thật (ưu tiên Kaggle/GPU nếu local OOM trở lại).
 - **Notes:** Local lần này load được ViT-L-14 (khác blocker W2 `real_openclip_oom`); nếu máy khác OOM thì theo plan Kaggle trong contract §11.

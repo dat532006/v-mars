@@ -1,22 +1,24 @@
 {
-  "timestamp": "2026-06-03T21:47:08.672794+00:00",
-  "api_url": "http://localhost:8022",
-  "config_label": "vector_only_w3_local",
+  "timestamp": "2026-06-03T22:21:46.078119+00:00",
+  "api_url": "http://localhost:8023",
+  "config_label": "hybrid_w3_local",
   "queries_file": "data/eval/queries.jsonl",
   "top_k": 20,
-  "use_ocr": "false",
+  "use_ocr": "true",
   "mock_detected": false,
   "mock_query_count": 0,
-  "quality_claimable": true,
+  "channel_fallback": true,
+  "quality_claimable": false,
   "total_queries": 60,
   "completed_queries": 60,
   "failed_queries": 0,
   "skipped_queries": 0,
-  "avg_latency_ms": 2122,
+  "avg_latency_ms": 2156,
   "fallback_count": 0,
   "hybrid_used_count": 0,
   "ocr_engine_not_available_count": 0,
   "ocr_engine_failed_count": 0,
+  "ocr_data_missing_count": 60,
   "results": [
     {
       "query_id": "q001",
@@ -24,7 +26,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -33,14 +40,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "archival footage or interview scene in a video about the Vietnam War",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2138,
+      "latency_ms": 2144,
       "top5_frames": [
         "video_001_f0043",
         "video_001_f0010",
@@ -58,7 +65,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -67,14 +79,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "a car backing into a store or storefront on the street",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2111,
+      "latency_ms": 2157,
       "top5_frames": [
         "video_002_f0003",
         "video_002_f0007",
@@ -92,7 +104,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -101,14 +118,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "an event or festival scene with many people gathered",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2222,
+      "latency_ms": 2142,
       "top5_frames": [
         "video_001_f0017",
         "video_012_f0024",
@@ -123,7 +140,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -132,14 +154,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "Ha Giang mountain pass with rocky mountains and motorbikes on the road",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2118,
+      "latency_ms": 2150,
       "top5_frames": [
         "video_004_f0041",
         "video_004_f0027",
@@ -157,7 +179,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -166,14 +193,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "young people or scientists appearing in a news segment about climate change",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2128,
+      "latency_ms": 2135,
       "top5_frames": [
         "video_011_f0065",
         "video_005_f0003",
@@ -188,7 +215,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -197,14 +229,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "a Vietnamese street with motorbikes and cars moving",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2101,
+      "latency_ms": 2152,
       "top5_frames": [
         "video_002_f0001",
         "video_006_f0006",
@@ -222,7 +254,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -231,14 +268,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "Ha Long Bay with limestone islands on the water",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2131,
+      "latency_ms": 2159,
       "top5_frames": [
         "video_012_f0022",
         "video_007_f0008",
@@ -256,7 +293,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -265,14 +307,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "rear scooter view moving through Saigon traffic",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2195,
+      "latency_ms": 2135,
       "top5_frames": [
         "video_008_f0026",
         "video_008_f0003",
@@ -290,7 +332,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -299,14 +346,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "Find a short travel landscape scene with mountains, water, or a road along natural scenery.",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2112,
+      "latency_ms": 2144,
       "top5_frames": [
         "video_004_f0022",
         "video_007_f0005",
@@ -324,7 +371,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -333,14 +385,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "a report about Agent Orange with an interview or war-related archival visuals",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2142,
+      "latency_ms": 2211,
       "top5_frames": [
         "video_001_f0043",
         "video_001_f0033",
@@ -355,7 +407,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -364,14 +421,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "a light-colored VinFast electric SUV displayed or driving on the road",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2131,
+      "latency_ms": 2129,
       "top5_frames": [
         "video_011_f0053",
         "video_011_f0052",
@@ -389,7 +446,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -398,14 +460,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "a Vietnamese traditional market with many stalls and shoppers",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2178,
+      "latency_ms": 2132,
       "top5_frames": [
         "video_014_f0111",
         "video_014_f0106",
@@ -423,7 +485,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -432,14 +499,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "Hanoi old quarter or travel scene with people walking around",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2156,
+      "latency_ms": 2193,
       "top5_frames": [
         "video_012_f0119",
         "video_012_f0110",
@@ -457,7 +524,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -466,14 +538,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "Hoi An ancient town or Central Vietnam scene with old architecture",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2164,
+      "latency_ms": 2142,
       "top5_frames": [
         "video_014_f0056",
         "video_014_f0044",
@@ -491,7 +563,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -500,14 +577,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "Mui Ne fishing village or red sand dunes at sunset",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2169,
+      "latency_ms": 2163,
       "top5_frames": [
         "video_015_f0012",
         "video_015_f0009",
@@ -525,7 +602,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -534,14 +616,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "a frame containing the text The Vietnam War or PBS",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2145,
+      "latency_ms": 2140,
       "top5_frames": [
         "video_001_f0047",
         "video_001_f0021",
@@ -559,7 +641,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -568,14 +655,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "a frame containing the text Vietnam or Vietnamese in a news segment",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2131,
+      "latency_ms": 2124,
       "top5_frames": [
         "video_013_f0120",
         "video_013_f0003",
@@ -593,7 +680,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -602,14 +694,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "a frame containing the text climate change in a VTV World news segment",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2118,
+      "latency_ms": 2165,
       "top5_frames": [
         "video_005_f0036",
         "video_005_f0009",
@@ -624,7 +716,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -633,14 +730,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "a frame containing the VTV World logo or text",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2106,
+      "latency_ms": 2191,
       "top5_frames": [
         "video_011_f0041",
         "video_011_f0040",
@@ -655,7 +752,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -664,14 +766,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "a frame containing the text Agent Orange",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2126,
+      "latency_ms": 2159,
       "top5_frames": [
         "video_003_f0041",
         "video_003_f0045",
@@ -686,7 +788,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -695,14 +802,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "a frame containing the text VinFast or VF 9",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2103,
+      "latency_ms": 2136,
       "top5_frames": [
         "video_011_f0025",
         "video_011_f0026",
@@ -720,7 +827,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -729,14 +841,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "a frame containing signage inside a Vietnamese traditional market",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2124,
+      "latency_ms": 2149,
       "top5_frames": [
         "video_013_f0070",
         "video_012_f0141",
@@ -751,7 +863,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -760,14 +877,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "a frame containing the text Hanoi or Hà Nội",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2107,
+      "latency_ms": 2147,
       "top5_frames": [
         "video_013_f0096",
         "video_013_f0000",
@@ -785,7 +902,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -794,14 +916,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "a frame containing the text Hoi An, Hue, or Da Nang",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2110,
+      "latency_ms": 2172,
       "top5_frames": [
         "video_013_f0096",
         "video_014_f0064",
@@ -816,7 +938,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -825,14 +952,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "a frame containing the text Mui Ne or Mũi Né",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2121,
+      "latency_ms": 2139,
       "top5_frames": [
         "video_013_f0096",
         "video_015_f0006",
@@ -850,7 +977,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -859,14 +991,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "audio segment mentioning Vietnam War or the Vietnam War",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2100,
+      "latency_ms": 2128,
       "top5_frames": [
         "video_006_f0001",
         "video_001_f0000",
@@ -881,7 +1013,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -890,14 +1027,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "audio segment talking about climate change",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2116,
+      "latency_ms": 2148,
       "top5_frames": [
         "video_011_f0027",
         "video_011_f0029",
@@ -912,7 +1049,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -921,14 +1063,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "audio segment mentioning Agent Orange or dioxin-related impacts",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2122,
+      "latency_ms": 2175,
       "top5_frames": [
         "video_005_f0009",
         "video_003_f0048",
@@ -943,7 +1085,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -952,14 +1099,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "audio segment introducing a VinFast electric SUV",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2134,
+      "latency_ms": 2139,
       "top5_frames": [
         "video_011_f0052",
         "video_011_f0053",
@@ -974,7 +1121,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -983,14 +1135,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "audio segment introducing travel in Central Vietnam",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2106,
+      "latency_ms": 2169,
       "top5_frames": [
         "video_014_f0040",
         "video_012_f0142",
@@ -1005,7 +1157,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1014,14 +1171,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "many motorbikes appearing on a street",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2087,
+      "latency_ms": 2184,
       "top5_frames": [
         "video_006_f0005",
         "video_008_f0016",
@@ -1039,7 +1196,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1048,14 +1210,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "a car close to a shop or building storefront",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2106,
+      "latency_ms": 2161,
       "top5_frames": [
         "video_002_f0003",
         "video_002_f0007",
@@ -1073,7 +1235,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1082,14 +1249,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "many people standing or walking at an event",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2097,
+      "latency_ms": 2149,
       "top5_frames": [
         "video_011_f0054",
         "video_003_f0032",
@@ -1104,7 +1271,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1113,14 +1285,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "motorbikes on a mountain road or pass",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2140,
+      "latency_ms": 2159,
       "top5_frames": [
         "video_004_f0075",
         "video_004_f0041",
@@ -1138,7 +1310,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1147,14 +1324,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "rocky islands or limestone formations rising from the water",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2105,
+      "latency_ms": 2165,
       "top5_frames": [
         "video_007_f0027",
         "video_012_f0022",
@@ -1172,7 +1349,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1181,14 +1363,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "a VinFast electric SUV appearing in the video",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2110,
+      "latency_ms": 2129,
       "top5_frames": [
         "video_011_f0053",
         "video_011_f0052",
@@ -1206,7 +1388,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1215,14 +1402,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "many stalls or baskets of goods in a traditional market",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2121,
+      "latency_ms": 2159,
       "top5_frames": [
         "video_012_f0127",
         "video_014_f0106",
@@ -1240,7 +1427,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1249,14 +1441,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "boats or small vessels appearing at the sea or a fishing village",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2127,
+      "latency_ms": 2181,
       "top5_frames": [
         "video_015_f0006",
         "video_015_f0005",
@@ -1274,7 +1466,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1283,14 +1480,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "lanterns or old architecture in a Central Vietnam travel scene",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2106,
+      "latency_ms": 2187,
       "top5_frames": [
         "video_014_f0056",
         "video_014_f0044",
@@ -1308,7 +1505,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1317,14 +1519,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "sand dunes or a wide sandy area in a Mui Ne scene",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2128,
+      "latency_ms": 2137,
       "top5_frames": [
         "video_015_f0088",
         "video_015_f0086",
@@ -1342,7 +1544,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1351,14 +1558,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "a video segment with war archival visuals and narration about Vietnam",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2099,
+      "latency_ms": 2132,
       "top5_frames": [
         "video_001_f0000",
         "video_001_f0047",
@@ -1373,7 +1580,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1382,14 +1594,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "a frame with a car near a store and signage or text on the storefront",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2095,
+      "latency_ms": 2142,
       "top5_frames": [
         "video_002_f0007",
         "video_002_f0003",
@@ -1407,7 +1619,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1416,14 +1633,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "an event or festival segment with a crowd and speech or background music",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2102,
+      "latency_ms": 2166,
       "top5_frames": [
         "video_011_f0061",
         "video_003_f0009",
@@ -1438,7 +1655,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1447,14 +1669,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "a Ha Giang mountain pass scene with motorbikes and rocky mountain landscape",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2094,
+      "latency_ms": 2178,
       "top5_frames": [
         "video_004_f0041",
         "video_004_f0075",
@@ -1472,7 +1694,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1481,14 +1708,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "a news segment with the text climate change and a person speaking to camera",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2131,
+      "latency_ms": 2130,
       "top5_frames": [
         "video_011_f0059",
         "video_011_f0067",
@@ -1503,7 +1730,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1512,14 +1744,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "Find a Saigon traffic segment viewed from the back of a motorbike, with many vehicles on the road and street audio or street context.",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2109,
+      "latency_ms": 2470,
       "top5_frames": [
         "video_008_f0008",
         "video_008_f0003",
@@ -1534,7 +1766,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1543,14 +1780,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "a report containing the text Agent Orange and an interviewee",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2103,
+      "latency_ms": 2141,
       "top5_frames": [
         "video_013_f0013",
         "video_013_f0042",
@@ -1565,7 +1802,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1574,14 +1816,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "a VinFast SUV introduction video with an electric car and VinFast text on screen",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2105,
+      "latency_ms": 2113,
       "top5_frames": [
         "video_011_f0051",
         "video_011_f0052",
@@ -1596,7 +1838,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1605,14 +1852,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "a Vietnamese traditional market scene with many stalls and voices of buyers and sellers",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2102,
+      "latency_ms": 2121,
       "top5_frames": [
         "video_014_f0111",
         "video_012_f0072",
@@ -1627,7 +1874,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1636,14 +1888,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "a Mui Ne scene with a fishing village or red sand dunes and Mui Ne text on screen",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2135,
+      "latency_ms": 2133,
       "top5_frames": [
         "video_015_f0012",
         "video_015_f0006",
@@ -1658,7 +1910,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1667,14 +1924,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "In the frame, what topic is indicated by the sign or title?",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2113,
+      "latency_ms": 2147,
       "top5_frames": [
         "video_013_f0096",
         "video_013_f0137",
@@ -1689,7 +1946,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1698,14 +1960,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "What issue related to Vietnam is the news or narration talking about?",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2117,
+      "latency_ms": 2154,
       "top5_frames": [
         "video_006_f0001",
         "video_013_f0095",
@@ -1720,7 +1982,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1729,14 +1996,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "What car brand appears or is mentioned in the technology video?",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2129,
+      "latency_ms": 2112,
       "top5_frames": [
         "video_011_f0056",
         "video_011_f0052",
@@ -1751,7 +2018,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1760,14 +2032,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "Which travel destination in Vietnam does the presenter or voice-over mention?",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2125,
+      "latency_ms": 2163,
       "top5_frames": [
         "video_013_f0031",
         "video_007_f0031",
@@ -1782,7 +2054,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1791,14 +2068,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "What type of goods or market area is shown in the traditional market scene?",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2111,
+      "latency_ms": 2155,
       "top5_frames": [
         "video_013_f0009",
         "video_012_f0127",
@@ -1813,7 +2090,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1822,14 +2104,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "Find the segment after the narrator mentions climate change.",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2107,
+      "latency_ms": 2130,
       "top5_frames": [
         "video_011_f0067",
         "video_011_f0069",
@@ -1844,7 +2126,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1853,14 +2140,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "Find the segment before or when the car backs into the store.",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2112,
+      "latency_ms": 2140,
       "top5_frames": [
         "video_002_f0003",
         "video_002_f0007",
@@ -1875,7 +2162,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1884,14 +2176,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "Find the segment around the frame where the VTV World text or logo appears.",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2119,
+      "latency_ms": 2131,
       "top5_frames": [
         "video_005_f0050",
         "video_011_f0068",
@@ -1906,7 +2198,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1915,14 +2212,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "Find the segment in the market when the view moves to a crowded area with many stalls.",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2118,
+      "latency_ms": 2150,
       "top5_frames": [
         "video_014_f0105",
         "video_012_f0140",
@@ -1937,7 +2234,12 @@
       "status": "completed",
       "success": true,
       "message": "Search completed",
-      "warnings": [],
+      "warnings": [
+        "translation_not_available",
+        "ocr_data_not_available",
+        "asr_data_not_available",
+        "object_data_not_available"
+      ],
       "models_used": [
         "openclip_faiss"
       ],
@@ -1946,14 +2248,14 @@
         "query_en": null,
         "query_variants_en": [],
         "vector_query": "Find the segment that shows Central Vietnam travel scenery together with narration or text introducing the location.",
-        "query_type": "visual",
+        "query_type": "hybrid",
         "ocr_keywords": [],
         "objects": [],
         "scope_id": "all"
       },
-      "ocr_status": "disabled",
+      "ocr_status": "fallback_data_missing",
       "num_results": 20,
-      "latency_ms": 2118,
+      "latency_ms": 2158,
       "top5_frames": [
         "video_012_f0000",
         "video_014_f0002",

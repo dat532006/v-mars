@@ -1,5 +1,5 @@
 -- V-MARS Database Schema (SQLite MVP)
--- Source: docs/Architecture/database_schema.md v1.1
+-- Source: docs/Architecture/database_schema.md v1.2
 -- Engine: SQLite with FTS5
 
 -- ============================================================

@@ -182,6 +182,7 @@ def main() -> None:
     hybrid_used_count = 0
     ocr_engine_not_available_count = 0
     ocr_engine_failed_count = 0
+    ocr_data_missing_count = 0
     mock_query_count = 0
 
     for index, q in enumerate(queries):
@@ -227,6 +228,8 @@ def main() -> None:
             ocr_engine_not_available_count += 1
         if "ocr_engine_failed" in warnings:
             ocr_engine_failed_count += 1
+        if "ocr_data_not_available" in warnings:
+            ocr_data_missing_count += 1
         if ocr_status == "fallback_vector_only":
             fallback_count += 1
         if ocr_status == "hybrid_used":
@@ -292,10 +295,17 @@ def main() -> None:
         results.append(entry)
 
     # Build report
-    # Honesty gate: quality (p@k) is claimable only on real models with ground truth.
-    # Any mock vector run is smoke-only regardless of the metrics computed.
+    # Honesty gate: p@k is claimable only on a clean real run.
+    #  - mock vector  -> smoke only
+    #  - a config that requested OCR/hybrid (use_ocr=true) but fell back to
+    #    vector-only (engine missing/failed or no OCR data, no hybrid contribution)
+    #    must NOT claim quality for that config: the numbers are vector-only in disguise.
     mock_detected = mock_query_count > 0
-    quality_claimable = bool(has_gt and p5_scores) and not mock_detected
+    multichannel_intended = args.use_ocr == "true"
+    channel_fallback = fallback_count > 0 or (
+        multichannel_intended and (hybrid_used_count == 0 or ocr_data_missing_count > 0)
+    )
+    quality_claimable = bool(has_gt and p5_scores) and not mock_detected and not channel_fallback
 
     report: dict[str, Any] = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -306,6 +316,7 @@ def main() -> None:
         "use_ocr": args.use_ocr,
         "mock_detected": mock_detected,
         "mock_query_count": mock_query_count,
+        "channel_fallback": channel_fallback,
         "quality_claimable": quality_claimable,
         "total_queries": len(queries),
         "completed_queries": completed_queries,
@@ -316,6 +327,7 @@ def main() -> None:
         "hybrid_used_count": hybrid_used_count,
         "ocr_engine_not_available_count": ocr_engine_not_available_count,
         "ocr_engine_failed_count": ocr_engine_failed_count,
+        "ocr_data_missing_count": ocr_data_missing_count,
         "results": results,
     }
 
@@ -338,6 +350,12 @@ def main() -> None:
         print(
             f"[benchmark] WARNING: mock vector in {mock_query_count} queries -> SMOKE ONLY, "
             "do NOT claim quality (p@k below is not a quality pass)."
+        )
+    if channel_fallback and not mock_detected:
+        print(
+            "[benchmark] WARNING: requested OCR/hybrid fell back to vector-only "
+            f"(hybrid_used={hybrid_used_count}, ocr_data_missing={ocr_data_missing_count}) "
+            "-> NOT a hybrid quality pass; numbers are vector-only."
         )
     if "metrics" in report:
         m: dict[str, Any] = report["metrics"]

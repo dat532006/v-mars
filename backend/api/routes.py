@@ -158,6 +158,7 @@ async def search(request: SearchRequest) -> ApiResponse:
             models_used,
             search_warnings,
         )
+        _ensure_channel_warnings(request, results, search_warnings)
     else:
         results = engine.search_by_text(
             _get_vector_query(request),
@@ -252,6 +253,29 @@ def _dispatch_hybrid(
             request.top_k,
             video_ids=video_ids,
         )
+
+
+def _ensure_channel_warnings(
+    request: SearchRequest,
+    results: list[dict],
+    search_warnings: list[str],
+) -> None:
+    """Emit `<channel>_data_not_available` for ASR/object filters that ran silently.
+
+    W2 hybrid short-circuits to vector-only when use_ocr is false and never signals
+    that ASR/object produced nothing, so a request with use_asr/use_objects could
+    return vector results with empty warnings. We add the data-missing warning when
+    such a channel is enabled but contributed no score and emitted no warning. OCR is
+    excluded: its data/engine warnings are owned by hybrid_search (W2 semantics).
+    """
+    for enabled, channel_key, warning in (
+        (request.filters.use_asr, "asr", "asr_data_not_available"),
+        (request.filters.use_objects, "object", "object_data_not_available"),
+    ):
+        if not enabled or warning in search_warnings:
+            continue
+        if not _channel_contributed(results, channel_key):
+            _append_warning(search_warnings, warning)
 
 
 def _channel_contributed(results: list[dict], channel_key: str) -> bool:
