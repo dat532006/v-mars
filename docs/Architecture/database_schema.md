@@ -1,9 +1,10 @@
 # 🗄️ DATABASE SCHEMA — V-MARS
 
-> **Version:** 1.1
+> **Version:** 1.2 (W3: ASR/object multi-channel gate)
 > **Source:** Plan P2 §6.4 + validation against M01-M13 module requirements
 > **Owner:** Leader / System Architect
 > **DB Engine:** SQLite (MVP W1-W2) → PostgreSQL (W3+)
+> **W3 changelog:** thêm `ocr_results.text_unaccent` + `asr_segments.transcript_unaccent`; `ocr_fts`/`asr_fts` chốt tokenizer `unicode61 remove_diacritics 2` + cột unaccent (khớp runtime `build_text_index.py`, xoá drift W2); chốt hợp đồng ingest `objects` = 1 row/instance.
 
 ---
 
@@ -108,6 +109,7 @@ CREATE TABLE ocr_results (
     frame_id        TEXT NOT NULL REFERENCES frames(frame_id),
     text_raw        TEXT NOT NULL,       -- text OCR gốc
     text_normalized TEXT NOT NULL,       -- lowercase, unicode chuẩn, bỏ ký tự lạ
+    text_unaccent   TEXT,                -- bỏ dấu (BM25 khử dấu); W3 đưa vào canonical
     bbox_x          REAL,               -- tọa độ bounding box
     bbox_y          REAL,
     bbox_w          REAL,
@@ -120,17 +122,20 @@ CREATE TABLE ocr_results (
 
 CREATE INDEX idx_ocr_frame ON ocr_results(frame_id);
 CREATE INDEX idx_ocr_text ON ocr_results(text_normalized);
+CREATE INDEX idx_ocr_text_unaccent ON ocr_results(text_unaccent);
 ```
 
 **FTS Index cho OCR search:**
 ```sql
--- SQLite FTS5
+-- SQLite FTS5 — single source of truth, khớp pipelines/build_text_index.py runtime.
 -- Populated/rebuilt by offline indexing pipeline; no auto-sync triggers in W1.
 CREATE VIRTUAL TABLE ocr_fts USING fts5(
-    frame_id,
+    frame_id UNINDEXED,
     text_normalized,
-    content=ocr_results,
-    content_rowid=id
+    text_unaccent,
+    content='ocr_results',
+    content_rowid='id',
+    tokenize='unicode61 remove_diacritics 2'
 );
 
 -- PostgreSQL FTS (khi migrate)
@@ -156,6 +161,7 @@ CREATE TABLE asr_segments (
     end_time        REAL NOT NULL,       -- giây kết thúc
     transcript      TEXT NOT NULL,       -- text gốc
     transcript_normalized TEXT NOT NULL,  -- lowercase, unicode chuẩn
+    transcript_unaccent TEXT,            -- bỏ dấu (BM25 khử dấu); W3 đưa vào canonical, khớp text_unaccent OCR
     language        TEXT DEFAULT 'vi',   -- 'vi', 'en'
     confidence      REAL,               -- 0.0 → 1.0
     speaker_id      TEXT,               -- speaker diarization (optional)
@@ -165,16 +171,20 @@ CREATE TABLE asr_segments (
 
 CREATE INDEX idx_asr_video ON asr_segments(video_id);
 CREATE INDEX idx_asr_time ON asr_segments(video_id, start_time);
+CREATE INDEX idx_asr_unaccent ON asr_segments(transcript_unaccent);
 ```
 
 **FTS Index cho ASR search:**
 ```sql
+-- Single source of truth; khớp ocr_fts pattern + runtime recreate trong build_text_index.py.
 -- Populated/rebuilt by offline indexing pipeline; no auto-sync triggers in W1.
 CREATE VIRTUAL TABLE asr_fts USING fts5(
-    video_id,
+    video_id UNINDEXED,
     transcript_normalized,
-    content=asr_segments,
-    content_rowid=id
+    transcript_unaccent,
+    content='asr_segments',
+    content_rowid='id',
+    tokenize='unicode61 remove_diacritics 2'
 );
 ```
 
@@ -226,9 +236,15 @@ WHERE confidence >= 0.5
 GROUP BY frame_id;
 ```
 
+**⚖️ Hợp đồng ingest (CHỐT W3 — gate Multimedia ↔ Retrieval):**
+- Bảng `objects` **KHÔNG có cột `count`**. Mỗi instance phát hiện = **1 row**.
+- `count >= N` theo label suy ra bằng `COUNT(*) ... GROUP BY frame_id, label` (xem view `frame_object_summary`).
+- `pipelines/run_objects.py` (Multimedia) PHẢI emit **1 record/instance** — KHÔNG pre-aggregate. Field `count?` trong JSON handoff chỉ là hint, không map vào DB.
+- `bbox [x,y,w,h]`, `color_primary`, `confidence` là per-instance.
+
 **Validation:**
 - ✅ M05 cần: label, bbox, confidence, color
-- ✅ M09 cần: object filter (WHERE label IN (...) AND count >= N)
+- ✅ M09 cần: object filter (WHERE label IN (...) AND COUNT(*) >= N)
 - ✅ M10 cần: object_score cho fusion
 - ✅ M12 cần: object labels (hiển thị tags trên UI)
 - ✅ M13 cần: object_filter tool
@@ -451,8 +467,8 @@ CREATE INDEX idx_query_items_status ON query_items(status);
 |------|:------------:|:-----------:|----------|
 | videos | ✅ | ✅ | Thêm: width, height, filesize, format, has_audio |
 | frames | ✅ | ✅ | Thêm: frame_index, extraction_method, is_keyframe, release_id |
-| ocr_results | ✅ | ✅ | Thêm: language, ocr_engine. Tách bbox thành 4 cột |
-| asr_segments | ✅ | ✅ | Thêm: speaker_id, asr_model |
+| ocr_results | ✅ | ✅ | Thêm: language, ocr_engine, text_unaccent (W3). Tách bbox thành 4 cột |
+| asr_segments | ✅ | ✅ | Thêm: speaker_id, asr_model, transcript_unaccent (W3) |
 | objects | ✅ | ✅ | Thêm: color_secondary, area_ratio, position, detector |
 | captions | ✅ | ✅ | Thêm: caption_vi, confidence |
 | search_logs | ✅ | ✅ | Mở rộng: search_mode, fusion_weights, was_correct |

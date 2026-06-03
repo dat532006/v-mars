@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS ocr_results (
     frame_id        TEXT NOT NULL REFERENCES frames(frame_id),
     text_raw        TEXT NOT NULL,
     text_normalized TEXT NOT NULL,
+    text_unaccent   TEXT,
     bbox_x          REAL,
     bbox_y          REAL,
     bbox_w          REAL,
@@ -64,6 +65,7 @@ CREATE TABLE IF NOT EXISTS ocr_results (
 
 CREATE INDEX IF NOT EXISTS idx_ocr_frame ON ocr_results(frame_id);
 CREATE INDEX IF NOT EXISTS idx_ocr_text ON ocr_results(text_normalized);
+CREATE INDEX IF NOT EXISTS idx_ocr_text_unaccent ON ocr_results(text_unaccent);
 
 CREATE TABLE IF NOT EXISTS asr_segments (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -72,6 +74,7 @@ CREATE TABLE IF NOT EXISTS asr_segments (
     end_time        REAL NOT NULL,
     transcript      TEXT NOT NULL,
     transcript_normalized TEXT NOT NULL,
+    transcript_unaccent TEXT,
     language        TEXT DEFAULT 'vi',
     confidence      REAL,
     speaker_id      TEXT,
@@ -81,6 +84,7 @@ CREATE TABLE IF NOT EXISTS asr_segments (
 
 CREATE INDEX IF NOT EXISTS idx_asr_video ON asr_segments(video_id);
 CREATE INDEX IF NOT EXISTS idx_asr_time ON asr_segments(video_id, start_time);
+CREATE INDEX IF NOT EXISTS idx_asr_unaccent ON asr_segments(transcript_unaccent);
 
 CREATE TABLE IF NOT EXISTS objects (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -229,18 +233,26 @@ CREATE INDEX IF NOT EXISTS idx_query_items_status ON query_items(status);
 -- They intentionally do not use triggers in the SQLite MVP so bulk imports
 -- stay deterministic and can rebuild text indexes explicitly per release.
 
+-- ocr_fts / asr_fts use the unicode61 remove_diacritics 2 tokenizer plus a
+-- *_unaccent column so accent-insensitive Vietnamese BM25 matches. This
+-- definition is the single source of truth and must match what the offline
+-- index builder recreates (see pipelines/build_text_index.py).
 CREATE VIRTUAL TABLE IF NOT EXISTS ocr_fts USING fts5(
-    frame_id,
+    frame_id UNINDEXED,
     text_normalized,
-    content=ocr_results,
-    content_rowid=id
+    text_unaccent,
+    content='ocr_results',
+    content_rowid='id',
+    tokenize='unicode61 remove_diacritics 2'
 );
 
 CREATE VIRTUAL TABLE IF NOT EXISTS asr_fts USING fts5(
-    video_id,
+    video_id UNINDEXED,
     transcript_normalized,
-    content=asr_segments,
-    content_rowid=id
+    transcript_unaccent,
+    content='asr_segments',
+    content_rowid='id',
+    tokenize='unicode61 remove_diacritics 2'
 );
 
 CREATE VIRTUAL TABLE IF NOT EXISTS caption_fts USING fts5(
