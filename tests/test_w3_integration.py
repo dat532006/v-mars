@@ -25,7 +25,9 @@ def _fresh_conn() -> sqlite3.Connection:
 
 
 def _seed(conn: sqlite3.Connection) -> None:
-    conn.execute("INSERT INTO videos(video_id,filename,filepath) VALUES('v1','v1.mp4','data/raw/v1.mp4')")
+    conn.execute(
+        "INSERT INTO videos(video_id,filename,filepath) VALUES('v1','v1.mp4','data/raw/v1.mp4')"
+    )
     conn.execute(
         "INSERT INTO frames(frame_id,video_id,frame_index,timestamp,frame_path) "
         "VALUES('v1_f0001','v1',1,5.0,'p.jpg')"
@@ -55,8 +57,12 @@ class SchemaGateTest(unittest.TestCase):
             "VALUES('v1',0,2,'Xin chao','xin chào','xin chao')"
         )
         conn.execute("INSERT INTO asr_fts(asr_fts) VALUES('rebuild')")
-        with_accent = conn.execute("SELECT count(*) FROM asr_fts WHERE asr_fts MATCH 'chào'").fetchone()[0]
-        no_accent = conn.execute("SELECT count(*) FROM asr_fts WHERE asr_fts MATCH 'chao'").fetchone()[0]
+        with_accent = conn.execute(
+            "SELECT count(*) FROM asr_fts WHERE asr_fts MATCH 'chào'"
+        ).fetchone()[0]
+        no_accent = conn.execute(
+            "SELECT count(*) FROM asr_fts WHERE asr_fts MATCH 'chao'"
+        ).fetchone()[0]
         self.assertEqual(with_accent, 1)
         self.assertEqual(no_accent, 1)
         conn.close()
@@ -74,7 +80,9 @@ class FrameEvidenceTest(unittest.TestCase):
             "INSERT INTO objects(frame_id,label,bbox_x,bbox_y,bbox_w,bbox_h,confidence,"
             "color_primary,area_ratio,position) VALUES('v1_f0001','person',1,2,3,4,0.9,'red',0.2,'center')"
         )
-        self.conn.execute("INSERT INTO objects(frame_id,label,confidence) VALUES('v1_f0001','car',0.8)")
+        self.conn.execute(
+            "INSERT INTO objects(frame_id,label,confidence) VALUES('v1_f0001','car',0.8)"
+        )
         self.conn.commit()
 
     def tearDown(self) -> None:
@@ -123,7 +131,9 @@ class ChannelReportingTest(unittest.TestCase):
         self.assertNotIn("object_filter", models)
 
     def test_reports_channels_with_real_scores(self) -> None:
-        results = [{"frame_id": "f1", "channel_scores": {"openclip": 0.8, "asr": 0.6, "object": 1.0}}]
+        results = [
+            {"frame_id": "f1", "channel_scores": {"openclip": 0.8, "asr": 0.6, "object": 1.0}}
+        ]
         models = ["mock"]
         routes._report_channels(self._req(), results, models, [])
         self.assertEqual(set(models), {"mock", "ocr_bm25", "asr_bm25", "object_filter"})
