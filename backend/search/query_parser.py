@@ -105,7 +105,11 @@ def _parse_with_gemini(query: str, scope_id: str) -> dict[str, Any] | None:
     request = urllib.request.Request(
         url,
         data=json.dumps(
-            {"contents": [{"parts": [{"text": PROMPT_TEMPLATE.format(query=query, scope_id=scope_id)}]}]}
+            {
+                "contents": [
+                    {"parts": [{"text": PROMPT_TEMPLATE.format(query=query, scope_id=scope_id)}]}
+                ]
+            }
         ).encode("utf-8"),
         headers={"Content-Type": "application/json"},
         method="POST",
@@ -131,12 +135,16 @@ def _normalize_plan(
     normalized["original_query"] = str(normalized.get("original_query") or query)
     normalized["query_vi"] = str(normalized.get("query_vi") or query)
     normalized["query_en"] = str(normalized.get("query_en") or fallback["query_en"])
-    normalized["query_variants"] = _ensure_variants(query, normalized["query_en"], normalized.get("query_variants"))
+    normalized["query_variants"] = _ensure_variants(
+        query, normalized["query_en"], normalized.get("query_variants")
+    )
     normalized["ocr_keywords"] = dedupe([str(item) for item in normalized.get("ocr_keywords", [])])
     normalized["objects"] = dedupe([str(item) for item in normalized.get("objects", [])])
     normalized["object_counts"] = dict(normalized.get("object_counts") or {})
     normalized["attributes"] = dict(normalized.get("attributes") or {})
-    normalized["query_type"] = _valid_choice(str(normalized.get("query_type")), QUERY_TYPES, fallback["query_type"])
+    normalized["query_type"] = _valid_choice(
+        str(normalized.get("query_type")), QUERY_TYPES, fallback["query_type"]
+    )
     normalized["answer_mode"] = _valid_choice(
         str(normalized.get("answer_mode")), ANSWER_MODES, fallback["answer_mode"]
     )
@@ -145,7 +153,9 @@ def _normalize_plan(
         normalized["query_type"], normalized["answer_mode"]
     )
     normalized["parse_method"] = parse_method
-    normalized["parse_warnings"] = dedupe([str(item) for item in normalized.get("parse_warnings", [])])
+    normalized["parse_warnings"] = dedupe(
+        [str(item) for item in normalized.get("parse_warnings", [])]
+    )
     return normalized
 
 

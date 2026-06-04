@@ -10,30 +10,87 @@ from backend.utils.translation import extract_ocr_keywords
 QUERY_TYPES = {"kis", "qa", "temporal", "visual", "ocr", "asr", "object", "mixed", "unknown"}
 ANSWER_MODES = {"frame", "text", "segment"}
 COLOR_MAP = {
-    "đỏ": "red", "do": "red", "xanh": "blue", "vàng": "yellow", "trắng": "white",
-    "đen": "black", "cam": "orange", "tím": "purple", "red": "red", "blue": "blue",
-    "yellow": "yellow", "white": "white", "black": "black",
+    "đỏ": "red",
+    "do": "red",
+    "xanh": "blue",
+    "vàng": "yellow",
+    "trắng": "white",
+    "đen": "black",
+    "cam": "orange",
+    "tím": "purple",
+    "red": "red",
+    "blue": "blue",
+    "yellow": "yellow",
+    "white": "white",
+    "black": "black",
 }
 OBJECT_MAP = {
-    "người": "person", "person": "person", "people": "person", "phụ nữ": "woman",
-    "woman": "woman", "nam giới": "man", "man": "man", "xe máy": "motorbike",
-    "motorbike": "motorbike", "motorcycle": "motorbike", "ô tô": "car", "o to": "car",
-    "xe hơi": "car", "car": "car", "xe": "vehicle", "vehicle": "vehicle",
-    "xe đạp": "bicycle", "bicycle": "bicycle", "xe buýt": "bus", "bus": "bus",
-    "thuyền": "boat", "boat": "boat", "tàu": "ship", "ship": "ship", "chó": "dog",
-    "dog": "dog", "mèo": "cat", "cat": "cat", "biển hiệu": "sign", "biển": "sign",
-    "sign": "sign", "logo": "logo",
+    "người": "person",
+    "person": "person",
+    "people": "person",
+    "phụ nữ": "woman",
+    "woman": "woman",
+    "nam giới": "man",
+    "man": "man",
+    "xe máy": "motorbike",
+    "motorbike": "motorbike",
+    "motorcycle": "motorbike",
+    "ô tô": "car",
+    "o to": "car",
+    "xe hơi": "car",
+    "car": "car",
+    "xe": "vehicle",
+    "vehicle": "vehicle",
+    "xe đạp": "bicycle",
+    "bicycle": "bicycle",
+    "xe buýt": "bus",
+    "bus": "bus",
+    "thuyền": "boat",
+    "boat": "boat",
+    "tàu": "ship",
+    "ship": "ship",
+    "chó": "dog",
+    "dog": "dog",
+    "mèo": "cat",
+    "cat": "cat",
+    "biển hiệu": "sign",
+    "biển": "sign",
+    "sign": "sign",
+    "logo": "logo",
 }
 NUMBER_WORDS = {
-    "một": 1, "mot": 1, "hai": 2, "ba": 3, "bốn": 4, "bon": 4, "năm": 5,
-    "nam": 5, "sáu": 6, "sau": 6, "bảy": 7, "bay": 7, "tám": 8, "tam": 8,
-    "chín": 9, "chin": 9, "mười": 10, "muoi": 10,
+    "một": 1,
+    "mot": 1,
+    "hai": 2,
+    "ba": 3,
+    "bốn": 4,
+    "bon": 4,
+    "năm": 5,
+    "nam": 5,
+    "sáu": 6,
+    "sau": 6,
+    "bảy": 7,
+    "bay": 7,
+    "tám": 8,
+    "tam": 8,
+    "chín": 9,
+    "chin": 9,
+    "mười": 10,
+    "muoi": 10,
 }
 OCR_RE = re.compile(r"\b(chữ|biển|text|logo|dòng chữ|signboard|caption)\b", re.I)
-ASR_RE = re.compile(r"\b(nói|nói về|đề cập|phát biểu|âm thanh|nghe|thuyết minh|voice|audio|speech)\b", re.I)
-TEMPORAL_RE = re.compile(r"\b(khi|lúc|thời điểm|sau khi|trước khi|chuỗi|đoạn|timeline|sequence)\b", re.I)
-QA_RE = re.compile(r"\b(là gì|bao nhiêu|ở đâu|khi nào|ai|gì|why|what|where|when|who|how many)\b", re.I)
-KIS_RE = re.compile(r"\b(tìm|frame nào|khung hình nào|video nào|timestamp|thời gian nào|find)\b", re.I)
+ASR_RE = re.compile(
+    r"\b(nói|nói về|đề cập|phát biểu|âm thanh|nghe|thuyết minh|voice|audio|speech)\b", re.I
+)
+TEMPORAL_RE = re.compile(
+    r"\b(khi|lúc|thời điểm|sau khi|trước khi|chuỗi|đoạn|timeline|sequence)\b", re.I
+)
+QA_RE = re.compile(
+    r"\b(là gì|bao nhiêu|ở đâu|khi nào|ai|gì|why|what|where|when|who|how many)\b", re.I
+)
+KIS_RE = re.compile(
+    r"\b(tìm|frame nào|khung hình nào|video nào|timestamp|thời gian nào|find)\b", re.I
+)
 TITLE_OR_ALLCAPS_RE = re.compile(r"\b[A-ZĐ][A-Za-zĐđ0-9]*(?:\s+[A-ZĐ][A-Za-zĐđ0-9]*){0,3}\b")
 
 
@@ -121,10 +178,20 @@ def infer_scene(query: str) -> str:
     """Infer a lightweight scene label for logs/routing."""
     return _first_match(
         query,
-        [("chợ", "market"), ("đường phố", "street"), ("đường", "road"),
-         ("cửa hàng", "storefront"), ("mặt tiền", "storefront"), ("vịnh", "bay landscape"),
-         ("biển", "sign or seaside"), ("núi", "mountain"), ("đèo", "mountain pass"),
-         ("bản tin", "news broadcast"), ("lễ hội", "festival"), ("sự kiện", "event")],
+        [
+            ("chợ", "market"),
+            ("đường phố", "street"),
+            ("đường", "road"),
+            ("cửa hàng", "storefront"),
+            ("mặt tiền", "storefront"),
+            ("vịnh", "bay landscape"),
+            ("biển", "sign or seaside"),
+            ("núi", "mountain"),
+            ("đèo", "mountain pass"),
+            ("bản tin", "news broadcast"),
+            ("lễ hội", "festival"),
+            ("sự kiện", "event"),
+        ],
     )
 
 
@@ -132,10 +199,17 @@ def infer_action(query: str) -> str:
     """Infer a lightweight action label for logs/routing."""
     return _first_match(
         query,
-        [("đứng", "standing"), ("ngồi", "sitting"), ("đi", "walking or moving"),
-         ("chạy", "running or riding"), ("di chuyển", "moving"),
-         ("mua bán", "buying and selling"), ("phát biểu", "speaking"),
-         ("nói", "speaking"), ("tụ tập", "gathering")],
+        [
+            ("đứng", "standing"),
+            ("ngồi", "sitting"),
+            ("đi", "walking or moving"),
+            ("chạy", "running or riding"),
+            ("di chuyển", "moving"),
+            ("mua bán", "buying and selling"),
+            ("phát biểu", "speaking"),
+            ("nói", "speaking"),
+            ("tụ tập", "gathering"),
+        ],
     )
 
 
@@ -166,6 +240,11 @@ def _has_object_signal(query: str) -> bool:
 def _iter_count_object_pairs(lower_query: str):
     object_alt = "|".join(re.escape(term) for term in sorted(OBJECT_MAP, key=len, reverse=True))
     number_alt = "|".join(re.escape(term) for term in sorted(NUMBER_WORDS, key=len, reverse=True))
-    pattern = re.compile(rf"\b(\d+|{number_alt})\s+(?:chiếc|con|cái|người)?\s*({object_alt})\b", re.I)
+    pattern = re.compile(
+        rf"\b(\d+|{number_alt})\s+(?:chiếc|con|cái|người)?\s*({object_alt})\b", re.I
+    )
     for number_raw, object_text in pattern.findall(lower_query):
-        yield (int(number_raw) if number_raw.isdigit() else NUMBER_WORDS.get(number_raw, 1), object_text)
+        yield (
+            int(number_raw) if number_raw.isdigit() else NUMBER_WORDS.get(number_raw, 1),
+            object_text,
+        )
