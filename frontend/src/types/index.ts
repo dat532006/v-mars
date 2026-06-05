@@ -64,7 +64,7 @@ export interface SearchResult {
   evidence?: {
     ocr_matches?: OcrMatch[];
     asr_matches?: unknown[];
-    objects?: unknown[];
+    objects?: SearchObjectEvidence[];
     caption?: string | null;
   };
 }
@@ -83,4 +83,85 @@ export interface SearchResponse {
     warnings?: string[];
     request_id?: string;
   };
+}
+
+export interface AsrSegment {
+  transcript: string;
+  normalized?: string | null;
+  start_time: number;
+  end_time: number;
+  confidence?: number | null;
+  language?: string | null;
+}
+
+export interface ObjectInstance {
+  label: string;
+  bbox?: BBoxXYWH;
+  confidence?: number | null;
+  color_primary?: string | null;
+  area_ratio?: number | null;
+  position?: string | null;
+}
+
+export interface SearchObjectEvidence {
+  label: string;
+  count: number;
+}
+
+export interface VideoPreviewResponse {
+  video_url: string;
+  start: number;
+  end: number;
+}
+
+export interface ApiMeta {
+  query_time_ms: number;
+  request_id?: string;
+  models_used?: string[];
+  warnings?: string[];
+}
+
+export interface ApiEnvelope<T> {
+  success: boolean;
+  data: T | null;
+  message: string;
+  meta: ApiMeta;
+}
+
+export interface NeighborFrame {
+  frame_id: string;
+  video_id: string;
+  timestamp: number;
+  thumbnail_url: string;
+  shot_id?: string | null;
+  is_shot_boundary_before?: boolean;
+}
+
+export interface TemporalNeighborContext {
+  before: NeighborFrame[];
+  current: NeighborFrame;
+  after: NeighborFrame[];
+}
+
+export interface FrameDetail {
+  frame_id: string;
+  video_id: string;
+  timestamp: number;
+  frame_url: string;
+  thumbnail_url: string;
+  ocr: OcrMatch[];
+  asr: AsrSegment[];
+  objects: ObjectInstance[];
+  caption?: string | null;
+  neighbors?: TemporalNeighborContext;
+}
+
+export type FrameDetailResponse = ApiEnvelope<FrameDetail>;
+export type VideoPreviewApiResponse = ApiEnvelope<VideoPreviewResponse>;
+
+export interface ResolvedVideoSource {
+  video_url: string;
+  start: number;
+  end: number | null;
+  source: 'api' | 'configured-static' | 'mock-configured';
 }
