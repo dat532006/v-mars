@@ -444,8 +444,7 @@ export default function App() {
       {/* Frame Preview Modal */}
       {selected && (
         <FramePreview
-          result={selected}
-          warnings={warnings}
+          initialResult={selected}
           onClose={() => setSelected(null)}
         />
       )}

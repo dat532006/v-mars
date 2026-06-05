@@ -1,19 +1,19 @@
-import { useEffect, useCallback, useRef } from 'react';
+import { useEffect, useCallback, useRef, useState } from 'react';
 import { FiX } from 'react-icons/fi';
 import type { SearchResult } from '../types';
-import { getImageUrl } from '../utils/api';
-import ImageWithFallback from './ImageWithFallback';
-import OcrEvidencePanel from './OcrEvidencePanel';
+import FrameDetailContent from './FrameDetailContent';
 
 interface FramePreviewProps {
-  result: SearchResult;
-  warnings?: string[];
+  initialResult: SearchResult;
   onClose: () => void;
 }
 
-export default function FramePreview({ result, warnings, onClose }: FramePreviewProps) {
-  const frameSrc = getImageUrl(result.frame_url ?? result.thumbnail_url);
+export default function FramePreview({ initialResult, onClose }: FramePreviewProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const [titleProps, setTitleProps] = useState<{ title: string; rank?: number }>({
+    title: 'Chi tiết Khung hình',
+    rank: initialResult.rank,
+  });
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
@@ -53,7 +53,7 @@ export default function FramePreview({ result, warnings, onClose }: FramePreview
       >
         {/* Header Modal */}
         <div
-          className="flex items-center justify-between mb-4 pb-3"
+          className="flex items-center justify-between mb-4 pb-3 sticky top-0 bg-[var(--color-surface)] z-10"
           style={{ borderBottom: '1px solid var(--border-subtle)' }}
         >
           <h3
@@ -62,15 +62,16 @@ export default function FramePreview({ result, warnings, onClose }: FramePreview
             style={{ color: 'var(--color-primary)' }}
           >
             <span
-              className="w-2.5 h-2.5 rounded-full animate-ping"
+              className="w-2.5 h-2.5 rounded-full animate-ping shrink-0"
               style={{ background: 'var(--color-tertiary)' }}
             ></span>
-            Chi tiết Khung hình #{result.rank}
+            {titleProps.title} {titleProps.rank !== undefined ? `#${titleProps.rank}` : ''}
           </h3>
           <button
+            type="button"
             onClick={onClose}
             aria-label="Đóng hộp thoại"
-            className="p-1.5 transition-colors cursor-pointer
+            className="p-1.5 transition-colors cursor-pointer shrink-0
                        focus-visible:ring-2 focus-visible:outline-none"
             style={{
               color: 'var(--color-secondary)',
@@ -89,62 +90,8 @@ export default function FramePreview({ result, warnings, onClose }: FramePreview
           </button>
         </div>
 
-        {/* Frame image */}
-        <div
-          className="relative overflow-hidden flex items-center justify-center p-1"
-          style={{
-            background: 'var(--color-neutral)',
-            border: '1px solid var(--border-subtle)',
-            borderRadius: 'var(--rounded-md)',
-          }}
-        >
-          <ImageWithFallback
-            key={frameSrc}
-            src={frameSrc}
-            alt={`Khung hình phóng to số ${result.frame_id}`}
-            className="w-full max-h-[380px] object-contain"
-            style={{ borderRadius: 'var(--rounded-md)' }}
-          />
-        </div>
-
-        {/* Frame metadata grid */}
-        <div className="mt-5 space-y-3">
-          <div className="grid grid-cols-2 gap-3 text-sm">
-            {[
-              { label: 'Mã Frame', value: result.frame_id, isAccent: false },
-              { label: 'Mã Video', value: result.video_id, isAccent: false },
-              { label: 'Thời điểm', value: `${result.timestamp.toFixed(2)}s`, isAccent: true },
-              { label: 'Độ tương đồng', value: result.score.toFixed(5), isAccent: true },
-            ].map((item) => (
-              <div
-                key={item.label}
-                className="p-3"
-                style={{
-                  background: 'var(--color-neutral)',
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: 'var(--rounded-md)',
-                }}
-              >
-                <span
-                  className="text-[10px] font-semibold uppercase tracking-wider font-label block text-left"
-                  style={{ color: 'var(--text-muted)', letterSpacing: '0.06em' }}
-                >
-                  {item.label}
-                </span>
-                <p
-                  className={`font-label text-xs truncate mt-0.5 text-left ${item.isAccent ? 'text-sm font-bold' : ''}`}
-                  title={typeof item.value === 'string' ? item.value : undefined}
-                  style={{ color: item.isAccent ? 'var(--color-tertiary)' : 'var(--color-primary)' }}
-                >
-                  {item.value}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* OCR Evidence Panel (W2 Scope) */}
-        <OcrEvidencePanel ocrMatches={result.evidence?.ocr_matches} warnings={warnings} />
+        {/* Content Area */}
+        <FrameDetailContent initialResult={initialResult} setTitleProps={setTitleProps} />
 
         {/* Keyboard hint */}
         <p className="text-[10px] text-center mt-4" style={{ color: 'var(--text-muted)' }}>
