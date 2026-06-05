@@ -1,65 +1,65 @@
 {
   "mode": "full",
-  "engine": "cascade",
+  "engine": "paddleocr+vietocr",
   "recognizer_strategy": "cascade",
   "model_versions": {
-    "device": "cpu",
-    "paddleocr": "2.10.0",
-    "vietocr": "vgg_seq2seq"
+    "paddleocr": "2.6.2",
+    "vietocr": "vgg_seq2seq",
+    "device": "cpu"
   },
-  "created_at": "2026-05-29T06:49:54.421374+00:00",
+  "created_at": "2026-05-28T06:11:29.557091+00:00",
   "videos_processed": 15,
-  "total_input_frames": 1190,
-  "frames_with_text": 720,
-  "total_ocr_records": 1910,
+  "total_input_frames": 1189,
+  "frames_with_text": 537,
+  "total_ocr_records": 900,
   "per_video": [
     {
       "video_id": "video_001",
       "scanned": 48,
-      "with_text": 47,
-      "records": 85
+      "with_text": 36,
+      "records": 46
     },
     {
       "video_id": "video_002",
-      "scanned": 28,
-      "with_text": 26,
-      "records": 84
+      "scanned": 27,
+      "with_text": 12,
+      "records": 14
     },
     {
       "video_id": "video_003",
       "scanned": 60,
-      "with_text": 49,
-      "records": 121
+      "with_text": 47,
+      "records": 98
     },
     {
       "video_id": "video_004",
       "scanned": 79,
-      "with_text": 8,
-      "records": 14
+      "with_text": 3,
+      "records": 3
     },
     {
       "video_id": "video_005",
       "scanned": 52,
-      "with_text": 51,
-      "records": 231
+      "with_text": 49,
+      "records": 143
     },
     {
       "video_id": "video_006",
       "scanned": 23,
-      "with_text": 14,
-      "records": 20
+      "with_text": 8,
+      "records": 14
     },
     {
       "video_id": "video_007",
       "scanned": 64,
       "with_text": 17,
-      "records": 72
+      "records": 66
     },
     {
       "video_id": "video_008",
       "scanned": 37,
-      "with_text": 19,
-      "records": 53
+      "with_text": 8,
+      "records": 14
     },
     {
       "video_id": "video_009",
@@ -76,33 +76,33 @@
     {
       "video_id": "video_011",
       "scanned": 85,
-      "with_text": 54,
-      "records": 253
+      "with_text": 38,
+      "records": 80
     },
     {
       "video_id": "video_012",
       "scanned": 152,
-      "with_text": 148,
-      "records": 303
+      "with_text": 57,
+      "records": 72
     },
     {
       "video_id": "video_013",
       "scanned": 148,
-      "with_text": 148,
-      "records": 434
+      "with_text": 138,
+      "records": 196
     },
     {
       "video_id": "video_014",
       "scanned": 113,
-      "with_text": 112,
-      "records": 187
+      "with_text": 100,
+      "records": 104
     },
     {
       "video_id": "video_015",
       "scanned": 109,
-      "with_text": 27,
-      "records": 53
+      "with_text": 24,
+      "records": 50
     }
   ],
-  "elapsed_time_sec": 441.19
+  "elapsed_time_sec": 154.59
 }
