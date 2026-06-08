@@ -5,93 +5,37 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from backend.search.query_parser_lexicon import (
+    ACTION_PAIRS,
+    COLOR_MAP,
+    NUMBER_WORDS,
+    OBJECT_MAP,
+    RESIDUAL_VI_TOKENS,
+    SCENE_PAIRS,
+)
 from backend.utils.translation import extract_ocr_keywords
 
 QUERY_TYPES = {"kis", "qa", "temporal", "visual", "ocr", "asr", "object", "mixed", "unknown"}
 ANSWER_MODES = {"frame", "text", "segment"}
-COLOR_MAP = {
-    "đỏ": "red",
-    "do": "red",
-    "xanh": "blue",
-    "vàng": "yellow",
-    "trắng": "white",
-    "đen": "black",
-    "cam": "orange",
-    "tím": "purple",
-    "red": "red",
-    "blue": "blue",
-    "yellow": "yellow",
-    "white": "white",
-    "black": "black",
-}
-OBJECT_MAP = {
-    "người": "person",
-    "person": "person",
-    "people": "person",
-    "phụ nữ": "woman",
-    "woman": "woman",
-    "nam giới": "man",
-    "man": "man",
-    "xe máy": "motorbike",
-    "motorbike": "motorbike",
-    "motorcycle": "motorbike",
-    "ô tô": "car",
-    "o to": "car",
-    "xe hơi": "car",
-    "car": "car",
-    "xe": "vehicle",
-    "vehicle": "vehicle",
-    "xe đạp": "bicycle",
-    "bicycle": "bicycle",
-    "xe buýt": "bus",
-    "bus": "bus",
-    "thuyền": "boat",
-    "boat": "boat",
-    "tàu": "ship",
-    "ship": "ship",
-    "chó": "dog",
-    "dog": "dog",
-    "mèo": "cat",
-    "cat": "cat",
-    "biển hiệu": "sign",
-    "biển": "sign",
-    "sign": "sign",
-    "logo": "logo",
-}
-NUMBER_WORDS = {
-    "một": 1,
-    "mot": 1,
-    "hai": 2,
-    "ba": 3,
-    "bốn": 4,
-    "bon": 4,
-    "năm": 5,
-    "nam": 5,
-    "sáu": 6,
-    "sau": 6,
-    "bảy": 7,
-    "bay": 7,
-    "tám": 8,
-    "tam": 8,
-    "chín": 9,
-    "chin": 9,
-    "mười": 10,
-    "muoi": 10,
-}
 OCR_RE = re.compile(r"\b(chữ|biển|text|logo|dòng chữ|signboard|caption)\b", re.I)
 ASR_RE = re.compile(
-    r"\b(nói|nói về|đề cập|phát biểu|âm thanh|nghe|thuyết minh|voice|audio|speech)\b", re.I
+    r"\b(nói|nói về|đề cập|phát biểu|âm thanh|nghe|thuyết minh|voice|audio|speech)\b",
+    re.I,
 )
 TEMPORAL_RE = re.compile(
-    r"\b(khi|lúc|thời điểm|sau khi|trước khi|chuỗi|đoạn|timeline|sequence)\b", re.I
+    r"\b(khi|lúc|thời điểm|sau khi|trước khi|chuỗi|đoạn|timeline|sequence)\b",
+    re.I,
 )
 QA_RE = re.compile(
-    r"\b(là gì|bao nhiêu|ở đâu|khi nào|ai|gì|why|what|where|when|who|how many)\b", re.I
+    r"\b(là gì|bao nhiêu|ở đâu|khi nào|ai|gì|why|what|where|when|who|how many)\b",
+    re.I,
 )
 KIS_RE = re.compile(
-    r"\b(tìm|frame nào|khung hình nào|video nào|timestamp|thời gian nào|find)\b", re.I
+    r"\b(tìm|frame nào|khung hình nào|khung hình|video nào|timestamp|thời gian nào|find)\b",
+    re.I,
 )
 TITLE_OR_ALLCAPS_RE = re.compile(r"\b[A-ZĐ][A-Za-zĐđ0-9]*(?:\s+[A-ZĐ][A-Za-zĐđ0-9]*){0,3}\b")
+TEMPORAL_HINT_RE = re.compile(r"\b(sau khi|trước khi|khi|lúc|thời điểm|chuỗi|đoạn)\b[^,.;]*", re.I)
 
 
 def dedupe(items: list[str]) -> list[str]:
@@ -109,7 +53,6 @@ def dedupe(items: list[str]) -> list[str]:
 
 def detect_query_type(query: str, ocr_keywords: list[str] | None = None) -> tuple[str, list[str]]:
     """Detect query_type using contract-approved regex fallback rules."""
-    matched: list[str] = []
     ocr_terms = ocr_keywords if ocr_keywords is not None else extract_ocr_keywords(query)
     checks = [
         ("ocr", OCR_RE.search(query) or ocr_terms or _has_title_or_allcaps(query)),
@@ -144,12 +87,13 @@ def build_search_strategy(query_type: str) -> dict[str, Any]:
         "asr": _boosts(0.5, 0.0, 2.5, 0.0),
         "object": _boosts(1.0, 0.0, 0.0, 2.0),
         "mixed": _boosts(1.0, 1.5, 0.5, 1.0),
-        "temporal": _boosts(1.0, 1.0, 1.0, 1.0),
+        "temporal": _boosts(1.0, 0.5, 0.5, 0.5),
         "qa": _boosts(0.5, 1.0, 1.0, 0.5),
         "unknown": _boosts(1.0, 1.0, 1.0, 1.0),
+        "kis": _boosts(1.0, 0.5, 0.0, 0.5),
     }
     strategy = dict(strategies.get(query_type, strategies["unknown"]))
-    strategy["use_vlm_rerank"] = query_type in {"visual", "object", "mixed", "kis", "temporal"}
+    strategy["use_vlm_rerank"] = False
     return strategy
 
 
@@ -176,41 +120,24 @@ def extract_objects_and_attributes(query: str) -> tuple[list[str], dict[str, int
 
 def infer_scene(query: str) -> str:
     """Infer a lightweight scene label for logs/routing."""
-    return _first_match(
-        query,
-        [
-            ("chợ", "market"),
-            ("đường phố", "street"),
-            ("đường", "road"),
-            ("cửa hàng", "storefront"),
-            ("mặt tiền", "storefront"),
-            ("vịnh", "bay landscape"),
-            ("biển", "sign or seaside"),
-            ("núi", "mountain"),
-            ("đèo", "mountain pass"),
-            ("bản tin", "news broadcast"),
-            ("lễ hội", "festival"),
-            ("sự kiện", "event"),
-        ],
-    )
+    return _first_match(query, SCENE_PAIRS)
 
 
 def infer_action(query: str) -> str:
     """Infer a lightweight action label for logs/routing."""
-    return _first_match(
-        query,
-        [
-            ("đứng", "standing"),
-            ("ngồi", "sitting"),
-            ("đi", "walking or moving"),
-            ("chạy", "running or riding"),
-            ("di chuyển", "moving"),
-            ("mua bán", "buying and selling"),
-            ("phát biểu", "speaking"),
-            ("nói", "speaking"),
-            ("tụ tập", "gathering"),
-        ],
-    )
+    return _first_match(query, ACTION_PAIRS)
+
+
+def infer_temporal_hint(query: str) -> str:
+    """Extract a shallow temporal cue for segment-oriented routing."""
+    match = TEMPORAL_HINT_RE.search(query)
+    return re.sub(r"\s+", " ", match.group(0)).strip() if match else ""
+
+
+def translation_degraded(query_en: str) -> bool:
+    """Return True when offline translation still contains Vietnamese residue."""
+    tokens = re.findall(r"[^\W_]+", query_en.lower(), flags=re.UNICODE)
+    return any(token in RESIDUAL_VI_TOKENS for token in tokens)
 
 
 def _boosts(visual: float, ocr: float, asr: float, obj: float) -> dict[str, float]:
@@ -241,7 +168,8 @@ def _iter_count_object_pairs(lower_query: str):
     object_alt = "|".join(re.escape(term) for term in sorted(OBJECT_MAP, key=len, reverse=True))
     number_alt = "|".join(re.escape(term) for term in sorted(NUMBER_WORDS, key=len, reverse=True))
     pattern = re.compile(
-        rf"\b(\d+|{number_alt})\s+(?:chiếc|con|cái|người)?\s*({object_alt})\b", re.I
+        rf"\b(\d+|{number_alt})\s+(?:chiếc|con|cái|người)?\s*({object_alt})\b",
+        re.I,
     )
     for number_raw, object_text in pattern.findall(lower_query):
         yield (

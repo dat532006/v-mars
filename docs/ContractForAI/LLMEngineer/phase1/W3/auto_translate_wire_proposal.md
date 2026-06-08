@@ -1,7 +1,7 @@
 # W3 Auto-translate Wire Proposal for `/api/search`
 
-> Owner proposal: LLM/Agent Engineer  
-> Merge owner: Leader  
+> Owner proposal: LLM/Agent Engineer
+> Merge owner: Leader
 > Status: proposal only, `routes.py` not modified in this branch
 
 ## Goal
@@ -29,7 +29,7 @@ payload = build_search_payload(
 )
 ```
 
-4. Use `payload["query_en"]` for vector search and `payload["ocr_keywords"]` for OCR search.
+4. Use `payload["query_en"]` and `payload["query_variants_en"]` for vector search, `payload["ocr_keywords"]` for OCR search, and `payload["objects"]` for object-aware routing when Retrieval enables it.
 5. Return `payload["query_plan"]` in response `data.query_plan` for transparent debugging.
 6. Keep `translation_not_available` only when parser returns empty `query_en` or fails unexpectedly.
 

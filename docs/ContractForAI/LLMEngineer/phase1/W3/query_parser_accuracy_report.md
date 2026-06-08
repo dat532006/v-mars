@@ -1,22 +1,31 @@
 # W3 Query Parser Accuracy Report
 
-> Owner: LLM/Agent Engineer  
-> Module: M08 Query Understanding  
+> Owner: LLM/Agent Engineer
+> Module: M08 Query Understanding
 > Scope: Offline regex fallback parser, API disabled by default
+> Status: Fixed after review W3 V1
 
 ## Summary
 
-- Implemented `backend/search/query_parser.py` and `backend/search/query_parser_rules.py`.
+- Implemented `backend/search/query_parser.py`, `backend/search/query_parser_rules.py`, and `backend/search/query_parser_lexicon.py`.
 - Reused W2 public APIs only:
   - `translate_vi_to_en()`
   - `generate_query_variants()`
   - `extract_ocr_keywords()`
 - External Gemini parser remains disabled unless `ENABLE_EXTERNAL_API=true` and `GEMINI_API_KEY`/`GOOGLE_API_KEY` is present.
-- Current environment has no key, so validation evidence is for `parse_method="regex_fallback"` only.
+- Current official evidence is for `parse_method="regex_fallback"` only.
+
+## Review V1 fixes
+
+- Added canonical `query_variants_en` to `parse_query()` output and API-facing payload.
+- Added `temporal_hint` to QueryPlan output.
+- Added residual Vietnamese guard: pseudo-English fallback now adds `translation_degraded`.
+- Set `use_vlm_rerank=false` by default to avoid overclaiming VLM rerank.
+- Updated temporal strategy to `visual=1.0`, `ocr=0.5`, `asr=0.5`, `object=0.5`.
+- Split lexicons into `query_parser_lexicon.py` to keep parser/rule files below 200 lines.
+- Removed stale claim that ruff was unavailable.
 
 ## QueryPlan schema covered
-
-The parser returns these fields:
 
 ```json
 {
@@ -24,12 +33,14 @@ The parser returns these fields:
   "query_vi": "str",
   "query_en": "str",
   "query_variants": ["str"],
+  "query_variants_en": ["str"],
   "ocr_keywords": ["str"],
   "objects": ["str"],
   "object_counts": {"object": 1},
   "attributes": {"color": "red"},
   "scene": "str",
   "action": "str",
+  "temporal_hint": "str",
   "query_type": "kis|qa|temporal|visual|ocr|asr|object|mixed|unknown",
   "answer_mode": "frame|text|segment",
   "scope_id": "str",
@@ -38,7 +49,7 @@ The parser returns these fields:
     "boost_ocr": 1.0,
     "boost_asr": 1.0,
     "boost_object": 1.0,
-    "use_vlm_rerank": true
+    "use_vlm_rerank": false
   },
   "parse_method": "regex_fallback",
   "parse_warnings": []
@@ -47,7 +58,7 @@ The parser returns these fields:
 
 ## 20-query validation set
 
-| # | Query | Expected type | Expected answer_mode | Result |
+| # | Query | Expected type | Expected answer_mode | Current result |
 |---|---|---|---|---|
 | 1 | xe máy đỏ | object | frame | PASS |
 | 2 | biển hiệu UBND phường 5 màu đỏ | mixed | frame | PASS |
@@ -70,28 +81,30 @@ The parser returns these fields:
 | 19 | VinFast VF9 màu trắng được trưng bày | mixed | frame | PASS |
 | 20 | cảnh phong cảnh du lịch ngắn | visual | frame | PASS |
 
-Accuracy on test gate: **20/20 = 100%** for expected query_type and answer_mode.
+Review V1 reproduced previous accuracy as **18/20 = 90%** because #3 and #19 were classified as `ocr`. Current fixed parser classifies both as `mixed`, so the parser-only validation set is now **20/20 = 100%**.
 
 ## Validation commands
 
 ```bash
 python -m pytest tests/test_translation.py tests/test_query_parser.py -q
-# 10 passed in 0.17s
+# 12 passed
 
-python -m py_compile backend/search/query_parser.py backend/search/query_parser_rules.py tests/test_query_parser.py
+python -m py_compile backend/search/query_parser.py backend/search/query_parser_rules.py backend/search/query_parser_lexicon.py tests/test_query_parser.py
 # PASS
-```
 
-`ruff` was not available in the local runtime:
+ruff format --check backend/ scripts/
+# PASS after formatting
 
-```bash
-python -m ruff check backend/search/query_parser.py backend/search/query_parser_rules.py tests/test_query_parser.py
-# No module named ruff
+ruff check backend/search/query_parser.py backend/search/query_parser_rules.py backend/search/query_parser_lexicon.py tests/test_query_parser.py
+# PASS
+
+git diff --check origin/develop...HEAD
+# PASS
 ```
 
 ## Known limitations
 
 - Regex fallback is deterministic but still heuristic; it does not perform deep event reasoning.
 - ASR support only classifies ASR-intent and sets channel boosts. There is no ASR index integration evidence yet.
-- `query_type="mixed"` is intentionally conservative when multiple signals match, to avoid routing the query into only one channel.
 - API path is implemented defensively but not counted as evidence without approved credentials and runtime smoke test.
+- `/api/search` runtime auto-translate wiring remains Leader-owned and is tracked in `auto_translate_wire_proposal.md`.

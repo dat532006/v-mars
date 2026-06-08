@@ -18,6 +18,8 @@ from backend.search.query_parser_rules import (
     infer_action,
     infer_answer_mode,
     infer_scene,
+    infer_temporal_hint,
+    translation_degraded,
 )
 from backend.utils.translation import (
     extract_ocr_keywords,
@@ -29,9 +31,9 @@ PROMPT_TEMPLATE = """Bạn là query parser cho hệ thống tìm kiếm video/�
 Phân tích query thành JSON hợp lệ, không markdown.
 Query: {query}
 Scope ID: {scope_id}
-Fields: original_query, query_vi, query_en, query_variants, ocr_keywords,
-objects, object_counts, attributes, scene, action, query_type, answer_mode,
-scope_id, search_strategy, parse_method, parse_warnings.
+Fields: original_query, query_vi, query_en, query_variants, query_variants_en,
+ocr_keywords, objects, object_counts, attributes, scene, action, temporal_hint,
+query_type, answer_mode, scope_id, search_strategy, parse_method, parse_warnings.
 Allowed query_type: kis|qa|temporal|visual|ocr|asr|object|mixed|unknown.
 Allowed answer_mode: frame|text|segment.
 """
@@ -58,7 +60,7 @@ def build_search_payload(query_vi: str, scope_id: str = "all") -> dict[str, Any]
     return {
         "query_vi": plan["query_vi"],
         "query_en": plan["query_en"],
-        "query_variants_en": plan["query_variants"],
+        "query_variants_en": plan["query_variants_en"],
         "ocr_keywords": plan["ocr_keywords"],
         "objects": plan["objects"],
         "scope_id": plan["scope_id"],
@@ -74,6 +76,8 @@ def _parse_with_regex(query: str, scope_id: str) -> dict[str, Any]:
     answer_mode = infer_answer_mode(query_type, matched_types)
     objects, object_counts, attributes = extract_objects_and_attributes(query)
     warnings = [] if query else ["empty_query"]
+    if translation_degraded(query_en):
+        warnings.append("translation_degraded")
     if query_type == "mixed":
         warnings.append("multi_signal_query")
     return {
@@ -81,12 +85,14 @@ def _parse_with_regex(query: str, scope_id: str) -> dict[str, Any]:
         "query_vi": query,
         "query_en": query_en,
         "query_variants": variants,
+        "query_variants_en": variants,
         "ocr_keywords": ocr_keywords,
         "objects": objects,
         "object_counts": object_counts,
         "attributes": attributes,
         "scene": infer_scene(query),
         "action": infer_action(query),
+        "temporal_hint": infer_temporal_hint(query),
         "query_type": query_type,
         "answer_mode": answer_mode,
         "scope_id": scope_id or "all",
@@ -138,6 +144,11 @@ def _normalize_plan(
     normalized["query_variants"] = _ensure_variants(
         query, normalized["query_en"], normalized.get("query_variants")
     )
+    normalized["query_variants_en"] = _ensure_variants(
+        query,
+        normalized["query_en"],
+        normalized.get("query_variants_en") or normalized["query_variants"],
+    )
     normalized["ocr_keywords"] = dedupe([str(item) for item in normalized.get("ocr_keywords", [])])
     normalized["objects"] = dedupe([str(item) for item in normalized.get("objects", [])])
     normalized["object_counts"] = dict(normalized.get("object_counts") or {})
@@ -151,6 +162,9 @@ def _normalize_plan(
     normalized["scope_id"] = str(normalized.get("scope_id") or scope_id or "all")
     normalized["search_strategy"] = _strategy_with_answer_mode(
         normalized["query_type"], normalized["answer_mode"]
+    )
+    normalized["temporal_hint"] = str(
+        normalized.get("temporal_hint") or fallback.get("temporal_hint") or ""
     )
     normalized["parse_method"] = parse_method
     normalized["parse_warnings"] = dedupe(

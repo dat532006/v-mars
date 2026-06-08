@@ -26,38 +26,45 @@ EXPECTED_TYPES = [
 ]
 
 
+EXPECTED_SCHEMA = {
+    "original_query",
+    "query_vi",
+    "query_en",
+    "query_variants",
+    "query_variants_en",
+    "ocr_keywords",
+    "objects",
+    "object_counts",
+    "attributes",
+    "scene",
+    "action",
+    "temporal_hint",
+    "query_type",
+    "answer_mode",
+    "scope_id",
+    "search_strategy",
+    "parse_method",
+    "parse_warnings",
+}
+
+
 def test_parse_query_schema_and_type_accuracy() -> None:
     correct = 0
     for query, expected_type, expected_mode in EXPECTED_TYPES:
         plan = parse_query(query, scope_id="sample_v001")
-        assert set(plan) == {
-            "original_query",
-            "query_vi",
-            "query_en",
-            "query_variants",
-            "ocr_keywords",
-            "objects",
-            "object_counts",
-            "attributes",
-            "scene",
-            "action",
-            "query_type",
-            "answer_mode",
-            "scope_id",
-            "search_strategy",
-            "parse_method",
-            "parse_warnings",
-        }
+        assert set(plan) == EXPECTED_SCHEMA
         assert plan["original_query"] == query
         assert plan["query_vi"] == query
         assert plan["query_en"]
         assert 1 <= len(plan["query_variants"]) <= 5
+        assert 1 <= len(plan["query_variants_en"]) <= 5
+        assert plan["query_variants_en"][0] == plan["query_en"]
         assert plan["scope_id"] == "sample_v001"
         assert plan["parse_method"] == "regex_fallback"
         assert plan["answer_mode"] == expected_mode
         if plan["query_type"] == expected_type:
             correct += 1
-    assert correct / len(EXPECTED_TYPES) >= 0.8
+    assert correct == len(EXPECTED_TYPES)
 
 
 def test_ocr_keywords_and_objects_are_extracted() -> None:
@@ -77,3 +84,22 @@ def test_build_search_payload_matches_w2_handoff_fields() -> None:
     assert payload["query_variants_en"][0] == payload["query_en"]
     assert payload["ocr_keywords"] == ["UBND"]
     assert payload["query_plan"]["scope_id"] == "all"
+
+
+def test_residual_vietnamese_translation_adds_warning() -> None:
+    plan = parse_query("xe máy chạy qua ngã tư ban đêm")
+    assert "translation_degraded" in plan["parse_warnings"]
+
+
+def test_temporal_strategy_and_hint_match_contract() -> None:
+    plan = parse_query("sau khi thuyền đi qua mặt nước")
+    assert plan["query_type"] == "temporal"
+    assert plan["answer_mode"] == "segment"
+    assert plan["temporal_hint"] == "sau khi thuyền đi qua mặt nước"
+    assert plan["search_strategy"] == {
+        "boost_visual": 1.0,
+        "boost_ocr": 0.5,
+        "boost_asr": 0.5,
+        "boost_object": 0.5,
+        "use_vlm_rerank": False,
+    }

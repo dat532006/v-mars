@@ -1,9 +1,11 @@
 # LLM W3 Query Parser Contract
 
-> Role: LLM/Agent Engineer  
-> Week: W3 (2026-06-02 → 2026-06-08)  
-> Milestone: MVP3 — M08 LLM Query Decomposition  
-> Status: CONTRACT ONLY — stop after this file; do not implement until approved.
+> Role: LLM/Agent Engineer
+> Week: W3 (2026-06-02 → 2026-06-08)
+> Milestone: MVP3 — M08 LLM Query Decomposition
+> Trạng thái: APPROVED
+> Approved by: User / LLM owner
+> Approved date: 2026-06-08
 
 ## 0. Context loaded
 
@@ -53,18 +55,19 @@ Trong parser sẽ làm:
 
 Ownership: LLM chỉ đề xuất, Leader merge.
 
-Output của task này là proposal document + patch snippet, không tự sửa `routes.py` hoặc schema nếu chưa được approve.
+Output của task này là proposal document + patch snippet, không tự sửa `routes.py` hoặc schema nếu chưa được Leader approve.
 
 ## 2. Checklist files
 
 | File | Status | Note |
 |---|---|---|
 | `backend/search/query_parser.py` | `[NEW]` | Parser public API, giữ ≤200 dòng nếu có thể. |
-| `backend/search/query_parser_rules.py` | `[NEW]` nếu cần tách | Rule/regex helpers để tránh vượt 200 dòng. |
+| `backend/search/query_parser_rules.py` | `[NEW]` | Rule/regex helpers, giữ dưới 200 dòng. |
+| `backend/search/query_parser_lexicon.py` | `[NEW]` | Lexicon tách riêng để giữ file rule dưới 200 dòng. |
 | `tests/test_query_parser.py` | `[NEW]` | Test 20 query mẫu, target JSON đúng >80%. |
 | `docs/ContractForAI/LLMEngineer/phase1/W3/query_parser_accuracy_report.md` | `[NEW]` | Báo cáo accuracy parser sau khi chạy test. |
 | `docs/ContractForAI/LLMEngineer/phase1/W3/auto_translate_wire_proposal.md` | `[NEW]` | Proposal cho Leader review Task 3.R1. |
-| `docs/Evaluation/experiment_log.md` | `[MODIFY]` | Log benchmark/experiment khi parser ảnh hưởng retrieval. |
+| `docs/Evaluation/experiment_log.md` | `[NO CHANGE]` | Parser-only work không claim retrieval metric; giữ develop chuẩn. |
 
 ## 3. QueryPlan schema chốt
 
@@ -76,12 +79,14 @@ Schema output của `query_parser` phải khớp M08 và dùng được để ma
   "query_vi": "str",
   "query_en": "str",
   "query_variants": ["str"],
+  "query_variants_en": ["str"],
   "ocr_keywords": ["str"],
   "objects": ["str"],
   "object_counts": {"str": 1},
   "attributes": {"str": "str"},
   "scene": "str",
   "action": "str",
+  "temporal_hint": "str",
   "query_type": "kis|qa|temporal|visual|ocr|asr|object|mixed|unknown",
   "answer_mode": "frame|text|segment",
   "scope_id": "str",
@@ -267,4 +272,3 @@ Chỉ bắt đầu implement khi user/leader phản hồi một trong các câu 
 - `Approve`
 - `Bắt đầu code`
 - `Bắt đầu implement`
-
