@@ -41,7 +41,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
       playerRef.current.currentTime = clampedTime;
       setPlayerTime(clampedTime);
     },
-    [duration]
+    [duration],
   );
 
   useEffect(() => {
