@@ -2,7 +2,7 @@
 
 **Người thực hiện:** Multimedia Engineer
 **Role:** AI Agent
-**Trạng thái:** DRAFT
+**Trạng thái:** APPROVED
 **Thời gian:** Phase 1 - W3
 
 ## 1. MỤC TIÊU (GOAL)
@@ -10,22 +10,22 @@ Sửa lỗi theo review `multimedia_w3_asr_object_consolidated_review.md` để 
 
 ## 2. CHECKLIST CHI TIẾT
 
-- [ ] **P0-1 & P0-2:**
+- [x] **P0-1 & P0-2:**
   - Cài đặt dependency `faster-whisper` và `ultralytics`.
   - Sửa `run_asr.py` để dùng đệ quy glob `data/raw/**/*.mp4` lấy đủ 15 videos.
   - Chạy batch generate ASR & Object JSON, commit artifact.
-- [ ] **P0-3:**
+- [x] **P0-3:**
   - Dọn dẹp trailing whitespace trong `multimedia_w3_asr_object_contract.md` và `multimedia_w3_asr_object_code_review_findings.md`.
-- [ ] **P1-1:**
+- [x] **P1-1:**
   - Sửa `eval_ocr_cer.py` dùng `utf-8` ở stdout.
   - Track per-video OCR JSON (`data/ocr/video_*_ocr.json`) để CER reproduce đúng số thật.
-- [ ] **P1-2:**
+- [x] **P1-2:**
   - Sửa `run_asr.py` schema JSON trùng DB: `t_start` -> `start_time`, `t_end` -> `end_time`, `text_raw` -> `transcript`, xóa `segment_id`.
-- [ ] **P1-3:**
+- [x] **P1-3:**
   - Sửa `run_objects.py` schema JSON trùng DB: `bbox` list -> `bbox_x/y/w/h`, `color` -> `color_primary`.
-- [ ] **P2-1:**
+- [x] **P2-1:**
   - Đã checkout `data/ocr/ocr_run_manifest.json` về gốc.
-- [ ] **P2-2:**
+- [x] **P2-2:**
   - Bổ sung logic no-audio skip (đọc metadata từ W1 `has_audio`).
   - Thêm QA guard (chỉ lưu các objects thuộc nhóm `person, car, motorcycle` và ASR confidence > 0.2).
 
