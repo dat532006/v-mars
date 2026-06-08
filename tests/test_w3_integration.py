@@ -108,6 +108,70 @@ class FrameEvidenceTest(unittest.TestCase):
         self.assertEqual(warning, "object_data_not_available")
 
 
+class NeighborContextTest(unittest.TestCase):
+    """Temporal neighbor strip for /api/frame (Leader W3 frame-neighbors)."""
+
+    def setUp(self) -> None:
+        self.conn = _fresh_conn()
+        self.conn.execute(
+            "INSERT INTO videos(video_id,filename,filepath) VALUES('v9','v9.mp4','data/raw/v9.mp4')"
+        )
+        # 8 frames at ts=1..8; shot_a for f1-f4, shot_b for f5-f8 (boundary before f5).
+        for i in range(1, 9):
+            shot = "shot_a" if i <= 4 else "shot_b"
+            self.conn.execute(
+                "INSERT INTO frames(frame_id,video_id,frame_index,timestamp,"
+                "frame_path,thumbnail_path,shot_id) VALUES(?,?,?,?,?,?,?)",
+                (f"v9_f{i:04d}", "v9", i, float(i), f"f{i}.jpg", f"t{i}.jpg", shot),
+            )
+        self.conn.commit()
+
+    def tearDown(self) -> None:
+        self.conn.close()
+
+    def test_mid_strip_caps_and_current(self) -> None:
+        ctx, warning = routes._query_neighbor_context(self.conn, "v9", 6.0, "v9_f0006")
+        self.assertIsNone(warning)
+        self.assertIsNotNone(ctx)
+        self.assertEqual(
+            [n["frame_id"] for n in ctx["before"]],
+            ["v9_f0001", "v9_f0002", "v9_f0003", "v9_f0004", "v9_f0005"],
+        )
+        self.assertEqual(ctx["current"]["frame_id"], "v9_f0006")
+        self.assertEqual([n["frame_id"] for n in ctx["after"]], ["v9_f0007", "v9_f0008"])
+
+    def test_before_ascending_order(self) -> None:
+        ctx, _ = routes._query_neighbor_context(self.conn, "v9", 6.0, "v9_f0006")
+        ts = [n["timestamp"] for n in ctx["before"]]
+        self.assertEqual(ts, sorted(ts))
+
+    def test_shot_boundary_flag(self) -> None:
+        ctx, _ = routes._query_neighbor_context(self.conn, "v9", 6.0, "v9_f0006")
+        strip = ctx["before"] + [ctx["current"]] + ctx["after"]
+        flags = {n["frame_id"]: n.get("is_shot_boundary_before", False) for n in strip}
+        self.assertTrue(flags["v9_f0005"])  # shot_a -> shot_b
+        self.assertFalse(flags["v9_f0006"])  # both shot_b
+        self.assertFalse(flags["v9_f0001"])  # first item has no predecessor
+
+    def test_start_of_video_fewer_before(self) -> None:
+        ctx, warning = routes._query_neighbor_context(self.conn, "v9", 1.0, "v9_f0001")
+        self.assertIsNone(warning)
+        self.assertEqual(ctx["before"], [])
+        self.assertEqual(ctx["current"]["frame_id"], "v9_f0001")
+        self.assertEqual(len(ctx["after"]), 5)
+
+    def test_missing_anchor_returns_none_no_warning(self) -> None:
+        ctx, warning = routes._query_neighbor_context(self.conn, "v9", 1.0, "v9_fmissing")
+        self.assertIsNone(ctx)
+        self.assertIsNone(warning)
+
+    def test_query_failure_warning(self) -> None:
+        self.conn.close()  # force an operational error inside the helper
+        ctx, warning = routes._query_neighbor_context(self.conn, "v9", 1.0, "v9_f0001")
+        self.assertIsNone(ctx)
+        self.assertEqual(warning, "neighbors_query_failed")
+
+
 class ChannelReportingTest(unittest.TestCase):
     def _req(self) -> SearchRequest:
         return SearchRequest(
