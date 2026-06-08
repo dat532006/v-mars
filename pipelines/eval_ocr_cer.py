@@ -150,6 +150,8 @@ def evaluate(gt_path, ocr_dir):
 
 def main():
     """CLI entry point for OCR CER/WER evaluation."""
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(encoding='utf-8')
     gt_path = "data/eval/ocr_ground_truth.jsonl"
     ocr_dir = "data/ocr/"
 

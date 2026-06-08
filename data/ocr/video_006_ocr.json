@@ -1,0 +1,296 @@
+{
+  "video_id": "video_006",
+  "total_frames_scanned": 23,
+  "frames_with_text": 8,
+  "total_ocr_records": 14,
+  "frame_texts": [
+    {
+      "frame_id": "video_006_f0000",
+      "full_text": "Crossing The Street",
+      "full_text_normalized": "crossing the street",
+      "full_text_unaccent": "crossing the street"
+    },
+    {
+      "frame_id": "video_006_f0001",
+      "full_text": "Hanoi Vietnam",
+      "full_text_normalized": "hanoi vietnam",
+      "full_text_unaccent": "hanoi vietnam"
+    },
+    {
+      "frame_id": "video_006_f0003",
+      "full_text": "23",
+      "full_text_normalized": "23",
+      "full_text_unaccent": "23"
+    },
+    {
+      "frame_id": "video_006_f0007",
+      "full_text": "VietmBan VIB",
+      "full_text_normalized": "vietmban vib",
+      "full_text_unaccent": "vietmban vib"
+    },
+    {
+      "frame_id": "video_006_f0008",
+      "full_text": "VetinBan VIB",
+      "full_text_normalized": "vetinban vib",
+      "full_text_unaccent": "vetinban vib"
+    },
+    {
+      "frame_id": "video_006_f0009",
+      "full_text": "VietnBan VIB",
+      "full_text_normalized": "vietnban vib",
+      "full_text_unaccent": "vietnban vib"
+    },
+    {
+      "frame_id": "video_006_f0010",
+      "full_text": "VetinBank VIB",
+      "full_text_normalized": "vetinbank vib",
+      "full_text_unaccent": "vetinbank vib"
+    },
+    {
+      "frame_id": "video_006_f0022",
+      "full_text": "The End.",
+      "full_text_normalized": "the end.",
+      "full_text_unaccent": "the end."
+    }
+  ],
+  "ocr_details": [
+    {
+      "frame_id": "video_006_f0000",
+      "video_id": "video_006",
+      "timestamp": 0.0,
+      "bbox": [
+        79,
+        91,
+        179,
+        77
+      ],
+      "text_raw": "Crossing",
+      "text_corrected": "Crossing",
+      "text_normalized": "crossing",
+      "text_unaccent": "crossing",
+      "confidence": 0.9998,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_006_f0000",
+      "video_id": "video_006",
+      "timestamp": 0.0,
+      "bbox": [
+        64,
+        179,
+        209,
+        69
+      ],
+      "text_raw": "The Street",
+      "text_corrected": "The Street",
+      "text_normalized": "the street",
+      "text_unaccent": "the street",
+      "confidence": 0.958,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_006_f0001",
+      "video_id": "video_006",
+      "timestamp": 3.0,
+      "bbox": [
+        104,
+        88,
+        128,
+        71
+      ],
+      "text_raw": "Hanoi",
+      "text_corrected": "Hanoi",
+      "text_normalized": "hanoi",
+      "text_unaccent": "hanoi",
+      "confidence": 0.9979,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_006_f0001",
+      "video_id": "video_006",
+      "timestamp": 3.0,
+      "bbox": [
+        84,
+        180,
+        169,
+        74
+      ],
+      "text_raw": "Vietnam",
+      "text_corrected": "Vietnam",
+      "text_normalized": "vietnam",
+      "text_unaccent": "vietnam",
+      "confidence": 0.9985,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_006_f0003",
+      "video_id": "video_006",
+      "timestamp": 6.0,
+      "bbox": [
+        22,
+        75,
+        35,
+        15
+      ],
+      "text_raw": "23",
+      "text_corrected": "23",
+      "text_normalized": "23",
+      "text_unaccent": "23",
+      "confidence": 0.9608,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_006_f0007",
+      "video_id": "video_006",
+      "timestamp": 10.0,
+      "bbox": [
+        58,
+        18,
+        44,
+        18
+      ],
+      "text_raw": "VietmBan",
+      "text_corrected": "VietmBan",
+      "text_normalized": "vietmban",
+      "text_unaccent": "vietmban",
+      "confidence": 0.894,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_006_f0007",
+      "video_id": "video_006",
+      "timestamp": 10.0,
+      "bbox": [
+        282,
+        67,
+        19,
+        18
+      ],
+      "text_raw": "VIB",
+      "text_corrected": "VIB",
+      "text_normalized": "vib",
+      "text_unaccent": "vib",
+      "confidence": 0.9818,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_006_f0008",
+      "video_id": "video_006",
+      "timestamp": 11.0,
+      "bbox": [
+        58,
+        21,
+        43,
+        17
+      ],
+      "text_raw": "VetinBan",
+      "text_corrected": "VetinBan",
+      "text_normalized": "vetinban",
+      "text_unaccent": "vetinban",
+      "confidence": 0.8925,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_006_f0008",
+      "video_id": "video_006",
+      "timestamp": 11.0,
+      "bbox": [
+        282,
+        75,
+        19,
+        16
+      ],
+      "text_raw": "VIB",
+      "text_corrected": "VIB",
+      "text_normalized": "vib",
+      "text_unaccent": "vib",
+      "confidence": 0.9882,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_006_f0009",
+      "video_id": "video_006",
+      "timestamp": 12.133,
+      "bbox": [
+        45,
+        38,
+        43,
+        17
+      ],
+      "text_raw": "VietnBan",
+      "text_corrected": "VietnBan",
+      "text_normalized": "vietnban",
+      "text_unaccent": "vietnban",
+      "confidence": 0.9208,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_006_f0009",
+      "video_id": "video_006",
+      "timestamp": 12.133,
+      "bbox": [
+        270,
+        96,
+        14,
+        14
+      ],
+      "text_raw": "VIB",
+      "text_corrected": "VIB",
+      "text_normalized": "vib",
+      "text_unaccent": "vib",
+      "confidence": 0.5939,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_006_f0010",
+      "video_id": "video_006",
+      "timestamp": 14.0,
+      "bbox": [
+        46,
+        15,
+        49,
+        20
+      ],
+      "text_raw": "VetinBank",
+      "text_corrected": "VetinBank",
+      "text_normalized": "vetinbank",
+      "text_unaccent": "vetinbank",
+      "confidence": 0.9218,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_006_f0010",
+      "video_id": "video_006",
+      "timestamp": 14.0,
+      "bbox": [
+        273,
+        70,
+        18,
+        16
+      ],
+      "text_raw": "VIB",
+      "text_corrected": "VIB",
+      "text_normalized": "vib",
+      "text_unaccent": "vib",
+      "confidence": 0.9924,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_006_f0022",
+      "video_id": "video_006",
+      "timestamp": 29.0,
+      "bbox": [
+        194,
+        231,
+        74,
+        33
+      ],
+      "text_raw": "The End.",
+      "text_corrected": "The End.",
+      "text_normalized": "the end.",
+      "text_unaccent": "the end.",
+      "confidence": 0.9995,
+      "engine": "paddleocr_rec"
+    }
+  ]
+}

@@ -73,6 +73,8 @@ def process_video_frames(video_id: str, frames_dir: str, model, min_conf: float)
 
                 cls_id = int(box.cls[0])
                 label = model.names[cls_id]
+                if label not in ["person", "car", "motorcycle"]:
+                    continue
 
                 # xywh format
                 bx, by, bw, bh = box.xywh[0].tolist()
@@ -92,9 +94,12 @@ def process_video_frames(video_id: str, frames_dir: str, model, min_conf: float)
                     "frame_id": canonical_frame_id,
                     "video_id": video_id,
                     "label": label,
-                    "bbox": [round(bx_topleft, 2), round(by_topleft, 2), round(bw, 2), round(bh, 2)],
+                    "bbox_x": round(bx_topleft, 2),
+                    "bbox_y": round(by_topleft, 2),
+                    "bbox_w": round(bw, 2),
+                    "bbox_h": round(bh, 2),
                     "confidence": round(conf, 4),
-                    "color": color,
+                    "color_primary": color,
                     "area_ratio": round(area_ratio, 4),
                     "position": position,
                     "detector": "yolov8m"

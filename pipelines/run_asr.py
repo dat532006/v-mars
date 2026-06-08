@@ -32,9 +32,9 @@ def remove_accents(text: str) -> str:
     return no_accents
 
 def discover_videos(raw_dir: str):
-    """Find all mp4 videos in raw_dir."""
+    """Find all mp4 videos in raw_dir recursively."""
     import glob
-    return sorted(glob.glob(os.path.join(raw_dir, "*.mp4")))
+    return sorted(glob.glob(os.path.join(raw_dir, "**/*.mp4"), recursive=True))
 
 def load_model(device: str = "cpu"):
     """Load faster-whisper model with fallback."""
@@ -61,12 +61,16 @@ def process_video(video_path: str, video_id: str, model, model_name: str) -> lis
         print(f"Error transcribing {video_id}: {e}")
         return []
 
-    # Load frame metadata to map frame_ids
+    # Load frame metadata to map frame_ids and check audio_status
     metadata_path = f"data/metadata/{video_id}_frames.json"
     frame_list = []
     if os.path.exists(metadata_path):
         with open(metadata_path, 'r', encoding='utf-8') as f:
             meta_data = json.load(f)
+            # Skip videos without audio
+            if not meta_data.get("has_audio", True):
+                print(f"Skipping {video_id} - no audio detected in metadata.")
+                return []
             frame_list = meta_data.get("frames", [])
 
     results = []
@@ -83,22 +87,23 @@ def process_video(video_path: str, video_id: str, model, model_name: str) -> lis
         # We can approximate confidence as exp(avg_logprob)
         import math
         confidence = math.exp(segment.avg_logprob)
+        if confidence < 0.2:
+            continue
 
-        t_start = round(segment.start, 2)
-        t_end = round(segment.end, 2)
+        start_time = round(segment.start, 2)
+        end_time = round(segment.end, 2)
 
         # Map frames that fall within this segment
         mapped_frames = [
             frm["frame_id"] for frm in frame_list
-            if t_start <= frm["timestamp"] <= t_end
+            if start_time <= frm["timestamp"] <= end_time
         ]
 
         results.append({
-            "segment_id": f"{video_id}_seg_{seg_idx:04d}",
             "video_id": video_id,
-            "t_start": t_start,
-            "t_end": t_end,
-            "text_raw": text_raw,
+            "start_time": start_time,
+            "end_time": end_time,
+            "transcript": text_raw,
             "transcript_normalized": text_normalized,
             "transcript_unaccent": text_unaccent,
             "frame_id": mapped_frames,

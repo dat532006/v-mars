@@ -1,0 +1,320 @@
+{
+  "video_id": "video_002",
+  "total_frames_scanned": 27,
+  "frames_with_text": 12,
+  "total_ocr_records": 14,
+  "frame_texts": [
+    {
+      "frame_id": "video_002_f0003",
+      "full_text": "INGLE EL COCOBoutigue",
+      "full_text_normalized": "ingle el cocoboutigue",
+      "full_text_unaccent": "ingle el cocoboutigue"
+    },
+    {
+      "frame_id": "video_002_f0016",
+      "full_text": "SUBSCRIBEFOR NEWVIDGOS",
+      "full_text_normalized": "subscribefor newvidgos",
+      "full_text_unaccent": "subscribefor newvidgos"
+    },
+    {
+      "frame_id": "video_002_f0017",
+      "full_text": "SUBSCRIBE FOR NEW VIDEOS",
+      "full_text_normalized": "subscribe for new videos",
+      "full_text_unaccent": "subscribe for new videos"
+    },
+    {
+      "frame_id": "video_002_f0018",
+      "full_text": "SUBSCRIBE FOR NEW VIDEOS",
+      "full_text_normalized": "subscribe for new videos",
+      "full_text_unaccent": "subscribe for new videos"
+    },
+    {
+      "frame_id": "video_002_f0019",
+      "full_text": "SUBSCRIBE FOR NEW VIDEOS",
+      "full_text_normalized": "subscribe for new videos",
+      "full_text_unaccent": "subscribe for new videos"
+    },
+    {
+      "frame_id": "video_002_f0020",
+      "full_text": "SUBSCRIBE FOR NEW VIDEOS",
+      "full_text_normalized": "subscribe for new videos",
+      "full_text_unaccent": "subscribe for new videos"
+    },
+    {
+      "frame_id": "video_002_f0021",
+      "full_text": "SUBSCRIBE FOR NEW VIDEOS",
+      "full_text_normalized": "subscribe for new videos",
+      "full_text_unaccent": "subscribe for new videos"
+    },
+    {
+      "frame_id": "video_002_f0022",
+      "full_text": "SUBSCRIBE FOR NEW VIDEOS",
+      "full_text_normalized": "subscribe for new videos",
+      "full_text_unaccent": "subscribe for new videos"
+    },
+    {
+      "frame_id": "video_002_f0023",
+      "full_text": "SUBSCRIBE FOR NEW VIDEOS",
+      "full_text_normalized": "subscribe for new videos",
+      "full_text_unaccent": "subscribe for new videos"
+    },
+    {
+      "frame_id": "video_002_f0024",
+      "full_text": "SUBSCRIBE FOR NEW VIDEOS",
+      "full_text_normalized": "subscribe for new videos",
+      "full_text_unaccent": "subscribe for new videos"
+    },
+    {
+      "frame_id": "video_002_f0025",
+      "full_text": "SUBSCRIBE FOR NEW VIDEOS",
+      "full_text_normalized": "subscribe for new videos",
+      "full_text_unaccent": "subscribe for new videos"
+    },
+    {
+      "frame_id": "video_002_f0026",
+      "full_text": "SUBSCRIBE FOR NEW VIDEOS",
+      "full_text_normalized": "subscribe for new videos",
+      "full_text_unaccent": "subscribe for new videos"
+    }
+  ],
+  "ocr_details": [
+    {
+      "frame_id": "video_002_f0003",
+      "video_id": "video_002",
+      "timestamp": 4.571,
+      "bbox": [
+        161,
+        63,
+        20,
+        16
+      ],
+      "text_raw": "INGLE",
+      "text_corrected": "INGLE",
+      "text_normalized": "ingle",
+      "text_unaccent": "ingle",
+      "confidence": 0.979,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_002_f0003",
+      "video_id": "video_002",
+      "timestamp": 4.571,
+      "bbox": [
+        201,
+        58,
+        12,
+        16
+      ],
+      "text_raw": "EL",
+      "text_corrected": "EL",
+      "text_normalized": "el",
+      "text_unaccent": "el",
+      "confidence": 0.9924,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_002_f0003",
+      "video_id": "video_002",
+      "timestamp": 4.571,
+      "bbox": [
+        233,
+        53,
+        77,
+        29
+      ],
+      "text_raw": "COCOBoutigue",
+      "text_corrected": "COCOBoutigue",
+      "text_normalized": "cocoboutigue",
+      "text_unaccent": "cocoboutigue",
+      "confidence": 0.803,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_002_f0016",
+      "video_id": "video_002",
+      "timestamp": 27.261,
+      "bbox": [
+        37,
+        36,
+        261,
+        29
+      ],
+      "text_raw": "SUBSCRIBEFOR NEWVIDGOS",
+      "text_corrected": "SUBSCRIBEFOR NEWVIDGOS",
+      "text_normalized": "subscribefor newvidgos",
+      "text_unaccent": "subscribefor newvidgos",
+      "confidence": 0.9443,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_002_f0017",
+      "video_id": "video_002",
+      "timestamp": 29.129,
+      "bbox": [
+        32,
+        36,
+        268,
+        29
+      ],
+      "text_raw": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_corrected": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_normalized": "subscribe for new videos",
+      "text_unaccent": "subscribe for new videos",
+      "confidence": 0.9774,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_002_f0018",
+      "video_id": "video_002",
+      "timestamp": 30.264,
+      "bbox": [
+        32,
+        37,
+        269,
+        29
+      ],
+      "text_raw": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_corrected": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_normalized": "subscribe for new videos",
+      "text_unaccent": "subscribe for new videos",
+      "confidence": 0.9685,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_002_f0019",
+      "video_id": "video_002",
+      "timestamp": 31.265,
+      "bbox": [
+        32,
+        37,
+        269,
+        29
+      ],
+      "text_raw": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_corrected": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_normalized": "subscribe for new videos",
+      "text_unaccent": "subscribe for new videos",
+      "confidence": 0.9703,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_002_f0020",
+      "video_id": "video_002",
+      "timestamp": 32.266,
+      "bbox": [
+        31,
+        37,
+        269,
+        28
+      ],
+      "text_raw": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_corrected": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_normalized": "subscribe for new videos",
+      "text_unaccent": "subscribe for new videos",
+      "confidence": 0.9451,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_002_f0021",
+      "video_id": "video_002",
+      "timestamp": 33.267,
+      "bbox": [
+        32,
+        37,
+        269,
+        29
+      ],
+      "text_raw": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_corrected": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_normalized": "subscribe for new videos",
+      "text_unaccent": "subscribe for new videos",
+      "confidence": 0.9748,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_002_f0022",
+      "video_id": "video_002",
+      "timestamp": 34.268,
+      "bbox": [
+        32,
+        37,
+        269,
+        29
+      ],
+      "text_raw": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_corrected": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_normalized": "subscribe for new videos",
+      "text_unaccent": "subscribe for new videos",
+      "confidence": 0.9746,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_002_f0023",
+      "video_id": "video_002",
+      "timestamp": 35.269,
+      "bbox": [
+        32,
+        37,
+        269,
+        29
+      ],
+      "text_raw": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_corrected": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_normalized": "subscribe for new videos",
+      "text_unaccent": "subscribe for new videos",
+      "confidence": 0.9754,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_002_f0024",
+      "video_id": "video_002",
+      "timestamp": 36.27,
+      "bbox": [
+        32,
+        37,
+        269,
+        29
+      ],
+      "text_raw": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_corrected": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_normalized": "subscribe for new videos",
+      "text_unaccent": "subscribe for new videos",
+      "confidence": 0.976,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_002_f0025",
+      "video_id": "video_002",
+      "timestamp": 37.271,
+      "bbox": [
+        32,
+        37,
+        269,
+        29
+      ],
+      "text_raw": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_corrected": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_normalized": "subscribe for new videos",
+      "text_unaccent": "subscribe for new videos",
+      "confidence": 0.9755,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_002_f0026",
+      "video_id": "video_002",
+      "timestamp": 38.272,
+      "bbox": [
+        32,
+        37,
+        269,
+        29
+      ],
+      "text_raw": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_corrected": "SUBSCRIBE FOR NEW VIDEOS",
+      "text_normalized": "subscribe for new videos",
+      "text_unaccent": "subscribe for new videos",
+      "confidence": 0.9768,
+      "engine": "paddleocr_rec"
+    }
+  ]
+}

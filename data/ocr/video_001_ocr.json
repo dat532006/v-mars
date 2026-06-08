@@ -1,0 +1,1008 @@
+{
+  "video_id": "video_001",
+  "total_frames_scanned": 48,
+  "frames_with_text": 36,
+  "total_ocr_records": 46,
+  "frame_texts": [
+    {
+      "frame_id": "video_001_f0000",
+      "full_text": "THE VIETNAM WARE CALITIMBYKENIBURNS LINOVICK",
+      "full_text_normalized": "the vietnam ware calitimbykeniburns linovick",
+      "full_text_unaccent": "the vietnam ware calitimbykeniburns linovick"
+    },
+    {
+      "frame_id": "video_001_f0001",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0002",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0003",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0004",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0007",
+      "full_text": "bronies",
+      "full_text_normalized": "bronies",
+      "full_text_unaccent": "bronies"
+    },
+    {
+      "frame_id": "video_001_f0008",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0009",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0012",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0015",
+      "full_text": "PBS KEN BURNS Director",
+      "full_text_normalized": "pbs ken burns director",
+      "full_text_unaccent": "pbs ken burns director"
+    },
+    {
+      "frame_id": "video_001_f0016",
+      "full_text": "4PBS",
+      "full_text_normalized": "4pbs",
+      "full_text_unaccent": "4pbs"
+    },
+    {
+      "frame_id": "video_001_f0018",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0019",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0020",
+      "full_text": "LYNN NOVICK Director",
+      "full_text_normalized": "lynn novick director",
+      "full_text_unaccent": "lynn novick director"
+    },
+    {
+      "frame_id": "video_001_f0021",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0022",
+      "full_text": "PBS ILLI",
+      "full_text_normalized": "pbs illi",
+      "full_text_unaccent": "pbs illi"
+    },
+    {
+      "frame_id": "video_001_f0023",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0025",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0026",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0027",
+      "full_text": "MIL",
+      "full_text_normalized": "mil",
+      "full_text_unaccent": "mil"
+    },
+    {
+      "frame_id": "video_001_f0028",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0029",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0030",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0032",
+      "full_text": "PBS SARAH BOTSTEIN Producer",
+      "full_text_normalized": "pbs sarah botstein producer",
+      "full_text_unaccent": "pbs sarah botstein producer"
+    },
+    {
+      "frame_id": "video_001_f0033",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0034",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0035",
+      "full_text": "Spps",
+      "full_text_normalized": "spps",
+      "full_text_unaccent": "spps"
+    },
+    {
+      "frame_id": "video_001_f0036",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0037",
+      "full_text": "4PBS",
+      "full_text_normalized": "4pbs",
+      "full_text_unaccent": "4pbs"
+    },
+    {
+      "frame_id": "video_001_f0038",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0040",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0042",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0043",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0044",
+      "full_text": "PIPBS",
+      "full_text_normalized": "pipbs",
+      "full_text_unaccent": "pipbs"
+    },
+    {
+      "frame_id": "video_001_f0046",
+      "full_text": "PBS",
+      "full_text_normalized": "pbs",
+      "full_text_unaccent": "pbs"
+    },
+    {
+      "frame_id": "video_001_f0047",
+      "full_text": "THE VIETNAM WAR ANIFILIBYKENBARKS PREMIERES SEPTEMBER 17 Flietnamwarers",
+      "full_text_normalized": "the vietnam war anifilibykenbarks premieres september 17 flietnamwarers",
+      "full_text_unaccent": "the vietnam war anifilibykenbarks premieres september 17 flietnamwarers"
+    }
+  ],
+  "ocr_details": [
+    {
+      "frame_id": "video_001_f0000",
+      "video_id": "video_001",
+      "timestamp": 3.871,
+      "bbox": [
+        66,
+        109,
+        208,
+        40
+      ],
+      "text_raw": "THE VIETNAM WARE",
+      "text_corrected": "THE VIETNAM WARE",
+      "text_normalized": "the vietnam ware",
+      "text_unaccent": "the vietnam ware",
+      "confidence": 0.9509,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0000",
+      "video_id": "video_001",
+      "timestamp": 3.871,
+      "bbox": [
+        77,
+        168,
+        184,
+        17
+      ],
+      "text_raw": "CALITIMBYKENIBURNS LINOVICK",
+      "text_corrected": "CALITIMBYKENIBURNS LINOVICK",
+      "text_normalized": "calitimbykeniburns linovick",
+      "text_unaccent": "calitimbykeniburns linovick",
+      "confidence": 0.4756,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_001_f0001",
+      "video_id": "video_001",
+      "timestamp": 8.976,
+      "bbox": [
+        35,
+        29,
+        27,
+        20
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.9938,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0002",
+      "video_id": "video_001",
+      "timestamp": 10.611,
+      "bbox": [
+        12,
+        22,
+        54,
+        35
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.9239,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0003",
+      "video_id": "video_001",
+      "timestamp": 12.579,
+      "bbox": [
+        12,
+        21,
+        55,
+        35
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.9191,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0004",
+      "video_id": "video_001",
+      "timestamp": 14.815,
+      "bbox": [
+        33,
+        24,
+        31,
+        27
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.8458,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0007",
+      "video_id": "video_001",
+      "timestamp": 17.718,
+      "bbox": [
+        173,
+        259,
+        70,
+        54
+      ],
+      "text_raw": "bronies",
+      "text_corrected": "bronies",
+      "text_normalized": "bronies",
+      "text_unaccent": "bronies",
+      "confidence": 0.3805,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_001_f0008",
+      "video_id": "video_001",
+      "timestamp": 18.652,
+      "bbox": [
+        9,
+        19,
+        59,
+        36
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.8599,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0009",
+      "video_id": "video_001",
+      "timestamp": 20.32,
+      "bbox": [
+        14,
+        24,
+        51,
+        31
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.8499,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0012",
+      "video_id": "video_001",
+      "timestamp": 23.69,
+      "bbox": [
+        9,
+        20,
+        59,
+        37
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.8552,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0015",
+      "video_id": "video_001",
+      "timestamp": 28.028,
+      "bbox": [
+        14,
+        24,
+        52,
+        31
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.8572,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0015",
+      "video_id": "video_001",
+      "timestamp": 28.028,
+      "bbox": [
+        37,
+        254,
+        57,
+        18
+      ],
+      "text_raw": "KEN BURNS",
+      "text_corrected": "KEN BURNS",
+      "text_normalized": "ken burns",
+      "text_unaccent": "ken burns",
+      "confidence": 0.9773,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0015",
+      "video_id": "video_001",
+      "timestamp": 28.028,
+      "bbox": [
+        35,
+        274,
+        37,
+        18
+      ],
+      "text_raw": "Director",
+      "text_corrected": "Director",
+      "text_normalized": "director",
+      "text_unaccent": "director",
+      "confidence": 0.9601,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0016",
+      "video_id": "video_001",
+      "timestamp": 30.931,
+      "bbox": [
+        14,
+        24,
+        52,
+        30
+      ],
+      "text_raw": "4PBS",
+      "text_corrected": "4PBS",
+      "text_normalized": "4pbs",
+      "text_unaccent": "4pbs",
+      "confidence": 0.8346,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0018",
+      "video_id": "video_001",
+      "timestamp": 33.834,
+      "bbox": [
+        29,
+        25,
+        36,
+        27
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.9911,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0019",
+      "video_id": "video_001",
+      "timestamp": 35.002,
+      "bbox": [
+        12,
+        23,
+        53,
+        29
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.8603,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0020",
+      "video_id": "video_001",
+      "timestamp": 37.271,
+      "bbox": [
+        17,
+        279,
+        73,
+        21
+      ],
+      "text_raw": "LYNN NOVICK",
+      "text_corrected": "LYNN NOVICK",
+      "text_normalized": "lynn novick",
+      "text_unaccent": "lynn novick",
+      "confidence": 0.9787,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0020",
+      "video_id": "video_001",
+      "timestamp": 37.271,
+      "bbox": [
+        15,
+        297,
+        38,
+        24
+      ],
+      "text_raw": "Director",
+      "text_corrected": "Director",
+      "text_normalized": "director",
+      "text_unaccent": "director",
+      "confidence": 0.952,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0021",
+      "video_id": "video_001",
+      "timestamp": 40.24,
+      "bbox": [
+        15,
+        23,
+        50,
+        31
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.8246,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0022",
+      "video_id": "video_001",
+      "timestamp": 42.676,
+      "bbox": [
+        14,
+        23,
+        51,
+        31
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.821,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0022",
+      "video_id": "video_001",
+      "timestamp": 42.676,
+      "bbox": [
+        289,
+        74,
+        22,
+        10
+      ],
+      "text_raw": "ILLI",
+      "text_corrected": "ILLI",
+      "text_normalized": "illi",
+      "text_unaccent": "illi",
+      "confidence": 0.3129,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_001_f0023",
+      "video_id": "video_001",
+      "timestamp": 44.912,
+      "bbox": [
+        12,
+        23,
+        56,
+        32
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.9589,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0025",
+      "video_id": "video_001",
+      "timestamp": 47.681,
+      "bbox": [
+        12,
+        22,
+        54,
+        34
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.9133,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0026",
+      "video_id": "video_001",
+      "timestamp": 49.249,
+      "bbox": [
+        12,
+        23,
+        55,
+        33
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.8788,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0027",
+      "video_id": "video_001",
+      "timestamp": 51.885,
+      "bbox": [
+        282,
+        28,
+        46,
+        36
+      ],
+      "text_raw": "MIL",
+      "text_corrected": "MIL",
+      "text_normalized": "mil",
+      "text_unaccent": "mil",
+      "confidence": 0.9949,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0028",
+      "video_id": "video_001",
+      "timestamp": 56.723,
+      "bbox": [
+        15,
+        25,
+        49,
+        26
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.9581,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0029",
+      "video_id": "video_001",
+      "timestamp": 61.962,
+      "bbox": [
+        12,
+        22,
+        54,
+        34
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.9193,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0030",
+      "video_id": "video_001",
+      "timestamp": 66.767,
+      "bbox": [
+        9,
+        20,
+        59,
+        37
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.8444,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0032",
+      "video_id": "video_001",
+      "timestamp": 73.24,
+      "bbox": [
+        27,
+        25,
+        38,
+        27
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.9599,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0032",
+      "video_id": "video_001",
+      "timestamp": 73.24,
+      "bbox": [
+        230,
+        278,
+        86,
+        20
+      ],
+      "text_raw": "SARAH BOTSTEIN",
+      "text_corrected": "SARAH BOTSTEIN",
+      "text_normalized": "sarah botstein",
+      "text_unaccent": "sarah botstein",
+      "confidence": 0.9573,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0032",
+      "video_id": "video_001",
+      "timestamp": 73.24,
+      "bbox": [
+        276,
+        299,
+        41,
+        18
+      ],
+      "text_raw": "Producer",
+      "text_corrected": "Producer",
+      "text_normalized": "producer",
+      "text_unaccent": "producer",
+      "confidence": 0.9739,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0033",
+      "video_id": "video_001",
+      "timestamp": 75.309,
+      "bbox": [
+        14,
+        23,
+        51,
+        31
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.8388,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0034",
+      "video_id": "video_001",
+      "timestamp": 76.643,
+      "bbox": [
+        12,
+        21,
+        55,
+        34
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.9395,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0035",
+      "video_id": "video_001",
+      "timestamp": 78.145,
+      "bbox": [
+        13,
+        20,
+        54,
+        35
+      ],
+      "text_raw": "Spps",
+      "text_corrected": "Spps",
+      "text_normalized": "spps",
+      "text_unaccent": "spps",
+      "confidence": 0.3953,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_001_f0036",
+      "video_id": "video_001",
+      "timestamp": 79.78,
+      "bbox": [
+        36,
+        25,
+        28,
+        26
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.9946,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0037",
+      "video_id": "video_001",
+      "timestamp": 81.315,
+      "bbox": [
+        14,
+        23,
+        52,
+        29
+      ],
+      "text_raw": "4PBS",
+      "text_corrected": "4PBS",
+      "text_normalized": "4pbs",
+      "text_unaccent": "4pbs",
+      "confidence": 0.8508,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0038",
+      "video_id": "video_001",
+      "timestamp": 85.085,
+      "bbox": [
+        35,
+        29,
+        26,
+        20
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.9914,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0040",
+      "video_id": "video_001",
+      "timestamp": 95.362,
+      "bbox": [
+        12,
+        22,
+        55,
+        34
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.8722,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0042",
+      "video_id": "video_001",
+      "timestamp": 98.966,
+      "bbox": [
+        9,
+        19,
+        59,
+        37
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.8726,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0043",
+      "video_id": "video_001",
+      "timestamp": 101.068,
+      "bbox": [
+        12,
+        24,
+        54,
+        28
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.9331,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0044",
+      "video_id": "video_001",
+      "timestamp": 103.637,
+      "bbox": [
+        14,
+        24,
+        51,
+        30
+      ],
+      "text_raw": "PIPBS",
+      "text_corrected": "PIPBS",
+      "text_normalized": "pipbs",
+      "text_unaccent": "pipbs",
+      "confidence": 0.4492,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_001_f0046",
+      "video_id": "video_001",
+      "timestamp": 110.777,
+      "bbox": [
+        14,
+        24,
+        52,
+        31
+      ],
+      "text_raw": "PBS",
+      "text_corrected": "PBS",
+      "text_normalized": "pbs",
+      "text_unaccent": "pbs",
+      "confidence": 0.8445,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0047",
+      "video_id": "video_001",
+      "timestamp": 116.016,
+      "bbox": [
+        63,
+        101,
+        213,
+        41
+      ],
+      "text_raw": "THE VIETNAM WAR",
+      "text_corrected": "THE VIETNAM WAR",
+      "text_normalized": "the vietnam war",
+      "text_unaccent": "the vietnam war",
+      "confidence": 0.9929,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0047",
+      "video_id": "video_001",
+      "timestamp": 116.016,
+      "bbox": [
+        74,
+        161,
+        190,
+        16
+      ],
+      "text_raw": "ANIFILIBYKENBARKS",
+      "text_corrected": "ANIFILIBYKENBARKS",
+      "text_normalized": "anifilibykenbarks",
+      "text_unaccent": "anifilibykenbarks",
+      "confidence": 0.3315,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_001_f0047",
+      "video_id": "video_001",
+      "timestamp": 116.016,
+      "bbox": [
+        101,
+        198,
+        135,
+        20
+      ],
+      "text_raw": "PREMIERES SEPTEMBER 17",
+      "text_corrected": "PREMIERES SEPTEMBER 17",
+      "text_normalized": "premieres september 17",
+      "text_unaccent": "premieres september 17",
+      "confidence": 0.9683,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_001_f0047",
+      "video_id": "video_001",
+      "timestamp": 116.016,
+      "bbox": [
+        126,
+        262,
+        85,
+        20
+      ],
+      "text_raw": "Flietnamwarers",
+      "text_corrected": "Flietnamwarers",
+      "text_normalized": "flietnamwarers",
+      "text_unaccent": "flietnamwarers",
+      "confidence": 0.6947,
+      "engine": "vietocr"
+    }
+  ]
+}

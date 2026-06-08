@@ -1,0 +1,1958 @@
+{
+  "video_id": "video_003",
+  "total_frames_scanned": 60,
+  "frames_with_text": 47,
+  "total_ocr_records": 98,
+  "frame_texts": [
+    {
+      "frame_id": "video_003_f0001",
+      "full_text": "McDor The bustling atmosphere of TET-Lunar New Vear can already be felt everywhere in Vetnam",
+      "full_text_normalized": "mcdor the bustling atmosphere of tet-lunar new vear can already be felt everywhere in vetnam",
+      "full_text_unaccent": "mcdor the bustling atmosphere of tet-lunar new vear can already be felt everywhere in vetnam"
+    },
+    {
+      "frame_id": "video_003_f0002",
+      "full_text": "GNAMMOT The busting mosphere of TET-Lunar New ear can already be felt everyhere in Vietnam",
+      "full_text_normalized": "gnammot the busting mosphere of tet-lunar new ear can already be felt everyhere in vietnam",
+      "full_text_unaccent": "gnammot the busting mosphere of tet-lunar new ear can already be felt everyhere in vietnam"
+    },
+    {
+      "frame_id": "video_003_f0004",
+      "full_text": "nag The streets are dressd vibranty with decorations and flowers",
+      "full_text_normalized": "nag the streets are dressd vibranty with decorations and flowers",
+      "full_text_unaccent": "nag the streets are dressd vibranty with decorations and flowers"
+    },
+    {
+      "frame_id": "video_003_f0005",
+      "full_text": "MAISON DEE Thori trang BAM THI THU THU TH ARBERSHOP estreets are dressed vibranth withdecorations and flowers",
+      "full_text_normalized": "maison dee thori trang bam thi thu thu th arbershop estreets are dressed vibranth withdecorations and flowers",
+      "full_text_unaccent": "maison dee thori trang bam thi thu thu th arbershop estreets are dressed vibranth withdecorations and flowers"
+    },
+    {
+      "frame_id": "video_003_f0006",
+      "full_text": "BESTIVES Hang Ma Street Hanoi",
+      "full_text_normalized": "bestives hang ma street hanoi",
+      "full_text_unaccent": "bestives hang ma street hanoi"
+    },
+    {
+      "frame_id": "video_003_f0007",
+      "full_text": "Hang Ma Street Hanoi",
+      "full_text_normalized": "hang ma street hanoi",
+      "full_text_unaccent": "hang ma street hanoi"
+    },
+    {
+      "frame_id": "video_003_f0008",
+      "full_text": "People head to the street to buys decorative items for their houses",
+      "full_text_normalized": "people head to the street to buys decorative items for their houses",
+      "full_text_unaccent": "people head to the street to buys decorative items for their houses"
+    },
+    {
+      "frame_id": "video_003_f0009",
+      "full_text": "People head to he street to buy decorative itms for their houses",
+      "full_text_normalized": "people head to he street to buy decorative itms for their houses",
+      "full_text_unaccent": "people head to he street to buy decorative itms for their houses"
+    },
+    {
+      "frame_id": "video_003_f0011",
+      "full_text": "CUABE People.head the streettobing decorative items tor.thet houses",
+      "full_text_normalized": "cuabe people.head the streettobing decorative items tor.thet houses",
+      "full_text_unaccent": "cuabe people.head the streettobing decorative items tor.thet houses"
+    },
+    {
+      "frame_id": "video_003_f0012",
+      "full_text": "Dishead boots reetto buy decornive hempffor their houses",
+      "full_text_normalized": "dishead boots reetto buy decornive hempffor their houses",
+      "full_text_unaccent": "dishead boots reetto buy decornive hempffor their houses"
+    },
+    {
+      "frame_id": "video_003_f0014",
+      "full_text": "colorishelieued d to bring more luck for the new yearto.come",
+      "full_text_normalized": "colorishelieued d to bring more luck for the new yearto.come",
+      "full_text_unaccent": "colorishelieued d to bring more luck for the new yearto.come"
+    },
+    {
+      "frame_id": "video_003_f0015",
+      "full_text": "Red color isbelieved to bringmore luck for the new year to come",
+      "full_text_normalized": "red color isbelieved to bringmore luck for the new year to come",
+      "full_text_unaccent": "red color isbelieved to bringmore luck for the new year to come"
+    },
+    {
+      "frame_id": "video_003_f0016",
+      "full_text": "Red coloris believed to bring more luck for the new year to come",
+      "full_text_normalized": "red coloris believed to bring more luck for the new year to come",
+      "full_text_unaccent": "red coloris believed to bring more luck for the new year to come"
+    },
+    {
+      "frame_id": "video_003_f0017",
+      "full_text": "Red color bhing more luck for year to come",
+      "full_text_normalized": "red color bhing more luck for year to come",
+      "full_text_unaccent": "red color bhing more luck for year to come"
+    },
+    {
+      "frame_id": "video_003_f0018",
+      "full_text": "Redooloristressed",
+      "full_text_normalized": "redooloristressed",
+      "full_text_unaccent": "redooloristressed"
+    },
+    {
+      "frame_id": "video_003_f0019",
+      "full_text": "Red color is believed to bri for the new vear to com",
+      "full_text_normalized": "red color is believed to bri for the new vear to com",
+      "full_text_unaccent": "red color is believed to bri for the new vear to com"
+    },
+    {
+      "frame_id": "video_003_f0020",
+      "full_text": "new.vear to.com",
+      "full_text_normalized": "new.vear to.com",
+      "full_text_unaccent": "new.vear to.com"
+    },
+    {
+      "frame_id": "video_003_f0021",
+      "full_text": "the new year to come",
+      "full_text_normalized": "the new year to come",
+      "full_text_unaccent": "the new year to come"
+    },
+    {
+      "frame_id": "video_003_f0026",
+      "full_text": "People go to pagodas and temples to pray for luck prosperity and health for the family",
+      "full_text_normalized": "people go to pagodas and temples to pray for luck prosperity and health for the family",
+      "full_text_unaccent": "people go to pagodas and temples to pray for luck prosperity and health for the family"
+    },
+    {
+      "frame_id": "video_003_f0027",
+      "full_text": "People go to pagodas and temples to pray forluck, prospertyandhealth for the family",
+      "full_text_normalized": "people go to pagodas and temples to pray forluck, prospertyandhealth for the family",
+      "full_text_unaccent": "people go to pagodas and temples to pray forluck, prospertyandhealth for the family"
+    },
+    {
+      "frame_id": "video_003_f0028",
+      "full_text": "People go to pagodas and temples to pray for luck prosperity and health for the family",
+      "full_text_normalized": "people go to pagodas and temples to pray for luck prosperity and health for the family",
+      "full_text_unaccent": "people go to pagodas and temples to pray for luck prosperity and health for the family"
+    },
+    {
+      "frame_id": "video_003_f0029",
+      "full_text": "People go to pagodas and temples to pray forluck prosperity. and hea for the family",
+      "full_text_normalized": "people go to pagodas and temples to pray forluck prosperity. and hea for the family",
+      "full_text_unaccent": "people go to pagodas and temples to pray forluck prosperity. and hea for the family"
+    },
+    {
+      "frame_id": "video_003_f0030",
+      "full_text": "ople go to pagodas and temples to pray for luck, prosperity and health for the famiy",
+      "full_text_normalized": "ople go to pagodas and temples to pray for luck, prosperity and health for the famiy",
+      "full_text_unaccent": "ople go to pagodas and temples to pray for luck, prosperity and health for the famiy"
+    },
+    {
+      "frame_id": "video_003_f0031",
+      "full_text": "People go to pagdas and temples to pray for luck prosperity, and health for the family",
+      "full_text_normalized": "people go to pagdas and temples to pray for luck prosperity, and health for the family",
+      "full_text_unaccent": "people go to pagdas and temples to pray for luck prosperity, and health for the family"
+    },
+    {
+      "frame_id": "video_003_f0033",
+      "full_text": "Nessistically",
+      "full_text_normalized": "nessistically",
+      "full_text_unaccent": "nessistically"
+    },
+    {
+      "frame_id": "video_003_f0035",
+      "full_text": "Families gather together to make Banh Chung -the taditional square glutinosce cake",
+      "full_text_normalized": "families gather together to make banh chung -the taditional square glutinosce cake",
+      "full_text_unaccent": "families gather together to make banh chung -the taditional square glutinosce cake"
+    },
+    {
+      "frame_id": "video_003_f0036",
+      "full_text": "Families gather together to make Banh Chung the traditional square glutinous rice cake",
+      "full_text_normalized": "families gather together to make banh chung the traditional square glutinous rice cake",
+      "full_text_unaccent": "families gather together to make banh chung the traditional square glutinous rice cake"
+    },
+    {
+      "frame_id": "video_003_f0037",
+      "full_text": "Families gather together to make Banh Chung the aditional square glutinous rice cake",
+      "full_text_normalized": "families gather together to make banh chung the aditional square glutinous rice cake",
+      "full_text_unaccent": "families gather together to make banh chung the aditional square glutinous rice cake"
+    },
+    {
+      "frame_id": "video_003_f0038",
+      "full_text": "Families gather together to make Banh Chung Interraditional square glutinous rice cake",
+      "full_text_normalized": "families gather together to make banh chung interraditional square glutinous rice cake",
+      "full_text_unaccent": "families gather together to make banh chung interraditional square glutinous rice cake"
+    },
+    {
+      "frame_id": "video_003_f0039",
+      "full_text": "Families gather together to make Banh Chung the traditional quare glutinous rice cake",
+      "full_text_normalized": "families gather together to make banh chung the traditional quare glutinous rice cake",
+      "full_text_unaccent": "families gather together to make banh chung the traditional quare glutinous rice cake"
+    },
+    {
+      "frame_id": "video_003_f0040",
+      "full_text": "Families gather togther to make Banh Chung the traditional square glutnous rice cake",
+      "full_text_normalized": "families gather togther to make banh chung the traditional square glutnous rice cake",
+      "full_text_unaccent": "families gather togther to make banh chung the traditional square glutnous rice cake"
+    },
+    {
+      "frame_id": "video_003_f0042",
+      "full_text": "Whereas,fower markets b more bustling than ever",
+      "full_text_normalized": "whereas,fower markets b more bustling than ever",
+      "full_text_unaccent": "whereas,fower markets b more bustling than ever"
+    },
+    {
+      "frame_id": "video_003_f0043",
+      "full_text": "ower markets become more busting than eve",
+      "full_text_normalized": "ower markets become more busting than eve",
+      "full_text_unaccent": "ower markets become more busting than eve"
+    },
+    {
+      "frame_id": "video_003_f0044",
+      "full_text": "Whereas fower markets ecome more busting han ever",
+      "full_text_normalized": "whereas fower markets ecome more busting han ever",
+      "full_text_unaccent": "whereas fower markets ecome more busting han ever"
+    },
+    {
+      "frame_id": "video_003_f0045",
+      "full_text": "Whereas fower markets become more bustinghanever",
+      "full_text_normalized": "whereas fower markets become more bustinghanever",
+      "full_text_unaccent": "whereas fower markets become more bustinghanever"
+    },
+    {
+      "frame_id": "video_003_f0046",
+      "full_text": "and ochna blossom-the 3 signature plants for Tet",
+      "full_text_normalized": "and ochna blossom-the 3 signature plants for tet",
+      "full_text_unaccent": "and ochna blossom-the 3 signature plants for tet"
+    },
+    {
+      "frame_id": "video_003_f0047",
+      "full_text": "with people buying peach blossom, kumquat trees and ochna blossom-the 3 signature plants for Tet",
+      "full_text_normalized": "with people buying peach blossom, kumquat trees and ochna blossom-the 3 signature plants for tet",
+      "full_text_unaccent": "with people buying peach blossom, kumquat trees and ochna blossom-the 3 signature plants for tet"
+    },
+    {
+      "frame_id": "video_003_f0048",
+      "full_text": "with people buying peach blossomkumquat trees and ochna blossom-the 3 signature plants for Tet",
+      "full_text_normalized": "with people buying peach blossomkumquat trees and ochna blossom-the 3 signature plants for tet",
+      "full_text_unaccent": "with people buying peach blossomkumquat trees and ochna blossom-the 3 signature plants for tet"
+    },
+    {
+      "frame_id": "video_003_f0049",
+      "full_text": "with people buying peach blossomkumquat trees, and ochna blossom-the 3 signature plants for Tet",
+      "full_text_normalized": "with people buying peach blossomkumquat trees, and ochna blossom-the 3 signature plants for tet",
+      "full_text_unaccent": "with people buying peach blossomkumquat trees, and ochna blossom-the 3 signature plants for tet"
+    },
+    {
+      "frame_id": "video_003_f0050",
+      "full_text": "with people buying peach quatuee and ochna blossom-the 3 signature plants for",
+      "full_text_normalized": "with people buying peach quatuee and ochna blossom-the 3 signature plants for",
+      "full_text_unaccent": "with people buying peach quatuee and ochna blossom-the 3 signature plants for"
+    },
+    {
+      "frame_id": "video_003_f0052",
+      "full_text": "to Heaven Earth and the ancestors",
+      "full_text_normalized": "to heaven earth and the ancestors",
+      "full_text_unaccent": "to heaven earth and the ancestors"
+    },
+    {
+      "frame_id": "video_003_f0053",
+      "full_text": "Itsthemost wonderful time to witness the whole county changinginto a new look",
+      "full_text_normalized": "itsthemost wonderful time to witness the whole county changinginto a new look",
+      "full_text_unaccent": "itsthemost wonderful time to witness the whole county changinginto a new look"
+    },
+    {
+      "frame_id": "video_003_f0054",
+      "full_text": "nderful time to witness e whole country changing into a new look",
+      "full_text_normalized": "nderful time to witness e whole country changing into a new look",
+      "full_text_unaccent": "nderful time to witness e whole country changing into a new look"
+    },
+    {
+      "frame_id": "video_003_f0055",
+      "full_text": "It's the most wonderful time to witness the whole country changing into a new loo",
+      "full_text_normalized": "it's the most wonderful time to witness the whole country changing into a new loo",
+      "full_text_unaccent": "it's the most wonderful time to witness the whole country changing into a new loo"
+    },
+    {
+      "frame_id": "video_003_f0056",
+      "full_text": "newlook",
+      "full_text_normalized": "newlook",
+      "full_text_unaccent": "newlook"
+    },
+    {
+      "frame_id": "video_003_f0057",
+      "full_text": "Its he most wonderful time to witness the whelecounty changing into a new look",
+      "full_text_normalized": "its he most wonderful time to witness the whelecounty changing into a new look",
+      "full_text_unaccent": "its he most wonderful time to witness the whelecounty changing into a new look"
+    },
+    {
+      "frame_id": "video_003_f0058",
+      "full_text": "Happy Tittrestivall",
+      "full_text_normalized": "happy tittrestivall",
+      "full_text_unaccent": "happy tittrestivall"
+    }
+  ],
+  "ocr_details": [
+    {
+      "frame_id": "video_003_f0001",
+      "video_id": "video_003",
+      "timestamp": 4.463,
+      "bbox": [
+        281,
+        89,
+        54,
+        29
+      ],
+      "text_raw": "McDor",
+      "text_corrected": "McDor",
+      "text_normalized": "mcdor",
+      "text_unaccent": "mcdor",
+      "confidence": 0.9605,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0001",
+      "video_id": "video_003",
+      "timestamp": 4.463,
+      "bbox": [
+        72,
+        290,
+        192,
+        17
+      ],
+      "text_raw": "The bustling atmosphere of TET-Lunar New Vear",
+      "text_corrected": "The bustling atmosphere of TET-Lunar New Vear",
+      "text_normalized": "the bustling atmosphere of tet-lunar new vear",
+      "text_unaccent": "the bustling atmosphere of tet-lunar new vear",
+      "confidence": 0.9071,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0001",
+      "video_id": "video_003",
+      "timestamp": 4.463,
+      "bbox": [
+        86,
+        309,
+        166,
+        17
+      ],
+      "text_raw": "can already be felt everywhere in Vetnam",
+      "text_corrected": "can already be felt everywhere in Vetnam",
+      "text_normalized": "can already be felt everywhere in vetnam",
+      "text_unaccent": "can already be felt everywhere in vetnam",
+      "confidence": 0.9012,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0002",
+      "video_id": "video_003",
+      "timestamp": 9.092,
+      "bbox": [
+        112,
+        174,
+        89,
+        20
+      ],
+      "text_raw": "GNAMMOT",
+      "text_corrected": "GNAMMOT",
+      "text_normalized": "gnammot",
+      "text_unaccent": "gnammot",
+      "confidence": 0.8778,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0002",
+      "video_id": "video_003",
+      "timestamp": 9.092,
+      "bbox": [
+        71,
+        287,
+        194,
+        21
+      ],
+      "text_raw": "The busting mosphere of TET-Lunar New ear",
+      "text_corrected": "The busting mosphere of TET-Lunar New ear",
+      "text_normalized": "the busting mosphere of tet-lunar new ear",
+      "text_unaccent": "the busting mosphere of tet-lunar new ear",
+      "confidence": 0.8289,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0002",
+      "video_id": "video_003",
+      "timestamp": 9.092,
+      "bbox": [
+        87,
+        309,
+        166,
+        17
+      ],
+      "text_raw": "can already be felt everyhere in Vietnam",
+      "text_corrected": "can already be felt everyhere in Vietnam",
+      "text_normalized": "can already be felt everyhere in vietnam",
+      "text_unaccent": "can already be felt everyhere in vietnam",
+      "confidence": 0.8711,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0004",
+      "video_id": "video_003",
+      "timestamp": 14.514,
+      "bbox": [
+        1,
+        266,
+        31,
+        19
+      ],
+      "text_raw": "nag",
+      "text_corrected": "nag",
+      "text_normalized": "nag",
+      "text_unaccent": "nag",
+      "confidence": 0.56,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_003_f0004",
+      "video_id": "video_003",
+      "timestamp": 14.514,
+      "bbox": [
+        104,
+        290,
+        129,
+        17
+      ],
+      "text_raw": "The streets are dressd vibranty",
+      "text_corrected": "The streets are dressd vibranty",
+      "text_normalized": "the streets are dressd vibranty",
+      "text_unaccent": "the streets are dressd vibranty",
+      "confidence": 0.849,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0004",
+      "video_id": "video_003",
+      "timestamp": 14.514,
+      "bbox": [
+        110,
+        309,
+        117,
+        17
+      ],
+      "text_raw": "with decorations and flowers",
+      "text_corrected": "with decorations and flowers",
+      "text_normalized": "with decorations and flowers",
+      "text_unaccent": "with decorations and flowers",
+      "confidence": 0.9641,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0005",
+      "video_id": "video_003",
+      "timestamp": 17.976,
+      "bbox": [
+        99,
+        68,
+        92,
+        28
+      ],
+      "text_raw": "MAISON DEE",
+      "text_corrected": "MAISON DEE",
+      "text_normalized": "maison dee",
+      "text_unaccent": "maison dee",
+      "confidence": 0.8863,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0005",
+      "video_id": "video_003",
+      "timestamp": 17.976,
+      "bbox": [
+        286,
+        60,
+        49,
+        22
+      ],
+      "text_raw": "Thori trang",
+      "text_corrected": "Thori trang",
+      "text_normalized": "thori trang",
+      "text_unaccent": "thori trang",
+      "confidence": 0.8703,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0005",
+      "video_id": "video_003",
+      "timestamp": 17.976,
+      "bbox": [
+        286,
+        91,
+        47,
+        11
+      ],
+      "text_raw": "BAM THI THU THU TH",
+      "text_corrected": "BAM THI THU THU TH",
+      "text_normalized": "bam thi thu thu th",
+      "text_unaccent": "bam thi thu thu th",
+      "confidence": 0.3035,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_003_f0005",
+      "video_id": "video_003",
+      "timestamp": 17.976,
+      "bbox": [
+        1,
+        118,
+        64,
+        13
+      ],
+      "text_raw": "ARBERSHOP",
+      "text_corrected": "ARBERSHOP",
+      "text_normalized": "arbershop",
+      "text_unaccent": "arbershop",
+      "confidence": 0.9163,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0005",
+      "video_id": "video_003",
+      "timestamp": 17.976,
+      "bbox": [
+        114,
+        294,
+        116,
+        10
+      ],
+      "text_raw": "estreets are dressed vibranth",
+      "text_corrected": "estreets are dressed vibranth",
+      "text_normalized": "estreets are dressed vibranth",
+      "text_unaccent": "estreets are dressed vibranth",
+      "confidence": 0.9427,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0005",
+      "video_id": "video_003",
+      "timestamp": 17.976,
+      "bbox": [
+        112,
+        310,
+        114,
+        15
+      ],
+      "text_raw": "withdecorations and flowers",
+      "text_corrected": "withdecorations and flowers",
+      "text_normalized": "withdecorations and flowers",
+      "text_unaccent": "withdecorations and flowers",
+      "confidence": 0.9494,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0006",
+      "video_id": "video_003",
+      "timestamp": 20.646,
+      "bbox": [
+        215,
+        135,
+        40,
+        20
+      ],
+      "text_raw": "BESTIVES",
+      "text_corrected": "BESTIVES",
+      "text_normalized": "bestives",
+      "text_unaccent": "bestives",
+      "confidence": 0.4008,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_003_f0006",
+      "video_id": "video_003",
+      "timestamp": 20.646,
+      "bbox": [
+        6,
+        260,
+        120,
+        20
+      ],
+      "text_raw": "Hang Ma Street Hanoi",
+      "text_corrected": "Hang Ma Street Hanoi",
+      "text_normalized": "hang ma street hanoi",
+      "text_unaccent": "hang ma street hanoi",
+      "confidence": 0.9434,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0007",
+      "video_id": "video_003",
+      "timestamp": 21.855,
+      "bbox": [
+        6,
+        260,
+        117,
+        20
+      ],
+      "text_raw": "Hang Ma Street Hanoi",
+      "text_corrected": "Hang Ma Street Hanoi",
+      "text_normalized": "hang ma street hanoi",
+      "text_unaccent": "hang ma street hanoi",
+      "confidence": 0.8793,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0008",
+      "video_id": "video_003",
+      "timestamp": 23.106,
+      "bbox": [
+        106,
+        288,
+        124,
+        20
+      ],
+      "text_raw": "People head to the street to buys",
+      "text_corrected": "People head to the street to buys",
+      "text_normalized": "people head to the street to buys",
+      "text_unaccent": "people head to the street to buys",
+      "confidence": 0.8494,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_003_f0008",
+      "video_id": "video_003",
+      "timestamp": 23.106,
+      "bbox": [
+        102,
+        305,
+        129,
+        22
+      ],
+      "text_raw": "decorative items for their houses",
+      "text_corrected": "decorative items for their houses",
+      "text_normalized": "decorative items for their houses",
+      "text_unaccent": "decorative items for their houses",
+      "confidence": 0.8803,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_003_f0009",
+      "video_id": "video_003",
+      "timestamp": 24.358,
+      "bbox": [
+        104,
+        288,
+        130,
+        21
+      ],
+      "text_raw": "People head to he street to buy",
+      "text_corrected": "People head to he street to buy",
+      "text_normalized": "people head to he street to buy",
+      "text_unaccent": "people head to he street to buy",
+      "confidence": 0.8297,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0009",
+      "video_id": "video_003",
+      "timestamp": 24.358,
+      "bbox": [
+        103,
+        309,
+        133,
+        17
+      ],
+      "text_raw": "decorative itms for their houses",
+      "text_corrected": "decorative itms for their houses",
+      "text_normalized": "decorative itms for their houses",
+      "text_unaccent": "decorative itms for their houses",
+      "confidence": 0.8866,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0011",
+      "video_id": "video_003",
+      "timestamp": 26.443,
+      "bbox": [
+        20,
+        270,
+        72,
+        44
+      ],
+      "text_raw": "CUABE",
+      "text_corrected": "CUABE",
+      "text_normalized": "cuabe",
+      "text_unaccent": "cuabe",
+      "confidence": 0.8865,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0011",
+      "video_id": "video_003",
+      "timestamp": 26.443,
+      "bbox": [
+        105,
+        292,
+        49,
+        14
+      ],
+      "text_raw": "People.head",
+      "text_corrected": "People.head",
+      "text_normalized": "people.head",
+      "text_unaccent": "people.head",
+      "confidence": 0.9385,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0011",
+      "video_id": "video_003",
+      "timestamp": 26.443,
+      "bbox": [
+        169,
+        292,
+        60,
+        14
+      ],
+      "text_raw": "the streettobing",
+      "text_corrected": "the streettobing",
+      "text_normalized": "the streettobing",
+      "text_unaccent": "the streettobing",
+      "confidence": 0.7372,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_003_f0011",
+      "video_id": "video_003",
+      "timestamp": 26.443,
+      "bbox": [
+        106,
+        312,
+        43,
+        10
+      ],
+      "text_raw": "decorative",
+      "text_corrected": "decorative",
+      "text_normalized": "decorative",
+      "text_unaccent": "decorative",
+      "confidence": 0.9238,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0011",
+      "video_id": "video_003",
+      "timestamp": 26.443,
+      "bbox": [
+        145,
+        312,
+        87,
+        10
+      ],
+      "text_raw": "items tor.thet houses",
+      "text_corrected": "items tor.thet houses",
+      "text_normalized": "items tor.thet houses",
+      "text_unaccent": "items tor.thet houses",
+      "confidence": 0.8591,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0012",
+      "video_id": "video_003",
+      "timestamp": 27.319,
+      "bbox": [
+        118,
+        291,
+        111,
+        15
+      ],
+      "text_raw": "Dishead boots reetto buy",
+      "text_corrected": "Dishead boots reetto buy",
+      "text_normalized": "dishead boots reetto buy",
+      "text_unaccent": "dishead boots reetto buy",
+      "confidence": 0.4347,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_003_f0012",
+      "video_id": "video_003",
+      "timestamp": 27.319,
+      "bbox": [
+        109,
+        309,
+        126,
+        17
+      ],
+      "text_raw": "decornive hempffor their houses",
+      "text_corrected": "decornive hempffor their houses",
+      "text_normalized": "decornive hempffor their houses",
+      "text_unaccent": "decornive hempffor their houses",
+      "confidence": 0.7143,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_003_f0014",
+      "video_id": "video_003",
+      "timestamp": 29.905,
+      "bbox": [
+        110,
+        294,
+        64,
+        9
+      ],
+      "text_raw": "colorishelieued",
+      "text_corrected": "colorishelieued",
+      "text_normalized": "colorishelieued",
+      "text_unaccent": "colorishelieued",
+      "confidence": 0.5827,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_003_f0014",
+      "video_id": "video_003",
+      "timestamp": 29.905,
+      "bbox": [
+        167,
+        289,
+        81,
+        19
+      ],
+      "text_raw": "d to bring more luck",
+      "text_corrected": "d to bring more luck",
+      "text_normalized": "d to bring more luck",
+      "text_unaccent": "d to bring more luck",
+      "confidence": 0.95,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0014",
+      "video_id": "video_003",
+      "timestamp": 29.905,
+      "bbox": [
+        116,
+        308,
+        103,
+        16
+      ],
+      "text_raw": "for the new yearto.come",
+      "text_corrected": "for the new yearto.come",
+      "text_normalized": "for the new yearto.come",
+      "text_unaccent": "for the new yearto.come",
+      "confidence": 0.918,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0015",
+      "video_id": "video_003",
+      "timestamp": 31.49,
+      "bbox": [
+        87,
+        289,
+        160,
+        18
+      ],
+      "text_raw": "Red color isbelieved to bringmore luck",
+      "text_corrected": "Red color isbelieved to bringmore luck",
+      "text_normalized": "red color isbelieved to bringmore luck",
+      "text_unaccent": "red color isbelieved to bringmore luck",
+      "confidence": 0.9005,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0015",
+      "video_id": "video_003",
+      "timestamp": 31.49,
+      "bbox": [
+        118,
+        309,
+        100,
+        17
+      ],
+      "text_raw": "for the new year to come",
+      "text_corrected": "for the new year to come",
+      "text_normalized": "for the new year to come",
+      "text_unaccent": "for the new year to come",
+      "confidence": 0.9578,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0016",
+      "video_id": "video_003",
+      "timestamp": 33.075,
+      "bbox": [
+        83,
+        284,
+        170,
+        25
+      ],
+      "text_raw": "Red coloris believed to bring more luck",
+      "text_corrected": "Red coloris believed to bring more luck",
+      "text_normalized": "red coloris believed to bring more luck",
+      "text_unaccent": "red coloris believed to bring more luck",
+      "confidence": 0.8951,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_003_f0016",
+      "video_id": "video_003",
+      "timestamp": 33.075,
+      "bbox": [
+        117,
+        306,
+        102,
+        23
+      ],
+      "text_raw": "for the new year to come",
+      "text_corrected": "for the new year to come",
+      "text_normalized": "for the new year to come",
+      "text_unaccent": "for the new year to come",
+      "confidence": 0.9155,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0017",
+      "video_id": "video_003",
+      "timestamp": 34.243,
+      "bbox": [
+        88,
+        290,
+        45,
+        16
+      ],
+      "text_raw": "Red color",
+      "text_corrected": "Red color",
+      "text_normalized": "red color",
+      "text_unaccent": "red color",
+      "confidence": 0.9227,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0017",
+      "video_id": "video_003",
+      "timestamp": 34.243,
+      "bbox": [
+        182,
+        291,
+        65,
+        15
+      ],
+      "text_raw": "bhing more luck",
+      "text_corrected": "bhing more luck",
+      "text_normalized": "bhing more luck",
+      "text_unaccent": "bhing more luck",
+      "confidence": 0.9156,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0017",
+      "video_id": "video_003",
+      "timestamp": 34.243,
+      "bbox": [
+        118,
+        311,
+        16,
+        11
+      ],
+      "text_raw": "for",
+      "text_corrected": "for",
+      "text_normalized": "for",
+      "text_unaccent": "for",
+      "confidence": 0.9796,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0017",
+      "video_id": "video_003",
+      "timestamp": 34.243,
+      "bbox": [
+        163,
+        308,
+        55,
+        18
+      ],
+      "text_raw": "year to come",
+      "text_corrected": "year to come",
+      "text_normalized": "year to come",
+      "text_unaccent": "year to come",
+      "confidence": 0.9025,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0018",
+      "video_id": "video_003",
+      "timestamp": 35.035,
+      "bbox": [
+        85,
+        289,
+        163,
+        19
+      ],
+      "text_raw": "Redooloristressed",
+      "text_corrected": "Redooloristressed",
+      "text_normalized": "redooloristressed",
+      "text_unaccent": "redooloristressed",
+      "confidence": 0.5368,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_003_f0019",
+      "video_id": "video_003",
+      "timestamp": 35.911,
+      "bbox": [
+        92,
+        291,
+        104,
+        13
+      ],
+      "text_raw": "Red color is believed to bri",
+      "text_corrected": "Red color is believed to bri",
+      "text_normalized": "red color is believed to bri",
+      "text_unaccent": "red color is believed to bri",
+      "confidence": 0.9275,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0019",
+      "video_id": "video_003",
+      "timestamp": 35.911,
+      "bbox": [
+        120,
+        312,
+        95,
+        10
+      ],
+      "text_raw": "for the new vear to com",
+      "text_corrected": "for the new vear to com",
+      "text_normalized": "for the new vear to com",
+      "text_unaccent": "for the new vear to com",
+      "confidence": 0.8458,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0020",
+      "video_id": "video_003",
+      "timestamp": 36.828,
+      "bbox": [
+        144,
+        311,
+        68,
+        10
+      ],
+      "text_raw": "new.vear to.com",
+      "text_corrected": "new.vear to.com",
+      "text_normalized": "new.vear to.com",
+      "text_unaccent": "new.vear to.com",
+      "confidence": 0.8961,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0021",
+      "video_id": "video_003",
+      "timestamp": 37.913,
+      "bbox": [
+        133,
+        309,
+        84,
+        16
+      ],
+      "text_raw": "the new year to come",
+      "text_corrected": "the new year to come",
+      "text_normalized": "the new year to come",
+      "text_unaccent": "the new year to come",
+      "confidence": 0.9078,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0026",
+      "video_id": "video_003",
+      "timestamp": 48.548,
+      "bbox": [
+        69,
+        289,
+        198,
+        18
+      ],
+      "text_raw": "People go to pagodas and temples to pray for luck",
+      "text_corrected": "People go to pagodas and temples to pray for luck",
+      "text_normalized": "people go to pagodas and temples to pray for luck",
+      "text_unaccent": "people go to pagodas and temples to pray for luck",
+      "confidence": 0.9063,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0026",
+      "video_id": "video_003",
+      "timestamp": 48.548,
+      "bbox": [
+        95,
+        307,
+        147,
+        21
+      ],
+      "text_raw": "prosperity and health for the family",
+      "text_corrected": "prosperity and health for the family",
+      "text_normalized": "prosperity and health for the family",
+      "text_unaccent": "prosperity and health for the family",
+      "confidence": 0.9012,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_003_f0027",
+      "video_id": "video_003",
+      "timestamp": 50.217,
+      "bbox": [
+        69,
+        290,
+        49,
+        17
+      ],
+      "text_raw": "People go to",
+      "text_corrected": "People go to",
+      "text_normalized": "people go to",
+      "text_unaccent": "people go to",
+      "confidence": 0.9845,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0027",
+      "video_id": "video_003",
+      "timestamp": 50.217,
+      "bbox": [
+        117,
+        290,
+        150,
+        17
+      ],
+      "text_raw": "pagodas and temples to pray forluck,",
+      "text_corrected": "pagodas and temples to pray forluck,",
+      "text_normalized": "pagodas and temples to pray forluck,",
+      "text_unaccent": "pagodas and temples to pray forluck,",
+      "confidence": 0.852,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0027",
+      "video_id": "video_003",
+      "timestamp": 50.217,
+      "bbox": [
+        99,
+        309,
+        141,
+        17
+      ],
+      "text_raw": "prospertyandhealth for the family",
+      "text_corrected": "prospertyandhealth for the family",
+      "text_normalized": "prospertyandhealth for the family",
+      "text_unaccent": "prospertyandhealth for the family",
+      "confidence": 0.8403,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0028",
+      "video_id": "video_003",
+      "timestamp": 52.511,
+      "bbox": [
+        69,
+        290,
+        197,
+        17
+      ],
+      "text_raw": "People go to pagodas and temples to pray for luck",
+      "text_corrected": "People go to pagodas and temples to pray for luck",
+      "text_normalized": "people go to pagodas and temples to pray for luck",
+      "text_unaccent": "people go to pagodas and temples to pray for luck",
+      "confidence": 0.9182,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0028",
+      "video_id": "video_003",
+      "timestamp": 52.511,
+      "bbox": [
+        98,
+        309,
+        141,
+        17
+      ],
+      "text_raw": "prosperity and health for the family",
+      "text_corrected": "prosperity and health for the family",
+      "text_normalized": "prosperity and health for the family",
+      "text_unaccent": "prosperity and health for the family",
+      "confidence": 0.8633,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0029",
+      "video_id": "video_003",
+      "timestamp": 54.68,
+      "bbox": [
+        69,
+        289,
+        197,
+        20
+      ],
+      "text_raw": "People go to pagodas and temples to pray forluck",
+      "text_corrected": "People go to pagodas and temples to pray forluck",
+      "text_normalized": "people go to pagodas and temples to pray forluck",
+      "text_unaccent": "people go to pagodas and temples to pray forluck",
+      "confidence": 0.8696,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_003_f0029",
+      "video_id": "video_003",
+      "timestamp": 54.68,
+      "bbox": [
+        99,
+        307,
+        143,
+        20
+      ],
+      "text_raw": "prosperity. and hea for the family",
+      "text_corrected": "prosperity. and hea for the family",
+      "text_normalized": "prosperity. and hea for the family",
+      "text_unaccent": "prosperity. and hea for the family",
+      "confidence": 0.8255,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0030",
+      "video_id": "video_003",
+      "timestamp": 55.764,
+      "bbox": [
+        75,
+        290,
+        192,
+        17
+      ],
+      "text_raw": "ople go to pagodas and temples to pray for luck,",
+      "text_corrected": "ople go to pagodas and temples to pray for luck,",
+      "text_normalized": "ople go to pagodas and temples to pray for luck,",
+      "text_unaccent": "ople go to pagodas and temples to pray for luck,",
+      "confidence": 0.8537,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0030",
+      "video_id": "video_003",
+      "timestamp": 55.764,
+      "bbox": [
+        98,
+        308,
+        141,
+        18
+      ],
+      "text_raw": "prosperity and health for the famiy",
+      "text_corrected": "prosperity and health for the famiy",
+      "text_normalized": "prosperity and health for the famiy",
+      "text_unaccent": "prosperity and health for the famiy",
+      "confidence": 0.8635,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0031",
+      "video_id": "video_003",
+      "timestamp": 56.682,
+      "bbox": [
+        70,
+        290,
+        197,
+        17
+      ],
+      "text_raw": "People go to pagdas and temples to pray for luck",
+      "text_corrected": "People go to pagdas and temples to pray for luck",
+      "text_normalized": "people go to pagdas and temples to pray for luck",
+      "text_unaccent": "people go to pagdas and temples to pray for luck",
+      "confidence": 0.9134,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0031",
+      "video_id": "video_003",
+      "timestamp": 56.682,
+      "bbox": [
+        99,
+        309,
+        140,
+        17
+      ],
+      "text_raw": "prosperity, and health for the family",
+      "text_corrected": "prosperity, and health for the family",
+      "text_normalized": "prosperity, and health for the family",
+      "text_unaccent": "prosperity, and health for the family",
+      "confidence": 0.932,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0033",
+      "video_id": "video_003",
+      "timestamp": 58.892,
+      "bbox": [
+        82,
+        209,
+        83,
+        70
+      ],
+      "text_raw": "Nessistically",
+      "text_corrected": "Nessistically",
+      "text_normalized": "nessistically",
+      "text_unaccent": "nessistically",
+      "confidence": 0.419,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_003_f0035",
+      "video_id": "video_003",
+      "timestamp": 60.978,
+      "bbox": [
+        77,
+        290,
+        181,
+        17
+      ],
+      "text_raw": "Families gather together to make Banh Chung",
+      "text_corrected": "Families gather together to make Banh Chung",
+      "text_normalized": "families gather together to make banh chung",
+      "text_unaccent": "families gather together to make banh chung",
+      "confidence": 0.8768,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0035",
+      "video_id": "video_003",
+      "timestamp": 60.978,
+      "bbox": [
+        85,
+        308,
+        168,
+        18
+      ],
+      "text_raw": "-the taditional square glutinosce cake",
+      "text_corrected": "-the taditional square glutinosce cake",
+      "text_normalized": "-the taditional square glutinosce cake",
+      "text_unaccent": "-the taditional square glutinosce cake",
+      "confidence": 0.8273,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0036",
+      "video_id": "video_003",
+      "timestamp": 62.229,
+      "bbox": [
+        79,
+        290,
+        179,
+        17
+      ],
+      "text_raw": "Families gather together to make Banh Chung",
+      "text_corrected": "Families gather together to make Banh Chung",
+      "text_normalized": "families gather together to make banh chung",
+      "text_unaccent": "families gather together to make banh chung",
+      "confidence": 0.8972,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0036",
+      "video_id": "video_003",
+      "timestamp": 62.229,
+      "bbox": [
+        87,
+        309,
+        170,
+        17
+      ],
+      "text_raw": "the traditional square glutinous rice cake",
+      "text_corrected": "the traditional square glutinous rice cake",
+      "text_normalized": "the traditional square glutinous rice cake",
+      "text_unaccent": "the traditional square glutinous rice cake",
+      "confidence": 0.8979,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0037",
+      "video_id": "video_003",
+      "timestamp": 63.23,
+      "bbox": [
+        77,
+        288,
+        183,
+        21
+      ],
+      "text_raw": "Families gather together to make Banh Chung",
+      "text_corrected": "Families gather together to make Banh Chung",
+      "text_normalized": "families gather together to make banh chung",
+      "text_unaccent": "families gather together to make banh chung",
+      "confidence": 0.8498,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0037",
+      "video_id": "video_003",
+      "timestamp": 63.23,
+      "bbox": [
+        85,
+        308,
+        168,
+        18
+      ],
+      "text_raw": "the aditional square glutinous rice cake",
+      "text_corrected": "the aditional square glutinous rice cake",
+      "text_normalized": "the aditional square glutinous rice cake",
+      "text_unaccent": "the aditional square glutinous rice cake",
+      "confidence": 0.8656,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0038",
+      "video_id": "video_003",
+      "timestamp": 64.231,
+      "bbox": [
+        79,
+        290,
+        180,
+        17
+      ],
+      "text_raw": "Families gather together to make Banh Chung",
+      "text_corrected": "Families gather together to make Banh Chung",
+      "text_normalized": "families gather together to make banh chung",
+      "text_unaccent": "families gather together to make banh chung",
+      "confidence": 0.8323,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0038",
+      "video_id": "video_003",
+      "timestamp": 64.231,
+      "bbox": [
+        89,
+        305,
+        166,
+        22
+      ],
+      "text_raw": "Interraditional square glutinous rice cake",
+      "text_corrected": "Interraditional square glutinous rice cake",
+      "text_normalized": "interraditional square glutinous rice cake",
+      "text_unaccent": "interraditional square glutinous rice cake",
+      "confidence": 0.799,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_003_f0039",
+      "video_id": "video_003",
+      "timestamp": 65.482,
+      "bbox": [
+        78,
+        288,
+        182,
+        20
+      ],
+      "text_raw": "Families gather together to make Banh Chung",
+      "text_corrected": "Families gather together to make Banh Chung",
+      "text_normalized": "families gather together to make banh chung",
+      "text_unaccent": "families gather together to make banh chung",
+      "confidence": 0.8954,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_003_f0039",
+      "video_id": "video_003",
+      "timestamp": 65.482,
+      "bbox": [
+        86,
+        305,
+        147,
+        22
+      ],
+      "text_raw": "the traditional quare glutinous rice",
+      "text_corrected": "the traditional quare glutinous rice",
+      "text_normalized": "the traditional quare glutinous rice",
+      "text_unaccent": "the traditional quare glutinous rice",
+      "confidence": 0.8309,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0039",
+      "video_id": "video_003",
+      "timestamp": 65.482,
+      "bbox": [
+        232,
+        311,
+        19,
+        10
+      ],
+      "text_raw": "cake",
+      "text_corrected": "cake",
+      "text_normalized": "cake",
+      "text_unaccent": "cake",
+      "confidence": 0.8165,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0040",
+      "video_id": "video_003",
+      "timestamp": 67.109,
+      "bbox": [
+        77,
+        288,
+        183,
+        21
+      ],
+      "text_raw": "Families gather togther to make Banh Chung",
+      "text_corrected": "Families gather togther to make Banh Chung",
+      "text_normalized": "families gather togther to make banh chung",
+      "text_unaccent": "families gather togther to make banh chung",
+      "confidence": 0.8753,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0040",
+      "video_id": "video_003",
+      "timestamp": 67.109,
+      "bbox": [
+        87,
+        308,
+        166,
+        18
+      ],
+      "text_raw": "the traditional square glutnous rice cake",
+      "text_corrected": "the traditional square glutnous rice cake",
+      "text_normalized": "the traditional square glutnous rice cake",
+      "text_unaccent": "the traditional square glutnous rice cake",
+      "confidence": 0.8057,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0042",
+      "video_id": "video_003",
+      "timestamp": 71.822,
+      "bbox": [
+        57,
+        300,
+        105,
+        14
+      ],
+      "text_raw": "Whereas,fower markets b",
+      "text_corrected": "Whereas,fower markets b",
+      "text_normalized": "whereas,fower markets b",
+      "text_unaccent": "whereas,fower markets b",
+      "confidence": 0.929,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0042",
+      "video_id": "video_003",
+      "timestamp": 71.822,
+      "bbox": [
+        186,
+        300,
+        94,
+        15
+      ],
+      "text_raw": "more bustling than ever",
+      "text_corrected": "more bustling than ever",
+      "text_normalized": "more bustling than ever",
+      "text_unaccent": "more bustling than ever",
+      "confidence": 0.9331,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0043",
+      "video_id": "video_003",
+      "timestamp": 73.156,
+      "bbox": [
+        101,
+        300,
+        178,
+        13
+      ],
+      "text_raw": "ower markets become more busting than eve",
+      "text_corrected": "ower markets become more busting than eve",
+      "text_normalized": "ower markets become more busting than eve",
+      "text_unaccent": "ower markets become more busting than eve",
+      "confidence": 0.9322,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0044",
+      "video_id": "video_003",
+      "timestamp": 74.157,
+      "bbox": [
+        53,
+        297,
+        230,
+        20
+      ],
+      "text_raw": "Whereas fower markets ecome more busting han ever",
+      "text_corrected": "Whereas fower markets ecome more busting han ever",
+      "text_normalized": "whereas fower markets ecome more busting han ever",
+      "text_unaccent": "whereas fower markets ecome more busting han ever",
+      "confidence": 0.8658,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0045",
+      "video_id": "video_003",
+      "timestamp": 75.075,
+      "bbox": [
+        56,
+        299,
+        225,
+        17
+      ],
+      "text_raw": "Whereas fower markets become more bustinghanever",
+      "text_corrected": "Whereas fower markets become more bustinghanever",
+      "text_normalized": "whereas fower markets become more bustinghanever",
+      "text_unaccent": "whereas fower markets become more bustinghanever",
+      "confidence": 0.8843,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0046",
+      "video_id": "video_003",
+      "timestamp": 76.201,
+      "bbox": [
+        67,
+        309,
+        202,
+        17
+      ],
+      "text_raw": "and ochna blossom-the 3 signature plants for Tet",
+      "text_corrected": "and ochna blossom-the 3 signature plants for Tet",
+      "text_normalized": "and ochna blossom-the 3 signature plants for tet",
+      "text_unaccent": "and ochna blossom-the 3 signature plants for tet",
+      "confidence": 0.9354,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0047",
+      "video_id": "video_003",
+      "timestamp": 77.244,
+      "bbox": [
+        67,
+        288,
+        201,
+        21
+      ],
+      "text_raw": "with people buying peach blossom, kumquat trees",
+      "text_corrected": "with people buying peach blossom, kumquat trees",
+      "text_normalized": "with people buying peach blossom, kumquat trees",
+      "text_unaccent": "with people buying peach blossom, kumquat trees",
+      "confidence": 0.8913,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_003_f0047",
+      "video_id": "video_003",
+      "timestamp": 77.244,
+      "bbox": [
+        69,
+        309,
+        200,
+        17
+      ],
+      "text_raw": "and ochna blossom-the 3 signature plants for Tet",
+      "text_corrected": "and ochna blossom-the 3 signature plants for Tet",
+      "text_normalized": "and ochna blossom-the 3 signature plants for tet",
+      "text_unaccent": "and ochna blossom-the 3 signature plants for tet",
+      "confidence": 0.9209,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0048",
+      "video_id": "video_003",
+      "timestamp": 78.203,
+      "bbox": [
+        71,
+        292,
+        195,
+        14
+      ],
+      "text_raw": "with people buying peach blossomkumquat trees",
+      "text_corrected": "with people buying peach blossomkumquat trees",
+      "text_normalized": "with people buying peach blossomkumquat trees",
+      "text_unaccent": "with people buying peach blossomkumquat trees",
+      "confidence": 0.9067,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0048",
+      "video_id": "video_003",
+      "timestamp": 78.203,
+      "bbox": [
+        69,
+        309,
+        201,
+        17
+      ],
+      "text_raw": "and ochna blossom-the 3 signature plants for Tet",
+      "text_corrected": "and ochna blossom-the 3 signature plants for Tet",
+      "text_normalized": "and ochna blossom-the 3 signature plants for tet",
+      "text_unaccent": "and ochna blossom-the 3 signature plants for tet",
+      "confidence": 0.9242,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0049",
+      "video_id": "video_003",
+      "timestamp": 79.162,
+      "bbox": [
+        69,
+        290,
+        197,
+        17
+      ],
+      "text_raw": "with people buying peach blossomkumquat trees,",
+      "text_corrected": "with people buying peach blossomkumquat trees,",
+      "text_normalized": "with people buying peach blossomkumquat trees,",
+      "text_unaccent": "with people buying peach blossomkumquat trees,",
+      "confidence": 0.8357,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0049",
+      "video_id": "video_003",
+      "timestamp": 79.162,
+      "bbox": [
+        69,
+        309,
+        200,
+        17
+      ],
+      "text_raw": "and ochna blossom-the 3 signature plants for Tet",
+      "text_corrected": "and ochna blossom-the 3 signature plants for Tet",
+      "text_normalized": "and ochna blossom-the 3 signature plants for tet",
+      "text_unaccent": "and ochna blossom-the 3 signature plants for tet",
+      "confidence": 0.8925,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0050",
+      "video_id": "video_003",
+      "timestamp": 79.955,
+      "bbox": [
+        70,
+        294,
+        103,
+        10
+      ],
+      "text_raw": "with people buying peach",
+      "text_corrected": "with people buying peach",
+      "text_normalized": "with people buying peach",
+      "text_unaccent": "with people buying peach",
+      "confidence": 0.9085,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0050",
+      "video_id": "video_003",
+      "timestamp": 79.955,
+      "bbox": [
+        225,
+        296,
+        37,
+        7
+      ],
+      "text_raw": "quatuee",
+      "text_corrected": "quatuee",
+      "text_normalized": "quatuee",
+      "text_unaccent": "quatuee",
+      "confidence": 0.5738,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_003_f0050",
+      "video_id": "video_003",
+      "timestamp": 79.955,
+      "bbox": [
+        68,
+        307,
+        188,
+        17
+      ],
+      "text_raw": "and ochna blossom-the 3 signature plants for",
+      "text_corrected": "and ochna blossom-the 3 signature plants for",
+      "text_normalized": "and ochna blossom-the 3 signature plants for",
+      "text_unaccent": "and ochna blossom-the 3 signature plants for",
+      "confidence": 0.9136,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0052",
+      "video_id": "video_003",
+      "timestamp": 85.752,
+      "bbox": [
+        98,
+        308,
+        141,
+        18
+      ],
+      "text_raw": "to Heaven Earth and the ancestors",
+      "text_corrected": "to Heaven Earth and the ancestors",
+      "text_normalized": "to heaven earth and the ancestors",
+      "text_unaccent": "to heaven earth and the ancestors",
+      "confidence": 0.9086,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0053",
+      "video_id": "video_003",
+      "timestamp": 88.672,
+      "bbox": [
+        93,
+        292,
+        153,
+        14
+      ],
+      "text_raw": "Itsthemost wonderful time to witness",
+      "text_corrected": "Itsthemost wonderful time to witness",
+      "text_normalized": "itsthemost wonderful time to witness",
+      "text_unaccent": "itsthemost wonderful time to witness",
+      "confidence": 0.7794,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_003_f0053",
+      "video_id": "video_003",
+      "timestamp": 88.672,
+      "bbox": [
+        82,
+        309,
+        174,
+        17
+      ],
+      "text_raw": "the whole county changinginto a new look",
+      "text_corrected": "the whole county changinginto a new look",
+      "text_normalized": "the whole county changinginto a new look",
+      "text_unaccent": "the whole county changinginto a new look",
+      "confidence": 0.9088,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0054",
+      "video_id": "video_003",
+      "timestamp": 89.881,
+      "bbox": [
+        156,
+        290,
+        89,
+        16
+      ],
+      "text_raw": "nderful time to witness",
+      "text_corrected": "nderful time to witness",
+      "text_normalized": "nderful time to witness",
+      "text_unaccent": "nderful time to witness",
+      "confidence": 0.8741,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0054",
+      "video_id": "video_003",
+      "timestamp": 89.881,
+      "bbox": [
+        93,
+        311,
+        162,
+        13
+      ],
+      "text_raw": "e whole country changing into a new look",
+      "text_corrected": "e whole country changing into a new look",
+      "text_normalized": "e whole country changing into a new look",
+      "text_unaccent": "e whole country changing into a new look",
+      "confidence": 0.9184,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0055",
+      "video_id": "video_003",
+      "timestamp": 90.882,
+      "bbox": [
+        92,
+        290,
+        153,
+        17
+      ],
+      "text_raw": "It's the most wonderful time to witness",
+      "text_corrected": "It's the most wonderful time to witness",
+      "text_normalized": "it's the most wonderful time to witness",
+      "text_unaccent": "it's the most wonderful time to witness",
+      "confidence": 0.8752,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_003_f0055",
+      "video_id": "video_003",
+      "timestamp": 90.882,
+      "bbox": [
+        84,
+        311,
+        167,
+        13
+      ],
+      "text_raw": "the whole country changing into a new loo",
+      "text_corrected": "the whole country changing into a new loo",
+      "text_normalized": "the whole country changing into a new loo",
+      "text_unaccent": "the whole country changing into a new loo",
+      "confidence": 0.9494,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0056",
+      "video_id": "video_003",
+      "timestamp": 91.842,
+      "bbox": [
+        219,
+        311,
+        35,
+        10
+      ],
+      "text_raw": "newlook",
+      "text_corrected": "newlook",
+      "text_normalized": "newlook",
+      "text_unaccent": "newlook",
+      "confidence": 0.6855,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_003_f0057",
+      "video_id": "video_003",
+      "timestamp": 92.759,
+      "bbox": [
+        90,
+        289,
+        156,
+        17
+      ],
+      "text_raw": "Its he most wonderful time to witness",
+      "text_corrected": "Its he most wonderful time to witness",
+      "text_normalized": "its he most wonderful time to witness",
+      "text_unaccent": "its he most wonderful time to witness",
+      "confidence": 0.8571,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_003_f0057",
+      "video_id": "video_003",
+      "timestamp": 92.759,
+      "bbox": [
+        82,
+        308,
+        172,
+        18
+      ],
+      "text_raw": "the whelecounty changing into a new look",
+      "text_corrected": "the whelecounty changing into a new look",
+      "text_normalized": "the whelecounty changing into a new look",
+      "text_unaccent": "the whelecounty changing into a new look",
+      "confidence": 0.8588,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_003_f0058",
+      "video_id": "video_003",
+      "timestamp": 95.22,
+      "bbox": [
+        128,
+        303,
+        80,
+        23
+      ],
+      "text_raw": "Happy Tittrestivall",
+      "text_corrected": "Happy Tittrestivall",
+      "text_normalized": "happy tittrestivall",
+      "text_unaccent": "happy tittrestivall",
+      "confidence": 0.6708,
+      "engine": "vietocr"
+    }
+  ]
+}
