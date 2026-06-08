@@ -1,0 +1,296 @@
+{
+  "video_id": "video_008",
+  "total_frames_scanned": 37,
+  "frames_with_text": 8,
+  "total_ocr_records": 14,
+  "frame_texts": [
+    {
+      "frame_id": "video_008_f0001",
+      "full_text": "ASUN38.272727",
+      "full_text_normalized": "asun38.272727",
+      "full_text_unaccent": "asun38.272727"
+    },
+    {
+      "frame_id": "video_008_f0007",
+      "full_text": "57M 27 27 27 0380",
+      "full_text_normalized": "57m 27 27 27 0380",
+      "full_text_unaccent": "57m 27 27 27 0380"
+    },
+    {
+      "frame_id": "video_008_f0008",
+      "full_text": "57M 0380",
+      "full_text_normalized": "57m 0380",
+      "full_text_unaccent": "57m 0380"
+    },
+    {
+      "frame_id": "video_008_f0009",
+      "full_text": "0380 272 MIT",
+      "full_text_normalized": "0380 272 mit",
+      "full_text_unaccent": "0380 272 mit"
+    },
+    {
+      "frame_id": "video_008_f0010",
+      "full_text": "0380 0380",
+      "full_text_normalized": "0380 0380",
+      "full_text_unaccent": "0380 0380"
+    },
+    {
+      "frame_id": "video_008_f0012",
+      "full_text": "0380",
+      "full_text_normalized": "0380",
+      "full_text_unaccent": "0380"
+    },
+    {
+      "frame_id": "video_008_f0014",
+      "full_text": "38.272727",
+      "full_text_normalized": "38.272727",
+      "full_text_unaccent": "38.272727"
+    },
+    {
+      "frame_id": "video_008_f0022",
+      "full_text": "DIEM BAN HOA TET",
+      "full_text_normalized": "diem ban hoa tet",
+      "full_text_unaccent": "diem ban hoa tet"
+    }
+  ],
+  "ocr_details": [
+    {
+      "frame_id": "video_008_f0001",
+      "video_id": "video_008",
+      "timestamp": 1.2,
+      "bbox": [
+        29,
+        19,
+        130,
+        27
+      ],
+      "text_raw": "ASUN38.272727",
+      "text_corrected": "ASUN38.272727",
+      "text_normalized": "asun38.272727",
+      "text_unaccent": "asun38.272727",
+      "confidence": 0.8635,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_008_f0007",
+      "video_id": "video_008",
+      "timestamp": 14.567,
+      "bbox": [
+        292,
+        4,
+        18,
+        16
+      ],
+      "text_raw": "57M",
+      "text_corrected": "57M",
+      "text_normalized": "57m",
+      "text_unaccent": "57m",
+      "confidence": 0.9964,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_008_f0007",
+      "video_id": "video_008",
+      "timestamp": 14.567,
+      "bbox": [
+        2,
+        25,
+        30,
+        11
+      ],
+      "text_raw": "27 27 27",
+      "text_corrected": "27 27 27",
+      "text_normalized": "27 27 27",
+      "text_unaccent": "27 27 27",
+      "confidence": 0.9831,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_008_f0007",
+      "video_id": "video_008",
+      "timestamp": 14.567,
+      "bbox": [
+        292,
+        20,
+        18,
+        16
+      ],
+      "text_raw": "0380",
+      "text_corrected": "0380",
+      "text_normalized": "0380",
+      "text_unaccent": "0380",
+      "confidence": 0.9709,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_008_f0008",
+      "video_id": "video_008",
+      "timestamp": 17.233,
+      "bbox": [
+        186,
+        52,
+        23,
+        23
+      ],
+      "text_raw": "57M",
+      "text_corrected": "57M",
+      "text_normalized": "57m",
+      "text_unaccent": "57m",
+      "confidence": 0.9972,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_008_f0008",
+      "video_id": "video_008",
+      "timestamp": 17.233,
+      "bbox": [
+        185,
+        76,
+        25,
+        20
+      ],
+      "text_raw": "0380",
+      "text_corrected": "0380",
+      "text_normalized": "0380",
+      "text_unaccent": "0380",
+      "confidence": 0.9928,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_008_f0009",
+      "video_id": "video_008",
+      "timestamp": 18.167,
+      "bbox": [
+        307,
+        22,
+        28,
+        26
+      ],
+      "text_raw": "0380",
+      "text_corrected": "0380",
+      "text_normalized": "0380",
+      "text_unaccent": "0380",
+      "confidence": 0.9906,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_008_f0009",
+      "video_id": "video_008",
+      "timestamp": 18.167,
+      "bbox": [
+        4,
+        77,
+        14,
+        8
+      ],
+      "text_raw": "272",
+      "text_corrected": "272",
+      "text_normalized": "272",
+      "text_unaccent": "272",
+      "confidence": 0.9814,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_008_f0009",
+      "video_id": "video_008",
+      "timestamp": 18.167,
+      "bbox": [
+        26,
+        167,
+        45,
+        32
+      ],
+      "text_raw": "MIT",
+      "text_corrected": "MIT",
+      "text_normalized": "mit",
+      "text_unaccent": "mit",
+      "confidence": 0.3133,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_008_f0010",
+      "video_id": "video_008",
+      "timestamp": 19.3,
+      "bbox": [
+        81,
+        0,
+        41,
+        32
+      ],
+      "text_raw": "0380",
+      "text_corrected": "0380",
+      "text_normalized": "0380",
+      "text_unaccent": "0380",
+      "confidence": 0.9636,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_008_f0010",
+      "video_id": "video_008",
+      "timestamp": 19.3,
+      "bbox": [
+        30,
+        241,
+        26,
+        22
+      ],
+      "text_raw": "0380",
+      "text_corrected": "0380",
+      "text_normalized": "0380",
+      "text_unaccent": "0380",
+      "confidence": 0.9825,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_008_f0012",
+      "video_id": "video_008",
+      "timestamp": 21.733,
+      "bbox": [
+        224,
+        0,
+        74,
+        56
+      ],
+      "text_raw": "0380",
+      "text_corrected": "0380",
+      "text_normalized": "0380",
+      "text_unaccent": "0380",
+      "confidence": 0.997,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_008_f0014",
+      "video_id": "video_008",
+      "timestamp": 23.867,
+      "bbox": [
+        54,
+        139,
+        147,
+        126
+      ],
+      "text_raw": "38.272727",
+      "text_corrected": "38.272727",
+      "text_normalized": "38.272727",
+      "text_unaccent": "38.272727",
+      "confidence": 0.9435,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_008_f0022",
+      "video_id": "video_008",
+      "timestamp": 37.4,
+      "bbox": [
+        1,
+        23,
+        111,
+        36
+      ],
+      "text_raw": "DIEM BAN HOA TET",
+      "text_corrected": "DIEM BAN HOA TET",
+      "text_normalized": "diem ban hoa tet",
+      "text_unaccent": "diem ban hoa tet",
+      "confidence": 0.8656,
+      "engine": "paddleocr_rec"
+    }
+  ]
+}

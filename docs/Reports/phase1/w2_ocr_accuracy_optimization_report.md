@@ -3,7 +3,7 @@
 **Kính gửi:** Leader Dự án V-MARS
 **Người thực hiện:** Multimedia Engineer
 **Thời gian:** 2026-05-27
-**Trạng thái Task:** ✅ HOÀN THÀNH (UNBLOCKED)
+**Trạng thái Task:** ⚠️ HOÀN THÀNH (CONDITIONAL)
 
 ---
 
@@ -56,8 +56,8 @@ Ngoài cải thiện độ chính xác, toàn bộ khoản nợ kỹ thuật (te
 ---
 
 ## 5. KẾT LUẬN & ĐỀ XUẤT TIẾP THEO
-- Tác vụ tối ưu W2 OCR Phase 1 đã hoàn thành đầy đủ mục tiêu, thỏa mãn 100% các tiêu chí Definition of Done (DoD) trong hợp đồng.
-- Trạng thái Task đã được chuyển sang **UNBLOCKED**.
+- Tác vụ tối ưu W2 OCR Phase 1 đã hoàn thành (nhưng chuyển thành HD 720p).
+- Trạng thái Task đã được chuyển sang **CONDITIONAL**.
 - **Tiếp theo:** Pipeline đã sẵn sàng, đội Data Engineer / Backend có thể an tâm lấy trọn bộ JSON ở `data/ocr/` để tiến hành index lên FTS5 SQLite.
 
 *(Báo cáo tự động trích xuất từ dữ liệu log thực tế).*

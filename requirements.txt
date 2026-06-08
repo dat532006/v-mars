@@ -32,3 +32,7 @@ httpx
 paddlepaddle
 paddleocr
 vietocr
+
+# ASR & Object Detection (W3)
+faster-whisper
+ultralytics

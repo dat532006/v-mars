@@ -1,0 +1,85 @@
+{
+  "model": "faster-whisper-large-v3",
+  "total_videos": 15,
+  "total_segments": 120,
+  "segments_filtered": 8,
+  "records": [
+    {
+      "video_id": "video_001",
+      "segments": 5,
+      "filtered": 0
+    },
+    {
+      "video_id": "video_002",
+      "segments": 2,
+      "filtered": 0
+    },
+    {
+      "video_id": "video_003",
+      "segments": 4,
+      "filtered": 0
+    },
+    {
+      "video_id": "video_004",
+      "segments": 5,
+      "filtered": 0
+    },
+    {
+      "video_id": "video_005",
+      "segments": 5,
+      "filtered": 0
+    },
+    {
+      "video_id": "video_006",
+      "segments": 2,
+      "filtered": 0
+    },
+    {
+      "video_id": "video_007",
+      "segments": 6,
+      "filtered": 0
+    },
+    {
+      "video_id": "video_008",
+      "segments": 2,
+      "filtered": 0
+    },
+    {
+      "video_id": "video_009",
+      "segments": 2,
+      "filtered": 0
+    },
+    {
+      "video_id": "video_010",
+      "segments": 26,
+      "filtered": 8
+    },
+    {
+      "video_id": "video_011",
+      "segments": 27,
+      "filtered": 0
+    },
+    {
+      "video_id": "video_012",
+      "segments": 10,
+      "filtered": 0
+    },
+    {
+      "video_id": "video_013",
+      "segments": 11,
+      "filtered": 0
+    },
+    {
+      "video_id": "video_014",
+      "segments": 9,
+      "filtered": 0
+    },
+    {
+      "video_id": "video_015",
+      "segments": 4,
+      "filtered": 0
+    }
+  ],
+  "elapsed_time_sec": 1767.01,
+  "created_at": "2026-06-08T17:04:05.729978+00:00"
+}
