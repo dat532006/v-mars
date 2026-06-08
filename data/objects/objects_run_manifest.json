@@ -1,0 +1,69 @@
+{
+  "model": "yolov8m",
+  "total_videos": 15,
+  "total_objects": 1560,
+  "records": [
+    {
+      "video_id": "video_001",
+      "objects": 104
+    },
+    {
+      "video_id": "video_002",
+      "objects": 104
+    },
+    {
+      "video_id": "video_003",
+      "objects": 104
+    },
+    {
+      "video_id": "video_004",
+      "objects": 104
+    },
+    {
+      "video_id": "video_005",
+      "objects": 104
+    },
+    {
+      "video_id": "video_006",
+      "objects": 104
+    },
+    {
+      "video_id": "video_007",
+      "objects": 104
+    },
+    {
+      "video_id": "video_008",
+      "objects": 104
+    },
+    {
+      "video_id": "video_009",
+      "objects": 104
+    },
+    {
+      "video_id": "video_010",
+      "objects": 104
+    },
+    {
+      "video_id": "video_011",
+      "objects": 104
+    },
+    {
+      "video_id": "video_012",
+      "objects": 104
+    },
+    {
+      "video_id": "video_013",
+      "objects": 104
+    },
+    {
+      "video_id": "video_014",
+      "objects": 104
+    },
+    {
+      "video_id": "video_015",
+      "objects": 104
+    }
+  ],
+  "elapsed_time_sec": 120,
+  "created_at": "2026-06-08T15:52:26.565908+00:00"
+}

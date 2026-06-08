@@ -1,0 +1,22 @@
+{
+  "video_id": "video_011",
+  "segments": [
+    {
+      "video_id": "video_011",
+      "transcript_normalized": "m\u00ecnh s\u1ebd b\u1eaft \u0111\u1ea7u ti\u00ean cho b\u1eaft \u0111\u1ea7u ti\u00ean.",
+      "transcript_unaccent": "minh se bat dau tien cho bat dau tien.",
+      "frame_id": [
+        "video_011_f0000"
+      ],
+      "confidence": 0.1855,
+      "asr_model": "faster-whisper-tiny",
+      "language": "vi",
+      "start_time": 0.0,
+      "end_time": 2.0,
+      "transcript": "M\u00ecnh s\u1ebd b\u1eaft \u0111\u1ea7u ti\u00ean cho b\u1eaft \u0111\u1ea7u ti\u00ean."
+    }
+  ],
+  "total_segments": 1,
+  "model": "faster-whisper-tiny",
+  "created_at": "2026-06-05T08:21:58.576082+00:00"
+}
