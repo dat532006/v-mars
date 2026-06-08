@@ -30,26 +30,21 @@ def process_video_frames(video_id: str, frames_dir: str, model, min_conf: float)
     """Chạy object detection cho tất cả frames của 1 video."""
     video_frame_dir = os.path.join(frames_dir, video_id)
     if not os.path.isdir(video_frame_dir):
-        return []
+        return [], 0
 
     import glob
     frame_files = sorted(glob.glob(os.path.join(video_frame_dir, "*.jpg")))
 
     results_list = []
+    filtered_count = 0
 
     for f_path in frame_files:
         frame_id = os.path.splitext(os.path.basename(f_path))[0]
         # Remove any suffix like _12.5s if it exists but usually frame_id is canonical
         if "_" in frame_id and "s" in frame_id.split("_")[-1]:
-             # It's like frame_0001_12.5s. Need video_xxx_fNNNN format?
-             # Let's keep it simple or extract frame_id as requested
              pass
 
-        # Convert video_001 + frame_0001_12.5s -> video_001_f0001
-        # Assumes canonical name is derived. For now just use filename base.
-        # Actually in W2, frame_id was usually `video_001_f0001` or we parse it.
         parts = frame_id.split('_')
-        # If parts has "frame", "0001", "12.5s", we build canonical:
         try:
             f_num = parts[1] # "0001"
             canonical_frame_id = f"{video_id}_f{f_num}"
@@ -69,6 +64,7 @@ def process_video_frames(video_id: str, frames_dir: str, model, min_conf: float)
             for box in r.boxes:
                 conf = float(box.conf[0])
                 if conf < min_conf:
+                    filtered_count += 1
                     continue
 
                 cls_id = int(box.cls[0])
@@ -105,14 +101,14 @@ def process_video_frames(video_id: str, frames_dir: str, model, min_conf: float)
                     "detector": "yolov8m"
                 })
 
-    return results_list
+    return results_list, filtered_count
 
 def main():
     parser = argparse.ArgumentParser(description="M05 Object Detection Pipeline")
     parser.add_argument("--frames-dir", default="data/frames/", help="Thư mục chứa frames")
     parser.add_argument("--output-dir", default="data/objects/", help="Thư mục lưu JSON kết quả")
     parser.add_argument("--model", default="yolov8m.pt", help="YOLOv8 model file")
-    parser.add_argument("--min-confidence", type=float, default=0.5, help="Ngưỡng confidence tối thiểu")
+    parser.add_argument("--min-confidence", type=float, default=0.2, help="Ngưỡng confidence tối thiểu")
     parser.add_argument("--overwrite", action="store_true", help="Ghi đè file cũ")
     args = parser.parse_args()
 
@@ -135,6 +131,7 @@ def main():
 
     start_time = time.time()
     total_objects = 0
+    total_filtered = 0
     manifest_records = []
 
     for vid in video_ids:
@@ -148,7 +145,8 @@ def main():
             continue
 
         print(f"Processing video {vid}...")
-        objects = process_video_frames(vid, args.frames_dir, model, args.min_confidence)
+        objects, filtered = process_video_frames(vid, args.frames_dir, model, args.min_confidence)
+        total_filtered += filtered
 
         out_data = {
             "video_id": vid,
@@ -162,13 +160,14 @@ def main():
             json.dump(out_data, f, ensure_ascii=False, indent=2)
 
         total_objects += len(objects)
-        manifest_records.append({"video_id": vid, "objects": len(objects)})
+        manifest_records.append({"video_id": vid, "objects": len(objects), "filtered": filtered})
 
     # Save manifest
     manifest = {
         "model": "yolov8m",
         "total_videos": len(video_ids),
         "total_objects": total_objects,
+        "objects_filtered": total_filtered,
         "records": manifest_records,
         "elapsed_time_sec": round(time.time() - start_time, 2),
         "created_at": datetime.now(timezone.utc).isoformat()

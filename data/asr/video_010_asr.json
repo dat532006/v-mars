@@ -3,20 +3,292 @@
   "segments": [
     {
       "video_id": "video_010",
-      "transcript_normalized": "m\u00ecnh s\u1ebd b\u1eaft \u0111\u1ea7u ti\u00ean cho b\u1eaft \u0111\u1ea7u ti\u00ean.",
-      "transcript_unaccent": "minh se bat dau tien cho bat dau tien.",
-      "frame_id": [
-        "video_010_f0000"
-      ],
-      "confidence": 0.1855,
-      "asr_model": "faster-whisper-tiny",
-      "language": "vi",
       "start_time": 0.0,
-      "end_time": 2.0,
-      "transcript": "M\u00ecnh s\u1ebd b\u1eaft \u0111\u1ea7u ti\u00ean cho b\u1eaft \u0111\u1ea7u ti\u00ean."
+      "end_time": 11.62,
+      "transcript": "Good morning. I want to thank everybody for coming out today on this important topic.",
+      "transcript_normalized": "good morning. i want to thank everybody for coming out today on this important topic.",
+      "transcript_unaccent": "good morning. i want to thank everybody for coming out today on this important topic.",
+      "confidence": 0.8176,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_010",
+      "start_time": 12.36,
+      "end_time": 17.24,
+      "transcript": "Again, the title, Toxic Legacy, Has Agent Orange Hurt the Children of Vietnam Vets?",
+      "transcript_normalized": "again, the title, toxic legacy, has agent orange hurt the children of vietnam vets?",
+      "transcript_unaccent": "again, the title, toxic legacy, has agent orange hurt the children of vietnam vets?",
+      "confidence": 0.8176,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_010",
+      "start_time": 18.76,
+      "end_time": 24.28,
+      "transcript": "My name is Mike Hickson-Ball. I'm a military reporter for the Virginian Pilot newspaper down in Norfolk.",
+      "transcript_normalized": "my name is mike hickson-ball. i'm a military reporter for the virginian pilot newspaper down in norfolk.",
+      "transcript_unaccent": "my name is mike hickson-ball. i'm a military reporter for the virginian pilot newspaper down in norfolk.",
+      "confidence": 0.8176,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_010",
+      "start_time": 25.32,
+      "end_time": 29.46,
+      "transcript": "And I'm going to tell you a little bit about how we came upon this topic and how we got here.",
+      "transcript_normalized": "and i'm going to tell you a little bit about how we came upon this topic and how we got here.",
+      "transcript_unaccent": "and i'm going to tell you a little bit about how we came upon this topic and how we got here.",
+      "confidence": 0.8176,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_010",
+      "start_time": 29.46,
+      "end_time": 49.98,
+      "transcript": "Last year, the newspaper spent, I and several other staffers spent several months retelling the story of the Vietnam War 50 years after the first ground troops arrived in country and 40 years after the air left out of Saigon.",
+      "transcript_normalized": "last year, the newspaper spent, i and several other staffers spent several months retelling the story of the vietnam war 50 years after the first ground troops arrived in country and 40 years after the air left out of saigon.",
+      "transcript_unaccent": "last year, the newspaper spent, i and several other staffers spent several months retelling the story of the vietnam war 50 years after the first ground troops arrived in country and 40 years after the air left out of saigon.",
+      "confidence": 0.8918,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_010",
+      "start_time": 50.4,
+      "end_time": 58.98,
+      "transcript": "And in the course of that reporting, we talked to dozens of Vietnam veterans, heard their stories about their time in country.",
+      "transcript_normalized": "and in the course of that reporting, we talked to dozens of vietnam veterans, heard their stories about their time in country.",
+      "transcript_unaccent": "and in the course of that reporting, we talked to dozens of vietnam veterans, heard their stories about their time in country.",
+      "confidence": 0.8918,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_010",
+      "start_time": 59.46,
+      "end_time": 63.0,
+      "transcript": "And we chronicled those over the course of several stories.",
+      "transcript_normalized": "and we chronicled those over the course of several stories.",
+      "transcript_unaccent": "and we chronicled those over the course of several stories.",
+      "confidence": 0.8519,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_010",
+      "start_time": 63.42,
+      "end_time": 72.08,
+      "transcript": "And we also talked to them about what this war has meant to them and to society all these decades later.",
+      "transcript_normalized": "and we also talked to them about what this war has meant to them and to society all these decades later.",
+      "transcript_unaccent": "and we also talked to them about what this war has meant to them and to society all these decades later.",
+      "confidence": 0.8519,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_010",
+      "start_time": 73.14,
+      "end_time": 78.98,
+      "transcript": "And something that came up again and again was Agent Orange.",
+      "transcript_normalized": "and something that came up again and again was agent orange.",
+      "transcript_unaccent": "and something that came up again and again was agent orange.",
+      "confidence": 0.8519,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_010",
+      "start_time": 79.98,
+      "end_time": 88.56,
+      "transcript": "And I was surprised to learn that there are still unsettled questions about the chemicals and its impact on veterans' health.",
+      "transcript_normalized": "and i was surprised to learn that there are still unsettled questions about the chemicals and its impact on veterans' health.",
+      "transcript_unaccent": "and i was surprised to learn that there are still unsettled questions about the chemicals and its impact on veterans' health.",
+      "confidence": 0.8519,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_010",
+      "start_time": 89.46,
+      "end_time": 93.9,
+      "transcript": "And in particular, it introduced me to a topic that I'd never heard of before.",
+      "transcript_normalized": "and in particular, it introduced me to a topic that i'd never heard of before.",
+      "transcript_unaccent": "and in particular, it introduced me to a topic that i'd never heard of before.",
+      "confidence": 0.8654,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_010",
+      "start_time": 94.36,
+      "end_time": 102.66,
+      "transcript": "The idea that a child of a veteran who was exposed could be harmed somehow.",
+      "transcript_normalized": "the idea that a child of a veteran who was exposed could be harmed somehow.",
+      "transcript_unaccent": "the idea that a child of a veteran who was exposed could be harmed somehow.",
+      "confidence": 0.8654,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_010",
+      "start_time": 103.44,
+      "end_time": 109.92,
+      "transcript": "And as we looked into that, we ended up linking up with ProPublica, a non-profit journalism organization in New York.",
+      "transcript_normalized": "and as we looked into that, we ended up linking up with propublica, a non-profit journalism organization in new york.",
+      "transcript_unaccent": "and as we looked into that, we ended up linking up with propublica, a non-profit journalism organization in new york.",
+      "confidence": 0.8654,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_010",
+      "start_time": 110.56,
+      "end_time": 113.4,
+      "transcript": "And we've been digging into this question for a year.",
+      "transcript_normalized": "and we've been digging into this question for a year.",
+      "transcript_unaccent": "and we've been digging into this question for a year.",
+      "confidence": 0.8654,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_010",
+      "start_time": 114.88,
+      "end_time": 119.32,
+      "transcript": "And what we've found to this point is that there's still a lot that isn't known.",
+      "transcript_normalized": "and what we've found to this point is that there's still a lot that isn't known.",
+      "transcript_unaccent": "and what we've found to this point is that there's still a lot that isn't known.",
+      "confidence": 0.8654,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_010",
+      "start_time": 119.46,
+      "end_time": 128.36,
+      "transcript": "There are thousands of anecdotes across the country of veterans and their children who feel as though, you know, the proof is there.",
+      "transcript_normalized": "there are thousands of anecdotes across the country of veterans and their children who feel as though, you know, the proof is there.",
+      "transcript_unaccent": "there are thousands of anecdotes across the country of veterans and their children who feel as though, you know, the proof is there.",
+      "confidence": 0.8235,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_010",
+      "start_time": 128.52,
+      "end_time": 131.14,
+      "transcript": "I mean, they live these struggles.",
+      "transcript_normalized": "i mean, they live these struggles.",
+      "transcript_unaccent": "i mean, they live these struggles.",
+      "confidence": 0.8235,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_010",
+      "start_time": 131.94,
+      "end_time": 137.86,
+      "transcript": "But the science, for whatever reason, has not bared that out yet.",
+      "transcript_normalized": "but the science, for whatever reason, has not bared that out yet.",
+      "transcript_unaccent": "but the science, for whatever reason, has not bared that out yet.",
+      "confidence": 0.8235,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_010",
+      "start_time": 138.02,
+      "end_time": 140.86,
+      "transcript": "And there's a ton of research that just hasn't been done.",
+      "transcript_normalized": "and there's a ton of research that just hasn't been done.",
+      "transcript_unaccent": "and there's a ton of research that just hasn't been done.",
+      "confidence": 0.8235,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_010",
+      "start_time": 140.86,
+      "end_time": 143.82,
+      "transcript": "And so today we're here to talk about that.",
+      "transcript_normalized": "and so today we're here to talk about that.",
+      "transcript_unaccent": "and so today we're here to talk about that.",
+      "confidence": 0.8235,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_010",
+      "start_time": 144.06,
+      "end_time": 147.72,
+      "transcript": "To talk about what we don't know, what we do know.",
+      "transcript_normalized": "to talk about what we don't know, what we do know.",
+      "transcript_unaccent": "to talk about what we don't know, what we do know.",
+      "confidence": 0.8235,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_010",
+      "start_time": 148.44,
+      "end_time": 148.86,
+      "transcript": "And, you know...",
+      "transcript_normalized": "and, you know...",
+      "transcript_unaccent": "and, you know...",
+      "confidence": 0.8235,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_010",
+      "start_time": 149.46,
+      "end_time": 160.16,
+      "transcript": "Once the science does show, if there's a link, what that means in terms of society's responsibility to the child of a veteran.",
+      "transcript_normalized": "once the science does show, if there's a link, what that means in terms of society's responsibility to the child of a veteran.",
+      "transcript_unaccent": "once the science does show, if there's a link, what that means in terms of society's responsibility to the child of a veteran.",
+      "confidence": 0.8192,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_010",
+      "start_time": 160.44,
+      "end_time": 164.16,
+      "transcript": "You know, someone who did not sign up for war but is somehow affected by it.",
+      "transcript_normalized": "you know, someone who did not sign up for war but is somehow affected by it.",
+      "transcript_unaccent": "you know, someone who did not sign up for war but is somehow affected by it.",
+      "confidence": 0.8192,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_010",
+      "start_time": 165.86,
+      "end_time": 176.2,
+      "transcript": "So, in case you have any doubt about the passion and, you know, the way people are affected by this issue,",
+      "transcript_normalized": "so, in case you have any doubt about the passion and, you know, the way people are affected by this issue,",
+      "transcript_unaccent": "so, in case you have any doubt about the passion and, you know, the way people are affected by this issue,",
+      "confidence": 0.8192,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_010",
+      "start_time": 176.2,
+      "end_time": 179.4,
+      "transcript": "we have people in here today who trust...",
+      "transcript_normalized": "we have people in here today who trust...",
+      "transcript_unaccent": "we have people in here today who trust...",
+      "confidence": 0.8192,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
     }
   ],
-  "total_segments": 1,
-  "model": "faster-whisper-tiny",
-  "created_at": "2026-06-05T08:21:58.576082+00:00"
+  "total_segments": 26,
+  "model": "faster-whisper-large-v3",
+  "created_at": "2026-06-08T16:51:21.105506+00:00"
 }

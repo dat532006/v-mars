@@ -3,20 +3,50 @@
   "segments": [
     {
       "video_id": "video_003",
-      "transcript_normalized": "m\u00ecnh s\u1ebd b\u1eaft \u0111\u1ea7u ti\u00ean cho b\u1eaft \u0111\u1ea7u ti\u00ean.",
-      "transcript_unaccent": "minh se bat dau tien cho bat dau tien.",
-      "frame_id": [
-        "video_003_f0000"
-      ],
-      "confidence": 0.1855,
-      "asr_model": "faster-whisper-tiny",
-      "language": "vi",
       "start_time": 0.0,
-      "end_time": 2.0,
-      "transcript": "M\u00ecnh s\u1ebd b\u1eaft \u0111\u1ea7u ti\u00ean cho b\u1eaft \u0111\u1ea7u ti\u00ean."
+      "end_time": 29.98,
+      "transcript": "Hãy subscribe cho kênh La La School Để không bỏ lỡ những video hấp dẫn",
+      "transcript_normalized": "hãy subscribe cho kênh la la school để không bỏ lỡ những video hấp dẫn",
+      "transcript_unaccent": "hay subscribe cho kenh la la school de khong bo lo nhung video hap dan",
+      "confidence": 0.921,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_003",
+      "start_time": 30.0,
+      "end_time": 59.98,
+      "transcript": "Hãy subscribe cho kênh La La La School Để không bỏ lỡ những video hấp dẫn",
+      "transcript_normalized": "hãy subscribe cho kênh la la la school để không bỏ lỡ những video hấp dẫn",
+      "transcript_unaccent": "hay subscribe cho kenh la la la school de khong bo lo nhung video hap dan",
+      "confidence": 0.9983,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_003",
+      "start_time": 60.0,
+      "end_time": 89.98,
+      "transcript": "Hãy subscribe cho kênh La La La School Để không bỏ lỡ những video hấp dẫn",
+      "transcript_normalized": "hãy subscribe cho kênh la la la school để không bỏ lỡ những video hấp dẫn",
+      "transcript_unaccent": "hay subscribe cho kenh la la la school de khong bo lo nhung video hap dan",
+      "confidence": 0.9958,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_003",
+      "start_time": 90.0,
+      "end_time": 119.98,
+      "transcript": "Hãy subscribe cho kênh La La La School Để không bỏ lỡ những video hấp dẫn",
+      "transcript_normalized": "hãy subscribe cho kênh la la la school để không bỏ lỡ những video hấp dẫn",
+      "transcript_unaccent": "hay subscribe cho kenh la la la school de khong bo lo nhung video hap dan",
+      "confidence": 0.9748,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
     }
   ],
-  "total_segments": 1,
-  "model": "faster-whisper-tiny",
-  "created_at": "2026-06-05T08:21:58.576082+00:00"
+  "total_segments": 4,
+  "model": "faster-whisper-large-v3",
+  "created_at": "2026-06-08T16:37:07.785606+00:00"
 }

@@ -52,28 +52,17 @@ def load_model(device: str = "cpu"):
         model = WhisperModel("medium", device=device, compute_type="int8")
         return model, "faster-whisper-medium"
 
-def process_video(video_path: str, video_id: str, model, model_name: str) -> list:
+def process_video(video_path: str, video_id: str, model, model_name: str, min_conf: float) -> tuple[list, int]:
     """Run ASR on a single video."""
     print(f"Transcribing {video_id}...")
     try:
         segments, info = model.transcribe(video_path, language="vi", beam_size=5)
     except Exception as e:
         print(f"Error transcribing {video_id}: {e}")
-        return []
-
-    # Load frame metadata to map frame_ids and check audio_status
-    metadata_path = f"data/metadata/{video_id}_frames.json"
-    frame_list = []
-    if os.path.exists(metadata_path):
-        with open(metadata_path, 'r', encoding='utf-8') as f:
-            meta_data = json.load(f)
-            # Skip videos without audio
-            if not meta_data.get("has_audio", True):
-                print(f"Skipping {video_id} - no audio detected in metadata.")
-                return []
-            frame_list = meta_data.get("frames", [])
+        return [], 0
 
     results = []
+    filtered_count = 0
     seg_idx = 1
     for segment in segments:
         text_raw = segment.text.strip()
@@ -83,21 +72,15 @@ def process_video(video_path: str, video_id: str, model, model_name: str) -> lis
         text_normalized = normalize_text(text_raw)
         text_unaccent = remove_accents(text_normalized)
 
-        # Check confidence (faster-whisper provides avg_logprob and no_speech_prob)
-        # We can approximate confidence as exp(avg_logprob)
+        # Check confidence
         import math
         confidence = math.exp(segment.avg_logprob)
-        if confidence < 0.2:
+        if confidence < min_conf:
+            filtered_count += 1
             continue
 
         start_time = round(segment.start, 2)
         end_time = round(segment.end, 2)
-
-        # Map frames that fall within this segment
-        mapped_frames = [
-            frm["frame_id"] for frm in frame_list
-            if start_time <= frm["timestamp"] <= end_time
-        ]
 
         results.append({
             "video_id": video_id,
@@ -106,20 +89,20 @@ def process_video(video_path: str, video_id: str, model, model_name: str) -> lis
             "transcript": text_raw,
             "transcript_normalized": text_normalized,
             "transcript_unaccent": text_unaccent,
-            "frame_id": mapped_frames,
             "confidence": round(confidence, 4),
             "asr_model": model_name,
             "language": "vi"
         })
         seg_idx += 1
 
-    return results
+    return results, filtered_count
 
 def main():
     parser = argparse.ArgumentParser(description="M04 ASR Pipeline")
     parser.add_argument("--raw-dir", default="data/raw/", help="Thư mục chứa video gốc")
     parser.add_argument("--output-dir", default="data/asr/", help="Thư mục lưu JSON kết quả")
     parser.add_argument("--device", default="cpu", choices=["cpu", "cuda"], help="Device chạy mô hình")
+    parser.add_argument("--min-confidence", type=float, default=0.2, help="Ngưỡng confidence tối thiểu")
     parser.add_argument("--overwrite", action="store_true", help="Ghi đè file cũ")
     args = parser.parse_args()
 
@@ -134,6 +117,7 @@ def main():
 
     manifest_records = []
     total_segments = 0
+    total_filtered = 0
     start_time = time.time()
 
     for v_path in video_paths:
@@ -147,7 +131,8 @@ def main():
                 total_segments += len(data.get("segments", []))
             continue
 
-        results = process_video(v_path, video_id, model, model_name)
+        results, filtered = process_video(v_path, video_id, model, model_name, args.min_confidence)
+        total_filtered += filtered
 
         # Lọc các đoạn tự tin quá thấp nếu cần, ở đây giữ tất cả để Index quyết định
         out_data = {
@@ -162,13 +147,14 @@ def main():
             json.dump(out_data, f, ensure_ascii=False, indent=2)
 
         total_segments += len(results)
-        manifest_records.append({"video_id": video_id, "segments": len(results)})
+        manifest_records.append({"video_id": video_id, "segments": len(results), "filtered": filtered})
 
     # Save manifest
     manifest = {
         "model": model_name,
         "total_videos": len(video_paths),
         "total_segments": total_segments,
+        "segments_filtered": total_filtered,
         "records": manifest_records,
         "elapsed_time_sec": round(time.time() - start_time, 2),
         "created_at": datetime.now(timezone.utc).isoformat()

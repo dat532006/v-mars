@@ -3,20 +3,28 @@
   "segments": [
     {
       "video_id": "video_009",
-      "transcript_normalized": "m\u00ecnh s\u1ebd b\u1eaft \u0111\u1ea7u ti\u00ean cho b\u1eaft \u0111\u1ea7u ti\u00ean.",
-      "transcript_unaccent": "minh se bat dau tien cho bat dau tien.",
-      "frame_id": [
-        "video_009_f0000"
-      ],
-      "confidence": 0.1855,
-      "asr_model": "faster-whisper-tiny",
-      "language": "vi",
       "start_time": 0.0,
-      "end_time": 2.0,
-      "transcript": "M\u00ecnh s\u1ebd b\u1eaft \u0111\u1ea7u ti\u00ean cho b\u1eaft \u0111\u1ea7u ti\u00ean."
+      "end_time": 29.98,
+      "transcript": "Hẹn gặp lại các bạn trong những video tiếp theo.",
+      "transcript_normalized": "hẹn gặp lại các bạn trong những video tiếp theo.",
+      "transcript_unaccent": "hen gap lai cac ban trong nhung video tiep theo.",
+      "confidence": 0.7825,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_009",
+      "start_time": 30.0,
+      "end_time": 59.98,
+      "transcript": "Hẹn gặp lại các bạn trong những video tiếp theo.",
+      "transcript_normalized": "hẹn gặp lại các bạn trong những video tiếp theo.",
+      "transcript_unaccent": "hen gap lai cac ban trong nhung video tiep theo.",
+      "confidence": 0.9933,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
     }
   ],
-  "total_segments": 1,
-  "model": "faster-whisper-tiny",
-  "created_at": "2026-06-05T08:21:58.576082+00:00"
+  "total_segments": 2,
+  "model": "faster-whisper-large-v3",
+  "created_at": "2026-06-08T16:43:21.528376+00:00"
 }

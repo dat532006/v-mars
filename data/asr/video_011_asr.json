@@ -3,20 +3,303 @@
   "segments": [
     {
       "video_id": "video_011",
-      "transcript_normalized": "m\u00ecnh s\u1ebd b\u1eaft \u0111\u1ea7u ti\u00ean cho b\u1eaft \u0111\u1ea7u ti\u00ean.",
-      "transcript_unaccent": "minh se bat dau tien cho bat dau tien.",
-      "frame_id": [
-        "video_011_f0000"
-      ],
-      "confidence": 0.1855,
-      "asr_model": "faster-whisper-tiny",
-      "language": "vi",
       "start_time": 0.0,
-      "end_time": 2.0,
-      "transcript": "M\u00ecnh s\u1ebd b\u1eaft \u0111\u1ea7u ti\u00ean cho b\u1eaft \u0111\u1ea7u ti\u00ean."
+      "end_time": 21.84,
+      "transcript": "Hey hello there and welcome to this edition of the EV revolution show my name is Kenneth",
+      "transcript_normalized": "hey hello there and welcome to this edition of the ev revolution show my name is kenneth",
+      "transcript_unaccent": "hey hello there and welcome to this edition of the ev revolution show my name is kenneth",
+      "confidence": 0.7738,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_011",
+      "start_time": 21.84,
+      "end_time": 27.84,
+      "transcript": "Borkor your host for this episode where it's a special episode where I'm featuring the manufacturer",
+      "transcript_normalized": "borkor your host for this episode where it's a special episode where i'm featuring the manufacturer",
+      "transcript_unaccent": "borkor your host for this episode where it's a special episode where i'm featuring the manufacturer",
+      "confidence": 0.7738,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_011",
+      "start_time": 27.84,
+      "end_time": 35.1,
+      "transcript": "Vinfast from Vietnam now I talked about them oh earlier last year and got a tremendous uptake and",
+      "transcript_normalized": "vinfast from vietnam now i talked about them oh earlier last year and got a tremendous uptake and",
+      "transcript_unaccent": "vinfast from vietnam now i talked about them oh earlier last year and got a tremendous uptake and",
+      "confidence": 0.8972,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_011",
+      "start_time": 35.1,
+      "end_time": 38.88,
+      "transcript": "I've been following these guys for quite some time I talked about them a few shows ago as well",
+      "transcript_normalized": "i've been following these guys for quite some time i talked about them a few shows ago as well",
+      "transcript_unaccent": "i've been following these guys for quite some time i talked about them a few shows ago as well",
+      "confidence": 0.8972,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_011",
+      "start_time": 38.88,
+      "end_time": 43.56,
+      "transcript": "well they've come out with a lot more stuff since the Los Angeles auto show they've come out with a",
+      "transcript_normalized": "well they've come out with a lot more stuff since the los angeles auto show they've come out with a",
+      "transcript_unaccent": "well they've come out with a lot more stuff since the los angeles auto show they've come out with a",
+      "confidence": 0.8972,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_011",
+      "start_time": 43.56,
+      "end_time": 49.56,
+      "transcript": "full reveal of their products so I want to take this episode to devote specifically to Vinfast",
+      "transcript_normalized": "full reveal of their products so i want to take this episode to devote specifically to vinfast",
+      "transcript_unaccent": "full reveal of their products so i want to take this episode to devote specifically to vinfast",
+      "confidence": 0.8972,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_011",
+      "start_time": 49.56,
+      "end_time": 54.24,
+      "transcript": "so that you can learn a lot more about it so thanks for tuning in on YouTube if you are",
+      "transcript_normalized": "so that you can learn a lot more about it so thanks for tuning in on youtube if you are",
+      "transcript_unaccent": "so that you can learn a lot more about it so thanks for tuning in on youtube if you are",
+      "confidence": 0.8972,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_011",
+      "start_time": 54.24,
+      "end_time": 57.78,
+      "transcript": "appreciate you taking the time so just sit back and let me get",
+      "transcript_normalized": "appreciate you taking the time so just sit back and let me get",
+      "transcript_unaccent": "appreciate you taking the time so just sit back and let me get",
+      "confidence": 0.8972,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_011",
+      "start_time": 57.84,
+      "end_time": 67.14,
+      "transcript": "you up to speed I guess with Vinfast now one of the OEMs that I did leave off of my 2022 list of",
+      "transcript_normalized": "you up to speed i guess with vinfast now one of the oems that i did leave off of my 2022 list of",
+      "transcript_unaccent": "you up to speed i guess with vinfast now one of the oems that i did leave off of my 2022 list of",
+      "confidence": 0.8955,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_011",
+      "start_time": 67.14,
+      "end_time": 73.62,
+      "transcript": "EVs hitting the shores that episode I did a little while ago was Vinfast and they are aggressively",
+      "transcript_normalized": "evs hitting the shores that episode i did a little while ago was vinfast and they are aggressively",
+      "transcript_unaccent": "evs hitting the shores that episode i did a little while ago was vinfast and they are aggressively",
+      "confidence": 0.8955,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_011",
+      "start_time": 73.62,
+      "end_time": 79.38,
+      "transcript": "rolling into the North American and European markets and last week they laid out their North",
+      "transcript_normalized": "rolling into the north american and european markets and last week they laid out their north",
+      "transcript_unaccent": "rolling into the north american and european markets and last week they laid out their north",
+      "confidence": 0.8955,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_011",
+      "start_time": 79.38,
+      "end_time": 87.12,
+      "transcript": "American plans at CES 2022 in Las Vegas now these plans include launching five new all electrics",
+      "transcript_normalized": "american plans at ces 2022 in las vegas now these plans include launching five new all electrics",
+      "transcript_unaccent": "american plans at ces 2022 in las vegas now these plans include launching five new all electrics",
+      "confidence": 0.8955,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_011",
+      "start_time": 87.84,
+      "end_time": 95.94,
+      "transcript": "market targeted at the subcompact compact midsize and full size segments and these are named the",
+      "transcript_normalized": "market targeted at the subcompact compact midsize and full size segments and these are named the",
+      "transcript_unaccent": "market targeted at the subcompact compact midsize and full size segments and these are named the",
+      "confidence": 0.8471,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_011",
+      "start_time": 95.94,
+      "end_time": 106.98,
+      "transcript": "VF5 6 7 VF8 and VF9 for Canada they will provide four of these vehicles the VF6 7 8 and 9 models",
+      "transcript_normalized": "vf5 6 7 vf8 and vf9 for canada they will provide four of these vehicles the vf6 7 8 and 9 models",
+      "transcript_unaccent": "vf5 6 7 vf8 and vf9 for canada they will provide four of these vehicles the vf6 7 8 and 9 models",
+      "confidence": 0.8471,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_011",
+      "start_time": 106.98,
+      "end_time": 115.02,
+      "transcript": "and all of the all of these models are SUVs now before I get into the vehicle details here is an",
+      "transcript_normalized": "and all of the all of these models are suvs now before i get into the vehicle details here is an",
+      "transcript_unaccent": "and all of the all of these models are suvs now before i get into the vehicle details here is an",
+      "confidence": 0.8471,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_011",
+      "start_time": 115.02,
+      "end_time": 117.66,
+      "transcript": "interview I did last week with one of the",
+      "transcript_normalized": "interview i did last week with one of the",
+      "transcript_unaccent": "interview i did last week with one of the",
+      "confidence": 0.8471,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_011",
+      "start_time": 117.84,
+      "end_time": 124.92,
+      "transcript": "Vinfast Auto executives we talked about who Vinfast is what is their background and further",
+      "transcript_normalized": "vinfast auto executives we talked about who vinfast is what is their background and further",
+      "transcript_unaccent": "vinfast auto executives we talked about who vinfast is what is their background and further",
+      "confidence": 0.8619,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_011",
+      "start_time": 124.92,
+      "end_time": 132.18,
+      "transcript": "details into their 2022 plans so sit back and listen to this interview all right so as part of",
+      "transcript_normalized": "details into their 2022 plans so sit back and listen to this interview all right so as part of",
+      "transcript_unaccent": "details into their 2022 plans so sit back and listen to this interview all right so as part of",
+      "confidence": 0.8619,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_011",
+      "start_time": 132.18,
+      "end_time": 137.16,
+      "transcript": "this episode I've been fortunate enough to reach out and connect with some people here in Vinfast",
+      "transcript_normalized": "this episode i've been fortunate enough to reach out and connect with some people here in vinfast",
+      "transcript_unaccent": "this episode i've been fortunate enough to reach out and connect with some people here in vinfast",
+      "confidence": 0.8619,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_011",
+      "start_time": 137.16,
+      "end_time": 145.32,
+      "transcript": "Auto Canada and I've got Mr Hans Alsred he's the chief sales officer for Vinfast Office for Vinfast",
+      "transcript_normalized": "auto canada and i've got mr hans alsred he's the chief sales officer for vinfast office for vinfast",
+      "transcript_unaccent": "auto canada and i've got mr hans alsred he's the chief sales officer for vinfast office for vinfast",
+      "confidence": 0.8619,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_011",
+      "start_time": 145.32,
+      "end_time": 146.88,
+      "transcript": "Auto Canada excuse me",
+      "transcript_normalized": "auto canada excuse me",
+      "transcript_unaccent": "auto canada excuse me",
+      "confidence": 0.8619,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_011",
+      "start_time": 147.84,
+      "end_time": 159.24,
+      "transcript": "I'm great I'm I'm just back from from CES and our launch of three new vehicles and things could be",
+      "transcript_normalized": "i'm great i'm i'm just back from from ces and our launch of three new vehicles and things could be",
+      "transcript_unaccent": "i'm great i'm i'm just back from from ces and our launch of three new vehicles and things could be",
+      "confidence": 0.889,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_011",
+      "start_time": 159.24,
+      "end_time": 164.76,
+      "transcript": "better it's an exciting time for Vinfast and I I thought I would get uh yourself on the line just",
+      "transcript_normalized": "better it's an exciting time for vinfast and i i thought i would get uh yourself on the line just",
+      "transcript_unaccent": "better it's an exciting time for vinfast and i i thought i would get uh yourself on the line just",
+      "confidence": 0.889,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_011",
+      "start_time": 164.76,
+      "end_time": 170.28,
+      "transcript": "to spend a few minutes to kind of bring a little bit uh more of a corporate perspective on on what",
+      "transcript_normalized": "to spend a few minutes to kind of bring a little bit uh more of a corporate perspective on on what",
+      "transcript_unaccent": "to spend a few minutes to kind of bring a little bit uh more of a corporate perspective on on what",
+      "confidence": 0.889,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_011",
+      "start_time": 170.28,
+      "end_time": 175.32,
+      "transcript": "I'm talking about all the announcements that came out of CES over the last day or so as some of my",
+      "transcript_normalized": "i'm talking about all the announcements that came out of ces over the last day or so as some of my",
+      "transcript_unaccent": "i'm talking about all the announcements that came out of ces over the last day or so as some of my",
+      "confidence": 0.889,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_011",
+      "start_time": 175.32,
+      "end_time": 177.72,
+      "transcript": "viewers and listeners know I've been following the company for",
+      "transcript_normalized": "viewers and listeners know i've been following the company for",
+      "transcript_unaccent": "viewers and listeners know i've been following the company for",
+      "confidence": 0.889,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_011",
+      "start_time": 177.84,
+      "end_time": 180.0,
+      "transcript": "well over a year now and very",
+      "transcript_normalized": "well over a year now and very",
+      "transcript_unaccent": "well over a year now and very",
+      "confidence": 0.777,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
     }
   ],
-  "total_segments": 1,
-  "model": "faster-whisper-tiny",
-  "created_at": "2026-06-05T08:21:58.576082+00:00"
+  "total_segments": 27,
+  "model": "faster-whisper-large-v3",
+  "created_at": "2026-06-08T16:54:24.629758+00:00"
 }
