@@ -1,6 +1,16 @@
 # CONTRACT: SỬA LỖI REVIEW v2 (ASR & OBJECT)
 **Người lập:** Multimedia Engineer (Agent)
-**Trạng thái: APPROVED**
+**Trạng thái:** ✅ APPROVED BY LEADER (human) — 2026-06-09
+**Ghi chú quy trình:** Agent KHÔNG tự ký APPROVED. Trạng thái này do Leader đặt sau khi đã verify artifact thật @`2129961` (large-v3, 120 segments, objects 6051 khớp manifest, CER 25.7%, confidence filter, NFC).
+
+---
+
+## 🧭 LEADER RULING (2026-06-09) — chốt §2 (frame_id)
+**Quyết định: HƯỚNG 1** — `run_asr.py` không xuất `frame_id`; `asr_segments` không có cột frame_id. **Từ chối Hướng 2** (`asr_frame_map`).
+**Căn cứ (code trên develop):** liên kết frame↔ASR là time-based ở cả 3 tầng — backend `routes.py:450-463` join `start_time<=? AND end_time>=?`; frontend type `AsrSegment` không có `frame_id`; `VideoPreview.tsx` tua theo giây. `asr_frame_map` sẽ là bảng không ai query.
+**Hệ quả:** Brief Task 3.1.3 "map frame_id" được **waive** cho ASR. Đã ghi vào `docs/Architecture/database_schema.md` (W3 decision + NOTE ở `asr_segments`).
+**Còn lại (nice-to-have, không chặn merge):** pin version `faster-whisper`/`ultralytics` trong `requirements.txt` + runbook env đã chạy batch (reproducibility).
+**Verdict W3 Multimedia:** ✅ **APPROVE FOR MERGE.**
 
 ## 1. Mục tiêu (Checklist Unblock)
 Tôi cam kết thực hiện đầy đủ các bước sau để khắc phục triệt để lỗi ngụy tạo dữ liệu (Mock Data) bị phát hiện trong Review v2:
