@@ -1,30 +1,30 @@
 # CONTRACT - UI W3 M1: Canonical Types, Mock Scenarios, Dependency Gates
 
-> **Role:** UI Engineer  
-> **Phase:** 1 - Foundation | **Tuan:** W3 (2/6 -> 8/6/2026)  
-> **Nguon:** `docs/TaskBrief/UIEngineer/phase1/w3.md`, Task 3.7  
-> **Nhanh:** `feature/W3-ui-video-preview-temporal`  
-> **Phien ban:** v3.2 - ReactPlayer-aligned revision  
-> **Trang thai:** DRAFT - CHO REVIEW/APPROVE; real temporal/preview QA bi gate boi Leader ACK tai Section 4
+> **Role:** UI Engineer
+> **Phase:** 1 - Foundation | **Tuan:** W3 (2/6 -> 8/6/2026)
+> **Nguon:** `docs/TaskBrief/UIEngineer/phase1/w3.md`, Task 3.7
+> **Nhanh:** `feature/W3-ui-video-preview-temporal`
+> **Phien ban:** v3.2 - ReactPlayer-aligned revision
+> **Trạng thái:** APPROVED — 2026-06-08 — Leader; real temporal/preview QA bi gate boi Leader ACK tai Section 4
 
 ---
 
 ## 0. Tai lieu da doc va source-of-truth
 
-| # | Tai lieu | Quy dinh ap dung |
-|---|---|---|
-| 1 | `docs/VibeCode.md` | No code truoc approve; moi lan sua file code <=200 dong; khong import lau |
-| 2 | `docs/Guideline.md` | Single source of truth; Accuracy > Features |
-| 3 | `docs/Conventions/Rule.md` | React/Vite/Tailwind; khong hallucinate feature/API; ton trong ownership |
-| 4 | `docs/Conventions/WorkFlow.md` | Contract phai co checklist, risk, code sketch, dependency |
-| 5 | `docs/Conventions/CodingStandard.md` | Moi API call boc trong custom hook; type-safe; API envelope thong nhat |
-| 6 | `docs/Architecture/architecture_overview.md` | M12 la UI human-in-the-loop; `/api/frame` va `/api/video/.../preview` la API boundary |
-| 7 | `docs/Architecture/api_contract.md` | `/api/frame` co OCR/ASR/object + warnings trong `meta`; preview chi phu thuoc `video_url/start/end` |
-| 8 | `docs/Architecture/database_schema.md` | `frames` co `video_id`, `timestamp`, `shot_id`; co du du lieu de backend tinh neighbor |
-| 9 | `docs/Modules/3.InterfaceLayer/M12_SearchUI.md` | Preview, 5 neighbor moi phia, shot boundary, keyboard `[` `]`, scrub |
-| 10 | `docs/TaskBrief/UIEngineer/phase1/w3.md` | Scope UI W3 va fallback khi preview endpoint chua san sang |
-| 11 | `docs/TaskBrief/Leader/phase1/w3.md` | Leader so huu `routes.py`, `api_contract.md`, schema/API integration |
-| 12 | `design.md` | Glassline, flat UI, khong gradient, tertiary la action accent |
+| #   | Tai lieu                                        | Quy dinh ap dung                                                                                    |
+| --- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| 1   | `docs/VibeCode.md`                              | No code truoc approve; moi lan sua file code <=200 dong; khong import lau                           |
+| 2   | `docs/Guideline.md`                             | Single source of truth; Accuracy > Features                                                         |
+| 3   | `docs/Conventions/Rule.md`                      | React/Vite/Tailwind; khong hallucinate feature/API; ton trong ownership                             |
+| 4   | `docs/Conventions/WorkFlow.md`                  | Contract phai co checklist, risk, code sketch, dependency                                           |
+| 5   | `docs/Conventions/CodingStandard.md`            | Moi API call boc trong custom hook; type-safe; API envelope thong nhat                              |
+| 6   | `docs/Architecture/architecture_overview.md`    | M12 la UI human-in-the-loop; `/api/frame` va `/api/video/.../preview` la API boundary               |
+| 7   | `docs/Architecture/api_contract.md`             | `/api/frame` co OCR/ASR/object + warnings trong `meta`; preview chi phu thuoc `video_url/start/end` |
+| 8   | `docs/Architecture/database_schema.md`          | `frames` co `video_id`, `timestamp`, `shot_id`; co du du lieu de backend tinh neighbor              |
+| 9   | `docs/Modules/3.InterfaceLayer/M12_SearchUI.md` | Preview, 5 neighbor moi phia, shot boundary, keyboard `[` `]`, scrub                                |
+| 10  | `docs/TaskBrief/UIEngineer/phase1/w3.md`        | Scope UI W3 va fallback khi preview endpoint chua san sang                                          |
+| 11  | `docs/TaskBrief/Leader/phase1/w3.md`            | Leader so huu `routes.py`, `api_contract.md`, schema/API integration                                |
+| 12  | `design.md`                                     | Glassline, flat UI, khong gradient, tertiary la action accent                                       |
 
 ---
 
@@ -76,10 +76,10 @@ UI phai hien fallback dung.
 
 Quy tac 200 dong ap dung cho **code thay doi moi file moi lan**, khong ap dung cho contract.
 
-| File code | Action | Uoc luong | Ghi chu |
-|---|---|---:|---|
-| `frontend/src/types/index.ts` | MODIFY | ~70 dong | Them type canonical, khong refactor SearchResponse cu |
-| `frontend/src/mocks/w3MockData.ts` | NEW | ~150 dong | Tach scenario deterministic; duoi 200 dong |
+| File code                          | Action | Uoc luong | Ghi chu                                               |
+| ---------------------------------- | ------ | --------: | ----------------------------------------------------- |
+| `frontend/src/types/index.ts`      | MODIFY |  ~70 dong | Them type canonical, khong refactor SearchResponse cu |
+| `frontend/src/mocks/w3MockData.ts` | NEW    | ~150 dong | Tach scenario deterministic; duoi 200 dong            |
 
 M1 chi tao types/mock. Khong sua component, hook, backend, schema, API contract.
 
@@ -168,7 +168,7 @@ export interface NeighborFrame {
 export interface TemporalNeighborContext {
   before: NeighborFrame[]; // toi da 5, tang dan theo timestamp
   current: NeighborFrame;
-  after: NeighborFrame[];  // toi da 5, tang dan theo timestamp
+  after: NeighborFrame[]; // toi da 5, tang dan theo timestamp
 }
 
 export interface FrameDetail {
@@ -205,7 +205,7 @@ export interface ResolvedVideoSource {
   video_url: string;
   start: number;
   end: number | null;
-  source: 'api' | 'configured-static' | 'mock-configured';
+  source: "api" | "configured-static" | "mock-configured";
 }
 ```
 
@@ -256,7 +256,7 @@ Response proposal cho lua chon khuyen nghi:
     }
   },
   "message": "",
-  "meta": {"query_time_ms": 0, "warnings": []}
+  "meta": { "query_time_ms": 0, "warnings": [] }
 }
 ```
 
@@ -314,29 +314,31 @@ Khong random. Mock selector:
 
 ```ts
 export type W3MockScenario =
-  | 'full'
-  | 'empty'
-  | 'frame-warning'
-  | 'frame-error'
-  | 'preview-unavailable'
-  | 'edge-of-video';
+  | "full"
+  | "empty"
+  | "frame-warning"
+  | "frame-error"
+  | "preview-unavailable"
+  | "edge-of-video";
 ```
 
 Scenario bat buoc:
 
-| Scenario | Frame detail | Neighbor | Preview | Muc dich |
-|---|---|---|---|---|
-| `full` | OCR+ASR+objects | 5 before + current + 5 after, co boundary | Chi playable neu co `VITE_MOCK_VIDEO_URL` | Happy path |
-| `empty` | `ocr/asr/objects=[]` | day du | nhu tren | Empty states |
-| `frame-warning` | arrays rong | day du | null | `meta.warnings` data/table failure |
-| `frame-error` | API reject | none | null | Error/fallback, stale-data guard |
-| `preview-unavailable` | full detail | day du | null | Endpoint/static missing |
-| `edge-of-video` | full detail | 0-2 before, 5 after | optional | Boundary dau/cuoi video |
+| Scenario              | Frame detail         | Neighbor                                  | Preview                                   | Muc dich                           |
+| --------------------- | -------------------- | ----------------------------------------- | ----------------------------------------- | ---------------------------------- |
+| `full`                | OCR+ASR+objects      | 5 before + current + 5 after, co boundary | Chi playable neu co `VITE_MOCK_VIDEO_URL` | Happy path                         |
+| `empty`               | `ocr/asr/objects=[]` | day du                                    | nhu tren                                  | Empty states                       |
+| `frame-warning`       | arrays rong          | day du                                    | null                                      | `meta.warnings` data/table failure |
+| `frame-error`         | API reject           | none                                      | null                                      | Error/fallback, stale-data guard   |
+| `preview-unavailable` | full detail          | day du                                    | null                                      | Endpoint/static missing            |
+| `edge-of-video`       | full detail          | 0-2 before, 5 after                       | optional                                  | Boundary dau/cuoi video            |
 
 Mock video resolver:
 
 ```ts
-export function getMockVideoPreview(configuredUrl?: string): VideoPreviewResponse | null {
+export function getMockVideoPreview(
+  configuredUrl?: string,
+): VideoPreviewResponse | null {
   if (!configuredUrl) return null;
   return { video_url: configuredUrl, start: 0, end: 39 };
 }
@@ -378,13 +380,13 @@ Khong ghi URL localhost/static gia trong mock data.
 
 ## 7. Risk Assessment
 
-| Risk | Muc | Xu ly |
-|---|---|---|
-| Leader khong ACK neighbor shape | P0 | M3 API-mode blocked; khong fake endpoint |
-| Preview endpoint van planned | P0 | Configured static neu co; khong co thi fallback trung thuc |
-| Search ASR evidence drift | P1 | Giu `unknown[]` cho den khi canonical |
-| Mock pass nhung real source fail | P1 | Tach mock/API QA; khong claim real E2E tu mock |
-| Raw video bi dua vao Git | P0 | Cam fixture mp4 trong frontend; dung config/local source |
+| Risk                             | Muc | Xu ly                                                      |
+| -------------------------------- | --- | ---------------------------------------------------------- |
+| Leader khong ACK neighbor shape  | P0  | M3 API-mode blocked; khong fake endpoint                   |
+| Preview endpoint van planned     | P0  | Configured static neu co; khong co thi fallback trung thuc |
+| Search ASR evidence drift        | P1  | Giu `unknown[]` cho den khi canonical                      |
+| Mock pass nhung real source fail | P1  | Tach mock/API QA; khong claim real E2E tu mock             |
+| Raw video bi dua vao Git         | P0  | Cam fixture mp4 trong frontend; dung config/local source   |
 
 ---
 

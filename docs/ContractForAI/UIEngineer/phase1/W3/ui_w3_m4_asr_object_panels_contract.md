@@ -1,11 +1,11 @@
 # CONTRACT - UI W3 M4: ASR + Object Detail Panels
 
-> **Role:** UI Engineer  
-> **Phase:** 1 - Foundation | **Tuan:** W3  
-> **Nguon:** Task 3.7, `/api/frame` canonical detail  
-> **Nhanh:** `feature/W3-ui-video-preview-temporal`  
-> **Phien ban:** v3 - root-cause revision  
-> **Trang thai:** DRAFT - CHO REVIEW/APPROVE
+> **Role:** UI Engineer
+> **Phase:** 1 - Foundation | **Tuan:** W3
+> **Nguon:** Task 3.7, `/api/frame` canonical detail
+> **Nhanh:** `feature/W3-ui-video-preview-temporal`
+> **Phien ban:** v3 - root-cause revision
+> **Trạng thái:** APPROVED — 2026-06-08 — Leader
 
 ---
 
@@ -23,11 +23,11 @@ Source data/warnings den tu `useFrameDetail` trong M2/M5.
 
 ## 2. Files va luat 200 dong
 
-| File | Action | Uoc luong |
-|---|---|---:|
-| `frontend/src/components/AsrPanel.tsx` | NEW | ~140 dong |
-| `frontend/src/components/ObjectPanel.tsx` | NEW | ~170 dong |
-| `frontend/src/utils/evidence.ts` | NEW neu can | ~60 dong pure helpers |
+| File                                      | Action      |             Uoc luong |
+| ----------------------------------------- | ----------- | --------------------: |
+| `frontend/src/components/AsrPanel.tsx`    | NEW         |             ~140 dong |
+| `frontend/src/components/ObjectPanel.tsx` | NEW         |             ~170 dong |
+| `frontend/src/utils/evidence.ts`          | NEW neu can | ~60 dong pure helpers |
 
 Khong sua `OcrEvidencePanel` trong M4; M5 chi doi source warnings/data.
 
@@ -37,10 +37,10 @@ Khong sua `OcrEvidencePanel` trong M4; M5 chi doi source warnings/data.
 
 Warning phai phan biet **khong co data** va **query failure**:
 
-| Channel | Data missing | Query failed |
-|---|---|---|
-| ASR | `asr_data_not_available` | `asr_table_query_failed` |
-| Object | `object_data_not_available` | `objects_table_query_failed` |
+| Channel | Data missing                | Query failed                 |
+| ------- | --------------------------- | ---------------------------- |
+| ASR     | `asr_data_not_available`    | `asr_table_query_failed`     |
+| Object  | `object_data_not_available` | `objects_table_query_failed` |
 
 Quy tac uu tien render moi panel:
 
@@ -109,7 +109,7 @@ Group theo normalized label de tranh `Person` va `person` thanh hai group:
 
 ```ts
 function normalizeLabel(label: string): string {
-  return label.trim().toLowerCase() || 'unknown';
+  return label.trim().toLowerCase() || "unknown";
 }
 ```
 
@@ -177,13 +177,13 @@ Moi group render:
 
 ## 8. Risk Assessment
 
-| Risk | Muc | Xu ly |
-|---|---|---|
-| Warnings lay nham tu `/api/search` | P1 | M5 chi truyen `frameWarnings` |
-| Empty ASR bi hieu sai la missing data | P1 | Theo semantics `/api/frame`: no warning = silent frame hop le |
-| Object group sai do casing/space | P2 | Normalize label |
-| Mau object khong accessible | P2 | Luon render color text |
-| Panel qua dai | P2 | `<details>` + max-height + scroll |
+| Risk                                  | Muc | Xu ly                                                         |
+| ------------------------------------- | --- | ------------------------------------------------------------- |
+| Warnings lay nham tu `/api/search`    | P1  | M5 chi truyen `frameWarnings`                                 |
+| Empty ASR bi hieu sai la missing data | P1  | Theo semantics `/api/frame`: no warning = silent frame hop le |
+| Object group sai do casing/space      | P2  | Normalize label                                               |
+| Mau object khong accessible           | P2  | Luon render color text                                        |
+| Panel qua dai                         | P2  | `<details>` + max-height + scroll                             |
 
 ---
 
@@ -192,4 +192,3 @@ Moi group render:
 1. M1/M2 type + warning source approved.
 2. Commit AsrPanel va ObjectPanel tach rieng.
 3. QA state matrix truoc integration M5.
-

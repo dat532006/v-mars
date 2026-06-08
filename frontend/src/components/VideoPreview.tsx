@@ -1,8 +1,8 @@
 /* eslint-disable react-hooks/set-state-in-effect */
-import React, { useRef, useState, useEffect } from 'react';
-import ReactPlayer from 'react-player';
-import type { ResolvedVideoSource } from '../types';
-import { clamp, formatTime, toPlayerTime, toAbsoluteTime } from '../utils/time';
+import React, { useRef, useState, useEffect } from "react";
+import ReactPlayer from "react-player";
+import type { ResolvedVideoSource } from "../types";
+import { clamp, formatTime, toPlayerTime, toAbsoluteTime } from "../utils/time";
 
 interface VideoPreviewProps {
   source: ResolvedVideoSource | null;
@@ -17,10 +17,12 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
   targetTimestamp,
   loading,
   error,
-  onTimestampChange
+  onTimestampChange,
 }) => {
   const Player = ReactPlayer as unknown as React.ElementType;
-  const playerRef = useRef<{ seekTo: (amount: number, type?: 'seconds' | 'fraction') => void }>(null);
+  const playerRef = useRef<{
+    seekTo: (amount: number, type?: "seconds" | "fraction") => void;
+  }>(null);
   const [playing, setPlaying] = useState(false);
   const [duration, setDuration] = useState(0);
   const [playerTime, setPlayerTime] = useState(0);
@@ -37,29 +39,49 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
 
   useEffect(() => {
     if (isReady && source && targetTimestamp !== null) {
-      const targetPTime = toPlayerTime(targetTimestamp, source.start, duration || Infinity);
-      playerRef.current?.seekTo(targetPTime, 'seconds');
+      const targetPTime = toPlayerTime(
+        targetTimestamp,
+        source.start,
+        duration || Infinity,
+      );
+      playerRef.current?.seekTo(targetPTime, "seconds");
       setPlayerTime(targetPTime);
     }
   }, [isReady, source, targetTimestamp, duration]);
 
   if (loading) {
-    return <div className="animate-pulse bg-gray-800 h-64 flex items-center justify-center rounded text-gray-400">Loading video...</div>;
+    return (
+      <div className="animate-pulse bg-gray-800 h-64 flex items-center justify-center rounded text-gray-400">
+        Loading video...
+      </div>
+    );
   }
 
   if (error) {
-    return <div className="bg-red-900/50 text-red-400 p-4 rounded">{error}</div>;
+    return (
+      <div className="bg-red-900/50 text-red-400 p-4 rounded">{error}</div>
+    );
   }
 
   if (!source) {
-    return <div className="bg-gray-800 h-64 flex items-center justify-center rounded text-gray-500">Video preview chua san sang</div>;
+    return (
+      <div className="bg-gray-800 h-64 flex items-center justify-center rounded text-gray-500">
+        Video preview chua san sang
+      </div>
+    );
   }
 
   if (playerError) {
     return (
       <div className="bg-gray-800 h-64 flex flex-col items-center justify-center rounded">
         <span className="text-red-400 mb-2">Video khong kha dung</span>
-        <button type="button" onClick={() => setPlayerError(false)} className="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded text-sm text-white">Retry</button>
+        <button
+          type="button"
+          onClick={() => setPlayerError(false)}
+          className="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded text-sm text-white"
+        >
+          Retry
+        </button>
       </div>
     );
   }
@@ -74,7 +96,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
   const handleScrub = (e: React.ChangeEvent<HTMLInputElement>) => {
     const nextTime = parseFloat(e.target.value);
     setPlayerTime(nextTime);
-    playerRef.current?.seekTo(nextTime, 'seconds');
+    playerRef.current?.seekTo(nextTime, "seconds");
     if (onTimestampChange) {
       onTimestampChange(toAbsoluteTime(nextTime, source.start));
     }
@@ -84,7 +106,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
     if (!duration) return;
     const nextTime = clamp(playerTime + seconds, 0, duration);
     setPlayerTime(nextTime);
-    playerRef.current?.seekTo(nextTime, 'seconds');
+    playerRef.current?.seekTo(nextTime, "seconds");
     if (onTimestampChange) {
       onTimestampChange(toAbsoluteTime(nextTime, source.start));
     }
@@ -125,18 +147,46 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
 
         <div className="flex items-center justify-between">
           <div className="flex gap-2">
-            <button type="button" aria-label="Skip backward 10s" onClick={() => handleSkip(-10)} className="px-2 py-1 text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 rounded">-10s</button>
-            <button type="button" aria-label="Skip backward 5s" onClick={() => handleSkip(-5)} className="px-2 py-1 text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 rounded">-5s</button>
-            <button 
-              type="button" 
-              aria-label={playing ? "Pause" : "Play"} 
+            <button
+              type="button"
+              aria-label="Skip backward 10s"
+              onClick={() => handleSkip(-10)}
+              className="px-2 py-1 text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 rounded"
+            >
+              -10s
+            </button>
+            <button
+              type="button"
+              aria-label="Skip backward 5s"
+              onClick={() => handleSkip(-5)}
+              className="px-2 py-1 text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 rounded"
+            >
+              -5s
+            </button>
+            <button
+              type="button"
+              aria-label={playing ? "Pause" : "Play"}
               onClick={() => setPlaying(!playing)}
               className="px-4 py-1 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded transition-colors"
             >
-              {playing ? 'Pause' : 'Play'}
+              {playing ? "Pause" : "Play"}
             </button>
-            <button type="button" aria-label="Skip forward 5s" onClick={() => handleSkip(5)} className="px-2 py-1 text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 rounded">+5s</button>
-            <button type="button" aria-label="Skip forward 10s" onClick={() => handleSkip(10)} className="px-2 py-1 text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 rounded">+10s</button>
+            <button
+              type="button"
+              aria-label="Skip forward 5s"
+              onClick={() => handleSkip(5)}
+              className="px-2 py-1 text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 rounded"
+            >
+              +5s
+            </button>
+            <button
+              type="button"
+              aria-label="Skip forward 10s"
+              onClick={() => handleSkip(10)}
+              className="px-2 py-1 text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 rounded"
+            >
+              +10s
+            </button>
           </div>
           <div className="text-sm font-mono text-gray-400">
             {formatTime(toAbsoluteTime(playerTime, source.start))}

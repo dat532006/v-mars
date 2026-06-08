@@ -1,11 +1,11 @@
 # CONTRACT - UI W3 M3: Temporal Navigation + Keyboard-First Browse
 
-> **Role:** UI Engineer  
-> **Phase:** 1 - Foundation | **Tuan:** W3  
-> **Nguon:** Task 3.7, Tier 0 T0.2, M1 v3  
-> **Nhanh:** `feature/W3-ui-video-preview-temporal`  
-> **Phien ban:** v3 - root-cause revision  
-> **Trang thai:** DRAFT - CHO REVIEW/APPROVE; API-mode bi gate boi M1.G1
+> **Role:** UI Engineer
+> **Phase:** 1 - Foundation | **Tuan:** W3
+> **Nguon:** Task 3.7, Tier 0 T0.2, M1 v3
+> **Nhanh:** `feature/W3-ui-video-preview-temporal`
+> **Phien ban:** v3 - root-cause revision
+> **Trạng thái:** APPROVED — 2026-06-08 — Leader; API-mode bi gate boi M1.G1
 
 ---
 
@@ -35,9 +35,9 @@ useFrameDetail(currentFrameId)
 
 ## 2. File va pham vi
 
-| File | Action | Uoc luong |
-|---|---|---:|
-| `frontend/src/components/TemporalNav.tsx` | NEW | ~180 dong |
+| File                                      | Action | Uoc luong |
+| ----------------------------------------- | ------ | --------: |
+| `frontend/src/components/TemporalNav.tsx` | NEW    | ~180 dong |
 
 Khong sua backend, `api_contract.md`, App, FramePreview trong M3.
 
@@ -98,7 +98,7 @@ Invariants duoc validate defensive:
 - [ ] `[` navigate `frames[currentIndex - 1]` neu co.
 - [ ] `]` navigate `frames[currentIndex + 1]` neu co.
 - [ ] Khong trigger khi target la `INPUT`, `TEXTAREA`, `SELECT`, `BUTTON`, range input,
-  hoac element `contentEditable`.
+      hoac element `contentEditable`.
 - [ ] Khong trigger khi `disabled/loading/context missing`.
 - [ ] `preventDefault()` chi khi shortcut thuc su navigate.
 - [ ] Listener duoc cleanup khi unmount.
@@ -190,13 +190,13 @@ Neu `shot_id`/boundary missing, UI van navigate; khong fabricate marker.
 
 ## 7. Risk Assessment
 
-| Risk | Muc | Xu ly |
-|---|---|---|
-| Source neighbor chua co | P0 | M1.G1; khong fake endpoint |
-| Boundary semantics drift | P1 | `is_shot_boundary_before` canonical |
-| Global shortcut xung dot controls | P1 | Editable/control guard day du |
-| Rapid navigation stale | P1 | Parent disable khi loading + M2 abort/identity guard |
-| Dau/cuoi video it neighbor | P2 | Chap nhan, khong fabricate |
+| Risk                              | Muc | Xu ly                                                |
+| --------------------------------- | --- | ---------------------------------------------------- |
+| Source neighbor chua co           | P0  | M1.G1; khong fake endpoint                           |
+| Boundary semantics drift          | P1  | `is_shot_boundary_before` canonical                  |
+| Global shortcut xung dot controls | P1  | Editable/control guard day du                        |
+| Rapid navigation stale            | P1  | Parent disable khi loading + M2 abort/identity guard |
+| Dau/cuoi video it neighbor        | P2  | Chap nhan, khong fabricate                           |
 
 ---
 
@@ -206,4 +206,3 @@ Neu `shot_id`/boundary missing, UI van navigate; khong fabricate marker.
 2. Commit rieng `feat(ui): add keyboard-first temporal navigation`.
 3. QA full + edge + empty scenario.
 4. Khong claim real temporal E2E neu source neighbor chua co.
-

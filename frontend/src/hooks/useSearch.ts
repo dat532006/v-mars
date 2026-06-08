@@ -1,10 +1,10 @@
-import { useState, useRef, useEffect } from 'react';
-import axios from 'axios';
-import api from '../utils/api';
-import type { SearchResult, SearchResponse, SearchFilters } from '../types';
-import { MOCK_OCR_RESPONSE, MOCK_VECTOR_RESPONSE } from '../mocks/ocrMockData';
+import { useState, useRef, useEffect } from "react";
+import axios from "axios";
+import api from "../utils/api";
+import type { SearchResult, SearchResponse, SearchFilters } from "../types";
+import { MOCK_OCR_RESPONSE, MOCK_VECTOR_RESPONSE } from "../mocks/ocrMockData";
 
-const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
+const USE_MOCK = import.meta.env.VITE_USE_MOCK === "true";
 
 export default function useSearch() {
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -30,7 +30,8 @@ export default function useSearch() {
     if (!filters) return undefined;
     const clean: Record<string, unknown> = {};
     if (filters.use_ocr !== undefined) clean.use_ocr = filters.use_ocr;
-    if (filters.scope_id !== undefined && filters.scope_id !== null) clean.scope_id = filters.scope_id;
+    if (filters.scope_id !== undefined && filters.scope_id !== null)
+      clean.scope_id = filters.scope_id;
     clean.video_ids = filters.video_ids ?? [];
     return clean;
   };
@@ -42,7 +43,7 @@ export default function useSearch() {
       setQueryTime(res.meta.query_time_ms);
       setWarnings(res.meta.warnings ?? []);
     } else {
-      setError(res.message || 'Search failed');
+      setError(res.message || "Search failed");
       setResults([]);
       setWarnings([]);
     }
@@ -63,7 +64,9 @@ export default function useSearch() {
       await new Promise((resolve) => setTimeout(resolve, 400));
       if (abortRef.current !== controller) return;
 
-      const response = filters?.use_ocr ? MOCK_OCR_RESPONSE : MOCK_VECTOR_RESPONSE;
+      const response = filters?.use_ocr
+        ? MOCK_OCR_RESPONSE
+        : MOCK_VECTOR_RESPONSE;
       applySearchResponse(response);
       setLoading(false);
       abortRef.current = null;
@@ -73,14 +76,18 @@ export default function useSearch() {
     try {
       const cleanFilters = normalizeSearchFilters(filters);
       const res = await api.post<SearchResponse>(
-        '/api/search',
+        "/api/search",
         {
           query,
           top_k: 50,
-          filters: cleanFilters ?? { scope_id: 'all', video_ids: [], use_ocr: false },
-          mode: 'manual',
+          filters: cleanFilters ?? {
+            scope_id: "all",
+            video_ids: [],
+            use_ocr: false,
+          },
+          mode: "manual",
         },
-        { signal: controller.signal }
+        { signal: controller.signal },
       );
 
       // Guard success path: chỉ update state nếu đây vẫn là request mới nhất
@@ -100,7 +107,7 @@ export default function useSearch() {
           err.response.data.message || `Lỗi server (${err.response.status})`;
         setError(serverMsg);
       } else {
-        setError('Không thể kết nối server');
+        setError("Không thể kết nối server");
       }
       setResults([]);
       setWarnings([]);
@@ -113,5 +120,14 @@ export default function useSearch() {
     }
   };
 
-  return { results, loading, queryTime, total, error, warnings, hasSearched, search };
+  return {
+    results,
+    loading,
+    queryTime,
+    total,
+    error,
+    warnings,
+    hasSearched,
+    search,
+  };
 }

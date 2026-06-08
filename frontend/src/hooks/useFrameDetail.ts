@@ -1,8 +1,8 @@
 /* eslint-disable react-hooks/set-state-in-effect */
-import { useState, useEffect, useRef } from 'react';
-import type { FrameDetail } from '../types';
-import { getMockFrameDetail } from '../mocks/w3MockData';
-import type { W3MockScenario } from '../mocks/w3MockData';
+import { useState, useEffect, useRef } from "react";
+import type { FrameDetail } from "../types";
+import { getMockFrameDetail } from "../mocks/w3MockData";
+import type { W3MockScenario } from "../mocks/w3MockData";
 
 interface UseFrameDetailResult {
   frameDetail: FrameDetail | null;
@@ -21,7 +21,7 @@ export function useFrameDetail(frameId: string | null): UseFrameDetailResult {
   const [frameWarnings, setFrameWarnings] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  
+
   const activeRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -42,15 +42,19 @@ export function useFrameDetail(frameId: string | null): UseFrameDetailResult {
     setError(null);
     setLoading(true);
 
-    const isMock = import.meta.env.VITE_USE_MOCK === 'true';
-    const mockScenario = (import.meta.env.VITE_W3_MOCK_SCENARIO || 'full') as W3MockScenario;
+    const isMock = import.meta.env.VITE_USE_MOCK === "true";
+    const mockScenario = (import.meta.env.VITE_W3_MOCK_SCENARIO ||
+      "full") as W3MockScenario;
 
     const loadFrame = async (id: string, signal: AbortSignal) => {
       if (isMock) {
-        await new Promise(r => setTimeout(r, 200));
+        await new Promise((r) => setTimeout(r, 200));
         return getMockFrameDetail(mockScenario);
       }
-      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL || ''}/api/frame/${encodeURIComponent(id)}`, { signal });
+      const response = await fetch(
+        `${import.meta.env.VITE_API_BASE_URL || ""}/api/frame/${encodeURIComponent(id)}`,
+        { signal },
+      );
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
@@ -59,15 +63,17 @@ export function useFrameDetail(frameId: string | null): UseFrameDetailResult {
 
     loadFrame(frameId, controller.signal)
       .then((response) => {
-        if (activeRef.current !== controller || controller.signal.aborted) return;
+        if (activeRef.current !== controller || controller.signal.aborted)
+          return;
         if (!response.success || !response.data) {
-          throw new Error(response.message || 'Frame detail failed');
+          throw new Error(response.message || "Frame detail failed");
         }
         setFrameDetail(response.data);
         setFrameWarnings(response.meta?.warnings ?? []);
       })
       .catch((err) => {
-        if (controller.signal.aborted || activeRef.current !== controller) return;
+        if (controller.signal.aborted || activeRef.current !== controller)
+          return;
         setError(normalizeError(err));
       })
       .finally(() => {

@@ -1,11 +1,11 @@
 # CONTRACT - UI W3 M2: Frame Detail Hooks + Video Preview
 
-> **Role:** UI Engineer  
-> **Phase:** 1 - Foundation | **Tuan:** W3  
-> **Nguon:** Task 3.7 + M1 v3.2  
-> **Nhanh:** `feature/W3-ui-video-preview-temporal`  
-> **Phien ban:** v3.2 - ReactPlayer-aligned revision  
-> **Trang thai:** DRAFT - CHO REVIEW/APPROVE; real playback QA phu thuoc M1.G2
+> **Role:** UI Engineer
+> **Phase:** 1 - Foundation | **Tuan:** W3
+> **Nguon:** Task 3.7 + M1 v3.2
+> **Nhanh:** `feature/W3-ui-video-preview-temporal`
+> **Phien ban:** v3.2 - ReactPlayer-aligned revision
+> **Trạng thái:** APPROVED — 2026-06-08 — Leader; real playback QA phu thuoc M1.G2
 
 ---
 
@@ -40,16 +40,16 @@ Ly do tach:
 
 ## 2. Files va luat 200 dong
 
-| File | Action | Uoc luong | Tach nhiem vu |
-|---|---|---:|---|
-| `frontend/src/hooks/useFrameDetail.ts` | NEW | ~110 | Frame envelope, warnings, abort/stale guard |
-| `frontend/src/hooks/useVideoPreview.ts` | NEW | ~140 | API -> configured static -> unavailable |
-| `frontend/src/components/VideoPreview.tsx` | NEW | ~180 | Media controls + seek/scrub + fallback |
-| `frontend/src/utils/time.ts` | NEW | ~35 | Clamp/format pure helpers neu can |
-| `frontend/package.json` | MODIFY | ~1 | Them `react-player` |
-| `frontend/package-lock.json` | MODIFY | generated | Lock dependency `react-player` |
-| `frontend/.env.example` | NEW | ~10 | Template config, khong chua URL ca nhan |
-| `frontend/.gitignore` | MODIFY | ~1 | Dam bao `.env` khong bi commit |
+| File                                       | Action | Uoc luong | Tach nhiem vu                               |
+| ------------------------------------------ | ------ | --------: | ------------------------------------------- |
+| `frontend/src/hooks/useFrameDetail.ts`     | NEW    |      ~110 | Frame envelope, warnings, abort/stale guard |
+| `frontend/src/hooks/useVideoPreview.ts`    | NEW    |      ~140 | API -> configured static -> unavailable     |
+| `frontend/src/components/VideoPreview.tsx` | NEW    |      ~180 | Media controls + seek/scrub + fallback      |
+| `frontend/src/utils/time.ts`               | NEW    |       ~35 | Clamp/format pure helpers neu can           |
+| `frontend/package.json`                    | MODIFY |        ~1 | Them `react-player`                         |
+| `frontend/package-lock.json`               | MODIFY | generated | Lock dependency `react-player`              |
+| `frontend/.env.example`                    | NEW    |       ~10 | Template config, khong chua URL ca nhan     |
+| `frontend/.gitignore`                      | MODIFY |        ~1 | Dam bao `.env` khong bi commit              |
 
 Khong sua `FramePreview.tsx` trong M2; integration thuoc M5.
 
@@ -115,7 +115,7 @@ useEffect(() => {
     .then((response) => {
       if (activeRef.current !== controller || controller.signal.aborted) return;
       if (!response.success || !response.data) {
-        throw new Error(response.message || 'Frame detail failed');
+        throw new Error(response.message || "Frame detail failed");
       }
       setFrameDetail(response.data);
       setFrameWarnings(response.meta.warnings ?? []);
@@ -151,7 +151,7 @@ interface UseVideoPreviewResult {
 
 function useVideoPreview(
   videoId: string | null,
-  timestamp: number | null
+  timestamp: number | null,
 ): UseVideoPreviewResult;
 ```
 
@@ -206,7 +206,7 @@ VITE_W3_MOCK_SCENARIO=full
 - [ ] Clear source cu ngay khi doi anchor; khong phat video cu trong luc frame moi loading.
 - [ ] Khong set global/frame error khi preview fail; preview co fallback/error rieng.
 - [ ] `sourceWarning` noi ro `preview_api_unavailable`, `preview_static_not_configured`,
-  hoac invalid payload.
+      hoac invalid payload.
 - [ ] URL/config moi reset media error trong component.
 
 ---
@@ -241,7 +241,11 @@ thay doi khong trigger render. `playerTime` chi cap nhat qua `onProgress` va scr
 ### 5.3 Timeline invariant va seek
 
 ```ts
-function toPlayerTime(absoluteTime: number, start: number, duration: number): number {
+function toPlayerTime(
+  absoluteTime: number,
+  start: number,
+  duration: number,
+): number {
   return clamp(absoluteTime - start, 0, duration);
 }
 
@@ -322,13 +326,13 @@ Khong crash modal khi ReactPlayer error.
 
 ## 7. Risk Assessment
 
-| Risk | Muc | Xu ly |
-|---|---|---|
-| Backend tra full URL nhung `start != 0` | P0 | G2 invariant; reject invalid integration |
-| Static fallback URL mapping thay doi | P1 | Dung configurable `{video_id}` template; khong doan extension/path |
-| Browser autoplay bi chan | P2 | Khong autoplay bat buoc; user bam Play |
-| Seek truoc player ready/duration | P1 | Chi seek sau ReactPlayer `onReady`/`onDuration` |
-| Source cu tiep tuc phat | P1 | Pause/reset khi source doi va unmount |
+| Risk                                    | Muc | Xu ly                                                              |
+| --------------------------------------- | --- | ------------------------------------------------------------------ |
+| Backend tra full URL nhung `start != 0` | P0  | G2 invariant; reject invalid integration                           |
+| Static fallback URL mapping thay doi    | P1  | Dung configurable `{video_id}` template; khong doan extension/path |
+| Browser autoplay bi chan                | P2  | Khong autoplay bat buoc; user bam Play                             |
+| Seek truoc player ready/duration        | P1  | Chi seek sau ReactPlayer `onReady`/`onDuration`                    |
+| Source cu tiep tuc phat                 | P1  | Pause/reset khi source doi va unmount                              |
 
 ---
 

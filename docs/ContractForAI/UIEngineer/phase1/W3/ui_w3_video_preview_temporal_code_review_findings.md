@@ -14,6 +14,7 @@
 ### P0 — chặn merge
 
 #### P0-1 — Không contract W3 nào APPROVED `[AB]`
+
 - **Bằng chứng:** `Select-String -Path docs\ContractForAI\UIEngineer\phase1\W3\*.md -Pattern "Trạng thái:.*APPROVED"` = 0 hit. 5/5 header là `Trang thai: DRAFT - CHO REVIEW/APPROVE` và viết **không dấu** (`Trang thai`).
 - **Doc vi phạm:** w3.md DoD L72; M5 §11 ("Header status updated truoc commit code dau tien" — đã bị chính tác giả vi phạm vì code commit khi DRAFT).
 - **Hướng xử lý:**
@@ -22,6 +23,7 @@
   3. Verify: lệnh Select-String trên phải ra đủ 5 hit.
 
 #### P0-2 — `git diff --check` FAIL (exit 2) `[AB]`
+
 - **Bằng chứng:** trailing whitespace: `AsrPanel.tsx:43,46` · `ObjectPanel.tsx:55,64,80,85,86` · `VideoPreview.tsx:130-132` · `useFrameDetail.ts:24` · `useVideoPreview.ts:84,88`; blank-line-at-EOF: `ui_w3_m3_*.md:209`, `ui_w3_m4_*.md:195`.
 - **Hướng xử lý:**
   1. Chạy `npx prettier --write "src/**/*.{ts,tsx}"` hoặc thêm ESLint rule `no-trailing-spaces` + `eol-last` để chặn về sau (lint hiện KHÔNG bắt lỗi này → đó là lý do lọt).
@@ -29,14 +31,18 @@
   3. Verify: `git diff --check origin/develop...HEAD` exit 0.
 
 #### P0-3 — Fallback khi API chưa sẵn: PASS (không crash/trắng trang) `[AB]`
+
 - **Bằng chứng runtime (Review B):**
   - Env: `VITE_USE_MOCK=true`, `VITE_W3_MOCK_SCENARIO=frame-error`, dev server `http://localhost:5173` (`npm run dev`).
   - Thao tác: mở modal frame → scenario `frame-error` trả `success:false` (`w3MockData.ts:64-69`).
   - Kết quả: modal ổn định, hiện banner lỗi, frame image fallback "No preview", **console errors = []** (không uncaught).
   - Bằng chứng lưu trữ: **screenshot captured in review log** (chat transcript của phiên review — KHÔNG lưu thành repo artifact để tránh claim path không bền). DOM excerpt verify được từ code (`FrameDetailContent.tsx:111-115`):
     ```html
-    <div class="p-3 text-xs bg-red-900/30 text-red-400 border border-red-800 rounded ...">
-      <span>⚠️</span> Không thể tải chi tiết: Internal Server Error: Mock simulated failure
+    <div
+      class="p-3 text-xs bg-red-900/30 text-red-400 border border-red-800 rounded ..."
+    >
+      <span>⚠️</span> Không thể tải chi tiết: Internal Server Error: Mock
+      simulated failure
     </div>
     ```
   - Nếu cần ảnh bền lâu: lưu vào `docs/Reports/...` rồi mới reference; **không** dùng path temp (`%LOCALAPPDATA%\Temp\...`) vì reviewer sau không mở lại được.
@@ -48,6 +54,7 @@
 ### P1 — major
 
 #### P1-1 — Mock-mode bỏ qua `frameId` → detail panel hiện SAI dữ liệu + temporal nav kẹt `[B]`
+
 - **Bằng chứng:** `useFrameDetail.ts:48-52` mock path `return getMockFrameDetail(mockScenario)` — **vứt tham số `id`**; base data hardcode `video_006_f0006` (`w3MockData.ts:11`). Truy ngược `effectiveVideoId = frameDetail?.video_id ?? anchor.video_id` (`FrameDetailContent.tsx:59`).
 - **Repro:** mở rank1 `video_001_f0032` → "Mã Frame" = `video_001_f0032` (từ anchor) nhưng "Mã Video" = `video_006`, "Thời điểm" = `10.00s` (từ mock) → **dữ liệu lệch frame**. Bấm `]` ×2 vẫn kẹt `video_006_f0007`/`11.00s`, current disabled vẫn `video_006_f0006`.
 - **Vì sao Review A bỏ sót:** đã đọc đoạn code nhưng không nối hệ quả runtime; thiếu bước mở app thật.
@@ -59,8 +66,9 @@
   4. Thêm test (Vitest + RTL): mở frame X → assert metadata == X; bấm `]` → assert anchor đổi sang `after[0]`.
 
 #### P1-2 — UI tự chế field backend `neighbors` ngoài api_contract.md `[AB]`
+
 - **Bằng chứng:** `types/index.ts:131-157` định nghĩa `NeighborFrame` (`shot_id`, `is_shot_boundary_before`), `TemporalNeighborContext`, `FrameDetail.neighbors`; tiêu thụ từ `response.data.neighbors` (`useFrameDetail.ts:66` → `FrameDetailContent.tsx:127` → `TemporalNav.tsx:80`). api_contract §5 `/api/frame` chỉ có `ocr/asr/objects/caption` (grep `neighbor|shot` = 0 hit).
-- **Giảm nhẹ:** M1 §3.3 đã đánh dấu là *proposal cần Leader ACK (G1)* và gate đúng — đây là mock-first hợp quy trình, nhưng chưa được Leader đưa vào api_contract.
+- **Giảm nhẹ:** M1 §3.3 đã đánh dấu là _proposal cần Leader ACK (G1)_ và gate đúng — đây là mock-first hợp quy trình, nhưng chưa được Leader đưa vào api_contract.
 - **Doc vi phạm:** CLAUDE.md Ownership ("KHÔNG tự định nghĩa field backend ngoài api_contract.md"); w3.md:45.
 - **Hướng xử lý:**
   1. **Leader** thêm `neighbors` vào `api_contract.md §5` (M1 §4 đã có response shape + SQL sketch sẵn để Leader dùng), hoặc tạo endpoint riêng `/api/frame/{id}/neighbors`.
@@ -68,6 +76,7 @@
   3. Ghi 1 dòng "PENDING Leader ACK G1" vào api_contract changelog để truy vết.
 
 #### P1-3 — react-player v3.4 API mismatch bị type-cast che giấu `[A]` root-cause + `[B]` triệu chứng
+
 - **Bằng chứng (đã verify trong node_modules):**
   - Version: `frontend/package-lock.json:3439` → `react-player@3.4.0` (đúng `package.json:17`).
   - Default export ref type: `ReactPlayer.d.ts:4` & `index.d.ts:2` → `ForwardRefExoticComponent<Omit<ReactPlayerProps,'ref'> & RefAttributes<HTMLVideoElement>>`. Tức **ref là `HTMLVideoElement`**, KHÔNG có method `seekTo`.
@@ -86,74 +95,74 @@
 
 ### P2 — minor
 
-| ID | Finding | Hướng xử lý | Nguồn |
-|---|---|---|---|
-| P2-1 | react-player chỉ "duyệt" trong contract DRAFT, không có trong `TechStack.md` (grep 0 hit). | Leader thêm `react-player@3.4.x` vào `TechStack.md §3.9` (registry chính thức); contract UI không tự đóng dấu lib. | [AB] |
-| P2-2 | Bundle bloat: react-player kéo `hls.js` (508KB) + `dashjs` (819KB); vite warn chunk >500KB. | `React.lazy` + dynamic import cho `VideoPreview`, hoặc cấu hình `build.rollupOptions.output.manualChunks`; chỉ load player khi mở modal. | [A] |
-| P2-3 | `App.tsx:447` bỏ `warnings={warnings}` → OCR search-warning không truyền lúc initial render. | Đúng theo M5 §7.1 (search-warning ≠ frame-warning); chấp nhận. Không cần sửa, chỉ ghi nhận. | [A] |
-| P2-4 | `.env.example` / `.gitignore` (acceptance M2 §6) không thấy trong diff. | Tạo `frontend/.env.example` với `VITE_API_BASE_URL`, `VITE_VIDEO_URL_TEMPLATE`, `VITE_MOCK_VIDEO_URL`, `VITE_USE_MOCK`, `VITE_W3_MOCK_SCENARIO`; đảm bảo `.env` nằm trong `.gitignore`. | [A] |
+| ID   | Finding                                                                                      | Hướng xử lý                                                                                                                                                                             | Nguồn |
+| ---- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| P2-1 | react-player chỉ "duyệt" trong contract DRAFT, không có trong `TechStack.md` (grep 0 hit).   | Leader thêm `react-player@3.4.x` vào `TechStack.md §3.9` (registry chính thức); contract UI không tự đóng dấu lib.                                                                      | [AB]  |
+| P2-2 | Bundle bloat: react-player kéo `hls.js` (508KB) + `dashjs` (819KB); vite warn chunk >500KB.  | `React.lazy` + dynamic import cho `VideoPreview`, hoặc cấu hình `build.rollupOptions.output.manualChunks`; chỉ load player khi mở modal.                                                | [A]   |
+| P2-3 | `App.tsx:447` bỏ `warnings={warnings}` → OCR search-warning không truyền lúc initial render. | Đúng theo M5 §7.1 (search-warning ≠ frame-warning); chấp nhận. Không cần sửa, chỉ ghi nhận.                                                                                             | [A]   |
+| P2-4 | `.env.example` / `.gitignore` (acceptance M2 §6) không thấy trong diff.                      | Tạo `frontend/.env.example` với `VITE_API_BASE_URL`, `VITE_VIDEO_URL_TEMPLATE`, `VITE_MOCK_VIDEO_URL`, `VITE_USE_MOCK`, `VITE_W3_MOCK_SCENARIO`; đảm bảo `.env` nằm trong `.gitignore`. | [A]   |
 
 ---
 
 ## 2. Carryover UI W2 -> W3
 
-| Item | Kết quả |
-|---|---|
+| Item                                                  | Kết quả                                                                                            |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | Pattern tách component (như W2 tách OcrEvidencePanel) | PASS — AsrPanel 69 / ObjectPanel 113 / TemporalNav 119 / VideoPreview 148 / FrameDetailContent 176 |
-| Giữ OcrEvidencePanel trong detail mở rộng | PASS — `FrameDetailContent.tsx:170` |
-| Luật ≤200 dòng/file/lần | PASS — `git diff --numstat` mọi file source <200 |
-| Gate cleanliness | FAIL — `git diff --check` chặn (P0-2) |
+| Giữ OcrEvidencePanel trong detail mở rộng             | PASS — `FrameDetailContent.tsx:170`                                                                |
+| Luật ≤200 dòng/file/lần                               | PASS — `git diff --numstat` mọi file source <200                                                   |
+| Gate cleanliness                                      | FAIL — `git diff --check` chặn (P0-2)                                                              |
 
 ---
 
 ## 3. DoD đối chiếu w3.md
 
-| DoD | Kết quả | Ghi chú |
-|---|---|---|
-| Contract approve trước code (L72) | FAIL | P0-1 |
-| Click frame → đúng timestamp, skip (L73) | NOT PROVEN | P1-3 (react-player v3) + thiếu playable URL |
-| 5 neighbor + click + `[` `]` (L74) | FAIL/PARTIAL | render 5+5 nhưng mock-nav kẹt (P1-1) |
-| OCR + ASR + object, empty state (L75) | PASS | mock full + frame-error |
-| Không crash khi preview chưa sẵn (L76) | PASS | P0-3 |
-| lint + build pass; ≤200 dòng (L77) | PARTIAL | lint/build PASS nhưng `git diff --check` FAIL |
-| Đúng nhánh (L78) | PASS | |
+| DoD                                      | Kết quả      | Ghi chú                                       |
+| ---------------------------------------- | ------------ | --------------------------------------------- |
+| Contract approve trước code (L72)        | FAIL         | P0-1                                          |
+| Click frame → đúng timestamp, skip (L73) | NOT PROVEN   | P1-3 (react-player v3) + thiếu playable URL   |
+| 5 neighbor + click + `[` `]` (L74)       | FAIL/PARTIAL | render 5+5 nhưng mock-nav kẹt (P1-1)          |
+| OCR + ASR + object, empty state (L75)    | PASS         | mock full + frame-error                       |
+| Không crash khi preview chưa sẵn (L76)   | PASS         | P0-3                                          |
+| lint + build pass; ≤200 dòng (L77)       | PARTIAL      | lint/build PASS nhưng `git diff --check` FAIL |
+| Đúng nhánh (L78)                         | PASS         |                                               |
 
 ---
 
 ## 4. Field-contract sync (UI ↔ api_contract.md)
 
-| UI field | api_contract | Status |
-|---|---|---|
-| `asr[].transcript/start_time/end_time/confidence/language` | §5 (L286) | PASS |
-| `objects[].label/bbox/confidence/color_primary/area_ratio/position` | §5 (L296) | PASS |
-| `bbox = [x,y,w,h]` | §3 (L111) | PASS |
-| `neighbors / shot_id / is_shot_boundary_before` | KHÔNG có | FAIL (P1-2) |
+| UI field                                                            | api_contract | Status      |
+| ------------------------------------------------------------------- | ------------ | ----------- |
+| `asr[].transcript/start_time/end_time/confidence/language`          | §5 (L286)    | PASS        |
+| `objects[].label/bbox/confidence/color_primary/area_ratio/position` | §5 (L296)    | PASS        |
+| `bbox = [x,y,w,h]`                                                  | §3 (L111)    | PASS        |
+| `neighbors / shot_id / is_shot_boundary_before`                     | KHÔNG có     | FAIL (P1-2) |
 
 ---
 
 ## 5. Ownership audit
 
-| Vùng | Status |
-|---|---|
-| Chỉ sửa frontend, không chạm `backend/*` | PASS |
-| asr/object shape theo api_contract | PASS |
-| `neighbors` backend field | FAIL — UI tự chế / phụ thuộc field chưa approve |
-| Tier 1 (event/automation) | PASS — grep chỉ trúng keyboard handler, không có automation/timeline |
+| Vùng                                     | Status                                                               |
+| ---------------------------------------- | -------------------------------------------------------------------- |
+| Chỉ sửa frontend, không chạm `backend/*` | PASS                                                                 |
+| asr/object shape theo api_contract       | PASS                                                                 |
+| `neighbors` backend field                | FAIL — UI tự chế / phụ thuộc field chưa approve                      |
+| Tier 1 (event/automation)                | PASS — grep chỉ trúng keyboard handler, không có automation/timeline |
 
 ---
 
 ## 6. Tests Run
 
-| Lệnh | Kết quả |
-|---|---|
-| `git branch --show-current` | `feature/W3-ui-video-preview-temporal` PASS |
-| `git diff --stat origin/develop...HEAD` | 19 files, +3111/−77 |
-| `git diff --check origin/develop...HEAD` | FAIL (exit 2) |
-| `npm run lint` | PASS |
-| `npm run build` | PASS — Review A: `npm install` rồi `npm run build` → exit 0, `✓ built in 725ms`. Review B: PASS outside sandbox; sandbox fail do Windows spawn EPERM. (react-player chưa có trong node_modules trước install; lockfile cập nhật trong PR.) |
-| `Select-String "Trạng thái:.*APPROVED"` | 0 hit |
-| grep `event\|track\|automation` (frontend/src) | chỉ keyboard handler — no automation |
-| Browser mock runtime | no-crash (frame-error) PASS · navigation proof FAIL (P1-1) |
+| Lệnh                                           | Kết quả                                                                                                                                                                                                                                    |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `git branch --show-current`                    | `feature/W3-ui-video-preview-temporal` PASS                                                                                                                                                                                                |
+| `git diff --stat origin/develop...HEAD`        | 19 files, +3111/−77                                                                                                                                                                                                                        |
+| `git diff --check origin/develop...HEAD`       | FAIL (exit 2)                                                                                                                                                                                                                              |
+| `npm run lint`                                 | PASS                                                                                                                                                                                                                                       |
+| `npm run build`                                | PASS — Review A: `npm install` rồi `npm run build` → exit 0, `✓ built in 725ms`. Review B: PASS outside sandbox; sandbox fail do Windows spawn EPERM. (react-player chưa có trong node_modules trước install; lockfile cập nhật trong PR.) |
+| `Select-String "Trạng thái:.*APPROVED"`        | 0 hit                                                                                                                                                                                                                                      |
+| grep `event\|track\|automation` (frontend/src) | chỉ keyboard handler — no automation                                                                                                                                                                                                       |
+| Browser mock runtime                           | no-crash (frame-error) PASS · navigation proof FAIL (P1-1)                                                                                                                                                                                 |
 
 ---
 
@@ -163,13 +172,13 @@
 
 ### Danh sách "phải đóng trước khi nâng verdict" (union 2 bản, kèm hướng xử lý)
 
-1. **Approve contract W3** (đặc biệt M1 types) + header UTF-8 `Trạng thái: APPROVED`. *(P0-1)*
-2. **Leader thêm `neighbors` vào `api_contract.md §5`** (hoặc UI giữ mock-only + empty state + báo Leader). *(P1-2)*
-3. **Sửa `useFrameDetail` mock-mode key theo `frameId`** + test lặp `[`/`]`. *(P1-1 — Review B)*
-4. **Strip trailing whitespace** (prettier / eslint rule) → `git diff --check` pass. *(P0-2)*
-5. **Fix react-player v3 API** (`url→src`, ref `HTMLVideoElement.currentTime`, `onProgress→onTimeUpdate`, `onDuration→onDurationChange`, bỏ cast, pin version) + QA runtime với `VITE_MOCK_VIDEO_URL`. *(P1-3 — Review A)*
-6. **Thêm react-player vào `TechStack.md §3.9`** + cân nhắc lazy-load/code-split. *(P2-1, P2-2)*
-7. **Bổ sung `.env.example`** + đảm bảo `.env` trong `.gitignore`. *(P2-4)*
+1. **Approve contract W3** (đặc biệt M1 types) + header UTF-8 `Trạng thái: APPROVED`. _(P0-1)_
+2. **Leader thêm `neighbors` vào `api_contract.md §5`** (hoặc UI giữ mock-only + empty state + báo Leader). _(P1-2)_
+3. **Sửa `useFrameDetail` mock-mode key theo `frameId`** + test lặp `[`/`]`. _(P1-1 — Review B)_
+4. **Strip trailing whitespace** (prettier / eslint rule) → `git diff --check` pass. _(P0-2)_
+5. **Fix react-player v3 API** (`url→src`, ref `HTMLVideoElement.currentTime`, `onProgress→onTimeUpdate`, `onDuration→onDurationChange`, bỏ cast, pin version) + QA runtime với `VITE_MOCK_VIDEO_URL`. _(P1-3 — Review A)_
+6. **Thêm react-player vào `TechStack.md §3.9`** + cân nhắc lazy-load/code-split. _(P2-1, P2-2)_
+7. **Bổ sung `.env.example`** + đảm bảo `.env` trong `.gitignore`. _(P2-4)_
 
 > Lưu ý: Approve các contract UI **không** tự unblock real E2E. Field `neighbors` (api_contract §5) và react-player (TechStack §3.9) là thay đổi do **Leader** thực hiện; cho tới khi đó, M3 API-mode + M2 real playback vẫn BLOCKED đúng như contract tự gate (M5 §11/§12).
 

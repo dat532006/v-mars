@@ -1,11 +1,11 @@
 # CONTRACT - UI W3 M5: FramePreview Integration, Regression Safety, Final QA
 
-> **Role:** UI Engineer  
-> **Phase:** 1 - Foundation | **Tuan:** W3  
-> **Nguon:** Task 3.7, M1-M4 v3  
-> **Nhanh:** `feature/W3-ui-video-preview-temporal`  
-> **Phien ban:** v3.2 - ReactPlayer-aligned revision  
-> **Trang thai:** DRAFT - CHO REVIEW/APPROVE; W3 real E2E phu thuoc M1.G1/G2
+> **Role:** UI Engineer
+> **Phase:** 1 - Foundation | **Tuan:** W3
+> **Nguon:** Task 3.7, M1-M4 v3
+> **Nhanh:** `feature/W3-ui-video-preview-temporal`
+> **Phien ban:** v3.2 - ReactPlayer-aligned revision
+> **Trạng thái:** APPROVED — 2026-06-08 — Leader; W3 real E2E phu thuoc M1.G1/G2
 
 ---
 
@@ -32,12 +32,12 @@ M5 tich hop video, temporal va detail da kenh vao modal W2 ma khong regression:
 
 `FramePreview.tsx` hien da ~168 dong. Them toan bo W3 truc tiep se lam component kho review.
 
-| File | Action | Uoc luong | Trach nhiem |
-|---|---|---:|---|
-| `frontend/src/components/FramePreview.tsx` | MODIFY nhe | ~30-50 | Modal shell, Esc/overlay, initial result |
-| `frontend/src/components/FrameDetailContent.tsx` | NEW | ~180 | Current anchor/detail/video/temporal/panels |
-| `frontend/src/App.tsx` | MODIFY | ~5-10 | Rename prop `result` -> `initialResult`, xoa `warnings` prop |
-| `frontend/src/components/OcrEvidencePanel.tsx` | MODIFY nhe | ~5-10 | Warning source migration (xem Section 7.1) |
+| File                                             | Action     | Uoc luong | Trach nhiem                                                  |
+| ------------------------------------------------ | ---------- | --------: | ------------------------------------------------------------ |
+| `frontend/src/components/FramePreview.tsx`       | MODIFY nhe |    ~30-50 | Modal shell, Esc/overlay, initial result                     |
+| `frontend/src/components/FrameDetailContent.tsx` | NEW        |      ~180 | Current anchor/detail/video/temporal/panels                  |
+| `frontend/src/App.tsx`                           | MODIFY     |     ~5-10 | Rename prop `result` -> `initialResult`, xoa `warnings` prop |
+| `frontend/src/components/OcrEvidencePanel.tsx`   | MODIFY nhe |     ~5-10 | Warning source migration (xem Section 7.1)                   |
 
 Khong sua FilterPanel/useSearch/stats trong M5.
 
@@ -71,29 +71,38 @@ interface FrameAnchor {
 Khoi tao anchor tu `initialResult`. Khi click neighbor, thay bang `NeighborFrame`.
 
 ```ts
-const [anchor, setAnchor] = useState<FrameAnchor>(() => fromSearchResult(initialResult));
-const { frameDetail, frameWarnings, loading: detailLoading, error: detailError } =
-  useFrameDetail(anchor.frame_id);
+const [anchor, setAnchor] = useState<FrameAnchor>(() =>
+  fromSearchResult(initialResult),
+);
+const {
+  frameDetail,
+  frameWarnings,
+  loading: detailLoading,
+  error: detailError,
+} = useFrameDetail(anchor.frame_id);
 
 const effectiveVideoId = frameDetail?.video_id ?? anchor.video_id;
 const effectiveTimestamp = frameDetail?.timestamp ?? anchor.timestamp;
-const { videoSource, loading: previewLoading, error: previewError } =
-  useVideoPreview(effectiveVideoId, effectiveTimestamp);
+const {
+  videoSource,
+  loading: previewLoading,
+  error: previewError,
+} = useVideoPreview(effectiveVideoId, effectiveTimestamp);
 ```
 
 Khi `initialResult.frame_id` doi do parent thay selected ma modal khong unmount, reset anchor.
 
 ### 3.3 Source-of-truth precedence
 
-| UI data | Khi frameDetail loaded | Khi initial loading | Khi detail error |
-|---|---|---|---|
-| Frame image | `frameDetail.frame_url` | anchor/result image | anchor/result image + error notice |
-| video_id/timestamp | frameDetail | anchor | anchor, preview co the fallback |
-| OCR | `frameDetail.ocr` | initial result evidence | initial result evidence + detail error |
-| ASR/Object | frameDetail | loading state | error/unavailable state, khong fabricate |
-| Neighbors | `frameDetail.neighbors` | loading state | empty/unavailable state |
-| Warnings | `frameWarnings` | none | detail error |
-| Rank/score | chi initial search anchor | hien nhu initial | khong gan rank/score cho neighbor |
+| UI data            | Khi frameDetail loaded    | Khi initial loading     | Khi detail error                         |
+| ------------------ | ------------------------- | ----------------------- | ---------------------------------------- |
+| Frame image        | `frameDetail.frame_url`   | anchor/result image     | anchor/result image + error notice       |
+| video_id/timestamp | frameDetail               | anchor                  | anchor, preview co the fallback          |
+| OCR                | `frameDetail.ocr`         | initial result evidence | initial result evidence + detail error   |
+| ASR/Object         | frameDetail               | loading state           | error/unavailable state, khong fabricate |
+| Neighbors          | `frameDetail.neighbors`   | loading state           | empty/unavailable state                  |
+| Warnings           | `frameWarnings`           | none                    | detail error                             |
+| Rank/score         | chi initial search anchor | hien nhu initial        | khong gan rank/score cho neighbor        |
 
 Khong hien score/rank cua `initialResult` nhu the no thuoc neighbor da navigate.
 
@@ -170,13 +179,13 @@ Sau navigate:
 
 ## 7. Warning/error routing
 
-| Warning/error | Noi hien |
-|---|---|
-| Search-global warnings | Main result area cua App; khong truyen lam frame detail warning |
-| `frameWarnings` | OCR/ASR/Object panel trong modal |
-| Frame detail request error | Modal detail error notice |
-| Preview API/source error | VideoPreview fallback rieng |
-| Neighbor context missing | TemporalNav empty/unavailable state |
+| Warning/error              | Noi hien                                                        |
+| -------------------------- | --------------------------------------------------------------- |
+| Search-global warnings     | Main result area cua App; khong truyen lam frame detail warning |
+| `frameWarnings`            | OCR/ASR/Object panel trong modal                                |
+| Frame detail request error | Modal detail error notice                                       |
+| Preview API/source error   | VideoPreview fallback rieng                                     |
+| Neighbor context missing   | TemporalNav empty/unavailable state                             |
 
 `OcrEvidencePanel` phai nhan `frameWarnings` khi frame detail loaded. Trong initial loading fallback,
 co the render `initialResult.evidence.ocr_matches` nhung khong gan search warnings thanh frame warnings.
@@ -225,12 +234,11 @@ Call site **SAU M5** (doi tu W2 hien tai):
 // <FramePreview result={selected} warnings={warnings} onClose={...} />
 //
 // W3 sau M5 (DUNG):
-{selected && (
-  <FramePreview
-    initialResult={selected}
-    onClose={() => setSelected(null)}
-  />
-)}
+{
+  selected && (
+    <FramePreview initialResult={selected} onClose={() => setSelected(null)} />
+  );
+}
 // Luu y: xoa `warnings={warnings}` — warning routing chuyen sang useFrameDetail trong modal.
 ```
 
@@ -304,15 +312,15 @@ Khong can `onNavigate` App-level. Khong sua results/search state khi browse neig
 
 ## 11. W3 Definition of Done va honesty gates
 
-| DoD TaskBrief | PASS khi |
-|---|---|
-| Click frame -> video dung timestamp | Co playable source + invariant M1.G2 verified |
-| 5 neighbor truoc/sau + click + `[` `]` | M1.G1 real source verified; mock-only khong du claim real PASS |
-| Detail OCR+ASR+object | `/api/frame` full/empty/warning states verified |
-| Fallback khi preview chua san | API 404/no config khong crash |
-| Lint/build/200 dong | Commands pass, numstat theo tung commit |
-| Contract approve truoc code | Header status updated truoc commit code dau tien |
-| ReactPlayer trong TaskBrief | PASS khi `VideoPreview.tsx` dung ReactPlayer va `react-player` duoc lock trong package files |
+| DoD TaskBrief                          | PASS khi                                                                                     |
+| -------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Click frame -> video dung timestamp    | Co playable source + invariant M1.G2 verified                                                |
+| 5 neighbor truoc/sau + click + `[` `]` | M1.G1 real source verified; mock-only khong du claim real PASS                               |
+| Detail OCR+ASR+object                  | `/api/frame` full/empty/warning states verified                                              |
+| Fallback khi preview chua san          | API 404/no config khong crash                                                                |
+| Lint/build/200 dong                    | Commands pass, numstat theo tung commit                                                      |
+| Contract approve truoc code            | Header status updated truoc commit code dau tien                                             |
+| ReactPlayer trong TaskBrief            | PASS khi `VideoPreview.tsx` dung ReactPlayer va `react-player` duoc lock trong package files |
 
 Khong danh dau W3 Done neu chi mock pass ma G1/G2 chua xong. Bao cao dung:
 
@@ -324,12 +332,12 @@ Khong danh dau W3 Done neu chi mock pass ma G1/G2 chua xong. Bao cao dung:
 
 ## 12. Dependencies va cross-role handoff
 
-| Gate | Owner | Yeu cau | Anh huong neu chua xong |
-|---|---|---|---|
-| M1.G1 temporal context canonical | Leader | Update `api_contract.md` + backend response/test | Real temporal blocked |
-| M1.G2 preview timeline semantics/source | Leader | Clarify contract + endpoint/static source | Real playback blocked |
-| ASR/object detail | Leader | Da co `/api/frame`; verify sample | M4 real data QA |
-| UI M1-M4 | UI | Component/hook/mock | M5 integration |
+| Gate                                    | Owner  | Yeu cau                                          | Anh huong neu chua xong |
+| --------------------------------------- | ------ | ------------------------------------------------ | ----------------------- |
+| M1.G1 temporal context canonical        | Leader | Update `api_contract.md` + backend response/test | Real temporal blocked   |
+| M1.G2 preview timeline semantics/source | Leader | Clarify contract + endpoint/static source        | Real playback blocked   |
+| ASR/object detail                       | Leader | Da co `/api/frame`; verify sample                | M4 real data QA         |
+| UI M1-M4                                | UI     | Component/hook/mock                              | M5 integration          |
 
 UI khong sua `routes.py`, schema hoac `api_contract.md` trong branch nay. Neu Leader khong nhan G1/G2
 trong W3, UI ship graceful blocked state va bao cao DoD partial trung thuc.
@@ -338,14 +346,14 @@ trong W3, UI ship graceful blocked state va bao cao DoD partial trung thuc.
 
 ## 13. Risk Assessment
 
-| Risk | Muc | Xu ly |
-|---|---|---|
-| Contract mock pass che real API blocked | P0 | Honesty gates Section 11 |
-| Regression W2 do bo SearchResult | P0 | Giu `initialResult`, source precedence Section 3 |
-| Stale detail/video/neighbor khi navigate nhanh | P0 | Hook abort + clear + identity guard + disable during load |
-| Warning routing sai | P1 | Bang Section 7 |
-| Modal qua lon | P1 | Tach `FrameDetailContent`, details/max-height, modal scroll |
-| Scope creep filter/stats | P2 | Explicit non-goals |
+| Risk                                           | Muc | Xu ly                                                       |
+| ---------------------------------------------- | --- | ----------------------------------------------------------- |
+| Contract mock pass che real API blocked        | P0  | Honesty gates Section 11                                    |
+| Regression W2 do bo SearchResult               | P0  | Giu `initialResult`, source precedence Section 3            |
+| Stale detail/video/neighbor khi navigate nhanh | P0  | Hook abort + clear + identity guard + disable during load   |
+| Warning routing sai                            | P1  | Bang Section 7                                              |
+| Modal qua lon                                  | P1  | Tach `FrameDetailContent`, details/max-height, modal scroll |
+| Scope creep filter/stats                       | P2  | Explicit non-goals                                          |
 
 ---
 

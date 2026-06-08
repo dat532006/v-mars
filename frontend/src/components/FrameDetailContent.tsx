@@ -1,15 +1,15 @@
 /* eslint-disable react-hooks/set-state-in-effect */
-import { useState, useCallback, useEffect } from 'react';
-import type { SearchResult, NeighborFrame } from '../types';
-import { getImageUrl } from '../utils/api';
-import ImageWithFallback from './ImageWithFallback';
-import OcrEvidencePanel from './OcrEvidencePanel';
-import AsrPanel from './AsrPanel';
-import ObjectPanel from './ObjectPanel';
-import TemporalNav from './TemporalNav';
-import { VideoPreview } from './VideoPreview';
-import { useFrameDetail } from '../hooks/useFrameDetail';
-import { useVideoPreview } from '../hooks/useVideoPreview';
+import { useState, useCallback, useEffect } from "react";
+import type { SearchResult, NeighborFrame } from "../types";
+import { getImageUrl } from "../utils/api";
+import ImageWithFallback from "./ImageWithFallback";
+import OcrEvidencePanel from "./OcrEvidencePanel";
+import AsrPanel from "./AsrPanel";
+import ObjectPanel from "./ObjectPanel";
+import TemporalNav from "./TemporalNav";
+import { VideoPreview } from "./VideoPreview";
+import { useFrameDetail } from "../hooks/useFrameDetail";
+import { useVideoPreview } from "../hooks/useVideoPreview";
 
 interface FrameAnchor {
   frame_id: string;
@@ -38,8 +38,13 @@ function fromSearchResult(result: SearchResult): FrameAnchor {
   };
 }
 
-export default function FrameDetailContent({ initialResult, setTitleProps }: FrameDetailContentProps) {
-  const [anchor, setAnchor] = useState<FrameAnchor>(() => fromSearchResult(initialResult));
+export default function FrameDetailContent({
+  initialResult,
+  setTitleProps,
+}: FrameDetailContentProps) {
+  const [anchor, setAnchor] = useState<FrameAnchor>(() =>
+    fromSearchResult(initialResult),
+  );
 
   // Khi initialResult.frame_id đổi (ví dụ parent thay selected mà modal không unmount), reset anchor
   useEffect(() => {
@@ -50,19 +55,28 @@ export default function FrameDetailContent({ initialResult, setTitleProps }: Fra
     if (anchor.frame_id === initialResult.frame_id) {
       setTitleProps({ title: `Chi tiết Khung hình`, rank: anchor.rank });
     } else {
-      setTitleProps({ title: `Frame ${anchor.frame_id} / ${anchor.timestamp.toFixed(2)}s`, rank: undefined });
+      setTitleProps({
+        title: `Frame ${anchor.frame_id} / ${anchor.timestamp.toFixed(2)}s`,
+        rank: undefined,
+      });
     }
   }, [anchor, initialResult.frame_id, setTitleProps]);
 
-  const { frameDetail, frameWarnings, loading: detailLoading, error: detailError } = useFrameDetail(anchor.frame_id);
+  const {
+    frameDetail,
+    frameWarnings,
+    loading: detailLoading,
+    error: detailError,
+  } = useFrameDetail(anchor.frame_id);
 
   const effectiveVideoId = frameDetail?.video_id ?? anchor.video_id;
   const effectiveTimestamp = frameDetail?.timestamp ?? anchor.timestamp;
 
-  const { videoSource, loading: previewLoading, error: previewError } = useVideoPreview(
-    effectiveVideoId,
-    effectiveTimestamp
-  );
+  const {
+    videoSource,
+    loading: previewLoading,
+    error: previewError,
+  } = useVideoPreview(effectiveVideoId, effectiveTimestamp);
 
   const handleNavigate = useCallback((frame: NeighborFrame) => {
     setAnchor({
@@ -75,10 +89,15 @@ export default function FrameDetailContent({ initialResult, setTitleProps }: Fra
 
   // Precedence logic
   const displayImageUrl = getImageUrl(
-    frameDetail?.frame_url ?? frameDetail?.thumbnail_url ?? anchor.frame_url ?? anchor.thumbnail_url
+    frameDetail?.frame_url ??
+      frameDetail?.thumbnail_url ??
+      anchor.frame_url ??
+      anchor.thumbnail_url,
   );
   const displayScore = anchor.score; // Only valid for initial anchor
-  const displayOcr = frameDetail ? frameDetail.ocr : initialResult.evidence?.ocr_matches;
+  const displayOcr = frameDetail
+    ? frameDetail.ocr
+    : initialResult.evidence?.ocr_matches;
   const displayWarnings = frameDetail ? frameWarnings : [];
 
   return (
@@ -87,9 +106,9 @@ export default function FrameDetailContent({ initialResult, setTitleProps }: Fra
       <div
         className="relative overflow-hidden flex items-center justify-center p-1"
         style={{
-          background: 'var(--color-neutral)',
-          border: '1px solid var(--border-subtle)',
-          borderRadius: 'var(--rounded-md)',
+          background: "var(--color-neutral)",
+          border: "1px solid var(--border-subtle)",
+          borderRadius: "var(--rounded-md)",
         }}
       >
         <ImageWithFallback
@@ -97,7 +116,10 @@ export default function FrameDetailContent({ initialResult, setTitleProps }: Fra
           src={displayImageUrl}
           alt={`Khung hình phóng to số ${anchor.frame_id}`}
           className="w-full max-h-[380px] object-contain transition-opacity"
-          style={{ borderRadius: 'var(--rounded-md)', opacity: detailLoading ? 0.7 : 1 }}
+          style={{
+            borderRadius: "var(--rounded-md)",
+            opacity: detailLoading ? 0.7 : 1,
+          }}
         />
         {detailLoading && (
           <div className="absolute inset-0 bg-black/20 flex items-center justify-center pointer-events-none">
@@ -133,30 +155,42 @@ export default function FrameDetailContent({ initialResult, setTitleProps }: Fra
       <div className="space-y-3 mt-2">
         <div className="grid grid-cols-2 gap-3 text-sm">
           {[
-            { label: 'Mã Frame', value: anchor.frame_id, isAccent: false },
-            { label: 'Mã Video', value: effectiveVideoId, isAccent: false },
-            { label: 'Thời điểm', value: `${effectiveTimestamp.toFixed(2)}s`, isAccent: true },
-            { label: 'Độ tương đồng', value: displayScore ? displayScore.toFixed(5) : 'N/A', isAccent: true },
+            { label: "Mã Frame", value: anchor.frame_id, isAccent: false },
+            { label: "Mã Video", value: effectiveVideoId, isAccent: false },
+            {
+              label: "Thời điểm",
+              value: `${effectiveTimestamp.toFixed(2)}s`,
+              isAccent: true,
+            },
+            {
+              label: "Độ tương đồng",
+              value: displayScore ? displayScore.toFixed(5) : "N/A",
+              isAccent: true,
+            },
           ].map((item) => (
             <div
               key={item.label}
               className="p-3"
               style={{
-                background: 'var(--color-neutral)',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: 'var(--rounded-md)',
+                background: "var(--color-neutral)",
+                border: "1px solid var(--border-subtle)",
+                borderRadius: "var(--rounded-md)",
               }}
             >
               <span
                 className="text-[10px] font-semibold uppercase tracking-wider font-label block text-left"
-                style={{ color: 'var(--text-muted)', letterSpacing: '0.06em' }}
+                style={{ color: "var(--text-muted)", letterSpacing: "0.06em" }}
               >
                 {item.label}
               </span>
               <p
-                className={`font-label text-xs truncate mt-0.5 text-left ${item.isAccent ? 'text-sm font-bold' : ''}`}
-                title={typeof item.value === 'string' ? item.value : undefined}
-                style={{ color: item.isAccent ? 'var(--color-tertiary)' : 'var(--color-primary)' }}
+                className={`font-label text-xs truncate mt-0.5 text-left ${item.isAccent ? "text-sm font-bold" : ""}`}
+                title={typeof item.value === "string" ? item.value : undefined}
+                style={{
+                  color: item.isAccent
+                    ? "var(--color-tertiary)"
+                    : "var(--color-primary)",
+                }}
               >
                 {item.value}
               </p>
@@ -169,7 +203,10 @@ export default function FrameDetailContent({ initialResult, setTitleProps }: Fra
       <div className="flex flex-col gap-3 mt-2">
         <OcrEvidencePanel ocrMatches={displayOcr} warnings={displayWarnings} />
         <AsrPanel segments={frameDetail?.asr} warnings={displayWarnings} />
-        <ObjectPanel objects={frameDetail?.objects} warnings={displayWarnings} />
+        <ObjectPanel
+          objects={frameDetail?.objects}
+          warnings={displayWarnings}
+        />
       </div>
     </div>
   );

@@ -2,7 +2,7 @@ export type BBoxXYWH = [
   number | null,
   number | null,
   number | null,
-  number | null
+  number | null,
 ];
 
 export interface OcrMatch {
@@ -163,5 +163,5 @@ export interface ResolvedVideoSource {
   video_url: string;
   start: number;
   end: number | null;
-  source: 'api' | 'configured-static' | 'mock-configured';
+  source: "api" | "configured-static" | "mock-configured";
 }
