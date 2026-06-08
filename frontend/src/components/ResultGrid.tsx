@@ -1,5 +1,5 @@
-import type { SearchResult } from '../types';
-import FrameCard from './FrameCard';
+import type { SearchResult } from "../types";
+import FrameCard from "./FrameCard";
 
 interface ResultGridProps {
   results: SearchResult[];
@@ -11,7 +11,7 @@ export default function ResultGrid({ results, onSelect }: ResultGridProps) {
     <div
       className="grid gap-4"
       style={{
-        gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
+        gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))",
       }}
     >
       {results.map((result) => (

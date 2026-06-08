@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState } from "react";
 
 const PLACEHOLDER_SRC = `${import.meta.env.BASE_URL}placeholder-frame.svg`;
 
@@ -6,7 +6,7 @@ interface ImageWithFallbackProps {
   src: string;
   alt: string;
   className?: string;
-  loading?: 'lazy' | 'eager';
+  loading?: "lazy" | "eager";
   style?: React.CSSProperties;
 }
 
