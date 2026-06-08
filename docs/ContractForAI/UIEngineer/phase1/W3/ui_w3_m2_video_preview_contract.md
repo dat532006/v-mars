@@ -88,7 +88,8 @@ Khong truyen `videoId/timestamp` tu parent. `/api/frame` la source-of-truth cho 
 - [ ] Response `success=false` du HTTP 200 van la error; khong set `frameDetail`.
 - [ ] Parse warnings tu `response.data.meta.warnings ?? []`.
 - [ ] Unmount abort request dang chay.
-- [ ] Mock mode dung scenario selector deterministic tu M1, cung return shape voi API mode.
+- [ ] Mock mode dung scenario selector deterministic tu M1, cung return shape voi API mode. Bắt buộc gọi `getMockFrameDetail(scenario, frameId)`.
+- [ ] Bắt buộc đưa `frameId` vào dependency array hoặc cache key của hook để ngăn bug kẹt navigation.
 
 Code sketch:
 
@@ -228,15 +229,16 @@ interface VideoPreviewProps {
 ### 5.2 State
 
 ```ts
-const playerRef = useRef<ReactPlayer>(null);
+// Sử dụng HTMLVideoElement cho ReactPlayer v3.4 (giả định video source tĩnh như MP4)
+const playerRef = useRef<HTMLVideoElement>(null);
 const [playing, setPlaying] = useState(false);
 const [duration, setDuration] = useState(0);
 const [playerTime, setPlayerTime] = useState(0);
 const [playerError, setPlayerError] = useState(false);
 ```
 
-Khong dung `playerRef.current?.getCurrentTime()` truc tiep lam controlled range `value`, vi ref
-thay doi khong trigger render. `playerTime` chi cap nhat qua `onProgress` va scrub handlers.
+Khong dung `playerRef.current?.currentTime` truc tiep lam controlled range `value`, vi ref
+thay doi khong trigger render. `playerTime` chi cap nhat qua event native `onTimeUpdate` va scrub handlers.
 
 ### 5.3 Timeline invariant va seek
 
@@ -254,15 +256,18 @@ function toAbsoluteTime(playerTime: number, start: number): number {
 }
 ```
 
-- [ ] ReactPlayer `onReady`/`onDuration`: set duration, seek den target timestamp theo invariant.
-- [ ] ReactPlayer `onProgress`: set `playerTime` va callback absolute timestamp.
+- [ ] Cấm dùng type-cast `as unknown as React.ElementType`. Sử dụng đúng type từ `react-player@3.4.0`.
+- [ ] Truyền source qua prop `src={source.video_url}`, không dùng `url`.
+- [ ] ReactPlayer `onReady`/`onDurationChange`: set duration từ `event.currentTarget.duration` (cần guard `NaN`, `Infinity`, `<=0`), seek den target timestamp.
+- [ ] ReactPlayer `onTimeUpdate`: set `playerTime` từ `event.currentTarget.currentTime` va callback absolute timestamp.
 - [ ] Target/source doi: reset `playerError`, pause old source, seek source moi sau player ready.
-- [ ] Skip `-10/-5/+5/+10` clamp trong `[0, duration]`.
+- [ ] Helper `seekTo` thống nhất: gán `playerRef.current.currentTime = nextTime`, bắt buộc clamp trong `[0, duration]`, guard ref null.
+- [ ] Skip `-10/-5/+5/+10` clamp trong `[0, duration]` qua `seekTo`.
 - [ ] Seek bar `min=0`, `max=duration`, `value=playerTime`.
-- [ ] `onInput`/`onChange` scrub bang `playerRef.current?.seekTo(nextTime, 'seconds')`, khong goi API moi.
+- [ ] `onInput`/`onChange` scrub qua helper `seekTo`, khong goi API moi. Xóa toàn bộ `.seekTo()` cũ của v2.
 - [ ] Current timestamp hien absolute `m:ss.s`.
 - [ ] ReactPlayer `onEnded`, `onPlay`, `onPause` dong bo `playing`.
-- [ ] ReactPlayer `onError` set fallback rieng, khong crash modal.
+- [ ] ReactPlayer `onError` set fallback rieng (đọc từ `event.currentTarget.error`), khong crash modal.
 
 ### 5.4 Render states
 
