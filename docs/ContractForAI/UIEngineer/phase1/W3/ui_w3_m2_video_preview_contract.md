@@ -229,7 +229,6 @@ interface VideoPreviewProps {
 ### 5.2 State
 
 ```ts
-// Sử dụng HTMLVideoElement cho ReactPlayer v3.4 (giả định video source tĩnh như MP4)
 const playerRef = useRef<HTMLVideoElement>(null);
 const [playing, setPlaying] = useState(false);
 const [duration, setDuration] = useState(0);

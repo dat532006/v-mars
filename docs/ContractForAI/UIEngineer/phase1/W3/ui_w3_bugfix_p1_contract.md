@@ -3,7 +3,7 @@
 > **Role:** UI Engineer
 > **Phase:** 1 - Foundation | **Tuần:** W3
 > **Nhánh:** `feature/W3-ui-video-preview-temporal`
-> **Trạng thái:** DRAFT - CHỜ REVIEW/APPROVE
+> **Trạng thái:** APPROVED — 2026-06-08 — Leader
 
 ---
 
@@ -18,96 +18,90 @@ Không thực hiện refactor kiến trúc lớn, không thêm thư viện mới
 
 ---
 
-## 2. Các lỗ hổng đã được bổ sung vào Contract
+## 2. Các yêu cầu bắt buộc trong bugfix pass
 
-Dựa trên phản hồi review, các lỗ hổng sau đã được ghi nhận và bắt buộc phải xử lý trong lúc fix:
+1. **Resolver theo `frameId`:**
+   `getMockFrameDetail` nhận và xử lý đúng `frameId` mới.
 
-1. **Cache/Dependency:** Bắt buộc đưa `frameId` vào cache key / dependency array của hook `useFrameDetail`.
-2. **Parse `frameId` an toàn:** Sử dụng Regex rõ ràng để parse `video_id` và số thứ tự frame, giữ nguyên zero-padding, không dùng `.split()`.
-3. **Guard Invalid Input:** Fallback an toàn khi `frameId` không hợp lệ (null, undefined, sai format).
-4. **Đồng bộ Timestamp:** Khi sinh frame lân cận, timestamp phải được nội suy chính xác (cùng khoảng cách thời gian), không lệch pha với frame.
-5. **Không Mutate Fixture:** Mock resolver phải deep-clone response thay vì sửa trực tiếp trên object tĩnh.
-6. **Boundary & Order:** Các frame âm không được sinh ra; đảm bảo danh sách `before` và `after` sắp xếp theo trật tự đúng với UI.
-7. **Cross-video Navigation:** Không cho phép nhảy sang video khác trong mock nếu không có dữ liệu thật.
-8. **ReactPlayer v3 Events & Seek:** Dùng native events (`onTimeUpdate`, `onDurationChange`), gom chung logic seek kèm guard an toàn (clamp, check `NaN`, `Infinity`, ref null).
+2. **Dependency / cache:**
+   Rà dependency hoặc cache key của `useFrameDetail`.
+   Nếu có cache, memo hoặc effect liên quan, bảo đảm `frameId` đã được theo dõi.
 
----
+3. **Parse frame ID:**
+   Parse theo format `<videoId>_f<frameNumber>` bằng regex,
+   giữ nguyên zero-padding và fallback khi input invalid.
 
-## 3. Kế hoạch xử lý (Implementation Plan)
+4. **Timestamp đồng bộ:**
+   Cập nhật timestamp của current frame và neighbors theo cùng convention mock hiện tại.
+   Không tự đoán mapping frame-to-time nếu fixture chưa định nghĩa.
+   Nếu fixture không có đủ dữ liệu để suy ra interval, định nghĩa một hằng số mock cục bộ có tên rõ ràng và dùng nhất quán; không thêm field API mới. (Ví dụ: `const MOCK_FRAME_INTERVAL_SECONDS = 1;`)
 
-### Bước 0: Đọc tài liệu trước khi sửa
+5. **Không mutate fixture:**
+   Trả response object mới và clone các branch bị thay đổi.
+   Không bắt buộc deep-clone toàn bộ response.
 
-- Rà soát các tài liệu conventions (`Guideline.md`, `CodingStandard.md`, v.v.).
-- Đọc kỹ structure của file `w3MockData.ts` và `useFrameDetail.ts`.
+6. **Boundary và order:**
+   Không sinh frame âm hoặc frame ngoài miền hợp lệ nếu mock có upper-bound.
+   Giữ thứ tự neighbors nhất quán với UI hiện tại.
 
-### Bước 1: Rà shape thật của mock response
+7. **Video prefix:**
+   Resolver chấp nhận frame hợp lệ thuộc video khác fixture mặc định.
+   Neighbors được sinh quanh current frame và giữ cùng `video_id`.
+   Không tự tạo neighbor cross-video.
 
-- Xác định field name chính xác: `current`, `frame_id`, `video_id`, v.v. trong mock data.
-- Xác nhận các giá trị mặc định (fps, total_frames nếu có).
+8. **ReactPlayer v3 API:**
+   Dùng `src`, `onTimeUpdate`, `onDurationChange`,
+   native event payload và `HTMLVideoElement.currentTime`.
 
-### Bước 2: Fix generator mock theo `frameId` (`frontend/src/mocks/w3MockData.ts`)
+9. **Seek an toàn:**
+   Gom logic seek nếu có nhiều call site;
+   guard ref null, requested time invalid và duration chưa sẵn sàng.
 
-- **Signature:** `export const getMockFrameDetail = (scenario: W3MockScenario, frameId?: string | null)`
-- **Parse:**
-  ```ts
-  const FRAME_ID_PATTERN = /^(?<videoId>.+)_f(?<frameNumber>\d+)$/;
-  const parsed = frameId ? FRAME_ID_PATTERN.exec(frameId) : null;
-  ```
-- **Fallback:** Nếu `!parsed` hoặc `frameId` rỗng, trả về default của scenario.
-- **Clone object:** Trả về một object mới, không làm bẩn mock fixture tĩnh bằng cách gán thẳng.
-- **Logic Neighbor:**
-  - Tính toán số frame và timestamp dựa trên frameNumber mới.
-  - Loại bỏ các frame lân cận có số thứ tự < 0 (boundary check).
-  - Giữ đúng thứ tự mảng (`before`: cũ → mới; `after`: mới → cũ hơn nữa, hoặc theo đúng chuẩn UI đang render).
-
-### Bước 3: Fix hook `useFrameDetail` (`frontend/src/hooks/useFrameDetail.ts`)
-
-- Truyền `frameId` vào lời gọi `getMockFrameDetail(mockScenario, frameId)`.
-- **Rà soát Dependency:**
-  - Đảm bảo `frameId` nằm trong dependency array của `useEffect`, `useMemo`, hoặc `queryKey` (nếu dùng SWR/React Query).
-
-### Bước 4: Migrate `VideoPreview.tsx`
-
-- **Sửa type cast:** Xóa `ReactPlayer as unknown as React.ElementType`.
-- **Đổi Ref:** Khai báo cụ thể `const playerRef = useRef<HTMLVideoElement>(null);` (Với chú thích giả định source đang là MP4 tĩnh).
-- **Cập nhật Props:**
-  - Đổi `url` thành `src`.
-  - Đổi `onProgress` thành `onTimeUpdate`.
-  - Đổi `onDuration` thành `onDurationChange`.
-- **Event Handlers:**
-  - `handleTimeUpdate`: Đọc thời gian từ `event.currentTarget.currentTime`.
-  - `handleDurationChange`: Đọc thời gian từ `event.currentTarget.duration`, guard `NaN` và `Infinity`.
-  - `onError`: Đọc `event.currentTarget.error`.
-- **Logic Seek:** Tạo một helper `seekTo` duy nhất:
-  ```ts
-  const seekTo = (requestedTime: number) => {
-    const player = playerRef.current;
-    if (!player || !Number.isFinite(requestedTime)) return;
-    const duration = player.duration;
-    if (!Number.isFinite(duration) || duration <= 0) return;
-    player.currentTime = Math.min(Math.max(requestedTime, 0), duration);
-  };
-  ```
-- **Trạng thái:** Giữ nguyên controlled state (`playing={isPlaying}`).
-
-### Bước 5: Kiểm chứng
-
-- **Chạy lệnh:** `npm run build`, `npm run lint`, `git diff --check`.
-- **Manual Tests Bắt buộc:**
-  - **P1-1:** Bật mock mode, mở frame detail, bấm lùi/tiến (trái/phải) 3 lần liên tiếp, kiểm chứng ID/timestamp thay đổi và giao diện render đúng, không crash.
-  - **P1-3:** Đảm bảo thanh tiến trình và tính năng seek (slider, nhảy 5s, jump) hoạt động với VideoPreview (mock trỏ đến file MP4 local hoặc static file có sẵn). Không lỗi khi ref là null.
+10. **API boundary ngoài scope:**
+    Không sửa backend hoặc API contract trong pass này.
+    Khi API không trả `neighbors`, UI giữ empty state an toàn.
 
 ---
 
-## 4. Acceptance Criteria (DoD)
+## 3. Dependency ngoài scope — API-mode Temporal Navigation
 
-- [ ] (P1-1) Khi navigation (bấm next/prev), hook trả về `frameId` và mock thay đổi theo đúng ID yêu cầu.
-- [ ] (P1-1) Dependency array của hook `useFrameDetail` có đầy đủ `frameId`.
-- [ ] (P1-1) Parser `FRAME_ID_PATTERN` hoạt động an toàn, padding được giữ nguyên, không sinh frame âm.
-- [ ] (P1-1) Mock object được deep-clone, không làm bẩn state giữa các test case.
-- [ ] (P1-1) Timestamp cập nhật đồng bộ với frame (không giữ timestamp cũ khi frame thay đổi).
-- [ ] (P1-3) File `VideoPreview.tsx` không còn `unknown as React.ElementType`.
-- [ ] (P1-3) Ref trỏ đến `HTMLVideoElement` và gọi `.currentTime` để seek (đã kèm helper clamp thời gian an toàn).
-- [ ] (P1-3) Đã migrate sang `src`, `onTimeUpdate`, `onDurationChange` và xử lý đúng target payload `event.currentTarget`.
-- [ ] (P1-3) Seek an toàn khi ref là null hoặc metadata chưa load.
-- [ ] 0 lỗi trailing whitespaces, code pass `npm run build` và `npm run lint`.
+- Bugfix này chỉ bảo đảm mock-mode navigation hoạt động đúng theo `frameId`.
+- Khi API response không có `neighbors`, giữ nguyên defensive empty state hiện tại.
+- Không tự sửa backend, không tự thêm endpoint và không tự thay đổi API contract trong pass này.
+- Full API-mode temporal navigation chỉ được xác nhận sau khi Leader/backend thống nhất response shape cho `neighbors` hoặc endpoint tương đương.
+
+---
+
+## 4. Acceptance Criteria
+
+### P1-1 — Mock Temporal Navigation
+
+- [ ] `getMockFrameDetail` nhận `frameId` mới từ `useFrameDetail`.
+- [ ] Đã rà dependency/cache key; nếu có cache hoặc memo liên quan, `frameId` đã được theo dõi đúng.
+- [ ] Parser giữ nguyên zero-padding và fallback an toàn khi input invalid.
+- [ ] Resolver không mutate fixture tĩnh.
+- [ ] `current.frame_id`, `video_id` và timestamp cập nhật đồng bộ.
+- [ ] Neighbors được sinh quanh current frame và giữ cùng prefix video.
+- [ ] Không sinh frame âm.
+- [ ] Nếu fixture không đủ dữ liệu để suy ra timestamp interval, dùng một hằng số mock cục bộ có tên rõ ràng và nhất quán; không tự thêm field API mới.
+- [ ] Click prev/next ít nhất 3 lần liên tiếp: detail và timeline recenter đúng, không bị kẹt.
+- [ ] Khi API response không có `neighbors`, UI hiển thị empty state an toàn và không crash.
+
+### P1-3 — ReactPlayer v3.4 Migration
+
+- [ ] Không còn `ReactPlayer as unknown as React.ElementType`.
+- [ ] Không còn prop ReactPlayer `url=` hoặc call `.seekTo(` trong phạm vi playback code W3.
+- [ ] Playback tracking dùng `onTimeUpdate`.
+- [ ] Duration tracking dùng `onDurationChange`.
+- [ ] Handler đọc đúng native payload qua `event.currentTarget`.
+- [ ] Seek dùng `player.currentTime`.
+- [ ] Skip đầu video không xuống số âm.
+- [ ] Skip cuối video không vượt duration.
+- [ ] Slider scrub hoạt động.
+- [ ] Không crash khi ref null hoặc metadata chưa load.
+- [ ] `npm run build` PASS.
+- [ ] `npm run lint` PASS.
+
+### Hygiene check riêng
+
+- [ ] `git diff --check` PASS nếu project dùng gate cleanliness này.
