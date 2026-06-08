@@ -264,3 +264,29 @@ openpyxl
 ```
 
 > ⚠️ **Cấm `pip install` package ngoài danh sách này mà không được approve.** Xem `docs/Conventions/Rule.md`.
+
+---
+
+## 📦 FRONTEND (Approved Packages — `frontend/package.json`)
+
+Registry chính thức cho dependency frontend (M12 SearchUI). UI Engineer không tự thêm lib ngoài danh sách này mà chưa được Leader approve (§ Rule.md).
+
+```
+# Runtime
+react@^19
+react-dom@^19
+axios@^1            # API client
+react-icons@^5      # icon set
+react-player@^3.4   # W3 video preview (M2) — player play/pause/seek/scrub; named trong TaskBrief UI Task 3.7
+
+# Build / Dev
+vite@^8
+@vitejs/plugin-react
+typescript@~6
+tailwindcss@^4 + @tailwindcss/vite
+eslint + typescript-eslint + eslint-plugin-react-hooks + eslint-plugin-react-refresh
+```
+
+> **react-player@^3.4 (approved W3, 2026-06-08 — Leader).** Lib duy nhất được duyệt cho video playback; API v3 dùng native `<video>` (ref `HTMLVideoElement`, prop `src`, event `onTimeUpdate`/`onDurationChange`). Kéo theo `hls.js`/`dashjs` → cân nhắc code-split khi build cảnh báo chunk >500KB.
+>
+> ⚠️ **Cấm thêm dependency frontend ngoài danh sách này mà không được approve.**
