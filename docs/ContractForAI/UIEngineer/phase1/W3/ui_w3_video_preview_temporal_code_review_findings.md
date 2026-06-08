@@ -3,9 +3,11 @@
 > **Role:** Independent Reviewer (cross-role) — UI Engineer W3
 > **Phase:** 1 - Foundation | **Tuần:** W3 (2/6 -> 8/6/2026)
 > **Nhánh review:** `feature/W3-ui-video-preview-temporal` | **Base:** `origin/develop`
-> **Ngày:** 2026-06-08
-> **Verdict:** BLOCKED
+> **Ngày:** 2026-06-08 (review gốc) · 2026-06-08 (re-review sau fix)
+> **Verdict gốc:** BLOCKED · **Verdict re-review:** CONDITIONAL APPROVE (xem §9)
 > **Quy ước nguồn:** `[AB]` cả hai bản đồng thuận · `[A]` chỉ Review A (root-cause thư viện + P2) · `[B]` chỉ Review B (bằng chứng runtime: bug mock frameId + screenshot live)
+
+> ℹ️ Phần §1–§8 là review gốc trên commit `97b6523`. Kết quả re-review sau khi UI fix (HEAD `9c1688a`) ở **§9**.
 
 ---
 
@@ -187,3 +189,49 @@
 ## 8. Ghi nhận điểm tích cực
 
 Tách component đúng pattern W2; asr/objects shape khớp api_contract; empty/warning states đầy đủ (role=alert/status); fallback có cấu trúc + chứng minh live; không mở Tier 1; mọi file <200 dòng; lint + build pass. Contract bộ M1–M5 viết tốt (root-cause, honesty gates, ownership kỷ luật) — chỉ cần đóng các blocker ở trên.
+
+---
+
+## 9. RE-REVIEW sau fix (HEAD `9c1688a`, 2026-06-08)
+
+UI báo đã fix. Pull nhánh về, đối chiếu commit review gốc `97b6523`. Commit fix: `621f342` (P0), `1187bc5`+`4b15c7c` (contracts), `9c1688a` (P1-1/P1-3).
+
+### 9.1 Đối chiếu finding gốc → mới
+
+| Finding | Cũ | Mới | Bằng chứng verify |
+|---|---|---|---|
+| P0-1 Contract chưa APPROVED | BLOCKED | FIXED | Gate `Trạng thái:.*APPROVED` = 5/5 hit (M1–M5 `APPROVED - 2026-06-08 - Leader`, UTF-8 có dấu) |
+| P0-2 `git diff --check` fail | BLOCKED | FIXED | `git diff --check origin/develop...HEAD` exit 0 |
+| P0-3 Fallback API down | PASS | PASS | không đổi |
+| P1-1 Mock bỏ qua `frameId` | major | FIXED | `useFrameDetail.ts:52` `getMockFrameDetail(scenario, id)`; `w3MockData.ts:205-275` parse frameId → suy video_id/timestamp + dựng lại neighbors (5 before chặn `>0`, current=frameId, 5 after) |
+| P1-3 react-player v3 cast che | major | FIXED | `VideoPreview.tsx:22` `useRef<HTMLVideoElement>` (bỏ cast); `:129` `src=`; `:135-136` `onDurationChange/onTimeUpdate`; `:41` seek bằng `currentTime` |
+| P1-2 `neighbors` ngoài api_contract | major | PARTIAL | Contract neighbor đã Leader APPROVED (hết "tự chế") NHƯNG `api_contract.md` vẫn chưa có `neighbors`/`shot_id` (grep 0) → real API-mode temporal vẫn gated; mock OK |
+| P2-1 react-player chưa trong TechStack | minor | OPEN | `TechStack.md` grep react-player = 0 hit |
+| P2-4 thiếu `.env.example` | minor | FIXED | `frontend/.env.example` đã tạo + `.gitignore` cập nhật |
+
+### 9.2 Gate chạy lại (HEAD `9c1688a`)
+
+| Lệnh | Kết quả |
+|---|---|
+| `git diff --check origin/develop...HEAD` | exit 0 |
+| `npm run lint` | PASS |
+| `npm run build` | PASS (`✓ built in 1.04s`) |
+| Gate APPROVED (5 contract) | 5/5 |
+| Tier-1 grep (automation/tracklet/use_asr toggle) | 0 — không lấn Tier 1 |
+
+### 9.3 Phát hiện mới ở re-review
+
+- **N1 — Global prettier pass (~30 files, gồm W2: FilterPanel/SearchBox/QueryBatchPanel/useSearch).** Verify bằng diff `-w`: chỉ single→double quote + wrap JSX + `{" "}`, KHÔNG logic/scope creep, không Tier-1. Nhưng KHÔNG có `.prettierrc` được commit → format không tái lập. Khuyến nghị: commit config + tách commit `chore(format)`.
+- **N2 — Mock `after` fabricate 5 frame không chặn end-of-video** (`w3MockData.ts:262-270` luôn push 5). Khi truyền frameId, scenario `edge-of-video` (few-after) bị ghi đè. Minor, mock-only.
+
+### 9.4 Verdict re-review: CONDITIONAL APPROVE
+
+Toàn bộ P0 đã đóng; P1-1 và P1-3 fix đúng; lint/build/diff-check/contract-gate đều xanh. Code UI mergeable cho phạm vi **mock-first** đúng như contract tự gate.
+
+**Điều kiện còn lại (Leader-owned — không chặn merge UI mock-first nhưng chặn claim real E2E):**
+1. P1-2 — Leader thêm `neighbors`/`shot_id`/`is_shot_boundary_before` vào `api_contract.md §5` (M1 §4 đã có shape + SQL) → gỡ gate real temporal API-mode.
+2. P2-1 — Leader thêm `react-player@3.4.x` vào `TechStack.md §3.9`.
+
+**Nên làm (UI, minor):** commit `.prettierrc` + tách `chore(format)` (N1); cap `after` theo mock max (N2); code-split player giảm bundle (P2-2 vẫn warning).
+
+> Honesty gate M5 §11: report đúng nên ghi `UI component/mock QA: PASS · Real temporal/playback E2E: BLOCKED (chờ Leader sync api_contract + TechStack)`.
