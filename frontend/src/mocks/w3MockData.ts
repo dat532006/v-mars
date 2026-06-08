@@ -201,6 +201,9 @@ const scenarios: Record<W3MockScenario, FrameDetailResponse> = {
 };
 
 const MOCK_FRAME_INTERVAL_SECONDS = 1;
+// Mock giả định mỗi video có đúng số frame này. Dùng để chặn `after` không
+// fabricate frame vượt cuối video → cho phép demo edge-of-video (ít hơn 5 sau).
+const MOCK_VIDEO_FRAME_COUNT = 40;
 
 export function getMockFrameDetail(
   scenario: W3MockScenario,
@@ -223,7 +226,8 @@ export function getMockFrameDetail(
   const paddingLen = frameNumberStr.length;
 
   const formatFrameStr = (n: number) => n.toString().padStart(paddingLen, "0");
-  const getTimestamp = (n: number) => (n - 1) * MOCK_FRAME_INTERVAL_SECONDS + 5.0;
+  const getTimestamp = (n: number) =>
+    (n - 1) * MOCK_FRAME_INTERVAL_SECONDS + 5.0;
 
   const response: FrameDetailResponse = { ...baseResponse };
   if (response.data) {
@@ -261,6 +265,8 @@ export function getMockFrameDetail(
       response.data.neighbors.after = [];
       for (let i = 1; i <= 5; i++) {
         const neighborNum = frameNumber + i;
+        // Chặn ở cuối video: không tạo frame vượt MOCK_VIDEO_FRAME_COUNT.
+        if (neighborNum > MOCK_VIDEO_FRAME_COUNT) break;
         response.data.neighbors.after.push({
           frame_id: `${videoId}_f${formatFrameStr(neighborNum)}`,
           video_id: videoId,

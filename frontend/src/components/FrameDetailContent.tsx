@@ -1,5 +1,5 @@
 /* eslint-disable react-hooks/set-state-in-effect */
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, lazy, Suspense } from "react";
 import type { SearchResult, NeighborFrame } from "../types";
 import { getImageUrl } from "../utils/api";
 import ImageWithFallback from "./ImageWithFallback";
@@ -7,9 +7,13 @@ import OcrEvidencePanel from "./OcrEvidencePanel";
 import AsrPanel from "./AsrPanel";
 import ObjectPanel from "./ObjectPanel";
 import TemporalNav from "./TemporalNav";
-import { VideoPreview } from "./VideoPreview";
 import { useFrameDetail } from "../hooks/useFrameDetail";
 import { useVideoPreview } from "../hooks/useVideoPreview";
+
+// Code-split player: react-player (hls.js/dashjs ~1.3MB) chỉ tải khi mở modal.
+const VideoPreview = lazy(() =>
+  import("./VideoPreview").then((m) => ({ default: m.VideoPreview })),
+);
 
 interface FrameAnchor {
   frame_id: string;
@@ -136,13 +140,19 @@ export default function FrameDetailContent({
         </div>
       )}
 
-      {/* Video Preview */}
-      <VideoPreview
-        source={videoSource}
-        targetTimestamp={effectiveTimestamp}
-        loading={previewLoading}
-        error={previewError}
-      />
+      {/* Video Preview (code-split: tải react-player khi modal mở) */}
+      <Suspense
+        fallback={
+          <div className="aspect-video bg-gray-800 rounded animate-pulse" />
+        }
+      >
+        <VideoPreview
+          source={videoSource}
+          targetTimestamp={effectiveTimestamp}
+          loading={previewLoading}
+          error={previewError}
+        />
+      </Suspense>
 
       {/* Temporal Navigation */}
       <TemporalNav
