@@ -1,5 +1,5 @@
 /* eslint-disable react-hooks/set-state-in-effect */
-import React, { useRef, useState, useEffect } from "react";
+import React, { useRef, useState, useEffect, useCallback } from "react";
 import ReactPlayer from "react-player";
 import type { ResolvedVideoSource } from "../types";
 import { clamp, formatTime, toPlayerTime, toAbsoluteTime } from "../utils/time";
@@ -19,10 +19,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
   error,
   onTimestampChange,
 }) => {
-  const Player = ReactPlayer as unknown as React.ElementType;
-  const playerRef = useRef<{
-    seekTo: (amount: number, type?: "seconds" | "fraction") => void;
-  }>(null);
+  const playerRef = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
   const [duration, setDuration] = useState(0);
   const [playerTime, setPlayerTime] = useState(0);
@@ -37,6 +34,16 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
     setIsReady(false);
   }, [source?.video_url]);
 
+  const safeSeek = useCallback(
+    (time: number) => {
+      if (!playerRef.current || !duration || Number.isNaN(time)) return;
+      const clampedTime = clamp(time, 0, duration);
+      playerRef.current.currentTime = clampedTime;
+      setPlayerTime(clampedTime);
+    },
+    [duration]
+  );
+
   useEffect(() => {
     if (isReady && source && targetTimestamp !== null) {
       const targetPTime = toPlayerTime(
@@ -44,10 +51,9 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
         source.start,
         duration || Infinity,
       );
-      playerRef.current?.seekTo(targetPTime, "seconds");
-      setPlayerTime(targetPTime);
+      safeSeek(targetPTime);
     }
-  }, [isReady, source, targetTimestamp, duration]);
+  }, [isReady, source, targetTimestamp, duration, safeSeek]);
 
   if (loading) {
     return (
@@ -86,18 +92,22 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
     );
   }
 
-  const handleProgress = (state: { playedSeconds: number }) => {
-    setPlayerTime(state.playedSeconds);
-    if (onTimestampChange) {
-      onTimestampChange(toAbsoluteTime(state.playedSeconds, source.start));
+  const handleTimeUpdate = (e: React.SyntheticEvent<HTMLVideoElement>) => {
+    const currentTime = e.currentTarget.currentTime;
+    setPlayerTime(currentTime);
+    if (onTimestampChange && source) {
+      onTimestampChange(toAbsoluteTime(currentTime, source.start));
     }
+  };
+
+  const handleDurationChange = (e: React.SyntheticEvent<HTMLVideoElement>) => {
+    setDuration(e.currentTarget.duration);
   };
 
   const handleScrub = (e: React.ChangeEvent<HTMLInputElement>) => {
     const nextTime = parseFloat(e.target.value);
-    setPlayerTime(nextTime);
-    playerRef.current?.seekTo(nextTime, "seconds");
-    if (onTimestampChange) {
+    safeSeek(nextTime);
+    if (onTimestampChange && source) {
       onTimestampChange(toAbsoluteTime(nextTime, source.start));
     }
   };
@@ -105,9 +115,8 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
   const handleSkip = (seconds: number) => {
     if (!duration) return;
     const nextTime = clamp(playerTime + seconds, 0, duration);
-    setPlayerTime(nextTime);
-    playerRef.current?.seekTo(nextTime, "seconds");
-    if (onTimestampChange) {
+    safeSeek(nextTime);
+    if (onTimestampChange && source) {
       onTimestampChange(toAbsoluteTime(nextTime, source.start));
     }
   };
@@ -115,16 +124,16 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
   return (
     <div className="flex flex-col gap-2 p-2 bg-gray-900 rounded border border-gray-800">
       <div className="relative aspect-video bg-black rounded overflow-hidden">
-        <Player
+        <ReactPlayer
           ref={playerRef}
-          url={source.video_url}
+          src={source.video_url}
           playing={playing}
           controls={false}
           width="100%"
           height="100%"
           onReady={() => setIsReady(true)}
-          onDuration={(d: number) => setDuration(d)}
-          onProgress={handleProgress}
+          onDurationChange={handleDurationChange}
+          onTimeUpdate={handleTimeUpdate}
           onEnded={() => setPlaying(false)}
           onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}

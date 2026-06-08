@@ -39,7 +39,7 @@ export default function TemporalNav({
 
       const target = e.target as HTMLElement;
       if (
-        ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(target.tagName) ||
+        ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
         target.isContentEditable ||
         target.getAttribute("type") === "range"
       ) {

@@ -49,7 +49,7 @@ export function useFrameDetail(frameId: string | null): UseFrameDetailResult {
     const loadFrame = async (id: string, signal: AbortSignal) => {
       if (isMock) {
         await new Promise((r) => setTimeout(r, 200));
-        return getMockFrameDetail(mockScenario);
+        return getMockFrameDetail(mockScenario, id);
       }
       const response = await fetch(
         `${import.meta.env.VITE_API_BASE_URL || ""}/api/frame/${encodeURIComponent(id)}`,

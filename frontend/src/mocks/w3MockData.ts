@@ -200,10 +200,78 @@ const scenarios: Record<W3MockScenario, FrameDetailResponse> = {
   },
 };
 
+const MOCK_FRAME_INTERVAL_SECONDS = 1;
+
 export function getMockFrameDetail(
   scenario: W3MockScenario,
+  frameId?: string | null,
 ): FrameDetailResponse {
-  return scenarios[scenario];
+  const baseResponse = scenarios[scenario];
+
+  if (!frameId || !baseResponse.data || !baseResponse.success) {
+    return baseResponse;
+  }
+
+  const match = frameId.match(/^(.+)_f(\d+)$/);
+  if (!match) {
+    return baseResponse;
+  }
+
+  const videoId = match[1];
+  const frameNumberStr = match[2];
+  const frameNumber = parseInt(frameNumberStr, 10);
+  const paddingLen = frameNumberStr.length;
+
+  const formatFrameStr = (n: number) => n.toString().padStart(paddingLen, "0");
+  const getTimestamp = (n: number) => (n - 1) * MOCK_FRAME_INTERVAL_SECONDS + 5.0;
+
+  const response: FrameDetailResponse = { ...baseResponse };
+  if (response.data) {
+    response.data = { ...response.data };
+    response.data.frame_id = frameId;
+    response.data.video_id = videoId;
+    response.data.timestamp = getTimestamp(frameNumber);
+    response.data.frame_url = `/frames/${videoId}/frame_${frameNumberStr}_${response.data.timestamp.toFixed(3)}s.jpg`;
+    response.data.thumbnail_url = `/thumbnails/${videoId}/thumb_${frameNumberStr}.jpg`;
+
+    if (response.data.neighbors) {
+      response.data.neighbors = { ...response.data.neighbors };
+
+      response.data.neighbors.before = [];
+      for (let i = 5; i > 0; i--) {
+        const neighborNum = frameNumber - i;
+        if (neighborNum > 0) {
+          response.data.neighbors.before.push({
+            frame_id: `${videoId}_f${formatFrameStr(neighborNum)}`,
+            video_id: videoId,
+            timestamp: getTimestamp(neighborNum),
+            thumbnail_url: `/thumbnails/${videoId}/thumb_${formatFrameStr(neighborNum)}.jpg`,
+          });
+        }
+      }
+
+      response.data.neighbors.current = {
+        ...response.data.neighbors.current,
+        frame_id: frameId,
+        video_id: videoId,
+        timestamp: getTimestamp(frameNumber),
+        thumbnail_url: `/thumbnails/${videoId}/thumb_${frameNumberStr}.jpg`,
+      };
+
+      response.data.neighbors.after = [];
+      for (let i = 1; i <= 5; i++) {
+        const neighborNum = frameNumber + i;
+        response.data.neighbors.after.push({
+          frame_id: `${videoId}_f${formatFrameStr(neighborNum)}`,
+          video_id: videoId,
+          timestamp: getTimestamp(neighborNum),
+          thumbnail_url: `/thumbnails/${videoId}/thumb_${formatFrameStr(neighborNum)}.jpg`,
+        });
+      }
+    }
+  }
+
+  return response;
 }
 
 export function getMockVideoPreview(
