@@ -5,6 +5,7 @@
 > **Owner:** Leader / System Architect
 > **DB Engine:** SQLite (MVP W1-W2) → PostgreSQL (W3+)
 > **W3 changelog:** thêm `ocr_results.text_unaccent` + `asr_segments.transcript_unaccent`; `ocr_fts`/`asr_fts` chốt tokenizer `unicode61 remove_diacritics 2` + cột unaccent (khớp runtime `build_text_index.py`, xoá drift W2); chốt hợp đồng ingest `objects` = 1 row/instance.
+> **W3 decision (2026-06-09, Leader):** ASR liên kết frame theo **timestamp span**, KHÔNG khóa `frame_id`. `asr_segments` cố ý **không có cột `frame_id`** và pipeline `run_asr.py` **không** xuất `frame_id` (Hướng 1). Bảng map `asr_frame_map(segment_id, frame_id)` (Hướng 2) **bị từ chối** — không consumer ở cả 3 tầng: backend join động `WHERE start_time<=? AND end_time>=?` (`routes.py:450-463`), type `AsrSegment` (frontend) không có `frame_id`, UI tua video theo giây (`VideoPreview.tsx`). Brief Task 3.1.3 "map frame_id" được **waive** cho ASR. Nhu cầu tương lai (transcript→frame) suy ra từ timestamp tại query-time, không đổi schema (YAGNI).
 
 ---
 
@@ -171,6 +172,9 @@ CREATE TABLE asr_segments (
     created_at      TEXT DEFAULT (datetime('now'))
 );
 
+-- NOTE (W3, Leader 2026-06-09): KHÔNG có cột frame_id. Liên kết frame↔ASR
+-- là time-based: join frame.timestamp vào [start_time, end_time] qua idx_asr_time.
+-- Pipeline run_asr.py không xuất frame_id (Hướng 1); asr_frame_map bị từ chối.
 CREATE INDEX idx_asr_video ON asr_segments(video_id);
 CREATE INDEX idx_asr_time ON asr_segments(video_id, start_time);
 -- idx_asr_unaccent created at index-build time after transcript_unaccent exists

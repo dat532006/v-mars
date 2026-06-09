@@ -1,0 +1,63 @@
+{
+  "video_id": "video_005",
+  "segments": [
+    {
+      "video_id": "video_005",
+      "start_time": 0.0,
+      "end_time": 29.98,
+      "transcript": "Hãy subscribe cho kênh Ghiền Mì Gõ Để không bỏ lỡ những video hấp dẫn",
+      "transcript_normalized": "hãy subscribe cho kênh ghiền mì gõ để không bỏ lỡ những video hấp dẫn",
+      "transcript_unaccent": "hay subscribe cho kenh ghien mi go de khong bo lo nhung video hap dan",
+      "confidence": 0.8157,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_005",
+      "start_time": 30.0,
+      "end_time": 59.98,
+      "transcript": "Hãy subscribe cho kênh Ghiền Mì Gõ Để không bỏ lỡ những video hấp dẫn",
+      "transcript_normalized": "hãy subscribe cho kênh ghiền mì gõ để không bỏ lỡ những video hấp dẫn",
+      "transcript_unaccent": "hay subscribe cho kenh ghien mi go de khong bo lo nhung video hap dan",
+      "confidence": 0.9613,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_005",
+      "start_time": 60.0,
+      "end_time": 89.98,
+      "transcript": "Hãy subscribe cho kênh Ghiền Mì Gõ Để không bỏ lỡ những video hấp dẫn",
+      "transcript_normalized": "hãy subscribe cho kênh ghiền mì gõ để không bỏ lỡ những video hấp dẫn",
+      "transcript_unaccent": "hay subscribe cho kenh ghien mi go de khong bo lo nhung video hap dan",
+      "confidence": 0.9592,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_005",
+      "start_time": 90.0,
+      "end_time": 119.98,
+      "transcript": "Hãy subscribe cho kênh Ghiền Mì Gõ Để không bỏ lỡ những video hấp dẫn",
+      "transcript_normalized": "hãy subscribe cho kênh ghiền mì gõ để không bỏ lỡ những video hấp dẫn",
+      "transcript_unaccent": "hay subscribe cho kenh ghien mi go de khong bo lo nhung video hap dan",
+      "confidence": 0.9597,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_005",
+      "start_time": 120.0,
+      "end_time": 149.98,
+      "transcript": "Hãy subscribe cho kênh Ghiền Mì Gõ Để không bỏ lỡ những video hấp dẫn",
+      "transcript_normalized": "hãy subscribe cho kênh ghiền mì gõ để không bỏ lỡ những video hấp dẫn",
+      "transcript_unaccent": "hay subscribe cho kenh ghien mi go de khong bo lo nhung video hap dan",
+      "confidence": 0.8907,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    }
+  ],
+  "total_segments": 5,
+  "model": "faster-whisper-large-v3",
+  "created_at": "2026-06-08T16:39:55.613422+00:00"
+}

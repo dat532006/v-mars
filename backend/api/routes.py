@@ -360,10 +360,15 @@ async def get_frame(frame_id: str = Path(..., description="Frame ID")) -> ApiRes
         asr_warning: str | None = None
         object_matches: list[dict] = []
         object_warning: str | None = None
+        neighbor_context: dict | None = None
+        neighbor_warning: str | None = None
         if row:
             ocr_matches, ocr_warning = _query_ocr_evidence(conn, frame_id)
             asr_matches, asr_warning = _query_asr_evidence(conn, row["video_id"], row["timestamp"])
             object_matches, object_warning = _query_object_evidence(conn, frame_id)
+            neighbor_context, neighbor_warning = _query_neighbor_context(
+                conn, row["video_id"], row["timestamp"], frame_id
+            )
     finally:
         conn.close()
 
@@ -385,6 +390,10 @@ async def get_frame(frame_id: str = Path(..., description="Frame ID")) -> ApiRes
         frame_warnings.append(asr_warning)
     if object_warning:
         frame_warnings.append(object_warning)
+    # Temporal neighbors are best-effort: only surface a warning on query
+    # failure. An empty strip (start/end of video) is valid, not a warning.
+    if neighbor_warning:
+        frame_warnings.append(neighbor_warning)
 
     return ApiResponse(
         data={
@@ -397,6 +406,7 @@ async def get_frame(frame_id: str = Path(..., description="Frame ID")) -> ApiRes
             "asr": asr_matches,
             "objects": object_matches,
             "caption": None,
+            "neighbors": neighbor_context,
         },
         meta=_make_meta(start, warnings=frame_warnings),
     )
@@ -511,6 +521,72 @@ def _query_object_evidence(
         for r in object_rows
     ]
     return matches, None
+
+
+def _neighbor_dict(row: Any) -> dict:
+    """Map a frames row to a NeighborFrame dict (api_contract.md §5)."""
+    return {
+        "frame_id": row["frame_id"],
+        "video_id": row["video_id"],
+        "timestamp": row["timestamp"],
+        "thumbnail_url": _static_url(row["thumbnail_path"], "thumbnails"),
+        "shot_id": row["shot_id"],
+    }
+
+
+def _query_neighbor_context(
+    conn: Any,
+    video_id: str,
+    timestamp: float | None,
+    current_frame_id: str,
+) -> tuple[dict | None, str | None]:
+    """Build temporal neighbor strip for /api/frame. Schema: schema.sql:26-43.
+
+    Returns up to 5 frames before/after the anchor in the same video, ordered by
+    ascending timestamp, plus the anchor as `current`. Uses idx_frames_timestamp
+    (video_id, timestamp). `is_shot_boundary_before` is set True when a frame's
+    `shot_id` differs from the previous frame in the strip (both known).
+
+    Start/end of video legitimately yield fewer than 5 neighbors (not a warning).
+    Returns (None, "neighbors_query_failed") only on a query error.
+    """
+    try:
+        ts = float(timestamp) if timestamp is not None else 0.0
+        cols = "frame_id, video_id, timestamp, thumbnail_path, shot_id"
+        before_rows = conn.execute(
+            f"SELECT {cols} FROM frames WHERE video_id = ? AND timestamp < ? "
+            "ORDER BY timestamp DESC LIMIT 5",
+            (video_id, ts),
+        ).fetchall()
+        current_row = conn.execute(
+            f"SELECT {cols} FROM frames WHERE frame_id = ?",
+            (current_frame_id,),
+        ).fetchone()
+        after_rows = conn.execute(
+            f"SELECT {cols} FROM frames WHERE video_id = ? AND timestamp > ? "
+            "ORDER BY timestamp ASC LIMIT 5",
+            (video_id, ts),
+        ).fetchall()
+    except Exception:
+        logger.exception("Failed to query neighbors for %s", current_frame_id)
+        return None, "neighbors_query_failed"
+
+    if current_row is None:
+        return None, None
+
+    before = [_neighbor_dict(r) for r in reversed(before_rows)]  # ascending
+    current = _neighbor_dict(current_row)
+    after = [_neighbor_dict(r) for r in after_rows]
+
+    # Shot boundary: compare each item to its predecessor across the full strip.
+    strip = before + [current] + after
+    for i in range(1, len(strip)):
+        prev_shot = strip[i - 1].get("shot_id")
+        cur_shot = strip[i].get("shot_id")
+        if prev_shot is not None and cur_shot is not None and prev_shot != cur_shot:
+            strip[i]["is_shot_boundary_before"] = True
+
+    return {"before": before, "current": current, "after": after}, None
 
 
 @router.post("/submit")

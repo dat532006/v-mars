@@ -1,0 +1,1234 @@
+{
+  "video_id": "video_007",
+  "total_frames_scanned": 64,
+  "frames_with_text": 17,
+  "total_ocr_records": 66,
+  "frame_texts": [
+    {
+      "frame_id": "video_007_f0006",
+      "full_text": "UNFECK Ha Long Bay",
+      "full_text_normalized": "unfeck hạ long bay",
+      "full_text_unaccent": "unfeck ha long bay"
+    },
+    {
+      "frame_id": "video_007_f0007",
+      "full_text": "Ha Long Bay VIETNAM",
+      "full_text_normalized": "hạ long bay vietnam",
+      "full_text_unaccent": "ha long bay vietnam"
+    },
+    {
+      "frame_id": "video_007_f0048",
+      "full_text": "WOR-ITES Check out more sites! NatGeoTravel.com",
+      "full_text_normalized": "wor-ites check out more sites! natgeotravel.com",
+      "full_text_unaccent": "wor-ites check out more sites! natgeotravel.com"
+    },
+    {
+      "frame_id": "video_007_f0049",
+      "full_text": "UNESCO WORLD HERITAGE SITES Check out more sites! NatGeoTravel.com",
+      "full_text_normalized": "unesco world heritage sites check out more sites! natgeotravel.com",
+      "full_text_unaccent": "unesco world heritage sites check out more sites! natgeotravel.com"
+    },
+    {
+      "frame_id": "video_007_f0050",
+      "full_text": "UNESCO WORLD HERITAGESITES Check out more sites! NatGeoTravel.com",
+      "full_text_normalized": "unesco world heritagesites check out more sites! natgeotravel.com",
+      "full_text_unaccent": "unesco world heritagesites check out more sites! natgeotravel.com"
+    },
+    {
+      "frame_id": "video_007_f0051",
+      "full_text": "UNESCO WORLD HERITAGE SITES Check out more sites! NatGeoTravel.com",
+      "full_text_normalized": "unesco world heritage sites check out more sites! natgeotravel.com",
+      "full_text_unaccent": "unesco world heritage sites check out more sites! natgeotravel.com"
+    },
+    {
+      "frame_id": "video_007_f0052",
+      "full_text": "UNESCO ORLC HERITA NatGeoTravel.com",
+      "full_text_normalized": "unesco orlc herita natgeotravel.com",
+      "full_text_unaccent": "unesco orlc herita natgeotravel.com"
+    },
+    {
+      "frame_id": "video_007_f0053",
+      "full_text": "NATIONAL GEOGRAPHIC indox BETHANY JONES NONALLEDERIAN GETTYIVAGES GULNAZ KHAN SHITTERSTON JIMBURCH",
+      "full_text_normalized": "national geographic indox bethany jones nonallederian gettyivages gulnaz khan shitterston jimburch",
+      "full_text_unaccent": "national geographic indox bethany jones nonallederian gettyivages gulnaz khan shitterston jimburch"
+    },
+    {
+      "frame_id": "video_007_f0055",
+      "full_text": "NATIONA",
+      "full_text_normalized": "nationa",
+      "full_text_unaccent": "nationa"
+    },
+    {
+      "frame_id": "video_007_f0056",
+      "full_text": "WATCHMORE I NATIONAL GEOGRAPHIC SUBSCRIBE",
+      "full_text_normalized": "watchmore i national geographic subscribe",
+      "full_text_unaccent": "watchmore i national geographic subscribe"
+    },
+    {
+      "frame_id": "video_007_f0057",
+      "full_text": "WATCH MORE NATIONAL GEOGRAPHIC SUBSCRIBE",
+      "full_text_normalized": "watch more national geographic subscribe",
+      "full_text_unaccent": "watch more national geographic subscribe"
+    },
+    {
+      "frame_id": "video_007_f0058",
+      "full_text": "WATCH MORE I NATIONAL GEOGRAPHIC SUBSCRIBE",
+      "full_text_normalized": "watch more i national geographic subscribe",
+      "full_text_unaccent": "watch more i national geographic subscribe"
+    },
+    {
+      "frame_id": "video_007_f0059",
+      "full_text": "WATCH MORE NATIONAL GEOGRAPHIC SUBSCRIBE",
+      "full_text_normalized": "watch more national geographic subscribe",
+      "full_text_unaccent": "watch more national geographic subscribe"
+    },
+    {
+      "frame_id": "video_007_f0060",
+      "full_text": "VATCH MORE NATIONAL GEOGRAPHIC SUBSCRIBE",
+      "full_text_normalized": "vatch more national geographic subscribe",
+      "full_text_unaccent": "vatch more national geographic subscribe"
+    },
+    {
+      "frame_id": "video_007_f0061",
+      "full_text": "CHMORE NATIONA GEOGRAPI SUBSCRIBE",
+      "full_text_normalized": "chmore nationa geograpi subscribe",
+      "full_text_unaccent": "chmore nationa geograpi subscribe"
+    },
+    {
+      "frame_id": "video_007_f0062",
+      "full_text": "WATCH MORE NATIONAL GEOGRAPHIC SUBSCRIBE",
+      "full_text_normalized": "watch more national geographic subscribe",
+      "full_text_unaccent": "watch more national geographic subscribe"
+    },
+    {
+      "frame_id": "video_007_f0063",
+      "full_text": "TON TIGEON",
+      "full_text_normalized": "ton tigeon",
+      "full_text_unaccent": "ton tigeon"
+    }
+  ],
+  "ocr_details": [
+    {
+      "frame_id": "video_007_f0006",
+      "video_id": "video_007",
+      "timestamp": 27.494,
+      "bbox": [
+        122,
+        124,
+        91,
+        38
+      ],
+      "text_raw": "UNFECK",
+      "text_corrected": "UNFECK",
+      "text_normalized": "unfeck",
+      "text_unaccent": "unfeck",
+      "confidence": 0.6155,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_007_f0006",
+      "video_id": "video_007",
+      "timestamp": 27.494,
+      "bbox": [
+        143,
+        196,
+        50,
+        17
+      ],
+      "text_raw": "Ha Long Bay",
+      "text_corrected": "HẠ LONG Bay",
+      "text_normalized": "hạ long bay",
+      "text_unaccent": "ha long bay",
+      "confidence": 0.9808,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0007",
+      "video_id": "video_007",
+      "timestamp": 35.602,
+      "bbox": [
+        156,
+        92,
+        111,
+        34
+      ],
+      "text_raw": "Ha Long Bay",
+      "text_corrected": "HẠ LONG Bay",
+      "text_normalized": "hạ long bay",
+      "text_unaccent": "ha long bay",
+      "confidence": 0.9206,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0007",
+      "video_id": "video_007",
+      "timestamp": 35.602,
+      "bbox": [
+        65,
+        127,
+        94,
+        31
+      ],
+      "text_raw": "VIETNAM",
+      "text_corrected": "VIETNAM",
+      "text_normalized": "vietnam",
+      "text_unaccent": "vietnam",
+      "confidence": 0.9957,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0048",
+      "video_id": "video_007",
+      "timestamp": 142.976,
+      "bbox": [
+        123,
+        146,
+        69,
+        14
+      ],
+      "text_raw": "WOR-ITES",
+      "text_corrected": "WOR-ITES",
+      "text_normalized": "wor-ites",
+      "text_unaccent": "wor-ites",
+      "confidence": 0.9198,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0048",
+      "video_id": "video_007",
+      "timestamp": 142.976,
+      "bbox": [
+        138,
+        175,
+        60,
+        14
+      ],
+      "text_raw": "Check out more",
+      "text_corrected": "Check out more",
+      "text_normalized": "check out more",
+      "text_unaccent": "check out more",
+      "confidence": 0.9551,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0048",
+      "video_id": "video_007",
+      "timestamp": 142.976,
+      "bbox": [
+        156,
+        190,
+        24,
+        20
+      ],
+      "text_raw": "sites!",
+      "text_corrected": "sites!",
+      "text_normalized": "sites!",
+      "text_unaccent": "sites!",
+      "confidence": 0.9928,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0048",
+      "video_id": "video_007",
+      "timestamp": 142.976,
+      "bbox": [
+        120,
+        279,
+        100,
+        23
+      ],
+      "text_raw": "NatGeoTravel.com",
+      "text_corrected": "NatGeoTravel.com",
+      "text_normalized": "natgeotravel.com",
+      "text_unaccent": "natgeotravel.com",
+      "confidence": 0.9918,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0049",
+      "video_id": "video_007",
+      "timestamp": 143.977,
+      "bbox": [
+        120,
+        104,
+        96,
+        35
+      ],
+      "text_raw": "UNESCO",
+      "text_corrected": "UNESCO",
+      "text_normalized": "unesco",
+      "text_unaccent": "unesco",
+      "confidence": 0.9951,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0049",
+      "video_id": "video_007",
+      "timestamp": 143.977,
+      "bbox": [
+        112,
+        146,
+        114,
+        14
+      ],
+      "text_raw": "WORLD HERITAGE SITES",
+      "text_corrected": "WORLD HERITAGE SITES",
+      "text_normalized": "world heritage sites",
+      "text_unaccent": "world heritage sites",
+      "confidence": 0.9394,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0049",
+      "video_id": "video_007",
+      "timestamp": 143.977,
+      "bbox": [
+        134,
+        175,
+        68,
+        19
+      ],
+      "text_raw": "Check out more",
+      "text_corrected": "Check out more",
+      "text_normalized": "check out more",
+      "text_unaccent": "check out more",
+      "confidence": 0.9624,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0049",
+      "video_id": "video_007",
+      "timestamp": 143.977,
+      "bbox": [
+        155,
+        193,
+        26,
+        19
+      ],
+      "text_raw": "sites!",
+      "text_corrected": "sites!",
+      "text_normalized": "sites!",
+      "text_unaccent": "sites!",
+      "confidence": 0.9702,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0049",
+      "video_id": "video_007",
+      "timestamp": 143.977,
+      "bbox": [
+        122,
+        280,
+        97,
+        20
+      ],
+      "text_raw": "NatGeoTravel.com",
+      "text_corrected": "NatGeoTravel.com",
+      "text_normalized": "natgeotravel.com",
+      "text_unaccent": "natgeotravel.com",
+      "confidence": 0.9832,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0050",
+      "video_id": "video_007",
+      "timestamp": 144.978,
+      "bbox": [
+        119,
+        104,
+        96,
+        35
+      ],
+      "text_raw": "UNESCO",
+      "text_corrected": "UNESCO",
+      "text_normalized": "unesco",
+      "text_unaccent": "unesco",
+      "confidence": 0.9956,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0050",
+      "video_id": "video_007",
+      "timestamp": 144.978,
+      "bbox": [
+        112,
+        145,
+        114,
+        14
+      ],
+      "text_raw": "WORLD HERITAGESITES",
+      "text_corrected": "WORLD HERITAGESITES",
+      "text_normalized": "world heritagesites",
+      "text_unaccent": "world heritagesites",
+      "confidence": 0.9749,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0050",
+      "video_id": "video_007",
+      "timestamp": 144.978,
+      "bbox": [
+        135,
+        177,
+        67,
+        17
+      ],
+      "text_raw": "Check out more",
+      "text_corrected": "Check out more",
+      "text_normalized": "check out more",
+      "text_unaccent": "check out more",
+      "confidence": 0.9432,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0050",
+      "video_id": "video_007",
+      "timestamp": 144.978,
+      "bbox": [
+        156,
+        196,
+        27,
+        15
+      ],
+      "text_raw": "sites!",
+      "text_corrected": "sites!",
+      "text_normalized": "sites!",
+      "text_unaccent": "sites!",
+      "confidence": 0.9476,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0050",
+      "video_id": "video_007",
+      "timestamp": 144.978,
+      "bbox": [
+        122,
+        281,
+        97,
+        20
+      ],
+      "text_raw": "NatGeoTravel.com",
+      "text_corrected": "NatGeoTravel.com",
+      "text_normalized": "natgeotravel.com",
+      "text_unaccent": "natgeotravel.com",
+      "confidence": 0.977,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0051",
+      "video_id": "video_007",
+      "timestamp": 145.979,
+      "bbox": [
+        120,
+        104,
+        95,
+        35
+      ],
+      "text_raw": "UNESCO",
+      "text_corrected": "UNESCO",
+      "text_normalized": "unesco",
+      "text_unaccent": "unesco",
+      "confidence": 0.9978,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0051",
+      "video_id": "video_007",
+      "timestamp": 145.979,
+      "bbox": [
+        112,
+        146,
+        113,
+        14
+      ],
+      "text_raw": "WORLD HERITAGE SITES",
+      "text_corrected": "WORLD HERITAGE SITES",
+      "text_normalized": "world heritage sites",
+      "text_unaccent": "world heritage sites",
+      "confidence": 0.9634,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0051",
+      "video_id": "video_007",
+      "timestamp": 145.979,
+      "bbox": [
+        134,
+        175,
+        68,
+        19
+      ],
+      "text_raw": "Check out more",
+      "text_corrected": "Check out more",
+      "text_normalized": "check out more",
+      "text_unaccent": "check out more",
+      "confidence": 0.9551,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0051",
+      "video_id": "video_007",
+      "timestamp": 145.979,
+      "bbox": [
+        158,
+        195,
+        23,
+        15
+      ],
+      "text_raw": "sites!",
+      "text_corrected": "sites!",
+      "text_normalized": "sites!",
+      "text_unaccent": "sites!",
+      "confidence": 0.9932,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0051",
+      "video_id": "video_007",
+      "timestamp": 145.979,
+      "bbox": [
+        121,
+        279,
+        99,
+        24
+      ],
+      "text_raw": "NatGeoTravel.com",
+      "text_corrected": "NatGeoTravel.com",
+      "text_normalized": "natgeotravel.com",
+      "text_unaccent": "natgeotravel.com",
+      "confidence": 0.9966,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0052",
+      "video_id": "video_007",
+      "timestamp": 146.613,
+      "bbox": [
+        122,
+        104,
+        93,
+        36
+      ],
+      "text_raw": "UNESCO",
+      "text_corrected": "UNESCO",
+      "text_normalized": "unesco",
+      "text_unaccent": "unesco",
+      "confidence": 0.9974,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0052",
+      "video_id": "video_007",
+      "timestamp": 146.613,
+      "bbox": [
+        121,
+        147,
+        61,
+        14
+      ],
+      "text_raw": "ORLC HERITA",
+      "text_corrected": "ORLC HERITA",
+      "text_normalized": "orlc herita",
+      "text_unaccent": "orlc herita",
+      "confidence": 0.8922,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0052",
+      "video_id": "video_007",
+      "timestamp": 146.613,
+      "bbox": [
+        121,
+        278,
+        98,
+        24
+      ],
+      "text_raw": "NatGeoTravel.com",
+      "text_corrected": "NatGeoTravel.com",
+      "text_normalized": "natgeotravel.com",
+      "text_unaccent": "natgeotravel.com",
+      "confidence": 0.9843,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0053",
+      "video_id": "video_007",
+      "timestamp": 147.614,
+      "bbox": [
+        109,
+        63,
+        39,
+        15
+      ],
+      "text_raw": "NATIONAL",
+      "text_corrected": "NATIONAL",
+      "text_normalized": "national",
+      "text_unaccent": "national",
+      "confidence": 0.9983,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0053",
+      "video_id": "video_007",
+      "timestamp": 147.614,
+      "bbox": [
+        108,
+        76,
+        52,
+        17
+      ],
+      "text_raw": "GEOGRAPHIC",
+      "text_corrected": "GEOGRAPHIC",
+      "text_normalized": "geographic",
+      "text_unaccent": "geographic",
+      "confidence": 0.998,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0053",
+      "video_id": "video_007",
+      "timestamp": 147.614,
+      "bbox": [
+        94,
+        110,
+        30,
+        14
+      ],
+      "text_raw": "indox",
+      "text_corrected": "indox",
+      "text_normalized": "indox",
+      "text_unaccent": "indox",
+      "confidence": 0.5812,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_007_f0053",
+      "video_id": "video_007",
+      "timestamp": 147.614,
+      "bbox": [
+        97,
+        129,
+        58,
+        11
+      ],
+      "text_raw": "BETHANY JONES",
+      "text_corrected": "BETHANY JONES",
+      "text_normalized": "bethany jones",
+      "text_unaccent": "bethany jones",
+      "confidence": 0.9736,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0053",
+      "video_id": "video_007",
+      "timestamp": 147.614,
+      "bbox": [
+        175,
+        124,
+        74,
+        14
+      ],
+      "text_raw": "NONALLEDERIAN",
+      "text_corrected": "NONALLEDERIAN",
+      "text_normalized": "nonallederian",
+      "text_unaccent": "nonallederian",
+      "confidence": 0.3199,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_007_f0053",
+      "video_id": "video_007",
+      "timestamp": 147.614,
+      "bbox": [
+        175,
+        134,
+        35,
+        11
+      ],
+      "text_raw": "GETTYIVAGES",
+      "text_corrected": "GETTYIVAGES",
+      "text_normalized": "gettyivages",
+      "text_unaccent": "gettyivages",
+      "confidence": 0.9127,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0053",
+      "video_id": "video_007",
+      "timestamp": 147.614,
+      "bbox": [
+        93,
+        159,
+        58,
+        20
+      ],
+      "text_raw": "GULNAZ KHAN",
+      "text_corrected": "GULNAZ KHAN",
+      "text_normalized": "gulnaz khan",
+      "text_unaccent": "gulnaz khan",
+      "confidence": 0.9194,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0053",
+      "video_id": "video_007",
+      "timestamp": 147.614,
+      "bbox": [
+        175,
+        153,
+        37,
+        11
+      ],
+      "text_raw": "SHITTERSTON",
+      "text_corrected": "SHITTERSTON",
+      "text_normalized": "shitterston",
+      "text_unaccent": "shitterston",
+      "confidence": 0.5985,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_007_f0053",
+      "video_id": "video_007",
+      "timestamp": 147.614,
+      "bbox": [
+        96,
+        201,
+        39,
+        13
+      ],
+      "text_raw": "JIMBURCH",
+      "text_corrected": "JIMBURCH",
+      "text_normalized": "jimburch",
+      "text_unaccent": "jimburch",
+      "confidence": 0.9791,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0055",
+      "video_id": "video_007",
+      "timestamp": 154.621,
+      "bbox": [
+        155,
+        77,
+        75,
+        32
+      ],
+      "text_raw": "NATIONA",
+      "text_corrected": "NATIONA",
+      "text_normalized": "nationa",
+      "text_unaccent": "nationa",
+      "confidence": 0.9988,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0056",
+      "video_id": "video_007",
+      "timestamp": 155.622,
+      "bbox": [
+        226,
+        35,
+        71,
+        13
+      ],
+      "text_raw": "WATCHMORE I",
+      "text_corrected": "WATCHMORE I",
+      "text_normalized": "watchmore i",
+      "text_unaccent": "watchmore i",
+      "confidence": 0.9277,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0056",
+      "video_id": "video_007",
+      "timestamp": 155.622,
+      "bbox": [
+        81,
+        75,
+        86,
+        34
+      ],
+      "text_raw": "NATIONAL",
+      "text_corrected": "NATIONAL",
+      "text_normalized": "national",
+      "text_unaccent": "national",
+      "confidence": 0.9981,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0056",
+      "video_id": "video_007",
+      "timestamp": 155.622,
+      "bbox": [
+        81,
+        107,
+        104,
+        35
+      ],
+      "text_raw": "GEOGRAPHIC",
+      "text_corrected": "GEOGRAPHIC",
+      "text_normalized": "geographic",
+      "text_unaccent": "geographic",
+      "confidence": 0.9907,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0056",
+      "video_id": "video_007",
+      "timestamp": 155.622,
+      "bbox": [
+        90,
+        273,
+        61,
+        14
+      ],
+      "text_raw": "SUBSCRIBE",
+      "text_corrected": "SUBSCRIBE",
+      "text_normalized": "subscribe",
+      "text_unaccent": "subscribe",
+      "confidence": 0.989,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0057",
+      "video_id": "video_007",
+      "timestamp": 156.623,
+      "bbox": [
+        222,
+        35,
+        59,
+        13
+      ],
+      "text_raw": "WATCH MORE",
+      "text_corrected": "WATCH MORE",
+      "text_normalized": "watch more",
+      "text_unaccent": "watch more",
+      "confidence": 0.9557,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0057",
+      "video_id": "video_007",
+      "timestamp": 156.623,
+      "bbox": [
+        71,
+        75,
+        87,
+        34
+      ],
+      "text_raw": "NATIONAL",
+      "text_corrected": "NATIONAL",
+      "text_normalized": "national",
+      "text_unaccent": "national",
+      "confidence": 0.9985,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0057",
+      "video_id": "video_007",
+      "timestamp": 156.623,
+      "bbox": [
+        69,
+        106,
+        107,
+        37
+      ],
+      "text_raw": "GEOGRAPHIC",
+      "text_corrected": "GEOGRAPHIC",
+      "text_normalized": "geographic",
+      "text_unaccent": "geographic",
+      "confidence": 0.9949,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0057",
+      "video_id": "video_007",
+      "timestamp": 156.623,
+      "bbox": [
+        79,
+        272,
+        56,
+        17
+      ],
+      "text_raw": "SUBSCRIBE",
+      "text_corrected": "SUBSCRIBE",
+      "text_normalized": "subscribe",
+      "text_unaccent": "subscribe",
+      "confidence": 0.9933,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0058",
+      "video_id": "video_007",
+      "timestamp": 158.158,
+      "bbox": [
+        218,
+        35,
+        72,
+        13
+      ],
+      "text_raw": "WATCH MORE I",
+      "text_corrected": "WATCH MORE I",
+      "text_normalized": "watch more i",
+      "text_unaccent": "watch more i",
+      "confidence": 0.8986,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0058",
+      "video_id": "video_007",
+      "timestamp": 158.158,
+      "bbox": [
+        71,
+        77,
+        83,
+        31
+      ],
+      "text_raw": "NATIONAL",
+      "text_corrected": "NATIONAL",
+      "text_normalized": "national",
+      "text_unaccent": "national",
+      "confidence": 0.9985,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0058",
+      "video_id": "video_007",
+      "timestamp": 158.158,
+      "bbox": [
+        70,
+        107,
+        105,
+        35
+      ],
+      "text_raw": "GEOGRAPHIC",
+      "text_corrected": "GEOGRAPHIC",
+      "text_normalized": "geographic",
+      "text_unaccent": "geographic",
+      "confidence": 0.9627,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0058",
+      "video_id": "video_007",
+      "timestamp": 158.158,
+      "bbox": [
+        80,
+        272,
+        61,
+        17
+      ],
+      "text_raw": "SUBSCRIBE",
+      "text_corrected": "SUBSCRIBE",
+      "text_normalized": "subscribe",
+      "text_unaccent": "subscribe",
+      "confidence": 0.993,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0059",
+      "video_id": "video_007",
+      "timestamp": 159.926,
+      "bbox": [
+        217,
+        35,
+        59,
+        13
+      ],
+      "text_raw": "WATCH MORE",
+      "text_corrected": "WATCH MORE",
+      "text_normalized": "watch more",
+      "text_unaccent": "watch more",
+      "confidence": 0.9527,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0059",
+      "video_id": "video_007",
+      "timestamp": 159.926,
+      "bbox": [
+        72,
+        71,
+        82,
+        39
+      ],
+      "text_raw": "NATIONAL",
+      "text_corrected": "NATIONAL",
+      "text_normalized": "national",
+      "text_unaccent": "national",
+      "confidence": 0.9658,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0059",
+      "video_id": "video_007",
+      "timestamp": 159.926,
+      "bbox": [
+        70,
+        107,
+        105,
+        35
+      ],
+      "text_raw": "GEOGRAPHIC",
+      "text_corrected": "GEOGRAPHIC",
+      "text_normalized": "geographic",
+      "text_unaccent": "geographic",
+      "confidence": 0.9645,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0059",
+      "video_id": "video_007",
+      "timestamp": 159.926,
+      "bbox": [
+        78,
+        273,
+        58,
+        17
+      ],
+      "text_raw": "SUBSCRIBE",
+      "text_corrected": "SUBSCRIBE",
+      "text_normalized": "subscribe",
+      "text_unaccent": "subscribe",
+      "confidence": 0.994,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0060",
+      "video_id": "video_007",
+      "timestamp": 162.229,
+      "bbox": [
+        224,
+        36,
+        51,
+        10
+      ],
+      "text_raw": "VATCH MORE",
+      "text_corrected": "VATCH MORE",
+      "text_normalized": "vatch more",
+      "text_unaccent": "vatch more",
+      "confidence": 0.9162,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0060",
+      "video_id": "video_007",
+      "timestamp": 162.229,
+      "bbox": [
+        72,
+        77,
+        87,
+        31
+      ],
+      "text_raw": "NATIONAL",
+      "text_corrected": "NATIONAL",
+      "text_normalized": "national",
+      "text_unaccent": "national",
+      "confidence": 0.9977,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0060",
+      "video_id": "video_007",
+      "timestamp": 162.229,
+      "bbox": [
+        71,
+        109,
+        104,
+        32
+      ],
+      "text_raw": "GEOGRAPHIC",
+      "text_corrected": "GEOGRAPHIC",
+      "text_normalized": "geographic",
+      "text_unaccent": "geographic",
+      "confidence": 0.9921,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0060",
+      "video_id": "video_007",
+      "timestamp": 162.229,
+      "bbox": [
+        79,
+        272,
+        56,
+        17
+      ],
+      "text_raw": "SUBSCRIBE",
+      "text_corrected": "SUBSCRIBE",
+      "text_normalized": "subscribe",
+      "text_unaccent": "subscribe",
+      "confidence": 0.9924,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0061",
+      "video_id": "video_007",
+      "timestamp": 164.998,
+      "bbox": [
+        239,
+        35,
+        37,
+        13
+      ],
+      "text_raw": "CHMORE",
+      "text_corrected": "CHMORE",
+      "text_normalized": "chmore",
+      "text_unaccent": "chmore",
+      "confidence": 0.9973,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0061",
+      "video_id": "video_007",
+      "timestamp": 164.998,
+      "bbox": [
+        74,
+        77,
+        73,
+        32
+      ],
+      "text_raw": "NATIONA",
+      "text_corrected": "NATIONA",
+      "text_normalized": "nationa",
+      "text_unaccent": "nationa",
+      "confidence": 0.9956,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0061",
+      "video_id": "video_007",
+      "timestamp": 164.998,
+      "bbox": [
+        67,
+        104,
+        88,
+        38
+      ],
+      "text_raw": "GEOGRAPI",
+      "text_corrected": "GEOGRAPI",
+      "text_normalized": "geograpi",
+      "text_unaccent": "geograpi",
+      "confidence": 0.8133,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0061",
+      "video_id": "video_007",
+      "timestamp": 164.998,
+      "bbox": [
+        79,
+        274,
+        57,
+        14
+      ],
+      "text_raw": "SUBSCRIBE",
+      "text_corrected": "SUBSCRIBE",
+      "text_normalized": "subscribe",
+      "text_unaccent": "subscribe",
+      "confidence": 0.9947,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0062",
+      "video_id": "video_007",
+      "timestamp": 167.401,
+      "bbox": [
+        217,
+        35,
+        62,
+        13
+      ],
+      "text_raw": "WATCH MORE",
+      "text_corrected": "WATCH MORE",
+      "text_normalized": "watch more",
+      "text_unaccent": "watch more",
+      "confidence": 0.9468,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0062",
+      "video_id": "video_007",
+      "timestamp": 167.401,
+      "bbox": [
+        69,
+        73,
+        85,
+        35
+      ],
+      "text_raw": "NATIONAL",
+      "text_corrected": "NATIONAL",
+      "text_normalized": "national",
+      "text_unaccent": "national",
+      "confidence": 0.9916,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0062",
+      "video_id": "video_007",
+      "timestamp": 167.401,
+      "bbox": [
+        70,
+        107,
+        108,
+        35
+      ],
+      "text_raw": "GEOGRAPHIC",
+      "text_corrected": "GEOGRAPHIC",
+      "text_normalized": "geographic",
+      "text_unaccent": "geographic",
+      "confidence": 0.9535,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0062",
+      "video_id": "video_007",
+      "timestamp": 167.401,
+      "bbox": [
+        78,
+        274,
+        58,
+        14
+      ],
+      "text_raw": "SUBSCRIBE",
+      "text_corrected": "SUBSCRIBE",
+      "text_normalized": "subscribe",
+      "text_unaccent": "subscribe",
+      "confidence": 0.9946,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0063",
+      "video_id": "video_007",
+      "timestamp": 168.502,
+      "bbox": [
+        94,
+        83,
+        40,
+        21
+      ],
+      "text_raw": "TON",
+      "text_corrected": "TON",
+      "text_normalized": "ton",
+      "text_unaccent": "ton",
+      "confidence": 0.9164,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_007_f0063",
+      "video_id": "video_007",
+      "timestamp": 168.502,
+      "bbox": [
+        52,
+        113,
+        58,
+        25
+      ],
+      "text_raw": "TIGEON",
+      "text_corrected": "TIGEON",
+      "text_normalized": "tigeon",
+      "text_unaccent": "tigeon",
+      "confidence": 0.5862,
+      "engine": "vietocr"
+    }
+  ]
+}

@@ -1,0 +1,118 @@
+{
+  "video_id": "video_012",
+  "segments": [
+    {
+      "video_id": "video_012",
+      "start_time": 0.0,
+      "end_time": 29.98,
+      "transcript": "Hãy subscribe cho kênh La La School Để không bỏ lỡ những video hấp dẫn",
+      "transcript_normalized": "hãy subscribe cho kênh la la school để không bỏ lỡ những video hấp dẫn",
+      "transcript_unaccent": "hay subscribe cho kenh la la school de khong bo lo nhung video hap dan",
+      "confidence": 0.8881,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_012",
+      "start_time": 30.0,
+      "end_time": 59.98,
+      "transcript": "Hãy subscribe cho kênh La La La School Để không bỏ lỡ những video hấp dẫn",
+      "transcript_normalized": "hãy subscribe cho kênh la la la school để không bỏ lỡ những video hấp dẫn",
+      "transcript_unaccent": "hay subscribe cho kenh la la la school de khong bo lo nhung video hap dan",
+      "confidence": 0.9052,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_012",
+      "start_time": 60.0,
+      "end_time": 89.98,
+      "transcript": "Hãy subscribe cho kênh La La La School Để không bỏ lỡ những video hấp dẫn",
+      "transcript_normalized": "hãy subscribe cho kênh la la la school để không bỏ lỡ những video hấp dẫn",
+      "transcript_unaccent": "hay subscribe cho kenh la la la school de khong bo lo nhung video hap dan",
+      "confidence": 0.9495,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_012",
+      "start_time": 90.0,
+      "end_time": 119.98,
+      "transcript": "Hãy subscribe cho kênh La La School Để không bỏ lỡ những video hấp dẫn",
+      "transcript_normalized": "hãy subscribe cho kênh la la school để không bỏ lỡ những video hấp dẫn",
+      "transcript_unaccent": "hay subscribe cho kenh la la school de khong bo lo nhung video hap dan",
+      "confidence": 0.9344,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_012",
+      "start_time": 120.0,
+      "end_time": 149.98,
+      "transcript": "Hãy subscribe cho kênh La La School Để không bỏ lỡ những video hấp dẫn",
+      "transcript_normalized": "hãy subscribe cho kênh la la school để không bỏ lỡ những video hấp dẫn",
+      "transcript_unaccent": "hay subscribe cho kenh la la school de khong bo lo nhung video hap dan",
+      "confidence": 0.9501,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_012",
+      "start_time": 150.0,
+      "end_time": 179.98,
+      "transcript": "Hãy subscribe cho kênh La La School Để không bỏ lỡ những video hấp dẫn",
+      "transcript_normalized": "hãy subscribe cho kênh la la school để không bỏ lỡ những video hấp dẫn",
+      "transcript_unaccent": "hay subscribe cho kenh la la school de khong bo lo nhung video hap dan",
+      "confidence": 0.9447,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_012",
+      "start_time": 180.0,
+      "end_time": 209.98,
+      "transcript": "Hãy subscribe cho kênh La La School Để không bỏ lỡ những video hấp dẫn",
+      "transcript_normalized": "hãy subscribe cho kênh la la school để không bỏ lỡ những video hấp dẫn",
+      "transcript_unaccent": "hay subscribe cho kenh la la school de khong bo lo nhung video hap dan",
+      "confidence": 0.9232,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_012",
+      "start_time": 210.0,
+      "end_time": 239.98,
+      "transcript": "Hãy subscribe cho kênh La La School Để không bỏ lỡ những video hấp dẫn",
+      "transcript_normalized": "hãy subscribe cho kênh la la school để không bỏ lỡ những video hấp dẫn",
+      "transcript_unaccent": "hay subscribe cho kenh la la school de khong bo lo nhung video hap dan",
+      "confidence": 0.9397,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_012",
+      "start_time": 240.0,
+      "end_time": 269.86,
+      "transcript": "Hãy subscribe cho kênh La La School Để không bỏ lỡ những video hấp dẫn",
+      "transcript_normalized": "hãy subscribe cho kênh la la school để không bỏ lỡ những video hấp dẫn",
+      "transcript_unaccent": "hay subscribe cho kenh la la school de khong bo lo nhung video hap dan",
+      "confidence": 0.9025,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    },
+    {
+      "video_id": "video_012",
+      "start_time": 269.86,
+      "end_time": 269.98,
+      "transcript": "Hãy subscribe cho kênh La La School Để không bỏ lỡ những video hấp dẫn",
+      "transcript_normalized": "hãy subscribe cho kênh la la school để không bỏ lỡ những video hấp dẫn",
+      "transcript_unaccent": "hay subscribe cho kenh la la school de khong bo lo nhung video hap dan",
+      "confidence": 0.9025,
+      "asr_model": "faster-whisper-large-v3",
+      "language": "vi"
+    }
+  ],
+  "total_segments": 10,
+  "model": "faster-whisper-large-v3",
+  "created_at": "2026-06-08T16:57:19.398757+00:00"
+}

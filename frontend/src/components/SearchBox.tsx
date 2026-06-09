@@ -1,6 +1,6 @@
-import { useRef, useEffect } from 'react';
-import type { FormEvent } from 'react';
-import { FiSearch, FiLoader } from 'react-icons/fi';
+import { useRef, useEffect } from "react";
+import type { FormEvent } from "react";
+import { FiSearch, FiLoader } from "react-icons/fi";
 
 interface SearchBoxProps {
   value: string;
@@ -9,7 +9,12 @@ interface SearchBoxProps {
   loading: boolean;
 }
 
-export default function SearchBox({ value, onChange, onSearch, loading }: SearchBoxProps) {
+export default function SearchBox({
+  value,
+  onChange,
+  onSearch,
+  loading,
+}: SearchBoxProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -36,12 +41,12 @@ export default function SearchBox({ value, onChange, onSearch, loading }: Search
         className="flex-1 min-w-0 py-3 px-4 text-[0.95rem] leading-[1.55] transition-all duration-200
                    focus:outline-none focus-visible:ring-2"
         style={{
-          height: '48px',
-          borderRadius: 'var(--rounded-md)',
-          border: '1px solid var(--border-subtle)',
-          background: 'var(--color-surface)',
-          color: 'var(--color-primary)',
-          fontFamily: 'var(--font-display)',
+          height: "48px",
+          borderRadius: "var(--rounded-md)",
+          border: "1px solid var(--border-subtle)",
+          background: "var(--color-surface)",
+          color: "var(--color-primary)",
+          fontFamily: "var(--font-display)",
         }}
       />
       <button
@@ -53,13 +58,13 @@ export default function SearchBox({ value, onChange, onSearch, loading }: Search
                    focus-visible:ring-2 focus-visible:outline-none cursor-pointer
                    hover:opacity-85 active:scale-95"
         style={{
-          width: '48px',
-          height: '48px',
+          width: "48px",
+          height: "48px",
           flexShrink: 0,
-          borderRadius: 'var(--rounded-md)',
-          background: 'var(--color-tertiary)',
-          color: 'var(--color-on-primary)',
-          border: 'none',
+          borderRadius: "var(--rounded-md)",
+          background: "var(--color-tertiary)",
+          color: "var(--color-on-primary)",
+          border: "none",
         }}
       >
         {loading ? (

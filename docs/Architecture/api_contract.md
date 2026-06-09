@@ -13,7 +13,7 @@
 | `GET /api/health` | Implemented | Trả `search_mode`, `fallback_reason` khi đang mock mode. |
 | `POST /api/search` | Implemented W3 multi-channel dispatch | Nhận full filter set (`use_ocr`/`use_asr`/`use_objects`, `objects`, `colors`, `time_range`, `scope_id`, `video_ids`) + optional `query_vi`/`query_en`/`query_variants_en`/`ocr_keywords`. Hybrid dispatch khi bật bất kỳ kênh text/metadata; fallback vector-only nếu hybrid chưa sẵn. |
 | `POST /api/search/similar` | Implemented skeleton | Chạy qua search engine; real vector behavior phụ thuộc FAISS/OpenCLIP artifacts. |
-| `GET /api/frame/{frame_id}` | Implemented W3 OCR+ASR+object detail | Trả metadata frame + OCR (`ocr_results`), ASR (`asr_segments` phủ timestamp), objects (`objects`, per-instance). Mỗi kênh thiếu data trả `[]` + warning tương ứng. |
+| `GET /api/frame/{frame_id}` | Implemented W3 OCR+ASR+object+neighbors detail | Trả metadata frame + OCR (`ocr_results`), ASR (`asr_segments` phủ timestamp), objects (`objects`, per-instance), và `neighbors` (≤5 frame trước/sau cùng video để temporal browse). Mỗi kênh thiếu data trả `[]` + warning tương ứng; `neighbors` best-effort. |
 | `POST /api/submit` | Implemented W1 internal log | Ghi `submission_log`; format thi đấu thật chờ BTC công bố. |
 | `POST /api/query-batch/import` | Implemented for CSV/JSON/JSONL | XLSX chưa hỗ trợ trong W1; request `source_type=xlsx` phải bị reject rõ. |
 | `GET /api/query-batch/{batch_id}` | Implemented | Trả trạng thái batch từ DB. |
@@ -303,7 +303,35 @@ Response data:
       "position": "center"
     }
   ],
-  "caption": null
+  "caption": null,
+  "neighbors": {
+    "before": [
+      {
+        "frame_id": "video_001_f0031",
+        "video_id": "video_001",
+        "timestamp": 31.0,
+        "thumbnail_url": "/thumbnails/video_001/thumb_0031.jpg",
+        "shot_id": "shot_004"
+      }
+    ],
+    "current": {
+      "frame_id": "video_001_f0032",
+      "video_id": "video_001",
+      "timestamp": 32.5,
+      "thumbnail_url": "/thumbnails/video_001/thumb_0032.jpg",
+      "shot_id": "shot_005",
+      "is_shot_boundary_before": true
+    },
+    "after": [
+      {
+        "frame_id": "video_001_f0033",
+        "video_id": "video_001",
+        "timestamp": 33.0,
+        "thumbnail_url": "/thumbnails/video_001/thumb_0033.jpg",
+        "shot_id": "shot_005"
+      }
+    ]
+  }
 }
 ```
 
@@ -312,11 +340,20 @@ ASR/object shape (W3):
 - `asr[]`: các segment trong `asr_segments` của cùng `video_id` **phủ timestamp frame** (`start_time <= t <= end_time`), sắp theo `start_time`. Frame không có lời thoại → `asr: []` (không warning nếu video vẫn có ASR data).
 - `objects[]`: **per-instance** từ bảng `objects` theo `frame_id`; count theo label suy ra phía client/Retrieval bằng đếm. `bbox` là `[x,y,w,h]`.
 
+Temporal neighbor context (W3):
+
+- `neighbors`: context để UI temporal browse (Tier 0 T0.2). `null` khi query lỗi hoặc frame không tồn tại; UI hiển thị empty state, không crash.
+- `neighbors.before` / `neighbors.after`: **tối đa 5** frame cùng `video_id`, lấy theo `idx_frames_timestamp (video_id, timestamp)` — `before` là `timestamp <` anchor (sắp **tăng dần**, phần tử cuối gần anchor nhất), `after` là `timestamp >` anchor (tăng dần). Đầu/cuối video được phép có **ít hơn 5** (không fabricate frame, không warning).
+- `neighbors.current`: chính anchor frame; `current.frame_id === frame_id`. Tất cả item cùng `video_id`.
+- Mỗi `NeighborFrame`: `{ frame_id, video_id, timestamp, thumbnail_url, shot_id? }`.
+- `is_shot_boundary_before = true` khi `shot_id` của item khác item liền trước trong strip (cả hai đều known). UI vẽ divider trước item đó; nếu `shot_id` thiếu thì không đánh boundary.
+
 Warnings:
 
 - OCR: `ocr_data_not_available` (frame chưa có OCR rows) / `ocr_table_query_failed` (query lỗi).
 - ASR: `asr_data_not_available` chỉ khi **video không có row ASR nào**; `asr_table_query_failed` khi query lỗi.
 - Object: `object_data_not_available` (frame chưa có object rows) / `objects_table_query_failed` (query lỗi).
+- Neighbors: `neighbors_query_failed` chỉ khi query lỗi; strip rỗng ở đầu/cuối video **không** phải warning.
 - Mọi trường hợp response vẫn `success=true` với mảng rỗng tương ứng.
 
 ---

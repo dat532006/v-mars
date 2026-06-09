@@ -1,0 +1,1598 @@
+{
+  "video_id": "video_011",
+  "total_frames_scanned": 85,
+  "frames_with_text": 38,
+  "total_ocr_records": 80,
+  "frame_texts": [
+    {
+      "frame_id": "video_011_f0000",
+      "full_text": "THE EV REVOLUTION SHOW",
+      "full_text_normalized": "the ev revolution show",
+      "full_text_unaccent": "the ev revolution show"
+    },
+    {
+      "frame_id": "video_011_f0001",
+      "full_text": "Show about the world of E",
+      "full_text_normalized": "show about the world of e",
+      "full_text_unaccent": "show about the world of e"
+    },
+    {
+      "frame_id": "video_011_f0003",
+      "full_text": "With your host - Kenneth Bokor",
+      "full_text_normalized": "with your host - kenneth bokor",
+      "full_text_unaccent": "with your host - kenneth bokor"
+    },
+    {
+      "frame_id": "video_011_f0004",
+      "full_text": "With your host-Kenneth Bokor",
+      "full_text_normalized": "with your host-kenneth bokor",
+      "full_text_unaccent": "with your host-kenneth bokor"
+    },
+    {
+      "frame_id": "video_011_f0005",
+      "full_text": "With your ho",
+      "full_text_normalized": "with your ho",
+      "full_text_unaccent": "with your ho"
+    },
+    {
+      "frame_id": "video_011_f0006",
+      "full_text": "THE MINI ELECTRIC CONCEPT.",
+      "full_text_normalized": "the mini electric concept.",
+      "full_text_unaccent": "the mini electric concept."
+    },
+    {
+      "frame_id": "video_011_f0011",
+      "full_text": "3,00",
+      "full_text_normalized": "3,00",
+      "full_text_unaccent": "3,00"
+    },
+    {
+      "frame_id": "video_011_f0012",
+      "full_text": "2,00 REVOLUTION SHOW EPISODE 157",
+      "full_text_normalized": "2,00 revolution show episode 157",
+      "full_text_unaccent": "2,00 revolution show episode 157"
+    },
+    {
+      "frame_id": "video_011_f0013",
+      "full_text": "REVOLUTION SHOW EPISODE 157",
+      "full_text_normalized": "revolution show episode 157",
+      "full_text_unaccent": "revolution show episode 157"
+    },
+    {
+      "frame_id": "video_011_f0014",
+      "full_text": "REVOLUTION SHOW EPISODE 157",
+      "full_text_normalized": "revolution show episode 157",
+      "full_text_unaccent": "revolution show episode 157"
+    },
+    {
+      "frame_id": "video_011_f0015",
+      "full_text": "REVOLUTION SHOW EPISODE 157",
+      "full_text_normalized": "revolution show episode 157",
+      "full_text_unaccent": "revolution show episode 157"
+    },
+    {
+      "frame_id": "video_011_f0018",
+      "full_text": "Educate Minds One Tailpipe AtA Time! AAC HI",
+      "full_text_normalized": "educate minds one tailpipe ata time! aac hi",
+      "full_text_unaccent": "educate minds one tailpipe ata time! aac hi"
+    },
+    {
+      "frame_id": "video_011_f0019",
+      "full_text": "Educate Minds One Tailpipe AtA Time. KENNETHBOKOR ANC SALISH",
+      "full_text_normalized": "educate minds one tailpipe ata time. kennethbokor anc salish",
+      "full_text_unaccent": "educate minds one tailpipe ata time. kennethbokor anc salish"
+    },
+    {
+      "frame_id": "video_011_f0020",
+      "full_text": "Educate Minds One Tailpipe AtA lime. KENNETHBOKOR ANC IF Salish",
+      "full_text_normalized": "educate minds one tailpipe ata lime. kennethbokor anc if salish",
+      "full_text_unaccent": "educate minds one tailpipe ata lime. kennethbokor anc if salish"
+    },
+    {
+      "frame_id": "video_011_f0021",
+      "full_text": "Educate Minds One Tailpipe AtA Timely KENNETH BOKOR ANC IF SARIAN",
+      "full_text_normalized": "educate minds one tailpipe ata timely kenneth bokor anc if sarian",
+      "full_text_unaccent": "educate minds one tailpipe ata timely kenneth bokor anc if sarian"
+    },
+    {
+      "frame_id": "video_011_f0022",
+      "full_text": "2,00 FITE",
+      "full_text_normalized": "2,00 fite",
+      "full_text_unaccent": "2,00 fite"
+    },
+    {
+      "frame_id": "video_011_f0025",
+      "full_text": "In AS ANS",
+      "full_text_normalized": "in as ans",
+      "full_text_unaccent": "in as ans"
+    },
+    {
+      "frame_id": "video_011_f0026",
+      "full_text": "In DETAILSFORGLOBALPLANS",
+      "full_text_normalized": "in detailsforglobalplans",
+      "full_text_unaccent": "in detailsforglobalplans"
+    },
+    {
+      "frame_id": "video_011_f0039",
+      "full_text": "VIHFAST",
+      "full_text_normalized": "vihfast",
+      "full_text_unaccent": "vihfast"
+    },
+    {
+      "frame_id": "video_011_f0040",
+      "full_text": "VINFAST SELIBE",
+      "full_text_normalized": "vinfast selibe",
+      "full_text_unaccent": "vinfast selibe"
+    },
+    {
+      "frame_id": "video_011_f0041",
+      "full_text": "VIMFAST",
+      "full_text_normalized": "vimfast",
+      "full_text_unaccent": "vimfast"
+    },
+    {
+      "frame_id": "video_011_f0042",
+      "full_text": "VIMFAST",
+      "full_text_normalized": "vimfast",
+      "full_text_unaccent": "vimfast"
+    },
+    {
+      "frame_id": "video_011_f0043",
+      "full_text": "VIMFAST AE",
+      "full_text_normalized": "vimfast ae",
+      "full_text_unaccent": "vimfast ae"
+    },
+    {
+      "frame_id": "video_011_f0044",
+      "full_text": "VIMFAST AE",
+      "full_text_normalized": "vimfast ae",
+      "full_text_unaccent": "vimfast ae"
+    },
+    {
+      "frame_id": "video_011_f0048",
+      "full_text": "The Future of Smart Mobilit",
+      "full_text_normalized": "the future of smart mobilit",
+      "full_text_unaccent": "the future of smart mobilit"
+    },
+    {
+      "frame_id": "video_011_f0052",
+      "full_text": "VF8",
+      "full_text_normalized": "vf8",
+      "full_text_unaccent": "vf8"
+    },
+    {
+      "frame_id": "video_011_f0058",
+      "full_text": "DEDICATED",
+      "full_text_normalized": "dedicated",
+      "full_text_unaccent": "dedicated"
+    },
+    {
+      "frame_id": "video_011_f0062",
+      "full_text": "DURABLE",
+      "full_text_normalized": "durable",
+      "full_text_unaccent": "durable"
+    },
+    {
+      "frame_id": "video_011_f0064",
+      "full_text": "HELLER",
+      "full_text_normalized": "heller",
+      "full_text_unaccent": "heller"
+    },
+    {
+      "frame_id": "video_011_f0065",
+      "full_text": "AE",
+      "full_text_normalized": "ae",
+      "full_text_unaccent": "ae"
+    },
+    {
+      "frame_id": "video_011_f0067",
+      "full_text": "AE",
+      "full_text_normalized": "ae",
+      "full_text_unaccent": "ae"
+    },
+    {
+      "frame_id": "video_011_f0068",
+      "full_text": "VF9",
+      "full_text_normalized": "vf9",
+      "full_text_unaccent": "vf9"
+    },
+    {
+      "frame_id": "video_011_f0072",
+      "full_text": "VinFast Episode",
+      "full_text_normalized": "vinfast episode",
+      "full_text_unaccent": "vinfast episode"
+    },
+    {
+      "frame_id": "video_011_f0073",
+      "full_text": "VinFast Episode",
+      "full_text_normalized": "vinfast episode",
+      "full_text_unaccent": "vinfast episode"
+    },
+    {
+      "frame_id": "video_011_f0074",
+      "full_text": "VinFast Episode",
+      "full_text_normalized": "vinfast episode",
+      "full_text_unaccent": "vinfast episode"
+    },
+    {
+      "frame_id": "video_011_f0075",
+      "full_text": "VinFast Episode S OFFIER HANS ULCRED ITO CANADA INC.",
+      "full_text_normalized": "vinfast episode s offier hans ulcred ito canada inc.",
+      "full_text_unaccent": "vinfast episode s offier hans ulcred ito canada inc."
+    },
+    {
+      "frame_id": "video_011_f0076",
+      "full_text": "VinFast Episode CHIEF SALES OFFICER HANS ULCRED VINFAST AUTO CANADA INC",
+      "full_text_normalized": "vinfast episode chief sales officer hans ulcred vinfast auto canada inc",
+      "full_text_unaccent": "vinfast episode chief sales officer hans ulcred vinfast auto canada inc"
+    },
+    {
+      "frame_id": "video_011_f0077",
+      "full_text": "VinFast Episode ER IADAINC.",
+      "full_text_normalized": "vinfast episode er iadainc.",
+      "full_text_unaccent": "vinfast episode er iadainc."
+    }
+  ],
+  "ocr_details": [
+    {
+      "frame_id": "video_011_f0000",
+      "video_id": "video_011",
+      "timestamp": 0.801,
+      "bbox": [
+        104,
+        239,
+        114,
+        14
+      ],
+      "text_raw": "THE EV REVOLUTION SHOW",
+      "text_corrected": "THE EV REVOLUTION SHOW",
+      "text_normalized": "the ev revolution show",
+      "text_unaccent": "the ev revolution show",
+      "confidence": 0.9365,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0001",
+      "video_id": "video_011",
+      "timestamp": 3.604,
+      "bbox": [
+        21,
+        277,
+        189,
+        19
+      ],
+      "text_raw": "Show about the world of E",
+      "text_corrected": "Show about the world of E",
+      "text_normalized": "show about the world of e",
+      "text_unaccent": "show about the world of e",
+      "confidence": 0.935,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0003",
+      "video_id": "video_011",
+      "timestamp": 7.307,
+      "bbox": [
+        52,
+        270,
+        277,
+        29
+      ],
+      "text_raw": "With your host - Kenneth Bokor",
+      "text_corrected": "With your host - Kenneth Bokor",
+      "text_normalized": "with your host - kenneth bokor",
+      "text_unaccent": "with your host - kenneth bokor",
+      "confidence": 0.9533,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0004",
+      "video_id": "video_011",
+      "timestamp": 8.509,
+      "bbox": [
+        55,
+        268,
+        272,
+        32
+      ],
+      "text_raw": "With your host-Kenneth Bokor",
+      "text_corrected": "With your host-Kenneth Bokor",
+      "text_normalized": "with your host-kenneth bokor",
+      "text_unaccent": "with your host-kenneth bokor",
+      "confidence": 0.9572,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0005",
+      "video_id": "video_011",
+      "timestamp": 10.377,
+      "bbox": [
+        223,
+        267,
+        112,
+        36
+      ],
+      "text_raw": "With your ho",
+      "text_corrected": "With your ho",
+      "text_normalized": "with your ho",
+      "text_unaccent": "with your ho",
+      "confidence": 0.9879,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0006",
+      "video_id": "video_011",
+      "timestamp": 12.646,
+      "bbox": [
+        115,
+        24,
+        151,
+        30
+      ],
+      "text_raw": "THE MINI ELECTRIC",
+      "text_corrected": "THE MINI ELECTRIC",
+      "text_normalized": "the mini electric",
+      "text_unaccent": "the mini electric",
+      "confidence": 0.9524,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0006",
+      "video_id": "video_011",
+      "timestamp": 12.646,
+      "bbox": [
+        117,
+        57,
+        76,
+        27
+      ],
+      "text_raw": "CONCEPT.",
+      "text_corrected": "CONCEPT.",
+      "text_normalized": "concept.",
+      "text_unaccent": "concept.",
+      "confidence": 0.9868,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0011",
+      "video_id": "video_011",
+      "timestamp": 18.218,
+      "bbox": [
+        213,
+        60,
+        11,
+        8
+      ],
+      "text_raw": "3,00",
+      "text_corrected": "3,00",
+      "text_normalized": "3,00",
+      "text_unaccent": "3,00",
+      "confidence": 0.8639,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0012",
+      "video_id": "video_011",
+      "timestamp": 19.219,
+      "bbox": [
+        213,
+        60,
+        11,
+        7
+      ],
+      "text_raw": "2,00",
+      "text_corrected": "2,00",
+      "text_normalized": "2,00",
+      "text_unaccent": "2,00",
+      "confidence": 0.9203,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0012",
+      "video_id": "video_011",
+      "timestamp": 19.219,
+      "bbox": [
+        91,
+        240,
+        181,
+        41
+      ],
+      "text_raw": "REVOLUTION SHOW",
+      "text_corrected": "REVOLUTION SHOW",
+      "text_normalized": "revolution show",
+      "text_unaccent": "revolution show",
+      "confidence": 0.9785,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0012",
+      "video_id": "video_011",
+      "timestamp": 19.219,
+      "bbox": [
+        133,
+        296,
+        68,
+        28
+      ],
+      "text_raw": "EPISODE 157",
+      "text_corrected": "EPISODE 157",
+      "text_normalized": "episode 157",
+      "text_unaccent": "episode 157",
+      "confidence": 0.9208,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0013",
+      "video_id": "video_011",
+      "timestamp": 20.22,
+      "bbox": [
+        96,
+        238,
+        176,
+        44
+      ],
+      "text_raw": "REVOLUTION SHOW",
+      "text_corrected": "REVOLUTION SHOW",
+      "text_normalized": "revolution show",
+      "text_unaccent": "revolution show",
+      "confidence": 0.9793,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0013",
+      "video_id": "video_011",
+      "timestamp": 20.22,
+      "bbox": [
+        134,
+        304,
+        68,
+        29
+      ],
+      "text_raw": "EPISODE 157",
+      "text_corrected": "EPISODE 157",
+      "text_normalized": "episode 157",
+      "text_unaccent": "episode 157",
+      "confidence": 0.9086,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0014",
+      "video_id": "video_011",
+      "timestamp": 21.221,
+      "bbox": [
+        92,
+        240,
+        180,
+        41
+      ],
+      "text_raw": "REVOLUTION SHOW",
+      "text_corrected": "REVOLUTION SHOW",
+      "text_normalized": "revolution show",
+      "text_unaccent": "revolution show",
+      "confidence": 0.9612,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0014",
+      "video_id": "video_011",
+      "timestamp": 21.221,
+      "bbox": [
+        134,
+        304,
+        68,
+        29
+      ],
+      "text_raw": "EPISODE 157",
+      "text_corrected": "EPISODE 157",
+      "text_normalized": "episode 157",
+      "text_unaccent": "episode 157",
+      "confidence": 0.91,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0015",
+      "video_id": "video_011",
+      "timestamp": 22.222,
+      "bbox": [
+        86,
+        243,
+        187,
+        44
+      ],
+      "text_raw": "REVOLUTION SHOW",
+      "text_corrected": "REVOLUTION SHOW",
+      "text_normalized": "revolution show",
+      "text_unaccent": "revolution show",
+      "confidence": 0.9865,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0015",
+      "video_id": "video_011",
+      "timestamp": 22.222,
+      "bbox": [
+        134,
+        304,
+        68,
+        29
+      ],
+      "text_raw": "EPISODE 157",
+      "text_corrected": "EPISODE 157",
+      "text_normalized": "episode 157",
+      "text_unaccent": "episode 157",
+      "confidence": 0.9133,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0018",
+      "video_id": "video_011",
+      "timestamp": 25.225,
+      "bbox": [
+        238,
+        63,
+        86,
+        23
+      ],
+      "text_raw": "Educate Minds",
+      "text_corrected": "Educate Minds",
+      "text_normalized": "educate minds",
+      "text_unaccent": "educate minds",
+      "confidence": 0.9505,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0018",
+      "video_id": "video_011",
+      "timestamp": 25.225,
+      "bbox": [
+        240,
+        126,
+        82,
+        22
+      ],
+      "text_raw": "One Tailpipe AtA",
+      "text_corrected": "One Tailpipe AtA",
+      "text_normalized": "one tailpipe ata",
+      "text_unaccent": "one tailpipe ata",
+      "confidence": 0.9188,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0018",
+      "video_id": "video_011",
+      "timestamp": 25.225,
+      "bbox": [
+        270,
+        156,
+        25,
+        15
+      ],
+      "text_raw": "Time!",
+      "text_corrected": "Time!",
+      "text_normalized": "time!",
+      "text_unaccent": "time!",
+      "confidence": 0.8177,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0018",
+      "video_id": "video_011",
+      "timestamp": 25.225,
+      "bbox": [
+        238,
+        271,
+        55,
+        40
+      ],
+      "text_raw": "AAC",
+      "text_corrected": "AAC",
+      "text_normalized": "aac",
+      "text_unaccent": "aac",
+      "confidence": 0.8797,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0018",
+      "video_id": "video_011",
+      "timestamp": 25.225,
+      "bbox": [
+        261,
+        290,
+        25,
+        14
+      ],
+      "text_raw": "HI",
+      "text_corrected": "HI",
+      "text_normalized": "hi",
+      "text_unaccent": "hi",
+      "confidence": 0.3707,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_011_f0019",
+      "video_id": "video_011",
+      "timestamp": 26.226,
+      "bbox": [
+        238,
+        63,
+        87,
+        23
+      ],
+      "text_raw": "Educate Minds",
+      "text_corrected": "Educate Minds",
+      "text_normalized": "educate minds",
+      "text_unaccent": "educate minds",
+      "confidence": 0.9451,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0019",
+      "video_id": "video_011",
+      "timestamp": 26.226,
+      "bbox": [
+        240,
+        126,
+        82,
+        22
+      ],
+      "text_raw": "One Tailpipe AtA",
+      "text_corrected": "One Tailpipe AtA",
+      "text_normalized": "one tailpipe ata",
+      "text_unaccent": "one tailpipe ata",
+      "confidence": 0.9199,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0019",
+      "video_id": "video_011",
+      "timestamp": 26.226,
+      "bbox": [
+        270,
+        156,
+        25,
+        15
+      ],
+      "text_raw": "Time.",
+      "text_corrected": "Time.",
+      "text_normalized": "time.",
+      "text_unaccent": "time.",
+      "confidence": 0.8129,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0019",
+      "video_id": "video_011",
+      "timestamp": 26.226,
+      "bbox": [
+        62,
+        282,
+        70,
+        25
+      ],
+      "text_raw": "KENNETHBOKOR",
+      "text_corrected": "KENNETHBOKOR",
+      "text_normalized": "kennethbokor",
+      "text_unaccent": "kennethbokor",
+      "confidence": 0.9893,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0019",
+      "video_id": "video_011",
+      "timestamp": 26.226,
+      "bbox": [
+        244,
+        275,
+        45,
+        22
+      ],
+      "text_raw": "ANC",
+      "text_corrected": "ANC",
+      "text_normalized": "anc",
+      "text_unaccent": "anc",
+      "confidence": 0.6304,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_011_f0019",
+      "video_id": "video_011",
+      "timestamp": 26.226,
+      "bbox": [
+        81,
+        306,
+        32,
+        13
+      ],
+      "text_raw": "SALISH",
+      "text_corrected": "SALISH",
+      "text_normalized": "salish",
+      "text_unaccent": "salish",
+      "confidence": 0.4769,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_011_f0020",
+      "video_id": "video_011",
+      "timestamp": 27.227,
+      "bbox": [
+        240,
+        65,
+        84,
+        21
+      ],
+      "text_raw": "Educate Minds",
+      "text_corrected": "Educate Minds",
+      "text_normalized": "educate minds",
+      "text_unaccent": "educate minds",
+      "confidence": 0.9713,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0020",
+      "video_id": "video_011",
+      "timestamp": 27.227,
+      "bbox": [
+        240,
+        126,
+        82,
+        22
+      ],
+      "text_raw": "One Tailpipe AtA",
+      "text_corrected": "One Tailpipe AtA",
+      "text_normalized": "one tailpipe ata",
+      "text_unaccent": "one tailpipe ata",
+      "confidence": 0.9187,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0020",
+      "video_id": "video_011",
+      "timestamp": 27.227,
+      "bbox": [
+        271,
+        156,
+        24,
+        15
+      ],
+      "text_raw": "lime.",
+      "text_corrected": "lime.",
+      "text_normalized": "lime.",
+      "text_unaccent": "lime.",
+      "confidence": 0.8108,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0020",
+      "video_id": "video_011",
+      "timestamp": 27.227,
+      "bbox": [
+        62,
+        282,
+        70,
+        25
+      ],
+      "text_raw": "KENNETHBOKOR",
+      "text_corrected": "KENNETHBOKOR",
+      "text_normalized": "kennethbokor",
+      "text_unaccent": "kennethbokor",
+      "confidence": 0.9888,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0020",
+      "video_id": "video_011",
+      "timestamp": 27.227,
+      "bbox": [
+        244,
+        275,
+        45,
+        22
+      ],
+      "text_raw": "ANC",
+      "text_corrected": "ANC",
+      "text_normalized": "anc",
+      "text_unaccent": "anc",
+      "confidence": 0.6487,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_011_f0020",
+      "video_id": "video_011",
+      "timestamp": 27.227,
+      "bbox": [
+        245,
+        291,
+        13,
+        12
+      ],
+      "text_raw": "IF",
+      "text_corrected": "IF",
+      "text_normalized": "if",
+      "text_unaccent": "if",
+      "confidence": 0.613,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_011_f0020",
+      "video_id": "video_011",
+      "timestamp": 27.227,
+      "bbox": [
+        80,
+        306,
+        33,
+        13
+      ],
+      "text_raw": "Salish",
+      "text_corrected": "Salish",
+      "text_normalized": "salish",
+      "text_unaccent": "salish",
+      "confidence": 0.3793,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_011_f0021",
+      "video_id": "video_011",
+      "timestamp": 29.229,
+      "bbox": [
+        240,
+        65,
+        84,
+        21
+      ],
+      "text_raw": "Educate Minds",
+      "text_corrected": "Educate Minds",
+      "text_normalized": "educate minds",
+      "text_unaccent": "educate minds",
+      "confidence": 0.971,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0021",
+      "video_id": "video_011",
+      "timestamp": 29.229,
+      "bbox": [
+        240,
+        126,
+        82,
+        22
+      ],
+      "text_raw": "One Tailpipe AtA",
+      "text_corrected": "One Tailpipe AtA",
+      "text_normalized": "one tailpipe ata",
+      "text_unaccent": "one tailpipe ata",
+      "confidence": 0.916,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0021",
+      "video_id": "video_011",
+      "timestamp": 29.229,
+      "bbox": [
+        269,
+        154,
+        27,
+        19
+      ],
+      "text_raw": "Timely",
+      "text_corrected": "Timely",
+      "text_normalized": "timely",
+      "text_unaccent": "timely",
+      "confidence": 0.8378,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_011_f0021",
+      "video_id": "video_011",
+      "timestamp": 29.229,
+      "bbox": [
+        62,
+        284,
+        69,
+        20
+      ],
+      "text_raw": "KENNETH BOKOR",
+      "text_corrected": "KENNETH BOKOR",
+      "text_normalized": "kenneth bokor",
+      "text_unaccent": "kenneth bokor",
+      "confidence": 0.9628,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0021",
+      "video_id": "video_011",
+      "timestamp": 29.229,
+      "bbox": [
+        244,
+        275,
+        45,
+        22
+      ],
+      "text_raw": "ANC",
+      "text_corrected": "ANC",
+      "text_normalized": "anc",
+      "text_unaccent": "anc",
+      "confidence": 0.6497,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_011_f0021",
+      "video_id": "video_011",
+      "timestamp": 29.229,
+      "bbox": [
+        245,
+        291,
+        13,
+        12
+      ],
+      "text_raw": "IF",
+      "text_corrected": "IF",
+      "text_normalized": "if",
+      "text_unaccent": "if",
+      "confidence": 0.607,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_011_f0021",
+      "video_id": "video_011",
+      "timestamp": 29.229,
+      "bbox": [
+        81,
+        304,
+        32,
+        15
+      ],
+      "text_raw": "SARIAN",
+      "text_corrected": "SARIAN",
+      "text_normalized": "sarian",
+      "text_unaccent": "sarian",
+      "confidence": 0.4443,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_011_f0022",
+      "video_id": "video_011",
+      "timestamp": 30.23,
+      "bbox": [
+        213,
+        60,
+        11,
+        7
+      ],
+      "text_raw": "2,00",
+      "text_corrected": "2,00",
+      "text_normalized": "2,00",
+      "text_unaccent": "2,00",
+      "confidence": 0.9398,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0022",
+      "video_id": "video_011",
+      "timestamp": 30.23,
+      "bbox": [
+        262,
+        292,
+        22,
+        11
+      ],
+      "text_raw": "FITE",
+      "text_corrected": "FITE",
+      "text_normalized": "fite",
+      "text_unaccent": "fite",
+      "confidence": 0.3944,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_011_f0025",
+      "video_id": "video_011",
+      "timestamp": 33.233,
+      "bbox": [
+        213,
+        60,
+        11,
+        7
+      ],
+      "text_raw": "In",
+      "text_corrected": "In",
+      "text_normalized": "in",
+      "text_unaccent": "in",
+      "confidence": 0.3379,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_011_f0025",
+      "video_id": "video_011",
+      "timestamp": 33.233,
+      "bbox": [
+        107,
+        280,
+        29,
+        23
+      ],
+      "text_raw": "AS",
+      "text_corrected": "AS",
+      "text_normalized": "as",
+      "text_unaccent": "as",
+      "confidence": 0.8143,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0025",
+      "video_id": "video_011",
+      "timestamp": 33.233,
+      "bbox": [
+        177,
+        279,
+        23,
+        24
+      ],
+      "text_raw": "ANS",
+      "text_corrected": "ANS",
+      "text_normalized": "ans",
+      "text_unaccent": "ans",
+      "confidence": 0.9669,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0026",
+      "video_id": "video_011",
+      "timestamp": 34.234,
+      "bbox": [
+        213,
+        60,
+        11,
+        7
+      ],
+      "text_raw": "In",
+      "text_corrected": "In",
+      "text_normalized": "in",
+      "text_unaccent": "in",
+      "confidence": 0.3379,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_011_f0026",
+      "video_id": "video_011",
+      "timestamp": 34.234,
+      "bbox": [
+        181,
+        277,
+        143,
+        26
+      ],
+      "text_raw": "DETAILSFORGLOBALPLANS",
+      "text_corrected": "DETAILSFORGLOBALPLANS",
+      "text_normalized": "detailsforglobalplans",
+      "text_unaccent": "detailsforglobalplans",
+      "confidence": 0.9504,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0039",
+      "video_id": "video_011",
+      "timestamp": 62.262,
+      "bbox": [
+        220,
+        122,
+        35,
+        13
+      ],
+      "text_raw": "VIHFAST",
+      "text_corrected": "VIHFAST",
+      "text_normalized": "vihfast",
+      "text_unaccent": "vihfast",
+      "confidence": 0.893,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0040",
+      "video_id": "video_011",
+      "timestamp": 63.263,
+      "bbox": [
+        222,
+        122,
+        33,
+        13
+      ],
+      "text_raw": "VINFAST",
+      "text_corrected": "VINFAST",
+      "text_normalized": "vinfast",
+      "text_unaccent": "vinfast",
+      "confidence": 0.9032,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0040",
+      "video_id": "video_011",
+      "timestamp": 63.263,
+      "bbox": [
+        249,
+        200,
+        38,
+        12
+      ],
+      "text_raw": "SELIBE",
+      "text_corrected": "SELIBE",
+      "text_normalized": "selibe",
+      "text_unaccent": "selibe",
+      "confidence": 0.4188,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_011_f0041",
+      "video_id": "video_011",
+      "timestamp": 64.264,
+      "bbox": [
+        222,
+        122,
+        33,
+        13
+      ],
+      "text_raw": "VIMFAST",
+      "text_corrected": "VIMFAST",
+      "text_normalized": "vimfast",
+      "text_unaccent": "vimfast",
+      "confidence": 0.8982,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0042",
+      "video_id": "video_011",
+      "timestamp": 65.265,
+      "bbox": [
+        222,
+        122,
+        33,
+        13
+      ],
+      "text_raw": "VIMFAST",
+      "text_corrected": "VIMFAST",
+      "text_normalized": "vimfast",
+      "text_unaccent": "vimfast",
+      "confidence": 0.8977,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0043",
+      "video_id": "video_011",
+      "timestamp": 66.266,
+      "bbox": [
+        222,
+        122,
+        33,
+        13
+      ],
+      "text_raw": "VIMFAST",
+      "text_corrected": "VIMFAST",
+      "text_normalized": "vimfast",
+      "text_unaccent": "vimfast",
+      "confidence": 0.8977,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0043",
+      "video_id": "video_011",
+      "timestamp": 66.266,
+      "bbox": [
+        249,
+        200,
+        38,
+        12
+      ],
+      "text_raw": "AE",
+      "text_corrected": "AE",
+      "text_normalized": "ae",
+      "text_unaccent": "ae",
+      "confidence": 0.831,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0044",
+      "video_id": "video_011",
+      "timestamp": 67.267,
+      "bbox": [
+        222,
+        122,
+        33,
+        13
+      ],
+      "text_raw": "VIMFAST",
+      "text_corrected": "VIMFAST",
+      "text_normalized": "vimfast",
+      "text_unaccent": "vimfast",
+      "confidence": 0.8977,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0044",
+      "video_id": "video_011",
+      "timestamp": 67.267,
+      "bbox": [
+        250,
+        200,
+        38,
+        12
+      ],
+      "text_raw": "AE",
+      "text_corrected": "AE",
+      "text_normalized": "ae",
+      "text_unaccent": "ae",
+      "confidence": 0.8775,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0048",
+      "video_id": "video_011",
+      "timestamp": 84.618,
+      "bbox": [
+        82,
+        33,
+        172,
+        28
+      ],
+      "text_raw": "The Future of Smart Mobilit",
+      "text_corrected": "The Future of Smart Mobilit",
+      "text_normalized": "the future of smart mobilit",
+      "text_unaccent": "the future of smart mobilit",
+      "confidence": 0.9122,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0052",
+      "video_id": "video_011",
+      "timestamp": 99.833,
+      "bbox": [
+        219,
+        203,
+        21,
+        11
+      ],
+      "text_raw": "VF8",
+      "text_corrected": "VF8",
+      "text_normalized": "vf8",
+      "text_unaccent": "vf8",
+      "confidence": 0.9129,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0058",
+      "video_id": "video_011",
+      "timestamp": 117.651,
+      "bbox": [
+        211,
+        94,
+        58,
+        18
+      ],
+      "text_raw": "DEDICATED",
+      "text_corrected": "DEDICATED",
+      "text_normalized": "dedicated",
+      "text_unaccent": "dedicated",
+      "confidence": 0.997,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0062",
+      "video_id": "video_011",
+      "timestamp": 121.655,
+      "bbox": [
+        214,
+        99,
+        53,
+        17
+      ],
+      "text_raw": "DURABLE",
+      "text_corrected": "DURABLE",
+      "text_normalized": "durable",
+      "text_unaccent": "durable",
+      "confidence": 0.9942,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0064",
+      "video_id": "video_011",
+      "timestamp": 123.657,
+      "bbox": [
+        244,
+        199,
+        44,
+        14
+      ],
+      "text_raw": "HELLER",
+      "text_corrected": "HELLER",
+      "text_normalized": "heller",
+      "text_unaccent": "heller",
+      "confidence": 0.3583,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_011_f0065",
+      "video_id": "video_011",
+      "timestamp": 124.658,
+      "bbox": [
+        249,
+        200,
+        39,
+        12
+      ],
+      "text_raw": "AE",
+      "text_corrected": "AE",
+      "text_normalized": "ae",
+      "text_unaccent": "ae",
+      "confidence": 0.8349,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0067",
+      "video_id": "video_011",
+      "timestamp": 126.66,
+      "bbox": [
+        249,
+        200,
+        39,
+        12
+      ],
+      "text_raw": "AE",
+      "text_corrected": "AE",
+      "text_normalized": "ae",
+      "text_unaccent": "ae",
+      "confidence": 0.8258,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0068",
+      "video_id": "video_011",
+      "timestamp": 127.661,
+      "bbox": [
+        203,
+        79,
+        58,
+        32
+      ],
+      "text_raw": "VF9",
+      "text_corrected": "VF9",
+      "text_normalized": "vf9",
+      "text_unaccent": "vf9",
+      "confidence": 0.8971,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0072",
+      "video_id": "video_011",
+      "timestamp": 131.665,
+      "bbox": [
+        99,
+        24,
+        140,
+        31
+      ],
+      "text_raw": "VinFast Episode",
+      "text_corrected": "VinFast Episode",
+      "text_normalized": "vinfast episode",
+      "text_unaccent": "vinfast episode",
+      "confidence": 0.9932,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0073",
+      "video_id": "video_011",
+      "timestamp": 132.666,
+      "bbox": [
+        99,
+        24,
+        140,
+        31
+      ],
+      "text_raw": "VinFast Episode",
+      "text_corrected": "VinFast Episode",
+      "text_normalized": "vinfast episode",
+      "text_unaccent": "vinfast episode",
+      "confidence": 0.9931,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0074",
+      "video_id": "video_011",
+      "timestamp": 133.667,
+      "bbox": [
+        99,
+        24,
+        140,
+        31
+      ],
+      "text_raw": "VinFast Episode",
+      "text_corrected": "VinFast Episode",
+      "text_normalized": "vinfast episode",
+      "text_unaccent": "vinfast episode",
+      "confidence": 0.9948,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0075",
+      "video_id": "video_011",
+      "timestamp": 138.672,
+      "bbox": [
+        99,
+        24,
+        139,
+        31
+      ],
+      "text_raw": "VinFast Episode",
+      "text_corrected": "VinFast Episode",
+      "text_normalized": "vinfast episode",
+      "text_unaccent": "vinfast episode",
+      "confidence": 0.9711,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0075",
+      "video_id": "video_011",
+      "timestamp": 138.672,
+      "bbox": [
+        174,
+        257,
+        63,
+        33
+      ],
+      "text_raw": "S OFFIER",
+      "text_corrected": "S OFFIER",
+      "text_normalized": "s offier",
+      "text_unaccent": "s offier",
+      "confidence": 0.8116,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0075",
+      "video_id": "video_011",
+      "timestamp": 138.672,
+      "bbox": [
+        18,
+        270,
+        138,
+        48
+      ],
+      "text_raw": "HANS ULCRED",
+      "text_corrected": "HANS ULCRED",
+      "text_normalized": "hans ulcred",
+      "text_unaccent": "hans ulcred",
+      "confidence": 0.9258,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0075",
+      "video_id": "video_011",
+      "timestamp": 138.672,
+      "bbox": [
+        175,
+        297,
+        90,
+        27
+      ],
+      "text_raw": "ITO CANADA INC.",
+      "text_corrected": "ITO CANADA INC.",
+      "text_normalized": "ito canada inc.",
+      "text_unaccent": "ito canada inc.",
+      "confidence": 0.9282,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0076",
+      "video_id": "video_011",
+      "timestamp": 139.673,
+      "bbox": [
+        99,
+        24,
+        139,
+        31
+      ],
+      "text_raw": "VinFast Episode",
+      "text_corrected": "VinFast Episode",
+      "text_normalized": "vinfast episode",
+      "text_unaccent": "vinfast episode",
+      "confidence": 0.9703,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0076",
+      "video_id": "video_011",
+      "timestamp": 139.673,
+      "bbox": [
+        181,
+        260,
+        111,
+        28
+      ],
+      "text_raw": "CHIEF SALES OFFICER",
+      "text_corrected": "CHIEF SALES OFFICER",
+      "text_normalized": "chief sales officer",
+      "text_unaccent": "chief sales officer",
+      "confidence": 0.9211,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0076",
+      "video_id": "video_011",
+      "timestamp": 139.673,
+      "bbox": [
+        18,
+        270,
+        138,
+        48
+      ],
+      "text_raw": "HANS ULCRED",
+      "text_corrected": "HANS ULCRED",
+      "text_normalized": "hans ulcred",
+      "text_unaccent": "hans ulcred",
+      "confidence": 0.9287,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0076",
+      "video_id": "video_011",
+      "timestamp": 139.673,
+      "bbox": [
+        181,
+        297,
+        140,
+        26
+      ],
+      "text_raw": "VINFAST AUTO CANADA INC",
+      "text_corrected": "VINFAST AUTO CANADA INC",
+      "text_normalized": "vinfast auto canada inc",
+      "text_unaccent": "vinfast auto canada inc",
+      "confidence": 0.9492,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0077",
+      "video_id": "video_011",
+      "timestamp": 144.678,
+      "bbox": [
+        99,
+        24,
+        140,
+        31
+      ],
+      "text_raw": "VinFast Episode",
+      "text_corrected": "VinFast Episode",
+      "text_normalized": "vinfast episode",
+      "text_unaccent": "vinfast episode",
+      "confidence": 0.99,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0077",
+      "video_id": "video_011",
+      "timestamp": 144.678,
+      "bbox": [
+        174,
+        258,
+        24,
+        31
+      ],
+      "text_raw": "ER",
+      "text_corrected": "ER",
+      "text_normalized": "er",
+      "text_unaccent": "er",
+      "confidence": 0.9946,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_011_f0077",
+      "video_id": "video_011",
+      "timestamp": 144.678,
+      "bbox": [
+        176,
+        296,
+        53,
+        30
+      ],
+      "text_raw": "IADAINC.",
+      "text_corrected": "IADAINC.",
+      "text_normalized": "iadainc.",
+      "text_unaccent": "iadainc.",
+      "confidence": 0.9302,
+      "engine": "paddleocr_rec"
+    }
+  ]
+}

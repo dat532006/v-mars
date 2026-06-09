@@ -1,0 +1,2378 @@
+{
+  "video_id": "video_014",
+  "total_frames_scanned": 113,
+  "frames_with_text": 100,
+  "total_ocr_records": 104,
+  "frame_texts": [
+    {
+      "frame_id": "video_014_f0003",
+      "full_text": "the chiến vinh EGENT",
+      "full_text_normalized": "the chiến vinh egent",
+      "full_text_unaccent": "the chien vinh egent"
+    },
+    {
+      "frame_id": "video_014_f0004",
+      "full_text": "Reporteurs",
+      "full_text_normalized": "reporteurs",
+      "full_text_unaccent": "reporteurs"
+    },
+    {
+      "frame_id": "video_014_f0005",
+      "full_text": "Contenters",
+      "full_text_normalized": "contenters",
+      "full_text_unaccent": "contenters"
+    },
+    {
+      "frame_id": "video_014_f0006",
+      "full_text": "Reporteu",
+      "full_text_normalized": "reporteu",
+      "full_text_unaccent": "reporteu"
+    },
+    {
+      "frame_id": "video_014_f0007",
+      "full_text": "Reported",
+      "full_text_normalized": "reported",
+      "full_text_unaccent": "reported"
+    },
+    {
+      "frame_id": "video_014_f0008",
+      "full_text": "SReporleurs",
+      "full_text_normalized": "sreporleurs",
+      "full_text_unaccent": "sreporleurs"
+    },
+    {
+      "frame_id": "video_014_f0009",
+      "full_text": "Reporteurs",
+      "full_text_normalized": "reporteurs",
+      "full_text_unaccent": "reporteurs"
+    },
+    {
+      "frame_id": "video_014_f0010",
+      "full_text": "Reporteurs",
+      "full_text_normalized": "reporteurs",
+      "full_text_unaccent": "reporteurs"
+    },
+    {
+      "frame_id": "video_014_f0011",
+      "full_text": "Reporteurs",
+      "full_text_normalized": "reporteurs",
+      "full_text_unaccent": "reporteurs"
+    },
+    {
+      "frame_id": "video_014_f0013",
+      "full_text": "Reporleurs",
+      "full_text_normalized": "reporleurs",
+      "full_text_unaccent": "reporleurs"
+    },
+    {
+      "frame_id": "video_014_f0014",
+      "full_text": "SReporleurs",
+      "full_text_normalized": "sreporleurs",
+      "full_text_unaccent": "sreporleurs"
+    },
+    {
+      "frame_id": "video_014_f0015",
+      "full_text": "SReporleurs",
+      "full_text_normalized": "sreporleurs",
+      "full_text_unaccent": "sreporleurs"
+    },
+    {
+      "frame_id": "video_014_f0016",
+      "full_text": "preporleurs",
+      "full_text_normalized": "preporleurs",
+      "full_text_unaccent": "preporleurs"
+    },
+    {
+      "frame_id": "video_014_f0017",
+      "full_text": "Exenters",
+      "full_text_normalized": "exenters",
+      "full_text_unaccent": "exenters"
+    },
+    {
+      "frame_id": "video_014_f0018",
+      "full_text": "Reporleurs",
+      "full_text_normalized": "reporleurs",
+      "full_text_unaccent": "reporleurs"
+    },
+    {
+      "frame_id": "video_014_f0019",
+      "full_text": "Reporteurs",
+      "full_text_normalized": "reporteurs",
+      "full_text_unaccent": "reporteurs"
+    },
+    {
+      "frame_id": "video_014_f0020",
+      "full_text": "gReporleurs",
+      "full_text_normalized": "greporleurs",
+      "full_text_unaccent": "greporleurs"
+    },
+    {
+      "frame_id": "video_014_f0021",
+      "full_text": "RRecorleurs",
+      "full_text_normalized": "rrecorleurs",
+      "full_text_unaccent": "rrecorleurs"
+    },
+    {
+      "frame_id": "video_014_f0022",
+      "full_text": "Reporteurs",
+      "full_text_normalized": "reporteurs",
+      "full_text_unaccent": "reporteurs"
+    },
+    {
+      "frame_id": "video_014_f0023",
+      "full_text": "SReporleurs",
+      "full_text_normalized": "sreporleurs",
+      "full_text_unaccent": "sreporleurs"
+    },
+    {
+      "frame_id": "video_014_f0024",
+      "full_text": "gReporleurs",
+      "full_text_normalized": "greporleurs",
+      "full_text_unaccent": "greporleurs"
+    },
+    {
+      "frame_id": "video_014_f0025",
+      "full_text": "gReporleurs",
+      "full_text_normalized": "greporleurs",
+      "full_text_unaccent": "greporleurs"
+    },
+    {
+      "frame_id": "video_014_f0026",
+      "full_text": "Reporteurs",
+      "full_text_normalized": "reporteurs",
+      "full_text_unaccent": "reporteurs"
+    },
+    {
+      "frame_id": "video_014_f0027",
+      "full_text": "Reporteurs",
+      "full_text_normalized": "reporteurs",
+      "full_text_unaccent": "reporteurs"
+    },
+    {
+      "frame_id": "video_014_f0028",
+      "full_text": "SReporleurs",
+      "full_text_normalized": "sreporleurs",
+      "full_text_unaccent": "sreporleurs"
+    },
+    {
+      "frame_id": "video_014_f0029",
+      "full_text": "Reporteurs",
+      "full_text_normalized": "reporteurs",
+      "full_text_unaccent": "reporteurs"
+    },
+    {
+      "frame_id": "video_014_f0030",
+      "full_text": "SReporleurs",
+      "full_text_normalized": "sreporleurs",
+      "full_text_unaccent": "sreporleurs"
+    },
+    {
+      "frame_id": "video_014_f0031",
+      "full_text": "SReporleurs",
+      "full_text_normalized": "sreporleurs",
+      "full_text_unaccent": "sreporleurs"
+    },
+    {
+      "frame_id": "video_014_f0032",
+      "full_text": "S.Reporteurs",
+      "full_text_normalized": "s.reporteurs",
+      "full_text_unaccent": "s.reporteurs"
+    },
+    {
+      "frame_id": "video_014_f0033",
+      "full_text": "Reporleurs",
+      "full_text_normalized": "reporleurs",
+      "full_text_unaccent": "reporleurs"
+    },
+    {
+      "frame_id": "video_014_f0035",
+      "full_text": "SReporleurs",
+      "full_text_normalized": "sreporleurs",
+      "full_text_unaccent": "sreporleurs"
+    },
+    {
+      "frame_id": "video_014_f0036",
+      "full_text": "REGED",
+      "full_text_normalized": "reged",
+      "full_text_unaccent": "reged"
+    },
+    {
+      "frame_id": "video_014_f0037",
+      "full_text": "Reporteurs",
+      "full_text_normalized": "reporteurs",
+      "full_text_unaccent": "reporteurs"
+    },
+    {
+      "frame_id": "video_014_f0038",
+      "full_text": "SReporleurs",
+      "full_text_normalized": "sreporleurs",
+      "full_text_unaccent": "sreporleurs"
+    },
+    {
+      "frame_id": "video_014_f0039",
+      "full_text": "gReporleurs",
+      "full_text_normalized": "greporleurs",
+      "full_text_unaccent": "greporleurs"
+    },
+    {
+      "frame_id": "video_014_f0040",
+      "full_text": "HoiAn Reporteurs",
+      "full_text_normalized": "hoian reporteurs",
+      "full_text_unaccent": "hoian reporteurs"
+    },
+    {
+      "frame_id": "video_014_f0041",
+      "full_text": "SReporleurs",
+      "full_text_normalized": "sreporleurs",
+      "full_text_unaccent": "sreporleurs"
+    },
+    {
+      "frame_id": "video_014_f0042",
+      "full_text": "eporteurs",
+      "full_text_normalized": "eporteurs",
+      "full_text_unaccent": "eporteurs"
+    },
+    {
+      "frame_id": "video_014_f0043",
+      "full_text": "HoiAn SReporieurs",
+      "full_text_normalized": "hoian sreporieurs",
+      "full_text_unaccent": "hoian sreporieurs"
+    },
+    {
+      "frame_id": "video_014_f0044",
+      "full_text": "SReporleurs",
+      "full_text_normalized": "sreporleurs",
+      "full_text_unaccent": "sreporleurs"
+    },
+    {
+      "frame_id": "video_014_f0045",
+      "full_text": "SReporfeurs",
+      "full_text_normalized": "sreporfeurs",
+      "full_text_unaccent": "sreporfeurs"
+    },
+    {
+      "frame_id": "video_014_f0046",
+      "full_text": "SReporleurs",
+      "full_text_normalized": "sreporleurs",
+      "full_text_unaccent": "sreporleurs"
+    },
+    {
+      "frame_id": "video_014_f0047",
+      "full_text": "Reconers",
+      "full_text_normalized": "reconers",
+      "full_text_unaccent": "reconers"
+    },
+    {
+      "frame_id": "video_014_f0048",
+      "full_text": "Greporleurs",
+      "full_text_normalized": "greporleurs",
+      "full_text_unaccent": "greporleurs"
+    },
+    {
+      "frame_id": "video_014_f0049",
+      "full_text": "SReporleurs",
+      "full_text_normalized": "sreporleurs",
+      "full_text_unaccent": "sreporleurs"
+    },
+    {
+      "frame_id": "video_014_f0050",
+      "full_text": "SReporleurs",
+      "full_text_normalized": "sreporleurs",
+      "full_text_unaccent": "sreporleurs"
+    },
+    {
+      "frame_id": "video_014_f0051",
+      "full_text": "SReporeurs",
+      "full_text_normalized": "sreporeurs",
+      "full_text_unaccent": "sreporeurs"
+    },
+    {
+      "frame_id": "video_014_f0052",
+      "full_text": "Exectioneurs",
+      "full_text_normalized": "exectioneurs",
+      "full_text_unaccent": "exectioneurs"
+    },
+    {
+      "frame_id": "video_014_f0054",
+      "full_text": ".Reporleurs",
+      "full_text_normalized": ".reporleurs",
+      "full_text_unaccent": ".reporleurs"
+    },
+    {
+      "frame_id": "video_014_f0055",
+      "full_text": "MINE Reporfeurs",
+      "full_text_normalized": "mine reporfeurs",
+      "full_text_unaccent": "mine reporfeurs"
+    },
+    {
+      "frame_id": "video_014_f0056",
+      "full_text": "Migreporleurs",
+      "full_text_normalized": "migreporleurs",
+      "full_text_unaccent": "migreporleurs"
+    },
+    {
+      "frame_id": "video_014_f0059",
+      "full_text": "chemorent",
+      "full_text_normalized": "chemorent",
+      "full_text_unaccent": "chemorent"
+    },
+    {
+      "frame_id": "video_014_f0060",
+      "full_text": ".Reporleurs",
+      "full_text_normalized": ".reporleurs",
+      "full_text_unaccent": ".reporleurs"
+    },
+    {
+      "frame_id": "video_014_f0061",
+      "full_text": "gReporleurs",
+      "full_text_normalized": "greporleurs",
+      "full_text_unaccent": "greporleurs"
+    },
+    {
+      "frame_id": "video_014_f0062",
+      "full_text": "S.Reporleurs",
+      "full_text_normalized": "s.reporleurs",
+      "full_text_unaccent": "s.reporleurs"
+    },
+    {
+      "frame_id": "video_014_f0063",
+      "full_text": "Reporteurs",
+      "full_text_normalized": "reporteurs",
+      "full_text_unaccent": "reporteurs"
+    },
+    {
+      "frame_id": "video_014_f0064",
+      "full_text": "Reporleurs",
+      "full_text_normalized": "reporleurs",
+      "full_text_unaccent": "reporleurs"
+    },
+    {
+      "frame_id": "video_014_f0065",
+      "full_text": "Forefuls",
+      "full_text_normalized": "forefuls",
+      "full_text_unaccent": "forefuls"
+    },
+    {
+      "frame_id": "video_014_f0066",
+      "full_text": "Extergent",
+      "full_text_normalized": "extergent",
+      "full_text_unaccent": "extergent"
+    },
+    {
+      "frame_id": "video_014_f0067",
+      "full_text": "EXENTED",
+      "full_text_normalized": "exented",
+      "full_text_unaccent": "exented"
+    },
+    {
+      "frame_id": "video_014_f0070",
+      "full_text": "SReporleurs",
+      "full_text_normalized": "sreporleurs",
+      "full_text_unaccent": "sreporleurs"
+    },
+    {
+      "frame_id": "video_014_f0071",
+      "full_text": "Reporleurs",
+      "full_text_normalized": "reporleurs",
+      "full_text_unaccent": "reporleurs"
+    },
+    {
+      "frame_id": "video_014_f0072",
+      "full_text": "Greporteurs",
+      "full_text_normalized": "greporteurs",
+      "full_text_unaccent": "greporteurs"
+    },
+    {
+      "frame_id": "video_014_f0074",
+      "full_text": "Recorleurs",
+      "full_text_normalized": "recorleurs",
+      "full_text_unaccent": "recorleurs"
+    },
+    {
+      "frame_id": "video_014_f0075",
+      "full_text": "gReporleurs",
+      "full_text_normalized": "greporleurs",
+      "full_text_unaccent": "greporleurs"
+    },
+    {
+      "frame_id": "video_014_f0076",
+      "full_text": "Reporleurs",
+      "full_text_normalized": "reporleurs",
+      "full_text_unaccent": "reporleurs"
+    },
+    {
+      "frame_id": "video_014_f0077",
+      "full_text": "gReporleurs",
+      "full_text_normalized": "greporleurs",
+      "full_text_unaccent": "greporleurs"
+    },
+    {
+      "frame_id": "video_014_f0078",
+      "full_text": "SReporleurs",
+      "full_text_normalized": "sreporleurs",
+      "full_text_unaccent": "sreporleurs"
+    },
+    {
+      "frame_id": "video_014_f0080",
+      "full_text": "Reporleurs",
+      "full_text_normalized": "reporleurs",
+      "full_text_unaccent": "reporleurs"
+    },
+    {
+      "frame_id": "video_014_f0081",
+      "full_text": "Reporteurs",
+      "full_text_normalized": "reporteurs",
+      "full_text_unaccent": "reporteurs"
+    },
+    {
+      "frame_id": "video_014_f0082",
+      "full_text": "SRecoreurs",
+      "full_text_normalized": "srecoreurs",
+      "full_text_unaccent": "srecoreurs"
+    },
+    {
+      "frame_id": "video_014_f0084",
+      "full_text": "Reporleurs",
+      "full_text_normalized": "reporleurs",
+      "full_text_unaccent": "reporleurs"
+    },
+    {
+      "frame_id": "video_014_f0085",
+      "full_text": "Greporleurs",
+      "full_text_normalized": "greporleurs",
+      "full_text_unaccent": "greporleurs"
+    },
+    {
+      "frame_id": "video_014_f0086",
+      "full_text": "SReporleurs",
+      "full_text_normalized": "sreporleurs",
+      "full_text_unaccent": "sreporleurs"
+    },
+    {
+      "frame_id": "video_014_f0087",
+      "full_text": "Reporteurs",
+      "full_text_normalized": "reporteurs",
+      "full_text_unaccent": "reporteurs"
+    },
+    {
+      "frame_id": "video_014_f0088",
+      "full_text": "Greporleurs",
+      "full_text_normalized": "greporleurs",
+      "full_text_unaccent": "greporleurs"
+    },
+    {
+      "frame_id": "video_014_f0089",
+      "full_text": "SReporleurs",
+      "full_text_normalized": "sreporleurs",
+      "full_text_unaccent": "sreporleurs"
+    },
+    {
+      "frame_id": "video_014_f0090",
+      "full_text": "Reporleurs",
+      "full_text_normalized": "reporleurs",
+      "full_text_unaccent": "reporleurs"
+    },
+    {
+      "frame_id": "video_014_f0091",
+      "full_text": "Regorteurs",
+      "full_text_normalized": "regorteurs",
+      "full_text_unaccent": "regorteurs"
+    },
+    {
+      "frame_id": "video_014_f0092",
+      "full_text": "SReporieurs",
+      "full_text_normalized": "sreporieurs",
+      "full_text_unaccent": "sreporieurs"
+    },
+    {
+      "frame_id": "video_014_f0093",
+      "full_text": ".Recorleurs",
+      "full_text_normalized": ".recorleurs",
+      "full_text_unaccent": ".recorleurs"
+    },
+    {
+      "frame_id": "video_014_f0094",
+      "full_text": "gReporteurs",
+      "full_text_normalized": "greporteurs",
+      "full_text_unaccent": "greporteurs"
+    },
+    {
+      "frame_id": "video_014_f0095",
+      "full_text": "Reporteurs",
+      "full_text_normalized": "reporteurs",
+      "full_text_unaccent": "reporteurs"
+    },
+    {
+      "frame_id": "video_014_f0096",
+      "full_text": "Reporteurs",
+      "full_text_normalized": "reporteurs",
+      "full_text_unaccent": "reporteurs"
+    },
+    {
+      "frame_id": "video_014_f0097",
+      "full_text": "Greporleurs",
+      "full_text_normalized": "greporleurs",
+      "full_text_unaccent": "greporleurs"
+    },
+    {
+      "frame_id": "video_014_f0098",
+      "full_text": "Reporteurs",
+      "full_text_normalized": "reporteurs",
+      "full_text_unaccent": "reporteurs"
+    },
+    {
+      "frame_id": "video_014_f0099",
+      "full_text": ".Recorleurs",
+      "full_text_normalized": ".recorleurs",
+      "full_text_unaccent": ".recorleurs"
+    },
+    {
+      "frame_id": "video_014_f0100",
+      "full_text": "Reporleurs",
+      "full_text_normalized": "reporleurs",
+      "full_text_unaccent": "reporleurs"
+    },
+    {
+      "frame_id": "video_014_f0101",
+      "full_text": "Reporteurs",
+      "full_text_normalized": "reporteurs",
+      "full_text_unaccent": "reporteurs"
+    },
+    {
+      "frame_id": "video_014_f0102",
+      "full_text": "Reporleurs",
+      "full_text_normalized": "reporleurs",
+      "full_text_unaccent": "reporleurs"
+    },
+    {
+      "frame_id": "video_014_f0103",
+      "full_text": "Recorleurs",
+      "full_text_normalized": "recorleurs",
+      "full_text_unaccent": "recorleurs"
+    },
+    {
+      "frame_id": "video_014_f0104",
+      "full_text": "Reporleurs",
+      "full_text_normalized": "reporleurs",
+      "full_text_unaccent": "reporleurs"
+    },
+    {
+      "frame_id": "video_014_f0105",
+      "full_text": "SReporleurs",
+      "full_text_normalized": "sreporleurs",
+      "full_text_unaccent": "sreporleurs"
+    },
+    {
+      "frame_id": "video_014_f0106",
+      "full_text": "Reporteurs",
+      "full_text_normalized": "reporteurs",
+      "full_text_unaccent": "reporteurs"
+    },
+    {
+      "frame_id": "video_014_f0107",
+      "full_text": "Reporteurs",
+      "full_text_normalized": "reporteurs",
+      "full_text_unaccent": "reporteurs"
+    },
+    {
+      "frame_id": "video_014_f0108",
+      "full_text": "SReporleurs",
+      "full_text_normalized": "sreporleurs",
+      "full_text_unaccent": "sreporleurs"
+    },
+    {
+      "frame_id": "video_014_f0109",
+      "full_text": "Regorleurs",
+      "full_text_normalized": "regorleurs",
+      "full_text_unaccent": "regorleurs"
+    },
+    {
+      "frame_id": "video_014_f0110",
+      "full_text": "Reporteurs",
+      "full_text_normalized": "reporteurs",
+      "full_text_unaccent": "reporteurs"
+    },
+    {
+      "frame_id": "video_014_f0111",
+      "full_text": "Reporleurs",
+      "full_text_normalized": "reporleurs",
+      "full_text_unaccent": "reporleurs"
+    },
+    {
+      "frame_id": "video_014_f0112",
+      "full_text": "RECONPER",
+      "full_text_normalized": "reconper",
+      "full_text_unaccent": "reconper"
+    }
+  ],
+  "ocr_details": [
+    {
+      "frame_id": "video_014_f0003",
+      "video_id": "video_014",
+      "timestamp": 7.8,
+      "bbox": [
+        181,
+        11,
+        141,
+        29
+      ],
+      "text_raw": "the chiến vinh",
+      "text_corrected": "the chiến vinh",
+      "text_normalized": "the chiến vinh",
+      "text_unaccent": "the chien vinh",
+      "confidence": 0.3769,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_014_f0003",
+      "video_id": "video_014",
+      "timestamp": 7.8,
+      "bbox": [
+        49,
+        176,
+        37,
+        18
+      ],
+      "text_raw": "EGENT",
+      "text_corrected": "EGENT",
+      "text_normalized": "egent",
+      "text_unaccent": "egent",
+      "confidence": 0.6663,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_014_f0004",
+      "video_id": "video_014",
+      "timestamp": 9.96,
+      "bbox": [
+        275,
+        311,
+        53,
+        13
+      ],
+      "text_raw": "Reporteurs",
+      "text_corrected": "Reporteurs",
+      "text_normalized": "reporteurs",
+      "text_unaccent": "reporteurs",
+      "confidence": 0.9802,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0005",
+      "video_id": "video_014",
+      "timestamp": 12.08,
+      "bbox": [
+        275,
+        311,
+        51,
+        13
+      ],
+      "text_raw": "Contenters",
+      "text_corrected": "Contenters",
+      "text_normalized": "contenters",
+      "text_unaccent": "contenters",
+      "confidence": 0.3309,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_014_f0006",
+      "video_id": "video_014",
+      "timestamp": 14.16,
+      "bbox": [
+        279,
+        312,
+        42,
+        10
+      ],
+      "text_raw": "Reporteu",
+      "text_corrected": "Reporteu",
+      "text_normalized": "reporteu",
+      "text_unaccent": "reporteu",
+      "confidence": 0.8892,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0007",
+      "video_id": "video_014",
+      "timestamp": 16.28,
+      "bbox": [
+        278,
+        310,
+        45,
+        13
+      ],
+      "text_raw": "Reported",
+      "text_corrected": "Reported",
+      "text_normalized": "reported",
+      "text_unaccent": "reported",
+      "confidence": 0.7056,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_014_f0008",
+      "video_id": "video_014",
+      "timestamp": 18.36,
+      "bbox": [
+        272,
+        308,
+        58,
+        17
+      ],
+      "text_raw": "SReporleurs",
+      "text_corrected": "SReporleurs",
+      "text_normalized": "sreporleurs",
+      "text_unaccent": "sreporleurs",
+      "confidence": 0.8345,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0009",
+      "video_id": "video_014",
+      "timestamp": 20.44,
+      "bbox": [
+        271,
+        308,
+        58,
+        16
+      ],
+      "text_raw": "Reporteurs",
+      "text_corrected": "Reporteurs",
+      "text_normalized": "reporteurs",
+      "text_unaccent": "reporteurs",
+      "confidence": 0.95,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0010",
+      "video_id": "video_014",
+      "timestamp": 22.56,
+      "bbox": [
+        271,
+        308,
+        59,
+        16
+      ],
+      "text_raw": "Reporteurs",
+      "text_corrected": "Reporteurs",
+      "text_normalized": "reporteurs",
+      "text_unaccent": "reporteurs",
+      "confidence": 0.9625,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0011",
+      "video_id": "video_014",
+      "timestamp": 24.68,
+      "bbox": [
+        273,
+        308,
+        54,
+        17
+      ],
+      "text_raw": "Reporteurs",
+      "text_corrected": "Reporteurs",
+      "text_normalized": "reporteurs",
+      "text_unaccent": "reporteurs",
+      "confidence": 0.9081,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0013",
+      "video_id": "video_014",
+      "timestamp": 29.4,
+      "bbox": [
+        271,
+        308,
+        58,
+        18
+      ],
+      "text_raw": "Reporleurs",
+      "text_corrected": "Reporleurs",
+      "text_normalized": "reporleurs",
+      "text_unaccent": "reporleurs",
+      "confidence": 0.946,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0014",
+      "video_id": "video_014",
+      "timestamp": 31.76,
+      "bbox": [
+        273,
+        309,
+        57,
+        17
+      ],
+      "text_raw": "SReporleurs",
+      "text_corrected": "SReporleurs",
+      "text_normalized": "sreporleurs",
+      "text_unaccent": "sreporleurs",
+      "confidence": 0.8876,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0015",
+      "video_id": "video_014",
+      "timestamp": 33.88,
+      "bbox": [
+        273,
+        308,
+        57,
+        18
+      ],
+      "text_raw": "SReporleurs",
+      "text_corrected": "SReporleurs",
+      "text_normalized": "sreporleurs",
+      "text_unaccent": "sreporleurs",
+      "confidence": 0.8681,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0016",
+      "video_id": "video_014",
+      "timestamp": 36.0,
+      "bbox": [
+        275,
+        310,
+        51,
+        13
+      ],
+      "text_raw": "preporleurs",
+      "text_corrected": "preporleurs",
+      "text_normalized": "preporleurs",
+      "text_unaccent": "preporleurs",
+      "confidence": 0.6515,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_014_f0017",
+      "video_id": "video_014",
+      "timestamp": 38.16,
+      "bbox": [
+        274,
+        312,
+        54,
+        10
+      ],
+      "text_raw": "Exenters",
+      "text_corrected": "Exenters",
+      "text_normalized": "exenters",
+      "text_unaccent": "exenters",
+      "confidence": 0.3501,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_014_f0018",
+      "video_id": "video_014",
+      "timestamp": 40.28,
+      "bbox": [
+        272,
+        309,
+        58,
+        17
+      ],
+      "text_raw": "Reporleurs",
+      "text_corrected": "Reporleurs",
+      "text_normalized": "reporleurs",
+      "text_unaccent": "reporleurs",
+      "confidence": 0.9733,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0019",
+      "video_id": "video_014",
+      "timestamp": 42.36,
+      "bbox": [
+        272,
+        309,
+        58,
+        17
+      ],
+      "text_raw": "Reporteurs",
+      "text_corrected": "Reporteurs",
+      "text_normalized": "reporteurs",
+      "text_unaccent": "reporteurs",
+      "confidence": 0.8189,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_014_f0020",
+      "video_id": "video_014",
+      "timestamp": 44.28,
+      "bbox": [
+        272,
+        309,
+        57,
+        18
+      ],
+      "text_raw": "gReporleurs",
+      "text_corrected": "gReporleurs",
+      "text_normalized": "greporleurs",
+      "text_unaccent": "greporleurs",
+      "confidence": 0.9296,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0021",
+      "video_id": "video_014",
+      "timestamp": 46.24,
+      "bbox": [
+        270,
+        309,
+        60,
+        16
+      ],
+      "text_raw": "RRecorleurs",
+      "text_corrected": "RRecorleurs",
+      "text_normalized": "rrecorleurs",
+      "text_unaccent": "rrecorleurs",
+      "confidence": 0.8006,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0022",
+      "video_id": "video_014",
+      "timestamp": 48.52,
+      "bbox": [
+        272,
+        308,
+        57,
+        18
+      ],
+      "text_raw": "Reporteurs",
+      "text_corrected": "Reporteurs",
+      "text_normalized": "reporteurs",
+      "text_unaccent": "reporteurs",
+      "confidence": 0.9767,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0023",
+      "video_id": "video_014",
+      "timestamp": 50.8,
+      "bbox": [
+        272,
+        308,
+        56,
+        16
+      ],
+      "text_raw": "SReporleurs",
+      "text_corrected": "SReporleurs",
+      "text_normalized": "sreporleurs",
+      "text_unaccent": "sreporleurs",
+      "confidence": 0.9338,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0024",
+      "video_id": "video_014",
+      "timestamp": 52.8,
+      "bbox": [
+        272,
+        309,
+        58,
+        18
+      ],
+      "text_raw": "gReporleurs",
+      "text_corrected": "gReporleurs",
+      "text_normalized": "greporleurs",
+      "text_unaccent": "greporleurs",
+      "confidence": 0.9136,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0025",
+      "video_id": "video_014",
+      "timestamp": 54.8,
+      "bbox": [
+        272,
+        309,
+        58,
+        17
+      ],
+      "text_raw": "gReporleurs",
+      "text_corrected": "gReporleurs",
+      "text_normalized": "greporleurs",
+      "text_unaccent": "greporleurs",
+      "confidence": 0.9106,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0026",
+      "video_id": "video_014",
+      "timestamp": 56.92,
+      "bbox": [
+        272,
+        308,
+        57,
+        18
+      ],
+      "text_raw": "Reporteurs",
+      "text_corrected": "Reporteurs",
+      "text_normalized": "reporteurs",
+      "text_unaccent": "reporteurs",
+      "confidence": 0.9372,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0027",
+      "video_id": "video_014",
+      "timestamp": 59.08,
+      "bbox": [
+        275,
+        311,
+        54,
+        13
+      ],
+      "text_raw": "Reporteurs",
+      "text_corrected": "Reporteurs",
+      "text_normalized": "reporteurs",
+      "text_unaccent": "reporteurs",
+      "confidence": 0.9356,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0028",
+      "video_id": "video_014",
+      "timestamp": 61.24,
+      "bbox": [
+        272,
+        309,
+        59,
+        17
+      ],
+      "text_raw": "SReporleurs",
+      "text_corrected": "SReporleurs",
+      "text_normalized": "sreporleurs",
+      "text_unaccent": "sreporleurs",
+      "confidence": 0.924,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0029",
+      "video_id": "video_014",
+      "timestamp": 63.36,
+      "bbox": [
+        271,
+        307,
+        59,
+        20
+      ],
+      "text_raw": "Reporteurs",
+      "text_corrected": "Reporteurs",
+      "text_normalized": "reporteurs",
+      "text_unaccent": "reporteurs",
+      "confidence": 0.9869,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0030",
+      "video_id": "video_014",
+      "timestamp": 65.4,
+      "bbox": [
+        272,
+        309,
+        58,
+        17
+      ],
+      "text_raw": "SReporleurs",
+      "text_corrected": "SReporleurs",
+      "text_normalized": "sreporleurs",
+      "text_unaccent": "sreporleurs",
+      "confidence": 0.8484,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0031",
+      "video_id": "video_014",
+      "timestamp": 67.44,
+      "bbox": [
+        273,
+        309,
+        57,
+        17
+      ],
+      "text_raw": "SReporleurs",
+      "text_corrected": "SReporleurs",
+      "text_normalized": "sreporleurs",
+      "text_unaccent": "sreporleurs",
+      "confidence": 0.8757,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0032",
+      "video_id": "video_014",
+      "timestamp": 69.56,
+      "bbox": [
+        272,
+        307,
+        55,
+        20
+      ],
+      "text_raw": "S.Reporteurs",
+      "text_corrected": "S.Reporteurs",
+      "text_normalized": "s.reporteurs",
+      "text_unaccent": "s.reporteurs",
+      "confidence": 0.8995,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0033",
+      "video_id": "video_014",
+      "timestamp": 71.56,
+      "bbox": [
+        272,
+        309,
+        58,
+        17
+      ],
+      "text_raw": "Reporleurs",
+      "text_corrected": "Reporleurs",
+      "text_normalized": "reporleurs",
+      "text_unaccent": "reporleurs",
+      "confidence": 0.9721,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0035",
+      "video_id": "video_014",
+      "timestamp": 75.8,
+      "bbox": [
+        272,
+        309,
+        58,
+        17
+      ],
+      "text_raw": "SReporleurs",
+      "text_corrected": "SReporleurs",
+      "text_normalized": "sreporleurs",
+      "text_unaccent": "sreporleurs",
+      "confidence": 0.885,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0036",
+      "video_id": "video_014",
+      "timestamp": 77.84,
+      "bbox": [
+        92,
+        1,
+        102,
+        52
+      ],
+      "text_raw": "REGED",
+      "text_corrected": "REGED",
+      "text_normalized": "reged",
+      "text_unaccent": "reged",
+      "confidence": 0.3578,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_014_f0037",
+      "video_id": "video_014",
+      "timestamp": 79.88,
+      "bbox": [
+        274,
+        311,
+        55,
+        13
+      ],
+      "text_raw": "Reporteurs",
+      "text_corrected": "Reporteurs",
+      "text_normalized": "reporteurs",
+      "text_unaccent": "reporteurs",
+      "confidence": 0.9628,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0038",
+      "video_id": "video_014",
+      "timestamp": 82.0,
+      "bbox": [
+        272,
+        308,
+        58,
+        16
+      ],
+      "text_raw": "SReporleurs",
+      "text_corrected": "SReporleurs",
+      "text_normalized": "sreporleurs",
+      "text_unaccent": "sreporleurs",
+      "confidence": 0.8813,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0039",
+      "video_id": "video_014",
+      "timestamp": 84.48,
+      "bbox": [
+        273,
+        309,
+        56,
+        17
+      ],
+      "text_raw": "gReporleurs",
+      "text_corrected": "gReporleurs",
+      "text_normalized": "greporleurs",
+      "text_unaccent": "greporleurs",
+      "confidence": 0.9292,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0040",
+      "video_id": "video_014",
+      "timestamp": 87.16,
+      "bbox": [
+        16,
+        279,
+        48,
+        35
+      ],
+      "text_raw": "HoiAn",
+      "text_corrected": "HoiAn",
+      "text_normalized": "hoian",
+      "text_unaccent": "hoian",
+      "confidence": 0.9018,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0040",
+      "video_id": "video_014",
+      "timestamp": 87.16,
+      "bbox": [
+        274,
+        308,
+        55,
+        17
+      ],
+      "text_raw": "Reporteurs",
+      "text_corrected": "Reporteurs",
+      "text_normalized": "reporteurs",
+      "text_unaccent": "reporteurs",
+      "confidence": 0.957,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0041",
+      "video_id": "video_014",
+      "timestamp": 89.36,
+      "bbox": [
+        272,
+        309,
+        57,
+        17
+      ],
+      "text_raw": "SReporleurs",
+      "text_corrected": "SReporleurs",
+      "text_normalized": "sreporleurs",
+      "text_unaccent": "sreporleurs",
+      "confidence": 0.8565,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0042",
+      "video_id": "video_014",
+      "timestamp": 91.4,
+      "bbox": [
+        285,
+        312,
+        43,
+        10
+      ],
+      "text_raw": "eporteurs",
+      "text_corrected": "eporteurs",
+      "text_normalized": "eporteurs",
+      "text_unaccent": "eporteurs",
+      "confidence": 0.8569,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0043",
+      "video_id": "video_014",
+      "timestamp": 93.48,
+      "bbox": [
+        20,
+        285,
+        39,
+        26
+      ],
+      "text_raw": "HoiAn",
+      "text_corrected": "HoiAn",
+      "text_normalized": "hoian",
+      "text_unaccent": "hoian",
+      "confidence": 0.8649,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0043",
+      "video_id": "video_014",
+      "timestamp": 93.48,
+      "bbox": [
+        273,
+        308,
+        57,
+        18
+      ],
+      "text_raw": "SReporieurs",
+      "text_corrected": "SReporieurs",
+      "text_normalized": "sreporieurs",
+      "text_unaccent": "sreporieurs",
+      "confidence": 0.8705,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0044",
+      "video_id": "video_014",
+      "timestamp": 95.52,
+      "bbox": [
+        272,
+        309,
+        59,
+        17
+      ],
+      "text_raw": "SReporleurs",
+      "text_corrected": "SReporleurs",
+      "text_normalized": "sreporleurs",
+      "text_unaccent": "sreporleurs",
+      "confidence": 0.8664,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0045",
+      "video_id": "video_014",
+      "timestamp": 97.52,
+      "bbox": [
+        272,
+        308,
+        57,
+        17
+      ],
+      "text_raw": "SReporfeurs",
+      "text_corrected": "SReporfeurs",
+      "text_normalized": "sreporfeurs",
+      "text_unaccent": "sreporfeurs",
+      "confidence": 0.8499,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0046",
+      "video_id": "video_014",
+      "timestamp": 99.52,
+      "bbox": [
+        272,
+        308,
+        56,
+        17
+      ],
+      "text_raw": "SReporleurs",
+      "text_corrected": "SReporleurs",
+      "text_normalized": "sreporleurs",
+      "text_unaccent": "sreporleurs",
+      "confidence": 0.8799,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0047",
+      "video_id": "video_014",
+      "timestamp": 101.48,
+      "bbox": [
+        278,
+        312,
+        51,
+        10
+      ],
+      "text_raw": "Reconers",
+      "text_corrected": "Reconers",
+      "text_normalized": "reconers",
+      "text_unaccent": "reconers",
+      "confidence": 0.4239,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_014_f0048",
+      "video_id": "video_014",
+      "timestamp": 103.48,
+      "bbox": [
+        274,
+        308,
+        51,
+        18
+      ],
+      "text_raw": "Greporleurs",
+      "text_corrected": "Greporleurs",
+      "text_normalized": "greporleurs",
+      "text_unaccent": "greporleurs",
+      "confidence": 0.7186,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_014_f0049",
+      "video_id": "video_014",
+      "timestamp": 105.04,
+      "bbox": [
+        273,
+        308,
+        56,
+        18
+      ],
+      "text_raw": "SReporleurs",
+      "text_corrected": "SReporleurs",
+      "text_normalized": "sreporleurs",
+      "text_unaccent": "sreporleurs",
+      "confidence": 0.8704,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0050",
+      "video_id": "video_014",
+      "timestamp": 106.04,
+      "bbox": [
+        273,
+        308,
+        56,
+        18
+      ],
+      "text_raw": "SReporleurs",
+      "text_corrected": "SReporleurs",
+      "text_normalized": "sreporleurs",
+      "text_unaccent": "sreporleurs",
+      "confidence": 0.8919,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0051",
+      "video_id": "video_014",
+      "timestamp": 107.52,
+      "bbox": [
+        274,
+        311,
+        55,
+        13
+      ],
+      "text_raw": "SReporeurs",
+      "text_corrected": "SReporeurs",
+      "text_normalized": "sreporeurs",
+      "text_unaccent": "sreporeurs",
+      "confidence": 0.8266,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0052",
+      "video_id": "video_014",
+      "timestamp": 109.52,
+      "bbox": [
+        277,
+        311,
+        49,
+        11
+      ],
+      "text_raw": "Exectioneurs",
+      "text_corrected": "Exectioneurs",
+      "text_normalized": "exectioneurs",
+      "text_unaccent": "exectioneurs",
+      "confidence": 0.4576,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_014_f0054",
+      "video_id": "video_014",
+      "timestamp": 113.68,
+      "bbox": [
+        275,
+        310,
+        51,
+        14
+      ],
+      "text_raw": ".Reporleurs",
+      "text_corrected": ".Reporleurs",
+      "text_normalized": ".reporleurs",
+      "text_unaccent": ".reporleurs",
+      "confidence": 0.9065,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0055",
+      "video_id": "video_014",
+      "timestamp": 115.68,
+      "bbox": [
+        135,
+        222,
+        40,
+        23
+      ],
+      "text_raw": "MINE",
+      "text_corrected": "MINE",
+      "text_normalized": "mine",
+      "text_unaccent": "mine",
+      "confidence": 0.4603,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_014_f0055",
+      "video_id": "video_014",
+      "timestamp": 115.68,
+      "bbox": [
+        273,
+        308,
+        56,
+        19
+      ],
+      "text_raw": "Reporfeurs",
+      "text_corrected": "Reporfeurs",
+      "text_normalized": "reporfeurs",
+      "text_unaccent": "reporfeurs",
+      "confidence": 0.9349,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0056",
+      "video_id": "video_014",
+      "timestamp": 117.72,
+      "bbox": [
+        243,
+        304,
+        86,
+        23
+      ],
+      "text_raw": "Migreporleurs",
+      "text_corrected": "Migreporleurs",
+      "text_normalized": "migreporleurs",
+      "text_unaccent": "migreporleurs",
+      "confidence": 0.6678,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_014_f0059",
+      "video_id": "video_014",
+      "timestamp": 124.04,
+      "bbox": [
+        279,
+        313,
+        42,
+        7
+      ],
+      "text_raw": "chemorent",
+      "text_corrected": "chemorent",
+      "text_normalized": "chemorent",
+      "text_unaccent": "chemorent",
+      "confidence": 0.3888,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_014_f0060",
+      "video_id": "video_014",
+      "timestamp": 126.12,
+      "bbox": [
+        272,
+        311,
+        57,
+        13
+      ],
+      "text_raw": ".Reporleurs",
+      "text_corrected": ".Reporleurs",
+      "text_normalized": ".reporleurs",
+      "text_unaccent": ".reporleurs",
+      "confidence": 0.9064,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0061",
+      "video_id": "video_014",
+      "timestamp": 128.16,
+      "bbox": [
+        274,
+        309,
+        57,
+        17
+      ],
+      "text_raw": "gReporleurs",
+      "text_corrected": "gReporleurs",
+      "text_normalized": "greporleurs",
+      "text_unaccent": "greporleurs",
+      "confidence": 0.9028,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0062",
+      "video_id": "video_014",
+      "timestamp": 130.16,
+      "bbox": [
+        276,
+        306,
+        53,
+        21
+      ],
+      "text_raw": "S.Reporleurs",
+      "text_corrected": "S.Reporleurs",
+      "text_normalized": "s.reporleurs",
+      "text_unaccent": "s.reporleurs",
+      "confidence": 0.863,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0063",
+      "video_id": "video_014",
+      "timestamp": 132.24,
+      "bbox": [
+        272,
+        308,
+        57,
+        18
+      ],
+      "text_raw": "Reporteurs",
+      "text_corrected": "Reporteurs",
+      "text_normalized": "reporteurs",
+      "text_unaccent": "reporteurs",
+      "confidence": 0.9798,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0064",
+      "video_id": "video_014",
+      "timestamp": 134.4,
+      "bbox": [
+        271,
+        309,
+        59,
+        17
+      ],
+      "text_raw": "Reporleurs",
+      "text_corrected": "Reporleurs",
+      "text_normalized": "reporleurs",
+      "text_unaccent": "reporleurs",
+      "confidence": 0.9608,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0065",
+      "video_id": "video_014",
+      "timestamp": 136.56,
+      "bbox": [
+        286,
+        313,
+        40,
+        7
+      ],
+      "text_raw": "Forefuls",
+      "text_corrected": "Forefuls",
+      "text_normalized": "forefuls",
+      "text_unaccent": "forefuls",
+      "confidence": 0.3264,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_014_f0066",
+      "video_id": "video_014",
+      "timestamp": 138.64,
+      "bbox": [
+        274,
+        312,
+        50,
+        9
+      ],
+      "text_raw": "Extergent",
+      "text_corrected": "Extergent",
+      "text_normalized": "extergent",
+      "text_unaccent": "extergent",
+      "confidence": 0.3413,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_014_f0067",
+      "video_id": "video_014",
+      "timestamp": 140.32,
+      "bbox": [
+        277,
+        312,
+        44,
+        10
+      ],
+      "text_raw": "EXENTED",
+      "text_corrected": "EXENTED",
+      "text_normalized": "exented",
+      "text_unaccent": "exented",
+      "confidence": 0.5158,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_014_f0070",
+      "video_id": "video_014",
+      "timestamp": 145.44,
+      "bbox": [
+        274,
+        309,
+        56,
+        17
+      ],
+      "text_raw": "SReporleurs",
+      "text_corrected": "SReporleurs",
+      "text_normalized": "sreporleurs",
+      "text_unaccent": "sreporleurs",
+      "confidence": 0.8324,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0071",
+      "video_id": "video_014",
+      "timestamp": 148.0,
+      "bbox": [
+        270,
+        308,
+        58,
+        18
+      ],
+      "text_raw": "Reporleurs",
+      "text_corrected": "Reporleurs",
+      "text_normalized": "reporleurs",
+      "text_unaccent": "reporleurs",
+      "confidence": 0.9153,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0072",
+      "video_id": "video_014",
+      "timestamp": 150.68,
+      "bbox": [
+        272,
+        307,
+        56,
+        17
+      ],
+      "text_raw": "Greporteurs",
+      "text_corrected": "Greporteurs",
+      "text_normalized": "greporteurs",
+      "text_unaccent": "greporteurs",
+      "confidence": 0.7246,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_014_f0074",
+      "video_id": "video_014",
+      "timestamp": 154.96,
+      "bbox": [
+        273,
+        311,
+        56,
+        13
+      ],
+      "text_raw": "Recorleurs",
+      "text_corrected": "Recorleurs",
+      "text_normalized": "recorleurs",
+      "text_unaccent": "recorleurs",
+      "confidence": 0.8896,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0075",
+      "video_id": "video_014",
+      "timestamp": 156.0,
+      "bbox": [
+        272,
+        309,
+        58,
+        17
+      ],
+      "text_raw": "gReporleurs",
+      "text_corrected": "gReporleurs",
+      "text_normalized": "greporleurs",
+      "text_unaccent": "greporleurs",
+      "confidence": 0.9089,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0076",
+      "video_id": "video_014",
+      "timestamp": 157.8,
+      "bbox": [
+        278,
+        311,
+        48,
+        13
+      ],
+      "text_raw": "Reporleurs",
+      "text_corrected": "Reporleurs",
+      "text_normalized": "reporleurs",
+      "text_unaccent": "reporleurs",
+      "confidence": 0.9646,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0077",
+      "video_id": "video_014",
+      "timestamp": 159.92,
+      "bbox": [
+        272,
+        309,
+        58,
+        18
+      ],
+      "text_raw": "gReporleurs",
+      "text_corrected": "gReporleurs",
+      "text_normalized": "greporleurs",
+      "text_unaccent": "greporleurs",
+      "confidence": 0.9479,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0078",
+      "video_id": "video_014",
+      "timestamp": 162.0,
+      "bbox": [
+        272,
+        309,
+        58,
+        17
+      ],
+      "text_raw": "SReporleurs",
+      "text_corrected": "SReporleurs",
+      "text_normalized": "sreporleurs",
+      "text_unaccent": "sreporleurs",
+      "confidence": 0.9171,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0080",
+      "video_id": "video_014",
+      "timestamp": 166.04,
+      "bbox": [
+        274,
+        312,
+        52,
+        10
+      ],
+      "text_raw": "Reporleurs",
+      "text_corrected": "Reporleurs",
+      "text_normalized": "reporleurs",
+      "text_unaccent": "reporleurs",
+      "confidence": 0.86,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0081",
+      "video_id": "video_014",
+      "timestamp": 168.12,
+      "bbox": [
+        273,
+        307,
+        55,
+        20
+      ],
+      "text_raw": "Reporteurs",
+      "text_corrected": "Reporteurs",
+      "text_normalized": "reporteurs",
+      "text_unaccent": "reporteurs",
+      "confidence": 0.9719,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0082",
+      "video_id": "video_014",
+      "timestamp": 170.2,
+      "bbox": [
+        274,
+        311,
+        55,
+        13
+      ],
+      "text_raw": "SRecoreurs",
+      "text_corrected": "SRecoreurs",
+      "text_normalized": "srecoreurs",
+      "text_unaccent": "srecoreurs",
+      "confidence": 0.839,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0084",
+      "video_id": "video_014",
+      "timestamp": 174.4,
+      "bbox": [
+        272,
+        308,
+        56,
+        17
+      ],
+      "text_raw": "Reporleurs",
+      "text_corrected": "Reporleurs",
+      "text_normalized": "reporleurs",
+      "text_unaccent": "reporleurs",
+      "confidence": 0.9374,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0085",
+      "video_id": "video_014",
+      "timestamp": 176.8,
+      "bbox": [
+        271,
+        307,
+        58,
+        20
+      ],
+      "text_raw": "Greporleurs",
+      "text_corrected": "Greporleurs",
+      "text_normalized": "greporleurs",
+      "text_unaccent": "greporleurs",
+      "confidence": 0.7911,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_014_f0086",
+      "video_id": "video_014",
+      "timestamp": 179.08,
+      "bbox": [
+        273,
+        309,
+        57,
+        17
+      ],
+      "text_raw": "SReporleurs",
+      "text_corrected": "SReporleurs",
+      "text_normalized": "sreporleurs",
+      "text_unaccent": "sreporleurs",
+      "confidence": 0.8844,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0087",
+      "video_id": "video_014",
+      "timestamp": 181.12,
+      "bbox": [
+        270,
+        308,
+        59,
+        16
+      ],
+      "text_raw": "Reporteurs",
+      "text_corrected": "Reporteurs",
+      "text_normalized": "reporteurs",
+      "text_unaccent": "reporteurs",
+      "confidence": 0.9713,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0088",
+      "video_id": "video_014",
+      "timestamp": 183.56,
+      "bbox": [
+        271,
+        306,
+        59,
+        21
+      ],
+      "text_raw": "Greporleurs",
+      "text_corrected": "Greporleurs",
+      "text_normalized": "greporleurs",
+      "text_unaccent": "greporleurs",
+      "confidence": 0.8023,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_014_f0089",
+      "video_id": "video_014",
+      "timestamp": 185.96,
+      "bbox": [
+        273,
+        309,
+        56,
+        17
+      ],
+      "text_raw": "SReporleurs",
+      "text_corrected": "SReporleurs",
+      "text_normalized": "sreporleurs",
+      "text_unaccent": "sreporleurs",
+      "confidence": 0.8107,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0090",
+      "video_id": "video_014",
+      "timestamp": 187.92,
+      "bbox": [
+        273,
+        311,
+        56,
+        13
+      ],
+      "text_raw": "Reporleurs",
+      "text_corrected": "Reporleurs",
+      "text_normalized": "reporleurs",
+      "text_unaccent": "reporleurs",
+      "confidence": 0.9429,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0091",
+      "video_id": "video_014",
+      "timestamp": 189.92,
+      "bbox": [
+        276,
+        311,
+        51,
+        13
+      ],
+      "text_raw": "Regorteurs",
+      "text_corrected": "Regorteurs",
+      "text_normalized": "regorteurs",
+      "text_unaccent": "regorteurs",
+      "confidence": 0.95,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0092",
+      "video_id": "video_014",
+      "timestamp": 191.88,
+      "bbox": [
+        273,
+        309,
+        58,
+        18
+      ],
+      "text_raw": "SReporieurs",
+      "text_corrected": "SReporieurs",
+      "text_normalized": "sreporieurs",
+      "text_unaccent": "sreporieurs",
+      "confidence": 0.8654,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0093",
+      "video_id": "video_014",
+      "timestamp": 193.24,
+      "bbox": [
+        272,
+        311,
+        59,
+        13
+      ],
+      "text_raw": ".Recorleurs",
+      "text_corrected": ".Recorleurs",
+      "text_normalized": ".recorleurs",
+      "text_unaccent": ".recorleurs",
+      "confidence": 0.8345,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0094",
+      "video_id": "video_014",
+      "timestamp": 194.16,
+      "bbox": [
+        269,
+        308,
+        61,
+        18
+      ],
+      "text_raw": "gReporteurs",
+      "text_corrected": "gReporteurs",
+      "text_normalized": "greporteurs",
+      "text_unaccent": "greporteurs",
+      "confidence": 0.9143,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0095",
+      "video_id": "video_014",
+      "timestamp": 195.6,
+      "bbox": [
+        285,
+        311,
+        41,
+        13
+      ],
+      "text_raw": "Reporteurs",
+      "text_corrected": "Reporteurs",
+      "text_normalized": "reporteurs",
+      "text_unaccent": "reporteurs",
+      "confidence": 0.765,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_014_f0096",
+      "video_id": "video_014",
+      "timestamp": 197.56,
+      "bbox": [
+        276,
+        311,
+        53,
+        13
+      ],
+      "text_raw": "Reporteurs",
+      "text_corrected": "Reporteurs",
+      "text_normalized": "reporteurs",
+      "text_unaccent": "reporteurs",
+      "confidence": 0.9673,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0097",
+      "video_id": "video_014",
+      "timestamp": 199.72,
+      "bbox": [
+        272,
+        309,
+        58,
+        17
+      ],
+      "text_raw": "Greporleurs",
+      "text_corrected": "Greporleurs",
+      "text_normalized": "greporleurs",
+      "text_unaccent": "greporleurs",
+      "confidence": 0.8031,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_014_f0098",
+      "video_id": "video_014",
+      "timestamp": 202.12,
+      "bbox": [
+        271,
+        307,
+        59,
+        20
+      ],
+      "text_raw": "Reporteurs",
+      "text_corrected": "Reporteurs",
+      "text_normalized": "reporteurs",
+      "text_unaccent": "reporteurs",
+      "confidence": 0.7974,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_014_f0099",
+      "video_id": "video_014",
+      "timestamp": 204.6,
+      "bbox": [
+        270,
+        311,
+        59,
+        13
+      ],
+      "text_raw": ".Recorleurs",
+      "text_corrected": ".Recorleurs",
+      "text_normalized": ".recorleurs",
+      "text_unaccent": ".recorleurs",
+      "confidence": 0.8575,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0100",
+      "video_id": "video_014",
+      "timestamp": 207.4,
+      "bbox": [
+        275,
+        311,
+        54,
+        13
+      ],
+      "text_raw": "Reporleurs",
+      "text_corrected": "Reporleurs",
+      "text_normalized": "reporleurs",
+      "text_unaccent": "reporleurs",
+      "confidence": 0.9571,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0101",
+      "video_id": "video_014",
+      "timestamp": 209.96,
+      "bbox": [
+        272,
+        308,
+        57,
+        18
+      ],
+      "text_raw": "Reporteurs",
+      "text_corrected": "Reporteurs",
+      "text_normalized": "reporteurs",
+      "text_unaccent": "reporteurs",
+      "confidence": 0.9693,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0102",
+      "video_id": "video_014",
+      "timestamp": 213.76,
+      "bbox": [
+        272,
+        309,
+        59,
+        17
+      ],
+      "text_raw": "Reporleurs",
+      "text_corrected": "Reporleurs",
+      "text_normalized": "reporleurs",
+      "text_unaccent": "reporleurs",
+      "confidence": 0.9539,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0103",
+      "video_id": "video_014",
+      "timestamp": 218.32,
+      "bbox": [
+        275,
+        311,
+        54,
+        13
+      ],
+      "text_raw": "Recorleurs",
+      "text_corrected": "Recorleurs",
+      "text_normalized": "recorleurs",
+      "text_unaccent": "recorleurs",
+      "confidence": 0.836,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0104",
+      "video_id": "video_014",
+      "timestamp": 221.8,
+      "bbox": [
+        272,
+        309,
+        58,
+        17
+      ],
+      "text_raw": "Reporleurs",
+      "text_corrected": "Reporleurs",
+      "text_normalized": "reporleurs",
+      "text_unaccent": "reporleurs",
+      "confidence": 0.9393,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0105",
+      "video_id": "video_014",
+      "timestamp": 224.52,
+      "bbox": [
+        272,
+        308,
+        57,
+        16
+      ],
+      "text_raw": "SReporleurs",
+      "text_corrected": "SReporleurs",
+      "text_normalized": "sreporleurs",
+      "text_unaccent": "sreporleurs",
+      "confidence": 0.8959,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0106",
+      "video_id": "video_014",
+      "timestamp": 226.52,
+      "bbox": [
+        273,
+        308,
+        56,
+        18
+      ],
+      "text_raw": "Reporteurs",
+      "text_corrected": "Reporteurs",
+      "text_normalized": "reporteurs",
+      "text_unaccent": "reporteurs",
+      "confidence": 0.9785,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0107",
+      "video_id": "video_014",
+      "timestamp": 228.56,
+      "bbox": [
+        273,
+        308,
+        56,
+        18
+      ],
+      "text_raw": "Reporteurs",
+      "text_corrected": "Reporteurs",
+      "text_normalized": "reporteurs",
+      "text_unaccent": "reporteurs",
+      "confidence": 0.9791,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0108",
+      "video_id": "video_014",
+      "timestamp": 230.68,
+      "bbox": [
+        272,
+        307,
+        61,
+        20
+      ],
+      "text_raw": "SReporleurs",
+      "text_corrected": "SReporleurs",
+      "text_normalized": "sreporleurs",
+      "text_unaccent": "sreporleurs",
+      "confidence": 0.8788,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0109",
+      "video_id": "video_014",
+      "timestamp": 232.76,
+      "bbox": [
+        270,
+        306,
+        61,
+        20
+      ],
+      "text_raw": "Regorleurs",
+      "text_corrected": "Regorleurs",
+      "text_normalized": "regorleurs",
+      "text_unaccent": "regorleurs",
+      "confidence": 0.8319,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0110",
+      "video_id": "video_014",
+      "timestamp": 234.84,
+      "bbox": [
+        272,
+        309,
+        59,
+        17
+      ],
+      "text_raw": "Reporteurs",
+      "text_corrected": "Reporteurs",
+      "text_normalized": "reporteurs",
+      "text_unaccent": "reporteurs",
+      "confidence": 0.9646,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0111",
+      "video_id": "video_014",
+      "timestamp": 237.0,
+      "bbox": [
+        274,
+        308,
+        53,
+        17
+      ],
+      "text_raw": "Reporleurs",
+      "text_corrected": "Reporleurs",
+      "text_normalized": "reporleurs",
+      "text_unaccent": "reporleurs",
+      "confidence": 0.944,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_014_f0112",
+      "video_id": "video_014",
+      "timestamp": 239.04,
+      "bbox": [
+        281,
+        313,
+        42,
+        7
+      ],
+      "text_raw": "RECONPER",
+      "text_corrected": "RECONPER",
+      "text_normalized": "reconper",
+      "text_unaccent": "reconper",
+      "confidence": 0.3106,
+      "engine": "vietocr"
+    }
+  ]
+}

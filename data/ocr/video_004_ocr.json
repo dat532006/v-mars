@@ -1,0 +1,79 @@
+{
+  "video_id": "video_004",
+  "total_frames_scanned": 79,
+  "frames_with_text": 3,
+  "total_ocr_records": 3,
+  "frame_texts": [
+    {
+      "frame_id": "video_004_f0056",
+      "full_text": "UNINTERSING",
+      "full_text_normalized": "unintersing",
+      "full_text_unaccent": "unintersing"
+    },
+    {
+      "frame_id": "video_004_f0075",
+      "full_text": "JLMED AND EDITEOB",
+      "full_text_normalized": "jlmed and editeob",
+      "full_text_unaccent": "jlmed and editeob"
+    },
+    {
+      "frame_id": "video_004_f0078",
+      "full_text": "edwardlloydfilms",
+      "full_text_normalized": "edwardlloydfilms",
+      "full_text_unaccent": "edwardlloydfilms"
+    }
+  ],
+  "ocr_details": [
+    {
+      "frame_id": "video_004_f0056",
+      "video_id": "video_004",
+      "timestamp": 100.2,
+      "bbox": [
+        69,
+        144,
+        128,
+        27
+      ],
+      "text_raw": "UNINTERSING",
+      "text_corrected": "UNINTERSING",
+      "text_normalized": "unintersing",
+      "text_unaccent": "unintersing",
+      "confidence": 0.3293,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_004_f0075",
+      "video_id": "video_004",
+      "timestamp": 123.467,
+      "bbox": [
+        97,
+        129,
+        142,
+        27
+      ],
+      "text_raw": "JLMED AND EDITEOB",
+      "text_corrected": "JLMED AND EDITEOB",
+      "text_normalized": "jlmed and editeob",
+      "text_unaccent": "jlmed and editeob",
+      "confidence": 0.854,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_004_f0078",
+      "video_id": "video_004",
+      "timestamp": 135.667,
+      "bbox": [
+        92,
+        151,
+        185,
+        34
+      ],
+      "text_raw": "edwardlloydfilms",
+      "text_corrected": "edwardlloydfilms",
+      "text_normalized": "edwardlloydfilms",
+      "text_unaccent": "edwardlloydfilms",
+      "confidence": 0.9993,
+      "engine": "paddleocr_rec"
+    }
+  ]
+}
