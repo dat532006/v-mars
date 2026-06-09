@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import shutil
 import sqlite3
-import tempfile
 import unittest
+import uuid
 from pathlib import Path
 from unittest import mock
 
@@ -17,8 +18,10 @@ SCHEMA_SQL = Path("backend/database/schema.sql").read_text(encoding="utf-8")
 
 class RetrievalChannelDbTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.tmp = tempfile.TemporaryDirectory()
-        self.db_path = str(Path(self.tmp.name) / "vmars_test.db")
+        Path(".tmp_tests").mkdir(exist_ok=True)
+        self.root = Path(".tmp_tests") / f"asr_object_{uuid.uuid4().hex}"
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.db_path = str(self.root / "vmars_test.db")
         conn = self._connect()
         conn.executescript(SCHEMA_SQL)
         self._seed_frames(conn)
@@ -26,10 +29,11 @@ class RetrievalChannelDbTest(unittest.TestCase):
         conn.close()
 
     def tearDown(self) -> None:
-        self.tmp.cleanup()
+        shutil.rmtree(self.root, ignore_errors=True)
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path)
+        conn.execute("PRAGMA journal_mode=TRUNCATE")
         conn.row_factory = sqlite3.Row
         return conn
 

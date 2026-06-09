@@ -5,6 +5,7 @@ from __future__ import annotations
 import shutil
 import sqlite3
 import unittest
+import uuid
 from pathlib import Path
 
 from tests.text_index_w3_fixtures import write_asr, write_metadata, write_objects
@@ -12,9 +13,8 @@ from tests.text_index_w3_fixtures import write_asr, write_metadata, write_object
 
 class W3TextIndexIngestTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.root = Path(".tmp_tests/text_index_w3").resolve()
-        if self.root.exists():
-            shutil.rmtree(self.root, ignore_errors=True)
+        Path(".tmp_tests").mkdir(exist_ok=True)
+        self.root = Path(".tmp_tests") / f"text_index_w3_{uuid.uuid4().hex}"
         self.root.mkdir(parents=True, exist_ok=True)
         self.metadata_dir = self._mkdir("metadata")
         self.ocr_dir = self._mkdir("ocr")

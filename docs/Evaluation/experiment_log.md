@@ -260,6 +260,44 @@ Mỗi entry theo format:
 
 ---
 
+### [2026-06-09] W3 Retrieval ASR/Object text-index smoke on low-RAM local machine
+- **Nguoi:** Cuong / Retrieval Engineer
+- **Nhanh:** `feature/W3-retrieval-hybrid-fusion`
+- **Module:** M09/M10 hybrid retrieval, RRF fusion, ASR BM25, object filter
+- **Thay doi:** Synced W3 Retrieval branch with latest `origin/develop`, rebuilt CodeGraph, imported local OCR/ASR/object handoff into a SQLite smoke DB, and verified lightweight retrieval-channel tests. Full benchmark is deferred to Lead/GPU machine because this local machine is RAM constrained.
+- **Config:** `pipelines/build_text_index.py --channels ocr,asr,objects`, SQLite FTS5 `unicode61 remove_diacritics 2`, local smoke DB `DB_PATH=.tmp_tests/w3_smoke4/vmars.db`, `SQLITE_JOURNAL_MODE=TRUNCATE`.
+- **Dataset:** `sample_v001`, 15 videos. ASR/object data came from latest `origin/develop` Multimedia handoff. The local `data/vmars.db` artifact was not committed.
+- **Index summary:**
+  | Channel | Count | Notes |
+  |---------|-------|-------|
+  | OCR | 1003 rows | 533 frames with OCR text |
+  | ASR | 120 segments | 15 videos, `Vietnam` FTS query returned matches |
+  | Objects | 6023 instances | 904 frames, 28 skipped records with unmatched metadata |
+  | Object labels | 4180 `person` rows | Main labels include `person`, `motorcycle`, `car` |
+- **Validation:**
+  - `npx @colbymchenry/codegraph sync`: PASS after merge from `origin/develop`.
+  - `ruff check --no-cache backend/database/connection.py tests/test_text_index_w3.py tests/test_asr_object_retrieval.py`: PASS.
+  - `python -m unittest tests.test_text_index_w3 tests.test_asr_object_retrieval tests.test_fusion`: PASS, 11 tests.
+  - Direct SQLite checks: `ocr_results=1003`, `asr_segments=120`, `objects=6023`, `asr_fts MATCH Vietnam=4`, `objects label=person=4180`.
+- **API smoke:** Not completed in this Codex session because starting the background `uvicorn` process was blocked by the local Codex reviewer after the previous app crash. Run the API smoke manually or on Lead machine with:
+  ```powershell
+  $env:DB_PATH = ".tmp_tests\w3_smoke4\vmars.db"
+  $env:SQLITE_JOURNAL_MODE = "TRUNCATE"
+  .venv\Scripts\python.exe -m uvicorn backend.app:app --port 8000
+  ```
+- **Benchmark status:** Deferred to Lead/GPU machine. Do not claim W3 quality pass until a non-mock report has `quality_claimable=true` and `hybrid mean_p@10 >= vector_only mean_p@10`.
+- **Lead benchmark commands:**
+  ```powershell
+  .venv\Scripts\python.exe scripts\benchmark.py --config vector_only --label w3_vector_only `
+    --queries data/eval/queries.jsonl --ground-truth data/eval/ground_truth_w2_verified.jsonl --top-k 20
+
+  .venv\Scripts\python.exe scripts\benchmark.py --config hybrid --label w3_hybrid `
+    --queries data/eval/queries.jsonl --ground-truth data/eval/ground_truth_w2_verified.jsonl --top-k 20
+  ```
+- **Ket luan:** W3 Retrieval text-channel ingest is smoke-ready locally. Quality gate remains pending Lead/GPU benchmark and manual API smoke confirmation.
+
+---
+
 ## Week 4
 
 ---
