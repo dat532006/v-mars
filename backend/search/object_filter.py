@@ -62,9 +62,25 @@ def _query_criterion(
     criterion: _ObjectCriterion,
     top_k: int,
     video_ids: list[str] | None,
+    limit: int | None = None,
 ) -> dict[str, dict[str, Any]]:
+    """Query frames satisfying a single object criterion.
+
+    Args:
+        conn: Active SQLite connection.
+        criterion: Label/color/count filter to apply.
+        top_k: Desired number of final results (used when limit is not None).
+        video_ids: Optional allowlist of video IDs to restrict results.
+        limit: Maximum rows to fetch.  Pass ``None`` to fetch all matching
+            frames (required when this criterion is one of several that will be
+            intersected, so no valid frame is excluded prematurely).  When not
+            ``None`` the query uses ``max(top_k * 5, top_k)`` as a cheap
+            pre-filter for the single-criterion fast path.
+    """
     criterion_sql, criterion_params = _criterion_sql(criterion)
     video_sql, video_params = video_filter_sql(video_ids)
+    limit_clause = "" if limit is None else "LIMIT ?"
+    limit_params: list[Any] = [] if limit is None else [limit]
     rows = conn.execute(
         f"""
         SELECT
@@ -81,13 +97,13 @@ def _query_criterion(
         GROUP BY fr.frame_id, fr.video_id, fr.timestamp, fr.frame_path, fr.thumbnail_path
         HAVING COUNT(o.id) >= ?
         ORDER BY matched_count DESC, avg_confidence DESC, fr.video_id, fr.timestamp
-        LIMIT ?
+        {limit_clause}
         """,
         [
             *criterion_params,
             *video_params,
             criterion.min_count,
-            max(top_k * 5, top_k),
+            *limit_params,
         ],
     ).fetchall()
     hits: dict[str, dict[str, Any]] = {}
@@ -153,8 +169,16 @@ def filter_by_objects(
         if _object_count(conn) == 0:
             raise ObjectIndexUnavailable("objects is empty; run object ingest first")
 
+        # When multiple criteria will be intersected, do NOT apply a per-criterion
+        # LIMIT: any frame that satisfies all criteria might rank outside the
+        # top-N of one individual criterion (e.g. a "person+car" frame has fewer
+        # 'person' hits than 6 decoy frames that contain only persons).
+        # The final top_k cut is applied after intersection in the `ranked` step.
+        single = len(criteria) == 1
+        per_criterion_limit = max(top_k * 5, top_k) if single else None
         per_criterion = [
-            _query_criterion(conn, criterion, top_k, video_ids) for criterion in criteria
+            _query_criterion(conn, criterion, top_k, video_ids, limit=per_criterion_limit)
+            for criterion in criteria
         ]
         if not per_criterion:
             return []

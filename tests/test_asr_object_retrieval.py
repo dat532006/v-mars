@@ -149,6 +149,67 @@ class RetrievalChannelDbTest(unittest.TestCase):
             with self.assertRaises(ObjectIndexUnavailable):
                 filter_by_objects([{"label": "person"}], top_k=10)
 
+    def test_multi_criterion_intersection_not_truncated_by_per_criterion_limit(
+        self,
+    ) -> None:
+        """Regression: multi-criterion query must not drop target frame due to
+        per-criterion LIMIT.
+
+        Seed setup:
+        - 6 decoy frames each with 10 'person' instances (no 'car').
+        - 1 target frame with 1 'person' AND 1 'car'.
+
+        With top_k=1 the old LIMIT was max(1*5, 1)=5, which excluded the
+        target from the 'person' hit set (it ranked 7th on person count).
+        The fixed code omits the LIMIT for multi-criterion queries and applies
+        top_k only after intersection, so the target is always returned.
+        """
+        conn = self._connect()
+        # Insert a fresh video to hold all test frames.
+        conn.execute(
+            "INSERT INTO videos(video_id, filename, filepath) VALUES('vt', 'vt.mp4', 'raw/vt.mp4')"
+        )
+        # 6 decoy frames: 10 'person' each, no 'car'.
+        for i in range(1, 7):
+            fid = f"vt_decoy{i:02d}"
+            conn.execute(
+                "INSERT INTO frames(frame_id, video_id, frame_index, timestamp, "
+                "frame_path, thumbnail_path) VALUES(?, 'vt', ?, ?, ?, ?)",
+                (fid, i, float(i), f"data/frames/vt/d{i}.jpg", f"data/thumbnails/vt/d{i}.jpg"),
+            )
+            for _ in range(10):
+                conn.execute(
+                    "INSERT INTO objects(frame_id, label, confidence) VALUES(?, 'person', 0.9)",
+                    (fid,),
+                )
+        # 1 target frame: 1 'person' + 1 'car'.
+        conn.execute(
+            "INSERT INTO frames(frame_id, video_id, frame_index, timestamp, "
+            "frame_path, thumbnail_path) VALUES('vt_target', 'vt', 10, 10.0, "
+            "'data/frames/vt/target.jpg', 'data/thumbnails/vt/target.jpg')"
+        )
+        conn.execute(
+            "INSERT INTO objects(frame_id, label, confidence) VALUES('vt_target', 'person', 0.85)"
+        )
+        conn.execute(
+            "INSERT INTO objects(frame_id, label, confidence) VALUES('vt_target', 'car', 0.95)"
+        )
+        conn.commit()
+        conn.close()
+
+        with mock.patch("backend.search.object_filter.get_connection", self._connect):
+            results = filter_by_objects(
+                [{"label": "person", "min_count": 1}, {"label": "car", "min_count": 1}],
+                top_k=1,
+            )
+
+        frame_ids = [r["frame_id"] for r in results]
+        self.assertIn(
+            "vt_target",
+            frame_ids,
+            "Target frame (person+car) must not be dropped by per-criterion LIMIT",
+        )
+
 
 class HybridChannelFallbackTest(unittest.TestCase):
     def test_missing_asr_object_keeps_vector_results(self) -> None:
