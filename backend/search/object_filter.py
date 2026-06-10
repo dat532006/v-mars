@@ -1,3 +1,5 @@
+"""Object-detection filter channel: query the objects table by label/color/count."""
+
 from __future__ import annotations
 
 import sqlite3
@@ -8,8 +10,13 @@ from backend.database.connection import get_connection
 from backend.search.channel_utils import video_filter_sql
 from backend.search.engine import _static_url
 
+# SQLite error messages that indicate the schema is not yet set up (as opposed to
+# an unexpected runtime SQL error that should propagate normally).
+_SCHEMA_NOT_READY_PHRASES = ("no such table", "no such column")
 
-class ObjectIndexUnavailable(RuntimeError): ...
+
+class ObjectIndexUnavailable(RuntimeError):
+    """Raised when the objects table is missing or not yet populated."""
 
 
 @dataclass(frozen=True)
@@ -195,7 +202,10 @@ def filter_by_objects(
             first_hit["objects"] = _fetch_object_evidence(conn, frame_id, criteria)
             hits.append(first_hit)
     except sqlite3.Error as exc:
-        raise ObjectIndexUnavailable("object filter query failed") from exc
+        msg = str(exc).lower()
+        if any(phrase in msg for phrase in _SCHEMA_NOT_READY_PHRASES):
+            raise ObjectIndexUnavailable("object filter query failed: schema not ready") from exc
+        raise
     finally:
         conn.close()
 
