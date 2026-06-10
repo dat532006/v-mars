@@ -93,6 +93,13 @@ Khi lỗi:
 }
 ```
 
+Notes (QĐ-3, Leader W3 2026-06-11):
+
+- `channel_scores` là **sparse**: chỉ chứa key của kênh có đóng góp điểm cho frame đó.
+  Key vắng mặt được hiểu là `0.0`. UI/agent KHÔNG được assume đủ 6 key như ví dụ trên
+  (ví dụ minh họa trường hợp đầy đủ). Riêng mock mode, vector channel trả key `mock`
+  thay cho `openclip`.
+
 ### OcrMatch
 
 ```json
