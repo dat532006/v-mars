@@ -4,8 +4,48 @@
 > **Phase / Week:** Phase 1 - Foundation / W3 (2026-06-02 -> 2026-06-08)
 > **Branch:** `feature/W3-retrieval-hybrid-fusion`
 > **Review Buddy:** Leader
-> **Status:** PENDING LEADER APPROVAL
+> **Trạng thái:** ✅ APPROVED (2026-06-11)
 > **Source brief:** `docs/TaskBrief/RetrievalEngineer/phase1/w3.md`
+
+## Leader sign-off (2026-06-11)
+
+- **QĐ-1:** Chuyển giao Task 3.6.1 (ASR/object ingest trong `pipelines/build_text_index.py`)
+  Leader → Retrieval. Verified: guard `--overwrite` (`fail_if_existing_rows`) chạy **trước**
+  mọi FTS recreate, OCR W2 không bị phá (test suite 50 pass, `test_no_overwrite_guard_*`).
+- **QĐ-2:** Ratify `backend/database/connection.py` SQLITE_JOURNAL_MODE env override
+  (file Leader-owned, nhập hạ tầng). Follow-up P2: log warning khi fallback journal mode,
+  xem xét bỏ nấc MEMORY.
+- **QĐ-3:** Chốt semantics `channel_scores`: key vắng mặt = 0.0 (sparse hợp lệ);
+  Leader cập nhật `api_contract.md` trên nhánh Leader.
+- **Nợ chuyển tiếp:** benchmark GPU 4 cấu hình `vector_only/ocr_only/hybrid/hybrid-RRF-ablation`
+  trên 28 verified GT (Leader Task 3.7) + batch P2 (P2-3 doc, P2-4 docstring, P2-6 docstring,
+  P2-7 exception semantics, QĐ-2 follow-up) giao `fix-implementer` sau merge.
+  **Cấm claim quality** tới khi report có `quality_claimable=true` và
+  `hybrid mean_p@10 >= vector_only mean_p@10`.
+- **Bằng chứng review:** gates ruff/compileall/pytest(50)/CER 25.7% + reproduction P1-a
+  (graceful 3 kênh thiếu data) + P1-d (scope `video_ids`) chạy thật 2026-06-11,
+  verdict reviewer BLOCKED→CONDITIONAL đã giải quyết P0-1/P1-1 bằng sign-off này.
+
+### Bổ sung sau chất vấn Leader (2026-06-11, cùng ngày) — ĐIỀU KIỆN MERGE
+
+- **P1-2 (ĐÃ ĐÓNG 2026-06-11, fix-implementer + Leader verify):**
+  `backend/search/object_filter.py` — `_query_criterion` áp `LIMIT top_k*5` **trước**
+  khi intersect đa tiêu chí → frame thỏa TẤT CẢ tiêu chí bị loại oan nếu rớt khỏi
+  top-N của 1 tiêu chí. Reproduction chạy thật: 2 tiêu chí person+car, frame duy nhất
+  có cả hai → `filter_by_objects` trả `[]`.
+  **Fix đã áp:** `limit=None` (bỏ LIMIT per-criterion) khi `len(criteria) > 1`,
+  giữ LIMIT fast-path khi 1 tiêu chí; top_k chỉ cắt sau intersection. Regression test
+  `test_multi_criterion_intersection_not_truncated_by_per_criterion_limit` (6 decoy
+  person-only + 1 target person+car, top_k=1).
+  **Leader verify lại độc lập:** repro trả `['v1_f0099']` (target) ✅, ruff/compileall
+  pass ✅, suite **51 passed** ✅.
+- **QĐ-7:** Hybrid chạy kênh TUẦN TỰ thay vì `asyncio.gather` (roadmap Task 3.3 / M09).
+  Leader chấp nhận cho W3 (kênh sync SQLite, gather không song song hoá sync call);
+  parallelization + đo latency M09 (<200ms) dời W4, ghi nợ experiment_log.
+- **P2 bổ sung (gộp batch fix-implementer):** (a) `asr_search._search_fts` LIMIT trước
+  khi group cùng lớp rủi ro với P1-2 ở quy mô BTC — review lại W4; (b) vòng lặp thừa
+  `for variant in [term]` trong `_search_like`; (c) `normalize_asr_record` rebuild
+  `known_video_ids` mỗi record (O(n×m)); (d) `insert_metadata` đọc JSON 2 lần.
 
 ## Goal
 
