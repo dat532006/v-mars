@@ -92,7 +92,15 @@ def hybrid_search(
     vector_engine=None,
     warnings: list[str] | None = None,
 ) -> list[dict]:
-    """Run enabled retrieval channels and fuse with reciprocal rank fusion."""
+    """Run enabled retrieval channels and fuse with reciprocal rank fusion.
+
+    Channel defaults when ``filters`` is not provided (direct call without a
+    ``SearchFilters`` object): ``use_ocr=True``, ``use_asr=False``,
+    ``use_objects=False``.  This differs from the API-level default where
+    ``SearchFilters`` has all three channels set to ``True``.  Callers going
+    through the API always pass a fully-populated ``filters`` dict, so the
+    internal defaults only apply to unit tests and ad-hoc direct calls.
+    """
     filters = filters or {}
     engine = vector_engine or get_search_engine()
     search_k = max(top_k * 3, top_k)

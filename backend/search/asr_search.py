@@ -132,13 +132,12 @@ def _search_like(
     clauses = []
     params: list[str] = []
     for term in terms:
-        for variant in [term]:
-            pattern = f"%{variant}%"
-            clauses.append(
-                "(LOWER(s.transcript) LIKE ? OR LOWER(s.transcript_normalized) LIKE ? "
-                "OR LOWER(COALESCE(s.transcript_unaccent, '')) LIKE ?)"
-            )
-            params.extend([pattern, pattern, pattern])
+        pattern = f"%{term}%"
+        clauses.append(
+            "(LOWER(s.transcript) LIKE ? OR LOWER(s.transcript_normalized) LIKE ? "
+            "OR LOWER(COALESCE(s.transcript_unaccent, '')) LIKE ?)"
+        )
+        params.extend([pattern, pattern, pattern])
     rows = conn.execute(
         f"""
         SELECT

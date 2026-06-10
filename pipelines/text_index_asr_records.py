@@ -81,10 +81,28 @@ def normalize_asr_record(
     frame_lookup: dict[str, Any],
     min_confidence: float,
     fallback_video_id: str | None = None,
+    known_video_ids: set[str] | None = None,
 ) -> AsrRecord | None:
-    """Normalize ASR JSON into one asr_segments row."""
+    """Normalize ASR JSON into one asr_segments row.
+
+    Args:
+        raw: A single raw ASR segment dict from the handoff JSON.
+        frame_lookup: Mapping of frame_id to frame objects (used for video_id
+            resolution when ``raw`` does not carry one directly).
+        min_confidence: Segments with confidence below this threshold are
+            dropped.  Pass ``0.0`` to keep all segments regardless of score.
+        fallback_video_id: Video ID to use when neither ``raw`` nor
+            ``frame_lookup`` can resolve one.
+        known_video_ids: Pre-computed set of valid video IDs derived from
+            ``frame_lookup``.  When ``None`` (backward-compatible default for
+            callers that do not supply it, e.g. existing unit tests) the set is
+            computed from ``frame_lookup`` on each call.  Callers processing
+            many records should compute this once and pass it in to avoid an
+            O(n×m) rebuild per record.
+    """
     frame_ids = _frame_ids(raw.get("frame_id"))
-    known_video_ids = {str(frame.video_id) for frame in frame_lookup.values()}
+    if known_video_ids is None:
+        known_video_ids = {str(frame.video_id) for frame in frame_lookup.values()}
     video_id = str(raw.get("video_id") or "").strip()
     if not video_id:
         video_id = _video_id_from_frames(frame_ids, frame_lookup) or str(fallback_video_id or "")
@@ -131,6 +149,8 @@ def load_asr_records(
     min_confidence: float,
 ) -> tuple[list[AsrRecord], int]:
     """Load and normalize ASR records, returning records and skipped count."""
+    # Compute once; reuse for every record to avoid O(n×m) rebuild.
+    known_video_ids: set[str] = {str(frame.video_id) for frame in frame_lookup.values()}
     records: list[AsrRecord] = []
     skipped = 0
     for path in asr_files:
@@ -138,7 +158,11 @@ def load_asr_records(
         fallback_video_id = path.stem.removesuffix("_asr")
         for raw_record in iter_asr_segments(data, fallback_video_id=fallback_video_id):
             record = normalize_asr_record(
-                raw_record, frame_lookup, min_confidence, fallback_video_id
+                raw_record,
+                frame_lookup,
+                min_confidence,
+                fallback_video_id,
+                known_video_ids=known_video_ids,
             )
             if record is None:
                 skipped += 1
