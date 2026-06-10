@@ -1,14 +1,13 @@
-"""Hybrid OpenCLIP + OCR BM25 retrieval for W2."""
+"""Hybrid retrieval orchestration for W2/W3 channels."""
 
 from __future__ import annotations
 
-from typing import Any
-
+from backend.search.asr_search import AsrIndexUnavailable, search_asr
+from backend.search.fusion import DEFAULT_RRF_K, rrf_fuse
+from backend.search.object_filter import ObjectIndexUnavailable, filter_by_objects
 from backend.search.ocr_search import OcrIndexUnavailable, search_ocr
 from backend.search.provider import get_search_engine
 from backend.utils.text_normalization import tokenize_query
-
-RRF_K = 60
 
 
 def _append_warning(warnings: list[str] | None, warning: str) -> None:
@@ -45,55 +44,37 @@ def _pick_ocr_keywords(
     return tokens
 
 
-def _merge_evidence(target: dict[str, Any], incoming: dict[str, Any]) -> None:
-    target_evidence = target.setdefault("evidence", {})
-    incoming_evidence = incoming.get("evidence") or {}
-    for key, value in incoming_evidence.items():
-        if isinstance(value, list):
-            target_evidence.setdefault(key, [])
-            target_evidence[key].extend(value)
-        elif key not in target_evidence:
-            target_evidence[key] = value
+def _pick_asr_keywords(
+    query: str,
+    query_vi: str | None,
+    asr_keywords: list[str] | None,
+) -> list[str]:
+    if asr_keywords:
+        return [keyword for keyword in asr_keywords if keyword and keyword.strip()]
+    source = query_vi or query
+    tokens = tokenize_query(source)
+    if source and len(source.strip()) >= 2:
+        return [source, *tokens]
+    return tokens
 
 
-def _add_result(
-    merged: dict[str, dict[str, Any]],
-    result: dict[str, Any],
-    channel: str,
-    rank: int,
-) -> None:
-    frame_id = result["frame_id"]
-    contribution = 1.0 / (RRF_K + rank)
-    if frame_id not in merged:
-        item = dict(result)
-        item["channel_scores"] = dict(result.get("channel_scores") or {})
-        item["evidence"] = dict(result.get("evidence") or {})
-        item["_rrf_score"] = contribution
-        item["_best_rank"] = {channel: rank}
-        merged[frame_id] = item
-        return
-
-    item = merged[frame_id]
-    item["_rrf_score"] += contribution
-    item["_best_rank"][channel] = min(item["_best_rank"].get(channel, rank), rank)
-    item.setdefault("channel_scores", {}).update(result.get("channel_scores") or {})
-    _merge_evidence(item, result)
-
-
-def _finalize(merged: dict[str, dict[str, Any]], top_k: int) -> list[dict[str, Any]]:
-    ranked = sorted(
-        merged.values(),
-        key=lambda item: (item["_rrf_score"], -min(item["_best_rank"].values())),
-        reverse=True,
-    )
-    results = []
-    for rank, item in enumerate(ranked[:top_k], start=1):
-        item = dict(item)
-        item["rank"] = rank
-        item["score"] = float(item.pop("_rrf_score"))
-        item.pop("_best_rank", None)
-        results.append(item)
-    return results
+def _pick_object_filters(
+    objects: list[dict] | None,
+    filters: dict | None,
+) -> list[dict]:
+    filters = filters or {}
+    criteria = [dict(item) for item in (objects or filters.get("objects") or []) if item]
+    colors = [color for color in (filters.get("colors") or []) if color]
+    if not colors:
+        return criteria
+    if not criteria:
+        return [{"colors": colors}]
+    for criterion in criteria:
+        if not (
+            criterion.get("color") or criterion.get("colors") or criterion.get("color_primary")
+        ):
+            criterion["colors"] = colors
+    return criteria
 
 
 def hybrid_search(
@@ -103,21 +84,16 @@ def hybrid_search(
     query_variants_en: list[str] | None = None,
     vector_query: str | None = None,
     ocr_keywords: list[str] | None = None,
+    asr_keywords: list[str] | None = None,
+    objects: list[dict] | None = None,
     top_k: int = 20,
     video_ids: list[str] | None = None,
     filters: dict | None = None,
     vector_engine=None,
     warnings: list[str] | None = None,
 ) -> list[dict]:
-    """Run vector + OCR channels and fuse with reciprocal rank fusion."""
-    if filters and filters.get("use_ocr") is False:
-        engine = vector_engine or get_search_engine()
-        return engine.search_by_text(
-            _pick_vector_query(query, query_en, query_variants_en, vector_query),
-            top_k,
-            video_ids=video_ids,
-        )
-
+    """Run enabled retrieval channels and fuse with reciprocal rank fusion."""
+    filters = filters or {}
     engine = vector_engine or get_search_engine()
     search_k = max(top_k * 3, top_k)
     vector_results = engine.search_by_text(
@@ -125,18 +101,41 @@ def hybrid_search(
         search_k,
         video_ids=video_ids,
     )
+    channel_results: dict[str, list[dict]] = {
+        "openclip": vector_results,
+        "caption": [],
+    }
 
-    keywords = _pick_ocr_keywords(query, query_vi, ocr_keywords)
-    try:
-        ocr_results = search_ocr(keywords, search_k, video_ids=video_ids) if keywords else []
-    except OcrIndexUnavailable:
-        _append_warning(warnings, "ocr_data_not_available")
-        return vector_results[:top_k]
+    if filters.get("use_ocr", True):
+        keywords = _pick_ocr_keywords(query, query_vi, ocr_keywords)
+        try:
+            channel_results["ocr"] = (
+                search_ocr(keywords, search_k, video_ids=video_ids) if keywords else []
+            )
+        except OcrIndexUnavailable:
+            _append_warning(warnings, "ocr_data_not_available")
+            channel_results["ocr"] = []
 
-    merged: dict[str, dict[str, Any]] = {}
-    for rank, result in enumerate(vector_results, start=1):
-        _add_result(merged, result, "openclip", rank)
-    for rank, result in enumerate(ocr_results, start=1):
-        _add_result(merged, result, "ocr", rank)
+    if filters.get("use_asr", False):
+        keywords = _pick_asr_keywords(query, query_vi, asr_keywords)
+        try:
+            channel_results["asr"] = (
+                search_asr(keywords, search_k, video_ids=video_ids) if keywords else []
+            )
+        except AsrIndexUnavailable:
+            _append_warning(warnings, "asr_data_not_available")
+            channel_results["asr"] = []
 
-    return _finalize(merged, top_k)
+    if filters.get("use_objects", False):
+        object_filters = _pick_object_filters(objects, filters)
+        try:
+            channel_results["object"] = (
+                filter_by_objects(object_filters, search_k, video_ids=video_ids)
+                if object_filters
+                else []
+            )
+        except ObjectIndexUnavailable:
+            _append_warning(warnings, "object_data_not_available")
+            channel_results["object"] = []
+
+    return rrf_fuse(channel_results, top_k=top_k, k=DEFAULT_RRF_K)
