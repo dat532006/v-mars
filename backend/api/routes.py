@@ -71,33 +71,105 @@ def _append_warning(warnings: list[str], warning: str) -> None:
         warnings.append(warning)
 
 
-def _get_translated_query(request: SearchRequest) -> str | None:
-    """Return the preferred English query when LLM output is provided."""
+def _autoparse_search_payload(
+    request: SearchRequest,
+    warnings: list[str],
+) -> dict[str, Any] | None:
+    """Run LLM query_parser when the caller sent no English query (W4 LD-P1-1).
+
+    Import-guarded like hybrid dispatch: parser failure falls back to the raw
+    query plus `translation_not_available` — never a 500. Parser-level warnings
+    (e.g. `translation_degraded`) pass through to `meta.warnings`.
+    """
+    if request.query_en or request.query_variants_en:
+        return None
+    try:
+        from backend.search.query_parser import build_search_payload
+
+        payload = build_search_payload(
+            request.query_vi or request.query,
+            scope_id=request.filters.scope_id or settings.default_scope_id,
+        )
+    except Exception:
+        logger.exception("query_parser autoparse failed; using raw query")
+        _append_warning(warnings, "translation_not_available")
+        return None
+
+    plan = payload.get("query_plan") or {}
+    for parse_warning in plan.get("parse_warnings") or []:
+        _append_warning(warnings, parse_warning)
+    if not payload.get("query_en"):
+        _append_warning(warnings, "translation_not_available")
+        return None
+    return payload
+
+
+def _get_translated_query(
+    request: SearchRequest,
+    parsed: dict[str, Any] | None = None,
+) -> str | None:
+    """Return the preferred English query: caller payload first, then parser."""
     if request.query_en:
         return request.query_en
     if request.query_variants_en:
         return request.query_variants_en[0]
+    if parsed:
+        if parsed.get("query_en"):
+            return parsed["query_en"]
+        variants = parsed.get("query_variants_en") or []
+        if variants:
+            return variants[0]
     return None
 
 
-def _get_vector_query(request: SearchRequest) -> str:
+def _get_vector_query(request: SearchRequest, parsed: dict[str, Any] | None = None) -> str:
     """Use LLM English output for vector search, otherwise fall back to raw query."""
-    return _get_translated_query(request) or request.query
+    return _get_translated_query(request, parsed) or request.query
 
 
-def _build_query_plan(request: SearchRequest) -> dict[str, Any]:
-    """Build transparent query routing metadata for W2 hybrid search."""
-    translated_query = _get_translated_query(request)
-    return {
+def _get_ocr_keywords(request: SearchRequest, parsed: dict[str, Any] | None = None) -> list[str]:
+    """OCR keywords: caller payload first, then parser output."""
+    if request.ocr_keywords:
+        return request.ocr_keywords
+    if parsed:
+        return parsed.get("ocr_keywords") or []
+    return []
+
+
+def _build_query_plan(
+    request: SearchRequest,
+    parsed: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Build transparent query routing metadata (W2 keys + additive W4 parser fields).
+
+    `query_type` keeps its W2/W3 routing meaning (hybrid = multichannel dispatch
+    requested); the parser classification ships additively as `parsed_query_type`.
+    `objects` stays [] until the parser lexicon emits detector-compatible labels
+    (LLM-P1-1 motorbike/motorcycle mismatch) — do NOT wire it into object_filter.
+    """
+    translated_query = _get_translated_query(request, parsed)
+    use_multichannel = (
+        request.filters.use_ocr or request.filters.use_asr or request.filters.use_objects
+    )
+    plan: dict[str, Any] = {
         "query_vi": request.query_vi or request.query,
         "query_en": translated_query,
-        "query_variants_en": request.query_variants_en,
+        "query_variants_en": request.query_variants_en
+        or (parsed.get("query_variants_en") if parsed else None)
+        or [],
         "vector_query": translated_query or request.query,
-        "query_type": "hybrid" if request.filters.use_ocr else "visual",
-        "ocr_keywords": request.ocr_keywords,
+        "query_type": "hybrid" if use_multichannel else "visual",
+        "ocr_keywords": _get_ocr_keywords(request, parsed),
         "objects": [],
         "scope_id": request.filters.scope_id or settings.default_scope_id,
     }
+    if parsed:
+        parser_plan = parsed.get("query_plan") or {}
+        plan["parse_method"] = parser_plan.get("parse_method")
+        plan["parsed_query_type"] = parser_plan.get("query_type")
+        plan["search_strategy"] = parser_plan.get("search_strategy")
+        plan["temporal_hint"] = parser_plan.get("temporal_hint")
+    return plan
 
 
 @router.get("/health")
@@ -141,8 +213,12 @@ async def search(request: SearchRequest) -> ApiResponse:
 
     models_used = [engine.engine_name]
     search_warnings = list(warnings)
-    query_plan = _build_query_plan(request)
-    if request.filters.use_ocr and not (request.query_en or request.query_variants_en):
+    # W4 LD-P1-1: auto-parse/translate before any channel runs so raw Vietnamese
+    # never reaches OpenCLIP silently. Warning semantics apply on EVERY path now
+    # (W3 only warned when use_ocr was set).
+    parsed = _autoparse_search_payload(request, search_warnings)
+    query_plan = _build_query_plan(request, parsed)
+    if not _get_translated_query(request, parsed):
         _append_warning(search_warnings, "translation_not_available")
 
     # W3: hybrid handles every text/metadata channel (OCR, ASR, object).
@@ -157,11 +233,12 @@ async def search(request: SearchRequest) -> ApiResponse:
             video_ids,
             models_used,
             search_warnings,
+            parsed,
         )
         _ensure_channel_warnings(request, results, search_warnings)
     else:
         results = engine.search_by_text(
-            _get_vector_query(request),
+            _get_vector_query(request, parsed),
             request.top_k,
             video_ids=video_ids,
         )
@@ -198,18 +275,22 @@ def _dispatch_hybrid(
     video_ids: list[str] | None,
     models_used: list[str],
     search_warnings: list[str],
+    parsed: dict[str, Any] | None = None,
 ) -> list[dict]:
     """Dispatch to hybrid search if available, else vector-only fallback.
 
     Retrieval W2 owns backend/search/hybrid_search.py.
-    Leader only provides this import-guard dispatch hook.
+    Leader only provides this import-guard dispatch hook. W4: parser output
+    (query_en/ocr_keywords/search_strategy) rides along; `_call_hybrid_search`
+    drops kwargs the Retrieval signature does not support yet, so
+    `search_strategy` activates the moment Retrieval consumes it (RT-P1-1).
     """
     module_name = "backend.search.hybrid_search"
     if importlib.util.find_spec(module_name) is None:
         logger.info("hybrid_search not available, falling back to vector-only")
         _append_warning(search_warnings, "ocr_engine_not_available")
         return engine.search_by_text(
-            _get_vector_query(request),
+            _get_vector_query(request, parsed),
             request.top_k,
             video_ids=video_ids,
         )
@@ -221,21 +302,24 @@ def _dispatch_hybrid(
         logger.exception("hybrid_search import failed, falling back to vector-only")
         _append_warning(search_warnings, "ocr_engine_failed")
         return engine.search_by_text(
-            _get_vector_query(request),
+            _get_vector_query(request, parsed),
             request.top_k,
             video_ids=video_ids,
         )
 
+    parser_plan = (parsed or {}).get("query_plan") or {}
     try:
         results = _call_hybrid_search(
             hybrid_search,
             {
                 "query": request.query,
                 "query_vi": request.query_vi or request.query,
-                "query_en": _get_translated_query(request),
-                "query_variants_en": request.query_variants_en,
-                "vector_query": _get_vector_query(request),
-                "ocr_keywords": request.ocr_keywords,
+                "query_en": _get_translated_query(request, parsed),
+                "query_variants_en": request.query_variants_en
+                or ((parsed or {}).get("query_variants_en") or None),
+                "vector_query": _get_vector_query(request, parsed),
+                "ocr_keywords": _get_ocr_keywords(request, parsed) or None,
+                "search_strategy": parser_plan.get("search_strategy"),
                 "top_k": request.top_k,
                 "video_ids": video_ids,
                 "filters": request.filters.model_dump(),
@@ -249,7 +333,7 @@ def _dispatch_hybrid(
         logger.exception("hybrid_search failed, falling back to vector-only")
         _append_warning(search_warnings, "ocr_engine_failed")
         return engine.search_by_text(
-            _get_vector_query(request),
+            _get_vector_query(request, parsed),
             request.top_k,
             video_ids=video_ids,
         )
@@ -267,6 +351,7 @@ def _ensure_channel_warnings(
     return vector results with empty warnings. We add the data-missing warning when
     such a channel is enabled but contributed no score and emitted no warning. OCR is
     excluded: its data/engine warnings are owned by hybrid_search (W2 semantics).
+
     """
     if "ocr_engine_not_available" in search_warnings or "ocr_engine_failed" in search_warnings:
         return
