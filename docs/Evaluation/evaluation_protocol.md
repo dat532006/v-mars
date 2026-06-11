@@ -131,6 +131,12 @@ Sau mỗi run, thêm entry vào `docs/Evaluation/experiment_log.md`:
 - Metrics trước/sau.
 - Kết luận: keep/revert/tune.
 
+**Quy ước artifact report (W4, LD-P2-3):** file report benchmark trong
+`data/eval/reports/` CHỈ được sinh từ script (`scripts/benchmark.py`) — **cấm sửa tay
+JSON đã commit**, kể cả để bổ sung nhãn honesty. Cần đổi nhãn/flag → rerun script
+(sau khi sửa logic) hoặc ghi annotation vào `experiment_log.md` kèm tham chiếu report.
+Lý do: dự án có tiền sử overclaim; artifact phải tái lập được từ lệnh chạy.
+
 Không merge thay đổi retrieval nếu:
 
 - p@10 giảm hơn 5% mà không có lý do.

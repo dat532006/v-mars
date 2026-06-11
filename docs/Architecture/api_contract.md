@@ -11,7 +11,7 @@
 | Endpoint / capability | Trạng thái hiện tại | Ghi chú |
 |---|---|---|
 | `GET /api/health` | Implemented | Trả `search_mode`, `fallback_reason` khi đang mock mode. |
-| `POST /api/search` | Implemented W3 multi-channel dispatch | Nhận full filter set (`use_ocr`/`use_asr`/`use_objects`, `objects`, `colors`, `time_range`, `scope_id`, `video_ids`) + optional `query_vi`/`query_en`/`query_variants_en`/`ocr_keywords`. Hybrid dispatch khi bật bất kỳ kênh text/metadata; fallback vector-only nếu hybrid chưa sẵn. |
+| `POST /api/search` | Implemented W3 multi-channel dispatch + W4 autoparse | Nhận full filter set (`use_ocr`/`use_asr`/`use_objects`, `objects`, `colors`, `time_range`, `scope_id`, `video_ids`) + optional `query_vi`/`query_en`/`query_variants_en`/`ocr_keywords`. Hybrid dispatch khi bật bất kỳ kênh text/metadata; fallback vector-only nếu hybrid chưa sẵn. **W4:** thiếu `query_en`/`query_variants_en` → backend tự gọi `query_parser` (LD-P1-1) sinh `query_en`/`ocr_keywords` trước khi encode; raw VI không còn vào OpenCLIP im lặng. |
 | `POST /api/search/similar` | Implemented skeleton | Chạy qua search engine; real vector behavior phụ thuộc FAISS/OpenCLIP artifacts. |
 | `GET /api/frame/{frame_id}` | Implemented W3 OCR+ASR+object+neighbors detail | Trả metadata frame + OCR (`ocr_results`), ASR (`asr_segments` phủ timestamp), objects (`objects`, per-instance), và `neighbors` (≤5 frame trước/sau cùng video để temporal browse). Mỗi kênh thiếu data trả `[]` + warning tương ứng; `neighbors` best-effort. |
 | `POST /api/submit` | Implemented W1 internal log | Ghi `submission_log`; format thi đấu thật chờ BTC công bố. |
@@ -20,7 +20,7 @@
 | `PATCH /api/query/{query_id}/selection` | Implemented | Lưu selected answer vào `query_items`. |
 | `POST /api/submission/export` | Implemented for `generic_csv` | Adapter khác `generic_csv` phải bị reject rõ. |
 | `POST /api/submission/validate` | Implemented for `generic_csv` | Adapter khác `generic_csv` phải bị reject rõ. |
-| `GET /api/video/{video_id}/preview` | Planned W2/W3 | Chưa implement trong W1. |
+| `GET /api/video/{video_id}/preview` | Implemented W4 (LD-P2-1) | Trả `{video_url, start, end}` từ static mount `/videos` (ưu tiên file clipped `<release>_clipped/` khớp scope index). File không có trên disk → `success=false` + warning `video_file_not_available`; UI fallback static template, không crash. |
 | `POST /api/agent/search` | Planned W3+ | Chưa implement trong W1; phụ thuộc LLM query understanding/agent workflow. |
 
 ---
@@ -179,7 +179,9 @@ Request fields:
 - `query_vi` là query gốc tiếng Việt để log/UI/OCR channel; nếu không gửi thì backend dùng `query`.
 - `query_en` hoặc `query_variants_en[0]` là query ưu tiên cho vector/OpenCLIP channel.
 - `ocr_keywords` là keyword giữ nguyên tiếng Việt/tên riêng/text trên biển hiệu cho OCR channel.
-- Nếu thiếu `query_en` và `query_variants_en` khi `filters.use_ocr=true`, backend vẫn chạy fallback nhưng trả warning `translation_not_available`.
+- **W4 autoparse (LD-P1-1):** nếu thiếu `query_en` và `query_variants_en`, backend tự gọi `backend.search.query_parser.build_search_payload` (import-guarded, offline regex mặc định) để sinh `query_en`/`query_variants_en`/`ocr_keywords`. Parser fail hoặc trả `query_en` rỗng → fallback raw `query` + warning `translation_not_available` (áp dụng **mọi đường**, kể cả vector-only — siết so với W3 chỉ warn khi `use_ocr=true`). Warning của parser (vd `translation_degraded`) pass-through vào `meta.warnings`.
+- `query_plan` response có thêm field additive khi autoparse chạy: `parse_method`, `parsed_query_type`, `search_strategy`, `temporal_hint`. `query_plan.objects` giữ `[]` cho tới khi lexicon parser khớp nhãn detector (LLM-P1-1) — KHÔNG wire vào object_filter trước đó.
+- `search_strategy` được truyền vào hybrid dispatch kwargs; Retrieval consume khi `hybrid_search` thêm tham số này (RT-P1-1) — không đổi signature là không kích hoạt, an toàn backward.
 
 Response:
 
@@ -219,11 +221,11 @@ Dispatch trigger (W3):
 
 Warning semantics:
 
-- `translation_not_available`: request chưa có `query_en`/`query_variants_en`; vector channel dùng raw `query` fallback.
+- `translation_not_available`: không có English query khả dụng (caller không gửi VÀ autoparse fail/rỗng); vector channel dùng raw `query` fallback. **W4: bắn trên mọi đường dispatch**, không chỉ khi `use_ocr=true`.
 - `ocr_engine_not_available`: `backend.search.hybrid_search` chưa tồn tại; backend trả vector-only fallback.
 - `ocr_engine_failed`: hybrid module tồn tại nhưng import/call lỗi; backend log exception và trả vector-only fallback.
 - `ocr_data_not_available`: hybrid chạy được nhưng OCR rows/index chưa sẵn sàng; vector-only results, không phải lỗi engine.
-- `asr_data_not_available` / `object_data_not_available`: kênh ASR/object chưa có index data; không phải lỗi engine (Retrieval emit từ hybrid). *(W3)*
+- `asr_data_not_available` / `object_data_not_available`: kênh ASR/object chưa có index data; không phải lỗi engine (Retrieval emit từ hybrid). *(W3)* **W4 (RT-P2-1):** `object_data_not_available` chỉ bắn khi request CÓ object criteria (`filters.objects`/`filters.colors`) mà kênh không đóng góp; query không có criteria → kênh object im lặng hợp lệ (không phải fallback, không tính vào benchmark honesty gate).
 
 Channel labels trong `meta.models_used` (W3):
 
@@ -367,17 +369,29 @@ Warnings:
 
 ## 6. GET `/api/video/{video_id}/preview`
 
-**Trạng thái W1:** Planned, chưa implement. Không xem endpoint này là bằng chứng W1 đã hoàn tất.
+**Trạng thái:** Implemented W4 (LD-P2-1, quyết định Option A — static URL).
 
 Query params:
 
-- `t`: timestamp giây.
-- `range`: số giây quanh timestamp, mặc định 10.
+- `t`: timestamp giây (điểm seek mong muốn).
+- `range`: số giây cửa sổ phát từ `t`, mặc định 10.
 
-Response:
+Response (`data`):
 
-- Có thể trả video stream, signed/static URL hoặc metadata preview tùy implementation.
-- UI chỉ phụ thuộc vào `video_url`, `start`, `end`.
+```json
+{
+  "video_url": "/videos/sample_v001_clipped/video_001.mp4",
+  "start": 30.0,
+  "end": 40.0
+}
+```
+
+Semantics:
+
+- `video_url` là static URL từ mount `/videos` (root = `settings.video_dir`, mặc định `data/raw`). Backend **ưu tiên file clipped** `data/raw/<dataset_release>_clipped/<filename>` để playback khớp scope frame đã index; fallback `videos.filepath` nếu không có bản clipped.
+- `start = max(0, t)`, `end = min(t + range, duration)` — clamp theo `videos.duration`.
+- Video không tồn tại trong DB → `success=false`, message "not found". File không có trên disk → `success=false` + warning `video_file_not_available`. UI khi `success=false` dùng fallback `VITE_VIDEO_URL_TEMPLATE` (hành vi sẵn có, không crash).
+- UI chỉ phụ thuộc vào `video_url`, `start`, `end` (giữ nguyên cam kết W1).
 
 ---
 
