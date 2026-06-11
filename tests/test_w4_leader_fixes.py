@@ -128,5 +128,35 @@ class VideoPreviewTest(unittest.TestCase):
         self.assertIsNone(warning)
 
 
+class BenchmarkClassifierW4Test(unittest.TestCase):
+    """RT-P2-1: systemic data-missing vs per-query no-match."""
+
+    def test_systemic_missing_flags_fallback(self) -> None:
+        from scripts.benchmark import missing_requested_channel
+
+        self.assertTrue(
+            missing_requested_channel({"asr"}, {"asr": 60}, 60),
+        )
+
+    def test_single_query_no_match_is_not_fallback(self) -> None:
+        from scripts.benchmark import missing_requested_channel
+
+        self.assertFalse(
+            missing_requested_channel({"asr", "ocr", "object"}, {"asr": 1}, 60),
+        )
+
+    def test_unrequested_channel_ignored(self) -> None:
+        from scripts.benchmark import missing_requested_channel
+
+        self.assertFalse(
+            missing_requested_channel({"ocr"}, {"asr": 60}, 60),
+        )
+
+    def test_zero_completed_queries_safe(self) -> None:
+        from scripts.benchmark import missing_requested_channel
+
+        self.assertFalse(missing_requested_channel({"asr"}, {"asr": 0}, 0))
+
+
 if __name__ == "__main__":
     unittest.main()

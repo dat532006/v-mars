@@ -353,13 +353,22 @@ def _ensure_channel_warnings(
     such a channel is enabled but contributed no score and emitted no warning. OCR is
     excluded: its data/engine warnings are owned by hybrid_search (W2 semantics).
 
+    W4 (RT-P2-1): the object channel only counts as "enabled" when the request
+    actually carries object criteria (`filters.objects`/`filters.colors`). A query
+    without criteria legitimately gets no object contribution — warning there made
+    the benchmark honesty gate flag every plain-text query as channel fallback.
     """
     if "ocr_engine_not_available" in search_warnings or "ocr_engine_failed" in search_warnings:
         return
 
+    has_object_criteria = bool(request.filters.objects or request.filters.colors)
     for enabled, channel_key, warning in (
         (request.filters.use_asr, "asr", "asr_data_not_available"),
-        (request.filters.use_objects, "object", "object_data_not_available"),
+        (
+            request.filters.use_objects and has_object_criteria,
+            "object",
+            "object_data_not_available",
+        ),
     ):
         if not enabled or warning in search_warnings:
             continue

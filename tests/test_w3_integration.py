@@ -203,10 +203,27 @@ class ChannelReportingTest(unittest.TestCase):
         self.assertEqual(set(models), {"mock", "ocr_bm25", "asr_bm25", "object_filter"})
 
     def test_ensure_channel_warnings_emits_data_missing(self) -> None:
+        # W4 RT-P2-1: object warning only fires when the request carries object
+        # criteria; a plain-text query gets the ASR warning only.
         results = [{"frame_id": "f1", "channel_scores": {"openclip": 0.8}}]
         warnings: list[str] = []
         routes._ensure_channel_warnings(self._req(), results, warnings)
         self.assertIn("asr_data_not_available", warnings)
+        self.assertNotIn("object_data_not_available", warnings)
+
+    def test_ensure_channel_warnings_object_with_criteria(self) -> None:
+        request = SearchRequest(
+            query="q",
+            filters=SearchFilters(
+                use_ocr=True,
+                use_asr=True,
+                use_objects=True,
+                objects=[{"label": "car"}],
+            ),
+        )
+        results = [{"frame_id": "f1", "channel_scores": {"openclip": 0.8, "asr": 0.6}}]
+        warnings: list[str] = []
+        routes._ensure_channel_warnings(request, results, warnings)
         self.assertIn("object_data_not_available", warnings)
 
     def test_ensure_channel_warnings_skips_contributed(self) -> None:
@@ -214,7 +231,7 @@ class ChannelReportingTest(unittest.TestCase):
         warnings: list[str] = []
         routes._ensure_channel_warnings(self._req(), results, warnings)
         self.assertNotIn("asr_data_not_available", warnings)
-        self.assertIn("object_data_not_available", warnings)
+        self.assertNotIn("object_data_not_available", warnings)  # no criteria sent
 
     def test_ensure_channel_warnings_skips_engine_failure(self) -> None:
         results = [{"frame_id": "f1", "channel_scores": {"openclip": 0.8}}]

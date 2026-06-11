@@ -118,6 +118,27 @@ def requested_channels(filters: dict[str, Any] | None) -> set[str]:
     return channels
 
 
+def missing_requested_channel(
+    requested: set[str],
+    missing_counts: dict[str, int],
+    completed_queries: int,
+) -> bool:
+    """True when a requested text channel is SYSTEMICALLY missing data.
+
+    W4 (RT-P2-1): hybrid emits `<channel>_data_not_available` when its index/table
+    is empty — that hits EVERY query, so systemic absence means
+    missing_count == completed_queries. A handful of per-query warnings (e.g. one
+    query whose ASR keywords legitimately match nothing) is normal retrieval
+    behaviour, not a fallback, and must not poison `quality_claimable`.
+    """
+    if completed_queries <= 0:
+        return False
+    return any(
+        channel in requested and missing_counts.get(channel, 0) >= completed_queries
+        for channel in ("ocr", "asr", "object")
+    )
+
+
 def get_query_id(query: dict, index: int) -> str:
     """Get query id from either benchmark or evaluation schema."""
     return str(query.get("query_id") or query.get("id") or f"q{index + 1:03d}")
@@ -363,14 +384,18 @@ def main() -> None:
     #    vector-only (engine missing/failed or no OCR data, no hybrid contribution)
     #    must NOT claim quality for that config: the numbers are vector-only in disguise.
     mock_detected = mock_query_count > 0
-    missing_requested_channel = (
-        ("ocr" in requested_text_channels and ocr_data_missing_count > 0)
-        or ("asr" in requested_text_channels and asr_data_missing_count > 0)
-        or ("object" in requested_text_channels and object_data_missing_count > 0)
+    systemic_missing = missing_requested_channel(
+        requested_text_channels,
+        {
+            "ocr": ocr_data_missing_count,
+            "asr": asr_data_missing_count,
+            "object": object_data_missing_count,
+        },
+        completed_queries,
     )
     channel_fallback = (
         fallback_count > 0
-        or missing_requested_channel
+        or systemic_missing
         or (bool(requested_text_channels) and hybrid_used_count == 0)
     )
     quality_claimable = bool(has_gt and p5_scores) and not mock_detected and not channel_fallback
