@@ -750,9 +750,7 @@ async def get_video_preview(
 
     if data is None:
         message = (
-            f"Video {video_id} not found"
-            if warning is None
-            else f"No playable file for {video_id}"
+            f"Video {video_id} not found" if warning is None else f"No playable file for {video_id}"
         )
         return ApiResponse(
             success=False,
