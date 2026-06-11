@@ -36,6 +36,10 @@ KIS_RE = re.compile(
 )
 TITLE_OR_ALLCAPS_RE = re.compile(r"\b[A-ZĐ][A-Za-zĐđ0-9]*(?:\s+[A-ZĐ][A-Za-zĐđ0-9]*){0,3}\b")
 TEMPORAL_HINT_RE = re.compile(r"\b(sau khi|trước khi|khi|lúc|thời điểm|chuỗi|đoạn)\b[^,.;]*", re.I)
+MIXED_VISUAL_CONTEXT_RE = re.compile(
+    r"\b(biển hiệu|màu|đỏ|xanh|trắng|đen|tòa nhà|cao tầng|trưng bày)\b",
+    re.I,
+)
 
 
 def dedupe(items: list[str]) -> list[str]:
@@ -63,6 +67,8 @@ def detect_query_type(query: str, ocr_keywords: list[str] | None = None) -> tupl
         ("kis", KIS_RE.search(query)),
     ]
     matched = dedupe([name for name, ok in checks if ok])
+    if ("ocr" in matched or "temporal" in matched) and _has_mixed_visual_context(query):
+        matched = dedupe([*matched, "visual"])
     if len(matched) >= 2:
         return "mixed", matched
     if len(matched) == 1:
@@ -147,6 +153,11 @@ def _boosts(visual: float, ocr: float, asr: float, obj: float) -> dict[str, floa
 def _first_match(query: str, pairs: list[tuple[str, str]]) -> str:
     lower = query.lower()
     return next((value for term, value in pairs if term in lower), "")
+
+
+def _has_mixed_visual_context(query: str) -> bool:
+    """Detect visual context strong enough to make OCR/temporal queries mixed."""
+    return bool(MIXED_VISUAL_CONTEXT_RE.search(query))
 
 
 def _has_title_or_allcaps(query: str) -> bool:

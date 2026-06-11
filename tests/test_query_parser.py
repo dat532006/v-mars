@@ -103,3 +103,32 @@ def test_temporal_strategy_and_hint_match_contract() -> None:
         "boost_object": 0.5,
         "use_vlm_rerank": False,
     }
+
+
+def test_object_map_only_emits_supported_detector_labels() -> None:
+    from backend.search.query_parser_lexicon import (
+        ABSTRACT_ALLOWED_OBJECT_LABELS,
+        COCO_EMITTED_OBJECT_LABELS,
+        OBJECT_MAP,
+    )
+
+    allowed = COCO_EMITTED_OBJECT_LABELS | ABSTRACT_ALLOWED_OBJECT_LABELS
+    assert set(OBJECT_MAP.values()) <= allowed
+
+
+def test_motorcycle_query_does_not_emit_generic_vehicle() -> None:
+    plan = parse_query("xe máy màu đỏ")
+
+    assert "motorcycle" in plan["objects"]
+    assert "motorbike" not in plan["objects"]
+    assert "vehicle" not in plan["objects"]
+
+
+def test_person_gender_terms_map_to_supported_person_label() -> None:
+    woman_plan = parse_query("một phụ nữ mặc áo đỏ")
+    man_plan = parse_query("một nam giới đang phát biểu")
+
+    assert "person" in woman_plan["objects"]
+    assert "woman" not in woman_plan["objects"]
+    assert "person" in man_plan["objects"]
+    assert "man" not in man_plan["objects"]
