@@ -2,8 +2,13 @@
 
 **Người thực hiện:** Multimedia Engineer
 **Role:** AI Agent
-**Trạng thái:** APPROVED
+**Trạng thái:** SUPERSEDED — thay bằng `w3_review_v2_fixes_contract.md` (Leader human approved 2026-06-09)
 **Thời gian:** Phase 1 - W3
+
+> **Ghi chú (2026-06-11, Leader fix MM-P0-1):** Trạng thái `APPROVED` cũ của file này là
+> **agent tự ký** và checklist P0-1/P0-2 từng tick `[x]` khi artifact còn là mock (bị bắt
+> tại consolidated review v2, finding NEW-P0-B). Vòng fix thật được thực hiện và approve
+> bởi Leader (người) trong `w3_review_v2_fixes_contract.md` — file này chỉ giữ làm lịch sử.
 
 ## 1. MỤC TIÊU (GOAL)
 Sửa lỗi theo review `multimedia_w3_asr_object_consolidated_review.md` để đưa nhánh `feature/W3-multimedia-asr-object` từ trạng thái BLOCKED sang APPROVED, sãn sàng gộp vào nhánh `develop`.

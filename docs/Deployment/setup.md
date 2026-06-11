@@ -179,6 +179,32 @@ Sau đó chạy search:
 Invoke-RestMethod -Method Post http://localhost:8000/api/search -Body '{"query":"a person riding a motorbike","top_k":20,"filters":{"scope_id":"all","video_ids":[]}}' -ContentType 'application/json'
 ```
 
+### 7.1. Build text/metadata DB (W3+ — bắt buộc cho kênh OCR/ASR/object)
+
+Hybrid search cần `data/vmars.db` đã ingest 3 kênh text. DB tạo bởi `init_database()`
+khi start server **chỉ có schema rỗng** — phải chạy ingest một lần (và sau mỗi lần
+artifact pipeline đổi):
+
+```powershell
+$env:PYTHONUTF8="1"
+.\.venv\Scripts\python.exe pipelines\build_text_index.py --db-path data\vmars.db `
+  --ocr-dir data\ocr --asr-dir data\asr --objects-dir data\objects --metadata-dir data\metadata
+```
+
+Counts kỳ vọng với `sample_v001` (artifact W3, batch 2026-06-08) để tự kiểm:
+
+| Mục | Giá trị kỳ vọng |
+|---|---|
+| `ocr_records` | 1003 (533 frames có text) |
+| `asr_segments` | 120 (15 video) |
+| `object_instances` | 6015 ingest (6051 raw − 36 dưới ngưỡng confidence) |
+
+Self-verify nhanh:
+
+```powershell
+.\.venv\Scripts\python.exe -c "import sqlite3; c=sqlite3.connect('data/vmars.db'); [print(t, c.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0]) for t in ['ocr_results','asr_segments','objects']]"
+```
+
 ---
 
 ## 8. Kiểm tra hoàn tất setup

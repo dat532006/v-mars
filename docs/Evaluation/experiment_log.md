@@ -300,6 +300,35 @@ Mỗi entry theo format:
 
 ## Week 4
 
+### [2026-06-11] W4 Leader fixes: autoparse wiring + ingest chính thức + benchmark DB populated
+
+- **Người:** Leader / System Architect
+- **Nhánh:** `feature/W4-leader-w3-review-fixes`
+- **Module:** M08 wiring / M07 ingest / M09 dispatch / benchmark harness
+- **Nguồn việc:** `docs/ContractForAI/Leader/phase1/W3/w3_milestone_system_review_and_fix_contract.md` (LD-P1-1, LD-P1-2, LD-P2-1, LD-P2-2, RT-P2-1 phần Leader-owned)
+- **Thay đổi:**
+  - **LD-P1-1:** `/api/search` tự gọi `query_parser.build_search_payload` khi request thiếu `query_en`/`query_variants_en` (import-guarded). Raw VI không còn vào OpenCLIP im lặng; `translation_not_available` bắn trên MỌI đường dispatch; `parse_warnings` (vd `translation_degraded`) pass-through. `search_strategy` truyền vào hybrid kwargs (chờ Retrieval consume — RT-P1-1). `query_plan.objects` giữ `[]` tới khi LLM-P1-1 fix lexicon `motorbike`→`motorcycle`.
+  - **LD-P2-2:** Ingest chính thức `data/vmars.db`: `ocr_records=1003`, `asr_segments=120`, `object_instances=6015` (manifest-verified); thêm §7.1 "Build text/metadata DB" vào `docs/Deployment/setup.md`.
+  - **LD-P2-1:** Implement `GET /api/video/{video_id}/preview` (Option A — static URL từ mount `/videos`, ưu tiên file clipped khớp scope index).
+  - **RT-P2-1 (Leader-owned):** `object_data_not_available` chỉ bắn khi request có object criteria; classifier benchmark phân biệt thiếu-data-hệ-thống (count == completed) vs per-query no-match.
+- **Config:** OpenCLIP `ViT-L-14` (`laion2b_s32b_b82k`), FAISS `IndexFlatIP`, CPU, `top_k=20`, `search_mode=openclip_faiss` (KHÔNG mock), DB `data/vmars.db` ĐÃ ingest 3 kênh.
+- **Dataset:** `sample_v001`; 60 query (`queries.jsonl`), chấm trên 28 `ground_truth_w2_verified.jsonl`.
+- **Reports:**
+  - vector_only postfix: `benchmark_report_20260611_091224.json` (`quality_claimable=true`)
+  - hybrid postfix: `benchmark_report_20260611_092039.json` (`quality_claimable=true`, `channel_fallback=false`, `hybrid_used=60`, `failed=0`)
+  - Tham chiếu review độc lập 2026-06-11 (trước fix): `benchmark_report_20260611_{051645,050915}.json`
+- **Kết quả (REAL OpenCLIP, DB populated — lần đầu đo hybrid với data đầy đủ):**
+  | Metric | vector_only | hybrid (RRF đều trọng số) | Delta |
+  |--------|-------------|---------------------------|-------|
+  | p@5    | 0.0929      | 0.0214                    | −0.0715 |
+  | p@10   | 0.0714      | 0.0286                    | −0.0428 |
+  | MRR    | 0.2713      | 0.0898                    | −0.1815 |
+  | Avg query time (ms) | 2249 | 2344 | +95 |
+- **Gate `hybrid p@10 ≥ vector_only p@10`:** ❌ **FAIL — hybrid hiện LÀM GIẢM chất lượng** trên 28 verified GT. Nguyên nhân: OCR/ASR keyword fallback tokenize query dài → BM25 match nhiễu → RRF đều trọng số pha loãng kênh visual. Số đo này là baseline "trước fix fusion" cho RT-P1-1 (weighted fusion, Retrieval W4). **CẤM claim hybrid quality pass.**
+- **Sanity autoparse:** vector_only postfix P@5/P@10 **khớp chính xác** baseline trước wiring (0.0929/0.0714) → autoparse không phá vector path với query EN; MRR nhỉnh hơn (0.2526→0.2713) do vài query được parser chuẩn hoá. Smoke VI: `{"query":"xe máy màu đỏ trên đường"}` → `vector_query="red motorbike on road"`, không warning.
+- **Ghi chú trung thực:** `asr_data_missing_count=1` trong run hybrid = 1 query không match BM25 ASR (data tồn tại, no-match hợp lệ) — không phải fallback; classifier mới không tính vào `channel_fallback`. Thiếu-data-hệ-thống (count == 60/60) vẫn bị chặn như cũ.
+- **Kết luận:** Giữ. Wiring + ingest + preview đóng theo contract; KPI hybrid chuyển giao Retrieval (RT-P1-1) với baseline sạch để so sánh.
+
 ---
 
 ## Tổng hợp so sánh
@@ -313,3 +342,5 @@ Mỗi entry theo format:
 | 2026-05-30 | W2 OCR handoff import + hybrid smoke benchmark, mock vector due OOM | 0.0143 | 0.0107 | N/A | 0.0774 | 2083ms |
 | 2026-06-04 | W3 vector_only REAL OpenCLIP baseline (28 verified GT) | 0.0929 | 0.0714 | N/A | 0.2526 | 2122ms |
 | 2026-06-04 | W3 hybrid REAL (fallback vector-only, no OCR data) | 0.0929 | 0.0714 | N/A | 0.2526 | 2141ms |
+| 2026-06-11 | W4 vector_only REAL + autoparse (DB populated) | 0.0929 | 0.0714 | N/A | 0.2713 | 2249ms |
+| 2026-06-11 | W4 hybrid REAL DB populated (RRF đều — FAIL gate, chờ RT-P1-1) | 0.0214 | 0.0286 | N/A | 0.0898 | 2344ms |
