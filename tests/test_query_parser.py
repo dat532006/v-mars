@@ -103,3 +103,11 @@ def test_temporal_strategy_and_hint_match_contract() -> None:
         "boost_object": 0.5,
         "use_vlm_rerank": False,
     }
+
+
+def test_motorbike_maps_to_coco_motorcycle_label() -> None:
+    plan = parse_query("Tìm cảnh có 2 xe máy trên đường")
+
+    assert "motorcycle" in plan["objects"]
+    assert "motorbike" not in plan["objects"]
+    assert plan["object_counts"].get("motorcycle") == 2
