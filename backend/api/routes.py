@@ -14,6 +14,7 @@ import inspect
 import logging
 import time
 import uuid
+from pathlib import Path as PathLib
 from typing import Any
 
 from fastapi import APIRouter, Path
@@ -672,6 +673,86 @@ def _query_neighbor_context(
             strip[i]["is_shot_boundary_before"] = True
 
     return {"before": before, "current": current, "after": after}, None
+
+
+def _resolve_video_preview(
+    conn: Any,
+    video_id: str,
+    t: float,
+    window: float,
+) -> tuple[dict | None, str | None]:
+    """Resolve a playable static URL + seek window for a video (api_contract §6).
+
+    Prefers the clipped release file (`data/raw/<release>_clipped/<filename>`) so
+    playback scope matches the indexed frames; falls back to `videos.filepath`.
+    Returns (None, None) when the video row is missing and
+    (None, "video_file_not_available") when no playable file exists on disk.
+    """
+    row = conn.execute(
+        "SELECT filename, filepath, duration FROM videos WHERE video_id = ?",
+        (video_id,),
+    ).fetchone()
+    if not row:
+        return None, None
+
+    video_root = PathLib(settings.video_dir)
+    clipped = video_root / f"{settings.dataset_release}_clipped" / row["filename"]
+    raw = PathLib(row["filepath"]) if row["filepath"] else None
+    chosen: PathLib | None = None
+    if clipped.exists():
+        chosen = clipped
+    elif raw is not None and raw.exists():
+        chosen = raw
+    if chosen is None:
+        return None, "video_file_not_available"
+
+    try:
+        relative = chosen.resolve().relative_to(video_root.resolve()).as_posix()
+    except ValueError:
+        return None, "video_file_not_available"
+
+    start = max(0.0, float(t))
+    end = start + max(0.0, float(window))
+    duration = row["duration"]
+    if duration is not None:
+        end = min(end, float(duration))
+        start = min(start, float(duration))
+    return {"video_url": f"/videos/{relative}", "start": start, "end": end}, None
+
+
+@router.get("/video/{video_id}/preview")
+async def get_video_preview(
+    video_id: str = Path(..., description="Video ID"),
+    t: float = 0.0,
+    range: float = 10.0,  # noqa: A002 - query param name fixed by api_contract §6
+) -> ApiResponse:
+    """GET /api/video/{video_id}/preview - Static playback URL + seek window (W4).
+
+    UI depends only on `video_url`, `start`, `end` (api_contract §6). On any
+    miss the response is success=false so the UI falls back to its configured
+    static template without crashing.
+    """
+    start_ts = time.time()
+    conn = get_connection()
+    try:
+        data, warning = _resolve_video_preview(conn, video_id, t, range)
+    finally:
+        conn.close()
+
+    if data is None:
+        message = (
+            f"Video {video_id} not found"
+            if warning is None
+            else f"No playable file for {video_id}"
+        )
+        return ApiResponse(
+            success=False,
+            data=None,
+            message=message,
+            meta=_make_meta(start_ts, warnings=[warning] if warning else []),
+        )
+
+    return ApiResponse(data=data, meta=_make_meta(start_ts))
 
 
 @router.post("/submit")

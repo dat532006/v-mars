@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     thumbnail_dir: str = "data/thumbnails"
     metadata_dir: str = "data/metadata"
     audio_dir: str = "data/audio"
+    video_dir: str = "data/raw"  # static mount root for /api/video/{id}/preview (W4)
     embedding_dir: str = "data/embeddings"
     db_path: str = "data/vmars.db"
 

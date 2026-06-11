@@ -3,16 +3,29 @@
 Covers Leader-owned changes only:
 - LD-P1-1: /api/search autoparse wiring (query_parser fallback when the caller
   sends no query_en) + translation warning on every path.
+- LD-P2-1: /api/video/{id}/preview resolution helper.
 Channel/fusion logic stays Retrieval-owned; parser internals stay LLM-owned.
 """
 
 from __future__ import annotations
 
+import sqlite3
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from backend.api import routes
 from backend.api.models import SearchFilters, SearchRequest
+
+SCHEMA_SQL = Path("backend/database/schema.sql").read_text(encoding="utf-8")
+
+
+def _fresh_conn() -> sqlite3.Connection:
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    conn.executescript(SCHEMA_SQL)
+    return conn
 
 
 class AutoparseTest(unittest.TestCase):
@@ -64,6 +77,55 @@ class AutoparseTest(unittest.TestCase):
         )
         plan = routes._build_query_plan(request, None)
         self.assertEqual(plan["query_type"], "visual")
+
+
+class VideoPreviewTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.conn = _fresh_conn()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.video_root = Path(self.tmp.name)
+        clipped_dir = self.video_root / "sample_v001_clipped"
+        clipped_dir.mkdir(parents=True)
+        (clipped_dir / "v1.mp4").write_bytes(b"fake")
+        self.conn.execute(
+            "INSERT INTO videos(video_id,filename,filepath,duration) "
+            "VALUES('v1','v1.mp4',?,120.0)",
+            (str(self.video_root / "sample_v001" / "v1.mp4"),),
+        )
+        self.conn.execute(
+            "INSERT INTO videos(video_id,filename,filepath,duration) "
+            "VALUES('v2','v2.mp4',?,60.0)",
+            (str(self.video_root / "sample_v001" / "v2.mp4"),),
+        )
+        self.conn.commit()
+        self._patch = mock.patch.object(routes.settings, "video_dir", str(self.video_root))
+        self._patch.start()
+
+    def tearDown(self) -> None:
+        self._patch.stop()
+        self.conn.close()
+        self.tmp.cleanup()
+
+    def test_prefers_clipped_release_file(self) -> None:
+        data, warning = routes._resolve_video_preview(self.conn, "v1", 30.0, 10.0)
+        self.assertIsNone(warning)
+        self.assertEqual(data["video_url"], "/videos/sample_v001_clipped/v1.mp4")
+        self.assertEqual(data["start"], 30.0)
+        self.assertEqual(data["end"], 40.0)
+
+    def test_window_clamped_to_duration(self) -> None:
+        data, _ = routes._resolve_video_preview(self.conn, "v1", 115.0, 10.0)
+        self.assertEqual(data["end"], 120.0)
+
+    def test_missing_file_warns(self) -> None:
+        data, warning = routes._resolve_video_preview(self.conn, "v2", 0.0, 10.0)
+        self.assertIsNone(data)
+        self.assertEqual(warning, "video_file_not_available")
+
+    def test_missing_video_row(self) -> None:
+        data, warning = routes._resolve_video_preview(self.conn, "nope", 0.0, 10.0)
+        self.assertIsNone(data)
+        self.assertIsNone(warning)
 
 
 if __name__ == "__main__":
