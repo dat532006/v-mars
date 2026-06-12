@@ -180,7 +180,8 @@ Request fields:
 - `query_en` hoặc `query_variants_en[0]` là query ưu tiên cho vector/OpenCLIP channel.
 - `ocr_keywords` là keyword giữ nguyên tiếng Việt/tên riêng/text trên biển hiệu cho OCR channel.
 - **W4 autoparse (LD-P1-1):** nếu thiếu `query_en` và `query_variants_en`, backend tự gọi `backend.search.query_parser.build_search_payload` (import-guarded, offline regex mặc định) để sinh `query_en`/`query_variants_en`/`ocr_keywords`. Parser fail hoặc trả `query_en` rỗng → fallback raw `query` + warning `translation_not_available` (áp dụng **mọi đường**, kể cả vector-only — siết so với W3 chỉ warn khi `use_ocr=true`). Warning của parser (vd `translation_degraded`) pass-through vào `meta.warnings`.
-- `query_plan` response có thêm field additive khi autoparse chạy: `parse_method`, `parsed_query_type`, `search_strategy`, `temporal_hint`. `query_plan.objects` giữ `[]` cho tới khi lexicon parser khớp nhãn detector (LLM-P1-1) — KHÔNG wire vào object_filter trước đó.
+- `query_plan` response có thêm field additive khi autoparse chạy: `parse_method`, `parsed_query_type`, `search_strategy`, `temporal_hint`.
+- **W4 objects wiring (sau LLM-P1-1/PR #41):** `query_plan.objects` = nhãn filter hiệu lực. Ưu tiên `filters.objects` từ caller; nếu không có, dùng nhãn parser (đảm bảo ⊆ nhãn detector nhờ guard test lexicon) — chuyển thành criteria `{label, min_count?}` truyền vào object_filter (`object_counts` của parser map sang `min_count` khi >1). Kênh object được coi là "enabled" khi có criteria từ MỘT trong hai nguồn.
 - `search_strategy` được truyền vào hybrid dispatch kwargs; Retrieval consume khi `hybrid_search` thêm tham số này (RT-P1-1) — không đổi signature là không kích hoạt, an toàn backward.
 
 Response:
