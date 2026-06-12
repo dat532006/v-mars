@@ -1,0 +1,659 @@
+{
+  "timestamp": "2026-05-22T09:15:57.532302+00:00",
+  "api_url": "http://127.0.0.1:8010",
+  "queries_file": "data/eval/queries.jsonl",
+  "total_queries": 50,
+  "avg_latency_ms": 74,
+  "results": [
+    {
+      "query_id": "q001",
+      "query": "a person riding a motorbike on a busy street",
+      "num_results": 20,
+      "latency_ms": 112,
+      "top5_frames": [
+        "video_008_f0005",
+        "video_013_f0004",
+        "video_008_f0015",
+        "video_013_f0018",
+        "video_008_f0021"
+      ]
+    },
+    {
+      "query_id": "q002",
+      "query": "a person speaking in front of a microphone",
+      "num_results": 20,
+      "latency_ms": 73,
+      "top5_frames": [
+        "video_011_f0011",
+        "video_010_f0144",
+        "video_011_f0028",
+        "video_010_f0157",
+        "video_010_f0143"
+      ]
+    },
+    {
+      "query_id": "q003",
+      "query": "a street scene with many cars and motorbikes",
+      "num_results": 20,
+      "latency_ms": 73,
+      "top5_frames": [
+        "video_006_f0004",
+        "video_006_f0005",
+        "video_006_f0006",
+        "video_006_f0002",
+        "video_008_f0020"
+      ]
+    },
+    {
+      "query_id": "q004",
+      "query": "people shaking hands at an event",
+      "num_results": 20,
+      "latency_ms": 73,
+      "top5_frames": [
+        "video_001_f0039",
+        "video_005_f0016",
+        "video_005_f0015",
+        "video_011_f0054",
+        "video_001_f0035"
+      ]
+    },
+    {
+      "query_id": "q005",
+      "query": "a classroom or auditorium with many people sitting",
+      "num_results": 20,
+      "latency_ms": 73,
+      "top5_frames": [
+        "video_010_f0002",
+        "video_010_f0000",
+        "video_010_f0009",
+        "video_010_f0003",
+        "video_010_f0008"
+      ]
+    },
+    {
+      "query_id": "q006",
+      "query": "a person pointing at a presentation screen",
+      "num_results": 20,
+      "latency_ms": 69,
+      "top5_frames": [
+        "video_010_f0145",
+        "video_010_f0124",
+        "video_010_f0157",
+        "video_010_f0156",
+        "video_010_f0088"
+      ]
+    },
+    {
+      "query_id": "q007",
+      "query": "a pedestrian crossing a crosswalk",
+      "num_results": 20,
+      "latency_ms": 78,
+      "top5_frames": [
+        "video_008_f0004",
+        "video_008_f0005",
+        "video_006_f0000",
+        "video_013_f0018",
+        "video_008_f0031"
+      ]
+    },
+    {
+      "query_id": "q008",
+      "query": "a wide shot of a tall building",
+      "num_results": 20,
+      "latency_ms": 69,
+      "top5_frames": [
+        "video_009_f0000",
+        "video_009_f0003",
+        "video_009_f0002",
+        "video_009_f0001",
+        "video_009_f0005"
+      ]
+    },
+    {
+      "query_id": "q009",
+      "query": "a scene inside a supermarket or store",
+      "num_results": 20,
+      "latency_ms": 70,
+      "top5_frames": [
+        "video_012_f0136",
+        "video_013_f0070",
+        "video_003_f0017",
+        "video_013_f0075",
+        "video_003_f0019"
+      ]
+    },
+    {
+      "query_id": "q010",
+      "query": "a person holding a smartphone",
+      "num_results": 20,
+      "latency_ms": 70,
+      "top5_frames": [
+        "video_013_f0042",
+        "video_005_f0000",
+        "video_003_f0059",
+        "video_015_f0107",
+        "video_012_f0087"
+      ]
+    },
+    {
+      "query_id": "q011",
+      "query": "a scene with trees and a walking path",
+      "num_results": 20,
+      "latency_ms": 72,
+      "top5_frames": [
+        "video_003_f0051",
+        "video_013_f0142",
+        "video_013_f0127",
+        "video_013_f0128",
+        "video_013_f0138"
+      ]
+    },
+    {
+      "query_id": "q012",
+      "query": "a person working with a laptop",
+      "num_results": 20,
+      "latency_ms": 68,
+      "top5_frames": [
+        "video_005_f0019",
+        "video_005_f0018",
+        "video_005_f0020",
+        "video_005_f0028",
+        "video_005_f0030"
+      ]
+    },
+    {
+      "query_id": "q013",
+      "query": "a group of people posing for a group photo",
+      "num_results": 20,
+      "latency_ms": 72,
+      "top5_frames": [
+        "video_004_f0076",
+        "video_001_f0031",
+        "video_004_f0028",
+        "video_004_f0029",
+        "video_004_f0032"
+      ]
+    },
+    {
+      "query_id": "q014",
+      "query": "night traffic scene with lights",
+      "num_results": 20,
+      "latency_ms": 75,
+      "top5_frames": [
+        "video_003_f0059",
+        "video_015_f0107",
+        "video_012_f0024",
+        "video_013_f0004",
+        "video_015_f0108"
+      ]
+    },
+    {
+      "query_id": "q015",
+      "query": "a person wearing ao dai appears in the frame",
+      "num_results": 20,
+      "latency_ms": 72,
+      "top5_frames": [
+        "video_012_f0105",
+        "video_013_f0042",
+        "video_014_f0079",
+        "video_014_f0041",
+        "video_013_f0109"
+      ]
+    },
+    {
+      "query_id": "q016",
+      "query": "a frame with a sign containing the words people's committee",
+      "num_results": 20,
+      "latency_ms": 75,
+      "top5_frames": [
+        "video_003_f0059",
+        "video_003_f0030",
+        "video_003_f0027",
+        "video_003_f0028",
+        "video_001_f0021"
+      ]
+    },
+    {
+      "query_id": "q017",
+      "query": "find a frame containing the text department of science and technology",
+      "num_results": 20,
+      "latency_ms": 74,
+      "top5_frames": [
+        "video_003_f0059",
+        "video_001_f0002",
+        "video_007_f0063",
+        "video_015_f0107",
+        "video_007_f0062"
+      ]
+    },
+    {
+      "query_id": "q018",
+      "query": "a frame with the words artificial intelligence on a screen",
+      "num_results": 20,
+      "latency_ms": 72,
+      "top5_frames": [
+        "video_003_f0059",
+        "video_005_f0000",
+        "video_015_f0108",
+        "video_007_f0054",
+        "video_003_f0000"
+      ]
+    },
+    {
+      "query_id": "q019",
+      "query": "a sign containing the words university",
+      "num_results": 20,
+      "latency_ms": 72,
+      "top5_frames": [
+        "video_003_f0059",
+        "video_013_f0137",
+        "video_003_f0003",
+        "video_005_f0036",
+        "video_005_f0035"
+      ]
+    },
+    {
+      "query_id": "q020",
+      "query": "a presentation slide containing the words digital transformation",
+      "num_results": 20,
+      "latency_ms": 71,
+      "top5_frames": [
+        "video_005_f0014",
+        "video_010_f0129",
+        "video_010_f0047",
+        "video_010_f0124",
+        "video_010_f0128"
+      ]
+    },
+    {
+      "query_id": "q021",
+      "query": "a frame containing the text ho chi minh city",
+      "num_results": 20,
+      "latency_ms": 78,
+      "top5_frames": [
+        "video_003_f0002",
+        "video_013_f0120",
+        "video_013_f0042",
+        "video_003_f0001",
+        "video_013_f0055"
+      ]
+    },
+    {
+      "query_id": "q022",
+      "query": "find a name board containing the words organizing committee",
+      "num_results": 20,
+      "latency_ms": 69,
+      "top5_frames": [
+        "video_001_f0022",
+        "video_001_f0002",
+        "video_013_f0120",
+        "video_001_f0030",
+        "video_001_f0021"
+      ]
+    },
+    {
+      "query_id": "q023",
+      "query": "a frame containing a logo or the text ai challenge",
+      "num_results": 20,
+      "latency_ms": 75,
+      "top5_frames": [
+        "video_003_f0059",
+        "video_011_f0041",
+        "video_005_f0000",
+        "video_011_f0044",
+        "video_011_f0040"
+      ]
+    },
+    {
+      "query_id": "q024",
+      "query": "a screen showing the words big data",
+      "num_results": 20,
+      "latency_ms": 78,
+      "top5_frames": [
+        "video_003_f0059",
+        "video_001_f0030",
+        "video_007_f0054",
+        "video_004_f0077",
+        "video_003_f0000"
+      ]
+    },
+    {
+      "query_id": "q025",
+      "query": "a notice board showing a date or time",
+      "num_results": 20,
+      "latency_ms": 74,
+      "top5_frames": [
+        "video_015_f0108",
+        "video_015_f0107",
+        "video_003_f0003",
+        "video_003_f0059",
+        "video_005_f0000"
+      ]
+    },
+    {
+      "query_id": "q026",
+      "query": "a video segment where someone talks about artificial intelligence",
+      "num_results": 20,
+      "latency_ms": 73,
+      "top5_frames": [
+        "video_011_f0017",
+        "video_011_f0057",
+        "video_011_f0045",
+        "video_005_f0047",
+        "video_011_f0040"
+      ]
+    },
+    {
+      "query_id": "q027",
+      "query": "find a segment where someone mentions smart city",
+      "num_results": 20,
+      "latency_ms": 95,
+      "top5_frames": [
+        "video_003_f0043",
+        "video_013_f0042",
+        "video_013_f0113",
+        "video_013_f0019",
+        "video_006_f0004"
+      ]
+    },
+    {
+      "query_id": "q028",
+      "query": "an audio segment talking about education or students",
+      "num_results": 20,
+      "latency_ms": 74,
+      "top5_frames": [
+        "video_011_f0020",
+        "video_011_f0019",
+        "video_011_f0021",
+        "video_011_f0018",
+        "video_011_f0024"
+      ]
+    },
+    {
+      "query_id": "q029",
+      "query": "a presenter introduces a competition",
+      "num_results": 20,
+      "latency_ms": 74,
+      "top5_frames": [
+        "video_011_f0047",
+        "video_010_f0037",
+        "video_010_f0041",
+        "video_011_f0037",
+        "video_011_f0036"
+      ]
+    },
+    {
+      "query_id": "q030",
+      "query": "a segment where someone talks about image audio and text data",
+      "num_results": 20,
+      "latency_ms": 70,
+      "top5_frames": [
+        "video_011_f0017",
+        "video_011_f0057",
+        "video_011_f0071",
+        "video_011_f0058",
+        "video_011_f0061"
+      ]
+    },
+    {
+      "query_id": "q031",
+      "query": "a frame with exactly three people standing next to each other",
+      "num_results": 20,
+      "latency_ms": 70,
+      "top5_frames": [
+        "video_013_f0105",
+        "video_003_f0059",
+        "video_011_f0065",
+        "video_003_f0009",
+        "video_014_f0096"
+      ]
+    },
+    {
+      "query_id": "q032",
+      "query": "a frame with red or orange motorbikes",
+      "num_results": 20,
+      "latency_ms": 70,
+      "top5_frames": [
+        "video_008_f0036",
+        "video_002_f0004",
+        "video_002_f0005",
+        "video_008_f0023",
+        "video_008_f0022"
+      ]
+    },
+    {
+      "query_id": "q033",
+      "query": "a scene with a white car in the foreground",
+      "num_results": 20,
+      "latency_ms": 69,
+      "top5_frames": [
+        "video_008_f0000",
+        "video_008_f0032",
+        "video_011_f0051",
+        "video_011_f0054",
+        "video_008_f0001"
+      ]
+    },
+    {
+      "query_id": "q034",
+      "query": "a frame with a person wearing a helmet",
+      "num_results": 20,
+      "latency_ms": 70,
+      "top5_frames": [
+        "video_004_f0005",
+        "video_008_f0028",
+        "video_003_f0041",
+        "video_004_f0065",
+        "video_008_f0027"
+      ]
+    },
+    {
+      "query_id": "q035",
+      "query": "a scene with a bus or large truck",
+      "num_results": 20,
+      "latency_ms": 74,
+      "top5_frames": [
+        "video_013_f0024",
+        "video_008_f0008",
+        "video_008_f0010",
+        "video_008_f0013",
+        "video_008_f0012"
+      ]
+    },
+    {
+      "query_id": "q036",
+      "query": "a frame with one person wearing a white shirt",
+      "num_results": 20,
+      "latency_ms": 72,
+      "top5_frames": [
+        "video_014_f0102",
+        "video_001_f0034",
+        "video_013_f0011",
+        "video_003_f0034",
+        "video_008_f0027"
+      ]
+    },
+    {
+      "query_id": "q037",
+      "query": "a scene with tables chairs and computer screens",
+      "num_results": 20,
+      "latency_ms": 73,
+      "top5_frames": [
+        "video_010_f0002",
+        "video_013_f0111",
+        "video_010_f0001",
+        "video_005_f0017",
+        "video_010_f0006"
+      ]
+    },
+    {
+      "query_id": "q038",
+      "query": "a frame with a flag or national symbol",
+      "num_results": 20,
+      "latency_ms": 71,
+      "top5_frames": [
+        "video_001_f0016",
+        "video_003_f0059",
+        "video_014_f0024",
+        "video_003_f0004",
+        "video_005_f0049"
+      ]
+    },
+    {
+      "query_id": "q039",
+      "query": "a scene with a person holding a microphone on a stage",
+      "num_results": 20,
+      "latency_ms": 70,
+      "top5_frames": [
+        "video_011_f0047",
+        "video_011_f0045",
+        "video_011_f0011",
+        "video_011_f0040",
+        "video_010_f0088"
+      ]
+    },
+    {
+      "query_id": "q040",
+      "query": "a frame with bicycles or motorbikes parked along the road",
+      "num_results": 20,
+      "latency_ms": 72,
+      "top5_frames": [
+        "video_008_f0013",
+        "video_008_f0016",
+        "video_013_f0113",
+        "video_014_f0103",
+        "video_013_f0022"
+      ]
+    },
+    {
+      "query_id": "q041",
+      "query": "a person speaking in front of a sign containing people's committee",
+      "num_results": 20,
+      "latency_ms": 69,
+      "top5_frames": [
+        "video_010_f0013",
+        "video_010_f0078",
+        "video_010_f0081",
+        "video_011_f0032",
+        "video_010_f0006"
+      ]
+    },
+    {
+      "query_id": "q042",
+      "query": "a slide with the words artificial intelligence in a crowded auditorium",
+      "num_results": 20,
+      "latency_ms": 69,
+      "top5_frames": [
+        "video_010_f0124",
+        "video_010_f0114",
+        "video_010_f0025",
+        "video_010_f0121",
+        "video_010_f0035"
+      ]
+    },
+    {
+      "query_id": "q043",
+      "query": "a segment where someone talks about education while the screen shows university text",
+      "num_results": 20,
+      "latency_ms": 70,
+      "top5_frames": [
+        "video_005_f0036",
+        "video_005_f0037",
+        "video_005_f0034",
+        "video_005_f0038",
+        "video_005_f0035"
+      ]
+    },
+    {
+      "query_id": "q044",
+      "query": "a group of students wearing white shirts in front of a school building",
+      "num_results": 20,
+      "latency_ms": 72,
+      "top5_frames": [
+        "video_013_f0138",
+        "video_005_f0029",
+        "video_005_f0022",
+        "video_005_f0023",
+        "video_005_f0003"
+      ]
+    },
+    {
+      "query_id": "q045",
+      "query": "a traffic scene with a person riding a motorbike and a Vietnamese road sign",
+      "num_results": 20,
+      "latency_ms": 68,
+      "top5_frames": [
+        "video_002_f0005",
+        "video_002_f0002",
+        "video_008_f0005",
+        "video_013_f0018",
+        "video_008_f0002"
+      ]
+    },
+    {
+      "query_id": "q046",
+      "query": "after the presenter mentions the competition find the frame showing the stage",
+      "num_results": 20,
+      "latency_ms": 85,
+      "top5_frames": [
+        "video_011_f0047",
+        "video_011_f0069",
+        "video_011_f0061",
+        "video_011_f0056",
+        "video_010_f0037"
+      ]
+    },
+    {
+      "query_id": "q047",
+      "query": "a frame with a person holding a phone and digital transformation text in the background",
+      "num_results": 20,
+      "latency_ms": 81,
+      "top5_frames": [
+        "video_013_f0042",
+        "video_005_f0000",
+        "video_003_f0059",
+        "video_011_f0017",
+        "video_007_f0055"
+      ]
+    },
+    {
+      "query_id": "q048",
+      "query": "find a segment where someone talks about smart city with urban traffic visuals",
+      "num_results": 20,
+      "latency_ms": 89,
+      "top5_frames": [
+        "video_013_f0004",
+        "video_013_f0113",
+        "video_006_f0004",
+        "video_013_f0042",
+        "video_013_f0025"
+      ]
+    },
+    {
+      "query_id": "q049",
+      "query": "a sign with ai challenge text and many people posing for a photo",
+      "num_results": 20,
+      "latency_ms": 84,
+      "top5_frames": [
+        "video_003_f0003",
+        "video_003_f0002",
+        "video_004_f0076",
+        "video_003_f0009",
+        "video_003_f0059"
+      ]
+    },
+    {
+      "query_id": "q050",
+      "query": "a video segment where someone talks about big data and the screen shows charts",
+      "num_results": 20,
+      "latency_ms": 82,
+      "top5_frames": [
+        "video_011_f0071",
+        "video_011_f0057",
+        "video_011_f0061",
+        "video_010_f0148",
+        "video_011_f0058"
+      ]
+    }
+  ]
+}

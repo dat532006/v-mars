@@ -1,0 +1,1576 @@
+{
+  "video_id": "video_012",
+  "total_frames_scanned": 152,
+  "frames_with_text": 57,
+  "total_ocr_records": 72,
+  "frame_texts": [
+    {
+      "frame_id": "video_012_f0000",
+      "full_text": "VIETNAM",
+      "full_text_normalized": "vietnam",
+      "full_text_unaccent": "vietnam"
+    },
+    {
+      "frame_id": "video_012_f0001",
+      "full_text": "divinha TE",
+      "full_text_normalized": "divinha te",
+      "full_text_unaccent": "divinha te"
+    },
+    {
+      "frame_id": "video_012_f0003",
+      "full_text": "REPORTEURS.COM",
+      "full_text_normalized": "reporteurs.com",
+      "full_text_unaccent": "reporteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0004",
+      "full_text": "REPORTEURS.COM",
+      "full_text_normalized": "reporteurs.com",
+      "full_text_unaccent": "reporteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0006",
+      "full_text": "EPGATEURS.COM",
+      "full_text_normalized": "epgateurs.com",
+      "full_text_unaccent": "epgateurs.com"
+    },
+    {
+      "frame_id": "video_012_f0007",
+      "full_text": "RETOXIER",
+      "full_text_normalized": "retoxier",
+      "full_text_unaccent": "retoxier"
+    },
+    {
+      "frame_id": "video_012_f0011",
+      "full_text": "PORTEURS.COM",
+      "full_text_normalized": "porteurs.com",
+      "full_text_unaccent": "porteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0013",
+      "full_text": "KEPGRTEURS.COM",
+      "full_text_normalized": "kepgrteurs.com",
+      "full_text_unaccent": "kepgrteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0018",
+      "full_text": "REPORTEURS.COM",
+      "full_text_normalized": "reporteurs.com",
+      "full_text_unaccent": "reporteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0022",
+      "full_text": "Exterses",
+      "full_text_normalized": "exterses",
+      "full_text_unaccent": "exterses"
+    },
+    {
+      "frame_id": "video_012_f0024",
+      "full_text": "REPORTEURS.COM",
+      "full_text_normalized": "reporteurs.com",
+      "full_text_unaccent": "reporteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0026",
+      "full_text": "REPOXTERS",
+      "full_text_normalized": "repoxters",
+      "full_text_unaccent": "repoxters"
+    },
+    {
+      "frame_id": "video_012_f0027",
+      "full_text": "REEXIER",
+      "full_text_normalized": "reexier",
+      "full_text_unaccent": "reexier"
+    },
+    {
+      "frame_id": "video_012_f0033",
+      "full_text": "GRTEURS.COM",
+      "full_text_normalized": "grteurs.com",
+      "full_text_unaccent": "grteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0035",
+      "full_text": "REPGRTEURS.COM",
+      "full_text_normalized": "repgrteurs.com",
+      "full_text_unaccent": "repgrteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0038",
+      "full_text": "REPORTEURS.COM",
+      "full_text_normalized": "reporteurs.com",
+      "full_text_unaccent": "reporteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0041",
+      "full_text": "LOAI",
+      "full_text_normalized": "loai",
+      "full_text_unaccent": "loai"
+    },
+    {
+      "frame_id": "video_012_f0043",
+      "full_text": "REPGRTEURS.COM",
+      "full_text_normalized": "repgrteurs.com",
+      "full_text_unaccent": "repgrteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0046",
+      "full_text": "ART AIRPORT TAX MOTOR BIKE RENTAL OTH 1998 reconters",
+      "full_text_normalized": "art airport tax motor bike rental oth 1998 reconters",
+      "full_text_unaccent": "art airport tax motor bike rental oth 1998 reconters"
+    },
+    {
+      "frame_id": "video_012_f0047",
+      "full_text": "REPORTEURS.COM",
+      "full_text_normalized": "reporteurs.com",
+      "full_text_unaccent": "reporteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0049",
+      "full_text": "REPORTEURS.COM",
+      "full_text_normalized": "reporteurs.com",
+      "full_text_unaccent": "reporteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0050",
+      "full_text": "EXERASCON",
+      "full_text_normalized": "exerascon",
+      "full_text_unaccent": "exerascon"
+    },
+    {
+      "frame_id": "video_012_f0056",
+      "full_text": "REPORTEURS.COM",
+      "full_text_normalized": "reporteurs.com",
+      "full_text_unaccent": "reporteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0059",
+      "full_text": "REPGKTEURS.COM",
+      "full_text_normalized": "repgkteurs.com",
+      "full_text_unaccent": "repgkteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0065",
+      "full_text": "REPGRTEURS.COM",
+      "full_text_normalized": "repgrteurs.com",
+      "full_text_unaccent": "repgrteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0066",
+      "full_text": "REPORTEURS.COM",
+      "full_text_normalized": "reporteurs.com",
+      "full_text_unaccent": "reporteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0069",
+      "full_text": "REPGRTEURS.COM",
+      "full_text_normalized": "repgrteurs.com",
+      "full_text_unaccent": "repgrteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0070",
+      "full_text": "REEXING",
+      "full_text_normalized": "reexing",
+      "full_text_unaccent": "reexing"
+    },
+    {
+      "frame_id": "video_012_f0075",
+      "full_text": "REPORTEURS.COM",
+      "full_text_normalized": "reporteurs.com",
+      "full_text_unaccent": "reporteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0083",
+      "full_text": "EXTERRAGING",
+      "full_text_normalized": "exterraging",
+      "full_text_unaccent": "exterraging"
+    },
+    {
+      "frame_id": "video_012_f0085",
+      "full_text": "EXERESCON",
+      "full_text_normalized": "exerescon",
+      "full_text_unaccent": "exerescon"
+    },
+    {
+      "frame_id": "video_012_f0088",
+      "full_text": "CHA Cha Nói",
+      "full_text_normalized": "cha cha nói",
+      "full_text_unaccent": "cha cha noi"
+    },
+    {
+      "frame_id": "video_012_f0089",
+      "full_text": "REPORTEURS.",
+      "full_text_normalized": "reporteurs.",
+      "full_text_unaccent": "reporteurs."
+    },
+    {
+      "frame_id": "video_012_f0092",
+      "full_text": "SPORTEURS.COM",
+      "full_text_normalized": "sporteurs.com",
+      "full_text_unaccent": "sporteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0093",
+      "full_text": "REPORTEURS.COM",
+      "full_text_normalized": "reporteurs.com",
+      "full_text_unaccent": "reporteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0095",
+      "full_text": "clim",
+      "full_text_normalized": "clim",
+      "full_text_unaccent": "clim"
+    },
+    {
+      "frame_id": "video_012_f0096",
+      "full_text": "REPOKTEURS.COM",
+      "full_text_normalized": "repokteurs.com",
+      "full_text_unaccent": "repokteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0101",
+      "full_text": "REPORTEURS.COM",
+      "full_text_normalized": "reporteurs.com",
+      "full_text_unaccent": "reporteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0104",
+      "full_text": "DISHER REPOXIEURS.OO",
+      "full_text_normalized": "disher repoxieurs.oo",
+      "full_text_unaccent": "disher repoxieurs.oo"
+    },
+    {
+      "frame_id": "video_012_f0106",
+      "full_text": "REPOKTEURS.COM",
+      "full_text_normalized": "repokteurs.com",
+      "full_text_unaccent": "repokteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0108",
+      "full_text": "REPGRTEURS.COM",
+      "full_text_normalized": "repgrteurs.com",
+      "full_text_unaccent": "repgrteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0110",
+      "full_text": "REPORTEURS.COM",
+      "full_text_normalized": "reporteurs.com",
+      "full_text_unaccent": "reporteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0111",
+      "full_text": "REPGKTEURS.COM",
+      "full_text_normalized": "repgkteurs.com",
+      "full_text_unaccent": "repgkteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0112",
+      "full_text": "ESPA HÁN QUỐC 94000000 EXTERRACIOUS",
+      "full_text_normalized": "espa hán quốc 94000000 exterracious",
+      "full_text_unaccent": "espa han quoc 94000000 exterracious"
+    },
+    {
+      "frame_id": "video_012_f0114",
+      "full_text": "REPGRTEURS.COM",
+      "full_text_normalized": "repgrteurs.com",
+      "full_text_unaccent": "repgrteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0116",
+      "full_text": "REPGRTEURS.COM",
+      "full_text_normalized": "repgrteurs.com",
+      "full_text_unaccent": "repgrteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0117",
+      "full_text": "REPOKES",
+      "full_text_normalized": "repokes",
+      "full_text_unaccent": "repokes"
+    },
+    {
+      "frame_id": "video_012_f0127",
+      "full_text": "BLITTED",
+      "full_text_normalized": "blitted",
+      "full_text_unaccent": "blitted"
+    },
+    {
+      "frame_id": "video_012_f0130",
+      "full_text": "REPOKTEURS.COM",
+      "full_text_normalized": "repokteurs.com",
+      "full_text_unaccent": "repokteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0132",
+      "full_text": "REPGRTSURS.COM",
+      "full_text_normalized": "repgrtsurs.com",
+      "full_text_unaccent": "repgrtsurs.com"
+    },
+    {
+      "frame_id": "video_012_f0139",
+      "full_text": "REPORTEURS.COM",
+      "full_text_normalized": "reporteurs.com",
+      "full_text_unaccent": "reporteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0142",
+      "full_text": "SUA 18-000 HUYETR 20.000 REPORTEURS.COM",
+      "full_text_normalized": "sua 18-000 huyetr 20.000 reporteurs.com",
+      "full_text_unaccent": "sua 18-000 huyetr 20.000 reporteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0144",
+      "full_text": "EXTERRAGEY",
+      "full_text_normalized": "exterragey",
+      "full_text_unaccent": "exterragey"
+    },
+    {
+      "frame_id": "video_012_f0145",
+      "full_text": "REPORTEURS.COM",
+      "full_text_normalized": "reporteurs.com",
+      "full_text_unaccent": "reporteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0147",
+      "full_text": "REPORTEURS.COM",
+      "full_text_normalized": "reporteurs.com",
+      "full_text_unaccent": "reporteurs.com"
+    },
+    {
+      "frame_id": "video_012_f0150",
+      "full_text": "HOTE",
+      "full_text_normalized": "hotel",
+      "full_text_unaccent": "hotel"
+    },
+    {
+      "frame_id": "video_012_f0151",
+      "full_text": "REPORTEURS.COM",
+      "full_text_normalized": "reporteurs.com",
+      "full_text_unaccent": "reporteurs.com"
+    }
+  ],
+  "ocr_details": [
+    {
+      "frame_id": "video_012_f0000",
+      "video_id": "video_012",
+      "timestamp": 1.32,
+      "bbox": [
+        72,
+        112,
+        194,
+        77
+      ],
+      "text_raw": "VIETNAM",
+      "text_corrected": "VIETNAM",
+      "text_normalized": "vietnam",
+      "text_unaccent": "vietnam",
+      "confidence": 0.835,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0001",
+      "video_id": "video_012",
+      "timestamp": 3.52,
+      "bbox": [
+        244,
+        13,
+        75,
+        23
+      ],
+      "text_raw": "divinha",
+      "text_corrected": "divinha",
+      "text_normalized": "divinha",
+      "text_unaccent": "divinha",
+      "confidence": 0.6518,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_012_f0001",
+      "video_id": "video_012",
+      "timestamp": 3.52,
+      "bbox": [
+        93,
+        123,
+        74,
+        47
+      ],
+      "text_raw": "TE",
+      "text_corrected": "TE",
+      "text_normalized": "te",
+      "text_unaccent": "te",
+      "confidence": 0.353,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_012_f0003",
+      "video_id": "video_012",
+      "timestamp": 6.84,
+      "bbox": [
+        273,
+        312,
+        59,
+        10
+      ],
+      "text_raw": "REPORTEURS.COM",
+      "text_corrected": "REPORTEURS.COM",
+      "text_normalized": "reporteurs.com",
+      "text_unaccent": "reporteurs.com",
+      "confidence": 0.8844,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0004",
+      "video_id": "video_012",
+      "timestamp": 8.36,
+      "bbox": [
+        272,
+        312,
+        61,
+        10
+      ],
+      "text_raw": "REPORTEURS.COM",
+      "text_corrected": "REPORTEURS.COM",
+      "text_normalized": "reporteurs.com",
+      "text_unaccent": "reporteurs.com",
+      "confidence": 0.8678,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0006",
+      "video_id": "video_012",
+      "timestamp": 11.56,
+      "bbox": [
+        275,
+        312,
+        57,
+        9
+      ],
+      "text_raw": "EPGATEURS.COM",
+      "text_corrected": "EPGATEURS.COM",
+      "text_normalized": "epgateurs.com",
+      "text_unaccent": "epgateurs.com",
+      "confidence": 0.8456,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0007",
+      "video_id": "video_012",
+      "timestamp": 13.08,
+      "bbox": [
+        275,
+        313,
+        37,
+        7
+      ],
+      "text_raw": "RETOXIER",
+      "text_corrected": "RETOXIER",
+      "text_normalized": "retoxier",
+      "text_unaccent": "retoxier",
+      "confidence": 0.5109,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_012_f0011",
+      "video_id": "video_012",
+      "timestamp": 19.12,
+      "bbox": [
+        282,
+        312,
+        49,
+        9
+      ],
+      "text_raw": "PORTEURS.COM",
+      "text_corrected": "PORTEURS.COM",
+      "text_normalized": "porteurs.com",
+      "text_unaccent": "porteurs.com",
+      "confidence": 0.9195,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0013",
+      "video_id": "video_012",
+      "timestamp": 22.08,
+      "bbox": [
+        273,
+        312,
+        60,
+        9
+      ],
+      "text_raw": "KEPGRTEURS.COM",
+      "text_corrected": "KEPGRTEURS.COM",
+      "text_normalized": "kepgrteurs.com",
+      "text_unaccent": "kepgrteurs.com",
+      "confidence": 0.8421,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0018",
+      "video_id": "video_012",
+      "timestamp": 30.0,
+      "bbox": [
+        272,
+        312,
+        59,
+        10
+      ],
+      "text_raw": "REPORTEURS.COM",
+      "text_corrected": "REPORTEURS.COM",
+      "text_normalized": "reporteurs.com",
+      "text_unaccent": "reporteurs.com",
+      "confidence": 0.8701,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0022",
+      "video_id": "video_012",
+      "timestamp": 36.24,
+      "bbox": [
+        288,
+        313,
+        42,
+        7
+      ],
+      "text_raw": "Exterses",
+      "text_corrected": "Exterses",
+      "text_normalized": "exterses",
+      "text_unaccent": "exterses",
+      "confidence": 0.3195,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_012_f0024",
+      "video_id": "video_012",
+      "timestamp": 39.48,
+      "bbox": [
+        274,
+        312,
+        58,
+        10
+      ],
+      "text_raw": "REPORTEURS.COM",
+      "text_corrected": "REPORTEURS.COM",
+      "text_normalized": "reporteurs.com",
+      "text_unaccent": "reporteurs.com",
+      "confidence": 0.8126,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0026",
+      "video_id": "video_012",
+      "timestamp": 42.56,
+      "bbox": [
+        271,
+        312,
+        61,
+        9
+      ],
+      "text_raw": "REPOXTERS",
+      "text_corrected": "REPOXTERS",
+      "text_normalized": "repoxters",
+      "text_unaccent": "repoxters",
+      "confidence": 0.4589,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_012_f0027",
+      "video_id": "video_012",
+      "timestamp": 44.08,
+      "bbox": [
+        275,
+        313,
+        35,
+        7
+      ],
+      "text_raw": "REEXIER",
+      "text_corrected": "REEXIER",
+      "text_normalized": "reexier",
+      "text_unaccent": "reexier",
+      "confidence": 0.3776,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_012_f0033",
+      "video_id": "video_012",
+      "timestamp": 53.28,
+      "bbox": [
+        284,
+        312,
+        47,
+        9
+      ],
+      "text_raw": "GRTEURS.COM",
+      "text_corrected": "GRTEURS.COM",
+      "text_normalized": "grteurs.com",
+      "text_unaccent": "grteurs.com",
+      "confidence": 0.8163,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0035",
+      "video_id": "video_012",
+      "timestamp": 56.28,
+      "bbox": [
+        272,
+        312,
+        60,
+        9
+      ],
+      "text_raw": "REPGRTEURS.COM",
+      "text_corrected": "REPGRTEURS.COM",
+      "text_normalized": "repgrteurs.com",
+      "text_unaccent": "repgrteurs.com",
+      "confidence": 0.8215,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0038",
+      "video_id": "video_012",
+      "timestamp": 61.84,
+      "bbox": [
+        274,
+        312,
+        59,
+        10
+      ],
+      "text_raw": "REPORTEURS.COM",
+      "text_corrected": "REPORTEURS.COM",
+      "text_normalized": "reporteurs.com",
+      "text_unaccent": "reporteurs.com",
+      "confidence": 0.8862,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0041",
+      "video_id": "video_012",
+      "timestamp": 67.8,
+      "bbox": [
+        289,
+        32,
+        24,
+        30
+      ],
+      "text_raw": "LOAI",
+      "text_corrected": "LOAI",
+      "text_normalized": "loai",
+      "text_unaccent": "loai",
+      "confidence": 0.8396,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0043",
+      "video_id": "video_012",
+      "timestamp": 71.32,
+      "bbox": [
+        273,
+        312,
+        59,
+        10
+      ],
+      "text_raw": "REPGRTEURS.COM",
+      "text_corrected": "REPGRTEURS.COM",
+      "text_normalized": "repgrteurs.com",
+      "text_unaccent": "repgrteurs.com",
+      "confidence": 0.8695,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0046",
+      "video_id": "video_012",
+      "timestamp": 76.96,
+      "bbox": [
+        229,
+        78,
+        15,
+        12
+      ],
+      "text_raw": "ART",
+      "text_corrected": "ART",
+      "text_normalized": "art",
+      "text_unaccent": "art",
+      "confidence": 0.9808,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0046",
+      "video_id": "video_012",
+      "timestamp": 76.96,
+      "bbox": [
+        244,
+        180,
+        61,
+        24
+      ],
+      "text_raw": "AIRPORT TAX",
+      "text_corrected": "AIRPORT TAX",
+      "text_normalized": "airport tax",
+      "text_unaccent": "airport tax",
+      "confidence": 0.8472,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0046",
+      "video_id": "video_012",
+      "timestamp": 76.96,
+      "bbox": [
+        232,
+        199,
+        87,
+        25
+      ],
+      "text_raw": "MOTOR BIKE RENTAL",
+      "text_corrected": "MOTOR BIKE RENTAL",
+      "text_normalized": "motor bike rental",
+      "text_unaccent": "motor bike rental",
+      "confidence": 0.9358,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0046",
+      "video_id": "video_012",
+      "timestamp": 76.96,
+      "bbox": [
+        237,
+        223,
+        80,
+        29
+      ],
+      "text_raw": "OTH 1998",
+      "text_corrected": "OTH 1998",
+      "text_normalized": "oth 1998",
+      "text_unaccent": "oth 1998",
+      "confidence": 0.3785,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_012_f0046",
+      "video_id": "video_012",
+      "timestamp": 76.96,
+      "bbox": [
+        276,
+        313,
+        40,
+        7
+      ],
+      "text_raw": "reconters",
+      "text_corrected": "reconters",
+      "text_normalized": "reconters",
+      "text_unaccent": "reconters",
+      "confidence": 0.3694,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_012_f0047",
+      "video_id": "video_012",
+      "timestamp": 78.88,
+      "bbox": [
+        268,
+        311,
+        65,
+        11
+      ],
+      "text_raw": "REPORTEURS.COM",
+      "text_corrected": "REPORTEURS.COM",
+      "text_normalized": "reporteurs.com",
+      "text_unaccent": "reporteurs.com",
+      "confidence": 0.8754,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0049",
+      "video_id": "video_012",
+      "timestamp": 82.68,
+      "bbox": [
+        273,
+        312,
+        61,
+        10
+      ],
+      "text_raw": "REPORTEURS.COM",
+      "text_corrected": "REPORTEURS.COM",
+      "text_normalized": "reporteurs.com",
+      "text_unaccent": "reporteurs.com",
+      "confidence": 0.8692,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0050",
+      "video_id": "video_012",
+      "timestamp": 84.68,
+      "bbox": [
+        290,
+        313,
+        39,
+        7
+      ],
+      "text_raw": "EXERASCON",
+      "text_corrected": "EXERASCON",
+      "text_normalized": "exerascon",
+      "text_unaccent": "exerascon",
+      "confidence": 0.4089,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_012_f0056",
+      "video_id": "video_012",
+      "timestamp": 94.96,
+      "bbox": [
+        274,
+        312,
+        58,
+        10
+      ],
+      "text_raw": "REPORTEURS.COM",
+      "text_corrected": "REPORTEURS.COM",
+      "text_normalized": "reporteurs.com",
+      "text_unaccent": "reporteurs.com",
+      "confidence": 0.89,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0059",
+      "video_id": "video_012",
+      "timestamp": 100.08,
+      "bbox": [
+        272,
+        312,
+        60,
+        10
+      ],
+      "text_raw": "REPGKTEURS.COM",
+      "text_corrected": "REPGKTEURS.COM",
+      "text_normalized": "repgkteurs.com",
+      "text_unaccent": "repgkteurs.com",
+      "confidence": 0.8764,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0065",
+      "video_id": "video_012",
+      "timestamp": 109.96,
+      "bbox": [
+        273,
+        312,
+        60,
+        9
+      ],
+      "text_raw": "REPGRTEURS.COM",
+      "text_corrected": "REPGRTEURS.COM",
+      "text_normalized": "repgrteurs.com",
+      "text_unaccent": "repgrteurs.com",
+      "confidence": 0.8485,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0066",
+      "video_id": "video_012",
+      "timestamp": 111.96,
+      "bbox": [
+        273,
+        312,
+        59,
+        9
+      ],
+      "text_raw": "REPORTEURS.COM",
+      "text_corrected": "REPORTEURS.COM",
+      "text_normalized": "reporteurs.com",
+      "text_unaccent": "reporteurs.com",
+      "confidence": 0.8465,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0069",
+      "video_id": "video_012",
+      "timestamp": 117.44,
+      "bbox": [
+        273,
+        312,
+        61,
+        10
+      ],
+      "text_raw": "REPGRTEURS.COM",
+      "text_corrected": "REPGRTEURS.COM",
+      "text_normalized": "repgrteurs.com",
+      "text_unaccent": "repgrteurs.com",
+      "confidence": 0.9114,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0070",
+      "video_id": "video_012",
+      "timestamp": 119.04,
+      "bbox": [
+        275,
+        313,
+        26,
+        7
+      ],
+      "text_raw": "REEXING",
+      "text_corrected": "REEXING",
+      "text_normalized": "reexing",
+      "text_unaccent": "reexing",
+      "confidence": 0.313,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_012_f0075",
+      "video_id": "video_012",
+      "timestamp": 127.0,
+      "bbox": [
+        273,
+        312,
+        59,
+        10
+      ],
+      "text_raw": "REPORTEURS.COM",
+      "text_corrected": "REPORTEURS.COM",
+      "text_normalized": "reporteurs.com",
+      "text_unaccent": "reporteurs.com",
+      "confidence": 0.8945,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0083",
+      "video_id": "video_012",
+      "timestamp": 140.44,
+      "bbox": [
+        289,
+        313,
+        42,
+        7
+      ],
+      "text_raw": "EXTERRAGING",
+      "text_corrected": "EXTERRAGING",
+      "text_normalized": "exterraging",
+      "text_unaccent": "exterraging",
+      "confidence": 0.4096,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_012_f0085",
+      "video_id": "video_012",
+      "timestamp": 143.64,
+      "bbox": [
+        286,
+        313,
+        43,
+        7
+      ],
+      "text_raw": "EXERESCON",
+      "text_corrected": "EXERESCON",
+      "text_normalized": "exerescon",
+      "text_unaccent": "exerescon",
+      "confidence": 0.3608,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_012_f0088",
+      "video_id": "video_012",
+      "timestamp": 148.88,
+      "bbox": [
+        313,
+        234,
+        22,
+        21
+      ],
+      "text_raw": "CHA",
+      "text_corrected": "CHA",
+      "text_normalized": "cha",
+      "text_unaccent": "cha",
+      "confidence": 0.9742,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0088",
+      "video_id": "video_012",
+      "timestamp": 148.88,
+      "bbox": [
+        298,
+        249,
+        37,
+        39
+      ],
+      "text_raw": "Cha",
+      "text_corrected": "Cha",
+      "text_normalized": "cha",
+      "text_unaccent": "cha",
+      "confidence": 0.9404,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0088",
+      "video_id": "video_012",
+      "timestamp": 148.88,
+      "bbox": [
+        300,
+        290,
+        34,
+        36
+      ],
+      "text_raw": "Nói",
+      "text_corrected": "Nói",
+      "text_normalized": "nói",
+      "text_unaccent": "noi",
+      "confidence": 0.4916,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_012_f0089",
+      "video_id": "video_012",
+      "timestamp": 150.96,
+      "bbox": [
+        273,
+        311,
+        47,
+        13
+      ],
+      "text_raw": "REPORTEURS.",
+      "text_corrected": "REPORTEURS.",
+      "text_normalized": "reporteurs.",
+      "text_unaccent": "reporteurs.",
+      "confidence": 0.8687,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0092",
+      "video_id": "video_012",
+      "timestamp": 156.8,
+      "bbox": [
+        279,
+        312,
+        51,
+        9
+      ],
+      "text_raw": "SPORTEURS.COM",
+      "text_corrected": "SPORTEURS.COM",
+      "text_normalized": "sporteurs.com",
+      "text_unaccent": "sporteurs.com",
+      "confidence": 0.8211,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0093",
+      "video_id": "video_012",
+      "timestamp": 158.68,
+      "bbox": [
+        273,
+        312,
+        60,
+        10
+      ],
+      "text_raw": "REPORTEURS.COM",
+      "text_corrected": "REPORTEURS.COM",
+      "text_normalized": "reporteurs.com",
+      "text_unaccent": "reporteurs.com",
+      "confidence": 0.9196,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0095",
+      "video_id": "video_012",
+      "timestamp": 162.88,
+      "bbox": [
+        37,
+        50,
+        31,
+        22
+      ],
+      "text_raw": "clim",
+      "text_corrected": "clim",
+      "text_normalized": "clim",
+      "text_unaccent": "clim",
+      "confidence": 0.4511,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_012_f0096",
+      "video_id": "video_012",
+      "timestamp": 165.08,
+      "bbox": [
+        274,
+        312,
+        59,
+        9
+      ],
+      "text_raw": "REPOKTEURS.COM",
+      "text_corrected": "REPOKTEURS.COM",
+      "text_normalized": "repokteurs.com",
+      "text_unaccent": "repokteurs.com",
+      "confidence": 0.8248,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0101",
+      "video_id": "video_012",
+      "timestamp": 175.44,
+      "bbox": [
+        272,
+        312,
+        62,
+        10
+      ],
+      "text_raw": "REPORTEURS.COM",
+      "text_corrected": "REPORTEURS.COM",
+      "text_normalized": "reporteurs.com",
+      "text_unaccent": "reporteurs.com",
+      "confidence": 0.8876,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0104",
+      "video_id": "video_012",
+      "timestamp": 182.28,
+      "bbox": [
+        194,
+        136,
+        28,
+        19
+      ],
+      "text_raw": "DISHER",
+      "text_corrected": "DISHER",
+      "text_normalized": "disher",
+      "text_unaccent": "disher",
+      "confidence": 0.3794,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_012_f0104",
+      "video_id": "video_012",
+      "timestamp": 182.28,
+      "bbox": [
+        272,
+        312,
+        58,
+        9
+      ],
+      "text_raw": "REPOXIEURS.OO",
+      "text_corrected": "REPOXIEURS.OO",
+      "text_normalized": "repoxieurs.oo",
+      "text_unaccent": "repoxieurs.oo",
+      "confidence": 0.5685,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_012_f0106",
+      "video_id": "video_012",
+      "timestamp": 186.72,
+      "bbox": [
+        274,
+        312,
+        59,
+        9
+      ],
+      "text_raw": "REPOKTEURS.COM",
+      "text_corrected": "REPOKTEURS.COM",
+      "text_normalized": "repokteurs.com",
+      "text_unaccent": "repokteurs.com",
+      "confidence": 0.868,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0108",
+      "video_id": "video_012",
+      "timestamp": 190.44,
+      "bbox": [
+        273,
+        312,
+        60,
+        10
+      ],
+      "text_raw": "REPGRTEURS.COM",
+      "text_corrected": "REPGRTEURS.COM",
+      "text_normalized": "repgrteurs.com",
+      "text_unaccent": "repgrteurs.com",
+      "confidence": 0.8973,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0110",
+      "video_id": "video_012",
+      "timestamp": 194.28,
+      "bbox": [
+        274,
+        312,
+        60,
+        10
+      ],
+      "text_raw": "REPORTEURS.COM",
+      "text_corrected": "REPORTEURS.COM",
+      "text_normalized": "reporteurs.com",
+      "text_unaccent": "reporteurs.com",
+      "confidence": 0.863,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0111",
+      "video_id": "video_012",
+      "timestamp": 195.96,
+      "bbox": [
+        274,
+        312,
+        59,
+        9
+      ],
+      "text_raw": "REPGKTEURS.COM",
+      "text_corrected": "REPGKTEURS.COM",
+      "text_normalized": "repgkteurs.com",
+      "text_unaccent": "repgkteurs.com",
+      "confidence": 0.8503,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0112",
+      "video_id": "video_012",
+      "timestamp": 197.84,
+      "bbox": [
+        5,
+        7,
+        23,
+        16
+      ],
+      "text_raw": "ESPA",
+      "text_corrected": "ESPA",
+      "text_normalized": "espa",
+      "text_unaccent": "espa",
+      "confidence": 0.5473,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_012_f0112",
+      "video_id": "video_012",
+      "timestamp": 197.84,
+      "bbox": [
+        15,
+        75,
+        46,
+        27
+      ],
+      "text_raw": "HÁN QUỐC",
+      "text_corrected": "HÁN QUỐC",
+      "text_normalized": "hán quốc",
+      "text_unaccent": "han quoc",
+      "confidence": 0.7516,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_012_f0112",
+      "video_id": "video_012",
+      "timestamp": 197.84,
+      "bbox": [
+        6,
+        98,
+        45,
+        23
+      ],
+      "text_raw": "94000000",
+      "text_corrected": "94000000",
+      "text_normalized": "94000000",
+      "text_unaccent": "94000000",
+      "confidence": 0.3615,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_012_f0112",
+      "video_id": "video_012",
+      "timestamp": 197.84,
+      "bbox": [
+        287,
+        312,
+        46,
+        9
+      ],
+      "text_raw": "EXTERRACIOUS",
+      "text_corrected": "EXTERRACIOUS",
+      "text_normalized": "exterracious",
+      "text_unaccent": "exterracious",
+      "confidence": 0.4109,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_012_f0114",
+      "video_id": "video_012",
+      "timestamp": 201.68,
+      "bbox": [
+        273,
+        312,
+        59,
+        10
+      ],
+      "text_raw": "REPGRTEURS.COM",
+      "text_corrected": "REPGRTEURS.COM",
+      "text_normalized": "repgrteurs.com",
+      "text_unaccent": "repgrteurs.com",
+      "confidence": 0.8422,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0116",
+      "video_id": "video_012",
+      "timestamp": 205.16,
+      "bbox": [
+        274,
+        312,
+        59,
+        10
+      ],
+      "text_raw": "REPGRTEURS.COM",
+      "text_corrected": "REPGRTEURS.COM",
+      "text_normalized": "repgrteurs.com",
+      "text_unaccent": "repgrteurs.com",
+      "confidence": 0.8894,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0117",
+      "video_id": "video_012",
+      "timestamp": 206.56,
+      "bbox": [
+        272,
+        312,
+        60,
+        10
+      ],
+      "text_raw": "REPOKES",
+      "text_corrected": "REPOKES",
+      "text_normalized": "repokes",
+      "text_unaccent": "repokes",
+      "confidence": 0.5812,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_012_f0127",
+      "video_id": "video_012",
+      "timestamp": 223.0,
+      "bbox": [
+        7,
+        101,
+        85,
+        50
+      ],
+      "text_raw": "BLITTED",
+      "text_corrected": "BLITTED",
+      "text_normalized": "blitted",
+      "text_unaccent": "blitted",
+      "confidence": 0.5365,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_012_f0130",
+      "video_id": "video_012",
+      "timestamp": 229.88,
+      "bbox": [
+        272,
+        311,
+        60,
+        11
+      ],
+      "text_raw": "REPOKTEURS.COM",
+      "text_corrected": "REPOKTEURS.COM",
+      "text_normalized": "repokteurs.com",
+      "text_unaccent": "repokteurs.com",
+      "confidence": 0.8483,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0132",
+      "video_id": "video_012",
+      "timestamp": 233.92,
+      "bbox": [
+        273,
+        312,
+        60,
+        9
+      ],
+      "text_raw": "REPGRTSURS.COM",
+      "text_corrected": "REPGRTSURS.COM",
+      "text_normalized": "repgrtsurs.com",
+      "text_unaccent": "repgrtsurs.com",
+      "confidence": 0.8325,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0139",
+      "video_id": "video_012",
+      "timestamp": 246.64,
+      "bbox": [
+        273,
+        312,
+        60,
+        10
+      ],
+      "text_raw": "REPORTEURS.COM",
+      "text_corrected": "REPORTEURS.COM",
+      "text_normalized": "reporteurs.com",
+      "text_unaccent": "reporteurs.com",
+      "confidence": 0.9169,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0142",
+      "video_id": "video_012",
+      "timestamp": 251.76,
+      "bbox": [
+        222,
+        79,
+        20,
+        16
+      ],
+      "text_raw": "SUA",
+      "text_corrected": "SUA",
+      "text_normalized": "sua",
+      "text_unaccent": "sua",
+      "confidence": 0.7284,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_012_f0142",
+      "video_id": "video_012",
+      "timestamp": 251.76,
+      "bbox": [
+        207,
+        93,
+        32,
+        22
+      ],
+      "text_raw": "18-000",
+      "text_corrected": "18-000",
+      "text_normalized": "18-000",
+      "text_unaccent": "18-000",
+      "confidence": 0.923,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0142",
+      "video_id": "video_012",
+      "timestamp": 251.76,
+      "bbox": [
+        262,
+        118,
+        52,
+        30
+      ],
+      "text_raw": "HUYETR",
+      "text_corrected": "HUYETR",
+      "text_normalized": "huyetr",
+      "text_unaccent": "huyetr",
+      "confidence": 0.875,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0142",
+      "video_id": "video_012",
+      "timestamp": 251.76,
+      "bbox": [
+        253,
+        143,
+        70,
+        43
+      ],
+      "text_raw": "20.000",
+      "text_corrected": "20.000",
+      "text_normalized": "20.000",
+      "text_unaccent": "20.000",
+      "confidence": 0.9829,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0142",
+      "video_id": "video_012",
+      "timestamp": 251.76,
+      "bbox": [
+        272,
+        312,
+        60,
+        10
+      ],
+      "text_raw": "REPORTEURS.COM",
+      "text_corrected": "REPORTEURS.COM",
+      "text_normalized": "reporteurs.com",
+      "text_unaccent": "reporteurs.com",
+      "confidence": 0.8818,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0144",
+      "video_id": "video_012",
+      "timestamp": 255.04,
+      "bbox": [
+        288,
+        313,
+        43,
+        7
+      ],
+      "text_raw": "EXTERRAGEY",
+      "text_corrected": "EXTERRAGEY",
+      "text_normalized": "exterragey",
+      "text_unaccent": "exterragey",
+      "confidence": 0.3766,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_012_f0145",
+      "video_id": "video_012",
+      "timestamp": 256.72,
+      "bbox": [
+        274,
+        312,
+        56,
+        9
+      ],
+      "text_raw": "REPORTEURS.COM",
+      "text_corrected": "REPORTEURS.COM",
+      "text_normalized": "reporteurs.com",
+      "text_unaccent": "reporteurs.com",
+      "confidence": 0.8498,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0147",
+      "video_id": "video_012",
+      "timestamp": 260.44,
+      "bbox": [
+        274,
+        312,
+        59,
+        10
+      ],
+      "text_raw": "REPORTEURS.COM",
+      "text_corrected": "REPORTEURS.COM",
+      "text_normalized": "reporteurs.com",
+      "text_unaccent": "reporteurs.com",
+      "confidence": 0.8977,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0150",
+      "video_id": "video_012",
+      "timestamp": 265.28,
+      "bbox": [
+        3,
+        84,
+        34,
+        20
+      ],
+      "text_raw": "HOTE",
+      "text_corrected": "HOTEL",
+      "text_normalized": "hotel",
+      "text_unaccent": "hotel",
+      "confidence": 0.9984,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_012_f0151",
+      "video_id": "video_012",
+      "timestamp": 266.92,
+      "bbox": [
+        274,
+        312,
+        57,
+        10
+      ],
+      "text_raw": "REPORTEURS.COM",
+      "text_corrected": "REPORTEURS.COM",
+      "text_normalized": "reporteurs.com",
+      "text_unaccent": "reporteurs.com",
+      "confidence": 0.8331,
+      "engine": "paddleocr_rec"
+    }
+  ]
+}

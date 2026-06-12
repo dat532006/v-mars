@@ -1,0 +1,2735 @@
+{
+  "video_id": "video_005",
+  "total_frames_scanned": 52,
+  "frames_with_text": 49,
+  "total_ocr_records": 143,
+  "frame_texts": [
+    {
+      "frame_id": "video_005_f0001",
+      "full_text": "VTVWORLD AUTHENIIC VIETNAM",
+      "full_text_normalized": "vtvworld autheniic vietnam",
+      "full_text_unaccent": "vtvworld autheniic vietnam"
+    },
+    {
+      "frame_id": "video_005_f0003",
+      "full_text": "ANYOUNG SCIENTIST CONTRIBUTES TO HOMELAND'S DEYELOPMENT 0816",
+      "full_text_normalized": "anyoung scientist contributes to homeland's deyelopment 0816",
+      "full_text_unaccent": "anyoung scientist contributes to homeland's deyelopment 0816"
+    },
+    {
+      "frame_id": "video_005_f0004",
+      "full_text": "Vided VIA 08.16",
+      "full_text_normalized": "vided via 08.16",
+      "full_text_unaccent": "vided via 08.16"
+    },
+    {
+      "frame_id": "video_005_f0005",
+      "full_text": "VIAL 0816Harci",
+      "full_text_normalized": "vial 0816harci",
+      "full_text_unaccent": "vial 0816harci"
+    },
+    {
+      "frame_id": "video_005_f0006",
+      "full_text": "0311000001",
+      "full_text_normalized": "0311000001",
+      "full_text_unaccent": "0311000001"
+    },
+    {
+      "frame_id": "video_005_f0007",
+      "full_text": "Wad 0816 Hanci",
+      "full_text_normalized": "wad 0816 hanci",
+      "full_text_unaccent": "wad 0816 hanci"
+    },
+    {
+      "frame_id": "video_005_f0008",
+      "full_text": "VIVAD",
+      "full_text_normalized": "vivad",
+      "full_text_unaccent": "vivad"
+    },
+    {
+      "frame_id": "video_005_f0009",
+      "full_text": "VA NGUYEN MINH QUANG Co-Founder, Mekong Environment Forum (MEF) 16",
+      "full_text_normalized": "va nguyen minh quang co-founder, mekong environment forum (mef) 16",
+      "full_text_unaccent": "va nguyen minh quang co-founder, mekong environment forum (mef) 16"
+    },
+    {
+      "frame_id": "video_005_f0010",
+      "full_text": "CHtAA INTERNATIONAL CONFERENCE TAL CHANGE, AGRICULTURE SUSTAINABILITY,AND DEVELOPMENT IN THE LOWER MEKONG BASIN March 16-18,2017 I University of Phnom PenhPhnom PenhCambodia In Dept, of Natural Resource Managment and Development/In 1991 ington University and University of North Carolina Chay 0816 Fai",
+      "full_text_normalized": "chtaa international conference tal change, agriculture sustainability,and development in the lower mekong basin march 16-18,2017 i university of phnom penhphnom penhcambodia in dept, of natural resource managment and development/in 1991 ington university and university of north carolina chay 0816 fai",
+      "full_text_unaccent": "chtaa international conference tal change, agriculture sustainability,and development in the lower mekong basin march 16-18,2017 i university of phnom penhphnom penhcambodia in dept, of natural resource managment and development/in 1991 ington university and university of north carolina chay 0816 fai"
+    },
+    {
+      "frame_id": "video_005_f0011",
+      "full_text": "HOITHAOCTE AN NINH VA PHA RIEN BIEN HOP TAC QUOC A CHIA VINHNGHIEM AU-A HIG LEVE OP MARITIM FIRM ELOPMENT TERNATIONAL COOPERA ASIAN EXPERIENC 816",
+      "full_text_normalized": "hoithaocte an ninh va pha rien bien hop tac quoc a chia vinhnghiem au-a hig leve op maritim firm elopment ternational coopera asian experienc 816",
+      "full_text_unaccent": "hoithaocte an ninh va pha rien bien hop tac quoc a chia vinhnghiem au-a hig leve op maritim firm elopment ternational coopera asian experienc 816"
+    },
+    {
+      "frame_id": "video_005_f0012",
+      "full_text": "BIEN NGHIEM AU-A OP ELOPMENT ASIAN EXPERIENCE SHARIN in va Ninanting 0816a",
+      "full_text_normalized": "bien nghiem au-a op elopment asian experience sharin in va ninanting 0816a",
+      "full_text_unaccent": "bien nghiem au-a op elopment asian experience sharin in va ninanting 0816a"
+    },
+    {
+      "frame_id": "video_005_f0013",
+      "full_text": "VIAN VR4 CONSIGHTED",
+      "full_text_normalized": "vian vr4 consighted",
+      "full_text_unaccent": "vian vr4 consighted"
+    },
+    {
+      "frame_id": "video_005_f0014",
+      "full_text": "Vian 08 16a",
+      "full_text_normalized": "vian 08 16a",
+      "full_text_unaccent": "vian 08 16a"
+    },
+    {
+      "frame_id": "video_005_f0015",
+      "full_text": "mar live World 0816Hari",
+      "full_text_normalized": "mar live world 0816hari",
+      "full_text_unaccent": "mar live world 0816hari"
+    },
+    {
+      "frame_id": "video_005_f0016",
+      "full_text": "NA 08 16HIT",
+      "full_text_normalized": "na 08 16hit",
+      "full_text_unaccent": "na 08 16hit"
+    },
+    {
+      "frame_id": "video_005_f0017",
+      "full_text": "WAD 0816 Harci",
+      "full_text_normalized": "wad 0816 harci",
+      "full_text_unaccent": "wad 0816 harci"
+    },
+    {
+      "frame_id": "video_005_f0019",
+      "full_text": "0817 Harci",
+      "full_text_normalized": "0817 harci",
+      "full_text_unaccent": "0817 harci"
+    },
+    {
+      "frame_id": "video_005_f0020",
+      "full_text": "08 17ai",
+      "full_text_normalized": "08 17ai",
+      "full_text_unaccent": "08 17ai"
+    },
+    {
+      "frame_id": "video_005_f0021",
+      "full_text": "\"\"training FF Workshop2 ACCELERATING CLIMATE ADAPTIVE CAPACITY THROUGH MULTI-ACTOR APPROACH CARMA PROJECT)",
+      "full_text_normalized": "\"\"training ff workshop2 accelerating climate adaptive capacity through multi-actor approach carma project)",
+      "full_text_unaccent": "\"\"training ff workshop2 accelerating climate adaptive capacity through multi-actor approach carma project)"
+    },
+    {
+      "frame_id": "video_005_f0022",
+      "full_text": "OBLIER OMER",
+      "full_text_normalized": "oblier omer",
+      "full_text_unaccent": "oblier omer"
+    },
+    {
+      "frame_id": "video_005_f0023",
+      "full_text": "YN4 0817ari",
+      "full_text_normalized": "yn4 0817ari",
+      "full_text_unaccent": "yn4 0817ari"
+    },
+    {
+      "frame_id": "video_005_f0024",
+      "full_text": "Viard 0817",
+      "full_text_normalized": "viard 0817",
+      "full_text_unaccent": "viard 0817"
+    },
+    {
+      "frame_id": "video_005_f0025",
+      "full_text": "NGUYEN MINH QUANG Co-Founder, Mekong Environment Forum (MEF)",
+      "full_text_normalized": "nguyen minh quang co-founder, mekong environment forum (mef)",
+      "full_text_unaccent": "nguyen minh quang co-founder, mekong environment forum (mef)"
+    },
+    {
+      "frame_id": "video_005_f0026",
+      "full_text": "NAD COLTHING",
+      "full_text_normalized": "nad colthing",
+      "full_text_unaccent": "nad colthing"
+    },
+    {
+      "frame_id": "video_005_f0027",
+      "full_text": "Yff 0817",
+      "full_text_normalized": "yff 0817",
+      "full_text_unaccent": "yff 0817"
+    },
+    {
+      "frame_id": "video_005_f0028",
+      "full_text": "VIA 0817 Harci",
+      "full_text_normalized": "via 0817 harci",
+      "full_text_unaccent": "via 0817 harci"
+    },
+    {
+      "frame_id": "video_005_f0029",
+      "full_text": "0817ari",
+      "full_text_normalized": "0817ari",
+      "full_text_unaccent": "0817ari"
+    },
+    {
+      "frame_id": "video_005_f0030",
+      "full_text": "FF 08 17 ai",
+      "full_text_normalized": "ff 08 17 ai",
+      "full_text_unaccent": "ff 08 17 ai"
+    },
+    {
+      "frame_id": "video_005_f0031",
+      "full_text": "VI4 GRANDING",
+      "full_text_normalized": "vi4 granding",
+      "full_text_unaccent": "vi4 granding"
+    },
+    {
+      "frame_id": "video_005_f0032",
+      "full_text": "VI44 CONTING",
+      "full_text_normalized": "vi44 conting",
+      "full_text_unaccent": "vi44 conting"
+    },
+    {
+      "frame_id": "video_005_f0033",
+      "full_text": "VI44 LEVAN HIEU Deputy HeadGeography Pedagogy Department Faculty of ducationCan Tho University Carting",
+      "full_text_normalized": "vi44 levan hieu deputy headgeography pedagogy department faculty of ducationcan tho university carting",
+      "full_text_unaccent": "vi44 levan hieu deputy headgeography pedagogy department faculty of ducationcan tho university carting"
+    },
+    {
+      "frame_id": "video_005_f0034",
+      "full_text": "VI44 LEVAN HIEU Deputy HedGeography Pedagogy Department F Faculty of Education, Can Tho University Galling",
+      "full_text_normalized": "vi44 levan hieu deputy hedgeography pedagogy department f faculty of education, cần thơ university galling",
+      "full_text_unaccent": "vi44 levan hieu deputy hedgeography pedagogy department f faculty of education, can tho university galling"
+    },
+    {
+      "frame_id": "video_005_f0035",
+      "full_text": "VI44 LEVAN HIEU Deputy HeadGeography Pedagogy Department Faculty of Education, Can Tho University",
+      "full_text_normalized": "vi44 levan hieu deputy headgeography pedagogy department faculty of education, cần thơ university",
+      "full_text_unaccent": "vi44 levan hieu deputy headgeography pedagogy department faculty of education, can tho university"
+    },
+    {
+      "frame_id": "video_005_f0036",
+      "full_text": "VIA LEVAN HIEU Deputy HeadGeography Pedagogy Department Faculty of Education, Can Tho University garling",
+      "full_text_normalized": "via levan hieu deputy headgeography pedagogy department faculty of education, cần thơ university garling",
+      "full_text_unaccent": "via levan hieu deputy headgeography pedagogy department faculty of education, can tho university garling"
+    },
+    {
+      "frame_id": "video_005_f0037",
+      "full_text": "VI4 LEVAN HIEU Deputy HeadGeography Pedagogy Department Facult of Education Can Tho University",
+      "full_text_normalized": "vi4 levan hieu deputy headgeography pedagogy department facult of education cần thơ university",
+      "full_text_unaccent": "vi4 levan hieu deputy headgeography pedagogy department facult of education can tho university"
+    },
+    {
+      "frame_id": "video_005_f0038",
+      "full_text": "VA LEVAN HIEU Deputy HedGeography Pedagogy Department E Faculty of Education, Can Tho University",
+      "full_text_normalized": "va levan hieu deputy hedgeography pedagogy department e faculty of education, cần thơ university",
+      "full_text_unaccent": "va levan hieu deputy hedgeography pedagogy department e faculty of education, can tho university"
+    },
+    {
+      "frame_id": "video_005_f0039",
+      "full_text": "VA Carting",
+      "full_text_normalized": "va carting",
+      "full_text_unaccent": "va carting"
+    },
+    {
+      "frame_id": "video_005_f0040",
+      "full_text": "VA",
+      "full_text_normalized": "va",
+      "full_text_unaccent": "va"
+    },
+    {
+      "frame_id": "video_005_f0041",
+      "full_text": "VIV4 VN4 BLEET",
+      "full_text_normalized": "viv4 vn4 bleet",
+      "full_text_unaccent": "viv4 vn4 bleet"
+    },
+    {
+      "frame_id": "video_005_f0042",
+      "full_text": "WIND",
+      "full_text_normalized": "wind",
+      "full_text_unaccent": "wind"
+    },
+    {
+      "frame_id": "video_005_f0043",
+      "full_text": "TA",
+      "full_text_normalized": "ta",
+      "full_text_unaccent": "ta"
+    },
+    {
+      "frame_id": "video_005_f0044",
+      "full_text": "VA 08:18had",
+      "full_text_normalized": "va 08:18had",
+      "full_text_unaccent": "va 08:18had"
+    },
+    {
+      "frame_id": "video_005_f0045",
+      "full_text": "VA",
+      "full_text_normalized": "va",
+      "full_text_unaccent": "va"
+    },
+    {
+      "frame_id": "video_005_f0046",
+      "full_text": "0818 a",
+      "full_text_normalized": "0818 a",
+      "full_text_unaccent": "0818 a"
+    },
+    {
+      "frame_id": "video_005_f0047",
+      "full_text": "0818",
+      "full_text_normalized": "0818",
+      "full_text_unaccent": "0818"
+    },
+    {
+      "frame_id": "video_005_f0048",
+      "full_text": "VM ana IA 0818",
+      "full_text_normalized": "vm ana ia 0818",
+      "full_text_unaccent": "vm ana ia 0818"
+    },
+    {
+      "frame_id": "video_005_f0049",
+      "full_text": "VTVWORLD AUTHENTIC VIETNAM",
+      "full_text_normalized": "vtvworld authentic vietnam",
+      "full_text_unaccent": "vtvworld authentic vietnam"
+    },
+    {
+      "frame_id": "video_005_f0050",
+      "full_text": "VTVWORLD AUTHENTIC VIETNAM Subscribe",
+      "full_text_normalized": "vtvworld authentic vietnam subscribe",
+      "full_text_unaccent": "vtvworld authentic vietnam subscribe"
+    },
+    {
+      "frame_id": "video_005_f0051",
+      "full_text": "VTVWORLD AUTHENTIC VIETNAM",
+      "full_text_normalized": "vtvworld authentic vietnam",
+      "full_text_unaccent": "vtvworld authentic vietnam"
+    }
+  ],
+  "ocr_details": [
+    {
+      "frame_id": "video_005_f0001",
+      "video_id": "video_005",
+      "timestamp": 2.44,
+      "bbox": [
+        140,
+        181,
+        54,
+        13
+      ],
+      "text_raw": "VTVWORLD",
+      "text_corrected": "VTVWORLD",
+      "text_normalized": "vtvworld",
+      "text_unaccent": "vtvworld",
+      "confidence": 0.9707,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0001",
+      "video_id": "video_005",
+      "timestamp": 2.44,
+      "bbox": [
+        89,
+        223,
+        159,
+        20
+      ],
+      "text_raw": "AUTHENIIC VIETNAM",
+      "text_corrected": "AUTHENIIC VIETNAM",
+      "text_normalized": "autheniic vietnam",
+      "text_unaccent": "autheniic vietnam",
+      "confidence": 0.9792,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0003",
+      "video_id": "video_005",
+      "timestamp": 10.24,
+      "bbox": [
+        79,
+        273,
+        225,
+        14
+      ],
+      "text_raw": "ANYOUNG SCIENTIST CONTRIBUTES TO HOMELAND'S DEYELOPMENT",
+      "text_corrected": "ANYOUNG SCIENTIST CONTRIBUTES TO HOMELAND'S DEYELOPMENT",
+      "text_normalized": "anyoung scientist contributes to homeland's deyelopment",
+      "text_unaccent": "anyoung scientist contributes to homeland's deyelopment",
+      "confidence": 0.8576,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0003",
+      "video_id": "video_005",
+      "timestamp": 10.24,
+      "bbox": [
+        34,
+        298,
+        46,
+        14
+      ],
+      "text_raw": "0816",
+      "text_corrected": "0816",
+      "text_normalized": "0816",
+      "text_unaccent": "0816",
+      "confidence": 0.8562,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0004",
+      "video_id": "video_005",
+      "timestamp": 14.16,
+      "bbox": [
+        26,
+        24,
+        42,
+        22
+      ],
+      "text_raw": "Vided",
+      "text_corrected": "Vided",
+      "text_normalized": "vided",
+      "text_unaccent": "vided",
+      "confidence": 0.4349,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0004",
+      "video_id": "video_005",
+      "timestamp": 14.16,
+      "bbox": [
+        218,
+        223,
+        96,
+        71
+      ],
+      "text_raw": "VIA",
+      "text_corrected": "VIA",
+      "text_normalized": "via",
+      "text_unaccent": "via",
+      "confidence": 0.6903,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0004",
+      "video_id": "video_005",
+      "timestamp": 14.16,
+      "bbox": [
+        34,
+        294,
+        49,
+        21
+      ],
+      "text_raw": "08.16",
+      "text_corrected": "08.16",
+      "text_normalized": "08.16",
+      "text_unaccent": "08.16",
+      "confidence": 0.8252,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0005",
+      "video_id": "video_005",
+      "timestamp": 16.4,
+      "bbox": [
+        25,
+        24,
+        42,
+        21
+      ],
+      "text_raw": "VIAL",
+      "text_corrected": "VIAL",
+      "text_normalized": "vial",
+      "text_unaccent": "vial",
+      "confidence": 0.3461,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0005",
+      "video_id": "video_005",
+      "timestamp": 16.4,
+      "bbox": [
+        35,
+        299,
+        47,
+        14
+      ],
+      "text_raw": "0816Harci",
+      "text_corrected": "0816Harci",
+      "text_normalized": "0816harci",
+      "text_unaccent": "0816harci",
+      "confidence": 0.8374,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0006",
+      "video_id": "video_005",
+      "timestamp": 18.56,
+      "bbox": [
+        33,
+        297,
+        48,
+        17
+      ],
+      "text_raw": "0311000001",
+      "text_corrected": "0311000001",
+      "text_normalized": "0311000001",
+      "text_unaccent": "0311000001",
+      "confidence": 0.3498,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0007",
+      "video_id": "video_005",
+      "timestamp": 22.84,
+      "bbox": [
+        24,
+        23,
+        44,
+        24
+      ],
+      "text_raw": "Wad",
+      "text_corrected": "Wad",
+      "text_normalized": "wad",
+      "text_unaccent": "wad",
+      "confidence": 0.3601,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0007",
+      "video_id": "video_005",
+      "timestamp": 22.84,
+      "bbox": [
+        35,
+        299,
+        46,
+        14
+      ],
+      "text_raw": "0816 Hanci",
+      "text_corrected": "0816 Hanci",
+      "text_normalized": "0816 hanci",
+      "text_unaccent": "0816 hanci",
+      "confidence": 0.8107,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0008",
+      "video_id": "video_005",
+      "timestamp": 28.12,
+      "bbox": [
+        22,
+        21,
+        47,
+        27
+      ],
+      "text_raw": "VIVAD",
+      "text_corrected": "VIVAD",
+      "text_normalized": "vivad",
+      "text_unaccent": "vivad",
+      "confidence": 0.4369,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0009",
+      "video_id": "video_005",
+      "timestamp": 32.08,
+      "bbox": [
+        26,
+        25,
+        34,
+        19
+      ],
+      "text_raw": "VA",
+      "text_corrected": "VA",
+      "text_normalized": "va",
+      "text_unaccent": "va",
+      "confidence": 0.3295,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0009",
+      "video_id": "video_005",
+      "timestamp": 32.08,
+      "bbox": [
+        77,
+        261,
+        93,
+        17
+      ],
+      "text_raw": "NGUYEN MINH QUANG",
+      "text_corrected": "NGUYEN MINH QUANG",
+      "text_normalized": "nguyen minh quang",
+      "text_unaccent": "nguyen minh quang",
+      "confidence": 0.9546,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0009",
+      "video_id": "video_005",
+      "timestamp": 32.08,
+      "bbox": [
+        73,
+        276,
+        192,
+        21
+      ],
+      "text_raw": "Co-Founder, Mekong Environment Forum (MEF)",
+      "text_corrected": "Co-Founder, Mekong Environment Forum (MEF)",
+      "text_normalized": "co-founder, mekong environment forum (mef)",
+      "text_unaccent": "co-founder, mekong environment forum (mef)",
+      "confidence": 0.8911,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0009",
+      "video_id": "video_005",
+      "timestamp": 32.08,
+      "bbox": [
+        35,
+        298,
+        48,
+        14
+      ],
+      "text_raw": "16",
+      "text_corrected": "16",
+      "text_normalized": "16",
+      "text_unaccent": "16",
+      "confidence": 0.9649,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0010",
+      "video_id": "video_005",
+      "timestamp": 35.44,
+      "bbox": [
+        29,
+        26,
+        36,
+        18
+      ],
+      "text_raw": "CHtAA",
+      "text_corrected": "CHtAA",
+      "text_normalized": "chtaa",
+      "text_unaccent": "chtaa",
+      "confidence": 0.8044,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0010",
+      "video_id": "video_005",
+      "timestamp": 35.44,
+      "bbox": [
+        15,
+        52,
+        139,
+        20
+      ],
+      "text_raw": "INTERNATIONAL CONFERENCE",
+      "text_corrected": "INTERNATIONAL CONFERENCE",
+      "text_normalized": "international conference",
+      "text_unaccent": "international conference",
+      "confidence": 0.9792,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0010",
+      "video_id": "video_005",
+      "timestamp": 35.44,
+      "bbox": [
+        0,
+        73,
+        225,
+        19
+      ],
+      "text_raw": "TAL CHANGE, AGRICULTURE SUSTAINABILITY,AND",
+      "text_corrected": "TAL CHANGE, AGRICULTURE SUSTAINABILITY,AND",
+      "text_normalized": "tal change, agriculture sustainability,and",
+      "text_unaccent": "tal change, agriculture sustainability,and",
+      "confidence": 0.9282,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0010",
+      "video_id": "video_005",
+      "timestamp": 35.44,
+      "bbox": [
+        1,
+        97,
+        209,
+        13
+      ],
+      "text_raw": "DEVELOPMENT IN THE LOWER MEKONG BASIN",
+      "text_corrected": "DEVELOPMENT IN THE LOWER MEKONG BASIN",
+      "text_normalized": "development in the lower mekong basin",
+      "text_unaccent": "development in the lower mekong basin",
+      "confidence": 0.9556,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0010",
+      "video_id": "video_005",
+      "timestamp": 35.44,
+      "bbox": [
+        51,
+        116,
+        73,
+        13
+      ],
+      "text_raw": "March 16-18,2017",
+      "text_corrected": "March 16-18,2017",
+      "text_normalized": "march 16-18,2017",
+      "text_unaccent": "march 16-18,2017",
+      "confidence": 0.9455,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0010",
+      "video_id": "video_005",
+      "timestamp": 35.44,
+      "bbox": [
+        0,
+        136,
+        186,
+        13
+      ],
+      "text_raw": "I University of Phnom PenhPhnom PenhCambodia",
+      "text_corrected": "I University of Phnom PenhPhnom PenhCambodia",
+      "text_normalized": "i university of phnom penhphnom penhcambodia",
+      "text_unaccent": "i university of phnom penhphnom penhcambodia",
+      "confidence": 0.9252,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0010",
+      "video_id": "video_005",
+      "timestamp": 35.44,
+      "bbox": [
+        0,
+        155,
+        194,
+        15
+      ],
+      "text_raw": "In Dept, of Natural Resource Managment and Development/In 1991",
+      "text_corrected": "In Dept, of Natural Resource Managment and Development/In 1991",
+      "text_normalized": "in dept, of natural resource managment and development/in 1991",
+      "text_unaccent": "in dept, of natural resource managment and development/in 1991",
+      "confidence": 0.795,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0010",
+      "video_id": "video_005",
+      "timestamp": 35.44,
+      "bbox": [
+        0,
+        171,
+        200,
+        19
+      ],
+      "text_raw": "ington University and University of North Carolina Chay",
+      "text_corrected": "ington University and University of North Carolina Chay",
+      "text_normalized": "ington university and university of north carolina chay",
+      "text_unaccent": "ington university and university of north carolina chay",
+      "confidence": 0.8774,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0010",
+      "video_id": "video_005",
+      "timestamp": 35.44,
+      "bbox": [
+        36,
+        300,
+        45,
+        11
+      ],
+      "text_raw": "0816 Fai",
+      "text_corrected": "0816 Fai",
+      "text_normalized": "0816 fai",
+      "text_unaccent": "0816 fai",
+      "confidence": 0.8232,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0011",
+      "video_id": "video_005",
+      "timestamp": 38.08,
+      "bbox": [
+        136,
+        9,
+        109,
+        25
+      ],
+      "text_raw": "HOITHAOCTE",
+      "text_corrected": "HOITHAOCTE",
+      "text_normalized": "hoithaocte",
+      "text_unaccent": "hoithaocte",
+      "confidence": 0.9367,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0011",
+      "video_id": "video_005",
+      "timestamp": 38.08,
+      "bbox": [
+        112,
+        33,
+        86,
+        20
+      ],
+      "text_raw": "AN NINH VA PHA",
+      "text_corrected": "AN NINH VA PHA",
+      "text_normalized": "an ninh va pha",
+      "text_unaccent": "an ninh va pha",
+      "confidence": 0.9321,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0011",
+      "video_id": "video_005",
+      "timestamp": 38.08,
+      "bbox": [
+        213,
+        34,
+        55,
+        17
+      ],
+      "text_raw": "RIEN BIEN",
+      "text_corrected": "RIEN BIEN",
+      "text_normalized": "rien bien",
+      "text_unaccent": "rien bien",
+      "confidence": 0.9661,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0011",
+      "video_id": "video_005",
+      "timestamp": 38.08,
+      "bbox": [
+        55,
+        54,
+        88,
+        24
+      ],
+      "text_raw": "HOP TAC QUOC",
+      "text_corrected": "HOP TAC QUOC",
+      "text_normalized": "hop tac quoc",
+      "text_unaccent": "hop tac quoc",
+      "confidence": 0.9156,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0011",
+      "video_id": "video_005",
+      "timestamp": 38.08,
+      "bbox": [
+        159,
+        56,
+        46,
+        18
+      ],
+      "text_raw": "A CHIA",
+      "text_corrected": "A CHIA",
+      "text_normalized": "a chia",
+      "text_unaccent": "a chia",
+      "confidence": 0.9203,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0011",
+      "video_id": "video_005",
+      "timestamp": 38.08,
+      "bbox": [
+        213,
+        53,
+        79,
+        21
+      ],
+      "text_raw": "VINHNGHIEM",
+      "text_corrected": "VINHNGHIEM",
+      "text_normalized": "vinhnghiem",
+      "text_unaccent": "vinhnghiem",
+      "confidence": 0.9011,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0011",
+      "video_id": "video_005",
+      "timestamp": 38.08,
+      "bbox": [
+        287,
+        60,
+        35,
+        10
+      ],
+      "text_raw": "AU-A",
+      "text_corrected": "AU-A",
+      "text_normalized": "au-a",
+      "text_unaccent": "au-a",
+      "confidence": 0.8796,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0011",
+      "video_id": "video_005",
+      "timestamp": 38.08,
+      "bbox": [
+        126,
+        88,
+        20,
+        17
+      ],
+      "text_raw": "HIG",
+      "text_corrected": "HIG",
+      "text_normalized": "hig",
+      "text_unaccent": "hig",
+      "confidence": 0.9966,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0011",
+      "video_id": "video_005",
+      "timestamp": 38.08,
+      "bbox": [
+        156,
+        86,
+        27,
+        19
+      ],
+      "text_raw": "LEVE",
+      "text_corrected": "LEVE",
+      "text_normalized": "leve",
+      "text_unaccent": "leve",
+      "confidence": 0.988,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0011",
+      "video_id": "video_005",
+      "timestamp": 38.08,
+      "bbox": [
+        237,
+        85,
+        20,
+        18
+      ],
+      "text_raw": "OP",
+      "text_corrected": "OP",
+      "text_normalized": "op",
+      "text_unaccent": "op",
+      "confidence": 0.9933,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0011",
+      "video_id": "video_005",
+      "timestamp": 38.08,
+      "bbox": [
+        83,
+        109,
+        50,
+        18
+      ],
+      "text_raw": "MARITIM",
+      "text_corrected": "MARITIM",
+      "text_normalized": "maritim",
+      "text_unaccent": "maritim",
+      "confidence": 0.9827,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0011",
+      "video_id": "video_005",
+      "timestamp": 38.08,
+      "bbox": [
+        161,
+        109,
+        17,
+        13
+      ],
+      "text_raw": "FIRM",
+      "text_corrected": "FIRM",
+      "text_normalized": "firm",
+      "text_unaccent": "firm",
+      "confidence": 0.5979,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0011",
+      "video_id": "video_005",
+      "timestamp": 38.08,
+      "bbox": [
+        239,
+        106,
+        59,
+        18
+      ],
+      "text_raw": "ELOPMENT",
+      "text_corrected": "ELOPMENT",
+      "text_normalized": "elopment",
+      "text_unaccent": "elopment",
+      "confidence": 0.9972,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0011",
+      "video_id": "video_005",
+      "timestamp": 38.08,
+      "bbox": [
+        0,
+        128,
+        125,
+        24
+      ],
+      "text_raw": "TERNATIONAL COOPERA",
+      "text_corrected": "TERNATIONAL COOPERA",
+      "text_normalized": "ternational coopera",
+      "text_unaccent": "ternational coopera",
+      "confidence": 0.9758,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0011",
+      "video_id": "video_005",
+      "timestamp": 38.08,
+      "bbox": [
+        242,
+        126,
+        93,
+        20
+      ],
+      "text_raw": "ASIAN EXPERIENC",
+      "text_corrected": "ASIAN EXPERIENC",
+      "text_normalized": "asian experienc",
+      "text_unaccent": "asian experienc",
+      "confidence": 0.9372,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0011",
+      "video_id": "video_005",
+      "timestamp": 38.08,
+      "bbox": [
+        33,
+        297,
+        51,
+        17
+      ],
+      "text_raw": "816",
+      "text_corrected": "816",
+      "text_normalized": "816",
+      "text_unaccent": "816",
+      "confidence": 0.8962,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0012",
+      "video_id": "video_005",
+      "timestamp": 39.68,
+      "bbox": [
+        2,
+        40,
+        25,
+        16
+      ],
+      "text_raw": "BIEN",
+      "text_corrected": "BIEN",
+      "text_normalized": "bien",
+      "text_unaccent": "bien",
+      "confidence": 0.9967,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0012",
+      "video_id": "video_005",
+      "timestamp": 39.68,
+      "bbox": [
+        0,
+        57,
+        80,
+        20
+      ],
+      "text_raw": "NGHIEM AU-A",
+      "text_corrected": "NGHIEM AU-A",
+      "text_normalized": "nghiem au-a",
+      "text_unaccent": "nghiem au-a",
+      "confidence": 0.9268,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0012",
+      "video_id": "video_005",
+      "timestamp": 39.68,
+      "bbox": [
+        0,
+        87,
+        17,
+        18
+      ],
+      "text_raw": "OP",
+      "text_corrected": "OP",
+      "text_normalized": "op",
+      "text_unaccent": "op",
+      "confidence": 0.9885,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0012",
+      "video_id": "video_005",
+      "timestamp": 39.68,
+      "bbox": [
+        0,
+        107,
+        56,
+        17
+      ],
+      "text_raw": "ELOPMENT",
+      "text_corrected": "ELOPMENT",
+      "text_normalized": "elopment",
+      "text_unaccent": "elopment",
+      "confidence": 0.997,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0012",
+      "video_id": "video_005",
+      "timestamp": 39.68,
+      "bbox": [
+        3,
+        125,
+        135,
+        20
+      ],
+      "text_raw": "ASIAN EXPERIENCE SHARIN",
+      "text_corrected": "ASIAN EXPERIENCE SHARIN",
+      "text_normalized": "asian experience sharin",
+      "text_unaccent": "asian experience sharin",
+      "confidence": 0.9534,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0012",
+      "video_id": "video_005",
+      "timestamp": 39.68,
+      "bbox": [
+        1,
+        248,
+        11,
+        7
+      ],
+      "text_raw": "in",
+      "text_corrected": "in",
+      "text_normalized": "in",
+      "text_unaccent": "in",
+      "confidence": 0.5974,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0012",
+      "video_id": "video_005",
+      "timestamp": 39.68,
+      "bbox": [
+        1,
+        255,
+        48,
+        11
+      ],
+      "text_raw": "va Ninanting",
+      "text_corrected": "va Ninanting",
+      "text_normalized": "va ninanting",
+      "text_unaccent": "va ninanting",
+      "confidence": 0.3126,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0012",
+      "video_id": "video_005",
+      "timestamp": 39.68,
+      "bbox": [
+        35,
+        299,
+        47,
+        14
+      ],
+      "text_raw": "0816a",
+      "text_corrected": "0816a",
+      "text_normalized": "0816a",
+      "text_unaccent": "0816a",
+      "confidence": 0.888,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0013",
+      "video_id": "video_005",
+      "timestamp": 40.96,
+      "bbox": [
+        25,
+        22,
+        43,
+        25
+      ],
+      "text_raw": "VIAN",
+      "text_corrected": "VIAN",
+      "text_normalized": "vian",
+      "text_unaccent": "vian",
+      "confidence": 0.4577,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0013",
+      "video_id": "video_005",
+      "timestamp": 40.96,
+      "bbox": [
+        232,
+        227,
+        76,
+        60
+      ],
+      "text_raw": "VR4",
+      "text_corrected": "VR4",
+      "text_normalized": "vr4",
+      "text_unaccent": "vr4",
+      "confidence": 0.8599,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0013",
+      "video_id": "video_005",
+      "timestamp": 40.96,
+      "bbox": [
+        34,
+        299,
+        49,
+        14
+      ],
+      "text_raw": "CONSIGHTED",
+      "text_corrected": "CONSIGHTED",
+      "text_normalized": "consighted",
+      "text_unaccent": "consighted",
+      "confidence": 0.3183,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0014",
+      "video_id": "video_005",
+      "timestamp": 42.04,
+      "bbox": [
+        23,
+        21,
+        45,
+        27
+      ],
+      "text_raw": "Vian",
+      "text_corrected": "Vian",
+      "text_normalized": "vian",
+      "text_unaccent": "vian",
+      "confidence": 0.3965,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0014",
+      "video_id": "video_005",
+      "timestamp": 42.04,
+      "bbox": [
+        35,
+        299,
+        48,
+        14
+      ],
+      "text_raw": "08 16a",
+      "text_corrected": "08 16a",
+      "text_normalized": "08 16a",
+      "text_unaccent": "08 16a",
+      "confidence": 0.82,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0015",
+      "video_id": "video_005",
+      "timestamp": 42.72,
+      "bbox": [
+        14,
+        106,
+        31,
+        14
+      ],
+      "text_raw": "mar",
+      "text_corrected": "mar",
+      "text_normalized": "mar",
+      "text_unaccent": "mar",
+      "confidence": 0.303,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0015",
+      "video_id": "video_005",
+      "timestamp": 42.72,
+      "bbox": [
+        17,
+        120,
+        38,
+        13
+      ],
+      "text_raw": "live World",
+      "text_corrected": "live World",
+      "text_normalized": "live world",
+      "text_unaccent": "live world",
+      "confidence": 0.8426,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0015",
+      "video_id": "video_005",
+      "timestamp": 42.72,
+      "bbox": [
+        35,
+        299,
+        47,
+        14
+      ],
+      "text_raw": "0816Hari",
+      "text_corrected": "0816Hari",
+      "text_normalized": "0816hari",
+      "text_unaccent": "0816hari",
+      "confidence": 0.8242,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0016",
+      "video_id": "video_005",
+      "timestamp": 43.68,
+      "bbox": [
+        27,
+        25,
+        35,
+        19
+      ],
+      "text_raw": "NA",
+      "text_corrected": "NA",
+      "text_normalized": "na",
+      "text_unaccent": "na",
+      "confidence": 0.4063,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0016",
+      "video_id": "video_005",
+      "timestamp": 43.68,
+      "bbox": [
+        35,
+        299,
+        47,
+        14
+      ],
+      "text_raw": "08 16HIT",
+      "text_corrected": "08 16HIT",
+      "text_normalized": "08 16hit",
+      "text_unaccent": "08 16hit",
+      "confidence": 0.5288,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0017",
+      "video_id": "video_005",
+      "timestamp": 48.64,
+      "bbox": [
+        25,
+        24,
+        41,
+        21
+      ],
+      "text_raw": "WAD",
+      "text_corrected": "WAD",
+      "text_normalized": "wad",
+      "text_unaccent": "wad",
+      "confidence": 0.3943,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0017",
+      "video_id": "video_005",
+      "timestamp": 48.64,
+      "bbox": [
+        37,
+        300,
+        43,
+        11
+      ],
+      "text_raw": "0816 Harci",
+      "text_corrected": "0816 Harci",
+      "text_normalized": "0816 harci",
+      "text_unaccent": "0816 harci",
+      "confidence": 0.8571,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0019",
+      "video_id": "video_005",
+      "timestamp": 56.44,
+      "bbox": [
+        36,
+        299,
+        46,
+        14
+      ],
+      "text_raw": "0817 Harci",
+      "text_corrected": "0817 Harci",
+      "text_normalized": "0817 harci",
+      "text_unaccent": "0817 harci",
+      "confidence": 0.8893,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0020",
+      "video_id": "video_005",
+      "timestamp": 59.48,
+      "bbox": [
+        35,
+        299,
+        49,
+        14
+      ],
+      "text_raw": "08 17ai",
+      "text_corrected": "08 17ai",
+      "text_normalized": "08 17ai",
+      "text_unaccent": "08 17ai",
+      "confidence": 0.8067,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0021",
+      "video_id": "video_005",
+      "timestamp": 62.52,
+      "bbox": [
+        8,
+        7,
+        142,
+        85
+      ],
+      "text_raw": "\"\"training",
+      "text_corrected": "\"\"training",
+      "text_normalized": "\"\"training",
+      "text_unaccent": "\"\"training",
+      "confidence": 0.7647,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0021",
+      "video_id": "video_005",
+      "timestamp": 62.52,
+      "bbox": [
+        297,
+        27,
+        18,
+        18
+      ],
+      "text_raw": "FF",
+      "text_corrected": "FF",
+      "text_normalized": "ff",
+      "text_unaccent": "ff",
+      "confidence": 0.4156,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0021",
+      "video_id": "video_005",
+      "timestamp": 62.52,
+      "bbox": [
+        45,
+        72,
+        139,
+        54
+      ],
+      "text_raw": "Workshop2",
+      "text_corrected": "Workshop2",
+      "text_normalized": "workshop2",
+      "text_unaccent": "workshop2",
+      "confidence": 0.9258,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0021",
+      "video_id": "video_005",
+      "timestamp": 62.52,
+      "bbox": [
+        47,
+        148,
+        191,
+        44
+      ],
+      "text_raw": "ACCELERATING CLIMATE",
+      "text_corrected": "ACCELERATING CLIMATE",
+      "text_normalized": "accelerating climate",
+      "text_unaccent": "accelerating climate",
+      "confidence": 0.9469,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0021",
+      "video_id": "video_005",
+      "timestamp": 62.52,
+      "bbox": [
+        46,
+        192,
+        245,
+        46
+      ],
+      "text_raw": "ADAPTIVE CAPACITY THROUGH",
+      "text_corrected": "ADAPTIVE CAPACITY THROUGH",
+      "text_normalized": "adaptive capacity through",
+      "text_unaccent": "adaptive capacity through",
+      "confidence": 0.9437,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0021",
+      "video_id": "video_005",
+      "timestamp": 62.52,
+      "bbox": [
+        42,
+        235,
+        207,
+        45
+      ],
+      "text_raw": "MULTI-ACTOR APPROACH",
+      "text_corrected": "MULTI-ACTOR APPROACH",
+      "text_normalized": "multi-actor approach",
+      "text_unaccent": "multi-actor approach",
+      "confidence": 0.9672,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0021",
+      "video_id": "video_005",
+      "timestamp": 62.52,
+      "bbox": [
+        23,
+        267,
+        160,
+        62
+      ],
+      "text_raw": "CARMA PROJECT)",
+      "text_corrected": "CARMA PROJECT)",
+      "text_normalized": "carma project)",
+      "text_unaccent": "carma project)",
+      "confidence": 0.81,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0022",
+      "video_id": "video_005",
+      "timestamp": 65.32,
+      "bbox": [
+        37,
+        299,
+        44,
+        14
+      ],
+      "text_raw": "OBLIER",
+      "text_corrected": "OBLIER",
+      "text_normalized": "oblier",
+      "text_unaccent": "oblier",
+      "confidence": 0.3073,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0022",
+      "video_id": "video_005",
+      "timestamp": 65.32,
+      "bbox": [
+        101,
+        287,
+        44,
+        30
+      ],
+      "text_raw": "OMER",
+      "text_corrected": "OMER",
+      "text_normalized": "omer",
+      "text_unaccent": "omer",
+      "confidence": 0.652,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0023",
+      "video_id": "video_005",
+      "timestamp": 68.84,
+      "bbox": [
+        25,
+        25,
+        31,
+        19
+      ],
+      "text_raw": "YN4",
+      "text_corrected": "YN4",
+      "text_normalized": "yn4",
+      "text_unaccent": "yn4",
+      "confidence": 0.8757,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0023",
+      "video_id": "video_005",
+      "timestamp": 68.84,
+      "bbox": [
+        36,
+        297,
+        47,
+        17
+      ],
+      "text_raw": "0817ari",
+      "text_corrected": "0817ari",
+      "text_normalized": "0817ari",
+      "text_unaccent": "0817ari",
+      "confidence": 0.8518,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0024",
+      "video_id": "video_005",
+      "timestamp": 72.56,
+      "bbox": [
+        25,
+        24,
+        42,
+        22
+      ],
+      "text_raw": "Viard",
+      "text_corrected": "Viard",
+      "text_normalized": "viard",
+      "text_unaccent": "viard",
+      "confidence": 0.3437,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0024",
+      "video_id": "video_005",
+      "timestamp": 72.56,
+      "bbox": [
+        34,
+        297,
+        51,
+        17
+      ],
+      "text_raw": "0817",
+      "text_corrected": "0817",
+      "text_normalized": "0817",
+      "text_unaccent": "0817",
+      "confidence": 0.934,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0025",
+      "video_id": "video_005",
+      "timestamp": 77.52,
+      "bbox": [
+        78,
+        264,
+        91,
+        13
+      ],
+      "text_raw": "NGUYEN MINH QUANG",
+      "text_corrected": "NGUYEN MINH QUANG",
+      "text_normalized": "nguyen minh quang",
+      "text_unaccent": "nguyen minh quang",
+      "confidence": 0.9417,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0025",
+      "video_id": "video_005",
+      "timestamp": 77.52,
+      "bbox": [
+        77,
+        279,
+        187,
+        17
+      ],
+      "text_raw": "Co-Founder, Mekong Environment Forum (MEF)",
+      "text_corrected": "Co-Founder, Mekong Environment Forum (MEF)",
+      "text_normalized": "co-founder, mekong environment forum (mef)",
+      "text_unaccent": "co-founder, mekong environment forum (mef)",
+      "confidence": 0.8653,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0026",
+      "video_id": "video_005",
+      "timestamp": 82.52,
+      "bbox": [
+        26,
+        25,
+        39,
+        18
+      ],
+      "text_raw": "NAD",
+      "text_corrected": "NAD",
+      "text_normalized": "nad",
+      "text_unaccent": "nad",
+      "confidence": 0.3306,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0026",
+      "video_id": "video_005",
+      "timestamp": 82.52,
+      "bbox": [
+        33,
+        297,
+        48,
+        17
+      ],
+      "text_raw": "COLTHING",
+      "text_corrected": "COLTHING",
+      "text_normalized": "colthing",
+      "text_unaccent": "colthing",
+      "confidence": 0.3082,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0027",
+      "video_id": "video_005",
+      "timestamp": 85.28,
+      "bbox": [
+        28,
+        27,
+        28,
+        15
+      ],
+      "text_raw": "Yff",
+      "text_corrected": "Yff",
+      "text_normalized": "yff",
+      "text_unaccent": "yff",
+      "confidence": 0.4819,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0027",
+      "video_id": "video_005",
+      "timestamp": 85.28,
+      "bbox": [
+        36,
+        300,
+        42,
+        11
+      ],
+      "text_raw": "0817",
+      "text_corrected": "0817",
+      "text_normalized": "0817",
+      "text_unaccent": "0817",
+      "confidence": 0.9699,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0028",
+      "video_id": "video_005",
+      "timestamp": 88.12,
+      "bbox": [
+        25,
+        24,
+        30,
+        20
+      ],
+      "text_raw": "VIA",
+      "text_corrected": "VIA",
+      "text_normalized": "via",
+      "text_unaccent": "via",
+      "confidence": 0.4693,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0028",
+      "video_id": "video_005",
+      "timestamp": 88.12,
+      "bbox": [
+        35,
+        299,
+        46,
+        14
+      ],
+      "text_raw": "0817 Harci",
+      "text_corrected": "0817 Harci",
+      "text_normalized": "0817 harci",
+      "text_unaccent": "0817 harci",
+      "confidence": 0.8835,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0029",
+      "video_id": "video_005",
+      "timestamp": 91.0,
+      "bbox": [
+        36,
+        299,
+        47,
+        14
+      ],
+      "text_raw": "0817ari",
+      "text_corrected": "0817ari",
+      "text_normalized": "0817ari",
+      "text_unaccent": "0817ari",
+      "confidence": 0.8201,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0030",
+      "video_id": "video_005",
+      "timestamp": 93.88,
+      "bbox": [
+        297,
+        27,
+        18,
+        18
+      ],
+      "text_raw": "FF",
+      "text_corrected": "FF",
+      "text_normalized": "ff",
+      "text_unaccent": "ff",
+      "confidence": 0.3123,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0030",
+      "video_id": "video_005",
+      "timestamp": 93.88,
+      "bbox": [
+        37,
+        298,
+        42,
+        14
+      ],
+      "text_raw": "08 17 ai",
+      "text_corrected": "08 17 ai",
+      "text_normalized": "08 17 ai",
+      "text_unaccent": "08 17 ai",
+      "confidence": 0.8156,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0031",
+      "video_id": "video_005",
+      "timestamp": 95.52,
+      "bbox": [
+        25,
+        25,
+        32,
+        19
+      ],
+      "text_raw": "VI4",
+      "text_corrected": "VI4",
+      "text_normalized": "vi4",
+      "text_unaccent": "vi4",
+      "confidence": 0.3268,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0031",
+      "video_id": "video_005",
+      "timestamp": 95.52,
+      "bbox": [
+        33,
+        297,
+        51,
+        17
+      ],
+      "text_raw": "GRANDING",
+      "text_corrected": "GRANDING",
+      "text_normalized": "granding",
+      "text_unaccent": "granding",
+      "confidence": 0.4147,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0032",
+      "video_id": "video_005",
+      "timestamp": 96.52,
+      "bbox": [
+        25,
+        25,
+        32,
+        19
+      ],
+      "text_raw": "VI44",
+      "text_corrected": "VI44",
+      "text_normalized": "vi44",
+      "text_unaccent": "vi44",
+      "confidence": 0.5032,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0032",
+      "video_id": "video_005",
+      "timestamp": 96.52,
+      "bbox": [
+        33,
+        297,
+        51,
+        17
+      ],
+      "text_raw": "CONTING",
+      "text_corrected": "CONTING",
+      "text_normalized": "conting",
+      "text_unaccent": "conting",
+      "confidence": 0.3141,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0033",
+      "video_id": "video_005",
+      "timestamp": 97.52,
+      "bbox": [
+        25,
+        25,
+        32,
+        19
+      ],
+      "text_raw": "VI44",
+      "text_corrected": "VI44",
+      "text_normalized": "vi44",
+      "text_unaccent": "vi44",
+      "confidence": 0.476,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0033",
+      "video_id": "video_005",
+      "timestamp": 97.52,
+      "bbox": [
+        75,
+        249,
+        47,
+        19
+      ],
+      "text_raw": "LEVAN HIEU",
+      "text_corrected": "LEVAN HIEU",
+      "text_normalized": "levan hieu",
+      "text_unaccent": "levan hieu",
+      "confidence": 0.9301,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0033",
+      "video_id": "video_005",
+      "timestamp": 97.52,
+      "bbox": [
+        77,
+        268,
+        163,
+        13
+      ],
+      "text_raw": "Deputy HeadGeography Pedagogy Department",
+      "text_corrected": "Deputy HeadGeography Pedagogy Department",
+      "text_normalized": "deputy headgeography pedagogy department",
+      "text_unaccent": "deputy headgeography pedagogy department",
+      "confidence": 0.95,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0033",
+      "video_id": "video_005",
+      "timestamp": 97.52,
+      "bbox": [
+        73,
+        279,
+        139,
+        18
+      ],
+      "text_raw": "Faculty of ducationCan Tho University",
+      "text_corrected": "Faculty of ducationCan Tho University",
+      "text_normalized": "faculty of ducationcan tho university",
+      "text_unaccent": "faculty of ducationcan tho university",
+      "confidence": 0.8449,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0033",
+      "video_id": "video_005",
+      "timestamp": 97.52,
+      "bbox": [
+        34,
+        297,
+        50,
+        17
+      ],
+      "text_raw": "Carting",
+      "text_corrected": "Carting",
+      "text_normalized": "carting",
+      "text_unaccent": "carting",
+      "confidence": 0.39,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0034",
+      "video_id": "video_005",
+      "timestamp": 98.52,
+      "bbox": [
+        25,
+        25,
+        32,
+        19
+      ],
+      "text_raw": "VI44",
+      "text_corrected": "VI44",
+      "text_normalized": "vi44",
+      "text_unaccent": "vi44",
+      "confidence": 0.4521,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0034",
+      "video_id": "video_005",
+      "timestamp": 98.52,
+      "bbox": [
+        77,
+        252,
+        45,
+        14
+      ],
+      "text_raw": "LEVAN HIEU",
+      "text_corrected": "LEVAN HIEU",
+      "text_normalized": "levan hieu",
+      "text_unaccent": "levan hieu",
+      "confidence": 0.949,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0034",
+      "video_id": "video_005",
+      "timestamp": 98.52,
+      "bbox": [
+        74,
+        265,
+        168,
+        19
+      ],
+      "text_raw": "Deputy HedGeography Pedagogy Department",
+      "text_corrected": "Deputy HedGeography Pedagogy Department",
+      "text_normalized": "deputy hedgeography pedagogy department",
+      "text_unaccent": "deputy hedgeography pedagogy department",
+      "confidence": 0.8367,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0034",
+      "video_id": "video_005",
+      "timestamp": 98.52,
+      "bbox": [
+        72,
+        279,
+        140,
+        18
+      ],
+      "text_raw": "F Faculty of Education, Can Tho University",
+      "text_corrected": "F Faculty of Education, CẦN THƠ University",
+      "text_normalized": "f faculty of education, cần thơ university",
+      "text_unaccent": "f faculty of education, can tho university",
+      "confidence": 0.844,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0034",
+      "video_id": "video_005",
+      "timestamp": 98.52,
+      "bbox": [
+        34,
+        297,
+        49,
+        17
+      ],
+      "text_raw": "Galling",
+      "text_corrected": "Galling",
+      "text_normalized": "galling",
+      "text_unaccent": "galling",
+      "confidence": 0.5096,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0035",
+      "video_id": "video_005",
+      "timestamp": 99.52,
+      "bbox": [
+        25,
+        25,
+        32,
+        19
+      ],
+      "text_raw": "VI44",
+      "text_corrected": "VI44",
+      "text_normalized": "vi44",
+      "text_unaccent": "vi44",
+      "confidence": 0.4059,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0035",
+      "video_id": "video_005",
+      "timestamp": 99.52,
+      "bbox": [
+        77,
+        252,
+        45,
+        14
+      ],
+      "text_raw": "LEVAN HIEU",
+      "text_corrected": "LEVAN HIEU",
+      "text_normalized": "levan hieu",
+      "text_unaccent": "levan hieu",
+      "confidence": 0.9005,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0035",
+      "video_id": "video_005",
+      "timestamp": 99.52,
+      "bbox": [
+        76,
+        267,
+        163,
+        13
+      ],
+      "text_raw": "Deputy HeadGeography Pedagogy Department",
+      "text_corrected": "Deputy HeadGeography Pedagogy Department",
+      "text_normalized": "deputy headgeography pedagogy department",
+      "text_unaccent": "deputy headgeography pedagogy department",
+      "confidence": 0.9346,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0035",
+      "video_id": "video_005",
+      "timestamp": 99.52,
+      "bbox": [
+        72,
+        279,
+        140,
+        18
+      ],
+      "text_raw": "Faculty of Education, Can Tho University",
+      "text_corrected": "Faculty of Education, CẦN THƠ University",
+      "text_normalized": "faculty of education, cần thơ university",
+      "text_unaccent": "faculty of education, can tho university",
+      "confidence": 0.8888,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0036",
+      "video_id": "video_005",
+      "timestamp": 100.64,
+      "bbox": [
+        25,
+        25,
+        32,
+        19
+      ],
+      "text_raw": "VIA",
+      "text_corrected": "VIA",
+      "text_normalized": "via",
+      "text_unaccent": "via",
+      "confidence": 0.3775,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0036",
+      "video_id": "video_005",
+      "timestamp": 100.64,
+      "bbox": [
+        77,
+        252,
+        45,
+        14
+      ],
+      "text_raw": "LEVAN HIEU",
+      "text_corrected": "LEVAN HIEU",
+      "text_normalized": "levan hieu",
+      "text_unaccent": "levan hieu",
+      "confidence": 0.9464,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0036",
+      "video_id": "video_005",
+      "timestamp": 100.64,
+      "bbox": [
+        77,
+        267,
+        162,
+        13
+      ],
+      "text_raw": "Deputy HeadGeography Pedagogy Department",
+      "text_corrected": "Deputy HeadGeography Pedagogy Department",
+      "text_normalized": "deputy headgeography pedagogy department",
+      "text_unaccent": "deputy headgeography pedagogy department",
+      "confidence": 0.9522,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0036",
+      "video_id": "video_005",
+      "timestamp": 100.64,
+      "bbox": [
+        72,
+        279,
+        140,
+        18
+      ],
+      "text_raw": "Faculty of Education, Can Tho University",
+      "text_corrected": "Faculty of Education, CẦN THƠ University",
+      "text_normalized": "faculty of education, cần thơ university",
+      "text_unaccent": "faculty of education, can tho university",
+      "confidence": 0.8813,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0036",
+      "video_id": "video_005",
+      "timestamp": 100.64,
+      "bbox": [
+        34,
+        299,
+        48,
+        14
+      ],
+      "text_raw": "garling",
+      "text_corrected": "garling",
+      "text_normalized": "garling",
+      "text_unaccent": "garling",
+      "confidence": 0.4634,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0037",
+      "video_id": "video_005",
+      "timestamp": 102.52,
+      "bbox": [
+        25,
+        25,
+        32,
+        19
+      ],
+      "text_raw": "VI4",
+      "text_corrected": "VI4",
+      "text_normalized": "vi4",
+      "text_unaccent": "vi4",
+      "confidence": 0.3942,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0037",
+      "video_id": "video_005",
+      "timestamp": 102.52,
+      "bbox": [
+        77,
+        252,
+        45,
+        14
+      ],
+      "text_raw": "LEVAN HIEU",
+      "text_corrected": "LEVAN HIEU",
+      "text_normalized": "levan hieu",
+      "text_unaccent": "levan hieu",
+      "confidence": 0.9458,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0037",
+      "video_id": "video_005",
+      "timestamp": 102.52,
+      "bbox": [
+        77,
+        268,
+        163,
+        13
+      ],
+      "text_raw": "Deputy HeadGeography Pedagogy Department",
+      "text_corrected": "Deputy HeadGeography Pedagogy Department",
+      "text_normalized": "deputy headgeography pedagogy department",
+      "text_unaccent": "deputy headgeography pedagogy department",
+      "confidence": 0.9406,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0037",
+      "video_id": "video_005",
+      "timestamp": 102.52,
+      "bbox": [
+        74,
+        279,
+        138,
+        18
+      ],
+      "text_raw": "Facult of Education Can Tho University",
+      "text_corrected": "Facult of Education CẦN THƠ University",
+      "text_normalized": "facult of education cần thơ university",
+      "text_unaccent": "facult of education can tho university",
+      "confidence": 0.8093,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0038",
+      "video_id": "video_005",
+      "timestamp": 103.52,
+      "bbox": [
+        25,
+        25,
+        33,
+        19
+      ],
+      "text_raw": "VA",
+      "text_corrected": "VA",
+      "text_normalized": "va",
+      "text_unaccent": "va",
+      "confidence": 0.4583,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0038",
+      "video_id": "video_005",
+      "timestamp": 103.52,
+      "bbox": [
+        77,
+        252,
+        45,
+        14
+      ],
+      "text_raw": "LEVAN HIEU",
+      "text_corrected": "LEVAN HIEU",
+      "text_normalized": "levan hieu",
+      "text_unaccent": "levan hieu",
+      "confidence": 0.9458,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0038",
+      "video_id": "video_005",
+      "timestamp": 103.52,
+      "bbox": [
+        74,
+        265,
+        168,
+        19
+      ],
+      "text_raw": "Deputy HedGeography Pedagogy Department",
+      "text_corrected": "Deputy HedGeography Pedagogy Department",
+      "text_normalized": "deputy hedgeography pedagogy department",
+      "text_unaccent": "deputy hedgeography pedagogy department",
+      "confidence": 0.8198,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0038",
+      "video_id": "video_005",
+      "timestamp": 103.52,
+      "bbox": [
+        72,
+        279,
+        140,
+        18
+      ],
+      "text_raw": "E Faculty of Education, Can Tho University",
+      "text_corrected": "E Faculty of Education, CẦN THƠ University",
+      "text_normalized": "e faculty of education, cần thơ university",
+      "text_unaccent": "e faculty of education, can tho university",
+      "confidence": 0.8599,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0039",
+      "video_id": "video_005",
+      "timestamp": 104.52,
+      "bbox": [
+        26,
+        25,
+        34,
+        19
+      ],
+      "text_raw": "VA",
+      "text_corrected": "VA",
+      "text_normalized": "va",
+      "text_unaccent": "va",
+      "confidence": 0.3205,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0039",
+      "video_id": "video_005",
+      "timestamp": 104.52,
+      "bbox": [
+        34,
+        297,
+        50,
+        17
+      ],
+      "text_raw": "Carting",
+      "text_corrected": "Carting",
+      "text_normalized": "carting",
+      "text_unaccent": "carting",
+      "confidence": 0.3082,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0040",
+      "video_id": "video_005",
+      "timestamp": 105.52,
+      "bbox": [
+        26,
+        25,
+        32,
+        19
+      ],
+      "text_raw": "VA",
+      "text_corrected": "VA",
+      "text_normalized": "va",
+      "text_unaccent": "va",
+      "confidence": 0.3268,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0041",
+      "video_id": "video_005",
+      "timestamp": 106.4,
+      "bbox": [
+        24,
+        23,
+        34,
+        22
+      ],
+      "text_raw": "VIV4",
+      "text_corrected": "VIV4",
+      "text_normalized": "viv4",
+      "text_unaccent": "viv4",
+      "confidence": 0.4847,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0041",
+      "video_id": "video_005",
+      "timestamp": 106.4,
+      "bbox": [
+        222,
+        227,
+        88,
+        62
+      ],
+      "text_raw": "VN4",
+      "text_corrected": "VN4",
+      "text_normalized": "vn4",
+      "text_unaccent": "vn4",
+      "confidence": 0.8212,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0041",
+      "video_id": "video_005",
+      "timestamp": 106.4,
+      "bbox": [
+        40,
+        301,
+        34,
+        8
+      ],
+      "text_raw": "BLEET",
+      "text_corrected": "BLEET",
+      "text_normalized": "bleet",
+      "text_unaccent": "bleet",
+      "confidence": 0.35,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0042",
+      "video_id": "video_005",
+      "timestamp": 108.64,
+      "bbox": [
+        22,
+        21,
+        46,
+        26
+      ],
+      "text_raw": "WIND",
+      "text_corrected": "WIND",
+      "text_normalized": "wind",
+      "text_unaccent": "wind",
+      "confidence": 0.3349,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0043",
+      "video_id": "video_005",
+      "timestamp": 111.6,
+      "bbox": [
+        32,
+        26,
+        22,
+        15
+      ],
+      "text_raw": "TA",
+      "text_corrected": "TA",
+      "text_normalized": "ta",
+      "text_unaccent": "ta",
+      "confidence": 0.5332,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0044",
+      "video_id": "video_005",
+      "timestamp": 114.48,
+      "bbox": [
+        225,
+        224,
+        88,
+        67
+      ],
+      "text_raw": "VA",
+      "text_corrected": "VA",
+      "text_normalized": "va",
+      "text_unaccent": "va",
+      "confidence": 0.4564,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0044",
+      "video_id": "video_005",
+      "timestamp": 114.48,
+      "bbox": [
+        34,
+        296,
+        50,
+        18
+      ],
+      "text_raw": "08:18had",
+      "text_corrected": "08:18had",
+      "text_normalized": "08:18had",
+      "text_unaccent": "08:18had",
+      "confidence": 0.5397,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0045",
+      "video_id": "video_005",
+      "timestamp": 117.32,
+      "bbox": [
+        25,
+        24,
+        30,
+        19
+      ],
+      "text_raw": "VA",
+      "text_corrected": "VA",
+      "text_normalized": "va",
+      "text_unaccent": "va",
+      "confidence": 0.3592,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0046",
+      "video_id": "video_005",
+      "timestamp": 120.56,
+      "bbox": [
+        35,
+        299,
+        47,
+        14
+      ],
+      "text_raw": "0818 a",
+      "text_corrected": "0818 a",
+      "text_normalized": "0818 a",
+      "text_unaccent": "0818 a",
+      "confidence": 0.8497,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0047",
+      "video_id": "video_005",
+      "timestamp": 123.88,
+      "bbox": [
+        33,
+        297,
+        51,
+        17
+      ],
+      "text_raw": "0818",
+      "text_corrected": "0818",
+      "text_normalized": "0818",
+      "text_unaccent": "0818",
+      "confidence": 0.8437,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0048",
+      "video_id": "video_005",
+      "timestamp": 127.0,
+      "bbox": [
+        26,
+        25,
+        30,
+        20
+      ],
+      "text_raw": "VM",
+      "text_corrected": "VM",
+      "text_normalized": "vm",
+      "text_unaccent": "vm",
+      "confidence": 0.3964,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0048",
+      "video_id": "video_005",
+      "timestamp": 127.0,
+      "bbox": [
+        300,
+        44,
+        12,
+        8
+      ],
+      "text_raw": "ana",
+      "text_corrected": "ana",
+      "text_normalized": "ana",
+      "text_unaccent": "ana",
+      "confidence": 0.4319,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0048",
+      "video_id": "video_005",
+      "timestamp": 127.0,
+      "bbox": [
+        238,
+        226,
+        72,
+        63
+      ],
+      "text_raw": "IA",
+      "text_corrected": "IA",
+      "text_normalized": "ia",
+      "text_unaccent": "ia",
+      "confidence": 0.5031,
+      "engine": "vietocr"
+    },
+    {
+      "frame_id": "video_005_f0048",
+      "video_id": "video_005",
+      "timestamp": 127.0,
+      "bbox": [
+        36,
+        299,
+        47,
+        14
+      ],
+      "text_raw": "0818",
+      "text_corrected": "0818",
+      "text_normalized": "0818",
+      "text_unaccent": "0818",
+      "confidence": 0.9526,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0049",
+      "video_id": "video_005",
+      "timestamp": 128.64,
+      "bbox": [
+        213,
+        121,
+        48,
+        13
+      ],
+      "text_raw": "VTVWORLD",
+      "text_corrected": "VTVWORLD",
+      "text_normalized": "vtvworld",
+      "text_unaccent": "vtvworld",
+      "confidence": 0.9448,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0049",
+      "video_id": "video_005",
+      "timestamp": 128.64,
+      "bbox": [
+        171,
+        185,
+        136,
+        17
+      ],
+      "text_raw": "AUTHENTIC VIETNAM",
+      "text_corrected": "AUTHENTIC VIETNAM",
+      "text_normalized": "authentic vietnam",
+      "text_unaccent": "authentic vietnam",
+      "confidence": 0.98,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0050",
+      "video_id": "video_005",
+      "timestamp": 130.64,
+      "bbox": [
+        213,
+        121,
+        48,
+        13
+      ],
+      "text_raw": "VTVWORLD",
+      "text_corrected": "VTVWORLD",
+      "text_normalized": "vtvworld",
+      "text_unaccent": "vtvworld",
+      "confidence": 0.9439,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0050",
+      "video_id": "video_005",
+      "timestamp": 130.64,
+      "bbox": [
+        170,
+        184,
+        136,
+        17
+      ],
+      "text_raw": "AUTHENTIC VIETNAM",
+      "text_corrected": "AUTHENTIC VIETNAM",
+      "text_normalized": "authentic vietnam",
+      "text_unaccent": "authentic vietnam",
+      "confidence": 0.978,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0050",
+      "video_id": "video_005",
+      "timestamp": 130.64,
+      "bbox": [
+        234,
+        257,
+        41,
+        16
+      ],
+      "text_raw": "Subscribe",
+      "text_corrected": "Subscribe",
+      "text_normalized": "subscribe",
+      "text_unaccent": "subscribe",
+      "confidence": 0.9865,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0051",
+      "video_id": "video_005",
+      "timestamp": 137.64,
+      "bbox": [
+        212,
+        121,
+        49,
+        13
+      ],
+      "text_raw": "VTVWORLD",
+      "text_corrected": "VTVWORLD",
+      "text_normalized": "vtvworld",
+      "text_unaccent": "vtvworld",
+      "confidence": 0.927,
+      "engine": "paddleocr_rec"
+    },
+    {
+      "frame_id": "video_005_f0051",
+      "video_id": "video_005",
+      "timestamp": 137.64,
+      "bbox": [
+        171,
+        185,
+        136,
+        17
+      ],
+      "text_raw": "AUTHENTIC VIETNAM",
+      "text_corrected": "AUTHENTIC VIETNAM",
+      "text_normalized": "authentic vietnam",
+      "text_unaccent": "authentic vietnam",
+      "confidence": 0.9799,
+      "engine": "paddleocr_rec"
+    }
+  ]
+}

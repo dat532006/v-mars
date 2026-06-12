@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+/* ═══════════════════════════════════════════════════════════════
+   V-MARS Design Tokens — Glassline (design.md compliant)
+   Fog-grey neutrals with a cobalt pinprick.
+   ═══════════════════════════════════════════════════════════════ */
+:root {
+  /* Canonical palette (design.md Glassline) */
+  --color-primary: #0F1419;
+  --color-secondary: #4A5568;
+  --color-tertiary: #2C5EF5;
+  --color-neutral: #F1F3F5;
+  --color-surface: #FFFFFF;
+  --color-on-primary: #FFFFFF;
+
+  /* Derived tokens */
+  --text-muted: #718096;
+  --border-subtle: #E2E8F0;
+  --surface-elevated: #F7FAFC;
+
+  /* Error tokens */
+  --danger-bg: #FEF2F2;
+  --danger-border: #FECACA;
+  --danger-text: #DC2626;
+
+  /* Border radius (design.md) */
+  --rounded-sm: 6px;
+  --rounded-md: 10px;
+  --rounded-lg: 16px;
+
+  /* Typography — system font stack (offline-first, no external deps) */
+  --font-display: system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, sans-serif;
+  --font-label: ui-monospace, SFMono-Regular, Menlo, Monaco,
+    Consolas, "Liberation Mono", monospace;
+
+  font-family: var(--font-display);
+  color: var(--color-primary);
+  background-color: var(--color-neutral);
+}
+
+.font-label {
+  font-family: var(--font-label);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   Animations
+   ═══════════════════════════════════════════════════════════════ */
+@keyframes pulse-shimmer {
+  0%, 100% {
+    opacity: 1;
+    background-color: #E2E8F0;
+  }
+  50% {
+    opacity: 0.5;
+    background-color: #EDF2F7;
+  }
+}
+
+.animate-pulse-shimmer {
+  animation: pulse-shimmer 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.animate-spin-slow {
+  animation: spin-slow 1.2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse-shimmer,
+  .animate-spin-slow {
+    animation: none;
+  }
+}

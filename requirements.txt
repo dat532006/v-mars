@@ -27,3 +27,12 @@ ranx
 # Linting
 ruff
 httpx
+
+# OCR (W2)
+paddlepaddle
+paddleocr
+vietocr
+
+# ASR & Object Detection (W3)
+faster-whisper
+ultralytics

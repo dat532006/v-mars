@@ -176,3 +176,27 @@ Các phần dưới đây không tách thành module Mxx riêng, nhưng là cont
 | Evaluation/public-private score | `docs/Evaluation/evaluation_protocol.md` | Benchmark, score log, chống overfit public leaderboard |
 
 Quy tắc: mọi module search/UI/agent phải nhận `scope_id` hoặc `video_ids`; nếu không có scope thì mặc định `all`.
+
+---
+
+## 🧩 NÂNG CẤP EVENT/TEMPORAL — TIER 0 (PHASE 1) & TIER 1 (PHASE 2)
+
+> Để xử lý lớp truy vấn **NL-based Traffic/Soccer Event** (chuỗi sự kiện theo thời gian + tình huống động). Định nghĩa chuẩn (single source of truth): `docs/RoadMap/MasterRoadMap.md` §"Nâng cấp Event/Temporal". Contract: `docs/ContractForAI/Leader/phase2/event_temporal_retrieval_upgrade_contract.md`.
+
+**Tier 0 — overlay Phase 1 (nâng cấp module có sẵn, KHÔNG tạo module mới):**
+
+| Mã | Hạng mục | Module nâng cấp | Tuần |
+|---|---|---|---|
+| T0.1 | Clip-level VLM rerank (3–5 frame, toggle) | M11 | W4 |
+| T0.2 | Temporal browse UI mượt (human-in-the-loop) | M12 | W3 |
+| T0.3 | Dense motion sampling (versioned/additive) | M01 | W4 |
+
+**Tier 1 — module MỚI, Phase 2 bắt đầu W5 (GATED theo đề BTC 25/6):**
+
+| Module | Tên | Layer | Trạng thái |
+|---|---|---|---|
+| **M14** | Object Tracking & Tracklets | Offline | 🔵 Planned W5 (gated) |
+| **M15** | Event/Action Detection (motion-primitive + VLM clip) | Offline | 🔵 Planned W5 (gated) |
+| **M16** | Temporal Event & Sequence Search | Online | 🔵 Planned W6 (gated) |
+
+> M14–M16 chỉ commit đầy đủ nếu đề 25/6 thỏa tiêu chí kích hoạt (câu động > 25%, hoặc thi auto, hoặc không cho human-browse). Trước đó: KIS frame-tĩnh + Tier 0 là nền chính.

@@ -1,0 +1,85 @@
+{
+  "model": "yolov8m",
+  "total_videos": 15,
+  "total_objects": 6051,
+  "objects_filtered": 0,
+  "records": [
+    {
+      "video_id": "video_001",
+      "objects": 161,
+      "filtered": 0
+    },
+    {
+      "video_id": "video_002",
+      "objects": 281,
+      "filtered": 0
+    },
+    {
+      "video_id": "video_003",
+      "objects": 142,
+      "filtered": 0
+    },
+    {
+      "video_id": "video_004",
+      "objects": 352,
+      "filtered": 0
+    },
+    {
+      "video_id": "video_005",
+      "objects": 145,
+      "filtered": 0
+    },
+    {
+      "video_id": "video_006",
+      "objects": 323,
+      "filtered": 0
+    },
+    {
+      "video_id": "video_007",
+      "objects": 54,
+      "filtered": 0
+    },
+    {
+      "video_id": "video_008",
+      "objects": 492,
+      "filtered": 0
+    },
+    {
+      "video_id": "video_009",
+      "objects": 8,
+      "filtered": 0
+    },
+    {
+      "video_id": "video_010",
+      "objects": 619,
+      "filtered": 0
+    },
+    {
+      "video_id": "video_011",
+      "objects": 627,
+      "filtered": 0
+    },
+    {
+      "video_id": "video_012",
+      "objects": 1047,
+      "filtered": 0
+    },
+    {
+      "video_id": "video_013",
+      "objects": 948,
+      "filtered": 0
+    },
+    {
+      "video_id": "video_014",
+      "objects": 591,
+      "filtered": 0
+    },
+    {
+      "video_id": "video_015",
+      "objects": 261,
+      "filtered": 0
+    }
+  ],
+  "elapsed_time_sec": 275.28,
+  "created_at": "2026-06-08T16:39:29.575560+00:00"
+}

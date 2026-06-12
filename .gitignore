@@ -17,6 +17,10 @@ data/*
 *.pt
 *.pth
 models/
+ffmpeg.exe
+ffmpeg.zip
+ffmpeg-master/
+ffmpeg-master-*/
 
 # Frontend
 node_modules/
@@ -28,6 +32,7 @@ dist/
 submissions/*
 !submissions/.gitkeep
 review_plan/
+.tmp_tests/
 
 # Database
 *.db
@@ -45,7 +50,7 @@ Thumbs.db
 .agent/
 
 # AI workflow artifacts (internal only)
-docs/ContractForAI/
+.codegraph/
 docs/note/
 docs/notes/
 review_plan/

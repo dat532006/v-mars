@@ -12,7 +12,7 @@
 - [ ] BM25/FTS search: query "UBND" → trả đúng frame
 - [ ] Vietnamese query expansion (VI↔EN)
 - [ ] UI: filter panel, OCR text hiển thị
-- [ ] Benchmark 20 queries → ghi log baseline
+- [ ] Benchmark smoke 20 queries; quality benchmark chỉ khi có >=20 query verified
 
 ---
 
@@ -48,6 +48,7 @@
     - Function `search_ocr(keywords: list[str], top_k: int) -> list[dict]`
     - Support: exact match, fuzzy match, unaccent
   - [ ] Verify: "UBND" → đúng frame, "uy ban" → cũng match
+  - [ ] Verify Unicode/unaccent edge cases bằng sample hoặc fixture: "Phở"/"pho"/"PHO", "Phưòng"/"phường", "Đà Nẵng"/"da nang", "VinFast"
 
 ### Task 2.3: Hybrid Search v0 (Vector + OCR)
 - **Ước lượng:** 1 ngày
@@ -56,7 +57,8 @@
     - Gọi vector_search + ocr_search parallel
     - Simple merge: RRF k=60
   - [ ] API endpoint `/api/search` cập nhật: accept filters `{use_ocr: true}`
-  - [ ] Verify: query kết hợp → kết quả tốt hơn single channel
+  - [ ] Ablation: so sánh `vector_only`, `ocr_only` nếu có, và `hybrid`
+  - [ ] Quality gate khi có >=20 query verified: `hybrid p@10 >= vector_only p@10`; nếu chưa đủ verified query thì chỉ claim smoke/qualitative
 
 ---
 
@@ -70,9 +72,10 @@
     - Update `POST /api/search` — accept filter params
   - [ ] `scripts/benchmark.py`:
     - Load `data/eval/queries.jsonl`
-    - Chạy mỗi query → đo precision@5, precision@10
+    - Chạy mỗi query → đo precision@5, precision@10 khi query đã verified
     - Export report CSV
-  - [ ] Chạy benchmark 20 queries → ghi vào `docs/Evaluation/experiment_log.md`
+  - [ ] Chạy smoke benchmark 20 queries → ghi runtime/schema/warnings vào `docs/Evaluation/experiment_log.md`
+  - [ ] Chỉ claim quality benchmark khi có ít nhất 20 query `ground_truth_status="verified"`
 
 ---
 
@@ -99,7 +102,8 @@
     - VI → EN translation (dùng Gemini API hoặc simple dictionary)
     - Query variants generation
   - [ ] Test: "xe máy đỏ" → ["red motorbike", "red motorcycle", "red scooter"]
-  - [ ] Tích hợp vào search pipeline: tự động translate trước khi CLIP search
+  - [x] (LLM/W2) Cung cấp utility translate + handoff payload cho search-path owner
+  - [ ] (Leader/Retrieval/W3) Wire auto-translate vào /api/search trước CLIP — deferred sang W3 production query_parser.py (xem taskbrief LLM 2.6B/2.6D)
   - [ ] Fallback: nếu không có API → dictionary-based mapping
 
 ---
@@ -112,6 +116,8 @@
 | OCR accuracy | 20 frames có chữ | >80% detect đúng | ⬜ |
 | FTS search | "UBND" | Top frames có text UBND | ⬜ |
 | Unaccent | "uy ban nhan dan" | Match "ủy ban nhân dân" | ⬜ |
-| Hybrid search | "biển hiệu phở" | Better than vector-only | ⬜ |
+| Hybrid search smoke | "biển hiệu phở" | Không crash, có evidence/warnings rõ | ⬜ |
+| Hybrid ablation | >=20 verified queries | `hybrid p@10 >= vector_only p@10` hoặc ghi regression | ⬜ |
 | UI filter | Toggle OCR on/off | Results change | ⬜ |
-| Benchmark | 20 queries | Report CSV generated | ⬜ |
+| Benchmark smoke | 20 queries | Report CSV generated with warnings/models_used | ⬜ |
+| Benchmark quality | >=20 verified queries | p@5/p@10/recall@20/MRR logged | ⬜ |

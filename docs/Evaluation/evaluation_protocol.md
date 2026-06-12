@@ -65,6 +65,13 @@ Mốc mục tiêu:
 
 Các số này là target nội bộ, không phải metric chính thức của BTC.
 
+**⚠️ QĐ-W4-1 (Leader, 2026-06-12) — trần GT và KPI pass/fail:**
+
+- GT verified hiện tại (`ground_truth_w2_verified.jsonl`): 28/28 query có ≤4 relevant frames (median 2.5) → **trần toán học p@10 trung bình ≈ 0.25**. Cột p@k trong bảng trên vì vậy CHỈ dùng so sánh tương đối giữa config, KHÔNG dùng làm pass/fail milestone khi relevant set còn mỏng.
+- **KPI pass/fail W4:** `hit@10 ≥ 0.5` (tỉ lệ query có ≥1 relevant trong top 10) + `MRR ≥ 0.4`.
+- GT 50 query mới: annotate relevant theo **shot/range** (mọi frame trong shot chứa đáp án tính đúng); bảng target p@k xét lại ở W5 khi GT đủ dày.
+- **QĐ-W4-2 (latency):** target bảng trên áp dụng cho **máy thi/GPU**; CPU local ghi nhận reference (hiện ~2.2s/query, text-encode chiếm phần lớn), không fail gate.
+
 ---
 
 ## 3. Benchmark matrix
@@ -80,6 +87,7 @@ Mỗi benchmark phải so sánh ít nhất baseline gần nhất.
 | Object | Without object vs object filter |
 | Fusion | Single best channel vs RRF vs weighted |
 | Rerank | No rerank vs VLM top10 vs VLM top30 |
+| Rerank mode (Tier 0) | `rerank_mode=frame` vs `rerank_mode=clip` (p@5 + latency) |
 | Agent | Manual search top5 vs agent top5 |
 | UI | Mouse workflow vs keyboard workflow |
 
@@ -130,6 +138,12 @@ Sau mỗi run, thêm entry vào `docs/Evaluation/experiment_log.md`:
 - Metrics trước/sau.
 - Kết luận: keep/revert/tune.
 
+**Quy ước artifact report (W4, LD-P2-3):** file report benchmark trong
+`data/eval/reports/` CHỈ được sinh từ script (`scripts/benchmark.py`) — **cấm sửa tay
+JSON đã commit**, kể cả để bổ sung nhãn honesty. Cần đổi nhãn/flag → rerun script
+(sau khi sửa logic) hoặc ghi annotation vào `experiment_log.md` kèm tham chiếu report.
+Lý do: dự án có tiền sử overclaim; artifact phải tái lập được từ lệnh chạy.
+
 Không merge thay đổi retrieval nếu:
 
 - p@10 giảm hơn 5% mà không có lý do.
@@ -179,7 +193,7 @@ Submission score log:
   "private_score": null,
   "config_version": "fusion_rrf_v003",
   "index_version": "openclip_b1_v002",
-  "dataset_scope": "batch_1_l21_l30",
+  "dataset_scope": "all",
   "notes": "Public score based on partial ground truth"
 }
 ```

@@ -6,21 +6,21 @@
 
 ## 0. Trạng thái implementation hiện tại
 
-> Snapshot W1 sau Leader Fix P0/P1/P2. Bảng này phân biệt phần đã có trong code hiện tại với phần contract/planned cho W2+.
+> Snapshot W2 sau Leader OCR API bugfix. Bảng này phân biệt phần đã có trong code hiện tại với phần còn phụ thuộc Retrieval/Multimedia/LLM/UI.
 
-| Endpoint / capability | Trạng thái W1 | Ghi chú |
+| Endpoint / capability | Trạng thái hiện tại | Ghi chú |
 |---|---|---|
 | `GET /api/health` | Implemented | Trả `search_mode`, `fallback_reason` khi đang mock mode. |
-| `POST /api/search` | Implemented | Mock-mode verified; xử lý `scope_id`/`video_ids`; ghi `search_logs` best-effort. |
+| `POST /api/search` | Implemented W3 multi-channel dispatch + W4 autoparse | Nhận full filter set (`use_ocr`/`use_asr`/`use_objects`, `objects`, `colors`, `time_range`, `scope_id`, `video_ids`) + optional `query_vi`/`query_en`/`query_variants_en`/`ocr_keywords`. Hybrid dispatch khi bật bất kỳ kênh text/metadata; fallback vector-only nếu hybrid chưa sẵn. **W4:** thiếu `query_en`/`query_variants_en` → backend tự gọi `query_parser` (LD-P1-1) sinh `query_en`/`ocr_keywords` trước khi encode; raw VI không còn vào OpenCLIP im lặng. |
 | `POST /api/search/similar` | Implemented skeleton | Chạy qua search engine; real vector behavior phụ thuộc FAISS/OpenCLIP artifacts. |
-| `GET /api/frame/{frame_id}` | Implemented | Trả metadata frame từ SQLite. |
+| `GET /api/frame/{frame_id}` | Implemented W3 OCR+ASR+object+neighbors detail | Trả metadata frame + OCR (`ocr_results`), ASR (`asr_segments` phủ timestamp), objects (`objects`, per-instance), và `neighbors` (≤5 frame trước/sau cùng video để temporal browse). Mỗi kênh thiếu data trả `[]` + warning tương ứng; `neighbors` best-effort. |
 | `POST /api/submit` | Implemented W1 internal log | Ghi `submission_log`; format thi đấu thật chờ BTC công bố. |
 | `POST /api/query-batch/import` | Implemented for CSV/JSON/JSONL | XLSX chưa hỗ trợ trong W1; request `source_type=xlsx` phải bị reject rõ. |
 | `GET /api/query-batch/{batch_id}` | Implemented | Trả trạng thái batch từ DB. |
 | `PATCH /api/query/{query_id}/selection` | Implemented | Lưu selected answer vào `query_items`. |
 | `POST /api/submission/export` | Implemented for `generic_csv` | Adapter khác `generic_csv` phải bị reject rõ. |
 | `POST /api/submission/validate` | Implemented for `generic_csv` | Adapter khác `generic_csv` phải bị reject rõ. |
-| `GET /api/video/{video_id}/preview` | Planned W2/W3 | Chưa implement trong W1. |
+| `GET /api/video/{video_id}/preview` | Implemented W4 (LD-P2-1) | Trả `{video_url, start, end}` từ static mount `/videos` (ưu tiên file clipped `<release>_clipped/` khớp scope index). File không có trên disk → `success=false` + warning `video_file_not_available`; UI fallback static template, không crash. |
 | `POST /api/agent/search` | Planned W3+ | Chưa implement trong W1; phụ thuộc LLM query understanding/agent workflow. |
 
 ---
@@ -36,7 +36,9 @@ Mọi API trả cùng format:
   "message": "",
   "meta": {
     "query_time_ms": 0,
-    "request_id": "req_001"
+    "request_id": "req_001",
+    "models_used": [],
+    "warnings": []
   }
 }
 ```
@@ -50,7 +52,8 @@ Khi lỗi:
   "message": "Index not loaded",
   "meta": {
     "error_code": "INDEX_NOT_READY",
-    "request_id": "req_001"
+    "request_id": "req_001",
+    "warnings": ["INDEX_NOT_READY"]
   }
 }
 ```
@@ -60,6 +63,8 @@ Khi lỗi:
 ## 2. Common types
 
 ### SearchResult
+
+`evidence.ocr_matches` dùng `OcrMatch[]` khi Retrieval hybrid/OCR search trả evidence. Với vector-only fallback, field này có thể rỗng hoặc không có.
 
 ```json
 {
@@ -88,6 +93,32 @@ Khi lỗi:
 }
 ```
 
+Notes (QĐ-3, Leader W3 2026-06-11):
+
+- `channel_scores` là **sparse**: chỉ chứa key của kênh có đóng góp điểm cho frame đó.
+  Key vắng mặt được hiểu là `0.0`. UI/agent KHÔNG được assume đủ 6 key như ví dụ trên
+  (ví dụ minh họa trường hợp đầy đủ). Riêng mock mode, vector channel trả key `mock`
+  thay cho `openclip`.
+
+### OcrMatch
+
+```json
+{
+  "text": "UBND PHƯỜNG 5",
+  "normalized": "ubnd phuong 5",
+  "bbox": [10, 20, 100, 40],
+  "confidence": 0.92,
+  "language": "vi",
+  "matched_terms": ["UBND"]
+}
+```
+
+Notes:
+
+- `bbox` là tuple `[x, y, w, h]`; không dùng object `{x,y,w,h}` trong API/UI contract.
+- Mỗi phần tử trong `bbox` có thể là `null` nếu OCR engine không trả đủ bounding box. Khi `bbox` thiếu hoặc incomplete, UI không nên vẽ highlight box.
+- `matched_terms` có thể vắng mặt ở `/api/frame/{frame_id}` vì endpoint này không nhận query terms.
+
 ### SearchFilters
 
 ```json
@@ -99,6 +130,7 @@ Khi lỗi:
   "use_objects": true,
   "use_caption": false,
   "use_rerank": false,
+  "rerank_mode": "frame",
   "scope_id": null,
   "video_ids": [],
   "time_range": {"start": null, "end": null},
@@ -107,6 +139,8 @@ Khi lỗi:
   "top_k": 50
 }
 ```
+
+- `rerank_mode` (Tier 0 – T0.1, áp dụng W4): `"frame"` (mặc định, chấm 1 ảnh — cho KIS, latency thấp) hoặc `"clip"` (chấm cụm 3–5 frame quanh candidate — cho câu động/sự kiện). Chỉ có hiệu lực khi `use_rerank=true`. Bỏ field này → backend coi như `"frame"`. Event/sequence reasoning đầy đủ là Tier 1 (`POST /api/search/event`, từ W5+), không thuộc contract `/api/search` hiện tại.
 
 ---
 
@@ -119,10 +153,17 @@ Request:
 ```json
 {
   "query": "người phụ nữ đứng trước biển UBND",
+  "query_vi": "người phụ nữ đứng trước biển UBND",
+  "query_en": "a woman standing in front of a UBND sign",
+  "query_variants_en": [
+    "a woman standing in front of a UBND sign",
+    "female person near a Vietnamese government sign"
+  ],
+  "ocr_keywords": ["UBND"],
   "top_k": 50,
   "filters": {
-    "scope_id": "batch_1_l21_l30",
-    "video_ids": ["L21", "L22", "L23", "L24", "L25", "L26", "L27", "L28", "L29", "L30"],
+    "scope_id": "all",
+    "video_ids": [],
     "use_ocr": true,
     "use_asr": true,
     "use_objects": true,
@@ -132,6 +173,17 @@ Request:
 }
 ```
 
+Request fields:
+
+- `query` là field bắt buộc, dùng làm fallback raw query.
+- `query_vi` là query gốc tiếng Việt để log/UI/OCR channel; nếu không gửi thì backend dùng `query`.
+- `query_en` hoặc `query_variants_en[0]` là query ưu tiên cho vector/OpenCLIP channel.
+- `ocr_keywords` là keyword giữ nguyên tiếng Việt/tên riêng/text trên biển hiệu cho OCR channel.
+- **W4 autoparse (LD-P1-1):** nếu thiếu `query_en` và `query_variants_en`, backend tự gọi `backend.search.query_parser.build_search_payload` (import-guarded, offline regex mặc định) để sinh `query_en`/`query_variants_en`/`ocr_keywords`. Parser fail hoặc trả `query_en` rỗng → fallback raw `query` + warning `translation_not_available` (áp dụng **mọi đường**, kể cả vector-only — siết so với W3 chỉ warn khi `use_ocr=true`). Warning của parser (vd `translation_degraded`) pass-through vào `meta.warnings`.
+- `query_plan` response có thêm field additive khi autoparse chạy: `parse_method`, `parsed_query_type`, `search_strategy`, `temporal_hint`.
+- **W4 objects wiring (sau LLM-P1-1/PR #41):** `query_plan.objects` = nhãn filter hiệu lực. Ưu tiên `filters.objects` từ caller; nếu không có, dùng nhãn parser (đảm bảo ⊆ nhãn detector nhờ guard test lexicon) — chuyển thành criteria `{label, min_count?}` truyền vào object_filter (`object_counts` của parser map sang `min_count` khi >1). Kênh object được coi là "enabled" khi có criteria từ MỘT trong hai nguồn.
+- `search_strategy` được truyền vào hybrid dispatch kwargs; Retrieval consume khi `hybrid_search` thêm tham số này (RT-P1-1) — không đổi signature là không kích hoạt, an toàn backward.
+
 Response:
 
 ```json
@@ -139,10 +191,17 @@ Response:
   "success": true,
   "data": {
     "query_plan": {
+      "query_vi": "người phụ nữ đứng trước biển UBND",
       "query_en": "a woman standing in front of a UBND sign",
-      "query_type": "mixed",
+      "query_variants_en": [
+        "a woman standing in front of a UBND sign",
+        "female person near a Vietnamese government sign"
+      ],
+      "vector_query": "a woman standing in front of a UBND sign",
+      "query_type": "hybrid",
       "ocr_keywords": ["UBND"],
-      "objects": ["person"]
+      "objects": [],
+      "scope_id": "all"
     },
     "results": [],
     "total": 50
@@ -150,15 +209,40 @@ Response:
   "message": "Tìm kiếm thành công",
   "meta": {
     "query_time_ms": 420,
-    "models_used": ["openclip", "ocr_bm25", "rrf"]
+    "models_used": ["openclip", "ocr_bm25"],
+    "warnings": []
   }
 }
 ```
+
+Dispatch trigger (W3):
+
+- Backend gọi hybrid khi `filters.use_ocr` **HOẶC** `use_asr` **HOẶC** `use_objects` = true (bất kỳ kênh text/metadata). Filters đầy đủ (`objects`, `colors`, `time_range`, `video_ids`) truyền nguyên vào hybrid; Retrieval đọc cờ từ `filters`.
+- Nếu không bật kênh nào → vector-only thuần.
+
+Warning semantics:
+
+- `translation_not_available`: không có English query khả dụng (caller không gửi VÀ autoparse fail/rỗng); vector channel dùng raw `query` fallback. **W4: bắn trên mọi đường dispatch**, không chỉ khi `use_ocr=true`.
+- `ocr_engine_not_available`: `backend.search.hybrid_search` chưa tồn tại; backend trả vector-only fallback.
+- `ocr_engine_failed`: hybrid module tồn tại nhưng import/call lỗi; backend log exception và trả vector-only fallback.
+- `ocr_data_not_available`: hybrid chạy được nhưng OCR rows/index chưa sẵn sàng; vector-only results, không phải lỗi engine.
+- `asr_data_not_available` / `object_data_not_available`: kênh ASR/object chưa có index data; không phải lỗi engine (Retrieval emit từ hybrid). *(W3)* **W4 (RT-P2-1):** `object_data_not_available` chỉ bắn khi request CÓ object criteria (`filters.objects`/`filters.colors`) mà kênh không đóng góp; query không có criteria → kênh object im lặng hợp lệ (không phải fallback, không tính vào benchmark honesty gate).
+
+Channel labels trong `meta.models_used` (W3):
+
+- `ocr_bm25`: OCR channel chạy (use_ocr=true, không có `ocr_data_not_available`) — giữ nghĩa W2.
+- `asr_bm25` / `object_filter`: chỉ xuất hiện khi kênh **đóng góp score thật** vào kết quả (positive evidence trong `channel_scores`), tránh overclaim khi kênh chưa được Retrieval wire.
+
+Important:
+
+- `query_plan.query_type = "hybrid"` nghĩa là request bật route hybrid, không tự chứng minh kênh đã chạy.
+- Một kênh chỉ được xem là đã chạy khi `meta.models_used` có label kênh đó và không có warning fallback tương ứng.
 
 Acceptance:
 
 - Không rerank: target <1000ms với dataset mẫu.
 - Nếu channel lỗi, response vẫn trả kết quả từ channel còn lại và `meta.warnings`.
+- Ví dụ W2 dùng `scope_id="all"` để tránh hard-code batch 2025. Scope như `batch_1_l21_l30` chỉ là ví dụ lịch sử/prequal; không dùng làm default trong code/test nếu chưa được dataset adapter tạo rõ.
 
 ---
 
@@ -200,28 +284,115 @@ Response data:
   "timestamp": 32.5,
   "frame_url": "/frames/video_001/frame_0032_32.5s.jpg",
   "thumbnail_url": "/thumbnails/video_001/thumb_0032.jpg",
-  "ocr": [{"text": "UBND PHUONG 5", "confidence": 0.92, "bbox": [10, 20, 100, 40]}],
-  "asr": [{"start": 30.0, "end": 35.0, "text": "hôm nay chúng tôi..."}],
-  "objects": [{"label": "person", "count": 1}],
-  "caption": "A woman standing in front of a government sign"
+  "ocr": [
+    {
+      "text": "UBND PHUONG 5",
+      "normalized": "ubnd phuong 5",
+      "bbox": [10, 20, 100, 40],
+      "confidence": 0.92,
+      "language": "vi"
+    }
+  ],
+  "asr": [
+    {
+      "transcript": "Xin chào quý vị",
+      "normalized": "xin chào quý vị",
+      "start_time": 30.0,
+      "end_time": 34.5,
+      "confidence": 0.88,
+      "language": "vi"
+    }
+  ],
+  "objects": [
+    {
+      "label": "person",
+      "bbox": [12, 40, 80, 200],
+      "confidence": 0.91,
+      "color_primary": "red",
+      "area_ratio": 0.18,
+      "position": "center"
+    }
+  ],
+  "caption": null,
+  "neighbors": {
+    "before": [
+      {
+        "frame_id": "video_001_f0031",
+        "video_id": "video_001",
+        "timestamp": 31.0,
+        "thumbnail_url": "/thumbnails/video_001/thumb_0031.jpg",
+        "shot_id": "shot_004"
+      }
+    ],
+    "current": {
+      "frame_id": "video_001_f0032",
+      "video_id": "video_001",
+      "timestamp": 32.5,
+      "thumbnail_url": "/thumbnails/video_001/thumb_0032.jpg",
+      "shot_id": "shot_005",
+      "is_shot_boundary_before": true
+    },
+    "after": [
+      {
+        "frame_id": "video_001_f0033",
+        "video_id": "video_001",
+        "timestamp": 33.0,
+        "thumbnail_url": "/thumbnails/video_001/thumb_0033.jpg",
+        "shot_id": "shot_005"
+      }
+    ]
+  }
 }
 ```
+
+ASR/object shape (W3):
+
+- `asr[]`: các segment trong `asr_segments` của cùng `video_id` **phủ timestamp frame** (`start_time <= t <= end_time`), sắp theo `start_time`. Frame không có lời thoại → `asr: []` (không warning nếu video vẫn có ASR data).
+- `objects[]`: **per-instance** từ bảng `objects` theo `frame_id`; count theo label suy ra phía client/Retrieval bằng đếm. `bbox` là `[x,y,w,h]`.
+
+Temporal neighbor context (W3):
+
+- `neighbors`: context để UI temporal browse (Tier 0 T0.2). `null` khi query lỗi hoặc frame không tồn tại; UI hiển thị empty state, không crash.
+- `neighbors.before` / `neighbors.after`: **tối đa 5** frame cùng `video_id`, lấy theo `idx_frames_timestamp (video_id, timestamp)` — `before` là `timestamp <` anchor (sắp **tăng dần**, phần tử cuối gần anchor nhất), `after` là `timestamp >` anchor (tăng dần). Đầu/cuối video được phép có **ít hơn 5** (không fabricate frame, không warning).
+- `neighbors.current`: chính anchor frame; `current.frame_id === frame_id`. Tất cả item cùng `video_id`.
+- Mỗi `NeighborFrame`: `{ frame_id, video_id, timestamp, thumbnail_url, shot_id? }`.
+- `is_shot_boundary_before = true` khi `shot_id` của item khác item liền trước trong strip (cả hai đều known). UI vẽ divider trước item đó; nếu `shot_id` thiếu thì không đánh boundary.
+
+Warnings:
+
+- OCR: `ocr_data_not_available` (frame chưa có OCR rows) / `ocr_table_query_failed` (query lỗi).
+- ASR: `asr_data_not_available` chỉ khi **video không có row ASR nào**; `asr_table_query_failed` khi query lỗi.
+- Object: `object_data_not_available` (frame chưa có object rows) / `objects_table_query_failed` (query lỗi).
+- Neighbors: `neighbors_query_failed` chỉ khi query lỗi; strip rỗng ở đầu/cuối video **không** phải warning.
+- Mọi trường hợp response vẫn `success=true` với mảng rỗng tương ứng.
 
 ---
 
 ## 6. GET `/api/video/{video_id}/preview`
 
-**Trạng thái W1:** Planned, chưa implement. Không xem endpoint này là bằng chứng W1 đã hoàn tất.
+**Trạng thái:** Implemented W4 (LD-P2-1, quyết định Option A — static URL).
 
 Query params:
 
-- `t`: timestamp giây.
-- `range`: số giây quanh timestamp, mặc định 10.
+- `t`: timestamp giây (điểm seek mong muốn).
+- `range`: số giây cửa sổ phát từ `t`, mặc định 10.
 
-Response:
+Response (`data`):
 
-- Có thể trả video stream, signed/static URL hoặc metadata preview tùy implementation.
-- UI chỉ phụ thuộc vào `video_url`, `start`, `end`.
+```json
+{
+  "video_url": "/videos/sample_v001_clipped/video_001.mp4",
+  "start": 30.0,
+  "end": 40.0
+}
+```
+
+Semantics:
+
+- `video_url` là static URL từ mount `/videos` (root = `settings.video_dir`, mặc định `data/raw`). Backend **ưu tiên file clipped** `data/raw/<dataset_release>_clipped/<filename>` để playback khớp scope frame đã index; fallback `videos.filepath` nếu không có bản clipped.
+- `start = max(0, t)`, `end = min(t + range, duration)` — clamp theo `videos.duration`.
+- Video không tồn tại trong DB → `success=false`, message "not found". File không có trên disk → `success=false` + warning `video_file_not_available`. UI khi `success=false` dùng fallback `VITE_VIDEO_URL_TEMPLATE` (hành vi sẵn có, không crash).
+- UI chỉ phụ thuộc vào `video_url`, `start`, `end` (giữ nguyên cam kết W1).
 
 ---
 
@@ -237,7 +408,7 @@ Request:
   "query_id": "q001",
   "query_type": "kis",
   "query_text": "người đi xe máy",
-  "dataset_scope": "batch_1_l21_l30",
+  "dataset_scope": "all",
   "frame_id": "video_001_f0032",
   "video_id": "video_001",
   "timestamp": 32.5,
@@ -336,7 +507,7 @@ Request:
   "source_type": "csv",
   "source_path": "data/eval/prequal_round_1_queries.csv",
   "batch_id": "prequal_round_1",
-  "default_scope_id": "batch_1_l21_l30"
+  "default_scope_id": "all"
 }
 ```
 
@@ -352,7 +523,7 @@ Response data:
       "query_text": "người phụ nữ đứng trước biển UBND",
       "query_type": "kis",
       "status": "todo",
-      "scope_id": "batch_1_l21_l30"
+      "scope_id": "all"
     }
   ],
   "warnings": []
@@ -370,7 +541,7 @@ Response data:
 ```json
 {
   "batch_id": "prequal_round_1",
-  "scope_id": "batch_1_l21_l30",
+  "scope_id": "all",
   "total": 25,
   "status_counts": {"todo": 10, "searching": 2, "selected": 13},
   "queries": []
@@ -390,8 +561,8 @@ Request KIS:
   "batch_id": "prequal_round_1",
   "selected_answer": {
     "type": "kis",
-    "video_id": "L21",
-    "frame_id": "L21_f0032",
+    "video_id": "video_001",
+    "frame_id": "video_001_f0032",
     "timestamp": 32.5
   },
   "confidence": 0.87,
@@ -407,7 +578,7 @@ Request Q&A:
   "selected_answer": {
     "type": "qa",
     "answer_text": "Ủy ban nhân dân phường 5",
-    "evidence_frame_id": "L21_f0032"
+    "evidence_frame_id": "video_001_f0032"
   },
   "confidence": 0.78,
   "notes": "Answer from OCR evidence"

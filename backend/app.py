@@ -48,10 +48,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Static file mounts for thumbnails and frames
+# Static file mounts for thumbnails, frames and video preview (W4 LD-P2-1)
 _static_dirs = {
     "thumbnails": settings.thumbnail_dir,
     "frames": settings.frame_dir,
+    "videos": settings.video_dir,
 }
 for mount_name, dir_path in _static_dirs.items():
     path = Path(dir_path)
