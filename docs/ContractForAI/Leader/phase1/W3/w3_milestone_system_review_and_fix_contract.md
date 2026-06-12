@@ -396,6 +396,7 @@ cd frontend; npm run build
 | **LD-P2-4** prompt_playbook untracked | ✅ READY | Đưa vào commit docs của nhánh này (quyết định: giữ trong repo). |
 | **RT-P2-1** (phần Leader-owned) | ✅ DONE | `routes._ensure_channel_warnings`: object warning chỉ khi có criteria (rerun: `object_data_missing` 60→0). `benchmark.missing_requested_channel()`: systemic (count==completed) vs per-query no-match (`asr_data_missing=1` không còn poison gate; run v2: `channel_fallback=false`, `quality_claimable=true`). 4 unit test mới. `api_contract.md` warning semantics cập nhật. |
 | **MM-P0-1** | ✅ DONE (đã ký) | Contract chính khôi phục từ `1f93bf9` + ghi chú lịch sử; break_task v1 → **SUPERSEDED**. Leader (người, dat532006) ra lệnh approve trực tiếp 2026-06-11 → `Trạng thái: APPROVED — Leader (dat532006) — 2026-06-11`. Gate `Trạng thái:.*APPROVED` đếm đủ **5/5 role** (verify Select-String 2026-06-11). |
+| **LD follow-up: wire `query_plan.objects` → object_filter** (mở khóa bởi LLM-P1-1/PR #41) | ✅ DONE | Nhánh `feature/W4-leader-wire-objects`. `_get_object_criteria`: caller `filters.objects` ưu tiên, fallback nhãn parser → criteria `{label, min_count?}` (`object_counts` map min_count). E2E thật DB populated: query VI "xe máy màu đỏ trên đường" → `plan.objects=motorcycle`, `models_used=[openclip_faiss, ocr_bm25, asr_bm25, object_filter]`, kết quả có frame `object=1.0`. Gates: ruff+format 0, pytest **88 passed**, diff-check 0. api_contract.md cập nhật. |
 
 ### Gates đã chạy (2026-06-11)
 

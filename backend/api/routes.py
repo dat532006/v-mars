@@ -137,6 +137,33 @@ def _get_ocr_keywords(request: SearchRequest, parsed: dict[str, Any] | None = No
     return []
 
 
+def _get_object_criteria(
+    request: SearchRequest,
+    parsed: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Object filter criteria: caller `filters.objects` wins, then parser labels.
+
+    Wired after LLM-P1-1 (PR #41): parser labels are now guaranteed to be a
+    subset of detector-emitted labels (guard test in query_parser lexicon), so
+    they are safe for object_filter AND-intersection. Parser `object_counts`
+    map to `min_count` when the query asks for more than one instance.
+    """
+    if request.filters.objects:
+        return request.filters.objects
+    if not parsed:
+        return []
+    labels = parsed.get("objects") or []
+    counts = (parsed.get("query_plan") or {}).get("object_counts") or {}
+    criteria: list[dict[str, Any]] = []
+    for label in labels:
+        criterion: dict[str, Any] = {"label": label}
+        count = counts.get(label)
+        if isinstance(count, int) and count > 1:
+            criterion["min_count"] = count
+        criteria.append(criterion)
+    return criteria
+
+
 def _build_query_plan(
     request: SearchRequest,
     parsed: dict[str, Any] | None = None,
@@ -145,13 +172,15 @@ def _build_query_plan(
 
     `query_type` keeps its W2/W3 routing meaning (hybrid = multichannel dispatch
     requested); the parser classification ships additively as `parsed_query_type`.
-    `objects` stays [] until the parser lexicon emits detector-compatible labels
-    (LLM-P1-1 motorbike/motorcycle mismatch) — do NOT wire it into object_filter.
+    `objects` lists the effective filter labels (caller criteria or parser
+    output) — wired into object_filter since LLM-P1-1 aligned the lexicon with
+    detector labels.
     """
     translated_query = _get_translated_query(request, parsed)
     use_multichannel = (
         request.filters.use_ocr or request.filters.use_asr or request.filters.use_objects
     )
+    object_criteria = _get_object_criteria(request, parsed)
     plan: dict[str, Any] = {
         "query_vi": request.query_vi or request.query,
         "query_en": translated_query,
@@ -161,7 +190,11 @@ def _build_query_plan(
         "vector_query": translated_query or request.query,
         "query_type": "hybrid" if use_multichannel else "visual",
         "ocr_keywords": _get_ocr_keywords(request, parsed),
-        "objects": [],
+        "objects": [
+            criterion.get("label")
+            for criterion in object_criteria
+            if isinstance(criterion, dict) and criterion.get("label")
+        ],
         "scope_id": request.filters.scope_id or settings.default_scope_id,
     }
     if parsed:
@@ -236,7 +269,9 @@ async def search(request: SearchRequest) -> ApiResponse:
             search_warnings,
             parsed,
         )
-        _ensure_channel_warnings(request, results, search_warnings)
+        _ensure_channel_warnings(
+            request, results, search_warnings, _get_object_criteria(request, parsed)
+        )
     else:
         results = engine.search_by_text(
             _get_vector_query(request, parsed),
@@ -320,6 +355,7 @@ def _dispatch_hybrid(
                 or ((parsed or {}).get("query_variants_en") or None),
                 "vector_query": _get_vector_query(request, parsed),
                 "ocr_keywords": _get_ocr_keywords(request, parsed) or None,
+                "objects": _get_object_criteria(request, parsed) or None,
                 "search_strategy": parser_plan.get("search_strategy"),
                 "top_k": request.top_k,
                 "video_ids": video_ids,
@@ -344,6 +380,7 @@ def _ensure_channel_warnings(
     request: SearchRequest,
     results: list[dict],
     search_warnings: list[str],
+    object_criteria: list[dict] | None = None,
 ) -> None:
     """Emit `<channel>_data_not_available` for ASR/object filters that ran silently.
 
@@ -354,14 +391,15 @@ def _ensure_channel_warnings(
     excluded: its data/engine warnings are owned by hybrid_search (W2 semantics).
 
     W4 (RT-P2-1): the object channel only counts as "enabled" when the request
-    actually carries object criteria (`filters.objects`/`filters.colors`). A query
-    without criteria legitimately gets no object contribution — warning there made
-    the benchmark honesty gate flag every plain-text query as channel fallback.
+    actually carries object criteria (`filters.objects`/`filters.colors`) or the
+    parser produced wired criteria (`object_criteria`, post LLM-P1-1). A query
+    without any criteria legitimately gets no object contribution — warning there
+    made the benchmark honesty gate flag every plain-text query as fallback.
     """
     if "ocr_engine_not_available" in search_warnings or "ocr_engine_failed" in search_warnings:
         return
 
-    has_object_criteria = bool(request.filters.objects or request.filters.colors)
+    has_object_criteria = bool(object_criteria or request.filters.objects or request.filters.colors)
     for enabled, channel_key, warning in (
         (request.filters.use_asr, "asr", "asr_data_not_available"),
         (

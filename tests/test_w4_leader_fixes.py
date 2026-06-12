@@ -64,7 +64,8 @@ class AutoparseTest(unittest.TestCase):
         plan = routes._build_query_plan(request, payload)
         # W2/W3 contract keys keep their meaning.
         self.assertEqual(plan["query_type"], "hybrid")  # default filters: multichannel
-        self.assertEqual(plan["objects"], [])  # gated until LLM-P1-1 lexicon fix
+        # Wired post LLM-P1-1: parser labels are detector-safe (COCO subset).
+        self.assertEqual(plan["objects"], ["motorcycle"])
         # Additive W4 fields are present for transparency/RT-P1-1 consumption.
         self.assertEqual(plan["parse_method"], "regex_fallback")
         self.assertIn("boost_visual", plan["search_strategy"])
@@ -77,6 +78,47 @@ class AutoparseTest(unittest.TestCase):
         )
         plan = routes._build_query_plan(request, None)
         self.assertEqual(plan["query_type"], "visual")
+
+
+class ObjectCriteriaWiringTest(unittest.TestCase):
+    """LD follow-up sau LLM-P1-1: wire query_plan.objects vào object_filter."""
+
+    def _payload(self, query: str) -> dict:
+        request = SearchRequest(query=query)
+        return request, routes._autoparse_search_payload(request, [])
+
+    def test_parser_labels_become_filter_criteria(self) -> None:
+        request, payload = self._payload("xe máy màu đỏ trên đường")
+        criteria = routes._get_object_criteria(request, payload)
+        self.assertEqual(criteria, [{"label": "motorcycle"}])
+
+    def test_object_counts_map_to_min_count(self) -> None:
+        request, payload = self._payload("Tìm cảnh có 2 xe máy trên đường")
+        criteria = routes._get_object_criteria(request, payload)
+        self.assertEqual(criteria, [{"label": "motorcycle", "min_count": 2}])
+
+    def test_caller_filters_objects_take_precedence(self) -> None:
+        request = SearchRequest(
+            query="xe máy màu đỏ",
+            filters=SearchFilters(objects=[{"label": "person", "min_count": 3}]),
+        )
+        payload = routes._autoparse_search_payload(request, [])
+        criteria = routes._get_object_criteria(request, payload)
+        self.assertEqual(criteria, [{"label": "person", "min_count": 3}])
+
+    def test_no_parser_no_criteria(self) -> None:
+        request = SearchRequest(query="a red motorbike", query_en="a red motorbike")
+        self.assertEqual(routes._get_object_criteria(request, None), [])
+
+    def test_parser_criteria_enable_object_warning(self) -> None:
+        # Channel enabled via parser criteria but contributed nothing -> warn.
+        request = SearchRequest(query="xe máy màu đỏ")
+        results = [{"frame_id": "f1", "channel_scores": {"openclip": 0.8, "asr": 0.6}}]
+        warnings: list[str] = []
+        routes._ensure_channel_warnings(
+            request, results, warnings, [{"label": "motorcycle"}]
+        )
+        self.assertIn("object_data_not_available", warnings)
 
 
 class VideoPreviewTest(unittest.TestCase):
