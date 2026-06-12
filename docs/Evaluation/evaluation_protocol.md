@@ -65,6 +65,13 @@ Mốc mục tiêu:
 
 Các số này là target nội bộ, không phải metric chính thức của BTC.
 
+**⚠️ QĐ-W4-1 (Leader, 2026-06-12) — trần GT và KPI pass/fail:**
+
+- GT verified hiện tại (`ground_truth_w2_verified.jsonl`): 28/28 query có ≤4 relevant frames (median 2.5) → **trần toán học p@10 trung bình ≈ 0.25**. Cột p@k trong bảng trên vì vậy CHỈ dùng so sánh tương đối giữa config, KHÔNG dùng làm pass/fail milestone khi relevant set còn mỏng.
+- **KPI pass/fail W4:** `hit@10 ≥ 0.5` (tỉ lệ query có ≥1 relevant trong top 10) + `MRR ≥ 0.4`.
+- GT 50 query mới: annotate relevant theo **shot/range** (mọi frame trong shot chứa đáp án tính đúng); bảng target p@k xét lại ở W5 khi GT đủ dày.
+- **QĐ-W4-2 (latency):** target bảng trên áp dụng cho **máy thi/GPU**; CPU local ghi nhận reference (hiện ~2.2s/query, text-encode chiếm phần lớn), không fail gate.
+
 ---
 
 ## 3. Benchmark matrix
