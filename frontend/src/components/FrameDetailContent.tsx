@@ -28,6 +28,7 @@ interface FrameAnchor {
 interface FrameDetailContentProps {
   initialResult: SearchResult;
   setTitleProps: (props: { title: string; rank?: number }) => void;
+  onCurrentFrameChange?: (frame: SearchResult) => void;
 }
 
 function fromSearchResult(result: SearchResult): FrameAnchor {
@@ -45,6 +46,7 @@ function fromSearchResult(result: SearchResult): FrameAnchor {
 export default function FrameDetailContent({
   initialResult,
   setTitleProps,
+  onCurrentFrameChange,
 }: FrameDetailContentProps) {
   const [anchor, setAnchor] = useState<FrameAnchor>(() =>
     fromSearchResult(initialResult),
@@ -75,6 +77,29 @@ export default function FrameDetailContent({
 
   const effectiveVideoId = frameDetail?.video_id ?? anchor.video_id;
   const effectiveTimestamp = frameDetail?.timestamp ?? anchor.timestamp;
+
+  useEffect(() => {
+    onCurrentFrameChange?.({
+      frame_id: anchor.frame_id,
+      video_id: effectiveVideoId,
+      timestamp: effectiveTimestamp,
+      score: anchor.score ?? initialResult.score,
+      rank: anchor.rank ?? initialResult.rank,
+      thumbnail_url: frameDetail?.thumbnail_url ?? anchor.thumbnail_url,
+      frame_url: frameDetail?.frame_url ?? anchor.frame_url,
+      evidence: initialResult.evidence,
+    });
+  }, [
+    anchor,
+    effectiveTimestamp,
+    effectiveVideoId,
+    frameDetail?.frame_url,
+    frameDetail?.thumbnail_url,
+    initialResult.evidence,
+    initialResult.rank,
+    initialResult.score,
+    onCurrentFrameChange,
+  ]);
 
   const {
     videoSource,

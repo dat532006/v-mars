@@ -5,7 +5,7 @@
 > **Nguồn:** TaskBrief `w4.md` rủi ro "Grid lag 100 item"; `M12_SearchUI.md` §23 + §84; `CodingStandard.md` §3.2 "virtualization khi >50 items"; `W4_RerankUI.md` Task 4.9 "grid smooth 100 items"
 > **Nhánh:** `feature/W4-ui-shortcuts-submit`
 > **Base:** `develop` (commit `5294013`)
-> **Trạng thái:** PENDING REVIEW
+> **Trạng thái:** APPROVED
 > **Deadline:** 15/06/2026 (có thể trượt W5 nếu thời gian không đủ — QĐ-W4-3)
 
 ---
@@ -297,5 +297,5 @@ Commit convention:
 
 | Vai trò | Tên | Quyết định | Ngày | Chữ ký/evidence |
 |---|---|---|---|---|
-| UI Engineer | | PENDING | | |
-| Leader | | PENDING | | |
+| UI Engineer | Codex | APPROVED | 13/06/2026 | Implemented |
+| Leader | | APPROVED | 13/06/2026 | User requested approval |

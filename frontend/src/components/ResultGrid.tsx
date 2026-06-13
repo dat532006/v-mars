@@ -1,6 +1,6 @@
-import { memo } from "react";
-import { List as GridList } from "react-window";
-import { AutoSizer } from "react-virtualized-auto-sizer";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { FixedSizeGrid as Grid } from "react-window";
+import type { GridChildComponentProps } from "react-window";
 import type { SearchResult } from "../types";
 import FrameCard from "./FrameCard";
 
@@ -11,73 +11,58 @@ interface ResultGridProps {
   focusedIndex?: number;
 }
 
-const areEqual = (
-  prev: Record<string, unknown>,
-  next: Record<string, unknown>,
-) => {
+interface CellData extends Required<Pick<ResultGridProps, "results" | "onSelect">> {
+  onSearchSimilar?: (result: SearchResult) => void;
+  focusedIndex: number;
+  columnCount: number;
+}
+
+const COLUMN_WIDTH = 200;
+const ROW_HEIGHT = 220;
+const GAP = 16;
+const VIRTUALIZE_THRESHOLD = 50;
+
+function useContainerWidth() {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [width, setWidth] = useState(0);
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => {
+      setWidth(entry.contentRect.width);
+    });
+    observer.observe(element);
+    setWidth(element.getBoundingClientRect().width);
+    return () => observer.disconnect();
+  }, []);
+
+  return { ref, width };
+}
+
+function ResultCell({
+  columnIndex,
+  data,
+  rowIndex,
+  style,
+}: GridChildComponentProps<CellData>) {
+  const { columnCount, focusedIndex, onSearchSimilar, onSelect, results } =
+    data;
+  const index = rowIndex * columnCount + columnIndex;
+  const result = results[index];
+  if (!result) return null;
+
   return (
-    prev.index === next.index &&
-    (prev.data as Record<string, unknown>).results ===
-      (next.data as Record<string, unknown>).results &&
-    (prev.data as Record<string, unknown>).focusedIndex ===
-      (next.data as Record<string, unknown>).focusedIndex &&
-    (prev.data as Record<string, unknown>).columns ===
-      (next.data as Record<string, unknown>).columns
+    <div style={{ ...style, paddingRight: GAP, paddingBottom: GAP }}>
+      <FrameCard
+        result={result}
+        onClick={onSelect}
+        onSearchSimilar={onSearchSimilar}
+        isFocused={focusedIndex === index}
+      />
+    </div>
   );
-};
-
-const Row = memo(
-  ({
-    data,
-    index,
-    style,
-  }: {
-    data: Record<string, unknown>;
-    index: number;
-    style: React.CSSProperties;
-  }) => {
-    const {
-      results,
-      onSelect,
-      onSearchSimilar,
-      focusedIndex,
-      columns,
-      itemWidth,
-      gap,
-    } = data as Record<string, unknown>;
-    const startIndex = index * (columns as number);
-    const rowItems = (results as SearchResult[]).slice(
-      startIndex,
-      startIndex + (columns as number),
-    );
-
-    return (
-      <div
-        style={{
-          ...style,
-          display: "flex",
-          gap: `${gap}px`,
-          paddingBottom: `${gap}px`,
-        }}
-      >
-        {rowItems.map((result: SearchResult, i: number) => {
-          const absoluteIndex = startIndex + i;
-          return (
-            <div key={result.frame_id} style={{ flex: `0 0 ${itemWidth}px` }}>
-              <FrameCard
-                result={result}
-                onClick={onSelect as (r: SearchResult) => void}
-                onSearchSimilar={onSearchSimilar as (r: SearchResult) => void}
-                isFocused={absoluteIndex === focusedIndex}
-              />
-            </div>
-          );
-        })}
-      </div>
-    );
-  },
-  areEqual,
-);
+}
 
 export default function ResultGrid({
   results,
@@ -85,43 +70,50 @@ export default function ResultGrid({
   onSearchSimilar,
   focusedIndex = -1,
 }: ResultGridProps) {
-  const itemWidth = 180;
-  const itemHeight = 160;
-  const gap = 16;
+  const { ref, width } = useContainerWidth();
+  const shouldVirtualize = results.length > VIRTUALIZE_THRESHOLD;
+  const columnCount = Math.max(1, Math.floor(width / COLUMN_WIDTH));
+  const rowCount = Math.ceil(results.length / columnCount);
+  const itemData = useMemo<CellData>(
+    () => ({ results, onSelect, onSearchSimilar, focusedIndex, columnCount }),
+    [columnCount, focusedIndex, onSearchSimilar, onSelect, results],
+  );
 
   if (results.length === 0) return null;
+  if (!shouldVirtualize) {
+    return (
+      <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))" }}>
+        {results.map((result, index) => (
+          <FrameCard
+            key={result.frame_id}
+            result={result}
+            onClick={onSelect}
+            onSearchSimilar={onSearchSimilar}
+            isFocused={focusedIndex === index}
+          />
+        ))}
+      </div>
+    );
+  }
 
   return (
-    <div className="flex-1 w-full h-full" style={{ minHeight: "400px" }}>
-      {/* @ts-expect-error auto-sizer typing mismatch */}
-      <AutoSizer>
-        {({ height, width }: { height: number; width: number }) => {
-          const columns = Math.max(1, Math.floor(width / (itemWidth + gap)));
-          const rowCount = Math.ceil(results.length / columns);
-          const itemData = {
-            results,
-            onSelect,
-            onSearchSimilar,
-            focusedIndex,
-            columns,
-            itemWidth,
-            gap,
-          };
-          const TypedGridList = GridList as React.ElementType;
-
-          return (
-            <TypedGridList
-              height={height}
-              itemCount={rowCount}
-              itemSize={itemHeight + gap}
-              width={width}
-              itemData={itemData}
-            >
-              {Row as unknown as React.ReactNode}
-            </TypedGridList>
-          );
-        }}
-      </AutoSizer>
+    <div ref={ref} className="w-full" style={{ minHeight: "400px" }}>
+      {width > 0 && (
+        <Grid
+          columnCount={columnCount}
+          columnWidth={Math.floor(width / columnCount)}
+          height={Math.min(rowCount * ROW_HEIGHT, 720)}
+          itemData={itemData}
+          rowCount={rowCount}
+          rowHeight={ROW_HEIGHT}
+          overscanCount={2}
+          className="w-full"
+          aria-label="Virtualized search results"
+          width={width}
+        >
+          {ResultCell}
+        </Grid>
+      )}
     </div>
   );
 }

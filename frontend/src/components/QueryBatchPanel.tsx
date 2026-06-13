@@ -3,6 +3,9 @@ import { FiList } from "react-icons/fi";
 import useQueryBatch from "../hooks/useQueryBatch";
 import type { QueryBatch, QueryItem, SearchResult } from "../types";
 import ExportPanel from "./ExportPanel";
+import QueryBatchImportForm from "./QueryBatchImportForm";
+import QueryList from "./QueryList";
+import SaveSelectionControls from "./SaveSelectionControls";
 
 interface QueryBatchPanelProps {
   onSelectQuery: (queryText: string, queryId: string, scopeId?: string) => void;
@@ -16,11 +19,6 @@ interface QueryBatchPanelProps {
   indexVersion?: string;
 }
 
-import QueryBatchImportForm from "./QueryBatchImportForm";
-import SaveSelectionControls from "./SaveSelectionControls";
-import QueryList from "./QueryList";
-
-// Export mock queries so fallback works
 const MOCK_QUERIES: QueryItem[] = [
   {
     query_id: "q001",

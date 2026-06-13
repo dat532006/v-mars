@@ -164,6 +164,23 @@ export default function App() {
     [],
   );
 
+  const handleClosePreview = useCallback(() => {
+    setSelected(null);
+  }, []);
+
+  const handlePreviewFrameChange = useCallback((frame: SearchResult) => {
+    setSelected((current) => {
+      if (
+        current?.frame_id === frame.frame_id &&
+        current.video_id === frame.video_id &&
+        current.timestamp === frame.timestamp
+      ) {
+        return current;
+      }
+      return frame;
+    });
+  }, []);
+
   useAppKeyboard({
     searchQuery,
     handleSearch,
@@ -252,7 +269,8 @@ export default function App() {
       {selected && (
         <FramePreview
           initialResult={selected}
-          onClose={() => setSelected(null)}
+          onClose={handleClosePreview}
+          onCurrentFrameChange={handlePreviewFrameChange}
         >
           <SubmitPanel
             selectedFrame={selected}

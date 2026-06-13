@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { SearchResult } from "../types";
 import { getImageUrl } from "../utils/api";
 import ImageWithFallback from "./ImageWithFallback";
@@ -10,7 +11,7 @@ interface FrameCardProps {
   isFocused?: boolean;
 }
 
-export default function FrameCard({
+function FrameCard({
   result,
   onClick,
   onSearchSimilar,
@@ -145,3 +146,5 @@ export default function FrameCard({
     </div>
   );
 }
+
+export default memo(FrameCard);

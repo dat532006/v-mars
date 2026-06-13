@@ -7,12 +7,14 @@ import FrameDetailContent from "./FrameDetailContent";
 interface FramePreviewProps {
   initialResult: SearchResult;
   onClose: () => void;
+  onCurrentFrameChange?: (frame: SearchResult) => void;
   children?: ReactNode;
 }
 
 export default function FramePreview({
   initialResult,
   onClose,
+  onCurrentFrameChange,
   children,
 }: FramePreviewProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -107,6 +109,7 @@ export default function FramePreview({
         <FrameDetailContent
           initialResult={initialResult}
           setTitleProps={setTitleProps}
+          onCurrentFrameChange={onCurrentFrameChange}
         />
 
         {children}

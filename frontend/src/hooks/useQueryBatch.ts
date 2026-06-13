@@ -11,14 +11,21 @@ const normalizeBatch = (
   data: Partial<QueryBatch> | null,
 ): QueryBatch | null => {
   if (!data) return null;
+  const queries = data.queries ?? [];
   return {
     batch_id: data.batch_id ?? "default",
     scope_id: data.scope_id ?? "all",
-    total: data.total ?? data.queries?.length ?? 0,
-    status_counts: data.status_counts ?? {},
-    queries: data.queries ?? [],
+    total: data.total ?? queries.length,
+    status_counts: data.status_counts ?? countStatuses(queries),
+    queries,
   };
 };
+
+const countStatuses = (queries: QueryItem[]) =>
+  queries.reduce<Record<string, number>>((counts, query) => {
+    counts[query.status] = (counts[query.status] ?? 0) + 1;
+    return counts;
+  }, {});
 
 export default function useQueryBatch() {
   const [batch, setBatch] = useState<QueryBatch | null>(null);
@@ -66,12 +73,13 @@ export default function useQueryBatch() {
           throw new Error(response.data.message || "Import batch failed");
         }
         localStorage.setItem("v-mars-current-batch", batchId);
+        const queries = response.data.data.queries;
         setBatch({
           batch_id: batchId,
           scope_id: scopeId,
-          total: response.data.data.queries.length,
-          status_counts: {},
-          queries: response.data.data.queries,
+          total: queries.length,
+          status_counts: countStatuses(queries),
+          queries,
         });
         await loadBatch(batchId);
       } catch (err) {
@@ -104,19 +112,21 @@ export default function useQueryBatch() {
         }
         setBatch((current) => {
           if (!current) return current;
+          const queries = current.queries.map((query) =>
+            query.query_id === queryId
+              ? {
+                  ...query,
+                  status: "selected" as const,
+                  selected_answer: answer,
+                  confidence,
+                  notes,
+                }
+              : query,
+          );
           return {
             ...current,
-            queries: current.queries.map((query) =>
-              query.query_id === queryId
-                ? {
-                    ...query,
-                    status: "selected",
-                    selected_answer: answer,
-                    confidence,
-                    notes,
-                  }
-                : query,
-            ),
+            status_counts: countStatuses(queries),
+            queries,
           };
         });
       } catch (err) {

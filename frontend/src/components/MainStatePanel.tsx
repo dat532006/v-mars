@@ -126,7 +126,7 @@ export default function MainStatePanel({
                     : "var(--text-muted)",
                 }}
               >
-                OBJ {appliedFilters.use_objects ? "ON" : "OFF"}
+                Object {appliedFilters.use_objects ? "ON" : "OFF"}
               </span>
             </span>
           </div>
