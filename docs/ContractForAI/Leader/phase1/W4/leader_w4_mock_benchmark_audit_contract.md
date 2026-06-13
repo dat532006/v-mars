@@ -120,7 +120,7 @@
 | R6 | Mock crash khi thi | TB | Test toggle ASR/object (UI-P2-1) + edge mock (UI-P2-2) TRƯỚC 16/6; smoke E2E |
 | R7 | Kéo sớm Tier 1 (`tracks`/`events`/`/api/search/event`) | TB | W4 chỉ Tier 0 (T0.1 rerank-LLM, T0.3 sampling-MM); Leader KHÔNG tạo bảng events, KHÔNG mở endpoint event |
 | R8 | Role khác sửa `routes.py`/`models.py`/`benchmark.py` lấn quyền | TB | Review chặn; nhận PR/đề xuất, Leader merge điểm chạm |
-| R9 | Mâu thuẫn TaskBrief "p@10 > 0.5" (header w4.md dòng 5) vs QĐ-W4-1 (KPI = hit@10+MRR, p@10 chỉ tham khảo) | TB | **Theo QĐ-W4-1** (mới hơn, 12/6) — header DoD cũ là target lịch sử; KPI thật = hit@10≥0.5 & MRR≥0.4. Ghi rõ trong experiment_log để không overclaim |
+| R9 | ~~Mâu thuẫn TaskBrief target p@10 cũ vs QĐ-W4-1~~ → **RESOLVED (2026-06-13)** | — | TaskBrief Leader w4.md (header dòng 5 + DoD dòng 92) đã sửa: KPI = hit@10≥0.5 & MRR≥0.4 trên ≥50 GT; p@k chỉ so config. Giữ note chống overclaim target p@10 cũ trong experiment_log |
 | R10 | Latency CPU local ~2.2s vượt <1000ms | Thấp | QĐ-W4-2: đo trên máy thi/GPU; CPU chỉ reference, KHÔNG fail gate; audit text-encode riêng |
 
 ---
