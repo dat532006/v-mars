@@ -5,7 +5,7 @@ Bám theo docs/Architecture/api_contract.md.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -22,6 +22,11 @@ class SearchFilters(BaseModel):
     use_objects: bool = True
     use_caption: bool = False
     use_rerank: bool = False
+    # Tier 0 T0.1 (W4): "frame" scores 1 candidate image (KIS, low latency),
+    # "clip" scores a 3-5 frame window (event/causal). Only effective when
+    # use_rerank=true; consumed by rerank.py (LLM) via hybrid kwargs. Documented
+    # in api_contract.md §2 SearchFilters; field was missing here pre-W4 (drift).
+    rerank_mode: Literal["frame", "clip"] = "frame"
     scope_id: str | None = None
     video_ids: list[str] = Field(default_factory=list)
     time_range: dict[str, float | None] = Field(
