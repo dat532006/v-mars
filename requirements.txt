@@ -34,5 +34,5 @@ paddleocr
 vietocr
 
 # ASR & Object Detection (W3)
-faster-whisper
-ultralytics
+faster-whisper==1.0.3
+ultralytics==8.2.28

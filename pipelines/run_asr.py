@@ -11,6 +11,8 @@ import unicodedata
 import warnings
 from datetime import datetime, timezone
 
+import cv2
+
 try:
     from faster_whisper import WhisperModel
 except ImportError:
@@ -52,11 +54,28 @@ def load_model(device: str = "cpu"):
         model = WhisperModel("medium", device=device, compute_type="int8")
         return model, "faster-whisper-medium"
 
+def get_video_duration(video_path: str) -> float:
+    cap = cv2.VideoCapture(video_path)
+    if not cap.isOpened():
+        return 0.0
+    fps = cap.get(cv2.CAP_PROP_FPS)
+    frame_count = cap.get(cv2.CAP_PROP_FRAME_COUNT)
+    cap.release()
+    if fps <= 0:
+        return 0.0
+    return frame_count / fps
+
 def process_video(video_path: str, video_id: str, model, model_name: str, min_conf: float) -> tuple[list, int]:
     """Run ASR on a single video."""
     print(f"Transcribing {video_id}...")
+    
+    video_duration = get_video_duration(video_path)
+    max_duration = video_duration + 2.0 if video_duration > 0 else 99999.0
+
     try:
-        segments, info = model.transcribe(video_path, language="vi", beam_size=5)
+        segments, info = model.transcribe(video_path, beam_size=5)
+        language_detect = info.language
+        print(f"Detected language: {language_detect}, Video duration: {video_duration:.2f}s")
     except Exception as e:
         print(f"Error transcribing {video_id}: {e}")
         return [], 0
@@ -82,6 +101,14 @@ def process_video(video_path: str, video_id: str, model, model_name: str, min_co
         start_time = round(segment.start, 2)
         end_time = round(segment.end, 2)
 
+        # Trim ASR to duration
+        if end_time > max_duration:
+            print(f"Trimming segment from {end_time}s to {max_duration:.2f}s")
+            end_time = round(max_duration, 2)
+        if start_time >= end_time:
+            filtered_count += 1
+            continue
+
         results.append({
             "video_id": video_id,
             "start_time": start_time,
@@ -91,7 +118,7 @@ def process_video(video_path: str, video_id: str, model, model_name: str, min_co
             "transcript_unaccent": text_unaccent,
             "confidence": round(confidence, 4),
             "asr_model": model_name,
-            "language": "vi"
+            "language": language_detect
         })
         seg_idx += 1
 

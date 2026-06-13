@@ -49,6 +49,8 @@ def parse_args():
         "--sample-rate", type=int, default=1, help="Sampling rate (fps) for scenes > 10s"
     )
     parser.add_argument("--force", action="store_true", help="Re-process even if metadata exists")
+    parser.add_argument("--dense-motion", action="store_true", help="Enable dense sampling in high motion scenes")
+    parser.add_argument("--dense-fps", type=int, default=3, help="FPS for dense sampling mode")
     args = parser.parse_args()
     if args.sample_rate <= 0:
         parser.error("--sample-rate must be > 0")
@@ -128,7 +130,10 @@ def is_duplicate(img1, img2, threshold: float = 0.95) -> bool:
 
 def process_video(video_path: Path, manifest_info: dict, args) -> dict | None:
     video_id = manifest_info["video_id"]
-    metadata_out_path = Path(args.output_metadata) / f"{video_id}_frames.json"
+    if args.dense_motion:
+        metadata_out_path = Path(args.output_metadata) / f"{video_id}_frames_dense.json"
+    else:
+        metadata_out_path = Path(args.output_metadata) / f"{video_id}_frames.json"
 
     # 1. Resume mechanism — validate existing outputs before skipping
     if not args.force and metadata_out_path.exists():
@@ -160,20 +165,21 @@ def process_video(video_path: Path, manifest_info: dict, args) -> dict | None:
     thumbs_dir = Path(args.output_thumbs) / video_id
 
     # Clean up existing directories to prevent stale files (especially when using --force)
-    if frames_dir.exists():
-        shutil.rmtree(frames_dir)
-    if thumbs_dir.exists():
-        shutil.rmtree(thumbs_dir)
+    if not args.dense_motion:
+        if frames_dir.exists():
+            shutil.rmtree(frames_dir)
+        if thumbs_dir.exists():
+            shutil.rmtree(thumbs_dir)
 
     frames_dir.mkdir(parents=True, exist_ok=True)
     thumbs_dir.mkdir(parents=True, exist_ok=True)
     Path(args.output_audio).mkdir(parents=True, exist_ok=True)
 
-    # 2. Extract Audio
+    # 2. Extract Audio (only if not dense motion)
     audio_out_path = Path(args.output_audio) / f"{video_id}.wav"
     has_audio = manifest_info.get("has_audio", "true").lower() == "true"
     audio_status = "no_audio"
-    if has_audio:
+    if has_audio and not args.dense_motion:
         success = extract_audio(video_path, audio_out_path)
         audio_status = "ok" if success else "failed"
 
@@ -224,14 +230,21 @@ def process_video(video_path: Path, manifest_info: dict, args) -> dict | None:
 
         frames_to_extract = []
         middle_frame = start_frame + scene_len_frames // 2
-        frames_to_extract.append(middle_frame)
-
-        if scene_len_sec > 10:
-            # Add 1fps sampling for long scenes
-            step = max(1, int(round(fps / args.sample_rate)))
+        
+        # Determine if this is a high-motion scene based on shortness or dense motion flag
+        # High motion heuristics: short scenes or just apply dense sampling across the board for now
+        if args.dense_motion:
+            step = max(1, int(round(fps / args.dense_fps)))
             for f in range(start_frame, end_frame, step):
-                if abs(f - middle_frame) > fps:  # avoid extracting near middle frame again
-                    frames_to_extract.append(f)
+                frames_to_extract.append(f)
+        else:
+            frames_to_extract.append(middle_frame)
+            if scene_len_sec > 10:
+                # Add 1fps sampling for long scenes
+                step = max(1, int(round(fps / args.sample_rate)))
+                for f in range(start_frame, end_frame, step):
+                    if abs(f - middle_frame) > fps:  # avoid extracting near middle frame again
+                        frames_to_extract.append(f)
 
         frames_to_extract.sort()
 
@@ -254,10 +267,15 @@ def process_video(video_path: Path, manifest_info: dict, args) -> dict | None:
             last_saved_img = frame_resized_ssim
 
             timestamp_sec = round(f / fps, 3)
-            frame_id = f"{video_id}_f{frame_idx_counter:04d}"
-
-            frame_name = f"frame_{frame_idx_counter:04d}_{timestamp_sec:.3f}s.jpg"
-            thumb_name = f"thumb_{frame_idx_counter:04d}.jpg"
+            
+            if args.dense_motion:
+                frame_id = f"{video_id}_f{frame_idx_counter:04d}_dense"
+                frame_name = f"frame_{frame_idx_counter:04d}_{timestamp_sec:.3f}s_dense.jpg"
+                thumb_name = f"thumb_{frame_idx_counter:04d}_dense.jpg"
+            else:
+                frame_id = f"{video_id}_f{frame_idx_counter:04d}"
+                frame_name = f"frame_{frame_idx_counter:04d}_{timestamp_sec:.3f}s.jpg"
+                thumb_name = f"thumb_{frame_idx_counter:04d}.jpg"
 
             frame_path = frames_dir / frame_name
             thumb_path = thumbs_dir / thumb_name
