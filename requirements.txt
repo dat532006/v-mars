@@ -36,3 +36,9 @@ vietocr
 # ASR & Object Detection (W3)
 faster-whisper
 ultralytics
+
+# Optional VLM rerank dependencies (W4, gated by ENABLE_VLM_RERANK).
+# Do not install in the CPU sandbox; uncomment only on Kaggle/GPU runtime.
+# transformers
+# accelerate
+# qwen-vl-utils
