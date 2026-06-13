@@ -91,6 +91,26 @@ export default function FrameDetailContent({
     });
   }, []);
 
+  useEffect(() => {
+    const handlePrev = () => {
+      const prev =
+        frameDetail?.neighbors?.before?.[
+          frameDetail.neighbors.before.length - 1
+        ];
+      if (prev) handleNavigate(prev);
+    };
+    const handleNext = () => {
+      const next = frameDetail?.neighbors?.after?.[0];
+      if (next) handleNavigate(next);
+    };
+    window.addEventListener("temporalPrev", handlePrev);
+    window.addEventListener("temporalNext", handleNext);
+    return () => {
+      window.removeEventListener("temporalPrev", handlePrev);
+      window.removeEventListener("temporalNext", handleNext);
+    };
+  }, [frameDetail?.neighbors, handleNavigate]);
+
   // Precedence logic
   const displayImageUrl = getImageUrl(
     frameDetail?.frame_url ??

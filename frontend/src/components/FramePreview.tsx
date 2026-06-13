@@ -1,4 +1,5 @@
 import { useEffect, useCallback, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { FiX } from "react-icons/fi";
 import type { SearchResult } from "../types";
 import FrameDetailContent from "./FrameDetailContent";
@@ -6,11 +7,13 @@ import FrameDetailContent from "./FrameDetailContent";
 interface FramePreviewProps {
   initialResult: SearchResult;
   onClose: () => void;
+  children?: ReactNode;
 }
 
 export default function FramePreview({
   initialResult,
   onClose,
+  children,
 }: FramePreviewProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const [titleProps, setTitleProps] = useState<{
@@ -105,6 +108,8 @@ export default function FramePreview({
           initialResult={initialResult}
           setTitleProps={setTitleProps}
         />
+
+        {children}
 
         {/* Keyboard hint */}
         <p
