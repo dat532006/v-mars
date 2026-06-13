@@ -172,6 +172,45 @@ def mrr(retrieved: list[str], relevant: set[str]) -> float:
     return 0.0
 
 
+def hit_at_k(retrieved: list[str], relevant: set[str], k: int) -> float:
+    """Compute Hit@K: 1.0 if any relevant frame appears in top-K, else 0.0.
+
+    QĐ-W4-1 KPI: with GT median ~2.5 relevant/query the p@10 ceiling is ~0.25,
+    so milestone pass/fail uses hit@10 (does the query find *any* answer in top-10)
+    + MRR instead of p@k. p@5/p@10 stay reported for config comparison only.
+    """
+    if not relevant or k == 0:
+        return 0.0
+    return 1.0 if any(fid in relevant for fid in retrieved[:k]) else 0.0
+
+
+GT_TARGET = 50  # QĐ-W4-1: milestone KPI requires >=50 verified GT (shot/range).
+
+
+def evaluate_kpi(
+    quality_claimable: bool,
+    evaluated_gt_count: int,
+    mean_hit10: float | None,
+    mean_mrr: float | None,
+    gt_target: int = GT_TARGET,
+) -> tuple[bool, bool | None]:
+    """Return (gt_sufficient, kpi_pass) for the W4 milestone KPI.
+
+    QĐ-W4-1 fixes the pass/fail to `hit@10 >= 0.5 AND MRR >= 0.4`, measured on
+    >= gt_target verified GT. A milestone claim therefore needs BOTH an honest
+    real run (`quality_claimable`) AND enough GT. On < gt_target GT — even with
+    good numbers — `kpi_pass` is None (the milestone can neither pass nor fail),
+    never a spurious True/False on a thin relevant set. This is the honesty gate
+    that stops claiming MVP4 on the current 28-GT set.
+    """
+    gt_sufficient = evaluated_gt_count >= gt_target
+    if not (quality_claimable and gt_sufficient):
+        return gt_sufficient, None
+    if mean_hit10 is None or mean_mrr is None:
+        return gt_sufficient, None
+    return gt_sufficient, bool(mean_hit10 >= 0.5 and mean_mrr >= 0.4)
+
+
 def classify_ocr_status(
     use_ocr_arg: str | None,
     warnings: list[str],
@@ -252,6 +291,7 @@ def main() -> None:
     results = []
     total_time = 0.0
     p5_scores, p10_scores, mrr_scores = [], [], []
+    hit10_scores: list[float] = []
     completed_queries = 0
     failed_queries = 0
     skipped_queries = 0
@@ -367,10 +407,12 @@ def main() -> None:
             p5 = precision_at_k(retrieved_ids, relevant, 5)
             p10 = precision_at_k(retrieved_ids, relevant, 10)
             rr = mrr(retrieved_ids, relevant)
-            entry.update({"p@5": p5, "p@10": p10, "mrr": rr})
+            h10 = hit_at_k(retrieved_ids, relevant, 10)
+            entry.update({"p@5": p5, "p@10": p10, "mrr": rr, "hit@10": h10})
             p5_scores.append(p5)
             p10_scores.append(p10)
             mrr_scores.append(rr)
+            hit10_scores.append(h10)
             print(f"-> {len(search_results)} results, {int(elapsed * 1000)}ms, P@5={p5:.2f}")
         else:
             print(f"-> {len(search_results)} results, {int(elapsed * 1000)}ms")
@@ -400,6 +442,17 @@ def main() -> None:
     )
     quality_claimable = bool(has_gt and p5_scores) and not mock_detected and not channel_fallback
 
+    # QĐ-W4-1 KPI: hit@10 >= 0.5 AND MRR >= 0.4 on >= GT_TARGET verified GT.
+    # evaluated_gt_count = queries that actually had GT and were scored.
+    evaluated_gt_count = len(p5_scores)
+    mean_hit10 = (sum(hit10_scores) / len(hit10_scores)) if hit10_scores else None
+    mean_mrr_val = (sum(mrr_scores) / len(mrr_scores)) if mrr_scores else None
+    gt_sufficient, kpi_pass = evaluate_kpi(
+        quality_claimable, evaluated_gt_count, mean_hit10, mean_mrr_val
+    )
+    # Milestone-grade claim ("[QUALITY]") needs an honest run AND enough GT.
+    kpi_claimable = quality_claimable and gt_sufficient
+
     report: dict[str, Any] = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "api_url": args.api_url,
@@ -414,6 +467,12 @@ def main() -> None:
         "mock_query_count": mock_query_count,
         "channel_fallback": channel_fallback,
         "quality_claimable": quality_claimable,
+        "evaluated_gt_count": evaluated_gt_count,
+        "gt_target": GT_TARGET,
+        "gt_sufficient": gt_sufficient,
+        "kpi_claimable": kpi_claimable,
+        "kpi_pass": kpi_pass,
+        "kpi_thresholds": {"hit@10": 0.5, "mrr": 0.4, "min_gt": GT_TARGET},
         "total_queries": len(queries),
         "completed_queries": completed_queries,
         "failed_queries": failed_queries,
@@ -433,6 +492,7 @@ def main() -> None:
         report["metrics"] = {
             "mean_p@5": round(sum(p5_scores) / len(p5_scores), 4),
             "mean_p@10": round(sum(p10_scores) / len(p10_scores), 4),
+            "mean_hit@10": round(mean_hit10, 4) if mean_hit10 is not None else None,
             "mean_mrr": round(sum(mrr_scores) / len(mrr_scores), 4),
         }
 
@@ -459,10 +519,27 @@ def main() -> None:
         )
     if "metrics" in report:
         m: dict[str, Any] = report["metrics"]
-        tag = "QUALITY" if quality_claimable else "smoke (not claimable)"
+        if kpi_claimable:
+            tag = "QUALITY"
+        elif quality_claimable:
+            tag = f"real-run, GT {evaluated_gt_count}/{GT_TARGET} (KPI not claimable)"
+        else:
+            tag = "smoke (not claimable)"
         print(
-            f"[benchmark] [{tag}] Mean P@5={m['mean_p@5']}, P@10={m['mean_p@10']}, MRR={m['mean_mrr']}"
+            f"[benchmark] [{tag}] Mean P@5={m['mean_p@5']}, P@10={m['mean_p@10']}, "
+            f"hit@10={m['mean_hit@10']}, MRR={m['mean_mrr']}"
         )
+        if kpi_pass is None:
+            if quality_claimable and not gt_sufficient:
+                reason = f"GT {evaluated_gt_count}/{GT_TARGET} insufficient (QĐ-W4-1)"
+            else:
+                reason = "mock/fallback/no-GT"
+            print(f"[benchmark] KPI (hit@10>=0.5 & MRR>=0.4, GT>={GT_TARGET}): N/A ({reason}).")
+        else:
+            verdict = "PASS" if kpi_pass else "FAIL"
+            print(
+                f"[benchmark] KPI (hit@10>=0.5 & MRR>=0.4, GT={evaluated_gt_count}): {verdict}"
+            )
 
 
 if __name__ == "__main__":
