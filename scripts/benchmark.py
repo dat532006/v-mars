@@ -537,9 +537,7 @@ def main() -> None:
             print(f"[benchmark] KPI (hit@10>=0.5 & MRR>=0.4, GT>={GT_TARGET}): N/A ({reason}).")
         else:
             verdict = "PASS" if kpi_pass else "FAIL"
-            print(
-                f"[benchmark] KPI (hit@10>=0.5 & MRR>=0.4, GT={evaluated_gt_count}): {verdict}"
-            )
+            print(f"[benchmark] KPI (hit@10>=0.5 & MRR>=0.4, GT={evaluated_gt_count}): {verdict}")
 
 
 if __name__ == "__main__":
