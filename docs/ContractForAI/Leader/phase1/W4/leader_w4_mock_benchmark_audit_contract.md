@@ -17,7 +17,7 @@
 3. **Chuẩn bị 50 verified GT** (hiện 28) annotate theo **SHOT/RANGE** (phối hợp LLM) — gate quality benchmark + mock.
 4. **Re-ingest** `data/vmars.db` sau khi Multimedia rerun ASR (MM-P1-1, PR #46) — chạy `build_text_index.py`, KHÔNG sửa code.
 5. **Tổ chức mock competition 16/6** (protocol §6: correct submission rate ≥50%, time-to-submit <3', wrong ≤1, crash 0).
-6. **Benchmark 4 mốc W1→W4 bằng REAL model** + viết `experiment_log.md`; chỉ claim MVP4 khi real + ≥50 GT + `quality_claimable=true`.
+6. **Benchmark 4 mốc W1→W4 bằng REAL model** + viết `experiment_log.md`; chỉ claim MVP4 khi `kpi_claimable=true` (= `quality_claimable` run sạch **AND** `gt_sufficient` ≥50 GT).
 7. **Performance audit** latency p50/p95 (máy thi/GPU; CPU reference) + text-encode riêng + grid 100 item + memory.
 8. **Dispatch tích hợp:** wire `rerank_mode` (LLM 4.4) + verify `/api/search/similar` (Retrieval 4.3 + UI 4.7) — chỉ THÊM, không vỡ envelope.
 9. **Review chéo 4 PR W4** với verdict rõ ràng; develop stable.
@@ -82,7 +82,7 @@
 ## 6. 🌐 BENCHMARK METRIC DELTA (`scripts/benchmark.py`)
 
 - **THÊM `hit@k`**: `hit@10 = 1 nếu top-10 có ≥1 relevant, else 0`; report `mean_hit@10`.
-- **THÊM KPI block** trong report: `kpi_pass = (mean_hit@10 ≥ 0.5) AND (mean_mrr ≥ 0.4)` — chỉ tính khi `quality_claimable=true`; nếu không claimable → `kpi_pass=null` (KHÔNG pass/fail trên số smoke).
+- **THÊM KPI block** trong report: `kpi_pass = (mean_hit@10 ≥ 0.5) AND (mean_mrr ≥ 0.4)` — chỉ tính khi `kpi_claimable=true` (`quality_claimable` run sạch **AND** `gt_sufficient` ≥50 GT); nếu không → `kpi_pass=null` (KHÔNG pass/fail trên số smoke hoặc GT mỏng).
 - **p@5/p@10/recall@20** giữ nguyên (báo cáo so sánh config; KHÔNG dùng pass/fail vì trần GT ≈ 0.25, QĐ-W4-1).
 - **GIỮ honesty gate hiện tại** (mock_detected / channel_fallback / quality_claimable) — không nới lỏng.
 - Unit test cho `hit_at_k` (mirror `precision_at_k`/`mrr` test).
@@ -100,7 +100,7 @@
 | A5 | `rerank_mode` trong SearchFilters + khớp api_contract | `grep -n rerank_mode backend/api/models.py docs/Architecture/api_contract.md` |
 | A6 | Envelope không vỡ | response giữ `success/data/message/meta`; `tests/test_w3_integration.py` pass |
 | A7 | Re-ingest chạy, không phá OCR/object cũ | sau `build_text_index.py --channels asr --overwrite`: `SELECT COUNT(*) FROM ocr_results/objects` giữ nguyên; asr count đổi đúng |
-| A8 | Benchmark 4 mốc real (không mock) | report `models_used` có `openclip` (KHÔNG `mock`); `quality_claimable=true` khi đủ ≥50 GT |
+| A8 | Benchmark 4 mốc real (không mock) | report `models_used` có `openclip` (KHÔNG `mock`); `quality_claimable=true` (run sạch) VÀ `kpi_claimable=true` (cần `gt_sufficient` ≥50 GT) trước khi claim milestone |
 | A9 | Mock report §6 đủ 4 metric | report có correct rate / time-to-submit / wrong / crash |
 | A10 | Perf audit p50/p95 + text-encode + grid + memory | report latency có percentile + mục text-encode riêng |
 | A11 | Lint + compile | `.\.venv\Scripts\ruff.exe check scripts backend/api` + `python -m compileall scripts backend/api` exit 0 |
@@ -137,7 +137,7 @@
 
 | Ai chờ Leader | Cần gì | Khi nào |
 |---|---|---|
-| **Retrieval** (RT-P1-1) | `hit@10` metric + 50 GT để đóng gate `quality_claimable=true` | TRƯỚC khi claim fusion v2 |
+| **Retrieval** (RT-P1-1) | `hit@10` metric + 50 GT để đóng gate `kpi_claimable=true` (`gt_sufficient`) | TRƯỚC khi claim fusion v2 |
 | **LLM** (4.4) | `rerank_mode` field dispatch (R1) | TRƯỚC khi toggle frame/clip |
 | **UI** (4.6/4.7) | `/api/search/similar` (đã có), `/api/submit`+query-batch (đã có) | Cho mock; chủ yếu verify, không thêm code mới |
 | **Cả team** | 50 GT + query set mock + protocol | Cho mock 16/6 |
@@ -164,7 +164,7 @@
 | **Dataset** | 50 verified GT (sau khi đủ); `sample_v001`; re-ingest DB sau MM rerun |
 | **Configs** | W1 `vector_only` → W2 `ocr` → W3 `hybrid` (RRF/weighted) → W4 `+rerank` (`frame`/`clip`) |
 | **Lệnh** | `py -m uvicorn backend.app:app --port 8000` → `py scripts/benchmark.py --queries data/eval/queries.jsonl --ground-truth data/eval/<gt50>.jsonl --top-k 50 --config <cfg> --label <cfg>` |
-| **KPI gate** | `mean_hit@10 ≥ 0.5 AND mean_mrr ≥ 0.4` khi `quality_claimable=true` |
+| **KPI gate** | `mean_hit@10 ≥ 0.5 AND mean_mrr ≥ 0.4` chỉ tính khi `kpi_claimable=true` (= `quality_claimable` run sạch **AND** `gt_sufficient` ≥50 GT); <50 GT → `kpi_pass=null` |
 | **Report path** | `data/eval/reports/benchmark_report_<ts>.json` — chỉ commit report real (`models_used` có `openclip`, KHÔNG `mock`) |
 | **Nếu OOM lại** | Log smoke + blocker trong `experiment_log.md`, KHÔNG claim MVP4 |
 
