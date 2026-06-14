@@ -98,13 +98,45 @@ def _parse_score(text: str) -> float:
     return max(0.0, min(10.0, float(match.group(0))))
 
 
-def _generate(_image_paths: list[str], _query_text: str, _clip: bool = False) -> str:
-    """Call model.generate() in a real GPU runtime.
+def _generate(image_paths: list[str], prompt: str, _clip: bool = False) -> str:
+    """Run the loaded VLM on image_paths + prompt; return raw text output.
 
-    Needs completion against the exact processor API on Kaggle/GPU. Unit tests
-    mock score_frame/score_clip directly, so sandbox never reaches this path.
+    ⚠️ UNVERIFIED ON GPU (2026-06-14): implemented against the transformers
+    image-text-to-text chat-template API (Qwen2.5-VL default path). MiniCPM-V-2
+    may need its own ``.chat()`` API — run the Kaggle smoke (see contract /
+    ``scripts/run_rerank_benchmark.py``) and adjust this body if the processor
+    path raises. Exceptions are NOT swallowed here so bring-up errors stay
+    visible; production robustness is at the dispatch layer (Bước 7).
+
+    CPU sandbox never reaches this path: ``vlm_available()`` is False without the
+    env gate + GPU deps, and unit tests mock ``score_frame``/``score_clip``.
     """
-    raise NotImplementedError("Real VLM generation requires GPU processor wiring")
+    if _MODEL is None or _PROCESSOR is None:
+        return ""
+
+    import torch
+    from PIL import Image
+
+    images = [Image.open(path).convert("RGB") for path in image_paths if path]
+    if not images:
+        return ""
+
+    content: list[dict[str, Any]] = [{"type": "image"} for _ in images]
+    content.append({"type": "text", "text": prompt})
+    messages = [{"role": "user", "content": content}]
+
+    chat_text = _PROCESSOR.apply_chat_template(
+        messages, tokenize=False, add_generation_prompt=True
+    )
+    inputs = _PROCESSOR(text=[chat_text], images=images, return_tensors="pt").to(_MODEL.device)
+    with torch.no_grad():
+        generated = _MODEL.generate(**inputs, max_new_tokens=16, do_sample=False)
+
+    trimmed = [out[len(prompt_ids):] for prompt_ids, out in zip(inputs.input_ids, generated)]
+    decoded = _PROCESSOR.batch_decode(
+        trimmed, skip_special_tokens=True, clean_up_tokenization_spaces=False
+    )
+    return decoded[0] if decoded else ""
 
 
 def score_frame(image_path: str, query_text: str) -> float:
