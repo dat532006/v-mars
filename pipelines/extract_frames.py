@@ -51,9 +51,27 @@ def parse_args():
     parser.add_argument("--force", action="store_true", help="Re-process even if metadata exists")
     parser.add_argument("--dense-motion", action="store_true", help="Enable dense sampling in high motion scenes")
     parser.add_argument("--dense-fps", type=int, default=3, help="FPS for dense sampling mode")
+    parser.add_argument(
+        "--output-frames-dense", type=str, default="data/frames_dense",
+        help="Separate output dir for dense frames (versioned, không lẫn v001)"
+    )
+    parser.add_argument(
+        "--output-thumbs-dense", type=str, default="data/thumbnails_dense",
+        help="Separate output dir for dense thumbnails"
+    )
+    parser.add_argument(
+        "--motion-threshold", type=float, default=8.0,
+        help="Ngưỡng mean abs frame-diff coi là shot chuyển động cao (dense)"
+    )
+    parser.add_argument(
+        "--max-frames", type=int, default=0,
+        help="Storage guard: chặn nếu ước lượng dense > max-frames (0 = tắt)"
+    )
     args = parser.parse_args()
     if args.sample_rate <= 0:
         parser.error("--sample-rate must be > 0")
+    if args.dense_fps <= 0:
+        parser.error("--dense-fps must be > 0")
     return args
 
 
@@ -89,7 +107,12 @@ def extract_audio(video_path: Path, output_path: Path) -> bool:
         str(output_path),
         "-y",
     ]
-    result = subprocess.run(cmd, capture_output=True, text=True)
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True)
+    except FileNotFoundError:
+        # ffmpeg không có trên PATH -> fail-soft, không crash cả video (C3)
+        print("  [WARN] ffmpeg not found on PATH; bỏ qua audio extraction.")
+        return False
     if result.returncode != 0:
         print(f"  [WARN] ffmpeg failed (code {result.returncode}): {result.stderr[:200]}")
         return False
@@ -128,6 +151,25 @@ def is_duplicate(img1, img2, threshold: float = 0.95) -> bool:
     return compute_ssim_gray(img1, img2) > threshold
 
 
+def shot_motion_score(cap, start_frame: int, end_frame: int, sample_every: int = 5) -> float:
+    """Điểm chuyển động của shot = mean abs frame-diff (grayscale, downscaled).
+
+    Dùng để chỉ dense-sample ở shot CHUYỂN ĐỘNG CAO (T0.3), bỏ shot tĩnh.
+    """
+    prev = None
+    diffs = []
+    for f in range(start_frame, end_frame, max(1, sample_every)):
+        cap.set(cv2.CAP_PROP_POS_FRAMES, f)
+        ok, fr = cap.read()
+        if not ok:
+            break
+        g = cv2.cvtColor(cv2.resize(fr, (160, 90)), cv2.COLOR_BGR2GRAY)
+        if prev is not None:
+            diffs.append(float(cv2.absdiff(g, prev).mean()))
+        prev = g
+    return sum(diffs) / len(diffs) if diffs else 0.0
+
+
 def process_video(video_path: Path, manifest_info: dict, args) -> dict | None:
     video_id = manifest_info["video_id"]
     if args.dense_motion:
@@ -160,16 +202,21 @@ def process_video(video_path: Path, manifest_info: dict, args) -> dict | None:
         except (json.JSONDecodeError, KeyError, ValueError, FileNotFoundError) as e:
             print(f"  [WARN] Corrupt/incomplete output for {video_id}, re-processing: {e}")
 
-    # Create video specific output dirs
-    frames_dir = Path(args.output_frames) / video_id
-    thumbs_dir = Path(args.output_thumbs) / video_id
+    # Create video specific output dirs.
+    # Dense → thư mục RIÊNG (data/frames_dense), tuyệt đối không lẫn/đè v001.
+    if args.dense_motion:
+        frames_dir = Path(args.output_frames_dense) / video_id
+        thumbs_dir = Path(args.output_thumbs_dense) / video_id
+    else:
+        frames_dir = Path(args.output_frames) / video_id
+        thumbs_dir = Path(args.output_thumbs) / video_id
 
-    # Clean up existing directories to prevent stale files (especially when using --force)
-    if not args.dense_motion:
-        if frames_dir.exists():
-            shutil.rmtree(frames_dir)
-        if thumbs_dir.exists():
-            shutil.rmtree(thumbs_dir)
+    # Clean up stale files (an toàn: frames_dir/thumbs_dir đã trỏ đúng theo mode,
+    # dense dir tách biệt nên không bao giờ rmtree v001).
+    if frames_dir.exists():
+        shutil.rmtree(frames_dir)
+    if thumbs_dir.exists():
+        shutil.rmtree(thumbs_dir)
 
     frames_dir.mkdir(parents=True, exist_ok=True)
     thumbs_dir.mkdir(parents=True, exist_ok=True)
@@ -193,6 +240,18 @@ def process_video(video_path: Path, manifest_info: dict, args) -> dict | None:
     fps = cap.get(cv2.CAP_PROP_FPS)
     if fps <= 0:
         fps = 25.0
+
+    # Storage guard (dense): ước lượng frame & chặn nếu vượt --max-frames (risk "Cao")
+    if args.dense_motion and args.max_frames > 0:
+        total_sec = cap.get(cv2.CAP_PROP_FRAME_COUNT) / fps if fps > 0 else 0
+        est_frames = int(total_sec * args.dense_fps)
+        print(f"  [DENSE] {video_id}: ~{est_frames} frame @ {args.dense_fps}fps ({total_sec:.0f}s)")
+        if est_frames > args.max_frames:
+            cap.release()
+            raise SystemExit(
+                f"[DENSE] {video_id} ước lượng {est_frames} frame > --max-frames="
+                f"{args.max_frames}; dừng để tránh phình storage."
+            )
 
     extracted_frames_info = []
     scenes_info = []
@@ -230,13 +289,16 @@ def process_video(video_path: Path, manifest_info: dict, args) -> dict | None:
 
         frames_to_extract = []
         middle_frame = start_frame + scene_len_frames // 2
-        
-        # Determine if this is a high-motion scene based on shortness or dense motion flag
-        # High motion heuristics: short scenes or just apply dense sampling across the board for now
+
+        # Dense mode: chỉ sample dày ở shot CHUYỂN ĐỘNG CAO (motion >= ngưỡng),
+        # shot tĩnh giữ keyframe đơn — đúng T0.3 "ở shot chuyển động cao".
         if args.dense_motion:
-            step = max(1, int(round(fps / args.dense_fps)))
-            for f in range(start_frame, end_frame, step):
-                frames_to_extract.append(f)
+            score = shot_motion_score(cap, start_frame, end_frame)
+            if score >= args.motion_threshold:
+                step = max(1, int(round(fps / args.dense_fps)))
+                frames_to_extract.extend(range(start_frame, end_frame, step))
+            else:
+                frames_to_extract.append(middle_frame)
         else:
             frames_to_extract.append(middle_frame)
             if scene_len_sec > 10:
@@ -257,8 +319,8 @@ def process_video(video_path: Path, manifest_info: dict, args) -> dict | None:
             # Resize full and thumb for SSIM & saving
             frame_resized_ssim = cv2.resize(frame, (336, 336))
 
-            # Deduplicate
-            if last_saved_img is not None and is_duplicate(
+            # Deduplicate (BỎ QUA ở dense mode để giữ đủ frame N fps, deterministic)
+            if (not args.dense_motion) and last_saved_img is not None and is_duplicate(
                 last_saved_img, frame_resized_ssim, threshold=0.95
             ):
                 continue
@@ -267,7 +329,7 @@ def process_video(video_path: Path, manifest_info: dict, args) -> dict | None:
             last_saved_img = frame_resized_ssim
 
             timestamp_sec = round(f / fps, 3)
-            
+
             if args.dense_motion:
                 frame_id = f"{video_id}_f{frame_idx_counter:04d}_dense"
                 frame_name = f"frame_{frame_idx_counter:04d}_{timestamp_sec:.3f}s_dense.jpg"
@@ -280,7 +342,7 @@ def process_video(video_path: Path, manifest_info: dict, args) -> dict | None:
             frame_path = frames_dir / frame_name
             thumb_path = thumbs_dir / thumb_name
 
-            cv2.imwrite(str(frame_path), frame) # LƯU ẢNH GỐC (FULL HD)
+            cv2.imwrite(str(frame_path), frame)  # lưu ảnh gốc (full resolution)
             cv2.imwrite(str(thumb_path), thumb_resized)
 
             extracted_frames_info.append(
@@ -301,7 +363,11 @@ def process_video(video_path: Path, manifest_info: dict, args) -> dict | None:
     metadata = {
         "video_id": video_id,
         "filename": manifest_info.get("filename", ""),
-        "release_id": manifest_info.get("release_id", "sample_v001"),
+        "release_id": (
+            f"{manifest_info.get('release_id', 'sample_v001')}_dense"
+            if args.dense_motion
+            else manifest_info.get("release_id", "sample_v001")
+        ),
         "source_url": manifest_info.get("source_url", ""),
         "license": manifest_info.get("license", ""),
         "has_audio": has_audio,
