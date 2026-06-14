@@ -279,6 +279,12 @@ async def search(request: SearchRequest) -> ApiResponse:
             video_ids=video_ids,
         )
 
+    # W4 Bước 7: optional VLM rerank after fusion. Gated by filters.use_rerank
+    # (request) AND ENABLE_VLM_RERANK (env, checked inside the module). No-op /
+    # warning when VLM unavailable; never fails the search.
+    if request.filters.use_rerank:
+        results = _dispatch_rerank(request, results, query_plan, search_warnings, models_used)
+
     # Persist search log (CR-02)
     elapsed = int((time.time() - start) * 1000)
     SearchLogService.log_search(
@@ -303,6 +309,50 @@ async def search(request: SearchRequest) -> ApiResponse:
         message="Search completed",
         meta=_make_meta(start, models_used=models_used, warnings=search_warnings),
     )
+
+
+def _dispatch_rerank(
+    request: SearchRequest,
+    results: list[dict],
+    query_plan: dict[str, Any],
+    search_warnings: list[str],
+    models_used: list[str],
+) -> list[dict]:
+    """Leader-owned import-guard hook: VLM rerank after fusion (W4 Bước 7).
+
+    Two independent gates: ``filters.use_rerank`` (request, checked at call site)
+    AND ``ENABLE_VLM_RERANK`` (env, checked inside ``rerank_model.vlm_available``).
+    LLM owns ``backend.search.rerank``; this only wires it into the request flow.
+    VLM errors never fail the search — fall back to the fused results with a
+    ``rerank_failed`` warning. Module-level warnings (vlm_unavailable,
+    clip_mode_downgraded, …) are merged onto the response so UI/debug see them.
+    """
+    module_name = "backend.search.rerank"
+    if importlib.util.find_spec(module_name) is None:
+        _append_warning(search_warnings, "vlm_unavailable")
+        return results
+
+    try:
+        rerank_results = importlib.import_module(module_name).rerank_results
+        out = rerank_results(
+            results,
+            query_text=query_plan.get("query_vi") or request.query,
+            rerank_mode=request.filters.rerank_mode,
+            top_k=min(request.top_k, 30),
+            enabled=request.filters.use_rerank,
+        )
+    except Exception:
+        logger.exception("rerank failed, keeping fused results")
+        _append_warning(search_warnings, "rerank_failed")
+        return results
+
+    meta = out.get("meta") or {}
+    for warning in meta.get("warnings", []):
+        _append_warning(search_warnings, warning)
+    model = meta.get("model_used")
+    if model and model != "none" and not meta.get("rerank_skipped"):
+        models_used.append(f"rerank:{model}")
+    return out.get("results", results)
 
 
 def _dispatch_hybrid(
