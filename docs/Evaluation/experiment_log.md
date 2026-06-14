@@ -364,3 +364,9 @@ Mỗi entry theo format:
 - **Real benchmark:** PENDING GPU RUN — cần Kaggle/GPU + `ENABLE_VLM_RERANK=true` + optional VLM deps.
 - **Wire proposal:** Đã tạo `docs/ContractForAI/LLMEngineer/phase1/W4/rerank_wire_proposal_w4.md`; Leader quyết định điểm gọi trong request flow.
 - **Ghi chú trung thực:** `_generate()` trong `rerank_model.py` để `NotImplementedError` có chủ đích cho phần processor/model API thật; sandbox tests mock `score_frame`/`score_clip`.
+
+> **Cập nhật 2026-06-14 (review W4, post-#47 rebase):** một số dòng trên đã cũ — đính chính:
+> - `_generate()` **đã implement** (Qwen2.5-VL qua transformers, commit `c484449`) — **vẫn UNVERIFIED on GPU**, chưa thay đổi kết luận "Real benchmark PENDING GPU RUN".
+> - `ruff check` + `ruff format --check backend/ scripts/` **đã chạy, PASS** (CI Lint & Type Check xanh trên PR #49).
+> - Sau rebase lên develop (đã có #47): `pytest tests/ -q` = **110 passed** (không còn 91); `run_rerank_benchmark.py` nay report thêm **hit@10 + MRR** dùng chung KPI gate QĐ-W4-1.
+> - Bảng benchmark rerank vẫn rỗng/PENDING — **không claim số** tới khi smoke GPU pass + chạy ≥50 GT.
