@@ -33,7 +33,9 @@ Contract này được lập sau khi đọc đúng nhóm tài liệu bắt buộ
 
 ### Điều kiện nền
 
-- `rerank_mode` đã tồn tại trong `SearchFilters`; không thêm field mới vào API/schema.
+> **⚠️ Erratum 2026-06-14 (honesty fix, review W4):** Premise gốc "`rerank_mode` đã tồn tại trong `SearchFilters`" là **SAI so với `develop`** khi viết contract — field chỉ có trong `api_contract.md` (doc) và nhánh Leader chưa merge. Thực tế: `rerank_mode` về `develop` qua **Leader PR #47** (`feature/W4-leader-mock-benchmark`, pending merge); nhánh này phải **rebase sau khi #47 merge** thì câu "Leader đã có `rerank_mode`" mới đúng. Xem dòng đã sửa bên dưới và mục Dependency §4.4A.
+
+- `rerank_mode` đến `develop` qua Leader PR #47 (pending merge tại thời điểm contract — **chưa có trên `develop` khi viết**); rebase nhánh sau #47. LLM không thêm field mới vào API/schema.
 - `SearchResult.channel_scores` đã có placeholder `"vlm": null`.
 - Sandbox không có GPU và không truy cập Hugging Face; mọi test phải pass ở skip-path hoặc mock-path.
 - W4 chỉ làm Tier 0 clip-level rerank trong M11; không vượt sang Tier 1 M14-M16.
@@ -60,7 +62,7 @@ Implement VLM reranking có gate an toàn cho top-K fused candidates:
 |---|---|
 | Input | W4 task brief, M11 docs, ranking fusion policy, current SearchResult dict |
 | Output | Quyết định normalize, gating env var, clip-frame fetch strategy, query_text dùng cho VLM prompt |
-| Dependency | Leader đã có `rerank_mode`; Retrieval đã có fused results; Multimedia cung cấp frame metadata |
+| Dependency | Leader cung cấp `rerank_mode` qua PR #47 (pending merge — xem Erratum §0); Retrieval đã có fused results; Multimedia cung cấp frame metadata |
 | Risk | Normalize sai làm lệch rank; gate thiếu làm import VLM fail trong sandbox; clip mode thiếu dense frames |
 
 **Quyết định dự kiến:**
