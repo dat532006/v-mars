@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from backend.search.rerank import rerank_results
-from scripts.benchmark import load_ground_truth, load_queries, precision_at_k
+from scripts.benchmark import hit_at_k, load_ground_truth, load_queries, mrr, precision_at_k
 
 
 def _query_id(query: dict[str, Any], index: int) -> str:
@@ -39,6 +39,8 @@ def evaluate_mode(
 ) -> dict[str, Any]:
     p5_values: list[float] = []
     p10_values: list[float] = []
+    hit10_values: list[float] = []
+    mrr_values: list[float] = []
     skipped = 0
     for index, query in enumerate(queries):
         qid = _query_id(query, index)
@@ -55,13 +57,20 @@ def evaluate_mode(
         relevant = set(ground_truth.get(qid, []))
         p5_values.append(precision_at_k(retrieved, relevant, 5))
         p10_values.append(precision_at_k(retrieved, relevant, 10))
+        hit10_values.append(hit_at_k(retrieved, relevant, 10))
+        mrr_values.append(mrr(retrieved, relevant))
     count = len(queries) or 1
+    # Milestone gate (QĐ-W4-1) = hit@10 >= 0.5 AND MRR >= 0.4; p@5/p@10 only
+    # compare configs (GT ceiling ~0.25). Keep metric names consistent with
+    # scripts/benchmark.py so rerank numbers feed the same KPI gate.
     return {
         "mode": mode,
         "queries": len(queries),
         "skipped": skipped,
         "p@5": sum(p5_values) / count,
         "p@10": sum(p10_values) / count,
+        "hit@10": sum(hit10_values) / count,
+        "mrr": sum(mrr_values) / count,
     }
 
 
