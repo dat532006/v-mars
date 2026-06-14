@@ -23,6 +23,10 @@ VI_RE = re.compile(
 )
 WORD_RE = re.compile(r"[^\W_]+(?:[-'][^\W_]+)?", re.UNICODE)
 CUE_RE = re.compile(r"(?:chữ|text|logo|biển|dòng chữ)\s+([^,.;]+)", re.I)
+ASR_CUE_RE = re.compile(
+    r"(?:nghe thấy|nói về|nhắc đến|nói rằng|phát biểu|đọc|lời thoại)\s+([^,.;]+)",
+    re.I,
+)
 CONTEXT_TAIL_RE = re.compile(r"\s+(?:trong|trên|ở|tại|với|của|về)\b.*$", re.I)
 
 
@@ -135,6 +139,45 @@ def extract_ocr_keywords(query_vi: str) -> list[str]:
         clean = re.sub(r"\s+", " ", match.strip())
         if clean and clean != "VF" and clean not in found:
             found.append(clean)
+    return found
+
+
+_ASR_STOPWORDS: frozenset[str] = frozenset(
+    {
+        "và",
+        "hoặc",
+        "với",
+        "của",
+        "trong",
+        "về",
+        "là",
+        "có",
+        "các",
+        "một",
+        "được",
+        "đang",
+        "khi",
+        "những",
+        "thì",
+        "đã",
+        "sẽ",
+        "rằng",
+    }
+)
+
+
+def extract_asr_keywords(query_vi: str) -> list[str]:
+    """Extract speech/audio keywords after ASR cue verbs.
+
+    Matches cues like 'nghe thấy', 'nói về', 'nhắc đến', etc. and returns up to
+    6 meaningful tokens after the cue. Returns [] when no ASR cue is detected so
+    hybrid_search does not fall back to full-sentence tokenisation.
+    """
+    found: list[str] = []
+    for chunk in ASR_CUE_RE.findall(query_vi):
+        for token in WORD_RE.findall(chunk):
+            if token.lower() not in _ASR_STOPWORDS and len(found) < 6:
+                found.append(token)
     return found
 
 

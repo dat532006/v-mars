@@ -30,6 +30,11 @@ ROMANIZED: tuple[tuple[str, str], ...] = (
 )
 
 PHRASES: tuple[tuple[str, str], ...] = (
+    ("chất độc màu da cam", "agent orange"),
+    ("chất độc da cam", "agent orange"),
+    ("cựu chiến binh", "veteran"),
+    ("cựu binh", "veteran"),
+    ("sau khi", "after"),
     ("cảnh sự kiện hoặc lễ hội", "event or festival scene"),
     ("có nhiều người tụ tập", "with many people gathered"),
     ("người trẻ", "young people"),
