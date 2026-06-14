@@ -74,6 +74,8 @@ export default function useSubmit() {
     [versions],
   );
 
+  // Note (W4 Review): undo is client-side only. It does not call an API rollback.
+  // This is acceptable per UI contract, but beware of backend `submission_log` mismatch during mock.
   const undoLast = useCallback(() => {
     setHistory((current) => {
       if (current.length === 0) return current;

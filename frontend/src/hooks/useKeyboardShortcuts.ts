@@ -56,18 +56,10 @@ export default function useKeyboardShortcuts(
   useEffect(() => {
     if (!enabled) return;
 
-    const submitContextual = () => {
-      if (document.activeElement?.id === "search-input") {
-        actions.onSubmitSearch();
-      } else {
-        actions.onSubmitAnswer();
-      }
-    };
-
     const bindings: Array<[string | string[], (e?: KeyboardEvent) => void]> = [
       [["ctrl+enter", "mod+enter"], actions.onFocusSearch],
       ["/", actions.onFocusSearch],
-      ["enter", submitContextual],
+      ["enter", () => actions.onSubmitAnswer()],
       ["up", () => actions.onNavigateGrid("up")],
       ["down", () => actions.onNavigateGrid("down")],
       ["left", () => actions.onNavigateGrid("left")],

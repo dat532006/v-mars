@@ -282,8 +282,6 @@ mousetrap@^1.6      # W4 keyboard shortcuts (M12)
 @types/mousetrap@^1.6 # W4 keyboard shortcuts types
 react-window@^1.8   # W4 result grid virtualization (M12)
 @types/react-window@^1.8
-react-virtualized-auto-sizer@^1.0 # W4 auto sizer cho grid
-@types/react-virtualized-auto-sizer@^1.0
 
 # Build / Dev
 vite@^8
@@ -297,6 +295,6 @@ eslint + typescript-eslint + eslint-plugin-react-hooks + eslint-plugin-react-ref
 >
 > **mousetrap@^1.6 (approved W4, 2026-06-13 — Leader).** Thư viện hỗ trợ keyboard shortcuts cho M12 SearchUI.
 >
-> **react-window@^1.8, react-virtualized-auto-sizer@^1.0 (approved W4, 2026-06-13 — Leader).** Thư viện virtualization cho ResultGrid 100+ items.
+> **react-window@^1.8 (approved W4, 2026-06-13 — Leader).** Thư viện virtualization cho ResultGrid 100+ items.
 >
 > ⚠️ **Cấm thêm dependency frontend ngoài danh sách này mà không được approve.**
