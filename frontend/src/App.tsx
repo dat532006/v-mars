@@ -183,7 +183,6 @@ export default function App() {
 
   useAppKeyboard({
     searchQuery,
-    handleSearch,
     selected,
     currentQuery,
     currentBatch,

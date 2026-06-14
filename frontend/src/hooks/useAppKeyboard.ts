@@ -10,7 +10,6 @@ import type {
 
 interface UseAppKeyboardProps {
   searchQuery: string;
-  handleSearch: (query: string) => void;
   selected: SearchResult | null;
   currentQuery: QueryItem | null;
   currentBatch: QueryBatch | null;
@@ -26,7 +25,6 @@ interface UseAppKeyboardProps {
 
 export default function useAppKeyboard({
   searchQuery,
-  handleSearch,
   selected,
   currentQuery,
   currentBatch,
@@ -44,7 +42,6 @@ export default function useAppKeyboard({
       onFocusSearch: () => {
         document.getElementById("search-input")?.focus();
       },
-      onSubmitSearch: () => handleSearch(searchQuery),
       onSubmitAnswer: () => {
         if (selected) {
           const skipConfirm =
@@ -122,7 +119,6 @@ export default function useAppKeyboard({
       currentQuery,
       displayResults,
       focusedIndex,
-      handleSearch,
       handleSearchSimilar,
       searchFilters.scope_id,
       searchQuery,

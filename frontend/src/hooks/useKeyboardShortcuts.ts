@@ -3,7 +3,6 @@ import Mousetrap from "mousetrap";
 
 interface KeyboardActions {
   onFocusSearch: () => void;
-  onSubmitSearch: () => void;
   onSubmitAnswer: () => void;
   onNavigateGrid: (dir: "up" | "down" | "left" | "right") => void;
   onSelectFrame: () => void;

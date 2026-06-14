@@ -4,7 +4,9 @@
 > **Reviewer:** Independent UI reviewer (READ-ONLY) · **Ngày:** 2026-06-13
 > **Author branch:** Minh `<minhnghsr@gmail.com>` (commit `7bc0aab`)
 > **Scope:** Task 4.5 (shortcuts) · 4.6 (submit/query-batch/export) · 4.7 (search-similar) · 4.R1/4.9 (grid perf) · carryover UI-P2-1/P2-2
-> **VERDICT cuối:** 🟡 **CONDITIONAL** — merge SAU khi UI sửa 3 mục: **P1-2, P2-1, P2-3**
+> **VERDICT cuối:** ✅ **APPROVE FOR MERGE** — 3 mục điều kiện (P1-2, P2-1, P2-3) đã fix + verify; P2-mới (`onSubmitSearch` dead prop) đã dọn nốt.
+>
+> **Re-review round 2 (2026-06-14, fix commit `b2b698f` + dead-prop cleanup):** xem §7.
 
 ---
 
@@ -92,3 +94,38 @@ grep VITE_USE_MOCK frontend/src          → mock env-gated, default false
 Các P2 còn lại (điền ô "Tên" approve, tách `App.tsx` ở W5) — tùy chọn, không chặn.
 
 > Reviewer-agent chỉ khuyến nghị; chữ ký merge cuối thuộc người (user) theo workflow dự án.
+
+---
+
+## 7. Re-review round 2 — đóng điều kiện (2026-06-14)
+
+UI báo đã fix (commit `b2b698f`). Reviewer verify lại bằng code thật + gate (KHÔNG tin commit message):
+
+| Mục | Trạng thái | Bằng chứng verify |
+|-----|-----------|-------------------|
+| **P1-2** auto-sizer | ✅ FIXED | `TechStack.md` xóa cả 2 dòng dep + bỏ khỏi note (chỉ còn `react-window`). `grep -rn "auto-sizer" frontend/src docs` → 0 leftover. `package.json` nhất quán. |
+| **P2-1** dead `submitContextual` | ✅ FIXED | Xóa hàm chết; `enter → onSubmitAnswer()`. Guard verify: `useAppKeyboard.ts` `onSubmitAnswer` có `if (selected)` → bấm enter khi chưa chọn frame = no-op an toàn. |
+| **P2-3** undo local | ✅ ADDRESSED | `useSubmit.ts:77-78` thêm comment ghi rõ undo = client-side only + cảnh báo lệch `submission_log`; UI notice "(local only)" vẫn giữ. Chọn nhánh "ghi rõ" của điều kiện OR → hợp lệ. |
+
+### P2-mới phát sinh từ fix P2-1 → đã dọn
+
+Khi xóa `submitContextual`, prop `onSubmitSearch` thành **dead** (khai báo + wire nhưng không còn caller); kéo theo `handleSearch` unused trong `useAppKeyboard`. Đã dọn sạch qua `fix-implementer` (đúng policy: reviewer read-only, không tự sửa source):
+
+- `useKeyboardShortcuts.ts`: gỡ `onSubmitSearch` khỏi interface `KeyboardActions`.
+- `useAppKeyboard.ts`: gỡ wiring `onSubmitSearch` + prop `handleSearch` (interface/destructure/dep-array). `searchQuery` giữ nguyên (còn dùng ở `query_text`).
+- `App.tsx`: gỡ property `handleSearch` khỏi call `useAppKeyboard(...)`. `handleSearch` vẫn định nghĩa (App.tsx:69) + truyền cho `SearchBox` (App.tsx:210) → submit-search qua `<form>` không đổi.
+
+**Verify độc lập:** `grep -rn "onSubmitSearch" frontend/src` → rỗng; `grep "handleSearch\b" useAppKeyboard.ts` → rỗng.
+
+### Gate round 2 (reviewer tự chạy)
+
+```
+npm run lint      → EXIT 0
+npx tsc --noEmit  → EXIT 0
+npm run build     → ✓ built in 590ms
+git diff --check origin/develop...HEAD → EXIT 0
+```
+
+### Verdict round 2: ✅ APPROVE FOR MERGE
+
+3 điều kiện đóng đủ + P2-mới đã dọn + gate xanh. P2 còn lại (điền ô "Tên" approve, tách `App.tsx` ở W5) = tùy chọn, không chặn. Chữ ký merge cuối thuộc người (user).
