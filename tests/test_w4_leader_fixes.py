@@ -302,5 +302,64 @@ class RerankModeFieldTest(unittest.TestCase):
         self.assertEqual(dumped["rerank_mode"], "clip")
 
 
+class RerankDispatchWiring(unittest.TestCase):
+    """W4 Bước 7: Leader-owned _dispatch_rerank hook in routes.py."""
+
+    def _results(self) -> list[dict]:
+        return [
+            {
+                "frame_id": "f1",
+                "video_id": "v1",
+                "timestamp": 1.0,
+                "score": 0.9,
+                "frame_path": "x.jpg",
+                "channel_scores": {},
+            }
+        ]
+
+    def test_vlm_unavailable_is_noop_with_warning(self) -> None:
+        request = SearchRequest(query="xe máy", filters=SearchFilters(use_rerank=True))
+        results = self._results()
+        warnings: list[str] = []
+        models: list[str] = []
+        with mock.patch("backend.search.rerank_model.vlm_available", return_value=False):
+            out = routes._dispatch_rerank(request, results, {"query_vi": "xe máy"}, warnings, models)
+        # Skip-path preserves results exactly; no model attributed.
+        self.assertEqual(out, results)
+        self.assertIn("vlm_unavailable", warnings)
+        self.assertEqual(models, [])
+
+    def test_exception_falls_back_with_warning(self) -> None:
+        request = SearchRequest(query="xe máy", filters=SearchFilters(use_rerank=True))
+        results = self._results()
+        warnings: list[str] = []
+        models: list[str] = []
+        with mock.patch(
+            "backend.search.rerank.rerank_results", side_effect=RuntimeError("boom")
+        ):
+            out = routes._dispatch_rerank(request, results, {"query_vi": "q"}, warnings, models)
+        # VLM error never fails search — fused results survive.
+        self.assertEqual(out, results)
+        self.assertIn("rerank_failed", warnings)
+
+    def test_meta_warnings_and_model_are_merged(self) -> None:
+        request = SearchRequest(query="xe máy", filters=SearchFilters(use_rerank=True))
+        fake_out = {
+            "results": [{"frame_id": "f9"}],
+            "meta": {
+                "model_used": "qwen2.5-vl-7b",
+                "rerank_skipped": False,
+                "warnings": ["clip_mode_downgraded"],
+            },
+        }
+        warnings: list[str] = []
+        models: list[str] = []
+        with mock.patch("backend.search.rerank.rerank_results", return_value=fake_out):
+            out = routes._dispatch_rerank(request, self._results(), {"query_vi": "q"}, warnings, models)
+        self.assertEqual(out, fake_out["results"])
+        self.assertIn("clip_mode_downgraded", warnings)
+        self.assertIn("rerank:qwen2.5-vl-7b", models)
+
+
 if __name__ == "__main__":
     unittest.main()
