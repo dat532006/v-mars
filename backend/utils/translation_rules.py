@@ -144,8 +144,24 @@ def extract_ocr_keywords(query_vi: str) -> list[str]:
 
 _ASR_STOPWORDS: frozenset[str] = frozenset(
     {
-        "và", "hoặc", "với", "của", "trong", "về", "là", "có", "các", "một",
-        "được", "đang", "khi", "những", "thì", "đã", "sẽ", "rằng",
+        "và",
+        "hoặc",
+        "với",
+        "của",
+        "trong",
+        "về",
+        "là",
+        "có",
+        "các",
+        "một",
+        "được",
+        "đang",
+        "khi",
+        "những",
+        "thì",
+        "đã",
+        "sẽ",
+        "rằng",
     }
 )
 
