@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { SearchResult } from "../types";
 import { getImageUrl } from "../utils/api";
 import ImageWithFallback from "./ImageWithFallback";
@@ -6,9 +7,16 @@ import OcrSnippet from "./OcrSnippet";
 interface FrameCardProps {
   result: SearchResult;
   onClick: (result: SearchResult) => void;
+  onSearchSimilar?: (result: SearchResult) => void;
+  isFocused?: boolean;
 }
 
-export default function FrameCard({ result, onClick }: FrameCardProps) {
+function FrameCard({
+  result,
+  onClick,
+  onSearchSimilar,
+  isFocused = false,
+}: FrameCardProps) {
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
@@ -16,9 +24,15 @@ export default function FrameCard({ result, onClick }: FrameCardProps) {
     }
   };
 
+  const handleContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    onSearchSimilar?.(result);
+  };
+
   return (
     <div
       onClick={() => onClick(result)}
+      onContextMenu={handleContextMenu}
       onKeyDown={handleKeyDown}
       tabIndex={0}
       role="button"
@@ -29,15 +43,19 @@ export default function FrameCard({ result, onClick }: FrameCardProps) {
       style={{
         borderRadius: "var(--rounded-lg)",
         background: "var(--color-surface)",
-        border: "1px solid var(--border-subtle)",
+        border: isFocused
+          ? "2px solid var(--color-tertiary)"
+          : "1px solid var(--border-subtle)",
+        boxShadow: isFocused ? "0 0 0 3px rgba(44, 94, 245, 0.12)" : "none",
       }}
       onMouseEnter={(e) => {
         (e.currentTarget as HTMLElement).style.borderColor =
           "var(--color-tertiary)";
       }}
       onMouseLeave={(e) => {
-        (e.currentTarget as HTMLElement).style.borderColor =
-          "var(--border-subtle)";
+        (e.currentTarget as HTMLElement).style.borderColor = isFocused
+          ? "var(--color-tertiary)"
+          : "var(--border-subtle)";
       }}
     >
       {/* Container ảnh */}
@@ -128,3 +146,5 @@ export default function FrameCard({ result, onClick }: FrameCardProps) {
     </div>
   );
 }
+
+export default memo(FrameCard);

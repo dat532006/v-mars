@@ -263,10 +263,14 @@ export function getMockFrameDetail(
       };
 
       response.data.neighbors.after = [];
+      // UI-P2-2: edge-of-video scenario phải giữ after ngắn (< 5 frame)
+      // để test edge case cuối video. Dùng effectiveMaxFrame giới hạn.
+      const effectiveMaxFrame =
+        scenario === "edge-of-video" ? frameNumber + 2 : MOCK_VIDEO_FRAME_COUNT;
       for (let i = 1; i <= 5; i++) {
         const neighborNum = frameNumber + i;
-        // Chặn ở cuối video: không tạo frame vượt MOCK_VIDEO_FRAME_COUNT.
-        if (neighborNum > MOCK_VIDEO_FRAME_COUNT) break;
+        // Chặn ở cuối video: không tạo frame vượt giới hạn.
+        if (neighborNum > effectiveMaxFrame) break;
         response.data.neighbors.after.push({
           frame_id: `${videoId}_f${formatFrameStr(neighborNum)}`,
           video_id: videoId,
