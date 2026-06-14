@@ -9,6 +9,10 @@ __pycache__/
 data/*
 !data/eval/
 !data/eval/**
+# Benchmark reports are auto-generated artifacts; ignore by default so mock/smoke
+# runs never land in history (review gate P2-8 / LD-P2-3). Commit a real/claimable
+# report intentionally with `git add -f data/eval/reports/<file>.json`.
+data/eval/reports/
 !data/manifests/
 !data/manifests/.gitkeep
 *.npy

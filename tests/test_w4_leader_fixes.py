@@ -200,5 +200,107 @@ class BenchmarkClassifierW4Test(unittest.TestCase):
         self.assertFalse(missing_requested_channel({"asr"}, {"asr": 0}, 0))
 
 
+class HitAtKTest(unittest.TestCase):
+    """QĐ-W4-1: hit@10 metric — any relevant frame in top-K counts as a hit."""
+
+    def test_hit_when_relevant_in_topk(self) -> None:
+        from scripts.benchmark import hit_at_k
+
+        retrieved = ["f1", "f2", "f9", "f4"]
+        self.assertEqual(hit_at_k(retrieved, {"f9"}, 10), 1.0)
+
+    def test_miss_when_relevant_outside_topk(self) -> None:
+        from scripts.benchmark import hit_at_k
+
+        retrieved = ["f1", "f2", "f3", "f4", "f5"]
+        # Relevant only at rank 6 -> not in top-5.
+        self.assertEqual(hit_at_k(retrieved, {"f6"}, 5), 0.0)
+
+    def test_no_relevant_is_zero(self) -> None:
+        from scripts.benchmark import hit_at_k
+
+        self.assertEqual(hit_at_k(["f1"], set(), 10), 0.0)
+
+    def test_k_zero_is_zero(self) -> None:
+        from scripts.benchmark import hit_at_k
+
+        self.assertEqual(hit_at_k(["f1"], {"f1"}, 0), 0.0)
+
+    def test_hit_at_10_is_recall_oriented_vs_precision(self) -> None:
+        from scripts.benchmark import hit_at_k, precision_at_k
+
+        # 1 relevant among 10 retrieved: p@10 low (0.1) but hit@10 full (1.0).
+        retrieved = [f"f{i}" for i in range(10)]
+        self.assertEqual(precision_at_k(retrieved, {"f7"}, 10), 0.1)
+        self.assertEqual(hit_at_k(retrieved, {"f7"}, 10), 1.0)
+
+
+class KpiGateTest(unittest.TestCase):
+    """P0 fix: milestone KPI must NOT be claimable on < 50 GT (QĐ-W4-1)."""
+
+    def test_28_gt_real_good_numbers_is_not_claimable(self) -> None:
+        from scripts.benchmark import evaluate_kpi
+
+        # Even with passing numbers, 28 GT cannot pass the milestone.
+        gt_sufficient, kpi_pass = evaluate_kpi(
+            quality_claimable=True, evaluated_gt_count=28, mean_hit10=0.9, mean_mrr=0.8
+        )
+        self.assertFalse(gt_sufficient)
+        self.assertIsNone(kpi_pass)
+
+    def test_28_gt_real_actual_w3_numbers_is_null_not_false(self) -> None:
+        from scripts.benchmark import evaluate_kpi
+
+        # Reviewer rerun: hit@10=0.25, MRR=0.0832 on 28 GT -> must be N/A, not FAIL,
+        # so a thin-GT run never produces a milestone verdict at all.
+        _, kpi_pass = evaluate_kpi(True, 28, 0.25, 0.0832)
+        self.assertIsNone(kpi_pass)
+
+    def test_50_gt_real_passing_numbers_pass(self) -> None:
+        from scripts.benchmark import evaluate_kpi
+
+        gt_sufficient, kpi_pass = evaluate_kpi(True, 50, 0.6, 0.45)
+        self.assertTrue(gt_sufficient)
+        self.assertTrue(kpi_pass)
+
+    def test_50_gt_real_failing_numbers_fail(self) -> None:
+        from scripts.benchmark import evaluate_kpi
+
+        _, kpi_pass = evaluate_kpi(True, 50, 0.4, 0.45)
+        self.assertFalse(kpi_pass)
+
+    def test_50_gt_but_mock_run_is_not_claimable(self) -> None:
+        from scripts.benchmark import evaluate_kpi
+
+        # Enough GT but not an honest run (mock/fallback) -> null.
+        gt_sufficient, kpi_pass = evaluate_kpi(
+            quality_claimable=False, evaluated_gt_count=50, mean_hit10=0.9, mean_mrr=0.9
+        )
+        self.assertTrue(gt_sufficient)
+        self.assertIsNone(kpi_pass)
+
+
+class RerankModeFieldTest(unittest.TestCase):
+    """R1: rerank_mode must exist on SearchFilters (api_contract §2 drift fix)."""
+
+    def test_default_is_frame(self) -> None:
+        self.assertEqual(SearchFilters().rerank_mode, "frame")
+
+    def test_clip_accepted(self) -> None:
+        self.assertEqual(SearchFilters(rerank_mode="clip").rerank_mode, "clip")
+
+    def test_invalid_mode_rejected(self) -> None:
+        from pydantic import ValidationError
+
+        with self.assertRaises(ValidationError):
+            SearchFilters(rerank_mode="bogus")
+
+    def test_rerank_mode_survives_model_dump(self) -> None:
+        # routes.py dispatches filters via model_dump(); the field must carry
+        # through so rerank.py (LLM) can read frame|clip.
+        dumped = SearchFilters(use_rerank=True, rerank_mode="clip").model_dump()
+        self.assertEqual(dumped["rerank_mode"], "clip")
+
+
 if __name__ == "__main__":
     unittest.main()

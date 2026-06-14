@@ -64,6 +64,15 @@ def test_regex_escape_bytes_are_not_control_characters() -> None:
     assert control_bytes == []
 
 
+def test_compound_phrase_translation_carryover() -> None:
+    """LLM-P2-2: verify 5 new compound phrases translate correctly (longest-first)."""
+    assert translate_vi_to_en("chất độc màu da cam") == "agent orange"
+    assert translate_vi_to_en("chất độc da cam") == "agent orange"
+    assert translate_vi_to_en("cựu chiến binh") == "veteran"
+    assert translate_vi_to_en("cựu binh") == "veteran"
+    assert translate_vi_to_en("sau khi") == "after"
+
+
 def test_variants_are_three_to_five_and_clean() -> None:
     queries = [
         "các con chó mèo",
