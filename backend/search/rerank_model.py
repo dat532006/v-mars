@@ -125,14 +125,12 @@ def _generate(image_paths: list[str], prompt: str, _clip: bool = False) -> str:
     content.append({"type": "text", "text": prompt})
     messages = [{"role": "user", "content": content}]
 
-    chat_text = _PROCESSOR.apply_chat_template(
-        messages, tokenize=False, add_generation_prompt=True
-    )
+    chat_text = _PROCESSOR.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
     inputs = _PROCESSOR(text=[chat_text], images=images, return_tensors="pt").to(_MODEL.device)
     with torch.no_grad():
         generated = _MODEL.generate(**inputs, max_new_tokens=16, do_sample=False)
 
-    trimmed = [out[len(prompt_ids):] for prompt_ids, out in zip(inputs.input_ids, generated)]
+    trimmed = [out[len(prompt_ids) :] for prompt_ids, out in zip(inputs.input_ids, generated)]
     decoded = _PROCESSOR.batch_decode(
         trimmed, skip_special_tokens=True, clean_up_tokenization_spaces=False
     )
