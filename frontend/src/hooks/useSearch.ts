@@ -30,6 +30,9 @@ export default function useSearch() {
     if (!filters) return undefined;
     const clean: Record<string, unknown> = {};
     if (filters.use_ocr !== undefined) clean.use_ocr = filters.use_ocr;
+    if (filters.use_asr !== undefined) clean.use_asr = filters.use_asr;
+    if (filters.use_objects !== undefined)
+      clean.use_objects = filters.use_objects;
     if (filters.scope_id !== undefined && filters.scope_id !== null)
       clean.scope_id = filters.scope_id;
     clean.video_ids = filters.video_ids ?? [];

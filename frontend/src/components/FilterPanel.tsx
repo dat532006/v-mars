@@ -13,6 +13,20 @@ export default function FilterPanel({ filters, onChange }: FilterPanelProps) {
     });
   };
 
+  const toggleAsr = () => {
+    onChange({
+      ...filters,
+      use_asr: !filters.use_asr,
+    });
+  };
+
+  const toggleObjects = () => {
+    onChange({
+      ...filters,
+      use_objects: !filters.use_objects,
+    });
+  };
+
   return (
     <div
       className="flex items-center gap-3 py-1.5 overflow-x-auto scrollbar-none w-full"
@@ -65,30 +79,44 @@ export default function FilterPanel({ filters, onChange }: FilterPanelProps) {
 
         <button
           type="button"
-          disabled
-          className="px-3 py-1 text-xs font-semibold font-label border opacity-50 cursor-not-allowed shrink-0"
+          aria-pressed={filters.use_asr}
+          onClick={toggleAsr}
+          className="px-3 py-1 text-xs font-semibold font-label cursor-pointer transition-all duration-200 border focus-visible:ring-2 focus-visible:outline-none"
           style={{
             borderRadius: "var(--rounded-sm)",
-            borderColor: "var(--border-subtle)",
-            background: "transparent",
-            color: "var(--text-muted)",
+            borderColor: filters.use_asr
+              ? "var(--color-tertiary)"
+              : "var(--border-subtle)",
+            background: filters.use_asr
+              ? "var(--color-tertiary)"
+              : "transparent",
+            color: filters.use_asr
+              ? "var(--color-on-primary)"
+              : "var(--color-secondary)",
           }}
         >
-          ASR (W3)
+          ASR: {filters.use_asr ? "BẬT" : "TẮT"}
         </button>
 
         <button
           type="button"
-          disabled
-          className="px-3 py-1 text-xs font-semibold font-label border opacity-50 cursor-not-allowed shrink-0"
+          aria-pressed={filters.use_objects}
+          onClick={toggleObjects}
+          className="px-3 py-1 text-xs font-semibold font-label cursor-pointer transition-all duration-200 border focus-visible:ring-2 focus-visible:outline-none"
           style={{
             borderRadius: "var(--rounded-sm)",
-            borderColor: "var(--border-subtle)",
-            background: "transparent",
-            color: "var(--text-muted)",
+            borderColor: filters.use_objects
+              ? "var(--color-tertiary)"
+              : "var(--border-subtle)",
+            background: filters.use_objects
+              ? "var(--color-tertiary)"
+              : "transparent",
+            color: filters.use_objects
+              ? "var(--color-on-primary)"
+              : "var(--color-secondary)",
           }}
         >
-          Object (W3)
+          Object: {filters.use_objects ? "BẬT" : "TẮT"}
         </button>
       </div>
     </div>

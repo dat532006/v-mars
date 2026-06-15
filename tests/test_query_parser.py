@@ -33,6 +33,7 @@ EXPECTED_SCHEMA = {
     "query_variants",
     "query_variants_en",
     "ocr_keywords",
+    "asr_keywords",
     "objects",
     "object_counts",
     "attributes",
@@ -132,3 +133,17 @@ def test_person_gender_terms_map_to_supported_person_label() -> None:
     assert "woman" not in woman_plan["objects"]
     assert "person" in man_plan["objects"]
     assert "man" not in man_plan["objects"]
+
+
+def test_asr_keywords_emitted_and_empty_without_cue() -> None:
+    # Câu có cue ASR → asr_keywords phải non-empty
+    payload_cue = build_search_payload("nghe thấy nhắc đến chất độc da cam")
+    assert payload_cue["asr_keywords"], (
+        f"Expected non-empty asr_keywords, got {payload_cue['asr_keywords']!r}"
+    )
+
+    # Câu không có cue ASR → asr_keywords phải rỗng (không tokenize toàn câu)
+    payload_no_cue = build_search_payload("xe máy màu đỏ chạy trên đường")
+    assert payload_no_cue["asr_keywords"] == [], (
+        f"Expected [] for no-cue query, got {payload_no_cue['asr_keywords']!r}"
+    )

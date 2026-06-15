@@ -171,7 +171,7 @@ Mỗi entry theo format:
   - Human review packet generated: `data/eval/reports/human_review_top10_20260522.csv` with 50 queries x top10 rows.
 - **Kết luận:** Giữ làm current W1 real retrieval artifact evidence. PR note cũ cần sửa từ 1,180 vectors/frames sang 1,185 nếu dùng pipeline và raw clipped hiện tại. Chưa có p@5/p@10/recall@20/MRR chính thức vì ground truth vẫn `pending_annotation`.
 - **Notes:** Lần tải trực tiếp bằng `yt-dlp` trả về một số full-length videos dài hơn manifest (`video_010`, `video_011`, `video_013`, `video_014`), nên rebuild này dùng bản clipped không phá raw gốc. Benchmark đã rerun full 50 queries trên local CPU, nhưng chưa phải gate "stronger machine" GPU/large-RAM. Human review top-2/top-10 CSV packet đã tạo, nhưng vẫn cần reviewer thật đánh dấu trước quality sign-off.
- 
+
 ---
 
 ## Week 2
@@ -344,3 +344,29 @@ Mỗi entry theo format:
 | 2026-06-04 | W3 hybrid REAL (fallback vector-only, no OCR data) | 0.0929 | 0.0714 | N/A | 0.2526 | 2141ms |
 | 2026-06-11 | W4 vector_only REAL + autoparse (DB populated) | 0.0929 | 0.0714 | N/A | 0.2713 | 2249ms |
 | 2026-06-11 | W4 hybrid REAL DB populated (RRF đều — FAIL gate, chờ RT-P1-1) | 0.0214 | 0.0286 | N/A | 0.0898 | 2344ms |
+
+### [2026-06-12] W4 LLM VLM rerank structural implementation
+
+- **Người:** LLM / Agent Engineer
+- **Nhánh:** `feature/W4-llm-vlm-rerank`
+- **Module:** M11 VLM Reranking + Tier 0 clip-level rerank
+- **Thay đổi:** Approved contract W4; thêm `backend/search/rerank.py`, `rerank_model.py`, `rerank_clip.py`; thêm unit test GPU-free; thêm benchmark structural, wire proposal và script chạy real VLM sau trên Kaggle/GPU.
+- **Config:** `ENABLE_VLM_RERANK=false` / unset; không cài `transformers`, `accelerate`, `qwen-vl-utils` trong sandbox.
+- **Structural result:** skip-path giữ nguyên kết quả khi VLM unavailable; p@10 skip-path = baseline vector path `0.0714` vì identity transform.
+- **Validation:**
+  - Import sanity: PASS (`vlm_available() is False` khi env chưa set).
+  - `python -m pytest tests/test_rerank.py -q`: PASS, 8/8 tests.
+  - `python -m pytest tests/ -q`: PASS, 91/91 regression tests.
+  - `python -m py_compile backend/search/rerank.py backend/search/rerank_model.py backend/search/rerank_clip.py scripts/run_rerank_benchmark.py`: PASS.
+  - Custom trailing-whitespace check trên touched files: PASS.
+  - `ruff check ...`: NOT RUN trong container này vì command `ruff` không có sẵn.
+  - Smoke với `MockSearchEngine`: BLOCKED do sandbox không có populated `data/vmars.db` (`no such table: frames`); unit skip-path đã cover identity behavior.
+- **Real benchmark:** PENDING GPU RUN — cần Kaggle/GPU + `ENABLE_VLM_RERANK=true` + optional VLM deps.
+- **Wire proposal:** Đã tạo `docs/ContractForAI/LLMEngineer/phase1/W4/rerank_wire_proposal_w4.md`; Leader quyết định điểm gọi trong request flow.
+- **Ghi chú trung thực:** `_generate()` trong `rerank_model.py` để `NotImplementedError` có chủ đích cho phần processor/model API thật; sandbox tests mock `score_frame`/`score_clip`.
+
+> **Cập nhật 2026-06-14 (review W4, post-#47 rebase):** một số dòng trên đã cũ — đính chính:
+> - `_generate()` **đã implement** (Qwen2.5-VL qua transformers, commit `c484449`) — **vẫn UNVERIFIED on GPU**, chưa thay đổi kết luận "Real benchmark PENDING GPU RUN".
+> - `ruff check` + `ruff format --check backend/ scripts/` **đã chạy, PASS** (CI Lint & Type Check xanh trên PR #49).
+> - Sau rebase lên develop (đã có #47): `pytest tests/ -q` = **110 passed** (không còn 91); `run_rerank_benchmark.py` nay report thêm **hit@10 + MRR** dùng chung KPI gate QĐ-W4-1.
+> - Bảng benchmark rerank vẫn rỗng/PENDING — **không claim số** tới khi smoke GPU pass + chạy ≥50 GT.

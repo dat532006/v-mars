@@ -85,6 +85,97 @@ export interface SearchResponse {
   };
 }
 
+export interface SimilarSearchResponse {
+  anchor_frame_id: string;
+  results: SearchResult[];
+}
+
+export type QueryType = "kis" | "qa" | "temporal" | "unknown";
+export type QueryStatus =
+  | "todo"
+  | "searching"
+  | "selected"
+  | "validated"
+  | "exported"
+  | "submitted";
+
+export interface SelectedAnswer {
+  type: QueryType;
+  video_id?: string;
+  frame_id?: string;
+  timestamp?: number;
+  start_time?: number;
+  end_time?: number;
+  answer_text?: string;
+  evidence_frame_id?: string;
+}
+
+export interface SubmitRequest {
+  batch_id: string;
+  query_id: string;
+  query_type: QueryType;
+  query_text: string;
+  dataset_scope: string;
+  frame_id: string;
+  video_id: string;
+  timestamp: number;
+  answer_text?: string | null;
+  method: "manual" | "agent";
+  confidence?: number | null;
+  adapter?: string;
+  config_version?: string;
+  index_version?: string;
+}
+
+export interface SubmitResponse {
+  submission_id: number;
+  export_status: string;
+  submitted_frame: string;
+}
+
+export interface SubmissionRecord {
+  id: number;
+  frame_id: string;
+  video_id: string;
+  timestamp: number;
+  query_id: string;
+  batch_id: string;
+  created_at: string;
+}
+
+export interface QueryItem {
+  query_id: string;
+  query_text: string;
+  query_type: QueryType;
+  status: QueryStatus;
+  scope_id?: string;
+  owner?: string | null;
+  selected_answer?: SelectedAnswer | null;
+  confidence?: number | null;
+  notes?: string;
+}
+
+export interface QueryBatch {
+  batch_id: string;
+  scope_id?: string;
+  total: number;
+  status_counts: Record<string, number>;
+  queries: QueryItem[];
+}
+
+export interface ExportRequest {
+  batch_id: string;
+  adapter: "generic_csv";
+  output_path: string;
+  include_confidence?: boolean;
+}
+
+export interface ValidateResponse {
+  valid: boolean;
+  errors: Array<{ row: number; field: string; message: string }>;
+  warnings: string[];
+}
+
 export interface AsrSegment {
   transcript: string;
   normalized?: string | null;

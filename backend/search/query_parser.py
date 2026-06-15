@@ -22,6 +22,7 @@ from backend.search.query_parser_rules import (
     translation_degraded,
 )
 from backend.utils.translation import (
+    extract_asr_keywords,
     extract_ocr_keywords,
     generate_query_variants,
     translate_vi_to_en,
@@ -62,6 +63,7 @@ def build_search_payload(query_vi: str, scope_id: str = "all") -> dict[str, Any]
         "query_en": plan["query_en"],
         "query_variants_en": plan["query_variants_en"],
         "ocr_keywords": plan["ocr_keywords"],
+        "asr_keywords": plan["asr_keywords"],
         "objects": plan["objects"],
         "scope_id": plan["scope_id"],
         "query_plan": plan,
@@ -72,6 +74,7 @@ def _parse_with_regex(query: str, scope_id: str) -> dict[str, Any]:
     query_en = translate_vi_to_en(query)
     variants = _ensure_variants(query, query_en)
     ocr_keywords = extract_ocr_keywords(query)
+    asr_keywords = extract_asr_keywords(query)
     query_type, matched_types = detect_query_type(query, ocr_keywords)
     answer_mode = infer_answer_mode(query_type, matched_types)
     objects, object_counts, attributes = extract_objects_and_attributes(query)
@@ -87,6 +90,7 @@ def _parse_with_regex(query: str, scope_id: str) -> dict[str, Any]:
         "query_variants": variants,
         "query_variants_en": variants,
         "ocr_keywords": ocr_keywords,
+        "asr_keywords": asr_keywords,
         "objects": objects,
         "object_counts": object_counts,
         "attributes": attributes,
@@ -150,6 +154,7 @@ def _normalize_plan(
         normalized.get("query_variants_en") or normalized["query_variants"],
     )
     normalized["ocr_keywords"] = dedupe([str(item) for item in normalized.get("ocr_keywords", [])])
+    normalized["asr_keywords"] = dedupe([str(item) for item in normalized.get("asr_keywords", [])])
     normalized["objects"] = dedupe([str(item) for item in normalized.get("objects", [])])
     normalized["object_counts"] = dict(normalized.get("object_counts") or {})
     normalized["attributes"] = dict(normalized.get("attributes") or {})
