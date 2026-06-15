@@ -4,7 +4,7 @@
 > **Reviewer:** Independent Retrieval reviewer (READ-ONLY) · **Ngày:** 2026-06-16
 > **Author branch:** Cường / Retrieval Engineer (commit `38e6b06`, `6cde567`)
 > **Scope:** Task 4.1 (SigLIP) · 4.2 (weighted fusion = carryover RT-P1-1) · 4.3 (search-similar)
-> **VERDICT cuối:** ✅ **APPROVE FOR MERGE** (2026-06-16) — P0-1 (Leader ký) + P0-2 (Leader adopt option A) đã giải; logic Retrieval-owned đúng; P2/robustness fixed (§7). ⚠️ Quality gate RT-P1-1 vẫn OPEN — KHÔNG claim KPI/MVP4 tới benchmark thật; merge phải reconcile với nhánh `feature/W4-leader-mock-benchmark`.
+> **VERDICT cuối:** ✅ **APPROVE FOR MERGE** (2026-06-16) — P0-1 (Leader ký) + P0-2 (Leader adopt option A) đã giải; logic Retrieval-owned đúng; P2/robustness fixed (§7). ⚠️ Quality gate RT-P1-1 vẫn OPEN — KHÔNG claim KPI/MVP4 tới benchmark thật; merge→develop hiện là fast-forward sạch (xem §6).
 
 ---
 
@@ -30,7 +30,7 @@ git diff --stat origin/develop...HEAD -- data/      → rỗng (KHÔNG commit ar
 | ID | Sev | File:line | Mô tả | Hướng xử lý |
 |----|-----|-----------|-------|-------------|
 | **P0-1** | ✅ RESOLVED | `retrieval_w4_siglip_fusion_similar_contract.md:6` | Contract từng `PENDING`. → **APPROVED (2026-06-16, dat532006 Leader)**. | Đã ký (người). |
-| **P0-2** | ✅ RESOLVED | `routes.py`/`models.py`/`benchmark.py`/`api_contract.md` | Nhánh sửa 4 file Leader-owned (additive, đúng kỹ thuật). | **Leader ADOPT diff (option A, 2026-06-16)** — nhận làm điểm chạm Leader-merge; **reconcile với nhánh `feature/W4-leader-mock-benchmark`** lúc merge (tránh ghi đè `rerank_mode`/hit@10). Ghi ở Leader contract EXECUTION LOG. |
+| **P0-2** | ✅ RESOLVED | `routes.py`/`models.py`/`benchmark.py`/`api_contract.md` | Nhánh sửa 4 file Leader-owned (additive, đúng kỹ thuật). | **Leader ADOPT diff (option A, 2026-06-16)** — nhận làm điểm chạm Leader-merge. PR Leader sau (nếu re-touch 4 file) phải **giữ bản `search_similar` dispatch của retrieval**. Ghi ở Leader contract EXECUTION LOG. |
 | **P2-1** | gate | `retrieval_w4_siglip_fusion_similar_contract.md:3-6` | Trailing whitespace (markdown hard-break) → `git diff --check` EXIT 2. | Thay 2-space cuối dòng bằng `\` (giữ line-break, qua gate). ✅ fix §7. |
 | **P2-2** | gate | `tests/test_w4_retrieval_fusion.py:68` | Dòng >100 ký tự → `ruff format --check` fail (commit `6cde567` "format" sót file test). CI gate fail. | `ruff format tests/test_w4_retrieval_fusion.py`. ✅ fix §7. |
 | **L-1** | P2/robust | `backend/search/fusion.py:11,270` | `DEFAULT_WEIGHT_CONFIG` path **tương đối CWD**; chạy sai CWD → load fail → **âm thầm fallback RRF đều** (tái phát RT-P1-1) không warning. | Anchor path theo repo-root (`__file__`); log warning khi load config fail. ✅ fix §7. |
@@ -110,9 +110,9 @@ git diff --stat origin/develop...HEAD -- backend/api/ scripts/benchmark.py docs/
 
 ✅ **APPROVE FOR MERGE** (2026-06-16) — cả 2 blocker đã giải: **P0-1** contract APPROVED (dat532006 Leader ký), **P0-2** Leader adopt diff (option A). Logic Retrieval-owned đúng (không bug chặn); P2/robustness (P2-1/P2-2/L-1/L-2) fixed + gate xanh + 130 test (§7).
 
-**Điều kiện merge (Leader lo lúc merge):**
-1. **Reconcile** với nhánh `feature/W4-leader-mock-benchmark` (cùng đụng `models.py`/`routes.py`/`benchmark.py`/`api_contract.md`) — tránh ghi đè `rerank_mode` dispatch + hit@10 honesty gate.
-2. **Commit** các fix round 1 (đang ở working tree) trước khi PR → `git diff --check origin/develop...HEAD` sẽ EXIT 0.
+**Điều kiện merge:**
+1. **Merge sớm khi còn fast-forward sạch** — develop chưa nhích khỏi base (`git merge-base --is-ancestor origin/develop HEAD` EXIT 0); nhánh Leader `feature/W4-leader-mock-benchmark` đã merge hết (0 commit chưa-merge). retrieval additive, `rerank_mode`/`hit@10` còn nguyên ⇒ merge→develop **0 conflict**. Để lâu develop nhích thì mới phát sinh reconcile.
+2. **Giữ bản `search_similar` của retrieval** — PR Leader sau nếu re-touch `routes.py`/`models.py`/`benchmark.py`/`api_contract.md` (mock 16/6, perf audit, §8.8) phải build TRÊN bản đã adopt (A), đừng quay lại `engine.search_by_frame` cũ.
 3. **KHÔNG claim KPI/MVP4** — RT-P1-1 quality gate vẫn OPEN tới benchmark thật ≥50 GT (Leader 4.8). experiment_log giữ nhãn smoke/N/A.
 
 > Chữ ký approve/merge cuối thuộc người (user) — đã xác nhận 2026-06-16.

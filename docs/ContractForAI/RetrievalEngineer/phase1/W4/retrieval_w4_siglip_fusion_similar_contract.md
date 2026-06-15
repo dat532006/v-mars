@@ -6,7 +6,7 @@
 > **Status:** ✅ APPROVED (2026-06-16) — người duyệt: dat532006 (Leader, qua phiên review)\
 > **Scope:** Task 4.1, 4.2, 4.3 from `docs/TaskBrief/RetrievalEngineer/phase1/w4.md`
 
-> **Quyết định Leader P0-2 (2026-06-16, option A — adopt):** 4 file Leader-owned mà nhánh đã sửa (`backend/api/models.py`, `backend/api/routes.py`, `scripts/benchmark.py`, `docs/Architecture/api_contract.md`) được Leader **adopt diff** làm điểm chạm Leader-merge (nội dung additive/backward-safe, đã review). Khi merge phải **reconcile với nhánh `feature/W4-leader-mock-benchmark`** (cùng đụng các file này — tránh ghi đè `rerank_mode`/hit@10).
+> **Quyết định Leader P0-2 (2026-06-16, option A — adopt):** 4 file Leader-owned mà nhánh đã sửa (`backend/api/models.py`, `backend/api/routes.py`, `scripts/benchmark.py`, `docs/Architecture/api_contract.md`) được Leader **adopt diff** làm điểm chạm Leader-merge (nội dung additive/backward-safe, đã review). Merge→develop hiện là **fast-forward sạch** (develop đứng yên ở base; nhánh `feature/W4-leader-mock-benchmark` đã merge hết; retrieval additive, `rerank_mode`/`hit@10` còn nguyên). PR Leader sau nếu re-touch 4 file phải **giữ bản `search_similar` của retrieval**.
 >
 > **Quality gate RT-P1-1 vẫn OPEN:** code-ready nhưng CHƯA chứng minh `hybrid_weighted p@10 ≥ vector_only` — chờ ≥50 GT + benchmark thật (Leader 4.8). **KHÔNG claim KPI/MVP4** tới khi `kpi_claimable=true`.
 
