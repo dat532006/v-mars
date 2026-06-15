@@ -189,6 +189,7 @@
 | Thời điểm | Action | Kết quả |
 |-----------|--------|--------|
 | 2026-06-13 | Contract W4 tạo, ⏳ chờ approve | — |
+| 2026-06-16 | Review Retrieval W4 (SigLIP/fusion/similar); P0-2 = nhánh Retrieval sửa 4 file Leader-owned (`models.py`, `routes.py`, `benchmark.py`, `api_contract.md`) | **Leader ADOPT diff (option A)** — nội dung additive/backward-safe, nhận làm điểm chạm Leader-merge. **Phải reconcile với nhánh `feature/W4-leader-mock-benchmark`** (cùng đụng → tránh ghi đè `rerank_mode`/hit@10 honesty gate). Diff Retrieval-owned code: APPROVED. Quality gate RT-P1-1 vẫn OPEN (chờ 50 GT + benchmark, §11.1). |
 
 ---
 
