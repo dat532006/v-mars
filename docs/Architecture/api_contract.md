@@ -130,6 +130,7 @@ Notes:
   "use_objects": true,
   "use_caption": false,
   "use_rerank": false,
+  "fusion_method": "auto",
   "rerank_mode": "frame",
   "scope_id": null,
   "video_ids": [],
@@ -142,6 +143,7 @@ Notes:
 
 - `rerank_mode` (Tier 0 – T0.1, áp dụng W4): `"frame"` (mặc định, chấm 1 ảnh — cho KIS, latency thấp) hoặc `"clip"` (chấm cụm 3–5 frame quanh candidate — cho câu động/sự kiện). Chỉ có hiệu lực khi `use_rerank=true`. Bỏ field này → backend coi như `"frame"`. Event/sequence reasoning đầy đủ là Tier 1 (`POST /api/search/event`, từ W5+), không thuộc contract `/api/search` hiện tại.
   - **W4 (LD): field đã có trong `backend/api/models.py:SearchFilters`** (`Literal["frame","clip"]="frame"`, sửa drift doc↔model trước W4). `routes.py` pass nguyên qua `filters.model_dump()` xuống hybrid kwargs; `rerank.py` (LLM, M11) consume. Giá trị ngoài enum bị pydantic reject (422) — caller phải gửi đúng `frame`/`clip` hoặc bỏ field.
+- `fusion_method` (W4 Retrieval): `"auto"` (mặc định), `"rrf"`, hoặc `"weighted"`. `"auto"` dùng weighted fusion khi Retrieval nhận được `query_type/search_strategy` hợp lệ; nếu thiếu config/preset thì fallback RRF. Giá trị ngoài enum bị pydantic reject (422).
 
 ---
 
@@ -161,6 +163,8 @@ Request:
     "female person near a Vietnamese government sign"
   ],
   "ocr_keywords": ["UBND"],
+  "asr_keywords": [],
+  "query_type": "ocr",
   "top_k": 50,
   "filters": {
     "scope_id": "all",
@@ -180,6 +184,8 @@ Request fields:
 - `query_vi` là query gốc tiếng Việt để log/UI/OCR channel; nếu không gửi thì backend dùng `query`.
 - `query_en` hoặc `query_variants_en[0]` là query ưu tiên cho vector/OpenCLIP channel.
 - `ocr_keywords` là keyword giữ nguyên tiếng Việt/tên riêng/text trên biển hiệu cho OCR channel.
+- `asr_keywords` là keyword cho ASR channel; nếu không gửi, backend dùng parser output hoặc Retrieval fallback token đã lọc.
+- `query_type` là override additive cho Retrieval fusion; nếu không gửi, backend dùng `query_plan.query_type` từ parser.
 - **W4 autoparse (LD-P1-1):** nếu thiếu `query_en` và `query_variants_en`, backend tự gọi `backend.search.query_parser.build_search_payload` (import-guarded, offline regex mặc định) để sinh `query_en`/`query_variants_en`/`ocr_keywords`. Parser fail hoặc trả `query_en` rỗng → fallback raw `query` + warning `translation_not_available` (áp dụng **mọi đường**, kể cả vector-only — siết so với W3 chỉ warn khi `use_ocr=true`). Warning của parser (vd `translation_degraded`) pass-through vào `meta.warnings`.
 - `query_plan` response có thêm field additive khi autoparse chạy: `parse_method`, `parsed_query_type`, `search_strategy`, `temporal_hint`.
 - **W4 objects wiring (sau LLM-P1-1/PR #41):** `query_plan.objects` = nhãn filter hiệu lực. Ưu tiên `filters.objects` từ caller; nếu không có, dùng nhãn parser (đảm bảo ⊆ nhãn detector nhờ guard test lexicon) — chuyển thành criteria `{label, min_count?}` truyền vào object_filter (`object_counts` của parser map sang `min_count` khi >1). Kênh object được coi là "enabled" khi có criteria từ MỘT trong hai nguồn.
@@ -257,7 +263,9 @@ Request:
 {
   "frame_id": "video_001_f0032",
   "top_k": 50,
-  "model": "openclip"
+  "model": "openclip",
+  "scope_id": "all",
+  "video_ids": []
 }
 ```
 
