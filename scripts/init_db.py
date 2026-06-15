@@ -20,8 +20,27 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from backend.database.connection import init_database, table_count
 
 
+def load_manifest_info(manifest_path: str = "data/manifests/sample_manifest.csv") -> dict:
+    """Đọc duration/has_audio THẬT từ manifest (fix B2: chống hardcode sai).
+
+    Manifest là nguồn authoritative; trước đây insert_demo_data hardcode
+    duration=120.0 cho video_001..005 -> sai cho v002/v003/v004/v005.
+    """
+    import csv
+
+    info: dict[str, dict] = {}
+    p = Path(manifest_path)
+    if p.exists():
+        with p.open(encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                if row.get("video_id"):
+                    info[row["video_id"]] = row
+    return info
+
+
 def insert_demo_data(conn: sqlite3.Connection) -> None:
     """Insert demo video and frame records for W1 testing."""
+    manifest = load_manifest_info()
     # Demo dataset release
     conn.execute(
         "INSERT OR IGNORE INTO dataset_releases (release_id, source, manifest_path, notes) "
@@ -37,9 +56,12 @@ def insert_demo_data(conn: sqlite3.Connection) -> None:
         ("all", "sample_v001", "All sample videos", json.dumps(demo_video_ids)),
     )
 
-    # Demo videos
+    # Demo videos — duration/has_audio lấy từ manifest (KHÔNG hardcode, fix B2)
     for i in range(1, 6):
         vid = f"video_{i:03d}"
+        row = manifest.get(vid, {})
+        duration = float(row["duration"]) if row.get("duration") else 120.0
+        has_audio = (row.get("has_audio", "true").lower() == "true") if row else True
         conn.execute(
             "INSERT OR IGNORE INTO videos "
             "(video_id, filename, filepath, duration, fps, width, height, format, has_audio) "
@@ -48,12 +70,12 @@ def insert_demo_data(conn: sqlite3.Connection) -> None:
                 vid,
                 f"{vid}.mp4",
                 f"data/raw/sample_v001/{vid}.mp4",
-                120.0,
+                duration,
                 29.97,
                 1920,
                 1080,
                 "mp4",
-                True,
+                has_audio,
             ),
         )
 
