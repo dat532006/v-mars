@@ -65,7 +65,9 @@ class W4HybridFusionTest(unittest.TestCase):
         self.assertLessEqual(len(keywords), hybrid_search.FALLBACK_KEYWORD_LIMIT)
         self.assertNotIn("the", keywords)
         self.assertNotIn("with", keywords)
-        self.assertNotIn("the person with a red motorbike on the road in Vietnam near market", keywords)
+        self.assertNotIn(
+            "the person with a red motorbike on the road in Vietnam near market", keywords
+        )
         self.assertIn("person", keywords)
 
     def test_search_strategy_boost_changes_weighted_ranking(self) -> None:

@@ -52,13 +52,13 @@ def search_similar(
         siglip_search = getattr(engine, "search_siglip_by_frame", None)
         siglip_available = bool(getattr(engine, "siglip_available", callable(siglip_search)))
         if callable(siglip_search) and siglip_available:
-            return _filter_results(
-                siglip_search(frame_id, search_k),
-                frame_id,
-                top_k,
-                video_ids=video_ids,
-            )
-        _append_warning(warnings, "siglip_data_not_available")
+            raw = siglip_search(frame_id, search_k)
+            if raw:
+                return _filter_results(raw, frame_id, top_k, video_ids=video_ids)
+            _append_warning(warnings, "siglip_anchor_not_indexed")
+            # anchor not in SigLIP index — fall through to OpenCLIP fallback below
+        else:
+            _append_warning(warnings, "siglip_data_not_available")
     elif requested_model != "openclip":
         _append_warning(warnings, "similar_model_defaulted_to_openclip")
 

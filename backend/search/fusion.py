@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import json
+import logging
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
 DEFAULT_RRF_K = 60
-DEFAULT_WEIGHT_CONFIG = "configs/fusion_weights.w4.json"
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_WEIGHT_CONFIG = str(_REPO_ROOT / "configs" / "fusion_weights.w4.json")
+
+logger = logging.getLogger("vmars.fusion")
 
 _BOOST_CHANNELS = {
     "boost_visual": ("openclip", "siglip"),
@@ -268,6 +272,11 @@ def fuse_channel_results(
         try:
             weights = resolve_fusion_weights(query_type, search_strategy, config_path)
         except (OSError, ValueError, json.JSONDecodeError):
+            logger.warning(
+                "fusion: failed to load weight config %r (query_type=%r) — falling back to RRF",
+                config_path,
+                query_type,
+            )
             weights = {}
 
     if weights:

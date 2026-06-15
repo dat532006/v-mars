@@ -32,6 +32,15 @@ class SiglipStubEngine(StubEngine):
         ][:top_k]
 
 
+class SiglipAnchorMissingStubEngine(StubEngine):
+    """SigLIP index available but anchor frame is not indexed — returns empty list."""
+
+    siglip_available = True
+
+    def search_siglip_by_frame(self, frame_id: str, top_k: int = 20) -> list[dict]:
+        return []
+
+
 class SimilarSearchTest(unittest.TestCase):
     def test_filters_anchor_and_scope(self) -> None:
         results = search_similar("v1_f0001", top_k=5, video_ids=["v1"], engine=StubEngine())
@@ -71,6 +80,24 @@ class SimilarSearchTest(unittest.TestCase):
         )
 
         self.assertEqual(warnings, ["siglip_data_not_available"])
+        self.assertEqual(results[0]["frame_id"], "v1_f0002")
+
+    def test_siglip_anchor_not_indexed_warns_and_falls_back_to_openclip(self) -> None:
+        """Anchor not in SigLIP index → warn siglip_anchor_not_indexed + use OpenCLIP results."""
+        warnings: list[str] = []
+
+        results = search_similar(
+            "v1_f0001",
+            top_k=5,
+            model="siglip",
+            engine=SiglipAnchorMissingStubEngine(),
+            warnings=warnings,
+        )
+
+        self.assertIn("siglip_anchor_not_indexed", warnings)
+        self.assertNotIn("siglip_data_not_available", warnings)
+        # fallback should return OpenCLIP results (non-empty, anchor excluded)
+        self.assertGreater(len(results), 0)
         self.assertEqual(results[0]["frame_id"], "v1_f0002")
 
 
