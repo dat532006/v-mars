@@ -27,6 +27,10 @@ def init_search_engine() -> BaseSearchEngine:
 
     index_path = Path(settings.faiss_index_path)
     metadata_path = Path(settings.embedding_dir) / "openclip" / "frame_metadata.json"
+    siglip_index_path = Path(settings.siglip_index_path)
+    siglip_metadata_path = Path(settings.embedding_dir) / "siglip" / "frame_metadata_v001.json"
+    if not siglip_metadata_path.exists():
+        siglip_metadata_path = Path(settings.embedding_dir) / "siglip" / "frame_metadata.json"
     _fallback_reason = None
 
     if index_path.exists() and metadata_path.exists():
@@ -36,6 +40,12 @@ def init_search_engine() -> BaseSearchEngine:
                 metadata_path=str(metadata_path),
                 model_name=settings.openclip_model,
                 pretrained=settings.openclip_pretrained,
+                siglip_index_path=str(siglip_index_path) if siglip_index_path.exists() else None,
+                siglip_metadata_path=(
+                    str(siglip_metadata_path) if siglip_metadata_path.exists() else None
+                ),
+                siglip_model_name=settings.siglip_model,
+                siglip_pretrained=settings.siglip_pretrained,
             )
             logger.info("[search] Mode: real (FAISS + OpenCLIP loaded)")
             return _engine

@@ -137,6 +137,27 @@ def _get_ocr_keywords(request: SearchRequest, parsed: dict[str, Any] | None = No
     return []
 
 
+def _get_asr_keywords(request: SearchRequest, parsed: dict[str, Any] | None = None) -> list[str]:
+    """ASR keywords: caller payload first, then parser output."""
+    if request.asr_keywords:
+        return request.asr_keywords
+    if parsed:
+        return parsed.get("asr_keywords") or []
+    return []
+
+
+def _get_parsed_query_type(
+    request: SearchRequest,
+    parsed: dict[str, Any] | None = None,
+) -> str | None:
+    """Return the LLM/parser query type used by Retrieval fusion."""
+    if request.query_type:
+        return request.query_type
+    if parsed:
+        return (parsed.get("query_plan") or {}).get("query_type")
+    return None
+
+
 def _get_object_criteria(
     request: SearchRequest,
     parsed: dict[str, Any] | None = None,
@@ -178,7 +199,10 @@ def _build_query_plan(
     """
     translated_query = _get_translated_query(request, parsed)
     use_multichannel = (
-        request.filters.use_ocr or request.filters.use_asr or request.filters.use_objects
+        request.filters.use_siglip
+        or request.filters.use_ocr
+        or request.filters.use_asr
+        or request.filters.use_objects
     )
     object_criteria = _get_object_criteria(request, parsed)
     plan: dict[str, Any] = {
@@ -189,7 +213,9 @@ def _build_query_plan(
         or [],
         "vector_query": translated_query or request.query,
         "query_type": "hybrid" if use_multichannel else "visual",
+        "parsed_query_type": _get_parsed_query_type(request, parsed),
         "ocr_keywords": _get_ocr_keywords(request, parsed),
+        "asr_keywords": _get_asr_keywords(request, parsed),
         "objects": [
             criterion.get("label")
             for criterion in object_criteria
@@ -200,7 +226,6 @@ def _build_query_plan(
     if parsed:
         parser_plan = parsed.get("query_plan") or {}
         plan["parse_method"] = parser_plan.get("parse_method")
-        plan["parsed_query_type"] = parser_plan.get("query_type")
         plan["search_strategy"] = parser_plan.get("search_strategy")
         plan["temporal_hint"] = parser_plan.get("temporal_hint")
     return plan
@@ -258,7 +283,10 @@ async def search(request: SearchRequest) -> ApiResponse:
     # W3: hybrid handles every text/metadata channel (OCR, ASR, object).
     # Trigger when any of them is enabled; Retrieval reads the flags from filters.
     use_multichannel = (
-        request.filters.use_ocr or request.filters.use_asr or request.filters.use_objects
+        request.filters.use_siglip
+        or request.filters.use_ocr
+        or request.filters.use_asr
+        or request.filters.use_objects
     )
     if use_multichannel:
         results = _dispatch_hybrid(
@@ -405,7 +433,9 @@ def _dispatch_hybrid(
                 or ((parsed or {}).get("query_variants_en") or None),
                 "vector_query": _get_vector_query(request, parsed),
                 "ocr_keywords": _get_ocr_keywords(request, parsed) or None,
+                "asr_keywords": _get_asr_keywords(request, parsed) or None,
                 "objects": _get_object_criteria(request, parsed) or None,
+                "query_type": _get_parsed_query_type(request, parsed),
                 "search_strategy": parser_plan.get("search_strategy"),
                 "top_k": request.top_k,
                 "video_ids": video_ids,
@@ -495,6 +525,8 @@ def _report_channels(
         _append_warning(models_used, "asr_bm25")
     if request.filters.use_objects and _channel_contributed(results, "object"):
         _append_warning(models_used, "object_filter")
+    if request.filters.use_siglip and _channel_contributed(results, "siglip"):
+        _append_warning(models_used, "siglip_faiss")
 
 
 def _call_hybrid_search(hybrid_search: Any, kwargs: dict[str, Any]) -> list[dict]:
@@ -511,13 +543,31 @@ async def search_similar(request: SimilarSearchRequest) -> ApiResponse:
     """POST /api/search/similar - Search by frame anchor."""
     start = time.time()
     engine = get_search_engine()
-    results = engine.search_by_frame(request.frame_id, request.top_k)
+    video_ids, warnings, scope_error = ScopeService.resolve_search_scope(request)
+    if scope_error:
+        return ApiResponse(
+            success=False,
+            data=None,
+            message=scope_error,
+            meta=_make_meta(start, warnings=[scope_error]),
+        )
+
+    from backend.search.similar_search import search_similar as run_similar_search
+
+    results = run_similar_search(
+        request.frame_id,
+        request.top_k,
+        model=request.model,
+        video_ids=video_ids,
+        engine=engine,
+        warnings=warnings,
+    )
     return ApiResponse(
         data={
             "anchor_frame_id": request.frame_id,
             "results": results,
         },
-        meta=_make_meta(start, models_used=[engine.engine_name]),
+        meta=_make_meta(start, models_used=[engine.engine_name], warnings=warnings),
     )
 
 

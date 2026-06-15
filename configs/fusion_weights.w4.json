@@ -1,0 +1,70 @@
+{
+  "version": "w4_v001",
+  "description": "Initial W4 dynamic fusion weights. RRF remains fallback until benchmark gate passes.",
+  "weights": {
+    "visual": {
+      "openclip": 0.40,
+      "siglip": 0.20,
+      "ocr": 0.05,
+      "asr": 0.05,
+      "object": 0.15,
+      "caption": 0.15
+    },
+    "ocr": {
+      "openclip": 0.15,
+      "siglip": 0.10,
+      "ocr": 0.50,
+      "asr": 0.05,
+      "object": 0.10,
+      "caption": 0.10
+    },
+    "asr": {
+      "openclip": 0.15,
+      "siglip": 0.10,
+      "ocr": 0.05,
+      "asr": 0.50,
+      "object": 0.10,
+      "caption": 0.10
+    },
+    "object": {
+      "openclip": 0.25,
+      "siglip": 0.15,
+      "ocr": 0.05,
+      "asr": 0.05,
+      "object": 0.40,
+      "caption": 0.10
+    },
+    "mixed": {
+      "openclip": 0.25,
+      "siglip": 0.15,
+      "ocr": 0.20,
+      "asr": 0.10,
+      "object": 0.15,
+      "caption": 0.15
+    },
+    "kis": {
+      "openclip": 0.35,
+      "siglip": 0.20,
+      "ocr": 0.10,
+      "asr": 0.05,
+      "object": 0.15,
+      "caption": 0.15
+    },
+    "qa": {
+      "openclip": 0.10,
+      "siglip": 0.05,
+      "ocr": 0.35,
+      "asr": 0.35,
+      "object": 0.05,
+      "caption": 0.10
+    },
+    "temporal": {
+      "openclip": 0.25,
+      "siglip": 0.10,
+      "ocr": 0.15,
+      "asr": 0.25,
+      "object": 0.10,
+      "caption": 0.15
+    }
+  }
+}
