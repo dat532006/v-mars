@@ -97,7 +97,9 @@ def rrf_fuse(
     return fused
 
 
-def load_weight_presets(config_path: str | Path = DEFAULT_WEIGHT_CONFIG) -> dict[str, dict[str, float]]:
+def load_weight_presets(
+    config_path: str | Path = DEFAULT_WEIGHT_CONFIG,
+) -> dict[str, dict[str, float]]:
     """Load fusion weight presets from a JSON config file."""
     path = Path(config_path)
     data = json.loads(path.read_text(encoding="utf-8"))

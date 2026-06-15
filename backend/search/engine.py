@@ -338,7 +338,9 @@ class VectorSearchEngine(BaseSearchEngine):
         )
 
     def search_by_frame(self, frame_id: str, top_k: int = 20) -> list[dict]:
-        return self._search_frame_index(self.index, self.frame_metadata, frame_id, top_k, "openclip")
+        return self._search_frame_index(
+            self.index, self.frame_metadata, frame_id, top_k, "openclip"
+        )
 
     def search_siglip_by_frame(self, frame_id: str, top_k: int = 20) -> list[dict]:
         """Search the optional SigLIP FAISS index by anchor frame."""
