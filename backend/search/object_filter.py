@@ -223,7 +223,10 @@ def filter_by_objects(
                 "score": hit["score"],
                 "thumbnail_url": _static_url(hit["thumbnail_path"], "thumbnails") or "",
                 "frame_url": _static_url(hit["frame_path"], "frames"),
-                "channel_scores": {"object": 1.0},
+                # W5-F-4 (P1-1): use the real matched_count-based score so fusion can
+                # discriminate between object hits; display field (evidence.objects) unchanged.
+                # Per §3.2: channel_scores.object = score thật; 1.0 display kept in evidence.
+                "channel_scores": {"object": hit["score"]},
                 "evidence": {"objects": hit["objects"]},
             }
         )

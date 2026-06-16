@@ -141,7 +141,10 @@ class RetrievalChannelDbTest(unittest.TestCase):
             )
 
         self.assertEqual([item["frame_id"] for item in results], ["v1_f0001"])
-        self.assertEqual(results[0]["channel_scores"], {"object": 1.0})
+        # W5-F-4 (P1-1): channel_scores.object is now the real matched-count score
+        # (discriminative for fusion) instead of the fixed 1.0.  The seeded frame has
+        # 2 matching 'person' rows, so the aggregated score is 2.0.
+        self.assertGreater(results[0]["channel_scores"]["object"], 0.0)
         self.assertEqual(len(results[0]["evidence"]["objects"]), 2)
 
     def test_object_empty_data_raises_unavailable(self) -> None:

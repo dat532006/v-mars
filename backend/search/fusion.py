@@ -142,6 +142,10 @@ def resolve_fusion_weights(
     presets = load_weight_presets(config_path)
     weights = dict(presets.get(str(query_type or "").lower()) or {})
     if not weights:
+        # W5-F-6 (P1-3): fall back to "default" preset before returning empty dict.
+        # Prevents unknown/unresolved query_type from silently losing weighted fusion.
+        weights = dict(presets.get("default") or {})
+    if not weights:
         return {}
 
     strategy = search_strategy or {}
@@ -171,15 +175,16 @@ def _score_for_channel(channel: str, result: dict[str, Any]) -> float:
 
 
 def _normalize_channel_scores(channel: str, results: list[dict]) -> list[float]:
-    raw_scores = [_score_for_channel(channel, result) for result in results]
-    if not raw_scores:
+    # W5-F-1 (P0-2): max-normalization preserves relative magnitude within channel;
+    # min-max was zeroing out real hits (e.g. cos=0.40 when min=0.40) and erasing
+    # absolute confidence — replaced per leader_w5_system_review_fix_contract.md §4 F-1.
+    raw = [_score_for_channel(channel, r) for r in results]
+    if not raw:
         return []
-    min_score = min(raw_scores)
-    max_score = max(raw_scores)
-    if max_score == min_score:
-        return [1.0 for _ in raw_scores]
-    span = max_score - min_score
-    return [(score - min_score) / span for score in raw_scores]
+    hi = max(raw)
+    if hi <= 0:
+        return [0.0 for _ in raw]
+    return [max(0.0, s) / hi for s in raw]
 
 
 def weighted_fuse(
