@@ -3,6 +3,8 @@ import FilterPanel from "./FilterPanel";
 import { AppLogo } from "./brand/AppLogo";
 import type { SearchFilters } from "../types";
 
+const USE_MOCK = import.meta.env.VITE_USE_MOCK === "true";
+
 interface AppHeaderProps {
   searchQuery: string;
   setSearchQuery: (query: string) => void;
@@ -28,6 +30,20 @@ export default function AppHeader({
         borderBottom: "1px solid var(--border-subtle)",
       }}
     >
+      {USE_MOCK && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="w-full text-center text-xs font-bold py-1 tracking-widest uppercase"
+          style={{
+            background: "#92400e",
+            color: "#fef3c7",
+            letterSpacing: "0.12em",
+          }}
+        >
+          MOCK MODE — ket qua giao dien la du lieu gia, submit bi chan
+        </div>
+      )}
       <div
         className="mx-auto flex flex-col justify-center w-full"
         style={{ maxWidth: "1280px", padding: "12px 32px 8px 32px" }}

@@ -7,6 +7,8 @@ import type {
   SubmitRequest,
 } from "../types";
 
+const USE_MOCK = import.meta.env.VITE_USE_MOCK === "true";
+
 interface SubmitPanelProps {
   selectedFrame: SearchResult;
   currentQuery: QueryItem | null;
@@ -44,25 +46,50 @@ export default function SubmitPanel({
   }, [skipConfirm]);
 
   const handleSubmit = async () => {
+    // F-8: block submission in mock mode — mock frame_ids must not reach the real API
+    if (USE_MOCK) return;
+
     if (!skipConfirm) {
       const confirmed = window.confirm(
         `Submit ${selectedFrame.frame_id} cho query ${currentQuery?.query_id ?? "manual"}?`,
       );
       if (!confirmed) return;
     }
+
+    const queryType = currentQuery?.query_type ?? "kis";
+
+    // F-12: branch payload by query_type per api_contract §12
+    // For "qa" queries: send answer_text + evidence_frame_id, no raw coordinates as answer.
+    // confidence comes from the user (QueryItem), not from retrieval score.
+    const qaFields: Partial<SubmitRequest> =
+      queryType === "qa"
+        ? {
+            answer_text: currentQuery?.selected_answer?.answer_text ?? null,
+            evidence_frame_id:
+              currentQuery?.selected_answer?.evidence_frame_id ??
+              selectedFrame.frame_id,
+          }
+        : {
+            answer_text: null,
+          };
+
+    // F-12: do NOT send selectedFrame.score as confidence — it is a retrieval similarity,
+    // not a user-supplied confidence. Use QueryItem.confidence if the user provided it.
+    const userConfidence = currentQuery?.confidence ?? null;
+
     await onSubmit({
       batch_id: batchId ?? "default",
       query_id: currentQuery?.query_id ?? "manual",
-      query_type: currentQuery?.query_type ?? "kis",
+      query_type: queryType,
       query_text: currentQuery?.query_text ?? queryText,
       dataset_scope: currentQuery?.scope_id ?? currentScope ?? "all",
       frame_id: selectedFrame.frame_id,
       video_id: selectedFrame.video_id,
       timestamp: selectedFrame.timestamp,
-      answer_text: null,
       method: "manual",
-      confidence: selectedFrame.score,
+      confidence: userConfidence,
       adapter: "generic_csv",
+      ...qaFields,
     });
   };
 
@@ -71,11 +98,17 @@ export default function SubmitPanel({
       className="mt-4 pt-4 text-left"
       style={{ borderTop: "1px solid var(--border-subtle)" }}
     >
+      {USE_MOCK && (
+        <p className="mb-2 text-xs font-semibold" style={{ color: "#b45309" }}>
+          Submit bi chan trong MOCK MODE. Tat VITE_USE_MOCK de submit that.
+        </p>
+      )}
       <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={handleSubmit}
-          disabled={submitting}
+          disabled={submitting || USE_MOCK}
+          title={USE_MOCK ? "Submit bi chan trong MOCK MODE" : undefined}
           className="flex items-center gap-2 px-3 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
           style={{
             borderRadius: "var(--rounded-md)",

@@ -24,6 +24,7 @@ export default function App() {
     total,
     error,
     warnings,
+    modelsUsed,
     hasSearched,
     search,
   } = useSearch();
@@ -253,6 +254,7 @@ export default function App() {
               total={displayTotal}
               searchQuery={searchQuery}
               warnings={warnings}
+              modelsUsed={modelsUsed}
               appliedFilters={appliedFilters}
               onSelect={handleSelectResult}
               onSearchSimilar={handleSearchSimilar}

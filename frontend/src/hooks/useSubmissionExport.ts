@@ -22,9 +22,11 @@ export default function useSubmissionExport() {
       if (!response.data.success) {
         throw new Error(response.data.message || "Export failed");
       }
+      // F-14: export response returns `file` (contract primary key); fall back to
+      // `output_path` (legacy) then to the request value as last resort.
       const returnedPath =
-        response.data.data?.output_path ??
         response.data.data?.file ??
+        response.data.data?.output_path ??
         request.output_path;
       setExportPath(String(returnedPath));
     } catch (err) {

@@ -7,6 +7,8 @@ import QueryBatchImportForm from "./QueryBatchImportForm";
 import QueryList from "./QueryList";
 import SaveSelectionControls from "./SaveSelectionControls";
 
+const USE_MOCK = import.meta.env.VITE_USE_MOCK === "true";
+
 interface QueryBatchPanelProps {
   onSelectQuery: (queryText: string, queryId: string, scopeId?: string) => void;
   selectedFrame?: SearchResult | null;
@@ -57,6 +59,23 @@ const MOCK_QUERIES: QueryItem[] = [
   },
 ];
 
+const MOCK_BATCH: QueryBatch = {
+  batch_id: "w4_mock",
+  scope_id: "all",
+  total: MOCK_QUERIES.length,
+  status_counts: { todo: MOCK_QUERIES.length },
+  queries: MOCK_QUERIES,
+};
+
+/** Empty batch shown when no real batch is loaded and VITE_USE_MOCK is off */
+const EMPTY_BATCH: QueryBatch = {
+  batch_id: "",
+  scope_id: "all",
+  total: 0,
+  status_counts: {},
+  queries: [],
+};
+
 export default function QueryBatchPanel({
   onSelectQuery,
   selectedFrame,
@@ -74,22 +93,18 @@ export default function QueryBatchPanel({
     saveSelection,
   } = useQueryBatch();
   const [batchId, setBatchId] = useState(
-    () => localStorage.getItem("v-mars-current-batch") ?? "w4_mock",
+    () => localStorage.getItem("v-mars-current-batch") ?? "",
   );
   const [localQueryId, setLocalQueryId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (batchId && batchId !== "w4_mock") loadBatch(batchId);
+    if (batchId) loadBatch(batchId);
   }, [batchId, loadBatch]);
 
+  // When USE_MOCK is on: use the hardcoded mock batch as fallback.
+  // When USE_MOCK is off: show empty state when no real batch is loaded (no silent fake data).
   const fallbackBatch = useMemo<QueryBatch>(
-    () => ({
-      batch_id: "w4_mock",
-      scope_id: "all",
-      total: MOCK_QUERIES.length,
-      status_counts: { todo: MOCK_QUERIES.length },
-      queries: MOCK_QUERIES,
-    }),
+    () => (USE_MOCK ? MOCK_BATCH : EMPTY_BATCH),
     [],
   );
   const displayBatch = batch ?? fallbackBatch;
@@ -153,6 +168,16 @@ export default function QueryBatchPanel({
           importBatch={importBatch}
         />
 
+        {!USE_MOCK && displayBatch.queries.length === 0 && !batchLoading && (
+          <div
+            className="text-xs py-3 px-2 text-center"
+            style={{ color: "var(--text-muted)", fontStyle: "italic" }}
+          >
+            {batchError
+              ? `Loi tai batch: ${batchError}`
+              : "Chua tai batch. Nhap Batch ID de tai danh sach truy van."}
+          </div>
+        )}
         <QueryList
           queries={displayBatch.queries}
           activeQueryId={activeQueryId}

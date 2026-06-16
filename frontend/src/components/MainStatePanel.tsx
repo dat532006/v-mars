@@ -10,6 +10,7 @@ export interface MainStatePanelProps {
   total: number;
   searchQuery: string;
   warnings: string[];
+  modelsUsed: string[];
   appliedFilters: SearchFilters;
   onSelect: (r: SearchResult) => void;
   onSearchSimilar?: (r: SearchResult) => void;
@@ -28,6 +29,7 @@ export default function MainStatePanel({
   total,
   searchQuery,
   warnings,
+  modelsUsed,
   appliedFilters,
   onSelect,
   onSearchSimilar,
@@ -36,6 +38,12 @@ export default function MainStatePanel({
   isSimilarMode,
   focusedIndex,
 }: MainStatePanelProps) {
+  // F-9 fix: backend appends tokens like "ocr_bm25", "asr_bm25", "object_filter"
+  // — never the bare words. Use substring match so badges light up correctly.
+  const ocrRan = modelsUsed.some((m) => m.includes("ocr"));
+  const asrRan = modelsUsed.some((m) => m.includes("asr"));
+  const objectRan = modelsUsed.some((m) => m.includes("object"));
+
   let panelTitle = "RESULTS";
   if (error) panelTitle = "ERROR";
   else if (loading)
@@ -91,16 +99,29 @@ export default function MainStatePanel({
             </span>
             <span style={{ color: "var(--text-muted)" }}>|</span>
             <span className="flex items-center gap-1">
-              Bộ lọc:{" "}
+              Kenh ran:{" "}
+              {/* F-9: badges driven by meta.models_used (what backend actually ran),
+                  NOT by appliedFilters (what was requested). A channel that was
+                  requested but absent from models_used is shown as inactive. */}
               <span
                 style={{
                   fontWeight: 600,
-                  color: appliedFilters.use_ocr
+                  color: ocrRan
                     ? "#16A34A"
                     : "var(--text-muted)",
                 }}
+                title={
+                  appliedFilters.use_ocr && !ocrRan
+                    ? "OCR duoc yeu cau nhung khong chay (data unavailable)"
+                    : undefined
+                }
               >
-                OCR {appliedFilters.use_ocr ? "ON" : "OFF"}
+                OCR{" "}
+                {ocrRan
+                  ? "ran"
+                  : appliedFilters.use_ocr
+                    ? "req/no-data"
+                    : "off"}
               </span>
               <span style={{ color: "var(--text-muted)", margin: "0 4px" }}>
                 |
@@ -108,12 +129,22 @@ export default function MainStatePanel({
               <span
                 style={{
                   fontWeight: 600,
-                  color: appliedFilters.use_asr
+                  color: asrRan
                     ? "#16A34A"
                     : "var(--text-muted)",
                 }}
+                title={
+                  appliedFilters.use_asr && !asrRan
+                    ? "ASR duoc yeu cau nhung khong chay (data unavailable)"
+                    : undefined
+                }
               >
-                ASR {appliedFilters.use_asr ? "ON" : "OFF"}
+                ASR{" "}
+                {asrRan
+                  ? "ran"
+                  : appliedFilters.use_asr
+                    ? "req/no-data"
+                    : "off"}
               </span>
               <span style={{ color: "var(--text-muted)", margin: "0 4px" }}>
                 |
@@ -121,12 +152,22 @@ export default function MainStatePanel({
               <span
                 style={{
                   fontWeight: 600,
-                  color: appliedFilters.use_objects
+                  color: objectRan
                     ? "#16A34A"
                     : "var(--text-muted)",
                 }}
+                title={
+                  appliedFilters.use_objects && !objectRan
+                    ? "Object duoc yeu cau nhung khong chay (data unavailable)"
+                    : undefined
+                }
               >
-                Object {appliedFilters.use_objects ? "ON" : "OFF"}
+                Object{" "}
+                {objectRan
+                  ? "ran"
+                  : appliedFilters.use_objects
+                    ? "req/no-data"
+                    : "off"}
               </span>
             </span>
           </div>

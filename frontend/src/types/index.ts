@@ -33,6 +33,8 @@ export interface SearchFilters {
   use_objects?: boolean;
   use_caption?: boolean;
   use_rerank?: boolean;
+  fusion_method?: "auto" | "rrf" | "weighted";
+  rerank_mode?: "frame" | "clip";
   scope_id?: string | null;
   video_ids?: string[];
   time_range?: { start: number | null; end: number | null };
@@ -120,6 +122,8 @@ export interface SubmitRequest {
   video_id: string;
   timestamp: number;
   answer_text?: string | null;
+  /** For qa queries: the frame_id that contains the text/visual evidence */
+  evidence_frame_id?: string | null;
   method: "manual" | "agent";
   confidence?: number | null;
   adapter?: string;
