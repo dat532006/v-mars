@@ -26,6 +26,7 @@ from backend.utils.translation import (
     extract_ocr_keywords,
     generate_query_variants,
     translate_vi_to_en,
+    translation_coverage,
 )
 
 PROMPT_TEMPLATE = """Bạn là query parser cho hệ thống tìm kiếm video/ảnh V-MARS.
@@ -81,6 +82,10 @@ def _parse_with_regex(query: str, scope_id: str) -> dict[str, Any]:
     warnings = [] if query else ["empty_query"]
     if translation_degraded(query_en):
         warnings.append("translation_degraded")
+    # W5-F-3 (P0-5): detect silent VI→EN failure when coverage < 0.6.
+    _COVERAGE_THRESHOLD = 0.6
+    if translation_coverage(query, query_en) < _COVERAGE_THRESHOLD:
+        warnings.append("translation_low_coverage")
     if query_type == "mixed":
         warnings.append("multi_signal_query")
     return {

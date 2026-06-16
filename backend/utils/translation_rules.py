@@ -124,6 +124,32 @@ def _keyword_for_variant(keyword: str) -> str:
     return translate_vi_to_en(keyword) if _has_vietnamese(keyword) else keyword
 
 
+def translation_coverage(query: str, translated: str) -> float:
+    """Compute ratio of Vietnamese content tokens that produced English output.
+
+    W5-F-3 (P0-5): detects silent failure when most VI tokens are OOV.
+    Returns a float in [0.0, 1.0].  Returns 1.0 for empty/already-English queries.
+    """
+    query_clean = " ".join(query.strip().split())
+    if not query_clean or not _has_vietnamese(query_clean):
+        return 1.0
+    # Content tokens: words with VI diacritics or known unaccented VI residuals.
+    vi_tokens = [
+        token
+        for token in WORD_RE.findall(query_clean)
+        if VI_RE.search(token) or token.lower() in VI_RESIDUAL
+    ]
+    if not vi_tokens:
+        return 1.0
+    # A VI token is "covered" when the translated output contains at least one
+    # English token (not merely whitespace / punctuation).
+    translated_tokens = WORD_RE.findall(translated or "")
+    en_token_count = sum(1 for t in translated_tokens if _looks_english_token(t))
+    # Heuristic: each EN token covers approximately one VI content token.
+    # Cap at 1.0 to handle many-to-one (phrase) mappings.
+    return min(1.0, en_token_count / len(vi_tokens))
+
+
 def extract_ocr_keywords(query_vi: str) -> list[str]:
     """Extract OCR/proper-noun keywords that must be preserved for BM25 search."""
     found: list[str] = []
@@ -162,6 +188,11 @@ _ASR_STOPWORDS: frozenset[str] = frozenset(
         "đã",
         "sẽ",
         "rằng",
+        # W5-F-13 (P2-4): Vietnamese filler / indefinite pronouns to suppress from ASR keywords.
+        "ai",
+        "đó",
+        "này",
+        "kia",
     }
 )
 
