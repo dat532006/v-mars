@@ -213,6 +213,56 @@ class RetrievalChannelDbTest(unittest.TestCase):
             "Target frame (person+car) must not be dropped by per-criterion LIMIT",
         )
 
+    def test_asr_clamp_excludes_frame_beyond_video_duration(self) -> None:
+        """W5-F-7 (P1-8): the duration clamp must drop frames whose timestamp
+        exceeds the video duration even when the ASR segment overruns it.
+
+        Seed setup:
+        - Video 'vc' with duration=10.0.
+        - Frame 'vc_in' at ts=8.0 (within duration).
+        - Frame 'vc_out' at ts=15.0 (beyond duration but within segment span).
+        - One ASR segment start=4.0, end=20.0 (overruns the 10.0 duration).
+
+        The clamp ``fr.timestamp <= MIN(s.end_time, COALESCE(v.duration, s.end_time))``
+        caps the upper bound at min(20.0, 10.0)=10.0, so 'vc_out' (15.0) is
+        excluded while 'vc_in' (8.0) is kept.
+        """
+        conn = self._connect()
+        conn.execute(
+            "INSERT INTO videos(video_id, filename, filepath, duration) "
+            "VALUES('vc', 'vc.mp4', 'raw/vc.mp4', 10.0)"
+        )
+        conn.execute(
+            "INSERT INTO frames(frame_id, video_id, frame_index, timestamp, "
+            "frame_path, thumbnail_path) VALUES('vc_in', 'vc', 1, 8.0, "
+            "'data/frames/vc/in.jpg', 'data/thumbnails/vc/in.jpg')"
+        )
+        conn.execute(
+            "INSERT INTO frames(frame_id, video_id, frame_index, timestamp, "
+            "frame_path, thumbnail_path) VALUES('vc_out', 'vc', 2, 15.0, "
+            "'data/frames/vc/out.jpg', 'data/thumbnails/vc/out.jpg')"
+        )
+        conn.execute(
+            "INSERT INTO asr_segments(video_id, start_time, end_time, transcript, "
+            "transcript_normalized, transcript_unaccent, confidence) "
+            "VALUES('vc', 4.0, 20.0, 'Xin chào thành phố', 'xin chào thành phố', "
+            "'xin chao thanh pho', 0.9)"
+        )
+        conn.execute("INSERT INTO asr_fts(asr_fts) VALUES('rebuild')")
+        conn.commit()
+        conn.close()
+
+        with mock.patch("backend.search.asr_search.get_connection", self._connect):
+            results = search_asr(["chao"], top_k=10, video_ids=["vc"])
+
+        frame_ids = [item["frame_id"] for item in results]
+        self.assertIn("vc_in", frame_ids, "Frame within duration must be kept")
+        self.assertNotIn(
+            "vc_out",
+            frame_ids,
+            "Frame beyond video duration must be excluded by the clamp",
+        )
+
 
 class HybridChannelFallbackTest(unittest.TestCase):
     def test_missing_asr_object_keeps_vector_results(self) -> None:
