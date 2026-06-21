@@ -398,3 +398,35 @@ Mỗi entry theo format:
 - **KPI QĐ-W4-1 (`hit@10≥0.5 & MRR≥0.4`):** **KHÔNG đo được** — GT = 28 < 50 ⇒ `kpi_claimable=false`. **KHÔNG claim MVP4 đạt.**
 - **RT-P1-1:** code weighted fusion + SigLIP đã merge (#52) nhưng **chưa có run thật post-fix** — số real cuối cùng vẫn là hybrid RRF 06-11 (p@10 0.0286 < vector_only 0.0714). Gate vẫn OPEN.
 - **Carryover W5:** 50 GT, ASR rerun (env 3.12+CUDA), SigLIP/rerank GPU encode + benchmark, mock 16/6. Chi tiết: `docs/Reports/phase1/W4_weekly_report.md`.
+
+---
+
+## Week 5
+
+### [2026-06-21] W5 System-Review Fix (Nhóm A code-fix) — reconcile + gate kỹ thuật
+
+- **Người:** Leader / System Architect (reconcile doc-theo-code sau review độc lập PR #54).
+- **Nhánh:** `feature/W5-fix-system-review` (base `develop`).
+- **Module:** M08 query routing / M09 dispatch / M10 fusion / OCR cascade / ASR VAD-clamp / UI mock-gating.
+- **Nguồn việc:** `docs/ContractForAI/Leader/phase1/W5/leader_w5_system_review_fix_contract.md` (APPROVED 2026-06-16, Option A §3.1–3.4) — Nhóm A.
+- **Thay đổi (đã merge trên nhánh fix, reconcile vào doc hôm nay):**
+  - **F-1 (P0-2):** `_normalize_channel_scores` bỏ min-max → **max-norm per channel** (chia cho max, clamp ≤0 → 0). `backend/search/fusion.py`.
+  - **F-4 (P1-1):** `object_filter` đặt `channel_scores.object` = **score thật** (tổng `matched_count`, chuẩn hoá nội kênh ở fusion), KHÔNG hard-code `1.0`; instance hiển thị ở `evidence.objects`. `backend/search/object_filter.py`.
+  - **F-6 (P1-3):** thêm preset `default` (= visual, openclip-dominant) vào `configs/fusion_weights.w4.json`; `resolve_fusion_weights` fallback `default` trước khi trả `{}`; `detect_query_type` không emit `unknown` cho query non-empty (map → `visual`). `backend/search/fusion.py`, `query_parser_rules.py`.
+  - **F-2/F-3/F-5/F-7/F-8..F-15:** OCR cascade index fix, translation low-coverage guard, OCR-cue trước khi lật type=ocr, ASR span-clamp theo duration, UI mock-gating/badge-from-models_used/forward filter (commit theo role — không reconcile số ở đây).
+- **Gate kỹ thuật (Leader TỰ chạy lại trong phiên reconcile — KHÔNG tin report):**
+  - `ruff check backend pipelines scripts tests`: **PASS** (exit 0).
+  - `ruff format --check backend scripts`: **PASS** (41 files already formatted).
+  - `pytest tests -q` (PYTHONUTF8=1): **139 passed**, 1 warning (`faster-whisper not installed` — expected, env không có VAD deps).
+  - Frontend `npx tsc --noEmit`: **PASS** (exit 0); `npm run lint`: **PASS**; `npm run build`: **PASS** (`✓ built in 803ms`, `dist/index.html` present; chỉ warning `COMMONJS_VARIABLE_IN_ESM` từ `dashjs`, không phải error).
+- **RT-P1-1 (KPI/quality — KHÔNG claim đóng):**
+  - **Số do NHÁNH FIX báo** (chưa Leader re-verify): vector_only p@10 **0.0714**; hybrid_weighted **sau fix** p@10 **0.0714** (= TIE với vector_only); hybrid_weighted **trước fix** p@10 **0.0607**. Tức fix kéo weighted từ thua (0.0607) lên hoà (0.0714) trên GT hiện có.
+  - **Provenance:** số trên đo trên **GT = 28** (`ground_truth_w2_verified.jsonl`), **CHƯA Leader re-verify** trong phiên này (KHÔNG start uvicorn + benchmark live ở đây). `quality_claimable=false`, `kpi_claimable=false`, `gt_sufficient=false`.
+  - **KHÔNG claim RT-P1-1 / P0-1 đóng.** Theo contract §1, P0-1 chỉ đóng khi re-benchmark đạt `weighted p@10 ≥ vector_only p@10` trên **≥50 GT**. TIE trên 28 GT chưa đủ điều kiện đóng gate.
+- **UNVERIFIED trong phiên này:** benchmark 3-config (vector/weighted/rrf) trên GT — KHÔNG tự chạy live; dùng số nhánh fix báo + provenance ở trên. KHÔNG bịa số mới.
+- **Deferred (carryover W5, giữ nguyên):**
+  - **C-1 (P0-3):** rerun ASR thật env Py3.12 + faster-whisper + `vad_filter=True` → re-ingest; manifest `model` phản ánh model thật.
+  - **C-2 (P1-7):** reconcile ingest count (OCR manifest 1910 / file 900 / DB 1003; objects 6051→6015) + regenerate/re-ingest cùng một run.
+  - SigLIP/VLM GPU verify (encode + benchmark thật trên GPU).
+  - Nâng GT từ 28 → **≥50** (điều kiện bắt buộc để đo/đóng KPI QĐ-W4-1 và gate RT-P1-1).
+- **Kết luận:** Gate kỹ thuật xanh (tự chạy lại). Code-fix Nhóm A reconcile vào 3 doc Leader-owned (`M10_ScoreFusion.md`, `api_contract.md`, doc này). **CHƯA claim chất lượng/KPI** — chờ re-benchmark ≥50 GT (Leader-người chạy live). Không ký APPROVED trong reconcile này.

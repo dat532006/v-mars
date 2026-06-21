@@ -53,13 +53,21 @@ final_score(frame) =
 | `kis` | 0.35 | 0.20 | 0.10 | 0.05 | 0.15 | 0.15 |
 | `qa` | 0.10 | 0.05 | 0.35 | 0.35 | 0.05 | 0.10 |
 | `temporal` | 0.25 | 0.10 | 0.15 | 0.25 | 0.10 | 0.15 |
-| `unknown` | RRF default | RRF default | RRF default | RRF default | RRF default | RRF default |
+| `default` (W5 F-6) | 0.40 | 0.20 | 0.05 | 0.05 | 0.15 | 0.15 |
+| `unknown` (query rỗng) | RRF fallback | RRF fallback | RRF fallback | RRF fallback | RRF fallback | RRF fallback |
 
 > Trọng số này **cần tune** dựa trên benchmark → ghi vào `docs/Evaluation/experiment_log.md`.
+>
+> **W5 F-6 (preset `default`):** query non-empty KHÔNG còn rơi RRF. Parser
+> `detect_query_type` không emit `unknown` cho query có nội dung (map → `visual`);
+> `resolve_fusion_weights` fallback sang preset `default` (= `visual`,
+> openclip-dominant) khi query_type không khớp preset nào. Chỉ query rỗng/whitespace
+> mới giữ `unknown` (không có preset → mới dùng RRF fallback). Xem
+> `configs/fusion_weights.w4.json` (preset `default`) và contract §3.3 (Option A).
 
 ### 3. Kết hợp RRF + Weighted
 
-**Khuyến nghị:** Dùng RRF làm default. Khi có đủ benchmark data → chuyển sang weighted fusion với trọng số đã tune.
+**Khuyến nghị (cập nhật W5):** `fuse_channel_results(method="auto")` dùng **weighted fusion** khi resolve được preset query-type (kể cả preset `default` cho query non-empty không khớp type cụ thể); **RRF chỉ là fallback** khi không resolve được preset (query rỗng → `unknown`) hoặc lỗi/không đọc được config. Khi có đủ benchmark data → tiếp tục tune trọng số. Xem contract §3.3 (Option A).
 
 ---
 
@@ -68,7 +76,9 @@ final_score(frame) =
 ```
 6 ranked lists (từ M09)
   ↓
-[1] Score normalization (min-max per channel)
+[1] Score normalization (max-norm per channel: chia cho max, clamp ≤0 → 0)
+    # Trước W5 là min-max; min-max ép hit thấp nhất về 0 → xoá hit visual tốt
+    # (cos≈0.40 bị về 0.0 khi nó là đáy kênh). Đổi theo contract §4 F-1.
   ↓
 [2] Apply weights theo query_type (từ M08)
   ↓
@@ -108,6 +118,12 @@ Output: top 50-100 candidates → gửi đến M11 VLM Reranking
 }
 ```
 
+> **W5 F-4 — `channel_scores.object`:** số `1.0` ở trên chỉ là **minh hoạ**, KHÔNG
+> phải hằng số. Kênh object đặt `channel_scores.object` = **score thật**
+> (tổng `matched_count` qua các tiêu chí, chuẩn hoá nội kênh trong fusion) để fusion
+> phân biệt được các object hit; field hiển thị danh sách instance đã detect nằm ở
+> `evidence.objects`. Xem `backend/search/object_filter.py` và contract §3.2 (Option A).
+
 ---
 
 ## 🔌 DEPENDENCIES
@@ -128,3 +144,9 @@ Output: top 50-100 candidates → gửi đến M11 VLM Reranking
 - [ ] Fusion chỉ nhận candidates đã qua scope filter từ M09
 - [ ] Benchmark: fusion tốt hơn single-channel ít nhất 10% precision@10
 - [ ] Weights config có thể tune qua config file
+
+---
+
+## 📝 CHANGELOG
+
+- **W5 (2026-06-21):** reconcile doc theo code đã merge của contract `leader_w5_system_review_fix_contract.md` (Option A) — đổi normalization sang **max-norm per channel** (F-1, contract §4), thêm preset **`default`** cho query non-empty/unknown thay vì tụt RRF (F-6, §3.3), `channel_scores.object` ghi **score thật** (matched_count chuẩn hoá nội kênh) thay vì hằng `1.0` minh hoạ (F-4, §3.2). Đây là reconcile doc-theo-code, KHÔNG đổi code.

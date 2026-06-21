@@ -100,6 +100,17 @@ Notes (QĐ-3, Leader W3 2026-06-11):
   (ví dụ minh họa trường hợp đầy đủ). Riêng mock mode, vector channel trả key `mock`
   thay cho `openclip`.
 
+Notes (QĐ-W5-F4, Leader W5 2026-06-21 — object fusion-input vs display):
+
+- `channel_scores.object` là **fusion-input**: giá trị **score thật** (tổng
+  `matched_count` qua các tiêu chí object, được chuẩn hoá nội kênh ở bước fusion) để
+  fusion phân biệt giữa các object hit. Số `1.0` trong ví dụ trên chỉ là **minh hoạ**,
+  KHÔNG phải hằng số — không assume `channel_scores.object` luôn bằng `1.0`.
+- Chi tiết instance để **hiển thị** nằm ở `evidence.objects` (danh sách object đã
+  detect kèm `label`/`bbox`/`color`...), tách bạch với điểm fusion.
+  Xem `backend/search/object_filter.py` và contract
+  `leader_w5_system_review_fix_contract.md` §3.2 (Option A).
+
 ### OcrMatch
 
 ```json
