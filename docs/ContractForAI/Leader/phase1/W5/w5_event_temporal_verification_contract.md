@@ -1,6 +1,6 @@
 # 📜 CONTRACT: W5 — Event/Temporal Retrieval — Independent Verification & W5 Decision (Umbrella)
 
-> **Loại contract:** Verification + Planning / Architecture (cross-role, umbrella — gom 6 contract con)
+> **Loại contract:** Verification + Planning / Architecture (cross-role, umbrella — bản này (C1) + **5 contract con** C2–C6)
 > **Role:** Leader / System Architect (reviewer cross-role, READ-ONLY khi verify)
 > **Phase/Week:** Phase 1 → **W5**
 > **Base:** `develop` @ `17927c5` (snapshot review) · **Branch (đề xuất):** `feature/W5-leader-event-temporal-retrieval-spike` (base `develop`)
@@ -28,7 +28,7 @@
 ### 1.1 IN SCOPE
 - Ghi nhận kết quả **verification độc lập** (bảng evidence §3) làm bằng chứng chốt.
 - **Quyết định hướng W5** cho event/temporal (Option A/B/C) + tiêu chí kích hoạt Tier 1 theo đề 25/6.
-- Định nghĩa **khung 6 contract con** (§8) + gate nghiệm thu (§9) + anti-scope (§6) để các role triển khai sau approve.
+- Định nghĩa **khung 5 contract con (C2–C6)** (§8) + gate nghiệm thu (§9) + anti-scope (§6) để các role triển khai sau approve.
 
 ### 1.2 OUT OF SCOPE (contract này KHÔNG làm)
 - ❌ **Không sinh code** (Bước 2 VibeCode) — đây là contract verification + planning.
@@ -41,9 +41,9 @@
 
 ## 2. Tài liệu & artifact đã kiểm chứng (READ-ONLY)
 - `docs/RoadMap/MasterRoadMap.md` §Tier 0/Tier 1; `event_temporal_retrieval_upgrade_contract.md` (phase2).
-- `docs/Architecture/database_schema.md` (v1.2) — 13 bảng frame-keyed, **không** `tracks`/`events`/`track_id`.
+- `docs/Architecture/database_schema.md` (v1.2) — 13 bảng (kiến trúc **frame-centric**: `frames` là trục chính; OCR/objects/captions keyed theo `frame_id`, ASR theo `video_id`+timespan), **không** `tracks`/`events`/`track_id`.
 - `leader_w5_system_review_fix_contract.md` (APPROVED 2026-06-16), `..._query_type_channel_routing_contract.md` (PENDING), `..._aic_dataset_ingestion_contract.md` (PENDING).
-- Code tree: `backend/search/*`, `pipelines/*` (grep tracking/event/sequence/motion = 0 hit ngoài `.venv`).
+- Code tree: không có **engine tracking/event** — symbol đặc thù `track_id`, `velocity`, `heading`, `tracklet`, `run_tracking`, `run_events`, `event_search`, `sequence_verify` đều **0 hit** ngoài `.venv`. ⚠️ *Phân biệt:* token chung `motion`/`event`/`sequence` CÓ xuất hiện nhưng thuộc **dense-motion sampler** (`extract_frames.py`), **prompt VLM** (`rerank_model.score_clip`) và **phân loại keyword** (`query_parser_rules.TEMPORAL_RE`) — KHÔNG phải engine động (xem §3.1, không mâu thuẫn).
 - Data tree: `data/embeddings/openclip` (15 video) + `data/indexes/openclip_sample_v001_v001.faiss`; `data/ocr|asr|objects` (15 video); **không** `data/frames_dense`, `data/tracks`, `data/events`, **không** SigLIP index.
 
 ---
@@ -52,11 +52,11 @@
 
 | Claim | Verdict | Evidence (file/artifact) |
 |---|---|---|
-| 1. Chủ yếu KIS frame-static | **TRUE** | `database_schema.md` toàn bảng frame-keyed; mọi `backend/search/*` chấm frame-level |
+| 1. Chủ yếu KIS frame-static | **TRUE** | `database_schema.md` kiến trúc **frame-centric** (frames là trục chính); mọi `backend/search/*` chấm frame-level |
 | 2. Có CLIP/SigLIP/OCR/ASR/object count/fusion/VLM rerank | **MOSTLY TRUE** | OpenCLIP+FAISS thật; OCR/ASR/objects 15 video; `fusion.py`,`object_filter.py`,`rerank_clip.py`. **Nhưng** SigLIP chưa có index; rerank chưa verify GPU; hybrid thua vector-only |
 | 3. Chưa có tracking/velocity/heading | **TRUE** | grep `track_id`/`velocity` = 0 ngoài `.venv`; không `data/tracks` |
 | 4. Chưa có event detection có timestamp | **TRUE** | không `run_events.py`/bảng `events`/`data/events` |
-| 5. Chưa có sequence verify A→B→C | **TRUE** | không `event_search.py`/`sequence_verify.py`; `query_parser_rules.py:31` chỉ phân loại keyword temporal → fusion weight |
+| 5. Chưa có sequence verify A→B→C | **TRUE** | không `event_search.py`/`sequence_verify.py`; `query_parser_rules.TEMPORAL_RE` (≈`:30`) chỉ phân loại keyword temporal → fusion weight |
 | 6. Clip-VLM rerank chỉ rerank top-K | **TRUE** | `rerank_clip.py:13 fetch_clip_frames(n=5)` đứng sau engine; không tạo candidate |
 | 7. Dense sampling chỉ tăng mật độ frame | **TRUE** | `extract_frames.py:52,175,206` → `data/frames_dense` riêng; **chưa chạy** (dir không tồn tại) |
 | 8. Tier 1 gated/chưa code đầy đủ | **TRUE (mạnh hơn: 0%)** | Roadmap §Tier 1 GATED; phase2 contract = planning no-code |
@@ -70,7 +70,7 @@
 | M15 Event detection | **0%** | không `run_events.py`/primitive |
 | M16 Sequence search | **0%** | không `event_search.py`/`/api/search/event` |
 | M01↑ Dense sampling (T0.3) | **Code DONE, chưa chạy** | `extract_frames.py --dense-motion`; không `data/frames_dense` |
-| M11↑ Clip-VLM rerank (T0.1) | **Code DONE, UNVERIFIED GPU** | `rerank_clip.py`, `rerank_model.py:157` |
+| M11↑ Clip-VLM rerank (T0.1) | **Code DONE, UNVERIFIED GPU** | `rerank_clip.py:13 fetch_clip_frames(n=5)`, `rerank_model.score_clip()` (prompt ≈`:157`) |
 | M12 Temporal browse (T0.2) | **Có** | W3–W4 merged; `VideoPreview` |
 
 ---
@@ -113,6 +113,7 @@
 
 **Vì sao B là no-regret:** chạy trên `data/objects/*.json` đã có; **0 dependency mới** (IoU + hình học + Qwen2.5-VL đã có); output `data/tracks`/`data/events` **versioned, additive**; **không đổi default search**, **không sửa schema** (JSON artifact). Đề KIS → giữ "suggest mode" không mất gì; đề động → có baseline cho W6.
 **Vì sao gated/sequenced:** đề 25/6 sát ngày + nền static đang đỏ + AIC chưa ingest → **hôm nay dựng contract (giấy), chạy code spike ở nửa sau W5 SAU khi đọc đề.**
+**Fallback nếu đề 25/6 trễ/hoãn:** mặc định **Option A (static-only)** và TIẾP TỤC làm — toàn bộ P0 static (§11 bước 4–6: GT≥50, rerun ASR, AIC ingest, RT-P1-1) **độc lập với đề, KHÔNG bị block bởi nó**; spike Tier 1 chờ tới khi đề thực sự công bố. Không có đề ≠ dừng tuần.
 
 **Tiêu chí kích hoạt Tier 1 đầy đủ (quyết sau 25/6):** câu động >25% **hoặc** thi auto (agent) **hoặc** câu động không cho human-browse **hoặc** partial-credit lớn. Không thoả → giữ Tier 1 ở "suggest mode", ưu tiên static.
 
@@ -144,13 +145,13 @@
 - ☐ **(Khuyến nghị) Sau đọc đề 25/6** (hôm nay chỉ dựng contract giấy).
 - ☐ Chạy ngay (chấp nhận rủi ro throwaway nếu đề KIS / format AIC khác sample).
 
-**7.4 — Tạo 6 contract con (§8) ngay bây giờ ở trạng thái CHỜ APPROVE?**
+**7.4 — Tạo 5 contract con (C2–C6, §8) ngay bây giờ ở trạng thái CHỜ APPROVE?**
 - ☐ **(Khuyến nghị) Có** — paper-only, sẵn sàng code khi go.
 - ☐ Chờ tới sau 25/6 mới tạo.
 
 ---
 
-## 8. Contract con cần tạo (sau khi §7 chốt)
+## 8. Khung contract: umbrella (C1, file này) + 5 contract con (C2–C6) — tạo sau khi §7 chốt
 
 | # | Contract | Owner | Scope chính | DoD | Blocking gate |
 |---|---|---|---|---|---|
@@ -197,7 +198,7 @@ $env:PYTHONUTF8="1"; .\.venv\Scripts\python.exe -m pytest tests -q
 
 **Lựa chọn §7 (Leader đánh dấu khi duyệt):** 7.1 ☐B ☐A ☐C · 7.2 ☐JSON ☐SQL · 7.3 ☐sau-25/6 ☐ngay · 7.4 ☐tạo-con ☐chờ
 
-> **DỪNG — CHỜ APPROVE.** Sau khi tạo contract này, Leader-agent KHÔNG sửa source, KHÔNG sinh code, KHÔNG chạy benchmark. Chờ "Approve" + lựa chọn §7 → mới tạo/triển khai 6 contract con theo thứ tự §8.
+> **DỪNG — CHỜ APPROVE.** Sau khi tạo contract này, Leader-agent KHÔNG sửa source, KHÔNG sinh code, KHÔNG chạy benchmark. Chờ "Approve" + lựa chọn §7 → mới tạo/triển khai 5 contract con (C2–C6) theo thứ tự §8.
 
 ---
 
