@@ -17,9 +17,12 @@ class SearchFilters(BaseModel):
 
     use_openclip: bool = True
     use_siglip: bool = False
-    use_ocr: bool = True
-    use_asr: bool = True
-    use_objects: bool = True
+    # W5 §3.1 (leader_w5_system_review_fix_contract): default = openclip-only until
+    # RT-P1-1 gate passes (weighted p@10 >= vector_only); re-enable per-channel after
+    # benchmark confirms net gain.
+    use_ocr: bool = False
+    use_asr: bool = False
+    use_objects: bool = False
     use_caption: bool = False
     use_rerank: bool = False
     fusion_method: Literal["auto", "rrf", "weighted"] = "auto"

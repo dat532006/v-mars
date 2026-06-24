@@ -64,16 +64,20 @@ export default function AsrPanel({
           <div className="space-y-2 text-sm text-zinc-300">
             {sortedSegments.map((seg, idx) => {
               const key = `${seg.start_time}-${seg.end_time}-${idx}`;
+              // F-15: contract requires 0-1 range. Values >1 are out-of-range —
+              // do NOT silently divide by 100; show flagged "N/A (raw: X)" instead.
+              const confOutOfRange =
+                seg.confidence != null && seg.confidence > 1;
               const confDisplay =
-                seg.confidence != null
-                  ? `${Math.round((seg.confidence > 1 ? seg.confidence / 100 : seg.confidence) * 100)}%`
-                  : "N/A";
+                seg.confidence == null
+                  ? "N/A"
+                  : confOutOfRange
+                    ? `N/A (raw:${seg.confidence})`
+                    : `${Math.round(seg.confidence * 100)}%`;
 
               const isHighConfidence =
                 seg.confidence == null ||
-                (seg.confidence > 1
-                  ? seg.confidence >= 80
-                  : seg.confidence >= 0.8);
+                (!confOutOfRange && seg.confidence >= 0.8);
 
               return (
                 <div

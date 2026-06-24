@@ -124,7 +124,12 @@ def process_video(video_path: str, video_id: str, model, model_name: str, min_co
     max_duration = video_duration + 2.0
 
     try:
-        segments, info = model.transcribe(video_path, beam_size=5)
+        segments, info = model.transcribe(
+            video_path,
+            beam_size=5,
+            vad_filter=True,
+            vad_parameters=dict(min_silence_duration_ms=500),
+        )
         language_detect = info.language
         print(f"Detected language: {language_detect}, Video duration: {video_duration:.2f}s")
     except Exception as e:

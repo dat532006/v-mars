@@ -9,6 +9,7 @@ from backend.utils.translation_rules import (
     extract_ocr_keywords,
     generate_query_variants,
     translate_vi_to_en,
+    translation_coverage,
 )
 
 __all__ = [
@@ -18,4 +19,5 @@ __all__ = [
     "extract_asr_keywords",
     "_dedupe_or_phrases",
     "_has_vietnamese",
+    "translation_coverage",
 ]

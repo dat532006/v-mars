@@ -26,7 +26,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 from object_utils import extract_dominant_color, get_position
 
 
-def process_video_frames(video_id: str, frames_dir: str, model, min_conf: float):
+def process_video_frames(video_id: str, frames_dir: str, model, min_conf: float, detector_name: str = "yolov8m"):
     """Chạy object detection cho tất cả frames của 1 video."""
     video_frame_dir = os.path.join(frames_dir, video_id)
     if not os.path.isdir(video_frame_dir):
@@ -98,7 +98,7 @@ def process_video_frames(video_id: str, frames_dir: str, model, min_conf: float)
                     "color_primary": color,
                     "area_ratio": round(area_ratio, 4),
                     "position": position,
-                    "detector": "yolov8m"
+                    "detector": detector_name
                 })
 
     return results_list, filtered_count
@@ -111,6 +111,7 @@ def main():
     parser.add_argument("--min-confidence", type=float, default=0.2, help="Ngưỡng confidence tối thiểu")
     parser.add_argument("--overwrite", action="store_true", help="Ghi đè file cũ")
     args = parser.parse_args()
+    detector_name = os.path.splitext(os.path.basename(args.model))[0]
 
     os.makedirs(args.output_dir, exist_ok=True)
 
@@ -145,14 +146,14 @@ def main():
             continue
 
         print(f"Processing video {vid}...")
-        objects, filtered = process_video_frames(vid, args.frames_dir, model, args.min_confidence)
+        objects, filtered = process_video_frames(vid, args.frames_dir, model, args.min_confidence, detector_name)
         total_filtered += filtered
 
         out_data = {
             "video_id": vid,
             "objects": objects,
             "total_objects": len(objects),
-            "detector": "yolov8m",
+            "detector": detector_name,
             "created_at": datetime.now(timezone.utc).isoformat()
         }
 
@@ -164,7 +165,7 @@ def main():
 
     # Save manifest
     manifest = {
-        "model": "yolov8m",
+        "model": detector_name,
         "total_videos": len(video_ids),
         "total_objects": total_objects,
         "objects_filtered": total_filtered,

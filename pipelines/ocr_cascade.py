@@ -82,7 +82,7 @@ def process_cascade_batch(img, boxes_and_texts, recognizer, viet_rec, batch_size
             if cropped_pil is not None:
                 processed = preprocess_crop_fn(cropped_pil, upscale=upscale)
                 vt_crops.append(processed)
-                vt_indices.append(i)
+                vt_indices.append(len(paddle_texts) - 1)
 
     engine_sources = ["paddleocr_rec"] * len(paddle_texts)
 

@@ -93,7 +93,11 @@ class RrfFusionTest(unittest.TestCase):
         self.assertEqual(channel_results, original)
         self.assertEqual([item["frame_id"] for item in fused], ["f2", "f1"])
         self.assertEqual(fused[0]["fusion_method"], "weighted")
-        self.assertAlmostEqual(fused[0]["score"], 0.7)
+        # W5-F-1 (P0-2): max-normalization: OCR single hit → 42/42=1.0 (unchanged);
+        # openclip f2 → 0.8/0.9≈0.889; f2 score = 0.7*1.0 + 0.3*0.889 ≈ 0.967.
+        # (Old min-max gave f2=0.7 because openclip contribution was 0 at the min.)
+        self.assertGreater(fused[0]["score"], fused[1]["score"])  # f2 still ranks first
+        self.assertAlmostEqual(fused[0]["score"], 0.7 * 1.0 + 0.3 * (0.8 / 0.9), places=5)
         self.assertEqual(fused[0]["evidence"]["ocr_matches"], [{"text": "VINFAST"}])
 
     def test_weight_config_applies_query_strategy_boosts(self) -> None:
@@ -106,7 +110,9 @@ class RrfFusionTest(unittest.TestCase):
         self.assertEqual(weights["asr"], 0.0)
         self.assertAlmostEqual(sum(weights.values()), 1.0)
 
-    def test_fuse_channel_results_rrf_fallback_for_unknown_query_type(self) -> None:
+    def test_fuse_channel_results_uses_default_preset_for_unknown_query_type(self) -> None:
+        # W5-F-6 (P1-3): "unknown" now resolves via "default" preset (openclip-dominant weighted).
+        # RRF fallback only fires when NO preset at all resolves (e.g. nil config).
         fused = fuse_channel_results(
             {
                 "openclip": [{"frame_id": "f1", "video_id": "v1", "timestamp": 1, "score": 0.9}],
@@ -116,7 +122,7 @@ class RrfFusionTest(unittest.TestCase):
             query_type="unknown",
         )
 
-        self.assertEqual(fused[0]["fusion_method"], "rrf")
+        self.assertEqual(fused[0]["fusion_method"], "weighted")
 
 
 if __name__ == "__main__":

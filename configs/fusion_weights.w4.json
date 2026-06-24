@@ -1,7 +1,15 @@
 {
-  "version": "w4_v001",
-  "description": "Initial W4 dynamic fusion weights. RRF remains fallback until benchmark gate passes.",
+  "version": "w4_v002",
+  "description": "W5 fix: added 'default' preset (= visual, openclip-dominant) so unknown/unresolved query_type uses weighted fusion instead of falling silent to RRF. Per leader_w5_system_review_fix_contract §3.3.",
   "weights": {
+    "default": {
+      "openclip": 0.40,
+      "siglip": 0.20,
+      "ocr": 0.05,
+      "asr": 0.05,
+      "object": 0.15,
+      "caption": 0.15
+    },
     "visual": {
       "openclip": 0.40,
       "siglip": 0.20,

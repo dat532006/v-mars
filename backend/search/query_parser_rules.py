@@ -18,6 +18,11 @@ from backend.utils.translation import extract_ocr_keywords
 QUERY_TYPES = {"kis", "qa", "temporal", "visual", "ocr", "asr", "object", "mixed", "unknown"}
 ANSWER_MODES = {"frame", "text", "segment"}
 OCR_RE = re.compile(r"\b(chữ|biển|text|logo|dòng chữ|signboard|caption)\b", re.I)
+# W5-F-5 (P1-2): explicit OCR cue required before proper-noun/ALLCAPS can flip query_type to "ocr".
+# Without this cue a query like "phố cổ Hà Nội" was misclassified as ocr due to Title-case tokens.
+OCR_CUE_RE = re.compile(
+    r"\b(chữ|biển|logo|text|dòng\s+chữ|tiêu\s+đề|sign|caption|signboard)\b", re.I
+)
 ASR_RE = re.compile(
     r"\b(nói|nói về|đề cập|phát biểu|âm thanh|nghe|thuyết minh|voice|audio|speech)\b",
     re.I,
@@ -58,8 +63,16 @@ def dedupe(items: list[str]) -> list[str]:
 def detect_query_type(query: str, ocr_keywords: list[str] | None = None) -> tuple[str, list[str]]:
     """Detect query_type using contract-approved regex fallback rules."""
     ocr_terms = ocr_keywords if ocr_keywords is not None else extract_ocr_keywords(query)
+    # W5-F-5 (P1-2): PROTECTED_TERM/Title-or-ALLCAPS alone must NOT flip to "ocr".
+    # Only promote to ocr when an explicit OCR cue word (chữ/biển/logo/text/…) is also present.
+    _has_ocr_cue = bool(OCR_CUE_RE.search(query))
     checks = [
-        ("ocr", OCR_RE.search(query) or ocr_terms or _has_title_or_allcaps(query)),
+        (
+            "ocr",
+            OCR_RE.search(query)
+            or (ocr_terms and _has_ocr_cue)
+            or (_has_title_or_allcaps(query) and _has_ocr_cue),
+        ),
         ("asr", ASR_RE.search(query)),
         ("object", _has_object_signal(query)),
         ("temporal", TEMPORAL_RE.search(query)),
@@ -69,10 +82,16 @@ def detect_query_type(query: str, ocr_keywords: list[str] | None = None) -> tupl
     matched = dedupe([name for name, ok in checks if ok])
     if ("ocr" in matched or "temporal" in matched) and _has_mixed_visual_context(query):
         matched = dedupe([*matched, "visual"])
+    # W5-F-5 (P1-2): object queries with rich display/scene context are also mixed.
+    # Use a separate re-check that excludes bare color matches (e.g. "xe máy đỏ" stays "object").
+    elif "object" in matched and _has_display_scene_context(query):
+        matched = dedupe([*matched, "visual"])
     if len(matched) >= 2:
         return "mixed", matched
     if len(matched) == 1:
         return matched[0], matched
+    # W5-F-6 (P1-3): never emit "unknown" for a non-empty query; fall through to "visual".
+    # "unknown" only for truly empty/whitespace-only input (no fusion preset needed).
     return ("visual", ["visual"]) if query.strip() else ("unknown", [])
 
 
@@ -155,9 +174,17 @@ def _first_match(query: str, pairs: list[tuple[str, str]]) -> str:
     return next((value for term, value in pairs if term in lower), "")
 
 
+DISPLAY_SCENE_RE = re.compile(r"\b(biển\s+hiệu|tòa\s+nhà|cao\s+tầng|trưng\s+bày)\b", re.I)
+
+
 def _has_mixed_visual_context(query: str) -> bool:
     """Detect visual context strong enough to make OCR/temporal queries mixed."""
     return bool(MIXED_VISUAL_CONTEXT_RE.search(query))
+
+
+def _has_display_scene_context(query: str) -> bool:
+    """Detect rich scene/display context (not just bare color) to upgrade object→mixed."""
+    return bool(DISPLAY_SCENE_RE.search(query))
 
 
 def _has_title_or_allcaps(query: str) -> bool:

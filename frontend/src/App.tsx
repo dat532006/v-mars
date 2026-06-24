@@ -24,6 +24,7 @@ export default function App() {
     total,
     error,
     warnings,
+    modelsUsed,
     hasSearched,
     search,
   } = useSearch();
@@ -51,9 +52,10 @@ export default function App() {
   const [currentBatch, setCurrentBatch] = useState<QueryBatch | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchFilters, setSearchFilters] = useState<SearchFilters>({
+    // W5 §3.1 Option A: default openclip-only cho tới khi gate RT-P1-1 đạt; user bật kênh thủ công qua FilterPanel.
     use_ocr: false,
-    use_asr: true,
-    use_objects: true,
+    use_asr: false,
+    use_objects: false,
     scope_id: "all",
     video_ids: [],
   });
@@ -253,6 +255,7 @@ export default function App() {
               total={displayTotal}
               searchQuery={searchQuery}
               warnings={warnings}
+              modelsUsed={modelsUsed}
               appliedFilters={appliedFilters}
               onSelect={handleSelectResult}
               onSearchSimilar={handleSearchSimilar}

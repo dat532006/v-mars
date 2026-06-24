@@ -62,8 +62,9 @@ class AutoparseTest(unittest.TestCase):
         warnings: list[str] = []
         payload = routes._autoparse_search_payload(request, warnings)
         plan = routes._build_query_plan(request, payload)
-        # W2/W3 contract keys keep their meaning.
-        self.assertEqual(plan["query_type"], "hybrid")  # default filters: multichannel
+        # W5 §3.1: default SearchFilters now openclip-only (use_ocr/asr/objects=False),
+        # so query_type becomes "visual" instead of "hybrid" at default.
+        self.assertEqual(plan["query_type"], "visual")
         # Wired post LLM-P1-1: parser labels are detector-safe (COCO subset).
         self.assertEqual(plan["objects"], ["motorcycle"])
         # Additive W4 fields are present for transparency/RT-P1-1 consumption.
@@ -112,7 +113,10 @@ class ObjectCriteriaWiringTest(unittest.TestCase):
 
     def test_parser_criteria_enable_object_warning(self) -> None:
         # Channel enabled via parser criteria but contributed nothing -> warn.
-        request = SearchRequest(query="xe máy màu đỏ")
+        # W5 §3.1: use_objects now defaults to False; must be explicitly enabled here.
+        request = SearchRequest(
+            query="xe máy màu đỏ", filters=SearchFilters(use_objects=True)
+        )
         results = [{"frame_id": "f1", "channel_scores": {"openclip": 0.8, "asr": 0.6}}]
         warnings: list[str] = []
         routes._ensure_channel_warnings(

@@ -91,15 +91,19 @@ export default function ObjectPanel({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {instances.map((inst, idx) => {
+                      // F-15: contract requires 0-1 range. Values >1 are out-of-range —
+                      // do NOT silently divide by 100; show flagged "N/A (raw: X)" instead.
+                      const confOutOfRange =
+                        inst.confidence != null && inst.confidence > 1;
                       const confDisplay =
-                        inst.confidence != null
-                          ? `${Math.round((inst.confidence > 1 ? inst.confidence / 100 : inst.confidence) * 100)}%`
-                          : "N/A";
+                        inst.confidence == null
+                          ? "N/A"
+                          : confOutOfRange
+                            ? `N/A (raw:${inst.confidence})`
+                            : `${Math.round(inst.confidence * 100)}%`;
                       const isHighConfidence =
                         inst.confidence == null ||
-                        (inst.confidence > 1
-                          ? inst.confidence >= 80
-                          : inst.confidence >= 0.8);
+                        (!confOutOfRange && inst.confidence >= 0.8);
 
                       return (
                         <div

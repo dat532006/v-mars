@@ -111,7 +111,9 @@ def _search_fts(
             ON fr.video_id = s.video_id
            AND fr.timestamp >= s.start_time
            AND fr.timestamp <= s.end_time
+        JOIN videos v ON v.video_id = s.video_id
         WHERE asr_fts MATCH ? {video_sql}
+          AND fr.timestamp <= MIN(s.end_time, COALESCE(v.duration, s.end_time))
         ORDER BY rank_score, fr.video_id, fr.timestamp
         LIMIT ?
         """,
@@ -158,7 +160,9 @@ def _search_like(
             ON fr.video_id = s.video_id
            AND fr.timestamp >= s.start_time
            AND fr.timestamp <= s.end_time
+        JOIN videos v ON v.video_id = s.video_id
         WHERE ({" OR ".join(clauses)}) {video_sql}
+          AND fr.timestamp <= MIN(s.end_time, COALESCE(v.duration, s.end_time))
         ORDER BY COALESCE(s.confidence, 0.0) DESC, fr.video_id, fr.timestamp
         LIMIT ?
         """,

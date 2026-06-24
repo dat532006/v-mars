@@ -13,6 +13,7 @@ export default function useSearch() {
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
+  const [modelsUsed, setModelsUsed] = useState<string[]>([]);
   const [hasSearched, setHasSearched] = useState(false);
 
   // AbortController ref (nullable): hủy request cũ khi user gõ query mới
@@ -29,13 +30,26 @@ export default function useSearch() {
   const normalizeSearchFilters = (filters?: SearchFilters) => {
     if (!filters) return undefined;
     const clean: Record<string, unknown> = {};
+    // Vector/model channel flags
+    if (filters.use_openclip !== undefined) clean.use_openclip = filters.use_openclip;
+    if (filters.use_siglip !== undefined) clean.use_siglip = filters.use_siglip;
+    if (filters.use_caption !== undefined) clean.use_caption = filters.use_caption;
+    if (filters.use_rerank !== undefined) clean.use_rerank = filters.use_rerank;
+    // Hybrid channel flags
     if (filters.use_ocr !== undefined) clean.use_ocr = filters.use_ocr;
     if (filters.use_asr !== undefined) clean.use_asr = filters.use_asr;
-    if (filters.use_objects !== undefined)
-      clean.use_objects = filters.use_objects;
+    if (filters.use_objects !== undefined) clean.use_objects = filters.use_objects;
+    // Fusion/rerank mode
+    if (filters.fusion_method !== undefined) clean.fusion_method = filters.fusion_method;
+    if (filters.rerank_mode !== undefined) clean.rerank_mode = filters.rerank_mode;
+    // Scope / video filtering
     if (filters.scope_id !== undefined && filters.scope_id !== null)
       clean.scope_id = filters.scope_id;
     clean.video_ids = filters.video_ids ?? [];
+    // Entity/time filters
+    if (filters.objects !== undefined) clean.objects = filters.objects;
+    if (filters.colors !== undefined) clean.colors = filters.colors;
+    if (filters.time_range !== undefined) clean.time_range = filters.time_range;
     return clean;
   };
 
@@ -45,10 +59,12 @@ export default function useSearch() {
       setTotal(res.data.total);
       setQueryTime(res.meta.query_time_ms);
       setWarnings(res.meta.warnings ?? []);
+      setModelsUsed(res.meta.models_used ?? []);
     } else {
       setError(res.message || "Search failed");
       setResults([]);
       setWarnings([]);
+      setModelsUsed([]);
     }
   };
 
@@ -82,7 +98,7 @@ export default function useSearch() {
         "/api/search",
         {
           query,
-          top_k: 50,
+          top_k: filters?.top_k ?? 50,
           filters: cleanFilters ?? {
             scope_id: "all",
             video_ids: [],
@@ -130,6 +146,7 @@ export default function useSearch() {
     total,
     error,
     warnings,
+    modelsUsed,
     hasSearched,
     search,
   };

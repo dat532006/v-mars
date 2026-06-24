@@ -70,4 +70,63 @@ def test_write_combined_sample(tmp_path):
     assert content["total_ocr_records"] == 1
 
 
+def test_cascade_index_alignment_with_skipped_small_box():
+    """F-2 (P0-4): vt_indices must reference positions in the FILTERED paddle_texts list.
+
+    Repro: a tiny box (below MIN_BOX_AREA) at enumerate-index 0 was being skipped,
+    then vt_indices was storing the original enumerate index 1 / 2 for subsequent
+    boxes.  Those indices were used to assign VietOCR output back into paddle_texts,
+    causing IndexError (index out of range) or wrong text↔bbox alignment.
+    """
+    import numpy as np
+
+    from pipelines.ocr_cascade import process_cascade_batch
+
+    # Build a fake 400x400 image
+    img = np.zeros((400, 400, 3), dtype=np.uint8)
+
+    # Box 0: tiny 5x5 → area=25, below MIN_BOX_AREA (200) → must be skipped
+    tiny_box = [[10, 10], [15, 10], [15, 15], [10, 15]]
+    # Box 1: large box, PaddleOCR low-conf Latin → routes to VietOCR
+    box_a = [[0, 0], [200, 0], [200, 50], [0, 50]]
+    # Box 2: large box, PaddleOCR low-conf Latin → routes to VietOCR
+    box_b = [[0, 100], [200, 100], [200, 150], [0, 150]]
+
+    boxes_and_texts = [
+        (tiny_box, ("abc", 0.50)),  # skipped (tiny)
+        (box_a, ("abc", 0.50)),     # routed to VietOCR
+        (box_b, ("xyz", 0.50)),     # routed to VietOCR
+    ]
+
+    vietocr_results = [("Chữ A", 0.90), ("Chữ B", 0.85)]
+    call_count = {"n": 0}
+
+    def fake_preprocess(crop, upscale=True):
+        return crop  # pass-through
+
+    class FakeVietRec:
+        def predict_batch(self, crops, return_prob=True):
+            texts = [vietocr_results[call_count["n"] + i][0] for i in range(len(crops))]
+            probs = [vietocr_results[call_count["n"] + i][1] for i in range(len(crops))]
+            call_count["n"] += len(crops)
+            return texts, probs
+
+    # Use recognizer="cascade" logic path (not "paddle-only"/"vietocr-only")
+    paddle_texts, paddle_confs, crop_meta, engine_sources = process_cascade_batch(
+        img=img,
+        boxes_and_texts=boxes_and_texts,
+        recognizer="cascade",
+        viet_rec=FakeVietRec(),
+        batch_size=16,
+        upscale=True,
+        preprocess_crop_fn=fake_preprocess,
+    )
+
+    # Only 2 boxes survive (tiny skipped); VietOCR must write to both correctly.
+    assert len(paddle_texts) == 2, f"Expected 2 texts, got {len(paddle_texts)}: {paddle_texts}"
+    assert paddle_texts[0] == "Chữ A", f"Box A got wrong VietOCR text: {paddle_texts[0]}"
+    assert paddle_texts[1] == "Chữ B", f"Box B got wrong VietOCR text: {paddle_texts[1]}"
+    assert engine_sources == ["vietocr", "vietocr"]
+
+
 """Run with: pytest -q tests/test_ocr.py"""
