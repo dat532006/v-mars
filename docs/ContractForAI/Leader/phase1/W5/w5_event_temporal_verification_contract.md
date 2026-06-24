@@ -58,7 +58,7 @@
 | 4. Chưa có event detection có timestamp | **TRUE** | không `run_events.py`/bảng `events`/`data/events` |
 | 5. Chưa có sequence verify A→B→C | **TRUE** | không `event_search.py`/`sequence_verify.py`; `query_parser_rules.TEMPORAL_RE` (≈`:30`) chỉ phân loại keyword temporal → fusion weight |
 | 6. Clip-VLM rerank chỉ rerank top-K | **TRUE** | `rerank_clip.py:13 fetch_clip_frames(n=5)` đứng sau engine; không tạo candidate |
-| 7. Dense sampling chỉ tăng mật độ frame | **TRUE** | `extract_frames.py:52,175,206` → `data/frames_dense` riêng; **chưa chạy** (dir không tồn tại) |
+| 7. Dense sampling chỉ tăng mật độ frame | **TRUE** | `extract_frames.py --dense-motion`/`shot_motion_score()` → `data/frames_dense` riêng; **chưa chạy** (dir không tồn tại) |
 | 8. Tier 1 gated/chưa code đầy đủ | **TRUE (mạnh hơn: 0%)** | Roadmap §Tier 1 GATED; phase2 contract = planning no-code |
 | 9. Human-in-the-loop khả thi nhất cho câu động | **MOSTLY TRUE** | không module thay thế; T0.2 temporal browse + fallback KIS |
 | 10. Câu traffic dynamic phức tạp chưa đáp ứng tốt | **TRUE** | suy từ claim 3–5 |
