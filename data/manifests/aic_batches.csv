@@ -1,0 +1,2 @@
+batch_id,map_keyframes_dir,features_dir,media_info_dir,objects_dir
+b1,data/map-keyframes-aic25-b1/map-keyframes,data/clip-features-32-aic25-b1/clip-features-32,data/media-info-aic25-b1/media-info,data/objects-aic25-b1/objects

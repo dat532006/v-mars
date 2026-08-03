@@ -15,6 +15,7 @@ Fields present in batch 1::
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -93,18 +94,31 @@ class MediaInfoStore:
         self.infos = infos
 
     @classmethod
-    def load(cls, media_dir: Path | str = DEFAULT_MEDIA_INFO_DIR) -> MediaInfoStore:
-        media_dir = Path(media_dir)
-        if not media_dir.exists():
-            raise FileNotFoundError(f"media-info dir not found: {media_dir}")
+    def load(
+        cls, media_dir: Path | str | Sequence[Path | str] = DEFAULT_MEDIA_INFO_DIR
+    ) -> MediaInfoStore:
+        """Load media-info from one directory, or several (multi-batch — A7 fix).
+
+        Each directory must exist (a typo'd path fails loudly rather than
+        silently yielding an empty/partial store); a video_id present in more
+        than one directory takes its data from the later directory in the
+        list, matching a "later batches can supplement/override" reading —
+        video ids are expected globally unique across real AIC batches, so
+        this only matters for accidental duplicate rows in a manifest.
+        """
+        dirs = [media_dir] if isinstance(media_dir, (str, Path)) else list(media_dir)
         infos: dict[str, MediaInfo] = {}
-        for json_path in sorted(media_dir.glob("*.json")):
-            video_id = json_path.stem
-            try:
-                data = json.loads(json_path.read_text(encoding="utf-8"))
-            except (json.JSONDecodeError, OSError):
-                continue  # tolerate a corrupt/missing file, keep going
-            infos[video_id] = MediaInfo.from_json(video_id, data)
+        for one_dir in dirs:
+            one_dir = Path(one_dir)
+            if not one_dir.exists():
+                raise FileNotFoundError(f"media-info dir not found: {one_dir}")
+            for json_path in sorted(one_dir.glob("*.json")):
+                video_id = json_path.stem
+                try:
+                    data = json.loads(json_path.read_text(encoding="utf-8"))
+                except (json.JSONDecodeError, OSError):
+                    continue  # tolerate a corrupt/missing file, keep going
+                infos[video_id] = MediaInfo.from_json(video_id, data)
         return cls(infos)
 
     def __len__(self) -> int:

@@ -180,3 +180,41 @@ def load_corpus(corpus_dir: Path | str = DEFAULT_CORPUS_DIR) -> Corpus:
             data = json.loads(line)
             rows.append(CorpusRow(**data))
     return Corpus(features=features, rows=rows)
+
+
+def concat_corpora(corpora: list[Corpus]) -> Corpus:
+    """Merge multiple per-batch corpora into one, renumbering row indices.
+
+    Raises if any ``video_id`` appears in more than one input corpus — video
+    ids are assumed globally unique across AIC batches (batch 1 is
+    ``L21_Vxxx``..``L30_Vxxx``; later batches are expected to use disjoint
+    ranges). A collision here means two batches actually shipped the same
+    video, which would silently corrupt every downstream frame_id lookup if
+    merged naively rather than caught.
+    """
+    seen_videos: set[str] = set()
+    for corpus in corpora:
+        video_ids = {r.video_id for r in corpus.rows}
+        dup = video_ids & seen_videos
+        if dup:
+            raise ValueError(f"video_id(s) present in more than one batch: {sorted(dup)}")
+        seen_videos |= video_ids
+
+    features = np.vstack([c.features for c in corpora]).astype(np.float32)
+
+    rows: list[CorpusRow] = []
+    row_cursor = 0
+    for corpus in corpora:
+        for r in corpus.rows:
+            rows.append(
+                CorpusRow(
+                    row=row_cursor,
+                    video_id=r.video_id,
+                    n=r.n,
+                    frame_idx=r.frame_idx,
+                    pts_time=r.pts_time,
+                    shot_id=r.shot_id,
+                )
+            )
+            row_cursor += 1
+    return Corpus(features=features, rows=rows)

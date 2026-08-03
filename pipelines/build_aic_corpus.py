@@ -1,8 +1,15 @@
 """Build the AIC 2026 corpus artifact from Tier-0 data (one-time, CPU-only).
 
-Reads:
+Single-batch, reads:
     data/map-keyframes-aic25-b1/map-keyframes/*.csv
     data/clip-features-32-aic25-b1/clip-features-32/*.npy
+
+Multi-batch (``--manifest``), reads a CSV of
+``batch_id,map_keyframes_dir,features_dir,media_info_dir,objects_dir`` (see
+``data/manifests/aic_batches.csv``) and concatenates every batch into one
+corpus (A7 fix — strategy doc R-05: "batch 2 về = thêm một dòng CSV + chạy
+lại build, không sửa code"). Video ids are assumed globally unique across
+batches; ``concat_corpora`` raises if a video_id collides between two rows.
 
 Writes:
     data/aic_corpus/{features.npy, rows.jsonl, meta.json}
@@ -10,11 +17,13 @@ Writes:
 Usage:
     py pipelines/build_aic_corpus.py
     py pipelines/build_aic_corpus.py --features-dir ... --map-dir ... --out ...
+    py pipelines/build_aic_corpus.py --manifest data/manifests/aic_batches.csv
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import sys
 import time
 from pathlib import Path
@@ -25,10 +34,29 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from backend.aic.corpus import (  # noqa: E402
     DEFAULT_CORPUS_DIR,
     DEFAULT_FEATURES_DIR,
+    Corpus,
     build_corpus,
+    concat_corpora,
     save_corpus,
 )
 from backend.aic.keyframe_map import DEFAULT_MAP_KEYFRAMES_DIR, KeyframeMap  # noqa: E402
+
+
+def load_manifest(path: Path | str) -> list[dict[str, str]]:
+    with Path(path).open(encoding="utf-8", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+def build_corpus_from_manifest(manifest_rows: list[dict[str, str]]) -> Corpus:
+    corpora: list[Corpus] = []
+    for row in manifest_rows:
+        batch_id = row["batch_id"]
+        print(f"[build] batch {batch_id}: loading keyframe map from {row['map_keyframes_dir']} ...")
+        kmap = KeyframeMap.load(row["map_keyframes_dir"])
+        print(f"[build] batch {batch_id}: {len(kmap)} videos, {kmap.total_keyframes()} keyframes")
+        print(f"[build] batch {batch_id}: assembling features from {row['features_dir']} ...")
+        corpora.append(build_corpus(kmap, features_dir=row["features_dir"]))
+    return concat_corpora(corpora)
 
 
 def main() -> None:
@@ -36,15 +64,22 @@ def main() -> None:
     parser.add_argument("--map-dir", default=str(DEFAULT_MAP_KEYFRAMES_DIR))
     parser.add_argument("--features-dir", default=str(DEFAULT_FEATURES_DIR))
     parser.add_argument("--out", default=str(DEFAULT_CORPUS_DIR))
+    parser.add_argument(
+        "--manifest", help="CSV of batch_id,map_keyframes_dir,features_dir,... (multi-batch build)"
+    )
     args = parser.parse_args()
 
     t0 = time.time()
-    print(f"[build] loading keyframe map from {args.map_dir} ...")
-    kmap = KeyframeMap.load(args.map_dir)
-    print(f"[build] {len(kmap)} videos, {kmap.total_keyframes()} keyframes")
-
-    print(f"[build] assembling features from {args.features_dir} ...")
-    corpus = build_corpus(kmap, features_dir=args.features_dir)
+    if args.manifest:
+        manifest_rows = load_manifest(args.manifest)
+        print(f"[build] {len(manifest_rows)} batch(es) from {args.manifest}")
+        corpus = build_corpus_from_manifest(manifest_rows)
+    else:
+        print(f"[build] loading keyframe map from {args.map_dir} ...")
+        kmap = KeyframeMap.load(args.map_dir)
+        print(f"[build] {len(kmap)} videos, {kmap.total_keyframes()} keyframes")
+        print(f"[build] assembling features from {args.features_dir} ...")
+        corpus = build_corpus(kmap, features_dir=args.features_dir)
 
     meta = save_corpus(corpus, out_dir=args.out)
     dt = time.time() - t0
