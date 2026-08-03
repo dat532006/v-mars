@@ -1,0 +1,275 @@
+"""TRAKE query -> 100-slot submission CSV, end to end, on CPU.
+
+Implements the two-stage pipeline from the strategy doc §6.3 / plan A2:
+
+Stage 1 — video selection (sai video = 0 tuyệt đối, nên dồn trọng số vào đây):
+    1. Encode all N event descriptions -> (N, 512), one matmul against the
+       whole corpus gives every keyframe's score against every event.
+    2. Cheap prefilter: rank videos by Σ_j max_i score(i, j) (order-agnostic)
+       and keep the top ``--stage1-videos``.
+    3. Exact re-rank via a temporal-order DP: TRAKE's events happen in
+       sequence, so a video that matches all N events out of order is not a
+       real match. ``dp[j][i] = score[i][j] + max(dp[j-1][i'] for i' < i)``
+       finds the best strictly-increasing index path, run with prefix-max so
+       it's O(N*K) per video instead of O(N*K^2).
+
+Stage 2 — per-event candidates, windowed by the winning video's DP path
+    (event j's candidates must lie strictly between the path index of event
+    j-1 and event j+1 — this is what keeps stage 2 from picking, say, an
+    event-3-shaped frame from *before* event 1's chosen frame). Depths follow
+    ``backend.aic.trake.depth_plan`` (unchanged, already tested); the
+    Cartesian-hedge/Hamming-ordering logic is reused verbatim from
+    ``build_trake_answers``.
+
+Leftover slots (e.g. depth_plan(4) = 81 of 100) are filled by repeating stage
+2 for the second-ranked video (``--hedge-second-video``, default on) — a free
+bet on "we got the right general event but ranked the wrong video," which
+costs nothing since those slots would otherwise sit empty.
+
+Usage (batch, one JSON object per line with "id"/"events" or
+"events_en"/"events_vi", each a list of N per-moment descriptions in order):
+    py scripts/aic_trake.py data/eval/trake_sample.jsonl -o submissions/trake.csv
+
+Usage (ad hoc, one query):
+    py scripts/aic_trake.py --query-id t1 --event "..." --event "..." --event "..."
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from backend.aic.corpus import DEFAULT_CORPUS_DIR, Corpus, CorpusRow, load_corpus  # noqa: E402
+from backend.aic.encoder import ClipTextEncoder  # noqa: E402
+from backend.aic.retrieval import Candidate  # noqa: E402
+from backend.aic.scoring import TrakeAnswer  # noqa: E402
+from backend.aic.submission import export_answers_aic_ranked_csv  # noqa: E402
+from backend.aic.trake import build_trake_answers, depth_plan  # noqa: E402
+
+DEFAULT_STAGE1_VIDEOS = 50
+MAX_SLOTS = 100
+
+
+def _events_list(entry: dict) -> list[str]:
+    return entry.get("events") or entry.get("events_en") or entry.get("events_vi") or []
+
+
+def group_rows_by_video(corpus: Corpus) -> dict[str, list[CorpusRow]]:
+    """Group corpus rows by video_id, each list sorted by keyframe ordinal ``n``."""
+    by_video: dict[str, list[CorpusRow]] = {}
+    for row in corpus.rows:
+        by_video.setdefault(row.video_id, []).append(row)
+    for rows in by_video.values():
+        rows.sort(key=lambda r: r.n)
+    return by_video
+
+
+def dp_align(event_scores: np.ndarray) -> tuple[float, list[int]]:
+    """Best strictly-increasing per-event index path through one video's keyframes.
+
+    ``event_scores`` is ``(K, N)``: row i is keyframe i's score against each
+    of the N events, keyframes already in temporal order. Returns
+    ``(best_total_score, path)`` where ``path[j]`` is the chosen keyframe
+    index for event j and ``path`` is strictly increasing. If ``K < N`` no
+    valid path exists and ``best_total_score`` is ``-inf``.
+    """
+    k, n = event_scores.shape
+    neg = float("-inf")
+    dp = [[neg] * k for _ in range(n)]
+    back = [[-1] * k for _ in range(n)]
+
+    for i in range(k):
+        dp[0][i] = float(event_scores[i, 0])
+
+    for j in range(1, n):
+        best_val = neg
+        best_idx = -1
+        for i in range(k):
+            if i > 0 and dp[j - 1][i - 1] > best_val:
+                best_val = dp[j - 1][i - 1]
+                best_idx = i - 1
+            if best_idx == -1:
+                continue
+            dp[j][i] = float(event_scores[i, j]) + best_val
+            back[j][i] = best_idx
+
+    best_i = max(range(k), key=lambda i: dp[n - 1][i])
+    best_score = dp[n - 1][best_i]
+    if best_score == neg:
+        return neg, []
+
+    path = [0] * n
+    path[n - 1] = best_i
+    for j in range(n - 1, 0, -1):
+        path[j - 1] = back[j][path[j]]
+    return best_score, path
+
+
+def rank_candidate_videos(
+    scores_all: np.ndarray,
+    by_video: dict[str, list[CorpusRow]],
+    n_events: int,
+    stage1_videos: int,
+) -> list[tuple[str, float, list[int]]]:
+    """Stage-1 prefilter + stage-1b exact DP re-rank.
+
+    Returns ``(video_id, dp_score, dp_path)`` sorted best-first, limited to
+    videos with a valid path (dp_score finite). ``dp_path`` indexes into that
+    video's own row list from ``by_video`` (already sorted by ``n``).
+    """
+    quick_scores: list[tuple[str, float]] = []
+    for video_id, rows in by_video.items():
+        if len(rows) < n_events:
+            continue  # cannot possibly host a strictly-increasing N-path
+        idx = [r.row for r in rows]
+        sub = scores_all[idx, :]
+        quick_scores.append((video_id, float(sub.max(axis=0).sum())))
+
+    quick_scores.sort(key=lambda t: t[1], reverse=True)
+    top_videos = quick_scores[:stage1_videos]
+
+    ranked: list[tuple[str, float, list[int]]] = []
+    for video_id, _ in top_videos:
+        rows = by_video[video_id]
+        idx = [r.row for r in rows]
+        sub = scores_all[idx, :]
+        dp_score, path = dp_align(sub)
+        if dp_score == float("-inf"):
+            continue
+        ranked.append((video_id, dp_score, path))
+
+    ranked.sort(key=lambda t: t[1], reverse=True)
+    return ranked
+
+
+def stage2_event_candidates(
+    rows: list[CorpusRow],
+    sub_scores: np.ndarray,
+    path: list[int],
+) -> list[list[Candidate]]:
+    """Build ranked per-event candidate lists, windowed by the DP path.
+
+    Event j's window is ``(path[j-1], path[j+1])`` exclusive at both ends
+    (the full video at the edges) — frames must fall strictly between the
+    neighboring events' chosen anchors to respect the sequence.
+    """
+    n_events = len(path)
+    k = len(rows)
+    depths = depth_plan(n_events, MAX_SLOTS)
+
+    event_candidates: list[list[Candidate]] = []
+    for j in range(n_events):
+        lo = path[j - 1] + 1 if j > 0 else 0
+        hi = path[j + 1] - 1 if j < n_events - 1 else k - 1
+        window = list(range(lo, hi + 1))
+        window.sort(key=lambda i: sub_scores[i, j], reverse=True)
+        depth = min(depths[j], len(window))
+        cands = [Candidate(row=rows[i], score=float(sub_scores[i, j])) for i in window[:depth]]
+        event_candidates.append(cands)
+    return event_candidates
+
+
+def run_trake_query(
+    events: list[str],
+    encoder: ClipTextEncoder,
+    corpus: Corpus,
+    by_video: dict[str, list[CorpusRow]],
+    stage1_videos: int = DEFAULT_STAGE1_VIDEOS,
+    hedge_second_video: bool = True,
+) -> list[TrakeAnswer]:
+    n_events = len(events)
+    if n_events == 0:
+        return []
+
+    event_vecs = encoder.encode(events)  # (N, 512), L2-normalized
+    scores_all = corpus.features @ event_vecs.T  # (rows, N)
+
+    ranked_videos = rank_candidate_videos(scores_all, by_video, n_events, stage1_videos)
+    if not ranked_videos:
+        return []
+
+    primary_id, _, primary_path = ranked_videos[0]
+    primary_rows = by_video[primary_id]
+    primary_idx = [r.row for r in primary_rows]
+    primary_sub = scores_all[primary_idx, :]
+    primary_candidates = stage2_event_candidates(primary_rows, primary_sub, primary_path)
+    answers = build_trake_answers(primary_id, primary_candidates, max_total=MAX_SLOTS)
+
+    remaining = MAX_SLOTS - len(answers)
+    if hedge_second_video and remaining > 0 and len(ranked_videos) > 1:
+        hedge_id, _, hedge_path = ranked_videos[1]
+        hedge_rows = by_video[hedge_id]
+        hedge_idx = [r.row for r in hedge_rows]
+        hedge_sub = scores_all[hedge_idx, :]
+        hedge_candidates = stage2_event_candidates(hedge_rows, hedge_sub, hedge_path)
+        answers.extend(build_trake_answers(hedge_id, hedge_candidates, max_total=remaining))
+
+    return answers[:MAX_SLOTS]
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="AIC TRAKE query -> 100-slot submission")
+    parser.add_argument("queries_file", nargs="?", help="JSONL of {id, events: [str, ...]}")
+    parser.add_argument(
+        "--event", action="append", help="ad hoc: repeat --event '...' per moment, in order"
+    )
+    parser.add_argument("--query-id", default="t_adhoc")
+    parser.add_argument("--corpus-dir", default=str(DEFAULT_CORPUS_DIR))
+    parser.add_argument("-o", "--output", default="submissions/aic_trake_output.csv")
+    parser.add_argument("--stage1-videos", type=int, default=DEFAULT_STAGE1_VIDEOS)
+    parser.add_argument(
+        "--hedge-second-video",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="fill leftover slots with the second-ranked video's alignment (default: on)",
+    )
+    args = parser.parse_args()
+
+    if not args.queries_file and not args.event:
+        parser.error("provide a queries file or repeated --event flags")
+
+    print(f"[aic_trake] loading corpus from {args.corpus_dir} ...")
+    corpus = load_corpus(args.corpus_dir)
+    by_video = group_rows_by_video(corpus)
+    encoder = ClipTextEncoder()
+
+    query_answers: dict[str, list] = {}
+
+    if args.event:
+        t0 = time.time()
+        answers = run_trake_query(
+            args.event, encoder, corpus, by_video, args.stage1_videos, args.hedge_second_video
+        )
+        dt = time.time() - t0
+        print(f"[aic_trake] {args.query_id}: {len(answers)} slots in {dt:.2f}s")
+        for a in answers[:5]:
+            print(f"  {a.video_id} frames={list(a.frame_ids)}")
+        query_answers[args.query_id] = answers
+    else:
+        with open(args.queries_file, encoding="utf-8") as handle:
+            entries = [json.loads(line) for line in handle if line.strip()]
+        for entry in entries:
+            qid = entry.get("id") or entry.get("query_id")
+            events = _events_list(entry)
+            if not qid or not events:
+                print(f"[aic_trake] skipping malformed entry: {entry}")
+                continue
+            answers = run_trake_query(
+                events, encoder, corpus, by_video, args.stage1_videos, args.hedge_second_video
+            )
+            query_answers[qid] = answers
+            print(f"[aic_trake] {qid}: {len(answers)} slots ({len(events)} events)")
+
+    out_path = export_answers_aic_ranked_csv(query_answers, args.output)
+    print(f"[aic_trake] wrote {out_path} ({len(query_answers)} queries)")
+
+
+if __name__ == "__main__":
+    main()
