@@ -1,0 +1,117 @@
+"""Media-info (YouTube metadata) loader.
+
+Parses ``media-info/<video>.json`` provided by BTC. Metadata is a scoring
+weapon: many queries are only solvable with channel/title/description/date
+signals (rules section 3 + trainer notes). This module normalizes it into a
+searchable form and — critically — tolerates videos with **no** metadata file,
+which the rules explicitly warn can happen.
+
+Fields present in batch 1::
+
+    author, channel_id, channel_url, description, keywords[],
+    length, publish_date (DD/MM/YYYY), thumbnail_url, title, watch_url
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from datetime import date
+from pathlib import Path
+
+DEFAULT_MEDIA_INFO_DIR = Path("data/media-info-aic25-b1/media-info")
+
+
+def parse_publish_date(raw: str | None) -> date | None:
+    """Parse a ``DD/MM/YYYY`` publish date; return None if absent/unparseable."""
+    if not raw:
+        return None
+    parts = raw.strip().split("/")
+    if len(parts) != 3:
+        return None
+    try:
+        day, month, year = (int(p) for p in parts)
+        return date(year, month, day)
+    except (ValueError, TypeError):
+        return None
+
+
+@dataclass
+class MediaInfo:
+    """Normalized metadata for one video (all fields optional)."""
+
+    video_id: str
+    author: str = ""
+    channel_id: str = ""
+    channel_url: str = ""
+    description: str = ""
+    keywords: list[str] = field(default_factory=list)
+    length: int | None = None
+    publish_date: date | None = None
+    publish_date_raw: str = ""
+    thumbnail_url: str = ""
+    title: str = ""
+    watch_url: str = ""
+
+    @property
+    def search_text(self) -> str:
+        """Concatenated text used for lexical metadata boosting."""
+        parts = [self.title, self.author, self.description, " ".join(self.keywords)]
+        return " ".join(p for p in parts if p).strip()
+
+    @classmethod
+    def from_json(cls, video_id: str, data: dict) -> MediaInfo:
+        length_raw = data.get("length")
+        try:
+            length = int(length_raw) if length_raw is not None else None
+        except (ValueError, TypeError):
+            length = None
+        raw_date = data.get("publish_date", "") or ""
+        keywords = data.get("keywords") or []
+        if not isinstance(keywords, list):
+            keywords = [str(keywords)]
+        return cls(
+            video_id=video_id,
+            author=str(data.get("author", "") or ""),
+            channel_id=str(data.get("channel_id", "") or ""),
+            channel_url=str(data.get("channel_url", "") or ""),
+            description=str(data.get("description", "") or ""),
+            keywords=[str(k) for k in keywords],
+            length=length,
+            publish_date=parse_publish_date(raw_date),
+            publish_date_raw=str(raw_date),
+            thumbnail_url=str(data.get("thumbnail_url", "") or ""),
+            title=str(data.get("title", "") or ""),
+            watch_url=str(data.get("watch_url", "") or ""),
+        )
+
+
+class MediaInfoStore:
+    """All media-info for the corpus; videos without metadata simply absent."""
+
+    def __init__(self, infos: dict[str, MediaInfo]) -> None:
+        self.infos = infos
+
+    @classmethod
+    def load(cls, media_dir: Path | str = DEFAULT_MEDIA_INFO_DIR) -> MediaInfoStore:
+        media_dir = Path(media_dir)
+        if not media_dir.exists():
+            raise FileNotFoundError(f"media-info dir not found: {media_dir}")
+        infos: dict[str, MediaInfo] = {}
+        for json_path in sorted(media_dir.glob("*.json")):
+            video_id = json_path.stem
+            try:
+                data = json.loads(json_path.read_text(encoding="utf-8"))
+            except (json.JSONDecodeError, OSError):
+                continue  # tolerate a corrupt/missing file, keep going
+            infos[video_id] = MediaInfo.from_json(video_id, data)
+        return cls(infos)
+
+    def __len__(self) -> int:
+        return len(self.infos)
+
+    def __contains__(self, video_id: str) -> bool:
+        return video_id in self.infos
+
+    def get(self, video_id: str) -> MediaInfo | None:
+        return self.infos.get(video_id)
