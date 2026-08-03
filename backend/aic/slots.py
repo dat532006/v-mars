@@ -40,6 +40,53 @@ def tier_sizes_from_thresholds(thresholds: tuple[int, ...] = RANK_THRESHOLDS) ->
 DEFAULT_TIER_SIZES: tuple[int, ...] = tier_sizes_from_thresholds()
 
 
+def pick_diverse(
+    candidates: list[Candidate],
+    count: int,
+    used_shots: set[tuple[str, int]],
+    used_frames: set[tuple[str, int]],
+) -> list[Candidate]:
+    """Pick up to ``count`` candidates, preferring shots not yet represented.
+
+    ``used_shots``/``used_frames`` are mutated in place as picks are made, so
+    a caller can call this repeatedly (once per tier, or once per densify
+    anchor batch — see ``densify.py``) and keep accumulating global dedupe
+    state across calls. Two passes:
+
+    - Pass 1: a candidate from a shot not yet in ``used_shots`` (H3 — two
+      frames from the same shot are the same "vote" under the R@k max).
+    - Pass 2: still short — allow shot reuse, but never the exact same
+      ``(video_id, frame_id)`` twice (a literal duplicate wastes a slot for
+      zero extra coverage). Reached when the pool is too small to keep
+      diversifying; an empty pick is never better than a repeated guess (H1).
+
+    Returns the ordered picks (best-first, following ``candidates`` order).
+    """
+    picked: list[Candidate] = []
+
+    for c in candidates:
+        if len(picked) >= count:
+            break
+        key = (c.video_id, c.frame_id)
+        if key in used_frames or c.shot_key in used_shots:
+            continue
+        picked.append(c)
+        used_frames.add(key)
+        used_shots.add(c.shot_key)
+
+    if len(picked) < count:
+        for c in candidates:
+            if len(picked) >= count:
+                break
+            key = (c.video_id, c.frame_id)
+            if key in used_frames:
+                continue
+            picked.append(c)
+            used_frames.add(key)
+
+    return picked
+
+
 def fill_slots(
     candidates: list[Candidate],
     tier_sizes: tuple[int, ...] = DEFAULT_TIER_SIZES,
@@ -64,32 +111,6 @@ def fill_slots(
     result: list[Candidate] = []
 
     for size in tier_sizes:
-        filled = 0
-
-        # Pass 1: prefer a candidate from a shot not yet represented.
-        for c in candidates:
-            if filled >= size:
-                break
-            key = (c.video_id, c.frame_id)
-            if key in used_frames or c.shot_key in used_shots:
-                continue
-            result.append(c)
-            used_frames.add(key)
-            used_shots.add(c.shot_key)
-            filled += 1
-
-        # Pass 2: tier still short — allow shot reuse (expected in the last
-        # tier by design; any earlier tier only falls back here when the pool
-        # is too small to keep diversifying, which still beats an empty slot).
-        if filled < size:
-            for c in candidates:
-                if filled >= size:
-                    break
-                key = (c.video_id, c.frame_id)
-                if key in used_frames:
-                    continue
-                result.append(c)
-                used_frames.add(key)
-                filled += 1
+        result.extend(pick_diverse(candidates, size, used_shots, used_frames))
 
     return result
