@@ -19,6 +19,9 @@ from typing import Any
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from backend.aic.scoring import final_score as aic_final_score  # noqa: E402
+
 
 def load_queries(path: str) -> list[dict]:
     """Load queries from JSONL file."""
@@ -292,6 +295,7 @@ def main() -> None:
     total_time = 0.0
     p5_scores, p10_scores, mrr_scores = [], [], []
     hit10_scores: list[float] = []
+    final_scores: list[float] = []  # official AIC R@k aggregation (D-04)
     completed_queries = 0
     failed_queries = 0
     skipped_queries = 0
@@ -408,12 +412,28 @@ def main() -> None:
             p10 = precision_at_k(retrieved_ids, relevant, 10)
             rr = mrr(retrieved_ids, relevant)
             h10 = hit_at_k(retrieved_ids, relevant, 10)
-            entry.update({"p@5": p5, "p@10": p10, "mrr": rr, "hit@10": h10})
+            # Official AIC 2026 aggregation (rules 2.2), reused as-is from
+            # backend/aic/scoring.py: R-Score per rank = 1.0 iff the frame_id
+            # is in the relevant set, then Final Score = mean(R@k) over
+            # k in {1,5,20,50,100}. This is a proxy (binary set membership
+            # stands in for the official [s,e]-range match, since this legacy
+            # benchmark's ids are internal keyframe ordinals, not AIC
+            # frame_idx), useful for comparing configs by the shape of the
+            # real scoring curve. NOTE: with --top-k < 100 (default 20), R@50
+            # and R@100 are capped at whatever R@top-k already found — that's
+            # an artifact of how many results were fetched, not a quality
+            # ceiling; pass --top-k 100 to see the full curve.
+            fscore = aic_final_score([1.0 if fid in relevant else 0.0 for fid in retrieved_ids])
+            entry.update({"p@5": p5, "p@10": p10, "mrr": rr, "hit@10": h10, "final_score": fscore})
             p5_scores.append(p5)
             p10_scores.append(p10)
             mrr_scores.append(rr)
             hit10_scores.append(h10)
-            print(f"-> {len(search_results)} results, {int(elapsed * 1000)}ms, P@5={p5:.2f}")
+            final_scores.append(fscore)
+            print(
+                f"-> {len(search_results)} results, {int(elapsed * 1000)}ms, "
+                f"P@5={p5:.2f}, Final={fscore:.2f}"
+            )
         else:
             print(f"-> {len(search_results)} results, {int(elapsed * 1000)}ms")
 
@@ -494,6 +514,15 @@ def main() -> None:
             "mean_p@10": round(sum(p10_scores) / len(p10_scores), 4),
             "mean_hit@10": round(mean_hit10, 4) if mean_hit10 is not None else None,
             "mean_mrr": round(sum(mrr_scores) / len(mrr_scores), 4),
+            # Official AIC 2026 Final Score, mean over queries — see comment
+            # at the accumulation site above for what this proxy does and does
+            # not claim. This does NOT replace the QĐ-W4-1 hit@10/MRR gate
+            # (evaluate_kpi below keeps its own fixed thresholds); it's an
+            # additional lens so configs can also be compared by the shape of
+            # the actual competition scoring curve.
+            "mean_final_score": round(sum(final_scores) / len(final_scores), 4)
+            if final_scores
+            else None,
         }
 
     # Export
@@ -527,7 +556,8 @@ def main() -> None:
             tag = "smoke (not claimable)"
         print(
             f"[benchmark] [{tag}] Mean P@5={m['mean_p@5']}, P@10={m['mean_p@10']}, "
-            f"hit@10={m['mean_hit@10']}, MRR={m['mean_mrr']}"
+            f"hit@10={m['mean_hit@10']}, MRR={m['mean_mrr']}, "
+            f"AIC-Final={m['mean_final_score']}"
         )
         if kpi_pass is None:
             if quality_claimable and not gt_sufficient:

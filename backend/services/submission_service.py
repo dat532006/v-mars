@@ -1,4 +1,22 @@
-"""Submission service."""
+"""Submission service.
+
+Scope note (2026-08-03): this service backs the **interactive-round** demo
+workflow, where a human picks one best answer per query
+(``query_items.selected_answer`` is a singular JSON column — see
+``backend/database/schema.sql``) and submits it. It is intentionally
+single-answer; that is correct for that workflow, not a bug.
+
+The AIC 2026 **preliminary round** is a Codabench-style batch submission that
+allows up to 100 ranked answers per query and has no wrong-answer penalty
+(BTC rules 2.2), which rewards filling every slot. That is a different data
+shape (no single "selected" answer — a ranked candidate list) and is handled
+by ``backend/aic/submission.py`` (`export_answers_aic_ranked_csv`), fed by
+``scripts/aic_search.py``. Retrofitting top-100 export onto this service's
+single-``selected_answer`` model would require either a real schema change
+(a ranked-candidates table) or padding 100 rows with one duplicated answer —
+the latter is strictly worse than submitting once, since it burns slots for
+zero additional coverage. Do not do that; extend the AIC-side module instead.
+"""
 
 import csv
 import json
