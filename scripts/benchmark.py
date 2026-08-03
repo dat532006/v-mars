@@ -189,29 +189,40 @@ def hit_at_k(retrieved: list[str], relevant: set[str], k: int) -> float:
 
 GT_TARGET = 50  # QĐ-W4-1: milestone KPI requires >=50 verified GT (shot/range).
 
+# A5 fix (strategy doc H5): the BTC rules score on the 5-step Final Score
+# ladder (R@1/5/20/50/100 averaged), not on a smooth hit@10/MRR curve — the
+# two functions disagree about where investment pays off (see
+# docs/Competition/tap_huan_buoi1-3_tong_hop_va_chien_luoc.md §2.2). The gate
+# below decides pass/fail on mean Final Score against the official AIC
+# scorer instead. hit@10/MRR are kept in the report as reported-only context
+# (legacy QĐ-W4-1 numbers, still useful for comparing configs), no longer as
+# the thing that decides PASS/FAIL.
+FINAL_SCORE_TARGET = 0.50
+
 
 def evaluate_kpi(
     quality_claimable: bool,
     evaluated_gt_count: int,
-    mean_hit10: float | None,
-    mean_mrr: float | None,
+    mean_final_score: float | None,
     gt_target: int = GT_TARGET,
+    final_score_target: float = FINAL_SCORE_TARGET,
 ) -> tuple[bool, bool | None]:
-    """Return (gt_sufficient, kpi_pass) for the W4 milestone KPI.
+    """Return (gt_sufficient, kpi_pass) for the milestone KPI.
 
-    QĐ-W4-1 fixes the pass/fail to `hit@10 >= 0.5 AND MRR >= 0.4`, measured on
-    >= gt_target verified GT. A milestone claim therefore needs BOTH an honest
-    real run (`quality_claimable`) AND enough GT. On < gt_target GT — even with
-    good numbers — `kpi_pass` is None (the milestone can neither pass nor fail),
-    never a spurious True/False on a thin relevant set. This is the honesty gate
-    that stops claiming MVP4 on the current 28-GT set.
+    Pass/fail is `mean Final Score >= final_score_target`, measured on
+    >= gt_target verified GT. A milestone claim therefore needs BOTH an
+    honest real run (`quality_claimable`) AND enough GT. On < gt_target GT —
+    even with a good score — `kpi_pass` is None (the milestone can neither
+    pass nor fail), never a spurious True/False on a thin relevant set. This
+    is the same honesty-gate shape as the original QĐ-W4-1 hit@10/MRR gate;
+    only the scored quantity changed (A5 fix, strategy doc H5).
     """
     gt_sufficient = evaluated_gt_count >= gt_target
     if not (quality_claimable and gt_sufficient):
         return gt_sufficient, None
-    if mean_hit10 is None or mean_mrr is None:
+    if mean_final_score is None:
         return gt_sufficient, None
-    return gt_sufficient, bool(mean_hit10 >= 0.5 and mean_mrr >= 0.4)
+    return gt_sufficient, bool(mean_final_score >= final_score_target)
 
 
 def classify_ocr_status(
@@ -462,13 +473,16 @@ def main() -> None:
     )
     quality_claimable = bool(has_gt and p5_scores) and not mock_detected and not channel_fallback
 
-    # QĐ-W4-1 KPI: hit@10 >= 0.5 AND MRR >= 0.4 on >= GT_TARGET verified GT.
+    # Milestone KPI: mean Final Score (official AIC ladder) >= FINAL_SCORE_TARGET
+    # on >= GT_TARGET verified GT (A5 fix — see evaluate_kpi docstring for why
+    # this replaced the old hit@10/MRR gate). hit@10/MRR are still computed and
+    # reported below for context, just no longer decisive.
     # evaluated_gt_count = queries that actually had GT and were scored.
     evaluated_gt_count = len(p5_scores)
     mean_hit10 = (sum(hit10_scores) / len(hit10_scores)) if hit10_scores else None
-    mean_mrr_val = (sum(mrr_scores) / len(mrr_scores)) if mrr_scores else None
+    mean_final_score_val = (sum(final_scores) / len(final_scores)) if final_scores else None
     gt_sufficient, kpi_pass = evaluate_kpi(
-        quality_claimable, evaluated_gt_count, mean_hit10, mean_mrr_val
+        quality_claimable, evaluated_gt_count, mean_final_score_val
     )
     # Milestone-grade claim ("[QUALITY]") needs an honest run AND enough GT.
     kpi_claimable = quality_claimable and gt_sufficient
@@ -492,7 +506,7 @@ def main() -> None:
         "gt_sufficient": gt_sufficient,
         "kpi_claimable": kpi_claimable,
         "kpi_pass": kpi_pass,
-        "kpi_thresholds": {"hit@10": 0.5, "mrr": 0.4, "min_gt": GT_TARGET},
+        "kpi_thresholds": {"final_score": FINAL_SCORE_TARGET, "min_gt": GT_TARGET},
         "total_queries": len(queries),
         "completed_queries": completed_queries,
         "failed_queries": failed_queries,
@@ -561,13 +575,19 @@ def main() -> None:
         )
         if kpi_pass is None:
             if quality_claimable and not gt_sufficient:
-                reason = f"GT {evaluated_gt_count}/{GT_TARGET} insufficient (QĐ-W4-1)"
+                reason = f"GT {evaluated_gt_count}/{GT_TARGET} insufficient"
             else:
                 reason = "mock/fallback/no-GT"
-            print(f"[benchmark] KPI (hit@10>=0.5 & MRR>=0.4, GT>={GT_TARGET}): N/A ({reason}).")
+            print(
+                f"[benchmark] KPI (Final Score>={FINAL_SCORE_TARGET}, GT>={GT_TARGET}): "
+                f"N/A ({reason})."
+            )
         else:
             verdict = "PASS" if kpi_pass else "FAIL"
-            print(f"[benchmark] KPI (hit@10>=0.5 & MRR>=0.4, GT={evaluated_gt_count}): {verdict}")
+            print(
+                f"[benchmark] KPI (Final Score>={FINAL_SCORE_TARGET}, GT={evaluated_gt_count}): "
+                f"{verdict}"
+            )
 
 
 if __name__ == "__main__":
