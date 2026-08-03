@@ -1,8 +1,8 @@
 """Query -> 100-slot submission CSV, end to end, on CPU.
 
-This is the whole KIS pipeline glued together: text query -> CLIP encode ->
+This is the whole KIS/QA pipeline glued together: text query -> CLIP encode ->
 vector search over the Tier-0 corpus -> soft metadata boost -> tier-filled,
-shot-deduped 100-slot answer list -> aic_ranked_csv export.
+shot-deduped, density-aware 100-slot answer list -> aic_ranked_csv export.
 
 Usage (single ad hoc query):
     py scripts/aic_search.py "a news anchor in a television studio" --query-id q1
@@ -10,11 +10,18 @@ Usage (single ad hoc query):
 Usage (batch from a queries file, one JSON object per line with "id"/"query" or
 "query_en"/"query_vi"):
     py scripts/aic_search.py --queries-file data/eval/my_queries.jsonl -o submissions/sub.csv
+
+Usage (Q&A: submission with an empty answer_text column + a human review sheet
+of the reviewable real-keyframe slots -- see scripts/aic_apply_answers.py to
+fold typed answers back in):
+    py scripts/aic_search.py --type qa --queries-file data/eval/qa_queries.jsonl \\
+        -o submissions/qa.csv --review-out submissions/qa_review.csv
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import sys
 import time
@@ -22,19 +29,44 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from backend.aic.corpus import DEFAULT_CORPUS_DIR, load_corpus  # noqa: E402
+from backend.aic.corpus import DEFAULT_CORPUS_DIR, Corpus, load_corpus  # noqa: E402
+from backend.aic.densify import (  # noqa: E402
+    DEFAULT_DENSITY_PLAN,
+    NeighborSpans,
+    SlotFrame,
+    fill_slots_dense,
+)
 from backend.aic.encoder import ClipTextEncoder  # noqa: E402
 from backend.aic.media_info import DEFAULT_MEDIA_INFO_DIR, MediaInfoStore  # noqa: E402
+from backend.aic.objects import DEFAULT_OBJECTS_INDEX_PATH, ObjectIndex  # noqa: E402
 from backend.aic.retrieval import retrieve_candidates  # noqa: E402
-from backend.aic.scoring import KISAnswer  # noqa: E402
-from backend.aic.slots import fill_slots  # noqa: E402
+from backend.aic.scoring import KISAnswer, QAAnswer  # noqa: E402
 from backend.aic.submission import export_answers_aic_ranked_csv  # noqa: E402
 
 CANDIDATE_POOL_SIZE = 3000  # generous recall pool fed into the slot builder (H4)
+DEFAULT_REVIEW_TOP = 30
+
+REVIEW_FIELDNAMES = [
+    "query_id",
+    "rank",
+    "video_id",
+    "frame_id",
+    "n",
+    "pts_time",
+    "keyframe_path",
+    "youtube_url",
+    "title",
+    "answer",
+]
 
 
 def _query_text(entry: dict) -> str:
     return entry.get("query") or entry.get("query_en") or entry.get("query_vi") or ""
+
+
+def parse_density_plan(raw: str) -> tuple[int, ...]:
+    """Parse a comma-separated ``--density-plan`` string, e.g. "1,1,1,2,3"."""
+    return tuple(int(x) for x in raw.split(","))
 
 
 def run_query(
@@ -43,13 +75,84 @@ def run_query(
     encoder: ClipTextEncoder,
     corpus,
     media: MediaInfoStore,
-) -> list[KISAnswer]:
+    spans: NeighborSpans,
+    density_plan: tuple[int, ...] = DEFAULT_DENSITY_PLAN,
+    objects: ObjectIndex | None = None,
+) -> list[SlotFrame]:
     query_vec = encoder.encode_one(query_text)
     candidates = retrieve_candidates(
-        query_vec, corpus, top_k=CANDIDATE_POOL_SIZE, query_text=query_text, media=media
+        query_vec,
+        corpus,
+        top_k=CANDIDATE_POOL_SIZE,
+        query_text=query_text,
+        media=media,
+        objects=objects,
     )
-    slotted = fill_slots(candidates)
-    return [KISAnswer(c.video_id, c.frame_id) for c in slotted]
+    return fill_slots_dense(candidates, spans, density_plan=density_plan)
+
+
+def build_answers(query_type: str, slots: list[SlotFrame]) -> list:
+    """Convert generic density-aware slots into the typed Answer for export."""
+    if query_type == "qa":
+        return [QAAnswer(s.video_id, s.frame_id, "") for s in slots]
+    return [KISAnswer(s.video_id, s.frame_id) for s in slots]
+
+
+def build_review_rows(
+    query_id: str,
+    slots: list[SlotFrame],
+    corpus: Corpus,
+    media: MediaInfoStore,
+    review_top: int = DEFAULT_REVIEW_TOP,
+) -> list[dict]:
+    """Build human-review rows for the reviewable slots of one query.
+
+    Only ``offset == 0`` slots (real keyframes, not densify.py interpolated
+    frames) have an actual image on disk to look at, so those are the only
+    ones offered for review -- everything else gets its answer via fallback
+    propagation in ``aic_apply_answers.py``. Rows are drawn from the actual
+    submitted slot order, so an (video_id, frame_id) here is always an exact
+    match against a row of the real submission CSV.
+    """
+    rows: list[dict] = []
+    for rank, s in enumerate(slots, start=1):
+        if len(rows) >= review_top:
+            break
+        if s.offset != 0:
+            continue
+        anchor = corpus.rows[s.anchor_row]
+        info = media.get(s.video_id)
+        title = info.title if info else ""
+        watch_url = info.watch_url if info else ""
+        youtube_url = ""
+        if watch_url:
+            sep = "&" if "?" in watch_url else "?"
+            youtube_url = f"{watch_url}{sep}t={int(anchor.pts_time)}s"
+        rows.append(
+            {
+                "query_id": query_id,
+                "rank": str(rank),
+                "video_id": s.video_id,
+                "frame_id": str(s.frame_id),
+                "n": str(anchor.n),
+                "pts_time": f"{anchor.pts_time:.3f}",
+                "keyframe_path": f"Keyframes/{s.video_id}/{anchor.n:03d}.jpg",
+                "youtube_url": youtube_url,
+                "title": title,
+                "answer": "",
+            }
+        )
+    return rows
+
+
+def write_review_csv(rows: list[dict], out_path: Path | str) -> Path:
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with out_path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=REVIEW_FIELDNAMES)
+        writer.writeheader()
+        writer.writerows(rows)
+    return out_path
 
 
 def main() -> None:
@@ -61,25 +164,74 @@ def main() -> None:
     parser.add_argument("--media-dir", default=str(DEFAULT_MEDIA_INFO_DIR))
     parser.add_argument("-o", "--output", default="submissions/aic_search_output.csv")
     parser.add_argument("--top", type=int, default=10, help="how many top hits to print per query")
+    parser.add_argument(
+        "--density-plan",
+        default=",".join(str(d) for d in DEFAULT_DENSITY_PLAN),
+        help=(
+            "comma-separated per-tier interpolated-frame density, e.g. '1,1,1,2,3' "
+            "(default). Pass '1,1,1,1,1' to disable interpolation and reproduce "
+            "the plain shot-diverse fill_slots behavior."
+        ),
+    )
+    parser.add_argument(
+        "--type",
+        choices=["kis", "qa"],
+        default="kis",
+        help="answer shape: kis = (video_id, frame_id); qa = (video_id, frame_id, answer_text)",
+    )
+    parser.add_argument(
+        "--review-out", help="write a human review sheet (real-keyframe slots only) to this path"
+    )
+    parser.add_argument(
+        "--review-top",
+        type=int,
+        default=DEFAULT_REVIEW_TOP,
+        help="max reviewable rows written per query (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--use-objects",
+        action="store_true",
+        help="apply the object-detection soft boost from data/aic_corpus/objects.jsonl "
+        "(build it first with pipelines/build_aic_objects.py)",
+    )
+    parser.add_argument("--objects-index", default=str(DEFAULT_OBJECTS_INDEX_PATH))
     args = parser.parse_args()
 
     if not args.query and not args.queries_file:
         parser.error("provide a query string or --queries-file")
 
+    density_plan = parse_density_plan(args.density_plan)
+
     print(f"[aic_search] loading corpus from {args.corpus_dir} ...")
     corpus = load_corpus(args.corpus_dir)
+    spans = NeighborSpans.from_corpus(corpus)
     media = MediaInfoStore.load(args.media_dir)
+    objects = None
+    if args.use_objects:
+        objects = ObjectIndex.load(args.objects_index)
+        print(
+            f"[aic_search] loaded object index: {len(objects)} keyframe rows, "
+            f"{len(objects.videos_covered)} videos covered"
+        )
     encoder = ClipTextEncoder()
 
     query_answers: dict[str, list] = {}
+    review_rows: list[dict] = []
 
     if args.query:
         t0 = time.time()
-        answers = run_query(args.query_id, args.query, encoder, corpus, media)
+        slots = run_query(
+            args.query_id, args.query, encoder, corpus, media, spans, density_plan, objects
+        )
+        answers = build_answers(args.type, slots)
         print(f"[aic_search] '{args.query}' -> {len(answers)} slots in {time.time() - t0:.2f}s")
-        for answer in answers[: args.top]:
-            print(f"  {answer.video_id} frame={answer.frame_id}")
+        for s in slots[: args.top]:
+            print(f"  {s.video_id} frame={s.frame_id}")
         query_answers[args.query_id] = answers
+        if args.review_out:
+            review_rows.extend(
+                build_review_rows(args.query_id, slots, corpus, media, args.review_top)
+            )
     else:
         with open(args.queries_file, encoding="utf-8") as handle:
             entries = [json.loads(line) for line in handle if line.strip()]
@@ -89,12 +241,18 @@ def main() -> None:
             if not qid or not text:
                 print(f"[aic_search] skipping malformed entry: {entry}")
                 continue
-            answers = run_query(qid, text, encoder, corpus, media)
-            query_answers[qid] = answers
-            print(f"[aic_search] {qid}: {len(answers)} slots")
+            slots = run_query(qid, text, encoder, corpus, media, spans, density_plan, objects)
+            query_answers[qid] = build_answers(args.type, slots)
+            if args.review_out:
+                review_rows.extend(build_review_rows(qid, slots, corpus, media, args.review_top))
+            print(f"[aic_search] {qid}: {len(slots)} slots")
 
     out_path = export_answers_aic_ranked_csv(query_answers, args.output)
     print(f"[aic_search] wrote {out_path} ({len(query_answers)} queries)")
+
+    if args.review_out:
+        review_path = write_review_csv(review_rows, args.review_out)
+        print(f"[aic_search] wrote review sheet {review_path} ({len(review_rows)} rows)")
 
 
 if __name__ == "__main__":
