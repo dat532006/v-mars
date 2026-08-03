@@ -34,8 +34,13 @@ import warnings
 from typing import ClassVar
 
 import numpy as np
-import open_clip
-import torch
+
+# open_clip/torch (~800MB combined) are imported lazily inside
+# ClipTextEncoder._ensure_loaded()/encode(), not at module level, so that
+# importing this module just to read CLIP_MODEL_NAME/CLIP_PRETRAINED_TAG (as
+# tests/test_aic_encoder.py's fast config-only tests do) stays cheap and
+# network-free — this is what lets those tests run in CI without pulling the
+# full torch stack.
 
 # Pin the exact model name + pretrained tag matching BTC's clip-ViT-B-32
 # features. Changing either constant changes the embedding space of every
@@ -69,6 +74,8 @@ class ClipTextEncoder:
     def _ensure_loaded(self) -> None:
         if self._model is not None:
             return
+        import open_clip
+
         # Promote the QuickGELU-mismatch warning to a hard error: if this
         # constant ever regresses to the plain "ViT-B-32" name, fail loudly
         # at load time instead of silently returning a wrong-architecture
@@ -84,6 +91,8 @@ class ClipTextEncoder:
 
     def encode(self, texts: list[str]) -> np.ndarray:
         """Encode a batch of texts to L2-normalized float32 vectors (N, 512)."""
+        import torch
+
         self._ensure_loaded()
         assert self._model is not None
         assert self._tokenizer is not None

@@ -28,6 +28,9 @@ ranx
 ruff
 httpx
 
+# Testing
+pytest
+
 # OCR (W2)
 paddlepaddle
 paddleocr

@@ -27,6 +27,23 @@ jobs:
       - name: Ruff format check
         run: ruff format --check backend/ scripts/
 
+  aic-tests:
+    name: AIC Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install test dependencies
+        run: pip install pytest numpy
+
+      - name: Run AIC unit tests
+        run: pytest tests/test_aic_*.py -q
+
   test:
     name: Smoke Test
     runs-on: ubuntu-latest
