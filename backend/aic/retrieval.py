@@ -15,11 +15,20 @@ import numpy as np
 
 from backend.aic.corpus import Corpus, CorpusRow
 from backend.aic.media_info import MediaInfoStore
+from backend.aic.objects import ObjectIndex
 
 # Soft boost added to cosine score when the query's lexical tokens appear in
 # a video's metadata search_text. Small relative to typical cosine score
 # spread (0.2-0.4) so it nudges ranking without dominating it.
 METADATA_BOOST_WEIGHT = 0.05
+
+# Soft boost added when the query's lexical tokens appear in this exact
+# keyframe's detected object labels (backend/aic/objects.py). Weighted below
+# METADATA_BOOST_WEIGHT: metadata (title/description) is verified BTC data
+# for every video, while object detections are lower-precision Faster R-CNN
+# output at per-keyframe granularity — a smaller nudge, same recall-first
+# soft-boost-only design (never a hard filter — see module docstring).
+OBJECT_BOOST_WEIGHT = 0.03
 
 _TOKEN_RE = re.compile(r"[\w]+", re.UNICODE)
 
@@ -62,6 +71,20 @@ def metadata_boost(query_tokens: set[str], media: MediaInfoStore, video_id: str)
     return hits / len(query_tokens)
 
 
+def object_boost(query_tokens: set[str], objects: ObjectIndex, video_id: str, n: int) -> float:
+    """Fraction of query tokens found in this exact keyframe's object labels, in [0, 1]."""
+    if not query_tokens:
+        return 0.0
+    labels = objects.get(video_id, n)
+    if not labels:
+        return 0.0
+    haystack = _tokenize(" ".join(labels))
+    if not haystack:
+        return 0.0
+    hits = len(query_tokens & haystack)
+    return hits / len(query_tokens)
+
+
 def retrieve_candidates(
     query_vec: np.ndarray,
     corpus: Corpus,
@@ -69,12 +92,17 @@ def retrieve_candidates(
     query_text: str = "",
     media: MediaInfoStore | None = None,
     boost_weight: float = METADATA_BOOST_WEIGHT,
+    objects: ObjectIndex | None = None,
+    object_boost_weight: float = OBJECT_BOOST_WEIGHT,
 ) -> list[Candidate]:
-    """Retrieve top_k candidates: cosine search + optional soft metadata boost.
+    """Retrieve top_k candidates: cosine search + optional soft metadata/object boosts.
 
     ``top_k`` should be generous (thousands) — this is the recall stage, not
     the final ranked list. Downstream (slots.py) tier-fills and diversifies
-    from this pool; the pool itself must not be pre-pruned.
+    from this pool; the pool itself must not be pre-pruned. Both boosts are
+    additive nudges to the cosine score, never a filter — passing ``objects``
+    can only re-rank the pool ``corpus.search`` already returned, never
+    shrink it.
     """
     hits = corpus.search(query_vec, top_k)
     query_tokens = _tokenize(query_text) if query_text else set()
@@ -87,7 +115,11 @@ def retrieve_candidates(
         if media is not None and query_tokens:
             if row.video_id not in boost_cache:
                 boost_cache[row.video_id] = metadata_boost(query_tokens, media, row.video_id)
-            boosted = score + boost_weight * boost_cache[row.video_id]
+            boosted += boost_weight * boost_cache[row.video_id]
+        if objects is not None and query_tokens:
+            boosted += object_boost_weight * object_boost(
+                query_tokens, objects, row.video_id, row.n
+            )
         candidates.append(Candidate(row=row, score=boosted))
 
     candidates.sort(key=lambda c: c.score, reverse=True)
