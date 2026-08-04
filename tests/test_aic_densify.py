@@ -8,6 +8,7 @@ from backend.aic.corpus import Corpus, CorpusRow
 from backend.aic.densify import (
     DEFAULT_DENSITY_PLAN,
     NeighborSpans,
+    densify_candidates,
     expand_anchor,
     fill_slots_dense,
 )
@@ -83,6 +84,53 @@ class ExpandAnchorTests(unittest.TestCase):
         cand = _candidate(rows[1], 0.9)  # last keyframe: next=None
         frames = expand_anchor(cand, spans, 4)
         self.assertTrue(all(f <= 300 for f in frames))
+
+
+class DensifyCandidatesTests(unittest.TestCase):
+    """densify_candidates: keyframe candidates -> interpolated frame candidates."""
+
+    def _spans_and_cands(self):
+        rows = [_row(0, "v1", 1, 100, 0), _row(1, "v1", 2, 200, 1), _row(2, "v1", 3, 300, 2)]
+        spans = NeighborSpans.from_corpus(_make_corpus(rows))
+        cands = [_candidate(rows[0], 0.9), _candidate(rows[1], 0.8)]
+        return spans, cands, rows
+
+    def test_per_anchor_1_is_identity(self) -> None:
+        spans, cands, _ = self._spans_and_cands()
+        self.assertEqual(densify_candidates(cands, spans, 1), cands)
+
+    def test_expands_each_anchor_into_multiple_frames(self) -> None:
+        spans, cands, _ = self._spans_and_cands()
+        out = densify_candidates(cands, spans, 3)
+        self.assertGreater(len(out), len(cands))
+        # Every original keyframe frame_id is still present (offset-0 anchor).
+        frame_ids = {c.frame_id for c in out}
+        self.assertIn(100, frame_ids)
+        self.assertIn(200, frame_ids)
+
+    def test_interpolated_candidates_flagged_and_bounded(self) -> None:
+        spans, cands, _ = self._spans_and_cands()
+        out = densify_candidates(cands, spans, 3)
+        interp = [c for c in out if c.is_interpolated]
+        self.assertTrue(interp, "expected at least one interpolated frame")
+        for c in interp:
+            self.assertNotEqual(c.frame_id, c.row.frame_idx)
+            self.assertGreater(c.frame_id, 100)  # inside the open gap
+            self.assertLess(c.frame_id, 300)
+
+    def test_interpolated_inherits_anchor_score(self) -> None:
+        spans, cands, _ = self._spans_and_cands()
+        out = densify_candidates(cands, spans, 4)
+        for c in out:
+            self.assertIn(c.score, (0.9, 0.8))
+
+    def test_output_deduplicated_and_score_sorted(self) -> None:
+        spans, cands, _ = self._spans_and_cands()
+        out = densify_candidates(cands, spans, 4)
+        keys = [(c.video_id, c.frame_id) for c in out]
+        self.assertEqual(len(keys), len(set(keys)))
+        scores = [c.score for c in out]
+        self.assertEqual(scores, sorted(scores, reverse=True))
 
 
 def _diverse_pool(n_shots: int, video_id: str = "v1") -> tuple[list[CorpusRow], list[Candidate]]:

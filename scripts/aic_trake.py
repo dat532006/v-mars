@@ -47,6 +47,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from backend.aic.corpus import DEFAULT_CORPUS_DIR, Corpus, CorpusRow, load_corpus  # noqa: E402
+from backend.aic.densify import NeighborSpans, densify_candidates  # noqa: E402
 from backend.aic.encoder import ClipTextEncoder  # noqa: E402
 from backend.aic.retrieval import Candidate  # noqa: E402
 from backend.aic.scoring import TrakeAnswer  # noqa: E402
@@ -159,12 +160,22 @@ def stage2_event_candidates(
     rows: list[CorpusRow],
     sub_scores: np.ndarray,
     path: list[int],
+    spans: NeighborSpans | None = None,
+    density: int = 1,
 ) -> list[list[Candidate]]:
     """Build ranked per-event candidate lists, windowed by the DP path.
 
     Event j's window is ``(path[j-1], path[j+1])`` exclusive at both ends
     (the full video at the edges) — frames must fall strictly between the
     neighboring events' chosen anchors to respect the sequence.
+
+    ``density > 1`` (needs ``spans``) expands each windowed keyframe into up to
+    ``density`` interpolated frame_ids via ``densify.densify_candidates`` before
+    the depth cut, so a narrow event window has a chance of landing a frame_id
+    inside it even where BTC's keyframes are sparse. Interpolated ids are not
+    shipped keyframes (Q-05), so this stays opt-in — see the CLI ``--density``.
+    Enough extra candidates are kept before the cut (``depth * density``) that
+    the densified frames are not truncated away by the same-depth slice.
     """
     n_events = len(path)
     k = len(rows)
@@ -176,8 +187,10 @@ def stage2_event_candidates(
         hi = path[j + 1] - 1 if j < n_events - 1 else k - 1
         window = list(range(lo, hi + 1))
         window.sort(key=lambda i: sub_scores[i, j], reverse=True)
-        depth = min(depths[j], len(window))
-        cands = [Candidate(row=rows[i], score=float(sub_scores[i, j])) for i in window[:depth]]
+        keep = min(depths[j] * max(density, 1), len(window))
+        cands = [Candidate(row=rows[i], score=float(sub_scores[i, j])) for i in window[:keep]]
+        if density > 1 and spans is not None:
+            cands = densify_candidates(cands, spans, density)
         event_candidates.append(cands)
     return event_candidates
 
@@ -190,6 +203,8 @@ def run_trake_query(
     stage1_videos: int = DEFAULT_STAGE1_VIDEOS,
     hedge_second_video: bool = True,
     ranking: str = "hamming",
+    spans: NeighborSpans | None = None,
+    density: int = 1,
 ) -> list[TrakeAnswer]:
     n_events = len(events)
     if n_events == 0:
@@ -206,7 +221,9 @@ def run_trake_query(
     primary_rows = by_video[primary_id]
     primary_idx = [r.row for r in primary_rows]
     primary_sub = scores_all[primary_idx, :]
-    primary_candidates = stage2_event_candidates(primary_rows, primary_sub, primary_path)
+    primary_candidates = stage2_event_candidates(
+        primary_rows, primary_sub, primary_path, spans, density
+    )
     answers = build_trake_answers(
         primary_id, primary_candidates, max_total=MAX_SLOTS, strategy=ranking
     )
@@ -217,7 +234,9 @@ def run_trake_query(
         hedge_rows = by_video[hedge_id]
         hedge_idx = [r.row for r in hedge_rows]
         hedge_sub = scores_all[hedge_idx, :]
-        hedge_candidates = stage2_event_candidates(hedge_rows, hedge_sub, hedge_path)
+        hedge_candidates = stage2_event_candidates(
+            hedge_rows, hedge_sub, hedge_path, spans, density
+        )
         answers.extend(
             build_trake_answers(hedge_id, hedge_candidates, max_total=remaining, strategy=ranking)
         )
@@ -248,7 +267,23 @@ def main() -> None:
         help="tuple ordering: 'hamming' (default) or 'expected_gain' (confidence-"
         "aware, UNVALIDATED on real GT — see docs/Reports/Problem.md)",
     )
+    parser.add_argument(
+        "--density",
+        type=int,
+        default=1,
+        help="per-event frame density. Default 1 submits ONLY real keyframe "
+        "frame_ids (mapped-only, safe). >1 interpolates extra frame_ids between "
+        "keyframes into each event's candidates so a narrow [s,e] event window "
+        "can be hit where keyframes are sparse — but those ids have no shipped "
+        "keyframe and BTC may reject them (Q-05); see docs/Reports/Problem.md.",
+    )
     args = parser.parse_args()
+
+    if args.density > 1:
+        print(
+            f"[aic_trake] WARNING: --density {args.density} interpolates frame_ids with no "
+            "shipped keyframe; BTC may reject them (Q-05). Use --density 1 for mapped-only."
+        )
 
     if not args.queries_file and not args.event:
         parser.error("provide a queries file or repeated --event flags")
@@ -256,6 +291,7 @@ def main() -> None:
     print(f"[aic_trake] loading corpus from {args.corpus_dir} ...")
     corpus = load_corpus(args.corpus_dir)
     by_video = group_rows_by_video(corpus)
+    spans = NeighborSpans.from_corpus(corpus) if args.density > 1 else None
     encoder = ClipTextEncoder()
 
     query_answers: dict[str, list] = {}
@@ -270,6 +306,8 @@ def main() -> None:
             args.stage1_videos,
             args.hedge_second_video,
             ranking=args.ranking,
+            spans=spans,
+            density=args.density,
         )
         dt = time.time() - t0
         print(f"[aic_trake] {args.query_id}: {len(answers)} slots in {dt:.2f}s")
@@ -293,6 +331,8 @@ def main() -> None:
                 args.stage1_videos,
                 args.hedge_second_video,
                 ranking=args.ranking,
+                spans=spans,
+                density=args.density,
             )
             query_answers[qid] = answers
             print(f"[aic_trake] {qid}: {len(answers)} slots ({len(events)} events)")

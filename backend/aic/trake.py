@@ -31,6 +31,12 @@ from backend.aic.scoring import RANK_THRESHOLDS, TrakeAnswer
 
 RANKING_STRATEGIES = ("hamming", "expected_gain")
 
+# Ceiling on the Cartesian product size while deepening to fill the last slots
+# (``fill_to_max``). Each growth step re-enumerates the full product, so this
+# bounds the regeneration cost; 4x max_total leaves ample room to reach 100
+# real tuples after the monotonic filter without runaway enumeration.
+MAX_FILL_PRODUCT_FACTOR = 4
+
 
 def depth_plan(n_events: int, max_total: int = 100) -> list[int]:
     """Greedily balanced per-event candidate depths with ``prod(depths) <= max_total``.
@@ -197,13 +203,43 @@ def generate_index_tuples(
     raise ValueError(f"unknown ranking strategy: {strategy!r} (use one of {RANKING_STRATEGIES})")
 
 
-def _strictly_increasing_in_time(chosen: list[Candidate]) -> bool:
-    """True iff the chosen candidates are strictly increasing in keyframe ordinal.
+def _time_key(candidate: Candidate) -> tuple[int, int]:
+    """Temporal sort key for a TRAKE candidate: ``(frame_id, keyframe ordinal)``.
 
-    ``row.n`` is the temporal ordinal within the video (and frame_idx increases
-    with it), so this is the temporal-order test for a TRAKE tuple.
+    ``frame_id`` leads because it is what actually gets submitted, and once
+    frame densification is on, several candidates can share one anchor row
+    (same ``n``) while sitting at different frame ids — ordering by ``n`` alone
+    would call those simultaneous and throw the tuple away.
+
+    ``n`` breaks ties rather than being dropped, which keeps this exactly
+    equivalent to the previous ``n``-only test for ordinary keyframes: measured
+    over the real batch-1 corpus, ``frame_idx`` never decreases as ``n``
+    increases, but 614 consecutive pairs across 192 videos share a frame_idx.
+    Comparing frame_id alone would newly reject those tuples; comparing the
+    pair keeps them.
     """
-    return all(chosen[j].row.n < chosen[j + 1].row.n for j in range(len(chosen) - 1))
+    return (candidate.frame_id, candidate.row.n)
+
+
+def _strictly_increasing_in_time(chosen: list[Candidate]) -> bool:
+    """True iff the chosen candidates are strictly increasing in time."""
+    return all(_time_key(chosen[j]) < _time_key(chosen[j + 1]) for j in range(len(chosen) - 1))
+
+
+def _grow_depths(depths: list[int], available: list[int]) -> list[int] | None:
+    """Add one candidate to the shallowest event that still has one spare.
+
+    Same greedy-balance rule as ``depth_plan``, so growing keeps the depths as
+    even as the available candidate counts allow. Returns ``None`` when every
+    event has already consumed its whole candidate list.
+    """
+    growable = [j for j in range(len(depths)) if depths[j] < available[j]]
+    if not growable:
+        return None
+    target = min(growable, key=lambda j: (depths[j], j))
+    grown = list(depths)
+    grown[target] += 1
+    return grown
 
 
 def build_trake_answers(
@@ -212,6 +248,7 @@ def build_trake_answers(
     max_total: int = 100,
     strategy: str = "hamming",
     monotonic: bool = True,
+    fill_to_max: bool = True,
 ) -> list[TrakeAnswer]:
     """Build the ranked list of TRAKE answers for one (already-retrieved) video.
 
@@ -230,6 +267,16 @@ def build_trake_answers(
     ``strategy`` selects the ranking of the surviving tuples (see
     ``generate_index_tuples``): ``hamming`` (default, unchanged) or
     ``expected_gain`` (confidence-aware).
+
+    ``fill_to_max`` (default on) closes a slot leak: ``depth_plan`` budgets
+    ``prod(depths) <= max_total`` *before* the monotonic filter runs, and
+    rounding down to a product means N=4 plans only 81 tuples and N=5 only 72
+    to begin with. Both then lose more to filtering and to duplicate frame
+    tuples. Those unused slots are pure waste — an unfilled rank cannot score.
+    So once the planned depths are exhausted, deepen the shallowest event and
+    append whatever *new* tuples that yields, until the list reaches
+    ``max_total`` or the candidates run out. This is append-only: the tuples
+    already emitted keep their exact ranks, so R@1/R@5/R@20 cannot regress.
     """
     n_events = len(event_candidates)
     if n_events == 0:
@@ -241,18 +288,50 @@ def build_trake_answers(
     if any(d == 0 for d in depths):
         return []  # an event with zero candidates cannot form any valid tuple
 
-    event_probs: list[list[float]] | None = None
-    if strategy == "expected_gain":
-        event_probs = [
-            _softmax([c.score for c in cands[:d]]) for d, cands in zip(depths, event_candidates)
-        ]
-
     answers: list[TrakeAnswer] = []
-    for idx_tuple in generate_index_tuples(depths, strategy=strategy, event_probs=event_probs):
-        chosen = [event_candidates[j][idx] for j, idx in enumerate(idx_tuple)]
-        if monotonic and not _strictly_increasing_in_time(chosen):
-            continue
-        answers.append(TrakeAnswer(video_id=video_id, frame_ids=tuple(c.frame_id for c in chosen)))
-        if len(answers) >= max_total:
-            break
+    seen: set[tuple[int, ...]] = set()
+
+    def emit(current: list[int]) -> None:
+        """Append every not-yet-seen valid tuple at these depths, in rank order."""
+        probs: list[list[float]] | None = None
+        if strategy == "expected_gain":
+            probs = [
+                _softmax([c.score for c in cands[:d]])
+                for d, cands in zip(current, event_candidates)
+            ]
+        for idx_tuple in generate_index_tuples(current, strategy=strategy, event_probs=probs):
+            if len(answers) >= max_total:
+                return
+            chosen = [event_candidates[j][idx] for j, idx in enumerate(idx_tuple)]
+            if monotonic and not _strictly_increasing_in_time(chosen):
+                continue
+            frame_ids = tuple(c.frame_id for c in chosen)
+            # Distinct index tuples can land on identical frame ids (keyframes
+            # sharing a frame_idx, or two interpolations meeting). A repeated
+            # row would burn a slot on an answer already submitted.
+            if frame_ids in seen:
+                continue
+            seen.add(frame_ids)
+            answers.append(TrakeAnswer(video_id=video_id, frame_ids=frame_ids))
+
+    emit(depths)
+
+    if fill_to_max:
+        available = [len(cands) for cands in event_candidates]
+        # Bound the regeneration work: each growth step re-enumerates the whole
+        # product, so cap how large that product may get chasing the last slots.
+        product_cap = max_total * MAX_FILL_PRODUCT_FACTOR
+        current = depths
+        while len(answers) < max_total:
+            grown = _grow_depths(current, available)
+            if grown is None:
+                break
+            product = 1
+            for d in grown:
+                product *= d
+            if product > product_cap:
+                break
+            current = grown
+            emit(current)
+
     return answers

@@ -87,13 +87,43 @@ class IndexTupleOrdering(unittest.TestCase):
 
 
 class BuildTrakeAnswers(unittest.TestCase):
-    def test_n4_produces_81_tuples(self) -> None:
-        event_candidates = [
+    @staticmethod
+    def _n4_candidates() -> list[list]:
+        # 4 events, 5 well-separated candidates each -> every index tuple is
+        # monotonic in time, so the only cap is max_total / candidate supply.
+        return [
             [_candidate("v1", 100 + j * 10 + i, score=1.0 - i * 0.1) for i in range(5)]
             for j in range(4)
         ]
-        answers = build_trake_answers("v1", event_candidates)
+
+    def test_n4_fills_to_100_by_default(self) -> None:
+        # depth_plan(4) budgets only 3*3*3*3 = 81 before filtering; fill_to_max
+        # deepens the plan to use the empty 19 slots (P1-09 / slot leak).
+        answers = build_trake_answers("v1", self._n4_candidates())
+        self.assertEqual(len(answers), 100)
+        self.assertEqual(len({a.frame_ids for a in answers}), 100)
+
+    def test_fill_to_max_off_reproduces_the_planned_81(self) -> None:
+        answers = build_trake_answers("v1", self._n4_candidates(), fill_to_max=False)
         self.assertEqual(len(answers), 81)
+
+    def test_fill_is_append_only(self) -> None:
+        # The extra slots must not reorder the ranks the planned depths already
+        # produced: rank 1..81 identical with and without fill_to_max.
+        base = build_trake_answers("v1", self._n4_candidates(), fill_to_max=False)
+        filled = build_trake_answers("v1", self._n4_candidates(), fill_to_max=True)
+        self.assertEqual([a.frame_ids for a in filled[:81]], [a.frame_ids for a in base])
+
+    def test_fill_bounded_by_candidate_supply(self) -> None:
+        # Only 2 candidates per event -> at most 2^4 = 16 distinct tuples exist;
+        # fill_to_max must stop there, not spin trying to reach 100.
+        event_candidates = [
+            [_candidate("v1", 100 + j * 10 + i, score=1.0 - i * 0.1) for i in range(2)]
+            for j in range(4)
+        ]
+        answers = build_trake_answers("v1", event_candidates)
+        self.assertLessEqual(len(answers), 16)
+        self.assertEqual(len({a.frame_ids for a in answers}), len(answers))
 
     def test_first_answer_is_best_per_event(self) -> None:
         event_candidates = [

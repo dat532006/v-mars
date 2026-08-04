@@ -132,6 +132,42 @@ def expand_anchor(candidate: Candidate, spans: NeighborSpans, k: int) -> list[in
     return frames
 
 
+def densify_candidates(
+    candidates: list[Candidate], spans: NeighborSpans, per_anchor: int
+) -> list[Candidate]:
+    """Expand each keyframe candidate into up to ``per_anchor`` frame candidates.
+
+    Used by the TRAKE pipeline (``aic_trake``) to give each event's candidate
+    list interpolated frame_ids, not just the sparse real keyframes. Each input
+    ``Candidate`` becomes one candidate for its own keyframe plus up to
+    ``per_anchor - 1`` interpolated frames from ``expand_anchor``, every one
+    carrying the anchor's row and score (so temporal ordering and stage-2
+    windowing keep working) with ``frame_override`` set to the emitted id.
+
+    ``per_anchor <= 1`` is the identity transform — the list comes back
+    unchanged, so this is safe to call unconditionally with the default plan.
+    The result is re-sorted by score so the densified list stays best-first for
+    the depth cut in ``build_trake_answers``; interpolated frames inherit their
+    anchor's score and thus sit adjacent to it. Frame ids are de-duplicated
+    within the returned list.
+    """
+    if per_anchor <= 1:
+        return candidates
+
+    out: list[Candidate] = []
+    seen: set[tuple[str, int]] = set()
+    for cand in candidates:
+        for fid in expand_anchor(cand, spans, per_anchor):
+            key = (cand.video_id, fid)
+            if key in seen:
+                continue
+            seen.add(key)
+            override = None if fid == cand.frame_id else fid
+            out.append(Candidate(row=cand.row, score=cand.score, frame_override=override))
+    out.sort(key=lambda c: c.score, reverse=True)
+    return out
+
+
 def fill_slots_dense(
     candidates: list[Candidate],
     spans: NeighborSpans,
