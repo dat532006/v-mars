@@ -60,10 +60,68 @@ def normalize_answer(text: str) -> str:
 AnswerMatcher = Callable[[str, Sequence[str]], bool]
 
 
-def default_answer_matches(submitted: str, accepted: Sequence[str]) -> bool:
-    """Default semantic match: normalized equality against any accepted answer."""
+def exact_answer_matches(submitted: str, accepted: Sequence[str]) -> bool:
+    """Default matcher: **normalized equality** against any accepted answer.
+
+    This is NOT semantic. It lowercases, trims, collapses whitespace and strips
+    surrounding punctuation (``normalize_answer``), nothing more — ``"two"`` does
+    not match ``"2"``, ``"hai"`` does not match ``"2"``. The official BTC Q&A
+    matcher is unknown (question Q-06); until it is confirmed, callers that want
+    number/synonym/EN-VI tolerance must pass ``provisional_answer_matches`` and
+    label the result UNOFFICIAL. See ``AnswerMatcher`` for the injection hook.
+    """
     norm = normalize_answer(submitted)
     return any(norm == normalize_answer(gt) for gt in accepted)
+
+
+# Backwards-compatible alias (old name implied "semantic" but was exact).
+default_answer_matches = exact_answer_matches
+
+
+# Digit <-> word, English and Vietnamese, for the provisional matcher only.
+_NUMBER_WORDS: dict[str, str] = {
+    "zero": "0", "one": "1", "two": "2", "three": "3", "four": "4",
+    "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10",
+    "khong": "0", "mot": "1", "hai": "2", "ba": "3", "bon": "4",
+    "nam": "5", "sau": "6", "bay": "7", "tam": "8", "chin": "9", "muoi": "10",
+}
+# yes/no across both languages, normalized to a canonical token.
+_BOOL_WORDS: dict[str, str] = {
+    "yes": "yes", "no": "no", "true": "yes", "false": "no",
+    "co": "yes", "khong": "no", "dung": "yes", "sai": "no",
+}
+
+
+def _strip_diacritics(text: str) -> str:
+    """Fold Vietnamese diacritics to ASCII (``màu`` -> ``mau``) for loose matching."""
+    decomposed = unicodedata.normalize("NFD", text)
+    stripped = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+    return stripped.replace("đ", "d").replace("Đ", "D")
+
+
+def _canonical_token(text: str) -> str:
+    """Map one normalized answer to a canonical form for provisional matching."""
+    norm = _strip_diacritics(normalize_answer(text))
+    if norm in _NUMBER_WORDS:
+        return _NUMBER_WORDS[norm]
+    if norm in _BOOL_WORDS:
+        return _BOOL_WORDS[norm]
+    return norm
+
+
+def provisional_answer_matches(submitted: str, accepted: Sequence[str]) -> bool:
+    """UNOFFICIAL loose matcher: number word<->digit, EN/VI, diacritic-folded.
+
+    A best-effort stand-in for the (unknown) official BTC Q&A comparator so
+    tuning/estimates are less pessimistic than pure equality. It must never be
+    presented as the official score — callers surface an UNOFFICIAL label.
+    Falls back to exact normalized equality first, so it can only ever accept
+    MORE than ``exact_answer_matches``, never fewer.
+    """
+    if exact_answer_matches(submitted, accepted):
+        return True
+    sub = _canonical_token(submitted)
+    return any(sub == _canonical_token(gt) for gt in accepted)
 
 
 # --------------------------------------------------------------------------- #

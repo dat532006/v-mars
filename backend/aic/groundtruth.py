@@ -54,8 +54,18 @@ class GroundTruthEntry:
     gt: QueryGroundTruth
 
 
-def _ranges_from_json(raw: list[list[int]]) -> tuple[FrameRange, ...]:
-    return tuple((int(s), int(e)) for s, e in raw)
+def _ranges_from_json(raw: list[list[int]], *, field: str = "ranges") -> tuple[FrameRange, ...]:
+    if not raw:
+        raise ValueError(f"{field} must be a non-empty list of [s, e] pairs")
+    ranges: list[FrameRange] = []
+    for pair in raw:
+        if len(pair) != 2:
+            raise ValueError(f"{field} entry {pair!r} is not a [s, e] pair")
+        s, e = int(pair[0]), int(pair[1])
+        if s > e:
+            raise ValueError(f"{field} entry [{s}, {e}] is inverted (s > e)")
+        ranges.append((s, e))
+    return tuple(ranges)
 
 
 def parse_ground_truth_line(data: dict) -> GroundTruthEntry:
@@ -69,14 +79,18 @@ def parse_ground_truth_line(data: dict) -> GroundTruthEntry:
             video_id=video_id, ranges=_ranges_from_json(data["ranges"])
         )
     elif query_type == "qa":
+        answers = tuple(str(a) for a in data["answers"])
+        if not answers or all(not a.strip() for a in answers):
+            raise ValueError(f"qa query {query_id!r} has no non-empty accepted answers")
         gt = QAGroundTruth(
             video_id=video_id,
             ranges=_ranges_from_json(data["ranges"]),
-            accepted_answers=tuple(data["answers"]),
+            accepted_answers=answers,
         )
     elif query_type == "trake":
         gt = TrakeGroundTruth(
-            video_id=video_id, event_ranges=_ranges_from_json(data["event_ranges"])
+            video_id=video_id,
+            event_ranges=_ranges_from_json(data["event_ranges"], field="event_ranges"),
         )
     else:
         raise ValueError(f"unknown query type: {query_type!r} (query_id={query_id})")
@@ -124,6 +138,14 @@ class GroundTruthStore:
     def get(self, query_id: str) -> GroundTruthEntry | None:
         return self.entries.get(query_id)
 
+    def __iter__(self):
+        """Iterate query_ids (so the evaluator can score the full GT set)."""
+        return iter(self.entries)
+
+    def items(self):
+        """Iterate ``(query_id, GroundTruthEntry)`` pairs."""
+        return self.entries.items()
+
     def by_type(self, query_type: str) -> dict[str, GroundTruthEntry]:
         return {qid: e for qid, e in self.entries.items() if e.query_type == query_type}
 
@@ -146,6 +168,11 @@ class GroundTruthStore:
                     entry = parse_ground_truth_line(data)
                 except (json.JSONDecodeError, KeyError, ValueError) as exc:
                     raise ValueError(f"{path}:{line_no}: invalid ground truth row: {exc}") from exc
+                if entry.query_id in entries:
+                    raise ValueError(
+                        f"{path}:{line_no}: duplicate query_id {entry.query_id!r} "
+                        "(ground truth must be unique per query)"
+                    )
                 entries[entry.query_id] = entry
         return cls(entries)
 
