@@ -115,7 +115,8 @@ class ValidAicRankedCsv(unittest.TestCase):
         result = validate_aic_ranked_csv("does/not/exist.csv")
         self.assertFalse(result["valid"])
 
-    def test_non_contiguous_ranks_warns_not_errors(self) -> None:
+    def test_non_contiguous_ranks_are_errors(self) -> None:
+        # P0-04: a rank gap silently mis-tiers R@k, so it must be an error now.
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "sub.csv"
             rows = [
@@ -124,8 +125,8 @@ class ValidAicRankedCsv(unittest.TestCase):
             ]
             _write_rows(path, rows)
             result = validate_aic_ranked_csv(str(path))
-            self.assertTrue(result["valid"])
-            self.assertTrue(any("not contiguous" in w for w in result["warnings"]))
+            self.assertFalse(result["valid"])
+            self.assertTrue(any("not contiguous" in e["message"] for e in result["errors"]))
 
 
 if __name__ == "__main__":

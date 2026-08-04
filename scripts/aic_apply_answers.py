@@ -74,8 +74,14 @@ def apply_answers(
     review_path: Path | str,
     output_path: Path | str,
     hedge_answers: bool = False,
-) -> Path:
-    """Fold typed review answers into every slot of the submission; write output_path."""
+) -> tuple[Path, list[str]]:
+    """Fold typed review answers into every slot; write output_path.
+
+    Returns ``(output_path, empty_answer_query_ids)`` — the list of query_ids
+    that still have at least one empty ``answer_text`` after propagation (a Q&A
+    row with no answer is a guaranteed 0). The CLI turns a non-empty list into a
+    failure under ``--require-complete``.
+    """
     grouped = load_answers_aic_ranked_csv(submission_path)
     review_map = load_review_answers(review_path)
     mode_by_query, distinct_by_query = _fallback_pools(review_map)
@@ -83,6 +89,7 @@ def apply_answers(
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
+    incomplete: set[str] = set()
     with output_path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=SUBMISSION_FIELDNAMES)
         writer.writeheader()
@@ -107,6 +114,9 @@ def apply_answers(
                 else:
                     answer = row.get("answer_text", "")
 
+                if not (answer or "").strip():
+                    incomplete.add(query_id)
+
                 writer.writerow(
                     {
                         "query_id": query_id,
@@ -116,7 +126,7 @@ def apply_answers(
                         "answer_text": answer,
                     }
                 )
-    return output_path
+    return output_path, sorted(incomplete)
 
 
 def main() -> None:
@@ -132,10 +142,28 @@ def main() -> None:
         help="cycle through distinct typed answers per query instead of always using the mode "
         "(default off -- strategy doc Q-02 not yet confirmed by BTC)",
     )
+    parser.add_argument(
+        "--require-complete",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="exit nonzero if any query still has an empty answer_text after "
+        "propagation -- a Q&A row with no answer is a guaranteed 0 (default: on)",
+    )
     args = parser.parse_args()
 
-    out_path = apply_answers(args.submission, args.review, args.output, args.hedge_answers)
+    out_path, incomplete = apply_answers(
+        args.submission, args.review, args.output, args.hedge_answers
+    )
     print(f"[aic_apply_answers] wrote {out_path}")
+
+    if incomplete:
+        print(
+            f"[aic_apply_answers] WARNING: {len(incomplete)} query(ies) still have an "
+            f"empty answer: {incomplete[:10]}"
+        )
+        if args.require_complete:
+            print("[aic_apply_answers] FAIL: incomplete Q&A answers (use --no-require-complete)")
+            sys.exit(1)
 
 
 if __name__ == "__main__":

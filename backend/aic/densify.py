@@ -38,6 +38,13 @@ from backend.aic.slots import DEFAULT_TIER_SIZES, pick_diverse
 # R@1/R@5/R@20 can never regress (see module docstring); 4-5 densify.
 DEFAULT_DENSITY_PLAN: tuple[int, ...] = (1, 1, 1, 2, 3)
 
+# Safe production default: submit ONLY real keyframe frame_ids. Interpolated ids
+# (density > 1) are frame indices with no shipped keyframe/image; whether BTC
+# accepts them is unresolved (Q-05), and an unmapped id could fail the whole
+# file. aic_search defaults to this; a user can opt into DEFAULT_DENSITY_PLAN
+# (or any plan) explicitly once Q-05 is answered. See docs/Reports/Problem.md.
+MAPPED_ONLY_DENSITY_PLAN: tuple[int, ...] = (1, 1, 1, 1, 1)
+
 
 @dataclass(frozen=True)
 class SlotFrame:

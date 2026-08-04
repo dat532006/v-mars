@@ -32,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from backend.aic.corpus import DEFAULT_CORPUS_DIR, Corpus, load_corpus  # noqa: E402
 from backend.aic.densify import (  # noqa: E402
     DEFAULT_DENSITY_PLAN,
+    MAPPED_ONLY_DENSITY_PLAN,
     NeighborSpans,
     SlotFrame,
     fill_slots_dense,
@@ -166,11 +167,12 @@ def main() -> None:
     parser.add_argument("--top", type=int, default=10, help="how many top hits to print per query")
     parser.add_argument(
         "--density-plan",
-        default=",".join(str(d) for d in DEFAULT_DENSITY_PLAN),
+        default=",".join(str(d) for d in MAPPED_ONLY_DENSITY_PLAN),
         help=(
-            "comma-separated per-tier interpolated-frame density, e.g. '1,1,1,2,3' "
-            "(default). Pass '1,1,1,1,1' to disable interpolation and reproduce "
-            "the plain shot-diverse fill_slots behavior."
+            "comma-separated per-tier frame density. Default '1,1,1,1,1' submits "
+            "only real keyframe frame_ids (mapped-only, safe). Pass e.g. '1,1,1,2,3' "
+            "to interpolate extra frame_ids into the cheap tail tiers — but those "
+            "ids may not be BTC-valid (Q-05); see docs/Reports/Problem.md."
         ),
     )
     parser.add_argument(
@@ -201,6 +203,12 @@ def main() -> None:
         parser.error("provide a query string or --queries-file")
 
     density_plan = parse_density_plan(args.density_plan)
+    if any(d > 1 for d in density_plan):
+        print(
+            f"[aic_search] WARNING: density plan {density_plan} interpolates frame_ids that "
+            "have no shipped keyframe; BTC may reject them (Q-05). Use the default "
+            "'1,1,1,1,1' for a mapped-only submission."
+        )
 
     print(f"[aic_search] loading corpus from {args.corpus_dir} ...")
     corpus = load_corpus(args.corpus_dir)

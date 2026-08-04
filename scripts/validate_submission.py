@@ -132,18 +132,82 @@ AIC_RANKED_CSV_REQUIRED_COLUMNS = {"query_id", "rank", "video_id", "frame_id"}
 AIC_RANKED_CSV_MAX_SLOTS = 100
 
 
-def validate_aic_ranked_csv(filepath: str) -> dict[str, Any]:
+def load_query_manifest(path: str | Path) -> dict[str, dict[str, Any]]:
+    """Load a JSONL query manifest: one ``{query_id, type, n_events?}`` per line.
+
+    ``type`` is ``kis`` | ``qa`` | ``trake``. ``n_events`` is required for TRAKE
+    (the number of event moments = the exact frame count each answer must have).
+    A duplicate query_id raises.
+    """
+    manifest: dict[str, dict[str, Any]] = {}
+    path = Path(path)
+    with path.open(encoding="utf-8") as handle:
+        for line_no, line in enumerate(handle, start=1):
+            line = line.strip()
+            if not line:
+                continue
+            data = json.loads(line)
+            qid = str(data["query_id"])
+            qtype = str(data["type"])
+            if qtype not in {"kis", "qa", "trake"}:
+                raise ValueError(f"{path}:{line_no}: unknown query type {qtype!r}")
+            if qtype == "trake" and data.get("n_events") is None:
+                raise ValueError(f"{path}:{line_no}: trake query {qid!r} needs n_events")
+            if qid in manifest:
+                raise ValueError(f"{path}:{line_no}: duplicate query_id {qid!r}")
+            manifest[qid] = {"type": qtype, "n_events": data.get("n_events")}
+    return manifest
+
+
+def _load_corpus_membership(corpus_dir: str | Path) -> tuple[set[str], set[tuple[str, int]]]:
+    """Return ``(video_ids, {(video_id, frame_idx)})`` from a built corpus.
+
+    Used to check submitted video_ids exist and (under --mapped-only) that every
+    frame_id is a real keyframe frame index rather than an interpolated integer.
+    Imported lazily so the basic validator path needs no numpy.
+    """
+    from backend.aic.corpus import load_corpus
+
+    corpus = load_corpus(corpus_dir)
+    videos = {r.video_id for r in corpus.rows}
+    mapped = {(r.video_id, r.frame_idx) for r in corpus.rows}
+    return videos, mapped
+
+
+def validate_aic_ranked_csv(
+    filepath: str,
+    *,
+    manifest: dict[str, dict[str, Any]] | None = None,
+    corpus_dir: str | Path | None = None,
+    mapped_only: bool = False,
+    expect_slots: int | None = None,
+    strict_slots: bool = False,
+) -> dict[str, Any]:
     """Validate an aic_ranked_csv submission (AIC 2026 preliminary round).
 
-    Unlike ``validate_csv``, a repeated ``query_id`` is expected — every
-    query may have up to 100 ranked rows. What must hold instead:
+    Unlike ``validate_csv``, a repeated ``query_id`` is expected — every query
+    may have up to 100 ranked rows. Hard invariants (always checked):
 
-    - ``rank`` values for a query are exactly ``1..N`` with no gaps/dupes
-      (rank order is what the R@k tiering reads back).
+    - ``rank`` values for a query are exactly ``1..N`` with no gaps/dupes — a
+      non-contiguous rank is an **error**, not a warning (P0-04): the R@k tiering
+      reads rank order, a gap silently mis-tiers answers.
     - at most ``AIC_RANKED_CSV_MAX_SLOTS`` (100) rows per query.
-    - ``frame_id`` parses as an int, or a comma-separated list of ints for
-      TRAKE (``rules 2.1.3``: one frame per event moment).
+    - ``frame_id`` parses as an int, or a comma-separated list of ints (TRAKE).
     - ``video_id`` is non-empty.
+
+    Schema-aware invariants (when ``manifest`` is supplied):
+
+    - every manifest query is present (coverage error if missing).
+    - a submitted query_id absent from the manifest is an error.
+    - ``qa`` rows carry a non-empty ``answer_text`` (P1-04).
+    - ``trake`` rows have exactly ``n_events`` frames; ``kis``/``qa`` exactly one
+      (P1-10 — enforced here, not in the scorer).
+
+    Corpus-aware invariants (when ``corpus_dir`` is supplied):
+
+    - every ``video_id`` exists in the corpus.
+    - under ``mapped_only``, every ``(video_id, frame_id)`` is a real keyframe
+      frame index (P0-06 — interpolated ids are rejected until BTC confirms Q-05).
     """
     path = Path(filepath)
     errors: list[dict] = []
@@ -194,26 +258,37 @@ def validate_aic_ranked_csv(filepath: str) -> dict[str, Any]:
             "warnings": [],
         }
 
+    corpus_videos: set[str] | None = None
+    corpus_mapped: set[tuple[str, int]] | None = None
+    if corpus_dir is not None:
+        try:
+            corpus_videos, corpus_mapped = _load_corpus_membership(corpus_dir)
+        except Exception as e:  # noqa: BLE001 - surface any corpus load failure as an error
+            errors.append({"row": 0, "field": "corpus", "message": f"corpus load failed: {e}"})
+
     by_query: dict[str, list[tuple[int, dict]]] = {}
     for i, row in enumerate(rows):
         qid = row.get("query_id", "").strip()
         if not qid:
             errors.append({"row": i + 2, "field": "query_id", "message": "Empty query_id"})
             continue
-        if not row.get("video_id", "").strip():
+        video_id = row.get("video_id", "").strip()
+        if not video_id:
             errors.append({"row": i + 2, "field": "video_id", "message": "Empty video_id"})
         try:
-            rank = int(row.get("rank", ""))
+            int(row.get("rank", ""))
         except (TypeError, ValueError):
             errors.append(
                 {"row": i + 2, "field": "rank", "message": f"rank not an int: {row.get('rank')!r}"}
             )
             continue
         frame_id_raw = row.get("frame_id", "").strip()
+        frame_ids: list[int] = []
         if frame_id_raw:
+            bad_segment = False
             for part in frame_id_raw.split(","):
                 try:
-                    int(part)
+                    frame_ids.append(int(part))
                 except ValueError:
                     errors.append(
                         {
@@ -222,7 +297,21 @@ def validate_aic_ranked_csv(filepath: str) -> dict[str, Any]:
                             "message": f"frame_id segment not an int: {part!r}",
                         }
                     )
+                    bad_segment = True
                     break
+            if not bad_segment:
+                _check_type_and_corpus(
+                    errors,
+                    i + 2,
+                    qid,
+                    video_id,
+                    row,
+                    frame_ids,
+                    manifest,
+                    corpus_videos,
+                    corpus_mapped,
+                    mapped_only,
+                )
         else:
             errors.append({"row": i + 2, "field": "frame_id", "message": "Empty frame_id"})
         by_query.setdefault(qid, []).append((i + 2, row))
@@ -250,7 +339,36 @@ def validate_aic_ranked_csv(filepath: str) -> dict[str, Any]:
             ranks_seen.add(rank)
         expected = set(range(1, len(entries) + 1))
         if ranks_seen and ranks_seen != expected and len(entries) <= AIC_RANKED_CSV_MAX_SLOTS:
-            warnings.append(f"{qid}: ranks {sorted(ranks_seen)} are not contiguous 1..N")
+            errors.append(
+                {
+                    "row": entries[0][0],
+                    "field": "rank",
+                    "message": f"{qid}: ranks {sorted(ranks_seen)} are not contiguous 1..N",
+                }
+            )
+
+        if expect_slots is not None and len(entries) < expect_slots:
+            msg = f"{qid}: {len(entries)} slots < expected {expect_slots}"
+            if strict_slots:
+                errors.append({"row": entries[0][0], "field": "query_id", "message": msg})
+            else:
+                warnings.append(msg)
+
+    if manifest is not None:
+        for qid in manifest:
+            if qid not in by_query:
+                errors.append(
+                    {
+                        "row": 0,
+                        "field": "query_id",
+                        "message": f"missing query in submission: {qid}",
+                    }
+                )
+        for qid in by_query:
+            if qid not in manifest:
+                errors.append(
+                    {"row": 0, "field": "query_id", "message": f"query not in manifest: {qid}"}
+                )
 
     return {
         "valid": len(errors) == 0,
@@ -259,6 +377,65 @@ def validate_aic_ranked_csv(filepath: str) -> dict[str, Any]:
         "errors": errors,
         "warnings": warnings,
     }
+
+
+def _check_type_and_corpus(
+    errors: list[dict],
+    row_no: int,
+    qid: str,
+    video_id: str,
+    row: dict,
+    frame_ids: list[int],
+    manifest: dict[str, dict[str, Any]] | None,
+    corpus_videos: set[str] | None,
+    corpus_mapped: set[tuple[str, int]] | None,
+    mapped_only: bool,
+) -> None:
+    """Per-row type/cardinality (manifest) and membership (corpus) checks."""
+    if manifest is not None and qid in manifest:
+        spec = manifest[qid]
+        qtype = spec["type"]
+        if qtype == "trake":
+            n_events = spec["n_events"]
+            if n_events is not None and len(frame_ids) != n_events:
+                errors.append(
+                    {
+                        "row": row_no,
+                        "field": "frame_id",
+                        "message": f"{qid}: trake row has {len(frame_ids)} frames, "
+                        f"expected {n_events}",
+                    }
+                )
+        else:  # kis / qa: exactly one frame
+            if len(frame_ids) != 1:
+                errors.append(
+                    {
+                        "row": row_no,
+                        "field": "frame_id",
+                        "message": f"{qid}: {qtype} row has {len(frame_ids)} frames, expected 1",
+                    }
+                )
+            if qtype == "qa" and not (row.get("answer_text", "") or "").strip():
+                errors.append(
+                    {"row": row_no, "field": "answer_text", "message": f"{qid}: empty qa answer"}
+                )
+
+    if corpus_videos is not None:
+        if video_id and video_id not in corpus_videos:
+            errors.append(
+                {"row": row_no, "field": "video_id", "message": f"unknown video_id: {video_id}"}
+            )
+        elif mapped_only and corpus_mapped is not None:
+            for fid in frame_ids:
+                if (video_id, fid) not in corpus_mapped:
+                    errors.append(
+                        {
+                            "row": row_no,
+                            "field": "frame_id",
+                            "message": f"{video_id}:{fid} is not a mapped keyframe frame_id",
+                        }
+                    )
+                    break
 
 
 def main() -> None:
@@ -273,12 +450,42 @@ def main() -> None:
     parser.add_argument(
         "--db-path", default="data/vmars.db", help="Database for frame_id validation"
     )
+    parser.add_argument(
+        "--query-manifest",
+        help="aic_ranked_csv only: JSONL {query_id, type, n_events?} enabling "
+        "coverage + per-type (empty-qa / trake-cardinality) checks",
+    )
+    parser.add_argument(
+        "--corpus-dir",
+        help="aic_ranked_csv only: built corpus to check video_id membership",
+    )
+    parser.add_argument(
+        "--mapped-only",
+        action="store_true",
+        help="aic_ranked_csv only (needs --corpus-dir): reject frame_ids that are "
+        "not real keyframe frame indices (P0-06 / BTC Q-05)",
+    )
+    parser.add_argument(
+        "--expect-slots",
+        type=int,
+        help="aic_ranked_csv only: warn (or error with --strict-slots) when a "
+        "query has fewer than this many slots",
+    )
+    parser.add_argument("--strict-slots", action="store_true", help="make --expect-slots an error")
     args = parser.parse_args()
 
     print(f"[validate] Checking: {args.file} (format: {args.format})")
     result: dict[str, Any]
     if args.format == "aic_ranked_csv":
-        result = validate_aic_ranked_csv(args.file)
+        manifest = load_query_manifest(args.query_manifest) if args.query_manifest else None
+        result = validate_aic_ranked_csv(
+            args.file,
+            manifest=manifest,
+            corpus_dir=args.corpus_dir,
+            mapped_only=args.mapped_only,
+            expect_slots=args.expect_slots,
+            strict_slots=args.strict_slots,
+        )
     else:
         result = validate_csv(args.file, db_path=args.db_path)
 
