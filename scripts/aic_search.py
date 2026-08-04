@@ -31,10 +31,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from backend.aic.corpus import DEFAULT_CORPUS_DIR, Corpus, load_corpus  # noqa: E402
 from backend.aic.densify import (  # noqa: E402
-    DEFAULT_DENSITY_PLAN,
     MAPPED_ONLY_DENSITY_PLAN,
     NeighborSpans,
     SlotFrame,
+    count_interpolated,
     fill_slots_dense,
 )
 from backend.aic.encoder import ClipTextEncoder  # noqa: E402
@@ -106,7 +106,7 @@ def run_query(
     corpus,
     media: MediaInfoStore,
     spans: NeighborSpans,
-    density_plan: tuple[int, ...] = DEFAULT_DENSITY_PLAN,
+    density_plan: tuple[int, ...] = MAPPED_ONLY_DENSITY_PLAN,
     objects: ObjectIndex | None = None,
     lexical_text: str | None = None,
     lexical_mode: str = DEFAULT_LEXICAL_MODE,
@@ -157,7 +157,7 @@ def build_review_rows(
     for rank, s in enumerate(slots, start=1):
         if len(rows) >= review_top:
             break
-        if s.offset != 0:
+        if s.is_interpolated:
             continue
         anchor = corpus.rows[s.anchor_row]
         info = media.get(s.video_id)
@@ -304,6 +304,9 @@ def main() -> None:
             objects,
             lexical_mode=args.lexical_mode,
         )
+        interpolated = count_interpolated(slots)
+        level = "WARNING: " if interpolated else ""
+        print(f"[aic_search] {level}slots: {len(slots)} total, {interpolated} interpolated")
         print(f"[aic_search] encoding (CLIP) / boosting (lexical) with: {args.query!r}")
         answers = build_answers(args.type, slots)
         print(f"[aic_search] '{args.query}' -> {len(answers)} slots in {time.time() - t0:.2f}s")
@@ -345,6 +348,9 @@ def main() -> None:
                 lexical_text=lexical_text,
                 lexical_mode=args.lexical_mode,
             )
+            interpolated = count_interpolated(slots)
+            level = "WARNING: " if interpolated else ""
+            print(f"[aic_search] {level}slots: {len(slots)} total, {interpolated} interpolated")
             query_answers[qid] = build_answers(entry_type, slots)
             if args.review_out:
                 review_rows.extend(build_review_rows(qid, slots, corpus, media, args.review_top))

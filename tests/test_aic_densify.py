@@ -6,8 +6,10 @@ import unittest
 
 from backend.aic.corpus import Corpus, CorpusRow
 from backend.aic.densify import (
-    DEFAULT_DENSITY_PLAN,
+    INTERPOLATING_DENSITY_PLAN,
+    MAPPED_ONLY_DENSITY_PLAN,
     NeighborSpans,
+    count_interpolated,
     densify_candidates,
     expand_anchor,
     fill_slots_dense,
@@ -141,13 +143,13 @@ def _diverse_pool(n_shots: int, video_id: str = "v1") -> tuple[list[CorpusRow], 
 
 
 class FillSlotsDenseTests(unittest.TestCase):
-    def test_all_ones_plan_matches_fill_slots_exactly(self) -> None:
+    def test_default_plan_matches_fill_slots_exactly(self) -> None:
         rows, candidates = _diverse_pool(200)
         corpus = _make_corpus(rows)
         spans = NeighborSpans.from_corpus(corpus)
 
         flat = fill_slots(candidates)
-        dense = fill_slots_dense(candidates, spans, density_plan=(1, 1, 1, 1, 1))
+        dense = fill_slots_dense(candidates, spans)
 
         self.assertEqual(len(flat), len(dense))
         for f, d in zip(flat, dense):
@@ -160,7 +162,7 @@ class FillSlotsDenseTests(unittest.TestCase):
         spans = NeighborSpans.from_corpus(corpus)
 
         flat = fill_slots(candidates)
-        dense = fill_slots_dense(candidates, spans, density_plan=DEFAULT_DENSITY_PLAN)
+        dense = fill_slots_dense(candidates, spans, density_plan=INTERPOLATING_DENSITY_PLAN)
 
         # Tiers 1-3 cumulative = 1 + 4 + 15 = 20 slots; R@1/R@5/R@20 must never
         # regress regardless of density applied to the cheap tail tiers.
@@ -173,20 +175,42 @@ class FillSlotsDenseTests(unittest.TestCase):
         corpus = _make_corpus(rows)
         spans = NeighborSpans.from_corpus(corpus)
 
-        dense = fill_slots_dense(candidates, spans)
-        self.assertEqual(len(dense), 100)
-        keys = [(s.video_id, s.frame_id) for s in dense]
-        self.assertEqual(len(keys), len(set(keys)))
+        for plan in (MAPPED_ONLY_DENSITY_PLAN, INTERPOLATING_DENSITY_PLAN):
+            with self.subTest(plan=plan):
+                dense = fill_slots_dense(candidates, spans, density_plan=plan)
+                self.assertEqual(len(dense), 100)
+                keys = [(s.video_id, s.frame_id) for s in dense]
+                self.assertEqual(len(keys), len(set(keys)))
 
     def test_densified_tiers_produce_more_than_one_frame_per_anchor(self) -> None:
         rows, candidates = _diverse_pool(200)
         corpus = _make_corpus(rows)
         spans = NeighborSpans.from_corpus(corpus)
 
-        dense = fill_slots_dense(candidates, spans, density_plan=DEFAULT_DENSITY_PLAN)
+        dense = fill_slots_dense(candidates, spans, density_plan=INTERPOLATING_DENSITY_PLAN)
         # Tier 5 (last 50 slots, density 3) should include some nonzero offsets.
         tail = dense[50:100]
         self.assertTrue(any(s.offset != 0 for s in tail))
+
+    def test_default_plan_is_mapped_only(self) -> None:
+        rows, candidates = _diverse_pool(200)
+        corpus = _make_corpus(rows)
+        spans = NeighborSpans.from_corpus(corpus)
+        mapped = {row.frame_idx for row in rows}
+
+        slots = fill_slots_dense(candidates, spans)
+
+        self.assertTrue(all(slot.offset == 0 for slot in slots))
+        self.assertTrue(all(slot.frame_id in mapped for slot in slots))
+
+    def test_count_interpolated(self) -> None:
+        rows, candidates = _diverse_pool(200)
+        spans = NeighborSpans.from_corpus(_make_corpus(rows))
+
+        mapped = fill_slots_dense(candidates, spans)
+        interpolated = fill_slots_dense(candidates, spans, density_plan=INTERPOLATING_DENSITY_PLAN)
+        self.assertEqual(count_interpolated(mapped), 0)
+        self.assertGreater(count_interpolated(interpolated), 0)
 
     def test_mismatched_lengths_raise(self) -> None:
         rows, candidates = _diverse_pool(10)

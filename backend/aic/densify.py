@@ -19,10 +19,14 @@ Design (strategy doc R-01 + plan A1): ``R@k = max`` over the first ``k``
 answers, so **tiers 1-3 (the first 20 slots) are left at density 1** — R@1/
 R@5/R@20 cannot regress no matter how narrow or wide the true window turns
 out to be. Only tiers 4-5 (ranks 21-100, the cheap slots) trade some shot
-diversity for frame density. ``DEFAULT_DENSITY_PLAN`` is a parameter, not a
+diversity for frame density. ``INTERPOLATING_DENSITY_PLAN`` is an opt-in plan, not a
 hard-coded assumption, because the true window width is still an open
 question to BTC (Q-01 in the strategy doc) — flip it to all-1s to reproduce
 ``slots.fill_slots`` exactly, or push density higher once Q-01 is answered.
+The mapped-only plan is the domain default while BTC Q-05 remains unresolved.
+On the measured real corpus, the interpolating plan emitted 48/100 frame ids
+that were not shipped keyframes, so enabling it is a deliberate rules/quality
+trade-off rather than a safe default.
 """
 
 from __future__ import annotations
@@ -36,12 +40,12 @@ from backend.aic.slots import DEFAULT_TIER_SIZES, pick_diverse
 # Frames submitted per anchor, by tier (same tier order as DEFAULT_TIER_SIZES:
 # rank bands 1 / 2-5 / 6-20 / 21-50 / 51-100). Tiers 1-3 stay at density 1 so
 # R@1/R@5/R@20 can never regress (see module docstring); 4-5 densify.
-DEFAULT_DENSITY_PLAN: tuple[int, ...] = (1, 1, 1, 2, 3)
+INTERPOLATING_DENSITY_PLAN: tuple[int, ...] = (1, 1, 1, 2, 3)
 
 # Safe production default: submit ONLY real keyframe frame_ids. Interpolated ids
 # (density > 1) are frame indices with no shipped keyframe/image; whether BTC
 # accepts them is unresolved (Q-05), and an unmapped id could fail the whole
-# file. aic_search defaults to this; a user can opt into DEFAULT_DENSITY_PLAN
+# file. aic_search defaults to this; a user can opt into INTERPOLATING_DENSITY_PLAN
 # (or any plan) explicitly once Q-05 is answered. See docs/Reports/Problem.md.
 MAPPED_ONLY_DENSITY_PLAN: tuple[int, ...] = (1, 1, 1, 1, 1)
 
@@ -60,6 +64,16 @@ class SlotFrame:
     anchor_row: int
     offset: int
     score: float
+
+    @property
+    def is_interpolated(self) -> bool:
+        """True when this slot's frame_id has no shipped keyframe (Q-05)."""
+        return self.offset != 0
+
+
+def count_interpolated(slots: list[SlotFrame]) -> int:
+    """Count slots that contain an interpolated rather than mapped frame id."""
+    return sum(slot.is_interpolated for slot in slots)
 
 
 @dataclass(frozen=True)
@@ -172,7 +186,7 @@ def fill_slots_dense(
     candidates: list[Candidate],
     spans: NeighborSpans,
     tier_sizes: tuple[int, ...] = DEFAULT_TIER_SIZES,
-    density_plan: tuple[int, ...] = DEFAULT_DENSITY_PLAN,
+    density_plan: tuple[int, ...] = MAPPED_ONLY_DENSITY_PLAN,
 ) -> list[SlotFrame]:
     """Fill up to ``sum(tier_sizes)`` slots, densifying anchors within each tier.
 
@@ -184,6 +198,10 @@ def fill_slots_dense(
     at density 1 doesn't depend on the density value at all, and
     ``expand_anchor(..., k=1)`` always returns just the anchor's own frame_id.
 
+
+    The mapped-only plan is the safe default while Q-05 remains unresolved.
+    The explicit interpolating plan emitted 48/100 unmapped frame ids in the
+    measured real-corpus run and is therefore a deliberate quality/rules trade-off.
     If a tier still falls short of ``size`` after exhausting its anchors at
     the planned density, squeeze more interpolated frames out of those same
     anchors (higher per-anchor ``k``) before falling back to plain keyframes
