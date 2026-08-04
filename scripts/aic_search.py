@@ -40,7 +40,11 @@ from backend.aic.densify import (  # noqa: E402
 from backend.aic.encoder import ClipTextEncoder  # noqa: E402
 from backend.aic.media_info import DEFAULT_MEDIA_INFO_DIR, MediaInfoStore  # noqa: E402
 from backend.aic.objects import DEFAULT_OBJECTS_INDEX_PATH, ObjectIndex  # noqa: E402
-from backend.aic.retrieval import retrieve_candidates  # noqa: E402
+from backend.aic.retrieval import (  # noqa: E402
+    DEFAULT_LEXICAL_MODE,
+    LEXICAL_MODES,
+    retrieve_candidates,
+)
 from backend.aic.scoring import KISAnswer, QAAnswer  # noqa: E402
 from backend.aic.submission import export_answers_aic_ranked_csv  # noqa: E402
 
@@ -105,6 +109,7 @@ def run_query(
     density_plan: tuple[int, ...] = DEFAULT_DENSITY_PLAN,
     objects: ObjectIndex | None = None,
     lexical_text: str | None = None,
+    lexical_mode: str = DEFAULT_LEXICAL_MODE,
 ) -> list[SlotFrame]:
     """Encode ``vector_text`` for CLIP search; boost with ``lexical_text``.
 
@@ -120,6 +125,7 @@ def run_query(
         query_text=lexical_text if lexical_text is not None else vector_text,
         media=media,
         objects=objects,
+        lexical_mode=lexical_mode,
     )
     return fill_slots_dense(candidates, spans, density_plan=density_plan)
 
@@ -234,6 +240,13 @@ def main() -> None:
         "(build it first with pipelines/build_aic_objects.py)",
     )
     parser.add_argument("--objects-index", default=str(DEFAULT_OBJECTS_INDEX_PATH))
+    parser.add_argument(
+        "--lexical-mode",
+        choices=LEXICAL_MODES,
+        default=DEFAULT_LEXICAL_MODE,
+        help="metadata boost scorer: 'bm25' (default, IDF-weighted) or 'overlap' "
+        "(the original unweighted token fraction, for ablation)",
+    )
     args = parser.parse_args()
 
     if not args.query and not args.queries_file:
@@ -276,7 +289,15 @@ def main() -> None:
     if args.query:
         t0 = time.time()
         slots = run_query(
-            args.query_id, args.query, encoder, corpus, media, spans, density_plan, objects
+            args.query_id,
+            args.query,
+            encoder,
+            corpus,
+            media,
+            spans,
+            density_plan,
+            objects,
+            lexical_mode=args.lexical_mode,
         )
         print(f"[aic_search] encoding (CLIP) / boosting (lexical) with: {args.query!r}")
         answers = build_answers(args.type, slots)
@@ -317,6 +338,7 @@ def main() -> None:
                 density_plan,
                 objects,
                 lexical_text=lexical_text,
+                lexical_mode=args.lexical_mode,
             )
             query_answers[qid] = build_answers(entry_type, slots)
             if args.review_out:

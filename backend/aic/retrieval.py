@@ -8,12 +8,12 @@ precision, so we only ever widen, never prune, on metadata signals.
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 
 import numpy as np
 
 from backend.aic.corpus import Corpus, CorpusRow
+from backend.aic.lexical import tokenize
 from backend.aic.media_info import MediaInfoStore
 from backend.aic.objects import ObjectIndex
 
@@ -21,6 +21,14 @@ from backend.aic.objects import ObjectIndex
 # a video's metadata search_text. Small relative to typical cosine score
 # spread (0.2-0.4) so it nudges ranking without dominating it.
 METADATA_BOOST_WEIGHT = 0.05
+
+# How the metadata boost scores a query against a video's metadata text:
+#   "bm25"    - IDF-weighted, length-normalized (default; see backend/aic/lexical.py)
+#   "overlap" - the original unweighted fraction-of-query-tokens-present
+# Both return a value in [0, 1] and are scaled by METADATA_BOOST_WEIGHT, so
+# this is a straight A/B knob for the ablation P2-05 asks for once GT exists.
+LEXICAL_MODES = ("bm25", "overlap")
+DEFAULT_LEXICAL_MODE = "bm25"
 
 # Soft boost added when the query's lexical tokens appear in this exact
 # keyframe's detected object labels (backend/aic/objects.py). Weighted below
@@ -30,19 +38,32 @@ METADATA_BOOST_WEIGHT = 0.05
 # soft-boost-only design (never a hard filter — see module docstring).
 OBJECT_BOOST_WEIGHT = 0.03
 
-_TOKEN_RE = re.compile(r"[\w]+", re.UNICODE)
-
 
 def _tokenize(text: str) -> set[str]:
-    return {t.lower() for t in _TOKEN_RE.findall(text) if len(t) > 2}
+    """Distinct lexical tokens of ``text``.
+
+    Delegates to ``lexical.tokenize``, which keeps short tokens — the old
+    ``len(t) > 2`` rule dropped 15.7% of the Vietnamese metadata vocabulary
+    (``gà``, ``ăn``, ``vị``, ``tv``) along with the stopwords it was aimed at.
+    """
+    return set(tokenize(text))
 
 
 @dataclass(frozen=True)
 class Candidate:
-    """One retrieval candidate: a corpus row with its score and identity."""
+    """One retrieval candidate: a corpus row with its score and identity.
+
+    ``frame_override`` lets a caller submit a frame_id *other* than the anchor
+    keyframe's own — an interpolated id between two keyframes (see
+    ``densify.expand_anchor``). It is ``None`` for an ordinary keyframe
+    candidate, which is every candidate the KIS/Q&A path produces; only TRAKE's
+    opt-in frame densification sets it. The row is still carried so temporal
+    ordering, shot identity and provenance keep working.
+    """
 
     row: CorpusRow
     score: float
+    frame_override: int | None = None
 
     @property
     def video_id(self) -> str:
@@ -50,17 +71,38 @@ class Candidate:
 
     @property
     def frame_id(self) -> int:
-        return self.row.frame_idx
+        return self.row.frame_idx if self.frame_override is None else self.frame_override
+
+    @property
+    def is_interpolated(self) -> bool:
+        """True when this candidate's frame_id has no shipped keyframe (Q-05)."""
+        return self.frame_override is not None and self.frame_override != self.row.frame_idx
 
     @property
     def shot_key(self) -> tuple[str, int]:
         return (self.row.video_id, self.row.shot_id)
 
 
-def metadata_boost(query_tokens: set[str], media: MediaInfoStore, video_id: str) -> float:
-    """Fraction of query tokens found in the video's metadata text, in [0, 1]."""
+def metadata_boost(
+    query_tokens: set[str],
+    media: MediaInfoStore,
+    video_id: str,
+    mode: str = DEFAULT_LEXICAL_MODE,
+) -> float:
+    """Lexical match of the query against a video's metadata text, in [0, 1].
+
+    ``mode="bm25"`` (default) weights each query term by IDF and normalizes by
+    document length, so a hit on a rare proper noun outweighs a hit on ``và``.
+    ``mode="overlap"`` is the original unweighted token-overlap fraction, kept
+    so the two can be compared head to head on real GT.
+    """
     if not query_tokens:
         return 0.0
+    if mode == "bm25":
+        return media.bm25.score(query_tokens, video_id)
+    if mode != "overlap":
+        raise ValueError(f"unknown lexical mode: {mode!r} (use one of {LEXICAL_MODES})")
+
     info = media.get(video_id)
     if info is None:
         return 0.0
@@ -94,6 +136,7 @@ def retrieve_candidates(
     boost_weight: float = METADATA_BOOST_WEIGHT,
     objects: ObjectIndex | None = None,
     object_boost_weight: float = OBJECT_BOOST_WEIGHT,
+    lexical_mode: str = DEFAULT_LEXICAL_MODE,
 ) -> list[Candidate]:
     """Retrieve top_k candidates: cosine search + optional soft metadata/object boosts.
 
@@ -114,7 +157,9 @@ def retrieve_candidates(
         boosted = score
         if media is not None and query_tokens:
             if row.video_id not in boost_cache:
-                boost_cache[row.video_id] = metadata_boost(query_tokens, media, row.video_id)
+                boost_cache[row.video_id] = metadata_boost(
+                    query_tokens, media, row.video_id, mode=lexical_mode
+                )
             boosted += boost_weight * boost_cache[row.video_id]
         if objects is not None and query_tokens:
             boosted += object_boost_weight * object_boost(

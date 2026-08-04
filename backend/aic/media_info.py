@@ -20,6 +20,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
+from backend.aic.lexical import BM25Index
+
 DEFAULT_MEDIA_INFO_DIR = Path("data/media-info-aic25-b1/media-info")
 
 
@@ -95,6 +97,19 @@ class MediaInfoStore:
         # Files that failed to parse — surfaced for reporting instead of a silent
         # skip (P2-04). Empty for a clean load.
         self.corrupt_files: list[str] = corrupt_files or []
+        self._bm25: BM25Index | None = None
+
+    @property
+    def bm25(self) -> BM25Index:
+        """BM25 index over every video's ``search_text``, built once on demand.
+
+        Lazy because building it tokenizes all 873 documents, which is wasted
+        work for callers that only ever do ``get(video_id)`` (the review sheet
+        builder, the corpus report). Retrieval touches it once per process.
+        """
+        if self._bm25 is None:
+            self._bm25 = BM25Index({vid: info.search_text for vid, info in self.infos.items()})
+        return self._bm25
 
     @classmethod
     def load(
