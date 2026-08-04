@@ -15,8 +15,8 @@ from tempfile import TemporaryDirectory
 import numpy as np
 import pytest
 
+from backend.aic.corpus import CORPUS_SCHEMA_VERSION, CorpusRow, load_corpus, save_corpus
 from backend.aic.corpus import Corpus as CorpusObj
-from backend.aic.corpus import CorpusRow, load_corpus, save_corpus
 from backend.aic.keyframe_map import parse_map_keyframes_csv
 
 
@@ -87,16 +87,68 @@ class LoadCorpusIntegrityTests(unittest.TestCase):
             with pytest.raises(ValueError, match="dim mismatch"):
                 load_corpus(d)
 
-    def test_hash_mismatch_raises_only_when_verifying(self) -> None:
+    def test_hash_mismatch_raises_by_default(self) -> None:
         with TemporaryDirectory() as tmp:
             d = Path(tmp) / "corpus"
             rows = [CorpusRow(row=0, video_id="V1", n=1, frame_idx=100, pts_time=0.0, shot_id=0)]
             save_corpus(CorpusObj(features=np.zeros((1, 512), dtype=np.float32), rows=rows), d)
             # Corrupt features after the hash was recorded.
             np.save(d / "features.npy", np.ones((1, 512), dtype=np.float32))
-            load_corpus(d)  # no hash check -> still loads (count/dim unchanged)
             with pytest.raises(ValueError, match="sha256"):
-                load_corpus(d, verify_hash=True)
+                load_corpus(d)
+
+    def test_missing_meta_raises_with_rebuild_command(self) -> None:
+        with TemporaryDirectory() as tmp:
+            d = Path(tmp) / "corpus"
+            _write_corpus(d, 1, [_row(0, 1)])
+
+            with pytest.raises(ValueError, match=r"build_aic_corpus\.py --out"):
+                load_corpus(d)
+
+    def test_missing_hash_raises(self) -> None:
+        with TemporaryDirectory() as tmp:
+            d = Path(tmp) / "corpus"
+            _write_corpus(d, 1, [_row(0, 1)])
+            (d / "meta.json").write_text(
+                json.dumps(
+                    {
+                        "schema_version": CORPUS_SCHEMA_VERSION,
+                        "dim": 512,
+                        "n_rows": 1,
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            with pytest.raises(ValueError, match="features_sha256"):
+                load_corpus(d)
+
+    def test_schema_mismatch_raises_even_without_hash_verification(self) -> None:
+        with TemporaryDirectory() as tmp:
+            d = Path(tmp) / "corpus"
+            _write_corpus(d, 1, [_row(0, 1)])
+            (d / "meta.json").write_text(
+                json.dumps(
+                    {
+                        "schema_version": CORPUS_SCHEMA_VERSION - 1,
+                        "dim": 512,
+                        "n_rows": 1,
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            with pytest.raises(ValueError, match="schema_version"):
+                load_corpus(d, verify_hash=False)
+
+    def test_verify_hash_false_loads_legacy_artifact(self) -> None:
+        with TemporaryDirectory() as tmp:
+            d = Path(tmp) / "corpus"
+            _write_corpus(d, 1, [_row(0, 1)])
+
+            loaded = load_corpus(d, verify_hash=False)
+
+            assert len(loaded.rows) == 1
 
 
 class KeyframeMapValidationTests(unittest.TestCase):

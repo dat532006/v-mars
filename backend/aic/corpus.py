@@ -44,6 +44,16 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def _stale_corpus_error(corpus_dir: Path, problem: str) -> ValueError:
+    """Build a fail-closed error that includes the supported recovery path."""
+    return ValueError(
+        f"{corpus_dir}: {problem}. Artifact predates corpus schema "
+        f"v{CORPUS_SCHEMA_VERSION} or was not written by save_corpus; rebuild with "
+        f"`py pipelines/build_aic_corpus.py --out {corpus_dir}` "
+        f"(or inspect a legacy artifact with verify_hash=False)."
+    )
+
+
 # Shot-grouping defaults. A new shot starts when adjacent-keyframe cosine drops
 # below SHOT_COS_THRESHOLD or the time gap exceeds SHOT_TIME_GAP_S. Tunable.
 SHOT_COS_THRESHOLD = 0.80
@@ -194,18 +204,16 @@ def save_corpus(corpus: Corpus, out_dir: Path | str = DEFAULT_CORPUS_DIR) -> dic
     return meta
 
 
-def load_corpus(
-    corpus_dir: Path | str = DEFAULT_CORPUS_DIR, *, verify_hash: bool = False
-) -> Corpus:
+def load_corpus(corpus_dir: Path | str = DEFAULT_CORPUS_DIR, *, verify_hash: bool = True) -> Corpus:
     """Load a previously built corpus, failing closed on any integrity violation.
 
     The load path is a trust boundary: a corrupt, stale, or mismatched artifact
     (features/rows out of sync, non-contiguous rows, duplicate identities, wrong
     dim/dtype) would silently mis-map every retrieval hit to the wrong original
     frame_id — the single worst failure mode in the pipeline (P0-05). Each check
-    raises ``ValueError`` with a specific message rather than loading. Pass
-    ``verify_hash=True`` to also recompute and compare the sha256 recorded in
-    ``meta.json`` (skips large-file hashing by default for speed).
+    raises ``ValueError`` with a specific message rather than loading. Hash
+    verification is on by default; pass ``verify_hash=False`` only to inspect a
+    legacy artifact whose schema is not explicitly incompatible.
     """
     corpus_dir = Path(corpus_dir)
     features_path = corpus_dir / "features.npy"
@@ -249,7 +257,10 @@ def load_corpus(
     if len(identities) != len(rows):
         raise ValueError(f"{rows_path}: duplicate (video_id, n) identity in corpus rows")
 
-    # 4. dim/dtype must match meta.json when present.
+    # 4. dim/count must match meta.json when present. These checks intentionally
+    # precede the schema gate so an otherwise-obvious shape mismatch remains the
+    # primary diagnosis for a legacy meta file.
+    meta: dict | None = None
     if meta_path.exists():
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
         if meta.get("dim") is not None and int(meta["dim"]) != features.shape[1]:
@@ -260,11 +271,29 @@ def load_corpus(
             raise ValueError(
                 f"corpus n_rows mismatch: meta says {meta['n_rows']}, loaded {len(rows)}"
             )
-        if verify_hash:
-            for name, path in (("features_sha256", features_path), ("rows_sha256", rows_path)):
-                recorded = meta.get(name)
-                if recorded and recorded != _sha256(path):
-                    raise ValueError(f"{path}: sha256 does not match meta.json ({name})")
+
+    # 5. An explicit incompatible schema is never safe, even when the caller
+    # skips the comparatively expensive file hashing.
+    if meta is not None and meta.get("schema_version") is not None:
+        if int(meta["schema_version"]) != CORPUS_SCHEMA_VERSION:
+            raise _stale_corpus_error(
+                corpus_dir,
+                f"schema_version={meta['schema_version']} does not match "
+                f"required schema_version={CORPUS_SCHEMA_VERSION}",
+            )
+
+    # 6. The verified production path requires complete build provenance.
+    if verify_hash:
+        if meta is None:
+            raise _stale_corpus_error(corpus_dir, "missing meta.json")
+        if meta.get("schema_version") is None:
+            raise _stale_corpus_error(corpus_dir, "meta.json missing schema_version")
+        for name, path in (("features_sha256", features_path), ("rows_sha256", rows_path)):
+            recorded = meta.get(name)
+            if not recorded:
+                raise _stale_corpus_error(corpus_dir, f"meta.json missing {name}")
+            if recorded != _sha256(path):
+                raise _stale_corpus_error(path.parent, f"{path.name} sha256 mismatch ({name})")
 
     return Corpus(features=features, rows=rows)
 

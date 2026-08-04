@@ -168,7 +168,7 @@ def _load_corpus_membership(corpus_dir: str | Path) -> tuple[set[str], set[tuple
     """
     from backend.aic.corpus import load_corpus
 
-    corpus = load_corpus(corpus_dir)
+    corpus = load_corpus(corpus_dir, verify_hash=True)
     videos = {r.video_id for r in corpus.rows}
     mapped = {(r.video_id, r.frame_idx) for r in corpus.rows}
     return videos, mapped

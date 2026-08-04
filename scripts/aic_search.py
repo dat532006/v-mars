@@ -200,6 +200,11 @@ def main() -> None:
     parser.add_argument("--query-id", default="q_adhoc")
     parser.add_argument("--queries-file", help="JSONL of {id, query|query_en|query_vi}")
     parser.add_argument("--corpus-dir", default=str(DEFAULT_CORPUS_DIR))
+    parser.add_argument(
+        "--skip-corpus-hash-check",
+        action="store_true",
+        help="skip corpus sha256 verification for legacy/ad-hoc inspection only",
+    )
     parser.add_argument("--media-dir", default=str(DEFAULT_MEDIA_INFO_DIR))
     parser.add_argument(
         "--manifest",
@@ -261,7 +266,7 @@ def main() -> None:
         )
 
     print(f"[aic_search] loading corpus from {args.corpus_dir} ...")
-    corpus = load_corpus(args.corpus_dir)
+    corpus = load_corpus(args.corpus_dir, verify_hash=not args.skip_corpus_hash_check)
     spans = NeighborSpans.from_corpus(corpus)
     if args.manifest:
         media_dirs = [row["media_info_dir"] for row in _load_manifest_media_dirs(args.manifest)]

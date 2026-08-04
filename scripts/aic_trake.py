@@ -252,6 +252,11 @@ def main() -> None:
     )
     parser.add_argument("--query-id", default="t_adhoc")
     parser.add_argument("--corpus-dir", default=str(DEFAULT_CORPUS_DIR))
+    parser.add_argument(
+        "--skip-corpus-hash-check",
+        action="store_true",
+        help="skip corpus sha256 verification for legacy/ad-hoc inspection only",
+    )
     parser.add_argument("-o", "--output", default="submissions/aic_trake_output.csv")
     parser.add_argument("--stage1-videos", type=int, default=DEFAULT_STAGE1_VIDEOS)
     parser.add_argument(
@@ -289,7 +294,7 @@ def main() -> None:
         parser.error("provide a queries file or repeated --event flags")
 
     print(f"[aic_trake] loading corpus from {args.corpus_dir} ...")
-    corpus = load_corpus(args.corpus_dir)
+    corpus = load_corpus(args.corpus_dir, verify_hash=not args.skip_corpus_hash_check)
     by_video = group_rows_by_video(corpus)
     spans = NeighborSpans.from_corpus(corpus) if args.density > 1 else None
     encoder = ClipTextEncoder()
