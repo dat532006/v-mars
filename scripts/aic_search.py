@@ -262,10 +262,23 @@ def main() -> None:
     objects = None
     if args.use_objects:
         objects = ObjectIndex.load(args.objects_index)
+        corpus_videos = {row.video_id for row in corpus.rows}
+        covered = len(objects.videos_covered & corpus_videos)
+        pct = 100.0 * covered / len(corpus_videos) if corpus_videos else 0.0
         print(
             f"[aic_search] loaded object index: {len(objects)} keyframe rows, "
-            f"{len(objects.videos_covered)} videos covered"
+            f"{covered}/{len(corpus_videos)} corpus videos covered ({pct:.1f}%)"
         )
+        # The object boost is dead weight if the index barely overlaps the
+        # corpus — a truncated/partial objects download (7/873 videos was the
+        # shipped-artifact defect) makes --use-objects a silent no-op rather
+        # than an error. Warn loudly instead of pretending the channel is live.
+        if pct < 90.0:
+            print(
+                f"[aic_search] WARNING: object index covers only {pct:.1f}% of corpus videos; "
+                "the object boost is inactive for the rest. Rebuild it from a complete "
+                "objects-aic25-b* download via pipelines/build_aic_objects.py"
+            )
     encoder = ClipTextEncoder()
 
     query_answers: dict[str, list] = {}

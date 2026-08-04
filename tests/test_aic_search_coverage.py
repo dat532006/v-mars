@@ -72,6 +72,42 @@ class SearchCoverageGateTests(unittest.TestCase):
             assert res.returncode == 1
             assert not (tmp_path / "out.csv").exists()
 
+    def test_object_index_low_coverage_warns(self) -> None:
+        # An objects index that overlaps almost none of the corpus makes the
+        # object boost a silent no-op; the CLI must warn instead (P0-05 residual).
+        with TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            corpus_dir, media_dir, out = self._setup(tmp_path)
+            objects_index = tmp_path / "objects.jsonl"
+            # Covers only "OTHER", zero overlap with the single corpus video V1.
+            objects_index.write_text(
+                json.dumps({"video_id": "OTHER", "n": 1, "labels": ["Person"]}) + "\n",
+                encoding="utf-8",
+            )
+            qfile = tmp_path / "queries.jsonl"
+            qfile.write_text(json.dumps({"id": "q2"}) + "\n", encoding="utf-8")
+            res = subprocess.run(
+                [
+                    sys.executable,
+                    str(SEARCH_CLI),
+                    "--queries-file",
+                    str(qfile),
+                    "--corpus-dir",
+                    str(corpus_dir),
+                    "--media-dir",
+                    str(media_dir),
+                    "--use-objects",
+                    "--objects-index",
+                    str(objects_index),
+                    "-o",
+                    str(out),
+                ],
+                capture_output=True,
+                text=True,
+            )
+            assert "0/1 corpus videos covered" in res.stdout, res.stdout + res.stderr
+            assert "object index covers only" in res.stdout, res.stdout + res.stderr
+
     def test_unsupported_type_is_a_problem(self) -> None:
         with TemporaryDirectory() as tmp:
             res = self._run(
