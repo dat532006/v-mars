@@ -19,13 +19,13 @@ jobs:
           cache: pip
 
       - name: Install lint dependencies
-        run: pip install ruff
+        run: pip install ruff==0.16.1
 
       - name: Ruff check
-        run: ruff check backend/ scripts/
+        run: ruff check backend/ scripts/ pipelines/ tests/
 
       - name: Ruff format check
-        run: ruff format --check backend/ scripts/
+        run: ruff format --check backend/ scripts/ pipelines/ tests/
 
   aic-tests:
     name: AIC Unit Tests
@@ -39,10 +39,12 @@ jobs:
           cache: pip
 
       - name: Install test dependencies
-        run: pip install pytest numpy
+        # Light deps only — the AIC surface avoids torch/cv2/paddle. fastapi &
+        # pydantic are needed by the submission path-guard test (backend.api).
+        run: pip install pytest numpy fastapi pydantic pydantic-settings python-dotenv
 
-      - name: Run AIC unit tests
-        run: pytest tests/test_aic_*.py -q
+      - name: Run AIC + submission-guard tests
+        run: pytest tests/test_aic_*.py tests/test_submission_path_guard.py -q
 
   test:
     name: Smoke Test
@@ -60,7 +62,7 @@ jobs:
           pip install fastapi uvicorn pydantic pydantic-settings python-dotenv httpx
 
       - name: Compile check
-        run: python -m compileall backend/ scripts/ -q
+        run: python -m compileall backend/ scripts/ pipelines/ -q
 
       - name: Init database
         run: python scripts/init_db.py --demo

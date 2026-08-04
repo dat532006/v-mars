@@ -1,0 +1,11 @@
+# Development & test dependencies (P3-06).
+# Install with:  pip install -r requirements.txt -r requirements-dev.txt
+#
+# Kept separate from the production requirements so a runtime/deploy install
+# never pulls test-only packages. Pinned for reproducibility of the test suite.
+
+-r requirements.txt
+
+pytest==8.3.4
+ruff==0.16.1
+httpx==0.28.1

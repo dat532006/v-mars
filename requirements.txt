@@ -24,12 +24,8 @@ scenedetect[opencv]
 # Evaluation & fusion
 ranx
 
-# Linting
-ruff
-httpx
-
-# Testing
-pytest
+# Dev/test tooling has moved to requirements-dev.txt (ruff, pytest, httpx) so a
+# production install does not pull test-only packages (P3-06).
 
 # OCR (W2)
 paddlepaddle
