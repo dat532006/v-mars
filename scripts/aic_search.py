@@ -271,6 +271,7 @@ def main() -> None:
 
     query_answers: dict[str, list] = {}
     review_rows: list[dict] = []
+    problems: list[str] = []
 
     if args.query:
         t0 = time.time()
@@ -290,11 +291,21 @@ def main() -> None:
     else:
         with open(args.queries_file, encoding="utf-8") as handle:
             entries = [json.loads(line) for line in handle if line.strip()]
-        for entry in entries:
+        # Collect every malformed entry instead of skipping silently, so the run
+        # fails closed when it did not cover the whole query set (P1-08). A
+        # per-entry ``type`` lets one mixed kis/qa file run in a single command.
+        for line_no, entry in enumerate(entries, start=1):
             qid = entry.get("id") or entry.get("query_id")
             vector_text, lexical_text = _query_texts(entry)
-            if not qid or not vector_text:
-                print(f"[aic_search] skipping malformed entry: {entry}")
+            entry_type = entry.get("type", args.type)
+            if not qid:
+                problems.append(f"line {line_no}: missing id/query_id")
+                continue
+            if not vector_text:
+                problems.append(f"{qid}: empty query text")
+                continue
+            if entry_type not in ("kis", "qa"):
+                problems.append(f"{qid}: unsupported type {entry_type!r} (use aic_trake for trake)")
                 continue
             slots = run_query(
                 qid,
@@ -307,13 +318,20 @@ def main() -> None:
                 objects,
                 lexical_text=lexical_text,
             )
-            query_answers[qid] = build_answers(args.type, slots)
+            query_answers[qid] = build_answers(entry_type, slots)
             if args.review_out:
                 review_rows.extend(build_review_rows(qid, slots, corpus, media, args.review_top))
             print(
-                f"[aic_search] {qid}: {len(slots)} slots "
+                f"[aic_search] {qid} [{entry_type}]: {len(slots)} slots "
                 f"(CLIP={vector_text!r}, lexical={lexical_text!r})"
             )
+
+        print(
+            f"[aic_search] coverage: {len(query_answers)}/{len(entries)} entries produced "
+            f"({len(problems)} problem(s))"
+        )
+        for p in problems[:10]:
+            print(f"[aic_search]   PROBLEM: {p}")
 
     out_path = export_answers_aic_ranked_csv(query_answers, args.output)
     print(f"[aic_search] wrote {out_path} ({len(query_answers)} queries)")
@@ -321,6 +339,10 @@ def main() -> None:
     if args.review_out:
         review_path = write_review_csv(review_rows, args.review_out)
         print(f"[aic_search] wrote review sheet {review_path} ({len(review_rows)} rows)")
+
+    if args.queries_file and problems:
+        print(f"[aic_search] FAIL: {len(problems)} entr(ies) not covered")
+        sys.exit(1)
 
 
 if __name__ == "__main__":
