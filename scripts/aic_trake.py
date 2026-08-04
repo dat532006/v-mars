@@ -49,6 +49,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from backend.aic.corpus import DEFAULT_CORPUS_DIR, Corpus, CorpusRow, load_corpus  # noqa: E402
 from backend.aic.densify import NeighborSpans, densify_candidates  # noqa: E402
 from backend.aic.encoder import ClipTextEncoder  # noqa: E402
+from backend.aic.query_lang import (  # noqa: E402
+    event_texts,
+    summarize_query_languages,
+)
 from backend.aic.retrieval import Candidate  # noqa: E402
 from backend.aic.scoring import TrakeAnswer  # noqa: E402
 from backend.aic.submission import export_answers_aic_ranked_csv  # noqa: E402
@@ -56,16 +60,6 @@ from backend.aic.trake import RANKING_STRATEGIES, build_trake_answers, depth_pla
 
 DEFAULT_STAGE1_VIDEOS = 50
 MAX_SLOTS = 100
-
-
-def _events_list(entry: dict) -> list[str]:
-    """Per-event descriptions for CLIP encoding, English-preferred (P1-06/NEW-3).
-
-    TRAKE has no lexical/metadata channel — every event string is CLIP-encoded —
-    so prefer ``events_en`` (OpenAI CLIP is English-biased); fall back to the
-    generic ``events`` field, then Vietnamese.
-    """
-    return entry.get("events_en") or entry.get("events") or entry.get("events_vi") or []
 
 
 def group_rows_by_video(corpus: Corpus) -> dict[str, list[CorpusRow]]:
@@ -320,11 +314,17 @@ def main() -> None:
             print(f"  {a.video_id} frames={list(a.frame_ids)}")
         query_answers[args.query_id] = answers
     else:
+        language_records = []
+        vi_query_ids: list[str] = []
         with open(args.queries_file, encoding="utf-8") as handle:
             entries = [json.loads(line) for line in handle if line.strip()]
         for entry in entries:
             qid = entry.get("id") or entry.get("query_id")
-            events = _events_list(entry)
+            selected_events = event_texts(entry)
+            events = list(selected_events.vector_texts)
+            language_records.append(selected_events)
+            if selected_events.vector_lang == "vi":
+                vi_query_ids.append(str(qid or "<missing query_id>"))
             if not qid or not events:
                 print(f"[aic_trake] skipping malformed entry: {entry}")
                 continue
@@ -341,6 +341,17 @@ def main() -> None:
             )
             query_answers[qid] = answers
             print(f"[aic_trake] {qid}: {len(answers)} slots ({len(events)} events)")
+        language_counts = summarize_query_languages(language_records)
+        language_summary = ", ".join(
+            f"{count} {language}" for language, count in language_counts.items() if count
+        )
+        print(f"[aic_trake] CLIP event language: {language_summary or '0 queries'}")
+        if vi_query_ids:
+            print(
+                f"[aic_trake] WARNING: {len(vi_query_ids)}/{len(entries)} queries have events "
+                f"CLIP-encoded from Vietnamese (missing events_en): {', '.join(vi_query_ids[:10])}; "
+                "clip-ViT-B-32 is OpenAI CLIP and English-biased"
+            )
 
     out_path = export_answers_aic_ranked_csv(query_answers, args.output)
     print(f"[aic_trake] wrote {out_path} ({len(query_answers)} queries)")

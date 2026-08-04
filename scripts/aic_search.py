@@ -41,6 +41,10 @@ from backend.aic.densify import (  # noqa: E402
 from backend.aic.encoder import ClipTextEncoder  # noqa: E402
 from backend.aic.media_info import DEFAULT_MEDIA_INFO_DIR, MediaInfoStore  # noqa: E402
 from backend.aic.objects import DEFAULT_OBJECTS_INDEX_PATH, ObjectIndex  # noqa: E402
+from backend.aic.query_lang import (  # noqa: E402
+    query_texts,
+    summarize_query_languages,
+)
 from backend.aic.retrieval import (  # noqa: E402
     DEFAULT_LEXICAL_MODE,
     LEXICAL_MODES,
@@ -64,29 +68,6 @@ REVIEW_FIELDNAMES = [
     "title",
     "answer",
 ]
-
-
-def _query_texts(entry: dict) -> tuple[str, str]:
-    """Return ``(vector_text, lexical_text)`` for one query entry.
-
-    Two channels want opposite languages and must not be conflated (P1-06/NEW-3):
-
-    - ``vector_text`` is CLIP-encoded. BTC's ``clip-ViT-B-32`` is OpenAI CLIP,
-      which is heavily English-biased, so prefer ``query_en``. Feeding raw
-      Vietnamese here collapses recall.
-    - ``lexical_text`` drives ``metadata_boost``, a token overlap against BTC's
-      video metadata — which is Vietnamese. Prefer ``query_vi``; an English
-      query scores ~0 overlap against Vietnamese titles.
-
-    Each falls back to the other language, then to the generic ``query`` field,
-    so a single-field entry still works.
-    """
-    en = (entry.get("query_en") or "").strip()
-    vi = (entry.get("query_vi") or "").strip()
-    generic = (entry.get("query") or "").strip()
-    vector_text = en or generic or vi
-    lexical_text = vi or generic or en
-    return vector_text, lexical_text
 
 
 def parse_density_plan(raw: str) -> tuple[int, ...]:
@@ -318,6 +299,8 @@ def main() -> None:
                 build_review_rows(args.query_id, slots, corpus, media, args.review_top)
             )
     else:
+        language_records = []
+        vi_query_ids: list[str] = []
         with open(args.queries_file, encoding="utf-8") as handle:
             entries = [json.loads(line) for line in handle if line.strip()]
         # Collect every malformed entry instead of skipping silently, so the run
@@ -325,7 +308,12 @@ def main() -> None:
         # per-entry ``type`` lets one mixed kis/qa file run in a single command.
         for line_no, entry in enumerate(entries, start=1):
             qid = entry.get("id") or entry.get("query_id")
-            vector_text, lexical_text = _query_texts(entry)
+            selected_texts = query_texts(entry)
+            vector_text = selected_texts.vector_text
+            lexical_text = selected_texts.lexical_text
+            language_records.append(selected_texts)
+            if selected_texts.vector_lang == "vi":
+                vi_query_ids.append(str(qid or f"line {line_no}"))
             entry_type = entry.get("type", args.type)
             if not qid:
                 problems.append(f"line {line_no}: missing id/query_id")
@@ -357,6 +345,17 @@ def main() -> None:
             print(
                 f"[aic_search] {qid} [{entry_type}]: {len(slots)} slots "
                 f"(CLIP={vector_text!r}, lexical={lexical_text!r})"
+            )
+        language_counts = summarize_query_languages(language_records)
+        language_summary = ", ".join(
+            f"{count} {language}" for language, count in language_counts.items() if count
+        )
+        print(f"[aic_search] CLIP language: {language_summary or '0 queries'}")
+        if vi_query_ids:
+            print(
+                f"[aic_search] WARNING: {len(vi_query_ids)}/{len(entries)} queries are "
+                f"CLIP-encoded from Vietnamese (missing query_en): {', '.join(vi_query_ids[:10])}; "
+                "clip-ViT-B-32 is OpenAI CLIP and English-biased"
             )
 
         print(
