@@ -51,7 +51,7 @@ from backend.aic.encoder import ClipTextEncoder  # noqa: E402
 from backend.aic.retrieval import Candidate  # noqa: E402
 from backend.aic.scoring import TrakeAnswer  # noqa: E402
 from backend.aic.submission import export_answers_aic_ranked_csv  # noqa: E402
-from backend.aic.trake import build_trake_answers, depth_plan  # noqa: E402
+from backend.aic.trake import RANKING_STRATEGIES, build_trake_answers, depth_plan  # noqa: E402
 
 DEFAULT_STAGE1_VIDEOS = 50
 MAX_SLOTS = 100
@@ -189,6 +189,7 @@ def run_trake_query(
     by_video: dict[str, list[CorpusRow]],
     stage1_videos: int = DEFAULT_STAGE1_VIDEOS,
     hedge_second_video: bool = True,
+    ranking: str = "hamming",
 ) -> list[TrakeAnswer]:
     n_events = len(events)
     if n_events == 0:
@@ -206,7 +207,9 @@ def run_trake_query(
     primary_idx = [r.row for r in primary_rows]
     primary_sub = scores_all[primary_idx, :]
     primary_candidates = stage2_event_candidates(primary_rows, primary_sub, primary_path)
-    answers = build_trake_answers(primary_id, primary_candidates, max_total=MAX_SLOTS)
+    answers = build_trake_answers(
+        primary_id, primary_candidates, max_total=MAX_SLOTS, strategy=ranking
+    )
 
     remaining = MAX_SLOTS - len(answers)
     if hedge_second_video and remaining > 0 and len(ranked_videos) > 1:
@@ -215,7 +218,9 @@ def run_trake_query(
         hedge_idx = [r.row for r in hedge_rows]
         hedge_sub = scores_all[hedge_idx, :]
         hedge_candidates = stage2_event_candidates(hedge_rows, hedge_sub, hedge_path)
-        answers.extend(build_trake_answers(hedge_id, hedge_candidates, max_total=remaining))
+        answers.extend(
+            build_trake_answers(hedge_id, hedge_candidates, max_total=remaining, strategy=ranking)
+        )
 
     return answers[:MAX_SLOTS]
 
@@ -236,6 +241,13 @@ def main() -> None:
         default=True,
         help="fill leftover slots with the second-ranked video's alignment (default: on)",
     )
+    parser.add_argument(
+        "--ranking",
+        choices=RANKING_STRATEGIES,
+        default="hamming",
+        help="tuple ordering: 'hamming' (default) or 'expected_gain' (confidence-"
+        "aware, UNVALIDATED on real GT — see docs/Reports/Problem.md)",
+    )
     args = parser.parse_args()
 
     if not args.queries_file and not args.event:
@@ -251,7 +263,13 @@ def main() -> None:
     if args.event:
         t0 = time.time()
         answers = run_trake_query(
-            args.event, encoder, corpus, by_video, args.stage1_videos, args.hedge_second_video
+            args.event,
+            encoder,
+            corpus,
+            by_video,
+            args.stage1_videos,
+            args.hedge_second_video,
+            ranking=args.ranking,
         )
         dt = time.time() - t0
         print(f"[aic_trake] {args.query_id}: {len(answers)} slots in {dt:.2f}s")
@@ -268,7 +286,13 @@ def main() -> None:
                 print(f"[aic_trake] skipping malformed entry: {entry}")
                 continue
             answers = run_trake_query(
-                events, encoder, corpus, by_video, args.stage1_videos, args.hedge_second_video
+                events,
+                encoder,
+                corpus,
+                by_video,
+                args.stage1_videos,
+                args.hedge_second_video,
+                ranking=args.ranking,
             )
             query_answers[qid] = answers
             print(f"[aic_trake] {qid}: {len(answers)} slots ({len(events)} events)")

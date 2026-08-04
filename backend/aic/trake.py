@@ -23,10 +23,13 @@ the scoring thresholds actually reward it.
 
 from __future__ import annotations
 
+import math
 from itertools import product as cartesian_product
 
 from backend.aic.retrieval import Candidate
-from backend.aic.scoring import TrakeAnswer
+from backend.aic.scoring import RANK_THRESHOLDS, TrakeAnswer
+
+RANKING_STRATEGIES = ("hamming", "expected_gain")
 
 
 def depth_plan(n_events: int, max_total: int = 100) -> list[int]:
@@ -62,13 +65,121 @@ def depth_plan(n_events: int, max_total: int = 100) -> list[int]:
     return depths
 
 
+def _softmax(scores: list[float]) -> list[float]:
+    """Numerically stable softmax; empty -> empty, so callers stay total."""
+    if not scores:
+        return []
+    hi = max(scores)
+    exps = [math.exp(s - hi) for s in scores]
+    total = sum(exps)
+    return [e / total for e in exps] if total else [1.0 / len(scores)] * len(scores)
+
+
+def _outcome_weights(event_probs: list[list[float]]) -> list[tuple[tuple[int, ...], float]]:
+    """Enumerate the joint "true index per event" outcomes and their probability.
+
+    Under an independent per-event model, each event's true frame is candidate
+    ``idx`` with probability ``event_probs[j][idx]``; the leftover mass is a
+    "miss" (no candidate matches), encoded as index == depth. Returns the list of
+    ``(truth_tuple, probability)`` with non-zero mass. Used to score a tuple
+    ordering's expected Final Score (the objective ``expected_gain`` optimizes).
+    """
+    depths = [len(p) for p in event_probs]
+    choices = [list(range(d)) + [d] for d in depths]
+    miss = [max(0.0, 1.0 - sum(p)) for p in event_probs]
+    outcomes: list[tuple[tuple[int, ...], float]] = []
+    for truth in cartesian_product(*choices):
+        p = 1.0
+        for j, t in enumerate(truth):
+            p *= event_probs[j][t] if t < depths[j] else miss[j]
+            if p == 0.0:
+                break
+        if p > 0.0:
+            outcomes.append((truth, p))
+    return outcomes
+
+
+def _rscore_against(tuple_idx: tuple[int, ...], truth: tuple[int, ...], n_events: int) -> float:
+    return sum(1 for j in range(n_events) if tuple_idx[j] == truth[j]) / n_events
+
+
+def _greedy_expected_gain_order(
+    tuples: list[tuple[int, ...]],
+    event_probs: list[list[float]],
+    thresholds: tuple[int, ...] = RANK_THRESHOLDS,
+) -> list[tuple[int, ...]]:
+    """Greedily order tuples to maximize expected Final Score under the model.
+
+    At each rank, pick the remaining tuple that most raises the expected Final
+    Score of the prefix so far, where Final = mean over ``thresholds`` of R@k and
+    R@k = max R-Score over the first k answers. This directly optimizes the
+    scoring objective (confidence-aware), unlike Hamming which ignores the
+    candidate scores. O(T^2 * outcomes); T <= 100 and outcomes is small, so this
+    is an offline cost only paid when the caller opts into expected_gain.
+    """
+    n_events = len(event_probs)
+    outcomes = _outcome_weights(event_probs)
+    max_rank = thresholds[-1] if thresholds else len(tuples)
+
+    remaining = list(tuples)
+    order: list[tuple[int, ...]] = []
+    # per_k_best[k][o] = best R-Score for outcome o among tuples placed at
+    # positions <= k so far. A tuple placed at position `rank` joins the "first
+    # k" set of every threshold k >= rank, so it can improve those columns.
+    per_k_best = {k: [0.0] * len(outcomes) for k in thresholds}
+
+    while remaining and len(order) < max_rank:
+        rank = len(order) + 1
+        active_ks = [k for k in thresholds if k >= rank]
+        best_tuple: tuple[int, ...] | None = None
+        best_gain = -1.0
+        best_state: dict[int, list[float]] = {}
+        for cand in remaining:
+            gain = 0.0
+            state: dict[int, list[float]] = {}
+            for k in active_ks:
+                base = per_k_best[k]
+                updated: list[float] | None = None
+                for i, (truth, weight) in enumerate(outcomes):
+                    r = _rscore_against(cand, truth, n_events)
+                    if r > base[i]:
+                        if updated is None:
+                            updated = base.copy()
+                        gain += weight * (r - base[i])
+                        updated[i] = r
+                if updated is not None:
+                    state[k] = updated
+            if gain > best_gain:
+                best_gain, best_tuple, best_state = gain, cand, state
+        assert best_tuple is not None
+        order.append(best_tuple)
+        remaining.remove(best_tuple)
+        for k, col in best_state.items():
+            per_k_best[k] = col
+
+    order.extend(remaining)  # tuples beyond the last threshold keep a stable tail
+    return order
+
+
 def generate_index_tuples(
     depths: list[int],
+    strategy: str = "hamming",
+    event_probs: list[list[float]] | None = None,
 ) -> list[tuple[int, ...]]:
-    """All index combinations across events, ordered by Hamming distance from
-    the all-zero (all-best) tuple, then by total index sum, then lexically.
+    """All index combinations across events, ordered by the chosen strategy.
 
     Index 0 in any event position means "that event's top-ranked candidate".
+
+    - ``hamming`` (default): order by Hamming distance from the all-best tuple,
+      then index sum, then lexically. Spreads single-event-failure coverage but
+      ignores how confident each event's top guess is.
+    - ``expected_gain``: **greedily** order to maximize expected Final Score under
+      an independent per-event softmax model of ``event_probs``. At each rank it
+      picks the tuple that most raises the expected max-R@k of the prefix, so it
+      hedges the *uncertain* event first — when event A's top guess is a coin
+      flip (p≈0.5) and event B's is near certain (p≈0.99), it changes A before B,
+      which Hamming does not. Requires ``event_probs``; still puts the all-best
+      tuple first.
     """
     ranges = [range(d) for d in depths]
     tuples = list(cartesian_product(*ranges))
@@ -76,14 +187,31 @@ def generate_index_tuples(
     def hamming(t: tuple[int, ...]) -> int:
         return sum(1 for x in t if x != 0)
 
-    tuples.sort(key=lambda t: (hamming(t), sum(t), t))
-    return tuples
+    if strategy == "hamming":
+        tuples.sort(key=lambda t: (hamming(t), sum(t), t))
+        return tuples
+    if strategy == "expected_gain":
+        if event_probs is None:
+            raise ValueError("expected_gain ranking requires event_probs")
+        return _greedy_expected_gain_order(tuples, event_probs)
+    raise ValueError(f"unknown ranking strategy: {strategy!r} (use one of {RANKING_STRATEGIES})")
+
+
+def _strictly_increasing_in_time(chosen: list[Candidate]) -> bool:
+    """True iff the chosen candidates are strictly increasing in keyframe ordinal.
+
+    ``row.n`` is the temporal ordinal within the video (and frame_idx increases
+    with it), so this is the temporal-order test for a TRAKE tuple.
+    """
+    return all(chosen[j].row.n < chosen[j + 1].row.n for j in range(len(chosen) - 1))
 
 
 def build_trake_answers(
     video_id: str,
     event_candidates: list[list[Candidate]],
     max_total: int = 100,
+    strategy: str = "hamming",
+    monotonic: bool = True,
 ) -> list[TrakeAnswer]:
     """Build the ranked list of TRAKE answers for one (already-retrieved) video.
 
@@ -91,6 +219,17 @@ def build_trake_answers(
     event moment ``j``, already scoped to ``video_id`` (stage-1 retrieval is
     assumed done by the caller — this function only handles stage 2:
     within-video temporal alignment).
+
+    ``monotonic`` (default on, P1-02): drop any tuple whose chosen frames are not
+    strictly increasing in time. Stage-2 windows overlap between adjacent events,
+    so without this a tuple like frames ``[40, 20, 60]`` (event 1 *before* event
+    0) could be emitted, which is never a valid event sequence and drags down the
+    R-Score. Filtering can leave fewer than ``prod(depths)`` tuples; that is
+    surfaced by the submission validator's slot-count check, not hidden.
+
+    ``strategy`` selects the ranking of the surviving tuples (see
+    ``generate_index_tuples``): ``hamming`` (default, unchanged) or
+    ``expected_gain`` (confidence-aware).
     """
     n_events = len(event_candidates)
     if n_events == 0:
@@ -102,8 +241,18 @@ def build_trake_answers(
     if any(d == 0 for d in depths):
         return []  # an event with zero candidates cannot form any valid tuple
 
+    event_probs: list[list[float]] | None = None
+    if strategy == "expected_gain":
+        event_probs = [
+            _softmax([c.score for c in cands[:d]]) for d, cands in zip(depths, event_candidates)
+        ]
+
     answers: list[TrakeAnswer] = []
-    for idx_tuple in generate_index_tuples(depths):
-        frame_ids = tuple(event_candidates[j][idx].frame_id for j, idx in enumerate(idx_tuple))
-        answers.append(TrakeAnswer(video_id=video_id, frame_ids=frame_ids))
+    for idx_tuple in generate_index_tuples(depths, strategy=strategy, event_probs=event_probs):
+        chosen = [event_candidates[j][idx] for j, idx in enumerate(idx_tuple)]
+        if monotonic and not _strictly_increasing_in_time(chosen):
+            continue
+        answers.append(TrakeAnswer(video_id=video_id, frame_ids=tuple(c.frame_id for c in chosen)))
+        if len(answers) >= max_total:
+            break
     return answers
