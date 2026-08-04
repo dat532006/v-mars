@@ -2,11 +2,24 @@
 
 Ngày: 2026-08-04. Nhánh: `Cuong/fix-review-findings` (tách từ `Cuong/EnhanceSystem`, HEAD gốc `6cf358d`).
 
-Tài liệu này ghi lại các finding **không thể đóng bằng code ngay lúc này** — hoặc vì chờ Ban Tổ Chức (BTC) trả lời, hoặc vì cần dữ liệu/model/artifact thật, hoặc vì là quyết định kiến trúc cần con người quyết. Các finding sửa được đã được xử lý trong 8 batch (xem `git log`).
+Tài liệu này ghi lại các finding **không thể đóng bằng code ngay lúc này** — hoặc vì chờ Ban Tổ Chức (BTC) trả lời, hoặc vì cần dữ liệu/model/artifact thật, hoặc vì là quyết định kiến trúc cần con người quyết. Các finding sửa được được chia thành các batch độc lập trong `git log`; cập nhật đợt 3 nằm ở bảng cuối.
 
-Nguồn: external review trong `E:\Downloads\{FINDINGS,COMPLIANCE_MATRIX,EVIDENCE,FIX_PLAN,FINAL_REPORT}.md` (đã verify độc lập, 7/7 runtime reproduction đúng) + 6 finding mới (NEW-1..6) phát hiện khi review toàn hệ thống.
+Nguồn: artifact re-review PR #56, `FIX_PLAN.md` do người dùng cung cấp, code/runtime evidence và data BTC trong workspace. Khi nguồn xung đột, runtime/artifact thật được ưu tiên hơn claim trong report.
 
 Mỗi mục ghi: **Chặn bởi gì · Ai gỡ được · Acceptance khi gỡ xong**.
+
+---
+
+## Cập nhật 2026-08-04 (đợt 3)
+
+### Đính chính evidence từ workspace có data BTC
+- **Hiện trạng:** nhận định trước rằng raw data 873 video/keyframe và corpus thật không tồn tại là sai theo phạm vi máy người dùng. Reviewer đã chạy trên clone sạch nên các artifact git-ignored biến mất, rồi gán khoảng 12 finding thành `BLOCKED_EXTERNAL`.
+- **Evidence hiện có:** workspace chứa `map-keyframes-aic25-b1`, `media-info-aic25-b1`, `clip-features-32-aic25-b1`, `objects-aic25-b1`; corpus đã build có 177.321 row, 873 video, 80.760 shot và dimension 512.
+- **Chạy được ngay với batch 1:** P0-05 integrity corpus, P0-06 mapped-only, P1-04 mapping/submission, P2-01 keyframe map, P2-05 ingest/boost, P2-07 memory và P3-02/P3-05 evidence bundle. Các finding này không được dùng lý do “thiếu raw batch 1” để đóng hoặc block.
+- **Chặn thật:** P0-02/P0-03/P0-06(phần legality)/P1-10 cần câu trả lời BTC; P1-01 cần lượt chạy video full-rate và GT event; P1-03/P1-05 cần GT người annotate; P1-07 cần batch 2; P1-11 cần ghép đủ model/video/GT/platform.
+- **Đã làm:** P2-01 được nâng đúng mức sau khi data thật cho thấy luật `strictly-increasing` cũ loại 192/873 video (22%); loader nay chấp nhận non-decreasing và vẫn quan sát duplicate.
+- **Số đo tái hiện:** core default cũ phát 48/100 slot unmapped; sha256 file feature 363 MB mất 1,59 giây so với 4,83 giây load; `verify_hash=True` từng là no-op trên artifact thật do `meta.json` thiếu hash/schema.
+- **Acceptance evidence:** mọi báo cáo sau đợt này phải ghi exact command, environment và exit code; trạng thái competition không được suy ra chỉ từ unit/mock test.
 
 ---
 
@@ -25,9 +38,9 @@ Mỗi mục ghi: **Chặn bởi gì · Ai gỡ được · Acceptance khi gỡ x
 - **Acceptance:** provisional matcher đạt parity với official scorer trên số/synonym/EN-VI; hoặc thay bằng adapter official.
 
 ### P0-06 — Tính hợp lệ của frame ID nội suy (densify)
-- **Đã làm:** `aic_search` mặc định `MAPPED_ONLY_DENSITY_PLAN (1,1,1,1,1)` — chỉ nộp frame_id keyframe thật. Bật density > 1 sẽ in cảnh báo Q-05. Validator có `--mapped-only` để chặn ID không thuộc map.
+- **Đã làm:** mapped-only là mặc định ở domain layer `fill_slots_dense`, `run_query`, CLI search và validator profile `--prequal` — không chỉ ở CLI. Chỉ legacy plan tường minh mới phát frame nội suy và luôn có observability/cảnh báo.
 - **Chặn bởi:** BTC chưa xác nhận có chấp nhận integer frame_id giữa hai keyframe hay chỉ nhận mapped frame (Q-05).
-- **Ai gỡ được:** BTC trả lời Q-05; hoặc có source video metadata để tự kiểm.
+- **Ai gỡ được:** BTC trả lời Q-05 hoặc cung cấp official validator/golden submission để kiểm.
 - **Acceptance:** official validator chấp nhận sample nội suy → có thể bật lại density > 1 an toàn.
 
 ### P1-10 (phần còn lại) — BTC chấm TRAKE tuple sai cardinality thế nào
@@ -43,21 +56,29 @@ Q-01 range width mỗi task · Q-02 duplicate answer policy · Q-04 duplicate fr
 
 ## Nhóm B — Chờ dữ liệu / model / artifact thật
 
-Năm artifact path mặc định đều **không tồn tại** trên máy hiện tại (đã verify): `map-keyframes`, `clip-features-32`, `media-info`, `aic_corpus/features.npy`, `eval/aic_ground_truth.jsonl`. Mọi thứ dưới đây chặn bởi việc thiếu chúng.
+Artifact BTC batch 1 (`map-keyframes`, `clip-features-32`, `media-info`, `objects`) đã có trong workspace và `data/aic_corpus` đã được rebuild. Các mục dưới đây chỉ còn block bởi dependency cụ thể được nêu trong từng finding; không còn được quy chung thành “thiếu raw batch 1”.
 
 ### P1-01 — TRAKE full-rate decode (Tier-3)
-- **Chặn bởi:** không có video gốc để decode frame dày hơn keyframe.
-- **Ai gỡ được:** có Tier-3 video + GT event thật.
+- **Chặn bởi:** video gốc BTC có nhưng chưa đưa vào lượt test này vì dung lượng; đồng thời chưa có GT event thật để đánh giá.
+- **Ai gỡ được:** provision video cho lượt test sau và annotate GT event thật.
 - **Acceptance:** so sánh recall event sparse vs full-rate trên GT thật.
 
 ### P1-05 — KPI contract + ≥50 GT định dạng AIC
 - **Hiện trạng:** `benchmark.py` dùng proxy discrete + ngưỡng tự đặt 0.50; `groundtruth.py` thừa nhận là proxy.
-- **Chặn bởi:** chưa có GT range thật định dạng AIC, chưa có contract KPI được duyệt.
+- **Đã làm:** `scripts/aic_make_gt.py` đã sẵn sàng chuyển timestamp annotation thành GT range theo kiểu fail-closed; phần còn lại là công annotate của con người.
+- **Chặn bởi:** chưa có ít nhất 50 GT range thật định dạng AIC và chưa có contract KPI được duyệt.
+- **Ai gỡ được:** owner evaluation tổ chức annotate/review GT; Leader duyệt KPI contract.
 - **Acceptance:** ≥50 GT AIC-format, contract được leader duyệt, report R@all cliffs + per-type.
 
 ### P1-11 — E2E dữ liệu thật cả ba task
-- **Chặn bởi:** thiếu data/weights/GT/platform (live CLIP encoder cần ~354MB, đang skip trong test).
+- **Chặn bởi:** raw batch 1 đã có, nhưng lượt chạy này chưa ghép đủ live CLIP model (~354 MB), video, GT thật và platform upload cho cả ba task.
 - **Acceptance:** clean-machine load→search→100 slots→validate→score với logs/hashes cho KIS/Q&A/TRAKE.
+
+### P1-07 — E2E batch 2
+- **Đã làm:** builder đọc đủ 5 cột manifest, `batch_id` vào `CorpusRow`, `aic_search --manifest` load media đa batch, collision → error.
+- **Chặn bởi:** chưa có artifact batch 2 thật và Q-07 chưa xác nhận schema/order/release.
+- **Ai gỡ được:** BTC phát hành batch 2 và schema chính thức.
+- **Acceptance:** hai batch thật load→search→export→validate với per-batch counts nhất quán.
 
 ### P1-03 (validate) — thuật toán `expected_gain` chưa chứng minh trên GT thật
 - **Đã làm:** implement greedy tối ưu expected Final Score, sau cờ `--ranking expected_gain`, **default OFF**. Oracle test cho thấy **net win** so Hamming (110 thắng / 17 thua / 73 hòa trên 200 phân phối synthetic, tổng +0.47) nhưng **KHÔNG** thắng từng-case (greedy là xấp xỉ, không tối ưu).
@@ -68,10 +89,10 @@ Năm artifact path mặc định đều **không tồn tại** trên máy hiện
 - **P2-05** trọng số shot/boost (cosine .80, time 8s, boost .05/.03) chưa ablation trên GT thật.
 - **P2-07** "Tier-0 163 MB" là kích thước nén, chưa đo peak RSS thật (ma trận đơn ~346 MiB, chưa kể rows/torch).
 - **P2-09** TRAKE fixed top-50 prefilter + hedge chưa đo video-recall@K.
-- **Chặn bởi:** cần data/weights thật để đo. **Acceptance:** report ablation/RSS/recall trên artifact thật.
+- **Chặn bởi:** artifact batch 1 đã có, nhưng cần live model/GT/video và thiết kế benchmark được duyệt để đo. **Acceptance:** report ablation/RSS/recall trên artifact thật.
 
 ### P3-02 · P3-05 — Evidence bundle
-- Report corpus (873 video / 177,321 keyframe / gap) và object ("3 video thật") không tái lập được vì thiếu source data + hash/log.
+- Source batch 1 hiện đã có; blocker còn lại là clean rerun có exact command, hash, environment và log cho corpus/object report.
 - **Acceptance:** clean rerun cho ra byte/metric parity, kèm manifest hash/env.
 
 ---
@@ -84,28 +105,50 @@ Năm artifact path mặc định đều **không tồn tại** trên máy hiện
 - **Ai gỡ được:** chủ dự án quyết mô hình triển khai.
 - **Acceptance:** nếu deploy ngoài localhost → thêm auth (API key/session) cho các endpoint ghi (`/submit`, `/submission/export`, `/query/*/selection`).
 
-### P1-07 — E2E batch 2
-- **Đã làm (Batch 7):** builder đọc đủ 5 cột manifest, `batch_id` vào `CorpusRow`, `aic_search --manifest` load media đa batch, collision → error.
-- **Chặn bởi:** chưa có artifact batch 2 thật để chạy E2E.
-- **Acceptance:** hai batch thật load→search→export→validate với per-batch counts nhất quán.
+### Quyền sở hữu query manifest cho profile `--prequal`
+- **Hiện trạng:** cổng `--prequal` đã dựng và bắt buộc corpus + mapped-only + query manifest, nhưng `data/eval/` chưa có manifest thật dạng `{query_id, type, n_events?}` cho query set BTC.
+- **Chặn bởi:** chưa có quyết định ai sở hữu việc tạo, review và version manifest này.
+- **Ai gỡ được:** Leader gán owner cho data/evaluation contract.
+- **Acceptance:** manifest được review, có provenance/version, bao phủ toàn bộ query ID BTC và chạy `--prequal` thành công.
+
+### P0-05 residual — `objects.jsonl` ngoài vành đai integrity
+- **Hiện trạng:** `data/aic_corpus/objects.jsonl` do `pipelines/build_aic_objects.py` ghi riêng; `save_corpus` không hash và `load_corpus` không kiểm tra file này. Rebuild corpus không rebuild object artifact.
+- **Rủi ro:** file stale có thể gán detection sang keyframe khác, cùng lớp lỗi vector/keyframe alignment với P0-05; vì vậy Batch 2 không đồng nghĩa toàn bộ corpus đã được bảo vệ integrity.
+- **Chặn bởi:** cần quyết định đưa object artifact vào `meta.json` hiện tại hay tách một manifest có hash riêng.
+- **Ai gỡ được:** owner corpus/object pipeline.
+- **Acceptance:** hash + row identity/provenance của `objects.jsonl` được verify fail-closed trước object boost.
+
+### PR56-NEW-008 — Báo cáo test phải phản ánh đúng process
+- **Hiện trạng:** PR body từng gọi full-suite pass trong khi một command khác có failure OCR; đây là lỗi quy trình báo cáo, không phải lỗi code runtime mới.
+- **Đã làm:** quy ước evidence từ đợt 3 là ghi exact command, environment, exit code, số pass/fail/skip và mọi test bị exclude.
+- **Acceptance:** PR/report không dùng cụm “full suite pass” nếu command full suite trả exit code khác 0.
 
 ---
 
 ## Đã sửa trong đợt này (tham chiếu nhanh)
 
-| Finding | Batch | Ghi chú |
-|---|---|---|
-| NEW-1, NEW-2 | 1 | Path traversal ở submission API |
-| P0-01, P0-02(phần), P2-02 | 2 | GT-denominator + matcher trung thực |
-| P0-05, P2-01, NEW-5 | 3 | Corpus/map fail-closed |
-| P0-04, P0-06, P1-04, P1-09, P1-10(validator) | 4 | Validator schema-aware + mapped-only default |
-| P1-06, NEW-3 | 5 | Tách ngôn ngữ CLIP/lexical |
-| P1-02, P1-03 | 6 | TRAKE monotonic + ranking sau cờ |
-| NEW-4, P2-03, P2-04 | 7 | Multi-batch provenance + collision |
-| P1-08 | 8 | Coverage gate cho batch search |
-| P2-06, P3-06, P2-08 | 9 | CI/deps/branch (hạ tầng) |
-| P3-01, P3-03, P3-04 | — | Docs provenance (nằm ngoài phạm vi code đợt này; xem ghi chú dưới) |
+| Finding | Batch đợt trước | Batch đợt 3 | Ghi chú |
+|---|---:|---:|---|
+| NEW-1, NEW-2 | 1 | — | Path traversal ở submission API |
+| P0-01, P0-02(phần), P2-02 | 2 | — | GT-denominator + matcher trung thực |
+| P0-05, P2-01, NEW-5 | 3 | B0, B2 | Keyframe non-decreasing; corpus schema/hash fail-closed |
+| P0-04, P0-06, P1-04, P1-09, P1-10(validator) | 4 | B0, B3, B5 | TRAKE fill; mapped-only domain default; prequal validator |
+| P1-06, NEW-3 | 5 | B6 | Provenance và cảnh báo fallback ngôn ngữ CLIP |
+| P1-02, P1-03 | 6 | — | TRAKE monotonic + ranking sau cờ |
+| NEW-4, P2-03, P2-04 | 7 | — | Multi-batch provenance + collision |
+| P1-08 | 8 | B4 | Coverage gate chạy trước atomic export |
+| P2-06, P3-06, P2-08 | 9 | — | CI/deps/branch (hạ tầng) |
+| P2-05 | — | B0 | BM25 metadata scoring và tokenizer tiếng Việt |
+| P1-05 | — | B0 | Công cụ timestamp → GT fail-closed |
+| PR56-NEW-005 | — | B1, B4 | Atomic text output và wire vào submission/review/apply-answer |
+| PR56-NEW-002 | — | B2 | Hash/schema corpus verify mặc định |
+| PR56-NEW-003 | — | B3 | Mapped-only ở domain layer |
+| PR56-NEW-001 | — | B5 | Invariant validator + profile `--prequal` |
+| PR56-NEW-007 | — | B6 | CLIP language provenance |
+| P3-03, PR56-NEW-009 | — | B7 | Benchmark gate/comment thống nhất Final Score |
+| PR56-NEW-006 | — | B8 | Redact absolute path tại biên API |
+| P3-01, P3-04 | — | B9 | Cập nhật provenance, blocker và acceptance trong tài liệu |
 
-**Ghi chú P3-01/P3-03/P3-04:** các finding docs (nhãn FACT/INFERENCE, thống nhất đơn vị số liệu, runbook prequal) là chỉnh sửa tài liệu thuần, không phải code. Để lại cho một đợt cập nhật docs riêng vì chúng phụ thuộc câu trả lời BTC (Q-03/Q-04) để không lại "overclaim" lần nữa — đúng tinh thần chính finding.
+**Ghi chú P3-01/P3-04:** provenance/runbook vẫn phụ thuộc câu trả lời BTC (Q-03/Q-04) để tránh overclaim. P3-03 đã được đóng ở B7 bằng việc thống nhất comment, docstring và regression test với gate Final Score đang chạy.
 
 **NEW-6 (rác repo):** 11 file `probe_*.db` + `ffmpeg.exe` ở root — đã kiểm tra `.gitignore` (dòng `ffmpeg.exe`, `*.db`) và `git ls-files`: chúng **không** được track, nên không ảnh hưởng PR. Không cần hành động.

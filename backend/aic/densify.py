@@ -8,12 +8,13 @@ provided keyframes are sparse: measured over the full batch-1 corpus, only
 frame_ids only, so under a narrow window the KIS ceiling is ~0.147 regardless
 of retrieval quality.
 
-The fix does not need new data: ``frame_id`` is just an integer, and any
-integer between two consecutive keyframes is a legal submission even though
-no keyframe/image exists for it. This module expands each chosen "anchor"
-keyframe into several *interpolated* frame_ids spread across the open gap to
-its neighboring keyframes, so a submission has a chance of landing inside a
-narrow window even when the true keyframe density is much sparser than that.
+The opt-in interpolation strategy treats ``frame_id`` as an integer and
+expands an anchor into ids between neighboring keyframes. Whether BTC accepts
+an id with no shipped keyframe/image remains unresolved (Q-05), so this module
+does not claim those ids are officially legal. It retains the strategy for
+explicit experiments after rules confirmation; the production default stays
+mapped-only. If enabled, interpolation can improve coverage of a narrow window
+when the true keyframe density is much sparser than that window.
 
 Design (strategy doc R-01 + plan A1): ``R@k = max`` over the first ``k``
 answers, so **tiers 1-3 (the first 20 slots) are left at density 1** — R@1/
