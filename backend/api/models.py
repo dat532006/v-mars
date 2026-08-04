@@ -42,6 +42,7 @@ class SearchFilters(BaseModel):
     use_objects: bool = True
     use_caption: bool = False
     use_rerank: bool = False
+    fusion_method: Literal["auto", "rrf", "weighted"] = "auto"
     # Tier 0 T0.1 (W4): "frame" scores 1 candidate image (KIS, low latency),
     # "clip" scores a 3-5 frame window (event/causal). Only effective when
     # use_rerank=true; consumed by rerank.py (LLM) via hybrid kwargs. Documented
@@ -100,6 +101,8 @@ class SearchRequest(BaseModel):
     query_en: str | None = None
     query_variants_en: list[str] = Field(default_factory=list)
     ocr_keywords: list[str] = Field(default_factory=list)
+    asr_keywords: list[str] = Field(default_factory=list)
+    query_type: str | None = None
     top_k: int = 50
     filters: SearchFilters = Field(default_factory=SearchFilters)
     mode: str = "manual"
@@ -111,6 +114,8 @@ class SimilarSearchRequest(BaseModel):
     frame_id: str
     top_k: int = 50
     model: str = "openclip"
+    scope_id: str | None = None
+    video_ids: list[str] = Field(default_factory=list)
 
 
 # --- Submit ---

@@ -5,11 +5,19 @@ Sử dụng faster-whisper. Fallback: large-v3 -> medium (khi OOM).
 
 import argparse
 import json
+import math
 import os
 import time
 import unicodedata
 import warnings
 from datetime import datetime, timezone
+from pathlib import Path
+
+try:
+    import cv2
+except ImportError:
+    warnings.warn("opencv-python is not installed.")
+    cv2 = None
 
 try:
     from faster_whisper import WhisperModel
@@ -35,10 +43,21 @@ def remove_accents(text: str) -> str:
 
 
 def discover_videos(raw_dir: str):
-    """Find all mp4 videos in raw_dir recursively."""
+    """Find mp4 videos in raw_dir recursively, dedup theo video_id.
+
+    Chống gốc rễ MM-P1-1: nếu cùng video_id tồn tại cả bản raw lẫn clipped
+    (do glob đệ quy nuốt cả hai), ƯU TIÊN bản 'clipped' để ASR không chạy
+    trên video gốc dài hơn duration đã cắt.
+    """
     import glob
 
-    return sorted(glob.glob(os.path.join(raw_dir, "**/*.mp4"), recursive=True))
+    paths = sorted(glob.glob(os.path.join(raw_dir, "**/*.mp4"), recursive=True))
+    by_id: dict[str, str] = {}
+    for p in paths:
+        vid = os.path.splitext(os.path.basename(p))[0]
+        if vid not in by_id or "clipped" in p.replace("\\", "/").lower():
+            by_id[vid] = p
+    return [by_id[k] for k in sorted(by_id)]
 
 
 def load_model(device: str = "cpu"):
@@ -58,13 +77,67 @@ def load_model(device: str = "cpu"):
         return model, "faster-whisper-medium"
 
 
+def get_video_duration(
+    video_path: str, video_id: str = "", metadata_dir: str = "data/metadata"
+) -> float:
+    """Duration THẬT của video đang transcribe (bound để trim ASR).
+
+    Ưu tiên cv2 trên CHÍNH file (authoritative — ASR transcribe đúng file này).
+    Fallback metadata frames JSON nếu cv2 không mở được.
+    KHÔNG dùng DB.duration: data audit W4 cho thấy DB sai cho v002/v003/v004/v005.
+    """
+    if cv2 is not None:
+        cap = cv2.VideoCapture(video_path)
+        if cap.isOpened():
+            fps = cap.get(cv2.CAP_PROP_FPS)
+            frame_count = cap.get(cv2.CAP_PROP_FRAME_COUNT)
+            cap.release()
+            if fps > 0 and frame_count > 0:
+                return frame_count / fps
+        else:
+            cap.release()
+    if video_id:
+        meta = Path(metadata_dir) / f"{video_id}_frames.json"
+        if meta.exists():
+            try:
+                d = float(json.load(open(meta, encoding="utf-8")).get("duration", 0) or 0)
+                if d > 0:
+                    return d
+            except Exception:
+                pass
+    return 0.0
+
+
+def clamp_segment(start_time: float, end_time: float, max_duration: float):
+    """Trim end_time về max_duration; trả None nếu segment nằm ngoài duration.
+
+    Hàm thuần (không I/O) để unit-test logic trim mà không cần model ASR.
+    """
+    if end_time > max_duration:
+        end_time = round(max_duration, 2)
+    if start_time >= end_time:
+        return None
+    return start_time, end_time
+
+
 def process_video(
     video_path: str, video_id: str, model, model_name: str, min_conf: float
 ) -> tuple[list, int]:
     """Run ASR on a single video."""
     print(f"Transcribing {video_id}...")
+
+    video_duration = get_video_duration(video_path, video_id)
+    if video_duration <= 0:
+        raise RuntimeError(
+            f"[{video_id}] Không xác định được duration — TỪ CHỐI bỏ qua trim "
+            f"(tránh tái phát MM-P1-1). Kiểm tra codec/path: {video_path}"
+        )
+    max_duration = video_duration + 2.0
+
     try:
-        segments, info = model.transcribe(video_path, language="vi", beam_size=5)
+        segments, info = model.transcribe(video_path, beam_size=5)
+        language_detect = info.language
+        print(f"Detected language: {language_detect}, Video duration: {video_duration:.2f}s")
     except Exception as e:
         print(f"Error transcribing {video_id}: {e}")
         return [], 0
@@ -81,8 +154,6 @@ def process_video(
         text_unaccent = remove_accents(text_normalized)
 
         # Check confidence
-        import math
-
         confidence = math.exp(segment.avg_logprob)
         if confidence < min_conf:
             filtered_count += 1
@@ -90,6 +161,13 @@ def process_video(
 
         start_time = round(segment.start, 2)
         end_time = round(segment.end, 2)
+
+        # Trim ASR to authoritative duration (đóng MM-P1-1)
+        clamped = clamp_segment(start_time, end_time, max_duration)
+        if clamped is None:
+            filtered_count += 1
+            continue
+        start_time, end_time = clamped
 
         results.append(
             {
@@ -101,7 +179,7 @@ def process_video(
                 "transcript_unaccent": text_unaccent,
                 "confidence": round(confidence, 4),
                 "asr_model": model_name,
-                "language": "vi",
+                "language": language_detect,
             }
         )
         seg_idx += 1
@@ -167,9 +245,17 @@ def main():
             {"video_id": video_id, "segments": len(results), "filtered": filtered}
         )
 
-    # Save manifest
+    # Save manifest (ghi version package đã chạy batch — MM-P2-2)
+    try:
+        import importlib.metadata as _md
+
+        fw_version = _md.version("faster-whisper")
+    except Exception:
+        fw_version = "unknown"
+
     manifest = {
         "model": model_name,
+        "faster_whisper_version": fw_version,
         "total_videos": len(video_paths),
         "total_segments": total_segments,
         "segments_filtered": total_filtered,

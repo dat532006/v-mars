@@ -95,7 +95,7 @@ def build_search_filters(config: str | None, use_ocr_arg: str | None) -> dict[st
             "use_objects": False,
             "use_caption": False,
         }
-    if config == "hybrid" or use_ocr_arg == "true":
+    if config in {"hybrid", "hybrid_rrf"} or use_ocr_arg == "true":
         return {
             "use_openclip": True,
             "use_siglip": False,
@@ -103,6 +103,27 @@ def build_search_filters(config: str | None, use_ocr_arg: str | None) -> dict[st
             "use_asr": True,
             "use_objects": True,
             "use_caption": False,
+            "fusion_method": "rrf",
+        }
+    if config == "hybrid_weighted":
+        return {
+            "use_openclip": True,
+            "use_siglip": False,
+            "use_ocr": True,
+            "use_asr": True,
+            "use_objects": True,
+            "use_caption": False,
+            "fusion_method": "weighted",
+        }
+    if config == "visual_siglip":
+        return {
+            "use_openclip": True,
+            "use_siglip": True,
+            "use_ocr": False,
+            "use_asr": False,
+            "use_objects": False,
+            "use_caption": False,
+            "fusion_method": "weighted",
         }
     return None
 
@@ -279,6 +300,7 @@ def main() -> None:
 
     search_filters = build_search_filters(args.config, args.use_ocr)
     requested_text_channels = requested_channels(search_filters)
+    requested_siglip = bool(search_filters and search_filters.get("use_siglip"))
 
     # Check API connection
     try:
@@ -317,6 +339,7 @@ def main() -> None:
     ocr_data_missing_count = 0
     asr_data_missing_count = 0
     object_data_missing_count = 0
+    siglip_data_missing_count = 0
     mock_query_count = 0
 
     for index, q in enumerate(queries):
@@ -368,6 +391,8 @@ def main() -> None:
             asr_data_missing_count += 1
         if "object_data_not_available" in warnings:
             object_data_missing_count += 1
+        if "siglip_data_not_available" in warnings:
+            siglip_data_missing_count += 1
         if ocr_status == "fallback_vector_only":
             fallback_count += 1
         if ocr_status == "hybrid_used":
@@ -469,6 +494,7 @@ def main() -> None:
     channel_fallback = (
         fallback_count > 0
         or systemic_missing
+        or (requested_siglip and siglip_data_missing_count == completed_queries)
         or (bool(requested_text_channels) and hybrid_used_count == 0)
     )
     quality_claimable = bool(has_gt and p5_scores) and not mock_detected and not channel_fallback
@@ -519,6 +545,7 @@ def main() -> None:
         "ocr_data_missing_count": ocr_data_missing_count,
         "asr_data_missing_count": asr_data_missing_count,
         "object_data_missing_count": object_data_missing_count,
+        "siglip_data_missing_count": siglip_data_missing_count,
         "results": results,
     }
 
@@ -557,7 +584,8 @@ def main() -> None:
             "[benchmark] WARNING: requested OCR/hybrid fell back to vector-only "
             f"(hybrid_used={hybrid_used_count}, ocr_data_missing={ocr_data_missing_count}, "
             f"asr_data_missing={asr_data_missing_count}, "
-            f"object_data_missing={object_data_missing_count}) "
+            f"object_data_missing={object_data_missing_count}, "
+            f"siglip_data_missing={siglip_data_missing_count}) "
             "-> NOT a hybrid quality pass; numbers are vector-only."
         )
     if "metrics" in report:

@@ -128,7 +128,17 @@ class VectorSearchEngine(BaseSearchEngine):
     Loads FAISS index and OpenCLIP model at init time.
     """
 
-    def __init__(self, index_path: str, metadata_path: str, model_name: str, pretrained: str):
+    def __init__(
+        self,
+        index_path: str,
+        metadata_path: str,
+        model_name: str,
+        pretrained: str,
+        siglip_index_path: str | None = None,
+        siglip_metadata_path: str | None = None,
+        siglip_model_name: str | None = None,
+        siglip_pretrained: str | None = None,
+    ):
         import json
         from pathlib import Path
 
@@ -159,29 +169,69 @@ class VectorSearchEngine(BaseSearchEngine):
         self.tokenizer = open_clip.get_tokenizer(model_name)
         logger.info("Model loaded on %s", self.device)
 
+        self.siglip_index = None
+        self.siglip_frame_metadata: list[dict] = []
+        self.siglip_model = None
+        self.siglip_tokenizer = None
+        if siglip_index_path and siglip_metadata_path and siglip_model_name and siglip_pretrained:
+            logger.info("Loading SigLIP FAISS index: %s", siglip_index_path)
+            self.siglip_index = faiss.read_index(siglip_index_path)
+            logger.info(
+                "SigLIP index loaded: %d vectors, dim=%d",
+                self.siglip_index.ntotal,
+                self.siglip_index.d,
+            )
+
+            logger.info("Loading SigLIP frame metadata: %s", siglip_metadata_path)
+            with Path(siglip_metadata_path).open(encoding="utf-8") as f:
+                self.siglip_frame_metadata = json.load(f)
+            if len(self.siglip_frame_metadata) != self.siglip_index.ntotal:
+                raise ValueError(
+                    "SigLIP FAISS index and frame metadata are out of sync: "
+                    f"index.ntotal={self.siglip_index.ntotal}, "
+                    f"metadata_records={len(self.siglip_frame_metadata)}"
+                )
+
+            logger.info("Loading SigLIP model: %s (%s)", siglip_model_name, siglip_pretrained)
+            self.siglip_model, _, _ = open_clip.create_model_and_transforms(
+                siglip_model_name, pretrained=siglip_pretrained
+            )
+            self.siglip_model = self.siglip_model.to(self.device).eval()
+            self.siglip_tokenizer = open_clip.get_tokenizer(siglip_model_name)
+            logger.info("SigLIP model loaded on %s", self.device)
+
     @property
     def engine_name(self) -> str:
+        if self.siglip_index is not None and self.siglip_model is not None:
+            return "openclip_siglip_faiss"
         return "openclip_faiss"
 
-    def search_by_text(
-        self, query: str, top_k: int = 20, video_ids: list[str] | None = None
+    @property
+    def siglip_available(self) -> bool:
+        """True when the optional SigLIP index and text model are loaded."""
+        return (
+            self.siglip_index is not None
+            and self.siglip_model is not None
+            and self.siglip_tokenizer is not None
+        )
+
+    def _search_index(
+        self,
+        index,
+        metadata: list[dict],
+        query_vec,
+        top_k: int,
+        channel: str,
+        video_ids: list[str] | None = None,
     ) -> list[dict]:
-        import torch
-
-        text = self.tokenizer([query])
-        with torch.no_grad():
-            text_features = self.model.encode_text(text.to(self.device))
-            text_features /= text_features.norm(dim=-1, keepdim=True)
-
-        query_vec = text_features.cpu().numpy().astype("float32")
-        search_k = min(self.index.ntotal, top_k * 50) if video_ids else top_k
-        scores, indices = self.index.search(query_vec, search_k)
+        search_k = min(index.ntotal, top_k * 50) if video_ids else top_k
+        scores, indices = index.search(query_vec, search_k)
 
         results = []
         for score, idx in zip(scores[0], indices[0]):
-            if idx < 0 or idx >= len(self.frame_metadata):
+            if idx < 0 or idx >= len(metadata):
                 continue
-            meta = self.frame_metadata[idx]
+            meta = metadata[idx]
             if video_ids and meta["video_id"] not in video_ids:
                 continue
             vid = meta["video_id"]
@@ -196,7 +246,7 @@ class VectorSearchEngine(BaseSearchEngine):
                     "score": float(score),
                     "thumbnail_url": thumbnail_url,
                     "frame_url": frame_url,
-                    "channel_scores": {"openclip": float(score)},
+                    "channel_scores": {channel: float(score)},
                     "evidence": {},
                 }
             )
@@ -204,20 +254,25 @@ class VectorSearchEngine(BaseSearchEngine):
                 break
         return results
 
-    def search_by_frame(self, frame_id: str, top_k: int = 20) -> list[dict]:
-        idx = next(
-            (i for i, m in enumerate(self.frame_metadata) if m["frame_id"] == frame_id), None
-        )
+    def _search_frame_index(
+        self,
+        index,
+        metadata: list[dict],
+        frame_id: str,
+        top_k: int,
+        channel: str,
+    ) -> list[dict]:
+        idx = next((i for i, m in enumerate(metadata) if m["frame_id"] == frame_id), None)
         if idx is None:
             return []
-        vec = self.index.reconstruct(idx).reshape(1, -1)
-        scores, indices = self.index.search(vec, top_k + 1)
+        vec = index.reconstruct(idx).reshape(1, -1)
+        scores, indices = index.search(vec, top_k + 1)
 
         results = []
         for score, found_idx in zip(scores[0], indices[0]):
             if found_idx < 0 or found_idx == idx:
                 continue
-            meta = self.frame_metadata[found_idx]
+            meta = metadata[found_idx]
             vid = meta["video_id"]
             fid = meta["frame_id"]
             thumbnail_url, frame_url = _result_asset_urls(meta)
@@ -230,10 +285,71 @@ class VectorSearchEngine(BaseSearchEngine):
                     "score": float(score),
                     "thumbnail_url": thumbnail_url,
                     "frame_url": frame_url,
-                    "channel_scores": {"openclip": float(score)},
+                    "channel_scores": {channel: float(score)},
                     "evidence": {},
                 }
             )
             if len(results) >= top_k:
                 break
         return results
+
+    def search_by_text(
+        self, query: str, top_k: int = 20, video_ids: list[str] | None = None
+    ) -> list[dict]:
+        import torch
+
+        text = self.tokenizer([query])
+        with torch.no_grad():
+            text_features = self.model.encode_text(text.to(self.device))
+            text_features /= text_features.norm(dim=-1, keepdim=True)
+
+        query_vec = text_features.cpu().numpy().astype("float32")
+        return self._search_index(
+            self.index,
+            self.frame_metadata,
+            query_vec,
+            top_k,
+            "openclip",
+            video_ids=video_ids,
+        )
+
+    def search_siglip_by_text(
+        self, query: str, top_k: int = 20, video_ids: list[str] | None = None
+    ) -> list[dict]:
+        """Search the optional SigLIP FAISS index by text."""
+        if self.siglip_index is None or self.siglip_model is None or self.siglip_tokenizer is None:
+            return []
+
+        import torch
+
+        text = self.siglip_tokenizer([query])
+        with torch.no_grad():
+            text_features = self.siglip_model.encode_text(text.to(self.device))
+            text_features /= text_features.norm(dim=-1, keepdim=True)
+
+        query_vec = text_features.cpu().numpy().astype("float32")
+        return self._search_index(
+            self.siglip_index,
+            self.siglip_frame_metadata,
+            query_vec,
+            top_k,
+            "siglip",
+            video_ids=video_ids,
+        )
+
+    def search_by_frame(self, frame_id: str, top_k: int = 20) -> list[dict]:
+        return self._search_frame_index(
+            self.index, self.frame_metadata, frame_id, top_k, "openclip"
+        )
+
+    def search_siglip_by_frame(self, frame_id: str, top_k: int = 20) -> list[dict]:
+        """Search the optional SigLIP FAISS index by anchor frame."""
+        if self.siglip_index is None:
+            return []
+        return self._search_frame_index(
+            self.siglip_index,
+            self.siglip_frame_metadata,
+            frame_id,
+            top_k,
+            "siglip",
+        )

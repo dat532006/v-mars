@@ -166,6 +166,30 @@ class VideoPreviewTest(unittest.TestCase):
         self.assertIsNone(warning)
 
 
+class DemoDurationFromManifestTest(unittest.TestCase):
+    """B2: init_db --demo phải lấy duration THẬT từ manifest, không hardcode 120."""
+
+    def test_demo_durations_match_manifest(self) -> None:
+        import csv
+
+        from scripts import init_db
+
+        conn = _fresh_conn()
+        init_db.insert_demo_data(conn)
+        db = dict(conn.execute("SELECT video_id, duration FROM videos"))
+        man = {
+            r["video_id"]: float(r["duration"])
+            for r in csv.DictReader(
+                Path("data/manifests/sample_manifest.csv").open(encoding="utf-8")
+            )
+        }
+        # v002..v005 từng bị hardcode 120 -> phải khớp manifest sau fix
+        for vid in ("video_002", "video_003", "video_004", "video_005"):
+            self.assertAlmostEqual(db[vid], man[vid], places=2)
+        self.assertNotEqual(db["video_002"], 120.0)
+        conn.close()
+
+
 class BenchmarkClassifierW4Test(unittest.TestCase):
     """RT-P2-1: systemic data-missing vs per-query no-match."""
 

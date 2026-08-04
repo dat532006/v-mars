@@ -9,9 +9,12 @@ class Settings(BaseSettings):
     # Visual Embedding
     openclip_model: str = "ViT-L-14"
     openclip_pretrained: str = "laion2b_s32b_b82k"
+    siglip_model: str = "ViT-B-16-SigLIP-256"
+    siglip_pretrained: str = "webli"
 
     # Paths
     faiss_index_path: str = "data/indexes/openclip_sample_v001_v001.faiss"
+    siglip_index_path: str = "data/indexes/siglip_sample_v001_v001.faiss"
     frame_dir: str = "data/frames"
     thumbnail_dir: str = "data/thumbnails"
     metadata_dir: str = "data/metadata"

@@ -1,13 +1,51 @@
-"""Hybrid retrieval orchestration for W2/W3 channels."""
+"""Hybrid retrieval orchestration for W2-W4 channels."""
 
 from __future__ import annotations
 
 from backend.search.asr_search import AsrIndexUnavailable, search_asr
-from backend.search.fusion import DEFAULT_RRF_K, rrf_fuse
+from backend.search.fusion import DEFAULT_RRF_K, fuse_channel_results
 from backend.search.object_filter import ObjectIndexUnavailable, filter_by_objects
 from backend.search.ocr_search import OcrIndexUnavailable, search_ocr
 from backend.search.provider import get_search_engine
-from backend.utils.text_normalization import tokenize_query
+from backend.utils.text_normalization import strip_accents, tokenize_query
+
+FALLBACK_KEYWORD_LIMIT = 6
+FALLBACK_STOPWORDS = {
+    "a",
+    "an",
+    "and",
+    "are",
+    "at",
+    "be",
+    "by",
+    "cac",
+    "cho",
+    "co",
+    "cua",
+    "den",
+    "for",
+    "from",
+    "in",
+    "is",
+    "khi",
+    "la",
+    "mot",
+    "nay",
+    "nhung",
+    "of",
+    "on",
+    "tai",
+    "that",
+    "the",
+    "this",
+    "to",
+    "trong",
+    "tren",
+    "tu",
+    "va",
+    "voi",
+    "with",
+}
 
 
 def _append_warning(warnings: list[str] | None, warning: str) -> None:
@@ -36,12 +74,8 @@ def _pick_ocr_keywords(
     ocr_keywords: list[str] | None,
 ) -> list[str]:
     if ocr_keywords:
-        return [keyword for keyword in ocr_keywords if keyword and keyword.strip()]
-    source = query_vi or query
-    tokens = tokenize_query(source)
-    if source and len(source.strip()) >= 2:
-        return [source, *tokens]
-    return tokens
+        return _clean_explicit_keywords(ocr_keywords)
+    return _fallback_keywords(query_vi or query)
 
 
 def _pick_asr_keywords(
@@ -50,12 +84,34 @@ def _pick_asr_keywords(
     asr_keywords: list[str] | None,
 ) -> list[str]:
     if asr_keywords:
-        return [keyword for keyword in asr_keywords if keyword and keyword.strip()]
-    source = query_vi or query
-    tokens = tokenize_query(source)
-    if source and len(source.strip()) >= 2:
-        return [source, *tokens]
-    return tokens
+        return _clean_explicit_keywords(asr_keywords)
+    return _fallback_keywords(query_vi or query)
+
+
+def _clean_explicit_keywords(keywords: list[str]) -> list[str]:
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for keyword in keywords:
+        value = str(keyword).strip()
+        if not value or value in seen:
+            continue
+        seen.add(value)
+        cleaned.append(value)
+    return cleaned
+
+
+def _fallback_keywords(source: str | None) -> list[str]:
+    keywords: list[str] = []
+    seen: set[str] = set()
+    for token in tokenize_query(source, min_len=3):
+        normalized = strip_accents(token)
+        if not normalized or normalized in FALLBACK_STOPWORDS or normalized in seen:
+            continue
+        seen.add(normalized)
+        keywords.append(token)
+        if len(keywords) >= FALLBACK_KEYWORD_LIMIT:
+            break
+    return keywords
 
 
 def _pick_object_filters(
@@ -86,13 +142,15 @@ def hybrid_search(
     ocr_keywords: list[str] | None = None,
     asr_keywords: list[str] | None = None,
     objects: list[dict] | None = None,
+    query_type: str | None = None,
+    search_strategy: dict | None = None,
     top_k: int = 20,
     video_ids: list[str] | None = None,
     filters: dict | None = None,
     vector_engine=None,
     warnings: list[str] | None = None,
 ) -> list[dict]:
-    """Run enabled retrieval channels and fuse with reciprocal rank fusion.
+    """Run enabled retrieval channels and fuse with the configured strategy.
 
     Channel defaults when ``filters`` is not provided (direct call without a
     ``SearchFilters`` object): ``use_ocr=True``, ``use_asr=False``,
@@ -104,15 +162,28 @@ def hybrid_search(
     filters = filters or {}
     engine = vector_engine or get_search_engine()
     search_k = max(top_k * 3, top_k)
-    vector_results = engine.search_by_text(
-        _pick_vector_query(query, query_en, query_variants_en, vector_query),
-        search_k,
-        video_ids=video_ids,
-    )
-    channel_results: dict[str, list[dict]] = {
-        "openclip": vector_results,
-        "caption": [],
-    }
+    picked_vector_query = _pick_vector_query(query, query_en, query_variants_en, vector_query)
+    channel_results: dict[str, list[dict]] = {"caption": []}
+
+    if filters.get("use_openclip", True):
+        channel_results["openclip"] = engine.search_by_text(
+            picked_vector_query,
+            search_k,
+            video_ids=video_ids,
+        )
+
+    if filters.get("use_siglip", False):
+        siglip_search = getattr(engine, "search_siglip_by_text", None)
+        siglip_available = bool(getattr(engine, "siglip_available", False))
+        if callable(siglip_search) and siglip_available:
+            channel_results["siglip"] = siglip_search(
+                picked_vector_query,
+                search_k,
+                video_ids=video_ids,
+            )
+        else:
+            _append_warning(warnings, "siglip_data_not_available")
+            channel_results["siglip"] = []
 
     if filters.get("use_ocr", True):
         keywords = _pick_ocr_keywords(query, query_vi, ocr_keywords)
@@ -146,4 +217,11 @@ def hybrid_search(
             _append_warning(warnings, "object_data_not_available")
             channel_results["object"] = []
 
-    return rrf_fuse(channel_results, top_k=top_k, k=DEFAULT_RRF_K)
+    return fuse_channel_results(
+        channel_results,
+        top_k=top_k,
+        method=str(filters.get("fusion_method") or "auto"),
+        query_type=query_type,
+        search_strategy=search_strategy,
+        rrf_k=DEFAULT_RRF_K,
+    )

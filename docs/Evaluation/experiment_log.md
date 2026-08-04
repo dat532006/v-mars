@@ -331,6 +331,23 @@ Mỗi entry theo format:
 
 ---
 
+### [2026-06-15] W4 Retrieval SigLIP + Fusion V2 + Similar smoke
+
+- **Người:** Cường / Retrieval Engineer
+- **Nhánh:** `feature/W4-retrieval-siglip-fusion-similar`
+- **Module:** M02/M09/M10 image-to-image similar, optional SigLIP channel, weighted fusion v2.
+- **Thay đổi:** Added config-backed dynamic weighted fusion, filtered fallback OCR/ASR keywords to reduce BM25 noise, wired parser `query_type/search_strategy/asr_keywords` into hybrid search, added optional SigLIP channel and versioned SigLIP embedding CLI, and moved similar-frame behavior into Retrieval service with scope filtering.
+- **Config:** `configs/fusion_weights.w4.json` (`auto|rrf|weighted`), SigLIP default `ViT-B-16-SigLIP-256` + `webli`, SigLIP artifacts expected at `data/embeddings/siglip/*_v001` and `data/indexes/siglip_sample_v001_v001.faiss`.
+- **Validation:**
+  - `ruff check --no-cache backend pipelines scripts tests`: PASS.
+  - `python -m unittest tests.test_fusion tests.test_w3_integration tests.test_query_parser tests.test_asr_object_retrieval tests.test_text_index_w3 tests.test_w4_retrieval_fusion tests.test_similar_search tests.test_siglip_pipeline`: PASS, 48 tests.
+  - `python -m compileall backend pipelines scripts tests`: PASS.
+  - FastAPI TestClient smoke in mock vector mode: `/api/health`, `/api/search` with `fusion_method=rrf`, `/api/search` with `use_siglip=true` returned `siglip_data_not_available`, `/api/search/similar` returned scoped results.
+- **Benchmark status:** PENDING Lead/GPU. No local claim for RT-P1-1 quality gate until real reports compare `vector_only`, `hybrid_rrf`, `hybrid_weighted`, and `visual_siglip` with `quality_claimable=true`.
+- **Kết luận:** Code path is smoke-ready. Quality/KPI remains unclaimed until Lead/GPU benchmark proves `hybrid_weighted` and/or SigLIP improves the 2026-06-11 real baseline.
+
+---
+
 ## Tổng hợp so sánh
 
 | Ngày | Thay đổi | p@5 | p@10 | recall@20 | MRR | Query time |
@@ -344,6 +361,7 @@ Mỗi entry theo format:
 | 2026-06-04 | W3 hybrid REAL (fallback vector-only, no OCR data) | 0.0929 | 0.0714 | N/A | 0.2526 | 2141ms |
 | 2026-06-11 | W4 vector_only REAL + autoparse (DB populated) | 0.0929 | 0.0714 | N/A | 0.2713 | 2249ms |
 | 2026-06-11 | W4 hybrid REAL DB populated (RRF đều — FAIL gate, chờ RT-P1-1) | 0.0214 | 0.0286 | N/A | 0.0898 | 2344ms |
+| 2026-06-15 | W4 Retrieval Fusion V2/SigLIP/similar smoke | N/A | N/A | N/A | N/A | mock API smoke |
 
 ### [2026-06-12] W4 LLM VLM rerank structural implementation
 
@@ -370,3 +388,13 @@ Mỗi entry theo format:
 > - `ruff check` + `ruff format --check backend/ scripts/` **đã chạy, PASS** (CI Lint & Type Check xanh trên PR #49).
 > - Sau rebase lên develop (đã có #47): `pytest tests/ -q` = **110 passed** (không còn 91); `run_rerank_benchmark.py` nay report thêm **hit@10 + MRR** dùng chung KPI gate QĐ-W4-1.
 > - Bảng benchmark rerank vẫn rỗng/PENDING — **không claim số** tới khi smoke GPU pass + chạy ≥50 GT.
+
+---
+
+### [2026-06-16] W4 wrap — trạng thái gate (KHÔNG có run real mới)
+
+- **Người:** Leader (weekly-wrap).
+- **Bằng chứng:** develop `53afd2f` (sau PR #52). Toàn bộ code MVP4 (rerank/SigLIP/fusion v2/submit) đã merge; gate kỹ thuật xanh.
+- **KPI QĐ-W4-1 (`hit@10≥0.5 & MRR≥0.4`):** **KHÔNG đo được** — GT = 28 < 50 ⇒ `kpi_claimable=false`. **KHÔNG claim MVP4 đạt.**
+- **RT-P1-1:** code weighted fusion + SigLIP đã merge (#52) nhưng **chưa có run thật post-fix** — số real cuối cùng vẫn là hybrid RRF 06-11 (p@10 0.0286 < vector_only 0.0714). Gate vẫn OPEN.
+- **Carryover W5:** 50 GT, ASR rerun (env 3.12+CUDA), SigLIP/rerank GPU encode + benchmark, mock 16/6. Chi tiết: `docs/Reports/phase1/W4_weekly_report.md`.
