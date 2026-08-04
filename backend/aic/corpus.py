@@ -32,7 +32,8 @@ DEFAULT_FEATURES_DIR = Path("data/clip-features-32-aic25-b1/clip-features-32")
 DEFAULT_CORPUS_DIR = Path("data/aic_corpus")
 
 # Bump when the on-disk corpus layout changes so a stale artifact fails loudly.
-CORPUS_SCHEMA_VERSION = 1
+# v2 added the optional per-row batch_id (backward compatible: absent -> "").
+CORPUS_SCHEMA_VERSION = 2
 
 
 def _sha256(path: Path) -> str:
@@ -59,6 +60,7 @@ class CorpusRow:
     frame_idx: int
     pts_time: float
     shot_id: int
+    batch_id: str = ""  # provenance; empty for single-batch / legacy artifacts
 
 
 def _assign_shots(
@@ -115,11 +117,13 @@ def build_corpus(
     features_dir: Path | str = DEFAULT_FEATURES_DIR,
     cos_threshold: float = SHOT_COS_THRESHOLD,
     time_gap_s: float = SHOT_TIME_GAP_S,
+    batch_id: str = "",
 ) -> Corpus:
     """Assemble the corpus matrix + row table from per-video npy files.
 
     Enforces the npy<->CSV alignment invariant (row count must match) so a
-    silent misalignment can never corrupt the frame_id mapping.
+    silent misalignment can never corrupt the frame_id mapping. ``batch_id`` is
+    stamped on every row for multi-batch provenance.
     """
     features_dir = Path(features_dir)
     feature_blocks: list[np.ndarray] = []
@@ -153,6 +157,7 @@ def build_corpus(
                     frame_idx=kf.frame_idx,
                     pts_time=kf.pts_time,
                     shot_id=shot_ids[local_i],
+                    batch_id=batch_id,
                 )
             )
             row_cursor += 1
@@ -178,6 +183,7 @@ def save_corpus(corpus: Corpus, out_dir: Path | str = DEFAULT_CORPUS_DIR) -> dic
         "dim": corpus.dim,
         "n_videos": len({r.video_id for r in corpus.rows}),
         "n_shots": len({(r.video_id, r.shot_id) for r in corpus.rows}),
+        "batches": sorted({r.batch_id for r in corpus.rows if r.batch_id}),
         "dtype": str(corpus.features.dtype),
         "features_sha256": _sha256(features_path),
         "rows_sha256": _sha256(rows_path),
@@ -295,6 +301,7 @@ def concat_corpora(corpora: list[Corpus]) -> Corpus:
                     frame_idx=r.frame_idx,
                     pts_time=r.pts_time,
                     shot_id=r.shot_id,
+                    batch_id=r.batch_id,
                 )
             )
             row_cursor += 1

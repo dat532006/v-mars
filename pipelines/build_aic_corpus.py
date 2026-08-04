@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 import sys
 import time
 from pathlib import Path
@@ -55,7 +56,7 @@ def build_corpus_from_manifest(manifest_rows: list[dict[str, str]]) -> Corpus:
         kmap = KeyframeMap.load(row["map_keyframes_dir"])
         print(f"[build] batch {batch_id}: {len(kmap)} videos, {kmap.total_keyframes()} keyframes")
         print(f"[build] batch {batch_id}: assembling features from {row['features_dir']} ...")
-        corpora.append(build_corpus(kmap, features_dir=row["features_dir"]))
+        corpora.append(build_corpus(kmap, features_dir=row["features_dir"], batch_id=batch_id))
     return concat_corpora(corpora)
 
 
@@ -70,6 +71,7 @@ def main() -> None:
     args = parser.parse_args()
 
     t0 = time.time()
+    manifest_rows: list[dict[str, str]] | None = None
     if args.manifest:
         manifest_rows = load_manifest(args.manifest)
         print(f"[build] {len(manifest_rows)} batch(es) from {args.manifest}")
@@ -82,6 +84,19 @@ def main() -> None:
         corpus = build_corpus(kmap, features_dir=args.features_dir)
 
     meta = save_corpus(corpus, out_dir=args.out)
+
+    # Record which manifest (and its media/objects dirs) produced this corpus, so
+    # downstream tools can pick up batch-2 metadata/objects rather than silently
+    # ignoring the manifest's extra columns (NEW-4). Written alongside meta.json.
+    if manifest_rows is not None:
+        provenance = {
+            "manifest": str(args.manifest),
+            "batches": [{k: row.get(k, "") for k in row} for row in manifest_rows],
+        }
+        (Path(args.out) / "manifest_used.json").write_text(
+            json.dumps(provenance, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+
     dt = time.time() - t0
     print(f"[build] wrote {args.out}")
     print(f"[build] meta: {meta}")

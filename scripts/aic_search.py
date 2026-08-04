@@ -89,6 +89,12 @@ def parse_density_plan(raw: str) -> tuple[int, ...]:
     return tuple(int(x) for x in raw.split(","))
 
 
+def _load_manifest_media_dirs(manifest_path: str) -> list[dict[str, str]]:
+    """Read the batch manifest CSV rows (each with a ``media_info_dir`` column)."""
+    with open(manifest_path, encoding="utf-8", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
 def run_query(
     query_id: str,
     vector_text: str,
@@ -189,6 +195,11 @@ def main() -> None:
     parser.add_argument("--queries-file", help="JSONL of {id, query|query_en|query_vi}")
     parser.add_argument("--corpus-dir", default=str(DEFAULT_CORPUS_DIR))
     parser.add_argument("--media-dir", default=str(DEFAULT_MEDIA_INFO_DIR))
+    parser.add_argument(
+        "--manifest",
+        help="batch manifest CSV; loads media-info from every batch's "
+        "media_info_dir (multi-batch metadata) instead of just --media-dir",
+    )
     parser.add_argument("-o", "--output", default="submissions/aic_search_output.csv")
     parser.add_argument("--top", type=int, default=10, help="how many top hits to print per query")
     parser.add_argument(
@@ -239,7 +250,16 @@ def main() -> None:
     print(f"[aic_search] loading corpus from {args.corpus_dir} ...")
     corpus = load_corpus(args.corpus_dir)
     spans = NeighborSpans.from_corpus(corpus)
-    media = MediaInfoStore.load(args.media_dir)
+    if args.manifest:
+        media_dirs = [row["media_info_dir"] for row in _load_manifest_media_dirs(args.manifest)]
+        print(f"[aic_search] loading media-info from {len(media_dirs)} batch dir(s)")
+        media = MediaInfoStore.load(media_dirs)
+    else:
+        media = MediaInfoStore.load(args.media_dir)
+    if media.corrupt_files:
+        print(
+            f"[aic_search] WARNING: {len(media.corrupt_files)} corrupt media-info file(s) skipped"
+        )
     objects = None
     if args.use_objects:
         objects = ObjectIndex.load(args.objects_index)

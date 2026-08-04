@@ -55,6 +55,8 @@ def _write_batch_rows(
     covered_videos = 0
     total_keyframes_written = 0
     missing_videos: list[str] = []
+    corrupt_files = 0
+    unknown_ordinals = 0  # a JSON file whose n is not a real keyframe ordinal
 
     for video in kmap.iter_videos():
         video_dir = objects_dir / video.video_id
@@ -62,15 +64,24 @@ def _write_batch_rows(
             missing_videos.append(video.video_id)
             continue
         covered_videos += 1
+        valid_ns = {kf.n for kf in video.keyframes}
         for json_path in sorted(video_dir.glob("*.json")):
             try:
                 n = int(json_path.stem)
             except ValueError:
-                continue  # unexpected filename -- skip rather than guess
+                corrupt_files += 1  # unexpected filename -- count, do not guess
+                continue
+            if n not in valid_ns:
+                # An ordinal with no matching keyframe means the objects export
+                # and the keyframe map disagree — a real inconsistency, not just
+                # "missing optional data". Count it distinctly (P2-03).
+                unknown_ordinals += 1
+                continue
             try:
                 data = json.loads(json_path.read_text(encoding="utf-8"))
             except (json.JSONDecodeError, OSError):
-                continue  # tolerate a corrupt file, keep going
+                corrupt_files += 1
+                continue
             labels = parse_object_labels(data, min_score, top_n)
             if not labels:
                 continue
@@ -88,6 +99,8 @@ def _write_batch_rows(
         "covered_videos": covered_videos,
         "missing_videos": missing_videos,
         "keyframe_rows_written": total_keyframes_written,
+        "corrupt_files": corrupt_files,
+        "unknown_ordinals": unknown_ordinals,
     }
 
 
@@ -118,6 +131,7 @@ def build_objects_jsonl_from_manifest(
     """Compile every batch's objects into one combined ``out_path``; aggregate stats."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
     total_videos = covered_videos = keyframe_rows_written = 0
+    corrupt_files = unknown_ordinals = 0
     missing_videos: list[str] = []
 
     with out_path.open("w", encoding="utf-8") as handle:
@@ -128,12 +142,16 @@ def build_objects_jsonl_from_manifest(
             covered_videos += stats["covered_videos"]
             keyframe_rows_written += stats["keyframe_rows_written"]
             missing_videos.extend(stats["missing_videos"])
+            corrupt_files += stats["corrupt_files"]
+            unknown_ordinals += stats["unknown_ordinals"]
 
     return {
         "total_videos": total_videos,
         "covered_videos": covered_videos,
         "missing_videos": missing_videos,
         "keyframe_rows_written": keyframe_rows_written,
+        "corrupt_files": corrupt_files,
+        "unknown_ordinals": unknown_ordinals,
     }
 
 
@@ -179,6 +197,11 @@ def main() -> None:
         more = f" (+{len(missing_videos) - 5} more)" if len(missing_videos) > 5 else ""
         print(
             f"[build_aic_objects] missing objects for {len(missing_videos)} videos: {preview}{more}"
+        )
+    if stats.get("corrupt_files") or stats.get("unknown_ordinals"):
+        print(
+            f"[build_aic_objects] data issues: {stats.get('corrupt_files', 0)} corrupt file(s), "
+            f"{stats.get('unknown_ordinals', 0)} unknown ordinal(s) not in the keyframe map"
         )
     print(f"[build_aic_objects] done in {dt:.1f}s")
 

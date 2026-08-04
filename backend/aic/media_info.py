@@ -90,8 +90,11 @@ class MediaInfo:
 class MediaInfoStore:
     """All media-info for the corpus; videos without metadata simply absent."""
 
-    def __init__(self, infos: dict[str, MediaInfo]) -> None:
+    def __init__(self, infos: dict[str, MediaInfo], corrupt_files: list[str] | None = None) -> None:
         self.infos = infos
+        # Files that failed to parse — surfaced for reporting instead of a silent
+        # skip (P2-04). Empty for a clean load.
+        self.corrupt_files: list[str] = corrupt_files or []
 
     @classmethod
     def load(
@@ -100,14 +103,16 @@ class MediaInfoStore:
         """Load media-info from one directory, or several (multi-batch — A7 fix).
 
         Each directory must exist (a typo'd path fails loudly rather than
-        silently yielding an empty/partial store); a video_id present in more
-        than one directory takes its data from the later directory in the
-        list, matching a "later batches can supplement/override" reading —
-        video ids are expected globally unique across real AIC batches, so
-        this only matters for accidental duplicate rows in a manifest.
+        silently yielding an empty/partial store). A ``video_id`` present in more
+        than one directory is a **collision error** (P2-04), consistent with
+        ``corpus.concat_corpora`` — real AIC video ids are globally unique across
+        batches, so a duplicate means two batches shipped the same video and
+        silently overriding one would lose provenance. Corrupt files are counted
+        in ``corrupt_files`` rather than skipped silently.
         """
         dirs = [media_dir] if isinstance(media_dir, (str, Path)) else list(media_dir)
         infos: dict[str, MediaInfo] = {}
+        corrupt: list[str] = []
         for one_dir in dirs:
             one_dir = Path(one_dir)
             if not one_dir.exists():
@@ -117,9 +122,15 @@ class MediaInfoStore:
                 try:
                     data = json.loads(json_path.read_text(encoding="utf-8"))
                 except (json.JSONDecodeError, OSError):
-                    continue  # tolerate a corrupt/missing file, keep going
+                    corrupt.append(str(json_path))
+                    continue
+                if video_id in infos:
+                    raise ValueError(
+                        f"duplicate video_id across media-info dirs: {video_id!r} "
+                        f"(second at {json_path})"
+                    )
                 infos[video_id] = MediaInfo.from_json(video_id, data)
-        return cls(infos)
+        return cls(infos, corrupt_files=corrupt)
 
     def __len__(self) -> int:
         return len(self.infos)
