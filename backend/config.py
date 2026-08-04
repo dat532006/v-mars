@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     video_dir: str = "data/raw"  # static mount root for /api/video/{id}/preview (W4)
     embedding_dir: str = "data/embeddings"
     db_path: str = "data/vmars.db"
+    submission_dir: str = "submissions"  # root for submission export/validate file paths
 
     # Search
     top_k: int = 20

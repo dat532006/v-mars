@@ -5,9 +5,28 @@ Bám theo docs/Architecture/api_contract.md.
 
 from __future__ import annotations
 
+import ntpath
+import posixpath
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+
+def _reject_path_traversal(value: str) -> str:
+    """Reject a caller path that contains ``..`` or is absolute (either OS style).
+
+    First line of defense; the service still resolves+contains under the
+    submission root (``submission_service._resolve_under``). Checks both posix
+    and windows separators so a cross-platform payload can't slip through.
+    """
+    cleaned = value.strip()
+    if not cleaned:
+        return cleaned
+    if ".." in cleaned.replace("\\", "/").split("/"):
+        raise ValueError("path must not contain '..'")
+    if posixpath.isabs(cleaned) or ntpath.isabs(cleaned):
+        raise ValueError("path must be relative to the submission dir")
+    return cleaned
 
 # --- Common Types ---
 
@@ -158,6 +177,11 @@ class SubmissionExportRequest(BaseModel):
     output_path: str = ""
     include_confidence: bool = True
 
+    @field_validator("output_path")
+    @classmethod
+    def _validate_output_path(cls, value: str) -> str:
+        return _reject_path_traversal(value)
+
 
 class SubmissionValidateRequest(BaseModel):
     """POST /api/submission/validate request body."""
@@ -165,3 +189,8 @@ class SubmissionValidateRequest(BaseModel):
     adapter: str = "generic_csv"
     file: str
     batch_id: str = ""
+
+    @field_validator("file")
+    @classmethod
+    def _validate_file(cls, value: str) -> str:
+        return _reject_path_traversal(value)

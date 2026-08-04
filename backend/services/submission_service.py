@@ -22,7 +22,27 @@ import csv
 import json
 from pathlib import Path
 
+from backend.config import settings
 from backend.database.connection import get_connection
+
+
+def _resolve_under(root: str | Path, user_path: str | Path) -> Path | None:
+    """Resolve ``user_path`` and confirm it stays inside ``root``; else None.
+
+    Same containment idiom the video-preview resolver uses
+    (``backend/api/routes.py::_resolve_video_preview``): resolve both sides and
+    let ``Path.relative_to`` raise ``ValueError`` when the candidate escapes the
+    root. Blocks ``..`` traversal and absolute paths that point elsewhere. The
+    file need not exist yet (export writes it), so only the parent chain is
+    normalized — no ``strict=True``.
+    """
+    root_resolved = Path(root).resolve()
+    candidate = (root_resolved / Path(user_path)).resolve()
+    try:
+        candidate.relative_to(root_resolved)
+    except ValueError:
+        return None
+    return candidate
 
 
 class SubmissionService:
@@ -90,8 +110,13 @@ class SubmissionService:
         if request.adapter != "generic_csv":
             return None, f"Unsupported adapter: {request.adapter}. Only 'generic_csv' is supported."
 
-        output_path = Path(request.output_path or "submissions/mock.csv")
-        output_path.parent.mkdir(parents=True, exist_ok=True)
+        # Resolve the output path under the configured submission root BEFORE
+        # touching the filesystem — a caller-supplied ``../`` or absolute path
+        # must never let export write (or mkdir) outside submissions/.
+        requested = request.output_path or "mock.csv"
+        output_path = _resolve_under(settings.submission_dir, requested)
+        if output_path is None:
+            return None, f"Invalid output_path: {request.output_path!r} escapes the submission dir"
 
         conn = get_connection()
         try:
@@ -106,6 +131,7 @@ class SubmissionService:
         if not rows:
             return None, f"No query items for batch {request.batch_id}"
 
+        output_path.parent.mkdir(parents=True, exist_ok=True)
         with output_path.open("w", encoding="utf-8", newline="") as file:
             writer = csv.DictWriter(
                 file,
@@ -157,6 +183,20 @@ class SubmissionService:
                 "warnings": [],
             }
 
+        safe_file = _resolve_under(settings.submission_dir, request.file)
+        if safe_file is None:
+            return {
+                "valid": False,
+                "errors": [
+                    {
+                        "row": 0,
+                        "field": "file",
+                        "message": f"Invalid file path: {request.file!r} escapes the submission dir",
+                    }
+                ],
+                "warnings": [],
+            }
+
         from scripts.validate_submission import validate_csv
 
-        return validate_csv(request.file, db_path=db_path)
+        return validate_csv(str(safe_file), db_path=db_path)
