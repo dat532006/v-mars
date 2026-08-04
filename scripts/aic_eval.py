@@ -82,8 +82,7 @@ def main() -> None:
         "--require-full-coverage",
         action=argparse.BooleanOptionalAction,
         default=True,
-        help="exit nonzero when the submission does not cover every GT query "
-        "(default: on)",
+        help="exit nonzero when the submission does not cover every GT query (default: on)",
     )
     args = parser.parse_args()
 
@@ -118,7 +117,9 @@ def main() -> None:
         results.append(result)
         r_at_str = " ".join(f"R@{k}={result.r_at_k[k]:.2f}" for k in RANK_THRESHOLDS)
         marker = "" if rows else "  [MISSING -> 0]"
-        print(f"{query_id:12s} [{entry.query_type:5s}] {r_at_str}  Final={result.final:.3f}{marker}")
+        print(
+            f"{query_id:12s} [{entry.query_type:5s}] {r_at_str}  Final={result.final:.3f}{marker}"
+        )
 
     if not results:
         print("[aic_eval] no ground-truth queries (check --gt path)")

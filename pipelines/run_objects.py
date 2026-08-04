@@ -33,6 +33,7 @@ def process_video_frames(video_id: str, frames_dir: str, model, min_conf: float)
         return [], 0
 
     import glob
+
     frame_files = sorted(glob.glob(os.path.join(video_frame_dir, "*.jpg")))
 
     results_list = []
@@ -42,14 +43,14 @@ def process_video_frames(video_id: str, frames_dir: str, model, min_conf: float)
         frame_id = os.path.splitext(os.path.basename(f_path))[0]
         # Remove any suffix like _12.5s if it exists but usually frame_id is canonical
         if "_" in frame_id and "s" in frame_id.split("_")[-1]:
-             pass
+            pass
 
-        parts = frame_id.split('_')
+        parts = frame_id.split("_")
         try:
-            f_num = parts[1] # "0001"
+            f_num = parts[1]  # "0001"
             canonical_frame_id = f"{video_id}_f{f_num}"
         except Exception:
-            canonical_frame_id = frame_id # fallback
+            canonical_frame_id = frame_id  # fallback
 
         img = cv2.imread(f_path)
         if img is None:
@@ -74,8 +75,8 @@ def process_video_frames(video_id: str, frames_dir: str, model, min_conf: float)
 
                 # xywh format
                 bx, by, bw, bh = box.xywh[0].tolist()
-                bx_topleft = bx - bw/2
-                by_topleft = by - bh/2
+                bx_topleft = bx - bw / 2
+                by_topleft = by - bh / 2
 
                 # area ratio
                 box_area = bw * bh
@@ -86,29 +87,34 @@ def process_video_frames(video_id: str, frames_dir: str, model, min_conf: float)
                 position = get_position(bbox, img_w)
                 color = extract_dominant_color(img, bbox)
 
-                results_list.append({
-                    "frame_id": canonical_frame_id,
-                    "video_id": video_id,
-                    "label": label,
-                    "bbox_x": round(bx_topleft, 2),
-                    "bbox_y": round(by_topleft, 2),
-                    "bbox_w": round(bw, 2),
-                    "bbox_h": round(bh, 2),
-                    "confidence": round(conf, 4),
-                    "color_primary": color,
-                    "area_ratio": round(area_ratio, 4),
-                    "position": position,
-                    "detector": "yolov8m"
-                })
+                results_list.append(
+                    {
+                        "frame_id": canonical_frame_id,
+                        "video_id": video_id,
+                        "label": label,
+                        "bbox_x": round(bx_topleft, 2),
+                        "bbox_y": round(by_topleft, 2),
+                        "bbox_w": round(bw, 2),
+                        "bbox_h": round(bh, 2),
+                        "confidence": round(conf, 4),
+                        "color_primary": color,
+                        "area_ratio": round(area_ratio, 4),
+                        "position": position,
+                        "detector": "yolov8m",
+                    }
+                )
 
     return results_list, filtered_count
+
 
 def main():
     parser = argparse.ArgumentParser(description="M05 Object Detection Pipeline")
     parser.add_argument("--frames-dir", default="data/frames/", help="Thư mục chứa frames")
     parser.add_argument("--output-dir", default="data/objects/", help="Thư mục lưu JSON kết quả")
     parser.add_argument("--model", default="yolov8m.pt", help="YOLOv8 model file")
-    parser.add_argument("--min-confidence", type=float, default=0.2, help="Ngưỡng confidence tối thiểu")
+    parser.add_argument(
+        "--min-confidence", type=float, default=0.2, help="Ngưỡng confidence tối thiểu"
+    )
     parser.add_argument("--overwrite", action="store_true", help="Ghi đè file cũ")
     args = parser.parse_args()
 
@@ -122,6 +128,7 @@ def main():
 
     # Lấy danh sách video từ thư mục frames
     import glob
+
     video_dirs = sorted(glob.glob(os.path.join(args.frames_dir, "*")))
     video_ids = [os.path.basename(d) for d in video_dirs if os.path.isdir(d)]
 
@@ -139,7 +146,7 @@ def main():
 
         if os.path.exists(out_file) and not args.overwrite:
             print(f"Skipping {vid}, already exists.")
-            with open(out_file, 'r', encoding='utf-8') as f:
+            with open(out_file, "r", encoding="utf-8") as f:
                 data = json.load(f)
                 total_objects += data.get("total_objects", 0)
             continue
@@ -153,7 +160,7 @@ def main():
             "objects": objects,
             "total_objects": len(objects),
             "detector": "yolov8m",
-            "created_at": datetime.now(timezone.utc).isoformat()
+            "created_at": datetime.now(timezone.utc).isoformat(),
         }
 
         with open(out_file, "w", encoding="utf-8") as f:
@@ -170,13 +177,16 @@ def main():
         "objects_filtered": total_filtered,
         "records": manifest_records,
         "elapsed_time_sec": round(time.time() - start_time, 2),
-        "created_at": datetime.now(timezone.utc).isoformat()
+        "created_at": datetime.now(timezone.utc).isoformat(),
     }
 
-    with open(os.path.join(args.output_dir, "objects_run_manifest.json"), "w", encoding="utf-8") as f:
+    with open(
+        os.path.join(args.output_dir, "objects_run_manifest.json"), "w", encoding="utf-8"
+    ) as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
 
     print(f"Done! Processed {len(video_ids)} videos, found {total_objects} objects.")
+
 
 if __name__ == "__main__":
     main()

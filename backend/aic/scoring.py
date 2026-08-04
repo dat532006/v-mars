@@ -80,15 +80,39 @@ default_answer_matches = exact_answer_matches
 
 # Digit <-> word, English and Vietnamese, for the provisional matcher only.
 _NUMBER_WORDS: dict[str, str] = {
-    "zero": "0", "one": "1", "two": "2", "three": "3", "four": "4",
-    "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10",
-    "khong": "0", "mot": "1", "hai": "2", "ba": "3", "bon": "4",
-    "nam": "5", "sau": "6", "bay": "7", "tam": "8", "chin": "9", "muoi": "10",
+    "zero": "0",
+    "one": "1",
+    "two": "2",
+    "three": "3",
+    "four": "4",
+    "five": "5",
+    "six": "6",
+    "seven": "7",
+    "eight": "8",
+    "nine": "9",
+    "ten": "10",
+    "khong": "0",
+    "mot": "1",
+    "hai": "2",
+    "ba": "3",
+    "bon": "4",
+    "nam": "5",
+    "sau": "6",
+    "bay": "7",
+    "tam": "8",
+    "chin": "9",
+    "muoi": "10",
 }
 # yes/no across both languages, normalized to a canonical token.
 _BOOL_WORDS: dict[str, str] = {
-    "yes": "yes", "no": "no", "true": "yes", "false": "no",
-    "co": "yes", "khong": "no", "dung": "yes", "sai": "no",
+    "yes": "yes",
+    "no": "no",
+    "true": "yes",
+    "false": "no",
+    "co": "yes",
+    "khong": "no",
+    "dung": "yes",
+    "sai": "no",
 }
 
 

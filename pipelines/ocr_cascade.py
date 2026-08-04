@@ -1,11 +1,13 @@
 """
 OCR cascade routing and processing module.
 """
+
 import re
 
 from pipelines.ocr_utils import crop_bbox, polygon_to_xywh
 
-_LATIN_NUM = re.compile(r'^[a-zA-Z0-9\s\.,\-\!\?]+$')
+_LATIN_NUM = re.compile(r"^[a-zA-Z0-9\s\.,\-\!\?]+$")
+
 
 def needs_vietocr(paddle_text, conf):
     """Routing Latin/Vietnamese.
@@ -16,17 +18,16 @@ def needs_vietocr(paddle_text, conf):
     """
     if paddle_text and _LATIN_NUM.match(paddle_text):
         if (conf or 0) >= 0.95:
-            return False   # high-conf Latin -> trust PaddleOCR
-        return True        # low-conf Latin -> retry with VietOCR
+            return False  # high-conf Latin -> trust PaddleOCR
+        return True  # low-conf Latin -> retry with VietOCR
     return True
-
 
 
 def batch_recognize(viet_rec, crops, batch_size=16):
     """Batch VietOCR recognition with fallback to individual predict."""
     all_texts, all_confs = [], []
     for i in range(0, len(crops), batch_size):
-        batch = crops[i:i + batch_size]
+        batch = crops[i : i + batch_size]
         try:
             sents, probs = viet_rec.predict_batch(batch, return_prob=True)
             for text, conf in zip(sents, probs):
@@ -49,10 +50,13 @@ def batch_recognize(viet_rec, crops, batch_size=16):
                     all_confs.append(None)
     return all_texts, all_confs
 
+
 MIN_BOX_AREA = 200  # Q3 — skip tiny boxes below this pixel area
 
 
-def process_cascade_batch(img, boxes_and_texts, recognizer, viet_rec, batch_size, upscale, preprocess_crop_fn):
+def process_cascade_batch(
+    img, boxes_and_texts, recognizer, viet_rec, batch_size, upscale, preprocess_crop_fn
+):
     """Xử lý routing và batch VietOCR cho các box trong 1 frame."""
 
     crop_meta = []

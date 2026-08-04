@@ -150,7 +150,9 @@ class GroundTruthValidationTests(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             gt = self._write(
                 Path(tmp),
-                json.dumps({"query_id": "q", "type": "kis", "video_id": "V1", "ranges": [[20, 10]]}),
+                json.dumps(
+                    {"query_id": "q", "type": "kis", "video_id": "V1", "ranges": [[20, 10]]}
+                ),
             )
             with pytest.raises(ValueError, match="inverted"):
                 GroundTruthStore.load(gt)

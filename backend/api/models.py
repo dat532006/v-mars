@@ -28,6 +28,7 @@ def _reject_path_traversal(value: str) -> str:
         raise ValueError("path must be relative to the submission dir")
     return cleaned
 
+
 # --- Common Types ---
 
 

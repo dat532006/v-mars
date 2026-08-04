@@ -3,6 +3,7 @@
 Improves recognition accuracy on small/blurry Vietnamese text crops
 before passing to VietOCR. Keeps RGB colorspace (VietOCR expects RGB).
 """
+
 import cv2
 import numpy as np
 from PIL import Image, ImageEnhance
@@ -34,7 +35,10 @@ def preprocess_crop(pil_img, upscale=2.0):
     if max(h, w) < SMALL_CROP_THRESHOLD:
         img = cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
         img = cv2.resize(
-            img, None, fx=upscale, fy=upscale,
+            img,
+            None,
+            fx=upscale,
+            fy=upscale,
             interpolation=cv2.INTER_CUBIC,
         )
         pil_img = Image.fromarray(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))

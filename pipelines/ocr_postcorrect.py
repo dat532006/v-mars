@@ -3,6 +3,7 @@
 Corrects common diacritics errors by matching against known Vietnamese
 place names, brands, and entities. Keeps text_raw intact, adds text_corrected.
 """
+
 import unicodedata
 
 # Vietnamese gazetteer — ONLY generic real-world named entities.
@@ -11,18 +12,51 @@ import unicodedata
 #  NGÔI NHÀ DI SẢN, CẦU GỖ, CHỢ HOA TẾT, TRÀ BÍ ĐAO, etc.)
 GAZETTEER = [
     # Brands / cơ quan (đời thực, không trùng GT)
-    "UBND", "VTV", "VTC", "VINGROUP", "FPT", "VIETTEL", "MOBIFONE", "VINAPHONE",
+    "UBND",
+    "VTV",
+    "VTC",
+    "VINGROUP",
+    "FPT",
+    "VIETTEL",
+    "MOBIFONE",
+    "VINAPHONE",
     # Địa danh / quốc gia phổ biến (không trùng GT)
-    "HÀ NỘI", "HÀ GIANG", "ĐÀ NẴNG", "ĐÀ LẠT", "MŨI NÉ",
-    "HẠ LONG", "SÀI GÒN", "HỘI AN", "HUẾ", "NHA TRANG",
-    "PHÚ QUỐC", "CẦN THƠ", "VŨNG TÀU", "QUY NHƠN", "NINH BÌNH",
-    "SƠN LA", "LAI CHÂU", "LÀO CAI", "SAPA",
-    "NHẬT BẢN", "TRUNG QUỐC",
+    "HÀ NỘI",
+    "HÀ GIANG",
+    "ĐÀ NẴNG",
+    "ĐÀ LẠT",
+    "MŨI NÉ",
+    "HẠ LONG",
+    "SÀI GÒN",
+    "HỘI AN",
+    "HUẾ",
+    "NHA TRANG",
+    "PHÚ QUỐC",
+    "CẦN THƠ",
+    "VŨNG TÀU",
+    "QUY NHƠN",
+    "NINH BÌNH",
+    "SƠN LA",
+    "LAI CHÂU",
+    "LÀO CAI",
+    "SAPA",
+    "NHẬT BẢN",
+    "TRUNG QUỐC",
     # Món ăn / signage phổ biến (không trùng GT)
-    "PHỞ", "BÚN CHẢ", "BÁNH MÌ", "CÀ PHÊ", "TRÀ ĐÁ",
-    "NEM CHUA", "BÚN BÒ HUẾ", "TẾT NGUYÊN ĐÁN", "TRUNG THU",
+    "PHỞ",
+    "BÚN CHẢ",
+    "BÁNH MÌ",
+    "CÀ PHÊ",
+    "TRÀ ĐÁ",
+    "NEM CHUA",
+    "BÚN BÒ HUẾ",
+    "TẾT NGUYÊN ĐÁN",
+    "TRUNG THU",
     # English brands phổ biến (không đặc thù dataset)
-    "COFFEE", "HOTEL", "RESTAURANT", "AIRPORT",
+    "COFFEE",
+    "HOTEL",
+    "RESTAURANT",
+    "AIRPORT",
 ]
 
 # Build lookup: normalized_key -> original gazetteer entry
@@ -133,7 +167,7 @@ def correct_text_tokens(text, max_distance=2):
         merged = []
         while i < len(result):
             if i + ngram_size <= len(result):
-                chunk = " ".join(result[i:i + ngram_size])
+                chunk = " ".join(result[i : i + ngram_size])
                 corrected = correct_text(chunk, max_distance)
                 if corrected != chunk:
                     merged.append(corrected)

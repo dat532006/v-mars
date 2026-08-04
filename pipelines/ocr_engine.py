@@ -7,6 +7,7 @@ Pha 1 improvements:
 - Angle classification (use_angle_cls=True)
 - Vietnamese post-correction (gazetteer fuzzy match)
 """
+
 import glob
 import os
 import sys
@@ -73,7 +74,8 @@ def setup_ocr_models(
 
     paddle_det = PaddleOCR(
         use_angle_cls=True,
-        lang="en", use_gpu=use_gpu,
+        lang="en",
+        use_gpu=use_gpu,
         enable_mkldnn=False,
         det_db_box_thresh=det_db_box_thresh,
         det_db_unclip_ratio=det_db_unclip_ratio,
@@ -88,11 +90,20 @@ def setup_ocr_models(
 
 
 def process_video_frames(
-    video_id, frames_dir, paddle_det, viet_rec,
-    overwrite=False, frame_budget=None, error_file=None,
-    use_mock=False, metadata_dir="data/metadata/",
-    output_file=None, min_confidence=0.3, upscale=2.0,
-    batch_size=16, recognizer="cascade"
+    video_id,
+    frames_dir,
+    paddle_det,
+    viet_rec,
+    overwrite=False,
+    frame_budget=None,
+    error_file=None,
+    use_mock=False,
+    metadata_dir="data/metadata/",
+    output_file=None,
+    min_confidence=0.3,
+    upscale=2.0,
+    batch_size=16,
+    recognizer="cascade",
 ):
     """Xử lý OCR cho tất cả keyframes của 1 video.
 
@@ -130,24 +141,25 @@ def process_video_frames(
             timestamp = parse_timestamp(filename)
         else:
             # Real mode: skip + log, không tái tạo key sai
-            log_error(error_file, video_id, filename,
-                      "frame_id not in metadata — skip (real mode)")
+            log_error(error_file, video_id, filename, "frame_id not in metadata — skip (real mode)")
             continue
 
         if use_mock:
             mock_text = MOCK_KEYWORDS[frame_count % len(MOCK_KEYWORDS)]
             norm_text, unaccent_text = normalize_vietnamese(mock_text)
-            ocr_results.append({
-                "frame_id": frame_id,
-                "video_id": video_id,
-                "timestamp": timestamp,
-                "bbox": [0, 0, 100, 50],
-                "text_raw": mock_text,
-                "text_normalized": norm_text,
-                "text_unaccent": unaccent_text,
-                "confidence": None,
-                "engine": "mock",
-            })
+            ocr_results.append(
+                {
+                    "frame_id": frame_id,
+                    "video_id": video_id,
+                    "timestamp": timestamp,
+                    "bbox": [0, 0, 100, 50],
+                    "text_raw": mock_text,
+                    "text_normalized": norm_text,
+                    "text_unaccent": unaccent_text,
+                    "confidence": None,
+                    "engine": "mock",
+                }
+            )
             continue
 
         # Real OCR path
@@ -167,7 +179,9 @@ def process_video_frames(
                 img, boxes_and_texts, recognizer, viet_rec, batch_size, upscale, preprocess_crop
             )
 
-            for text, conf, bbox_xywh, source_engine in zip(paddle_texts, paddle_confs, crop_meta, engine_sources):
+            for text, conf, bbox_xywh, source_engine in zip(
+                paddle_texts, paddle_confs, crop_meta, engine_sources
+            ):
                 if not text or len(text.strip()) <= 1:
                     continue
                 if conf is not None and conf < min_confidence:
@@ -177,19 +191,21 @@ def process_video_frames(
                 text_corrected = correct_text_tokens(text)
                 norm_text, unaccent_text = normalize_vietnamese(text_corrected)
 
-                ocr_results.append({
-                    "frame_id": frame_id,
-                    "video_id": video_id,
-                    "timestamp": timestamp,
-                    "bbox": bbox_xywh,
-                    "text_raw": text,
-                    "text_corrected": text_corrected,
-                    "text_normalized": norm_text,
-                    "text_unaccent": unaccent_text,
-                    "confidence": round(conf, 4) if conf is not None else None,
-                    "engine": source_engine,
-                    "language": "vi" if has_vietnamese_diacritic(text_corrected) else "en",
-                })
+                ocr_results.append(
+                    {
+                        "frame_id": frame_id,
+                        "video_id": video_id,
+                        "timestamp": timestamp,
+                        "bbox": bbox_xywh,
+                        "text_raw": text,
+                        "text_corrected": text_corrected,
+                        "text_normalized": norm_text,
+                        "text_unaccent": unaccent_text,
+                        "confidence": round(conf, 4) if conf is not None else None,
+                        "engine": source_engine,
+                        "language": "vi" if has_vietnamese_diacritic(text_corrected) else "en",
+                    }
+                )
         except Exception as e:
             log_error(error_file, video_id, frame_id, str(e))
             continue

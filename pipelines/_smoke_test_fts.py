@@ -1,4 +1,5 @@
 """Smoke test FTS5 import for OCR results (Gate Handoff M5)."""
+
 import glob
 import json
 import os
@@ -66,19 +67,31 @@ def import_data(conn):
 
         for r in data["ocr_details"]:
             bbox = r["bbox"]
-            records.append((
-                r["video_id"], r["frame_id"],
-                bbox[0], bbox[1], bbox[2], bbox[3],
-                r["text_raw"], r["text_normalized"], r["text_unaccent"],
-                r["confidence"], r["engine"],
-            ))
+            records.append(
+                (
+                    r["video_id"],
+                    r["frame_id"],
+                    bbox[0],
+                    bbox[1],
+                    bbox[2],
+                    bbox[3],
+                    r["text_raw"],
+                    r["text_normalized"],
+                    r["text_unaccent"],
+                    r["confidence"],
+                    r["engine"],
+                )
+            )
 
-    c.executemany("""
+    c.executemany(
+        """
         INSERT INTO ocr_results(
             video_id, frame_id, bbox_x, bbox_y, bbox_w, bbox_h,
             text_raw, text_normalized, text_unaccent, confidence, engine
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    """, records)
+    """,
+        records,
+    )
 
     c.execute("""
         INSERT INTO fts_ocr(rowid, text_unaccent, text_raw)
@@ -101,13 +114,16 @@ def run_smoke_queries(conn):
     for q in queries:
         _, unaccent_q = normalize_vietnamese(q)
 
-        c.execute("""
+        c.execute(
+            """
             SELECT frame_id, ocr_results.text_raw, confidence
             FROM fts_ocr
             JOIN ocr_results ON fts_ocr.rowid = ocr_results.ocr_id
             WHERE fts_ocr MATCH ?
             LIMIT 3
-        """, (unaccent_q,))
+        """,
+            (unaccent_q,),
+        )
 
         results = c.fetchall()
         total_hits += len(results)

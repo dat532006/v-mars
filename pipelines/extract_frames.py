@@ -262,7 +262,7 @@ def process_video(video_path: Path, manifest_info: dict, args) -> dict | None:
             frame_path = frames_dir / frame_name
             thumb_path = thumbs_dir / thumb_name
 
-            cv2.imwrite(str(frame_path), frame) # LƯU ẢNH GỐC (FULL HD)
+            cv2.imwrite(str(frame_path), frame)  # LƯU ẢNH GỐC (FULL HD)
             cv2.imwrite(str(thumb_path), thumb_resized)
 
             extracted_frames_info.append(
