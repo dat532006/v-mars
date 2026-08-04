@@ -1,0 +1,145 @@
+"""Corpus & keyframe-map load-time integrity (P0-05, P2-01).
+
+The build path already checked npy<->CSV row counts; these assert the *load*
+path (the real trust boundary) fails closed on a corrupt/stale/mismatched
+artifact instead of silently mis-mapping frame ids.
+"""
+
+from __future__ import annotations
+
+import json
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+import pytest
+
+from backend.aic.corpus import Corpus as CorpusObj
+from backend.aic.corpus import CorpusRow, load_corpus, save_corpus
+from backend.aic.keyframe_map import parse_map_keyframes_csv
+
+
+def _write_corpus(dir_: Path, n_feature_rows: int, row_dicts: list[dict]) -> None:
+    dir_.mkdir(parents=True, exist_ok=True)
+    np.save(dir_ / "features.npy", np.zeros((n_feature_rows, 512), dtype=np.float32))
+    with (dir_ / "rows.jsonl").open("w", encoding="utf-8") as fh:
+        for rd in row_dicts:
+            fh.write(json.dumps(rd) + "\n")
+
+
+def _row(row: int, n: int, video: str = "V1", frame: int | None = None) -> dict:
+    return {
+        "row": row,
+        "video_id": video,
+        "n": n,
+        "frame_idx": frame if frame is not None else 100 * n,
+        "pts_time": float(n),
+        "shot_id": 0,
+    }
+
+
+class LoadCorpusIntegrityTests(unittest.TestCase):
+    def test_roundtrip_ok(self) -> None:
+        with TemporaryDirectory() as tmp:
+            d = Path(tmp) / "corpus"
+            rows = [
+                CorpusRow(
+                    row=i,
+                    video_id="V1",
+                    n=i + 1,
+                    frame_idx=100 * (i + 1),
+                    pts_time=float(i),
+                    shot_id=0,
+                )
+                for i in range(3)
+            ]
+            save_corpus(CorpusObj(features=np.zeros((3, 512), dtype=np.float32), rows=rows), d)
+            loaded = load_corpus(d, verify_hash=True)
+            assert len(loaded.rows) == 3
+
+    def test_feature_row_mismatch_raises(self) -> None:
+        with TemporaryDirectory() as tmp:
+            d = Path(tmp) / "corpus"
+            _write_corpus(d, 2, [_row(0, 1)])  # 2 feature rows, 1 map row
+            with pytest.raises(ValueError, match="mismatch"):
+                load_corpus(d)
+
+    def test_non_contiguous_row_index_raises(self) -> None:
+        with TemporaryDirectory() as tmp:
+            d = Path(tmp) / "corpus"
+            _write_corpus(d, 2, [_row(0, 1), _row(5, 2)])  # row jumps 0 -> 5
+            with pytest.raises(ValueError, match="not contiguous"):
+                load_corpus(d)
+
+    def test_duplicate_identity_raises(self) -> None:
+        with TemporaryDirectory() as tmp:
+            d = Path(tmp) / "corpus"
+            _write_corpus(d, 2, [_row(0, 1), _row(1, 1)])  # same (V1, n=1) twice
+            with pytest.raises(ValueError, match="duplicate"):
+                load_corpus(d)
+
+    def test_dim_mismatch_with_meta_raises(self) -> None:
+        with TemporaryDirectory() as tmp:
+            d = Path(tmp) / "corpus"
+            _write_corpus(d, 1, [_row(0, 1)])
+            (d / "meta.json").write_text(json.dumps({"dim": 999, "n_rows": 1}), encoding="utf-8")
+            with pytest.raises(ValueError, match="dim mismatch"):
+                load_corpus(d)
+
+    def test_hash_mismatch_raises_only_when_verifying(self) -> None:
+        with TemporaryDirectory() as tmp:
+            d = Path(tmp) / "corpus"
+            rows = [CorpusRow(row=0, video_id="V1", n=1, frame_idx=100, pts_time=0.0, shot_id=0)]
+            save_corpus(CorpusObj(features=np.zeros((1, 512), dtype=np.float32), rows=rows), d)
+            # Corrupt features after the hash was recorded.
+            np.save(d / "features.npy", np.ones((1, 512), dtype=np.float32))
+            load_corpus(d)  # no hash check -> still loads (count/dim unchanged)
+            with pytest.raises(ValueError, match="sha256"):
+                load_corpus(d, verify_hash=True)
+
+
+class KeyframeMapValidationTests(unittest.TestCase):
+    def _write_csv(self, path: Path, rows: list[tuple]) -> None:
+        lines = ["n,pts_time,fps,frame_idx"]
+        lines += [f"{n},{pts},{fps},{fidx}" for (n, pts, fps, fidx) in rows]
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    def test_valid_csv_ok(self) -> None:
+        with TemporaryDirectory() as tmp:
+            p = Path(tmp) / "V1.csv"
+            self._write_csv(p, [(1, 0.0, 25.0, 100), (2, 1.0, 25.0, 200)])
+            vk = parse_map_keyframes_csv(p, "V1")
+            assert len(vk) == 2
+
+    def test_duplicate_n_raises(self) -> None:
+        with TemporaryDirectory() as tmp:
+            p = Path(tmp) / "V1.csv"
+            self._write_csv(p, [(1, 0.0, 25.0, 100), (1, 1.0, 25.0, 200)])
+            with pytest.raises(ValueError, match="contiguous"):
+                parse_map_keyframes_csv(p, "V1")
+
+    def test_gap_in_n_raises(self) -> None:
+        with TemporaryDirectory() as tmp:
+            p = Path(tmp) / "V1.csv"
+            self._write_csv(p, [(1, 0.0, 25.0, 100), (3, 1.0, 25.0, 200)])
+            with pytest.raises(ValueError, match="contiguous"):
+                parse_map_keyframes_csv(p, "V1")
+
+    def test_frame_idx_not_increasing_raises(self) -> None:
+        with TemporaryDirectory() as tmp:
+            p = Path(tmp) / "V1.csv"
+            self._write_csv(p, [(1, 0.0, 25.0, 200), (2, 1.0, 25.0, 100)])
+            with pytest.raises(ValueError, match="strictly increasing"):
+                parse_map_keyframes_csv(p, "V1")
+
+    def test_inconsistent_fps_raises(self) -> None:
+        with TemporaryDirectory() as tmp:
+            p = Path(tmp) / "V1.csv"
+            self._write_csv(p, [(1, 0.0, 25.0, 100), (2, 1.0, 30.0, 200)])
+            with pytest.raises(ValueError, match="fps"):
+                parse_map_keyframes_csv(p, "V1")
+
+
+if __name__ == "__main__":
+    unittest.main()

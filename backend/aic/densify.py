@@ -87,9 +87,12 @@ class NeighborSpans:
 def expand_anchor(candidate: Candidate, spans: NeighborSpans, k: int) -> list[int]:
     """Expand one anchor keyframe into up to ``k`` frame_ids, closest-first.
 
-    Bounded to the open interval ``(prev_keyframe_frame_id, next_keyframe_frame_id)``
-    so two adjacent anchors can never generate overlapping frame_ids by
-    construction. ``k <= 1`` returns just the anchor's own frame_id.
+    Bounded to the open interval ``(prev_keyframe_frame_id, next_keyframe_frame_id)``.
+    Note this does NOT make adjacent anchors' outputs disjoint: anchor A's window
+    reaches up to ``next(A)-1`` and its neighbor B (== next(A)) reaches down to
+    ``prev(B)+1 == A+1``, so the two windows overlap around the shared boundary.
+    Duplicate frame_ids are instead removed at fill time via ``used_dense_frames``
+    in ``fill_slots_dense``. ``k <= 1`` returns just the anchor's own frame_id.
     """
     anchor = candidate.frame_id
     if k <= 1:

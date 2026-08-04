@@ -69,21 +69,56 @@ class VideoKeyframes:
 
 
 def parse_map_keyframes_csv(path: Path, video_id: str) -> VideoKeyframes:
-    """Parse one ``map-keyframes/<video>.csv`` into a VideoKeyframes."""
+    """Parse one ``map-keyframes/<video>.csv`` into a VideoKeyframes.
+
+    The map is the ordinal<->official-frame_id bridge; a corrupt CSV here
+    silently mis-maps every submission (P2-01). Validate rather than trust:
+    ``n`` must be a contiguous 1..N with no duplicates, ``frame_idx`` must be
+    strictly increasing and non-negative (keyframes are in temporal order), and
+    ``fps`` must be consistent within a video. Any violation raises with the
+    file and line.
+    """
     keyframes: list[Keyframe] = []
     with path.open(encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle)
-        for row in reader:
-            keyframes.append(
-                Keyframe(
+        for line_no, row in enumerate(reader, start=2):  # +1 header, +1 to 1-index
+            try:
+                kf = Keyframe(
                     video_id=video_id,
                     n=int(row["n"]),
                     pts_time=float(row["pts_time"]),
                     fps=float(row["fps"]),
                     frame_idx=int(row["frame_idx"]),
                 )
-            )
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError(f"{path}:{line_no}: invalid keyframe row: {exc}") from exc
+            keyframes.append(kf)
+
+    if not keyframes:
+        raise ValueError(f"{path}: no keyframe rows")
+
     keyframes.sort(key=lambda kf: kf.n)
+
+    fps0 = keyframes[0].fps
+    prev_frame_idx = -1
+    for i, kf in enumerate(keyframes):
+        if kf.n != i + 1:
+            raise ValueError(
+                f"{path}: keyframe ordinal 'n' not contiguous 1..N (position {i + 1} has n={kf.n})"
+            )
+        if kf.frame_idx < 0:
+            raise ValueError(f"{path}: negative frame_idx {kf.frame_idx} at n={kf.n}")
+        if kf.frame_idx <= prev_frame_idx:
+            raise ValueError(
+                f"{path}: frame_idx not strictly increasing at n={kf.n} "
+                f"({kf.frame_idx} <= {prev_frame_idx})"
+            )
+        if kf.fps != fps0:
+            raise ValueError(
+                f"{path}: inconsistent fps within video (n={kf.n} has {kf.fps}, expected {fps0})"
+            )
+        prev_frame_idx = kf.frame_idx
+
     return VideoKeyframes(video_id, keyframes)
 
 

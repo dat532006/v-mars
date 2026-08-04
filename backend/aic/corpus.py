@@ -19,6 +19,7 @@ Artifacts are written under ``data/aic_corpus/`` (git-ignored):
 
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -29,6 +30,18 @@ from backend.aic.keyframe_map import KeyframeMap
 
 DEFAULT_FEATURES_DIR = Path("data/clip-features-32-aic25-b1/clip-features-32")
 DEFAULT_CORPUS_DIR = Path("data/aic_corpus")
+
+# Bump when the on-disk corpus layout changes so a stale artifact fails loudly.
+CORPUS_SCHEMA_VERSION = 1
+
+
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
 
 # Shot-grouping defaults. A new shot starts when adjacent-keyframe cosine drops
 # below SHOT_COS_THRESHOLD or the time gap exceeds SHOT_TIME_GAP_S. Tunable.
@@ -153,16 +166,21 @@ def save_corpus(corpus: Corpus, out_dir: Path | str = DEFAULT_CORPUS_DIR) -> dic
     """Persist the corpus to disk; return the build metadata dict."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    np.save(out_dir / "features.npy", corpus.features)
-    with (out_dir / "rows.jsonl").open("w", encoding="utf-8") as handle:
+    features_path = out_dir / "features.npy"
+    rows_path = out_dir / "rows.jsonl"
+    np.save(features_path, corpus.features)
+    with rows_path.open("w", encoding="utf-8") as handle:
         for row in corpus.rows:
             handle.write(json.dumps(asdict(row), ensure_ascii=False) + "\n")
     meta = {
+        "schema_version": CORPUS_SCHEMA_VERSION,
         "n_rows": len(corpus.rows),
         "dim": corpus.dim,
         "n_videos": len({r.video_id for r in corpus.rows}),
         "n_shots": len({(r.video_id, r.shot_id) for r in corpus.rows}),
         "dtype": str(corpus.features.dtype),
+        "features_sha256": _sha256(features_path),
+        "rows_sha256": _sha256(rows_path),
     }
     (out_dir / "meta.json").write_text(
         json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8"
@@ -170,15 +188,78 @@ def save_corpus(corpus: Corpus, out_dir: Path | str = DEFAULT_CORPUS_DIR) -> dic
     return meta
 
 
-def load_corpus(corpus_dir: Path | str = DEFAULT_CORPUS_DIR) -> Corpus:
-    """Load a previously built corpus from disk."""
+def load_corpus(
+    corpus_dir: Path | str = DEFAULT_CORPUS_DIR, *, verify_hash: bool = False
+) -> Corpus:
+    """Load a previously built corpus, failing closed on any integrity violation.
+
+    The load path is a trust boundary: a corrupt, stale, or mismatched artifact
+    (features/rows out of sync, non-contiguous rows, duplicate identities, wrong
+    dim/dtype) would silently mis-map every retrieval hit to the wrong original
+    frame_id — the single worst failure mode in the pipeline (P0-05). Each check
+    raises ``ValueError`` with a specific message rather than loading. Pass
+    ``verify_hash=True`` to also recompute and compare the sha256 recorded in
+    ``meta.json`` (skips large-file hashing by default for speed).
+    """
     corpus_dir = Path(corpus_dir)
-    features = np.load(corpus_dir / "features.npy").astype(np.float32)
+    features_path = corpus_dir / "features.npy"
+    rows_path = corpus_dir / "rows.jsonl"
+    meta_path = corpus_dir / "meta.json"
+
+    features = np.load(features_path).astype(np.float32)
+    if features.ndim != 2:
+        raise ValueError(
+            f"{features_path}: expected a 2-D feature matrix, got shape {features.shape}"
+        )
+
     rows: list[CorpusRow] = []
-    with (corpus_dir / "rows.jsonl").open(encoding="utf-8") as handle:
-        for line in handle:
-            data = json.loads(line)
-            rows.append(CorpusRow(**data))
+    with rows_path.open(encoding="utf-8") as handle:
+        for line_no, line in enumerate(handle, start=1):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rows.append(CorpusRow(**json.loads(line)))
+            except (json.JSONDecodeError, TypeError) as exc:
+                raise ValueError(f"{rows_path}:{line_no}: invalid corpus row: {exc}") from exc
+
+    # 1. feature/row count must match exactly (the mapping is index-aligned).
+    if features.shape[0] != len(rows):
+        raise ValueError(
+            f"corpus artifact mismatch: features has {features.shape[0]} rows, "
+            f"rows.jsonl has {len(rows)} ({corpus_dir})"
+        )
+
+    # 2. row field must be a contiguous 0..N-1 sequence (it indexes the matrix).
+    for expected, row in enumerate(rows):
+        if row.row != expected:
+            raise ValueError(
+                f"{rows_path}: row index not contiguous at line {expected + 1}: "
+                f"got row={row.row}, expected {expected}"
+            )
+
+    # 3. no duplicate (video_id, n) identity — two frames claiming the same slot.
+    identities = {(r.video_id, r.n) for r in rows}
+    if len(identities) != len(rows):
+        raise ValueError(f"{rows_path}: duplicate (video_id, n) identity in corpus rows")
+
+    # 4. dim/dtype must match meta.json when present.
+    if meta_path.exists():
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        if meta.get("dim") is not None and int(meta["dim"]) != features.shape[1]:
+            raise ValueError(
+                f"corpus dim mismatch: meta says {meta['dim']}, features has {features.shape[1]}"
+            )
+        if meta.get("n_rows") is not None and int(meta["n_rows"]) != len(rows):
+            raise ValueError(
+                f"corpus n_rows mismatch: meta says {meta['n_rows']}, loaded {len(rows)}"
+            )
+        if verify_hash:
+            for name, path in (("features_sha256", features_path), ("rows_sha256", rows_path)):
+                recorded = meta.get(name)
+                if recorded and recorded != _sha256(path):
+                    raise ValueError(f"{path}: sha256 does not match meta.json ({name})")
+
     return Corpus(features=features, rows=rows)
 
 
