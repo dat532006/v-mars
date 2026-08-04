@@ -199,9 +199,9 @@ def mrr(retrieved: list[str], relevant: set[str]) -> float:
 def hit_at_k(retrieved: list[str], relevant: set[str], k: int) -> float:
     """Compute Hit@K: 1.0 if any relevant frame appears in top-K, else 0.0.
 
-    QĐ-W4-1 KPI: with GT median ~2.5 relevant/query the p@10 ceiling is ~0.25,
-    so milestone pass/fail uses hit@10 (does the query find *any* answer in top-10)
-    + MRR instead of p@k. p@5/p@10 stay reported for config comparison only.
+    Hit@K remains a reported comparison metric. Competition milestone
+    pass/fail is decided by ``evaluate_kpi`` from mean Final Score, not by
+    Hit@K or MRR.
     """
     if not relevant or k == 0:
         return 0.0
@@ -557,10 +557,8 @@ def main() -> None:
             "mean_mrr": round(sum(mrr_scores) / len(mrr_scores), 4),
             # Official AIC 2026 Final Score, mean over queries — see comment
             # at the accumulation site above for what this proxy does and does
-            # not claim. This does NOT replace the QĐ-W4-1 hit@10/MRR gate
-            # (evaluate_kpi below keeps its own fixed thresholds); it's an
-            # additional lens so configs can also be compared by the shape of
-            # the actual competition scoring curve.
+            # not claim. This is the metric used by evaluate_kpi for milestone
+            # pass/fail; hit@10/MRR remain reported-only comparison metrics.
             "mean_final_score": round(sum(final_scores) / len(final_scores), 4)
             if final_scores
             else None,
