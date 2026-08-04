@@ -33,9 +33,18 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from backend.aic.atomic_io import atomic_write_text  # noqa: E402
 from backend.aic.submission import load_answers_aic_ranked_csv  # noqa: E402
 
 SUBMISSION_FIELDNAMES = ["query_id", "rank", "video_id", "frame_id", "answer_text"]
+
+
+class IncompleteAnswersError(ValueError):
+    """Raised before output when required Q&A answers are still incomplete."""
+
+    def __init__(self, query_ids: list[str]) -> None:
+        self.query_ids = sorted(query_ids)
+        super().__init__(f"incomplete Q&A answers for queries: {self.query_ids}")
 
 
 def load_review_answers(review_path: Path | str) -> dict[tuple[str, str, int], str]:
@@ -74,6 +83,8 @@ def apply_answers(
     review_path: Path | str,
     output_path: Path | str,
     hedge_answers: bool = False,
+    *,
+    require_complete: bool = False,
 ) -> tuple[Path, list[str]]:
     """Fold typed review answers into every slot; write output_path.
 
@@ -86,47 +97,52 @@ def apply_answers(
     review_map = load_review_answers(review_path)
     mode_by_query, distinct_by_query = _fallback_pools(review_map)
 
-    output_path = Path(output_path)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-
     incomplete: set[str] = set()
-    with output_path.open("w", encoding="utf-8", newline="") as handle:
+    out_rows: list[dict[str, str]] = []
+    for query_id, rows in grouped.items():
+        pool = distinct_by_query.get(query_id, [])
+        pool_idx = 0
+        for row in rows:
+            frame_id: int | None
+            try:
+                frame_id = int(row["frame_id"])
+            except (KeyError, ValueError):
+                frame_id = None  # TRAKE-shaped comma list -- not a QA row
+
+            key = (query_id, row["video_id"], frame_id) if frame_id is not None else None
+            if key is not None and key in review_map:
+                answer = review_map[key]
+            elif hedge_answers and pool:
+                answer = pool[pool_idx % len(pool)]
+                pool_idx += 1
+            elif query_id in mode_by_query:
+                answer = mode_by_query[query_id]
+            else:
+                answer = row.get("answer_text", "")
+
+            if not (answer or "").strip():
+                incomplete.add(query_id)
+
+            out_rows.append(
+                {
+                    "query_id": query_id,
+                    "rank": row["rank"],
+                    "video_id": row["video_id"],
+                    "frame_id": row["frame_id"],
+                    "answer_text": answer,
+                }
+            )
+
+    incomplete_ids = sorted(incomplete)
+    if require_complete and incomplete_ids:
+        raise IncompleteAnswersError(incomplete_ids)
+
+    output_path = Path(output_path)
+    with atomic_write_text(output_path) as handle:
         writer = csv.DictWriter(handle, fieldnames=SUBMISSION_FIELDNAMES)
         writer.writeheader()
-        for query_id, rows in grouped.items():
-            pool = distinct_by_query.get(query_id, [])
-            pool_idx = 0
-            for row in rows:
-                frame_id: int | None
-                try:
-                    frame_id = int(row["frame_id"])
-                except (KeyError, ValueError):
-                    frame_id = None  # TRAKE-shaped comma list -- not a QA row
-
-                key = (query_id, row["video_id"], frame_id) if frame_id is not None else None
-                if key is not None and key in review_map:
-                    answer = review_map[key]
-                elif hedge_answers and pool:
-                    answer = pool[pool_idx % len(pool)]
-                    pool_idx += 1
-                elif query_id in mode_by_query:
-                    answer = mode_by_query[query_id]
-                else:
-                    answer = row.get("answer_text", "")
-
-                if not (answer or "").strip():
-                    incomplete.add(query_id)
-
-                writer.writerow(
-                    {
-                        "query_id": query_id,
-                        "rank": row["rank"],
-                        "video_id": row["video_id"],
-                        "frame_id": row["frame_id"],
-                        "answer_text": answer,
-                    }
-                )
-    return output_path, sorted(incomplete)
+        writer.writerows(out_rows)
+    return output_path, incomplete_ids
 
 
 def main() -> None:
@@ -151,19 +167,28 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    out_path, incomplete = apply_answers(
-        args.submission, args.review, args.output, args.hedge_answers
-    )
-    print(f"[aic_apply_answers] wrote {out_path}")
+    try:
+        out_path, incomplete = apply_answers(
+            args.submission,
+            args.review,
+            args.output,
+            args.hedge_answers,
+            require_complete=args.require_complete,
+        )
+    except IncompleteAnswersError as exc:
+        print(
+            f"[aic_apply_answers] WARNING: {len(exc.query_ids)} query(ies) still have an "
+            f"empty answer: {exc.query_ids[:10]}"
+        )
+        print("[aic_apply_answers] FAIL: incomplete Q&A answers (use --no-require-complete)")
+        sys.exit(1)
 
+    print(f"[aic_apply_answers] wrote {out_path}")
     if incomplete:
         print(
             f"[aic_apply_answers] WARNING: {len(incomplete)} query(ies) still have an "
             f"empty answer: {incomplete[:10]}"
         )
-        if args.require_complete:
-            print("[aic_apply_answers] FAIL: incomplete Q&A answers (use --no-require-complete)")
-            sys.exit(1)
 
 
 if __name__ == "__main__":

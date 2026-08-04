@@ -42,12 +42,25 @@ class ExportAicRankedCsv(unittest.TestCase):
             grouped = load_answers_aic_ranked_csv(out)
             self.assertEqual(grouped["q1"][0]["frame_id"], "101,156,203,251")
 
-    def test_rejects_over_100_slots(self) -> None:
+    def test_rejected_export_leaves_no_file(self) -> None:
         answers = [KISAnswer("v1", i) for i in range(MAX_SLOTS_PER_QUERY + 1)]
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "sub.csv"
             with self.assertRaises(ValueError):
                 export_answers_aic_ranked_csv({"q1": answers}, out)
+
+            self.assertFalse(out.exists())
+
+    def test_failed_export_preserves_previous_submission(self) -> None:
+        answers = [KISAnswer("v1", i) for i in range(MAX_SLOTS_PER_QUERY + 1)]
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "sub.csv"
+            out.write_text("previous submission", encoding="utf-8")
+
+            with self.assertRaises(ValueError):
+                export_answers_aic_ranked_csv({"q1": answers}, out)
+
+            self.assertEqual(out.read_text(encoding="utf-8"), "previous submission")
 
     def test_exactly_100_slots_allowed(self) -> None:
         answers = [KISAnswer("v1", i) for i in range(MAX_SLOTS_PER_QUERY)]

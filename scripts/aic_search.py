@@ -29,6 +29,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from backend.aic.atomic_io import atomic_write_text  # noqa: E402
 from backend.aic.corpus import DEFAULT_CORPUS_DIR, Corpus, load_corpus  # noqa: E402
 from backend.aic.densify import (  # noqa: E402
     MAPPED_ONLY_DENSITY_PLAN,
@@ -186,8 +187,7 @@ def build_review_rows(
 
 def write_review_csv(rows: list[dict], out_path: Path | str) -> Path:
     out_path = Path(out_path)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    with out_path.open("w", encoding="utf-8", newline="") as handle:
+    with atomic_write_text(out_path) as handle:
         writer = csv.DictWriter(handle, fieldnames=REVIEW_FIELDNAMES)
         writer.writeheader()
         writer.writerows(rows)
@@ -366,16 +366,16 @@ def main() -> None:
         for p in problems[:10]:
             print(f"[aic_search]   PROBLEM: {p}")
 
+    if args.queries_file and problems:
+        print(f"[aic_search] FAIL: {len(problems)} entr(ies) not covered")
+        sys.exit(1)
+
     out_path = export_answers_aic_ranked_csv(query_answers, args.output)
     print(f"[aic_search] wrote {out_path} ({len(query_answers)} queries)")
 
     if args.review_out:
         review_path = write_review_csv(review_rows, args.review_out)
         print(f"[aic_search] wrote review sheet {review_path} ({len(review_rows)} rows)")
-
-    if args.queries_file and problems:
-        print(f"[aic_search] FAIL: {len(problems)} entr(ies) not covered")
-        sys.exit(1)
 
 
 if __name__ == "__main__":

@@ -21,6 +21,7 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 
+from backend.aic.atomic_io import atomic_write_text
 from backend.aic.scoring import KISAnswer, QAAnswer, TrakeAnswer
 
 Answer = KISAnswer | QAAnswer | TrakeAnswer
@@ -53,6 +54,19 @@ def _answer_row(rank: int, answer: Answer) -> dict[str, str]:
     raise TypeError(f"unsupported answer type: {type(answer)!r}")
 
 
+def _validate_answers(query_answers: dict[str, list[Answer]]) -> None:
+    """Validate the complete payload before creating an output artifact."""
+    supported = (KISAnswer, QAAnswer, TrakeAnswer)
+    for query_id, answers in query_answers.items():
+        if len(answers) > MAX_SLOTS_PER_QUERY:
+            raise ValueError(
+                f"{query_id}: {len(answers)} answers exceeds the {MAX_SLOTS_PER_QUERY}-slot ceiling"
+            )
+        for answer in answers:
+            if not isinstance(answer, supported):
+                raise TypeError(f"unsupported answer type: {type(answer)!r}")
+
+
 def export_answers_aic_ranked_csv(
     query_answers: dict[str, list[Answer]],
     output_path: Path | str,
@@ -63,20 +77,15 @@ def export_answers_aic_ranked_csv(
     ``rank`` is 1-indexed submission order (rank 1 = the answer we believe most).
     Enforces the 100-slot-per-query ceiling (rules 2.2: "tối đa 100 câu trả lời").
     """
+    _validate_answers(query_answers)
     output_path = Path(output_path)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    with output_path.open("w", encoding="utf-8", newline="") as handle:
+    with atomic_write_text(output_path) as handle:
         writer = csv.DictWriter(
             handle, fieldnames=["query_id", "rank", "video_id", "frame_id", "answer_text"]
         )
         writer.writeheader()
         for query_id, answers in query_answers.items():
-            if len(answers) > MAX_SLOTS_PER_QUERY:
-                raise ValueError(
-                    f"{query_id}: {len(answers)} answers exceeds the "
-                    f"{MAX_SLOTS_PER_QUERY}-slot ceiling"
-                )
             for rank, answer in enumerate(answers, start=1):
                 row = _answer_row(rank, answer)
                 writer.writerow({"query_id": query_id, **row})

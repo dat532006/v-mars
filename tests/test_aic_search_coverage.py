@@ -62,6 +62,16 @@ class SearchCoverageGateTests(unittest.TestCase):
             assert "coverage: 0/2" in res.stdout
             assert "FAIL" in res.stdout
 
+    def test_failed_coverage_writes_no_submission(self) -> None:
+        with TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            res = self._run(
+                tmp_path,
+                [{"query_en": "missing id"}, {"id": "q2"}],
+            )
+            assert res.returncode == 1
+            assert not (tmp_path / "out.csv").exists()
+
     def test_unsupported_type_is_a_problem(self) -> None:
         with TemporaryDirectory() as tmp:
             res = self._run(

@@ -15,7 +15,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from backend.aic.corpus import Corpus, CorpusRow  # noqa: E402
 from backend.aic.densify import SlotFrame  # noqa: E402
 from backend.aic.media_info import MediaInfo, MediaInfoStore  # noqa: E402
-from scripts.aic_apply_answers import apply_answers, load_review_answers  # noqa: E402
+from scripts.aic_apply_answers import (  # noqa: E402
+    IncompleteAnswersError,
+    apply_answers,
+    load_review_answers,
+)
 from scripts.aic_search import build_answers, build_review_rows, write_review_csv  # noqa: E402
 
 
@@ -476,6 +480,32 @@ class ApplyAnswersTests(unittest.TestCase):
             with out.open(encoding="utf-8") as f:
                 rows = list(csv.DictReader(f))
             self.assertEqual(rows[0]["frame_id"], "100,200,300")
+
+    def test_require_complete_raises_before_writing_output(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            sub = tmp_path / "sub.csv"
+            review = tmp_path / "review.csv"
+            out = tmp_path / "out.csv"
+            self._write_submission(
+                sub,
+                [
+                    {
+                        "query_id": "q1",
+                        "rank": "1",
+                        "video_id": "v1",
+                        "frame_id": "500",
+                        "answer_text": "",
+                    }
+                ],
+            )
+            self._write_review(review, [])
+
+            with self.assertRaises(IncompleteAnswersError) as raised:
+                apply_answers(sub, review, out, require_complete=True)
+
+            self.assertEqual(raised.exception.query_ids, ["q1"])
+            self.assertFalse(out.exists())
 
     def test_load_review_answers_ignores_blank_answer_rows(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
