@@ -1,0 +1,174 @@
+from __future__ import annotations
+
+import csv
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from backend.aic.corpus import Corpus, CorpusRow, save_corpus
+from scripts.validate_submission import (
+    validate_aic_prequal_csv,
+    validate_aic_ranked_csv,
+)
+
+FIELDNAMES = ["query_id", "rank", "video_id", "frame_id", "answer_text"]
+VALIDATOR = Path(__file__).resolve().parent.parent / "scripts" / "validate_submission.py"
+
+
+def _write(path: Path, rows: list[dict]) -> None:
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=FIELDNAMES)
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({**{field: "" for field in FIELDNAMES}, **row})
+
+
+def _build_corpus(path: Path) -> None:
+    rows = [
+        CorpusRow(
+            row=0,
+            video_id="V1",
+            n=1,
+            frame_idx=100,
+            pts_time=0.0,
+            shot_id=0,
+        )
+    ]
+    save_corpus(Corpus(features=np.zeros((1, 512), dtype=np.float32), rows=rows), path)
+
+
+def test_defaults_only_still_catches_negative_frame_id(tmp_path: Path) -> None:
+    submission = tmp_path / "submission.csv"
+    _write(
+        submission,
+        [
+            {
+                "query_id": "qa1",
+                "rank": 1,
+                "video_id": "UNKNOWN",
+                "frame_id": "-7",
+                "answer_text": "",
+            },
+            {
+                "query_id": "kis1",
+                "rank": 1,
+                "video_id": "UNKNOWN",
+                "frame_id": "1,2,3,4",
+            },
+        ],
+    )
+
+    result = validate_aic_ranked_csv(str(submission))
+
+    # Negative ids are intrinsically invalid. Empty QA, unknown video, and KIS
+    # cardinality remain dependency-aware checks and require the prequal profile.
+    assert result["valid"] is False
+    assert any("frame_id must be >= 0" in error["message"] for error in result["errors"])
+
+
+def test_frame_zero_is_valid(tmp_path: Path) -> None:
+    submission = tmp_path / "submission.csv"
+    _write(
+        submission,
+        [{"query_id": "q1", "rank": 1, "video_id": "V1", "frame_id": "0"}],
+    )
+
+    result = validate_aic_ranked_csv(str(submission))
+
+    assert result["valid"] is True
+
+
+def test_rank_zero_has_direct_error(tmp_path: Path) -> None:
+    submission = tmp_path / "submission.csv"
+    _write(
+        submission,
+        [{"query_id": "q1", "rank": 0, "video_id": "V1", "frame_id": "0"}],
+    )
+
+    result = validate_aic_ranked_csv(str(submission))
+
+    assert result["valid"] is False
+    assert any("rank must be >= 1" in error["message"] for error in result["errors"])
+
+
+def test_duplicate_frame_across_rows_is_warning(tmp_path: Path) -> None:
+    submission = tmp_path / "submission.csv"
+    _write(
+        submission,
+        [
+            {"query_id": "q1", "rank": 1, "video_id": "V1", "frame_id": "10"},
+            {"query_id": "q1", "rank": 2, "video_id": "V1", "frame_id": "10"},
+        ],
+    )
+
+    result = validate_aic_ranked_csv(str(submission))
+
+    assert result["valid"] is True
+    assert any("duplicate (video_id, frame_id)" in warning for warning in result["warnings"])
+
+
+def test_duplicate_inside_one_trake_tuple_is_not_warned(tmp_path: Path) -> None:
+    submission = tmp_path / "submission.csv"
+    _write(
+        submission,
+        [{"query_id": "t1", "rank": 1, "video_id": "V1", "frame_id": "10,10"}],
+    )
+
+    result = validate_aic_ranked_csv(str(submission))
+
+    assert not any("duplicate (video_id, frame_id)" in warning for warning in result["warnings"])
+
+
+def test_function_rejects_missing_flag_dependencies() -> None:
+    with pytest.raises(ValueError, match="corpus_dir"):
+        validate_aic_ranked_csv("missing.csv", mapped_only=True)
+    with pytest.raises(ValueError, match="expect_slots"):
+        validate_aic_ranked_csv("missing.csv", strict_slots=True)
+
+
+def test_prequal_wrapper_stamps_profile_and_pins_mapped_only(tmp_path: Path) -> None:
+    corpus_dir = tmp_path / "corpus"
+    _build_corpus(corpus_dir)
+    manifest = {"q1": {"type": "kis", "n_events": None}}
+    submission = tmp_path / "submission.csv"
+    _write(
+        submission,
+        [{"query_id": "q1", "rank": 1, "video_id": "V1", "frame_id": "101"}],
+    )
+
+    result = validate_aic_prequal_csv(
+        str(submission),
+        manifest=manifest,
+        corpus_dir=corpus_dir,
+    )
+
+    assert result["profile"] == "prequal"
+    assert result["valid"] is False
+    assert any("not a mapped keyframe" in error["message"] for error in result["errors"])
+
+
+@pytest.mark.parametrize(
+    "extra_args",
+    [
+        ["--format", "aic_ranked_csv", "--mapped-only"],
+        ["--format", "aic_ranked_csv", "--strict-slots"],
+        ["--format", "generic_csv", "--query-manifest", "manifest.jsonl"],
+    ],
+)
+def test_cli_flag_misuse_exits_two(tmp_path: Path, extra_args: list[str]) -> None:
+    submission = tmp_path / "submission.csv"
+    _write(
+        submission,
+        [{"query_id": "q1", "rank": 1, "video_id": "V1", "frame_id": "0"}],
+    )
+
+    result = subprocess.run(
+        [sys.executable, str(VALIDATOR), str(submission), *extra_args],
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 2, result.stdout + result.stderr

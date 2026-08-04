@@ -210,6 +210,10 @@ def validate_aic_ranked_csv(
       frame index (P0-06 — interpolated ids are rejected until BTC confirms Q-05).
     """
     path = Path(filepath)
+    if mapped_only and corpus_dir is None:
+        raise ValueError("mapped_only=True requires corpus_dir")
+    if strict_slots and expect_slots is None:
+        raise ValueError("strict_slots=True requires expect_slots")
     errors: list[dict] = []
     warnings: list[str] = []
 
@@ -276,19 +280,36 @@ def validate_aic_ranked_csv(
         if not video_id:
             errors.append({"row": i + 2, "field": "video_id", "message": "Empty video_id"})
         try:
-            int(row.get("rank", ""))
+            rank = int(row.get("rank", ""))
         except (TypeError, ValueError):
             errors.append(
                 {"row": i + 2, "field": "rank", "message": f"rank not an int: {row.get('rank')!r}"}
             )
             continue
         frame_id_raw = row.get("frame_id", "").strip()
+        if rank < 1:
+            errors.append(
+                {
+                    "row": i + 2,
+                    "field": "rank",
+                    "message": f"rank must be >= 1, got {rank}",
+                }
+            )
         frame_ids: list[int] = []
         if frame_id_raw:
             bad_segment = False
             for part in frame_id_raw.split(","):
                 try:
-                    frame_ids.append(int(part))
+                    frame_id = int(part)
+                    frame_ids.append(frame_id)
+                    if frame_id < 0:
+                        errors.append(
+                            {
+                                "row": i + 2,
+                                "field": "frame_id",
+                                "message": f"frame_id must be >= 0, got {frame_id}",
+                            }
+                        )
                 except ValueError:
                     errors.append(
                         {
@@ -346,6 +367,24 @@ def validate_aic_ranked_csv(
                     "message": f"{qid}: ranks {sorted(ranks_seen)} are not contiguous 1..N",
                 }
             )
+        seen_frame_pairs: set[tuple[str, int]] = set()
+        for row_no, row in entries:
+            video_id = row.get("video_id", "").strip()
+            if not video_id:
+                continue
+            unique_row_frames: set[int] = set()
+            for part in row.get("frame_id", "").split(","):
+                try:
+                    unique_row_frames.add(int(part))
+                except ValueError:
+                    continue
+            for frame_id in sorted(unique_row_frames):
+                pair = (video_id, frame_id)
+                if pair in seen_frame_pairs:
+                    warnings.append(
+                        f"{qid}: duplicate (video_id, frame_id) {video_id}:{frame_id} at row {row_no}"
+                    )
+                seen_frame_pairs.add(pair)
 
         if expect_slots is not None and len(entries) < expect_slots:
             msg = f"{qid}: {len(entries)} slots < expected {expect_slots}"
@@ -377,6 +416,27 @@ def validate_aic_ranked_csv(
         "errors": errors,
         "warnings": warnings,
     }
+
+
+def validate_aic_prequal_csv(
+    filepath: str,
+    *,
+    manifest: dict[str, dict[str, Any]],
+    corpus_dir: str | Path,
+    expect_slots: int | None = None,
+    strict_slots: bool = False,
+) -> dict[str, Any]:
+    """Validate the fail-closed AIC preliminary-round profile."""
+    result = validate_aic_ranked_csv(
+        filepath,
+        manifest=manifest,
+        corpus_dir=corpus_dir,
+        mapped_only=True,
+        expect_slots=expect_slots,
+        strict_slots=strict_slots,
+    )
+    result["profile"] = "prequal"
+    return result
 
 
 def _check_type_and_corpus(
@@ -472,20 +532,55 @@ def main() -> None:
         "query has fewer than this many slots",
     )
     parser.add_argument("--strict-slots", action="store_true", help="make --expect-slots an error")
+    parser.add_argument(
+        "--prequal",
+        action="store_true",
+        help="fail-closed AIC prequal profile; requires --query-manifest and --corpus-dir",
+    )
     args = parser.parse_args()
+    aic_only_flags = {
+        "--query-manifest": args.query_manifest is not None,
+        "--corpus-dir": args.corpus_dir is not None,
+        "--mapped-only": args.mapped_only,
+        "--expect-slots": args.expect_slots is not None,
+        "--strict-slots": args.strict_slots,
+        "--prequal": args.prequal,
+    }
+    if args.format == "generic_csv":
+        used = [flag for flag, enabled in aic_only_flags.items() if enabled]
+        if used:
+            parser.error(f"{', '.join(used)} only valid with --format aic_ranked_csv")
+    if args.mapped_only and not args.corpus_dir:
+        parser.error("--mapped-only requires --corpus-dir")
+    if args.strict_slots and args.expect_slots is None:
+        parser.error("--strict-slots requires --expect-slots")
+    if args.prequal:
+        if not args.query_manifest:
+            parser.error("--prequal requires --query-manifest")
+        if not args.corpus_dir:
+            parser.error("--prequal requires --corpus-dir")
 
     print(f"[validate] Checking: {args.file} (format: {args.format})")
     result: dict[str, Any]
     if args.format == "aic_ranked_csv":
         manifest = load_query_manifest(args.query_manifest) if args.query_manifest else None
-        result = validate_aic_ranked_csv(
-            args.file,
-            manifest=manifest,
-            corpus_dir=args.corpus_dir,
-            mapped_only=args.mapped_only,
-            expect_slots=args.expect_slots,
-            strict_slots=args.strict_slots,
-        )
+        if args.prequal:
+            result = validate_aic_prequal_csv(
+                args.file,
+                manifest=manifest,
+                corpus_dir=args.corpus_dir,
+                expect_slots=args.expect_slots,
+                strict_slots=args.strict_slots,
+            )
+        else:
+            result = validate_aic_ranked_csv(
+                args.file,
+                manifest=manifest,
+                corpus_dir=args.corpus_dir,
+                mapped_only=args.mapped_only,
+                expect_slots=args.expect_slots,
+                strict_slots=args.strict_slots,
+            )
     else:
         result = validate_csv(args.file, db_path=args.db_path)
 
