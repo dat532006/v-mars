@@ -298,7 +298,11 @@ def fill_slots_dense(
                         video_id=c.video_id,
                         frame_id=c.frame_id,
                         anchor_row=c.row.row,
-                        offset=0,
+                        # Derive the offset instead of assuming 0: a candidate
+                        # carrying a frame_override (pre-densified list) is
+                        # already interpolated, and count_interpolated must
+                        # keep seeing it as such.
+                        offset=c.frame_id - c.row.frame_idx,
                         score=c.score,
                     )
                 )
