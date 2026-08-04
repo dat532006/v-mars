@@ -45,6 +45,38 @@ def _resolve_under(root: str | Path, user_path: str | Path) -> Path | None:
     return candidate
 
 
+def _logical_path(path: str | Path) -> str:
+    """Return an API-safe path relative to the current submission root."""
+    root = Path(settings.submission_dir).resolve()
+    candidate = Path(path).resolve()
+    try:
+        return candidate.relative_to(root).as_posix()
+    except ValueError:
+        return Path(path).name
+
+
+def _redact_paths(result: dict, real_path: str | Path) -> dict:
+    """Replace filesystem spellings in validator messages at the API boundary."""
+    path = Path(real_path)
+    display_path = _logical_path(path)
+    spellings = {str(path), path.as_posix()}
+
+    def redact(message: str) -> str:
+        for spelling in spellings:
+            message = message.replace(spelling, display_path)
+        return message
+
+    for error in result.get("errors", []):
+        if isinstance(error, dict) and isinstance(error.get("message"), str):
+            error["message"] = redact(error["message"])
+    for index, warning in enumerate(result.get("warnings", [])):
+        if isinstance(warning, str):
+            result["warnings"][index] = redact(warning)
+        elif isinstance(warning, dict) and isinstance(warning.get("message"), str):
+            warning["message"] = redact(warning["message"])
+    return result
+
+
 class SubmissionService:
     @staticmethod
     def submit_record(request) -> int:
@@ -161,7 +193,7 @@ class SubmissionService:
 
         return {
             "submission_id": output_path.stem,
-            "file": str(output_path),
+            "file": _logical_path(output_path),
             "adapter": request.adapter,
             "query_count": len(rows),
             "status": "exported",
@@ -199,4 +231,4 @@ class SubmissionService:
 
         from scripts.validate_submission import validate_csv
 
-        return validate_csv(str(safe_file), db_path=db_path)
+        return _redact_paths(validate_csv(str(safe_file), db_path=db_path), safe_file)
