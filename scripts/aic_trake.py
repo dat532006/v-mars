@@ -58,7 +58,13 @@ MAX_SLOTS = 100
 
 
 def _events_list(entry: dict) -> list[str]:
-    return entry.get("events") or entry.get("events_en") or entry.get("events_vi") or []
+    """Per-event descriptions for CLIP encoding, English-preferred (P1-06/NEW-3).
+
+    TRAKE has no lexical/metadata channel — every event string is CLIP-encoded —
+    so prefer ``events_en`` (OpenAI CLIP is English-biased); fall back to the
+    generic ``events`` field, then Vietnamese.
+    """
+    return entry.get("events_en") or entry.get("events") or entry.get("events_vi") or []
 
 
 def group_rows_by_video(corpus: Corpus) -> dict[str, list[CorpusRow]]:

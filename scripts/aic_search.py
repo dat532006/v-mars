@@ -61,8 +61,27 @@ REVIEW_FIELDNAMES = [
 ]
 
 
-def _query_text(entry: dict) -> str:
-    return entry.get("query") or entry.get("query_en") or entry.get("query_vi") or ""
+def _query_texts(entry: dict) -> tuple[str, str]:
+    """Return ``(vector_text, lexical_text)`` for one query entry.
+
+    Two channels want opposite languages and must not be conflated (P1-06/NEW-3):
+
+    - ``vector_text`` is CLIP-encoded. BTC's ``clip-ViT-B-32`` is OpenAI CLIP,
+      which is heavily English-biased, so prefer ``query_en``. Feeding raw
+      Vietnamese here collapses recall.
+    - ``lexical_text`` drives ``metadata_boost``, a token overlap against BTC's
+      video metadata — which is Vietnamese. Prefer ``query_vi``; an English
+      query scores ~0 overlap against Vietnamese titles.
+
+    Each falls back to the other language, then to the generic ``query`` field,
+    so a single-field entry still works.
+    """
+    en = (entry.get("query_en") or "").strip()
+    vi = (entry.get("query_vi") or "").strip()
+    generic = (entry.get("query") or "").strip()
+    vector_text = en or generic or vi
+    lexical_text = vi or generic or en
+    return vector_text, lexical_text
 
 
 def parse_density_plan(raw: str) -> tuple[int, ...]:
@@ -72,20 +91,27 @@ def parse_density_plan(raw: str) -> tuple[int, ...]:
 
 def run_query(
     query_id: str,
-    query_text: str,
+    vector_text: str,
     encoder: ClipTextEncoder,
     corpus,
     media: MediaInfoStore,
     spans: NeighborSpans,
     density_plan: tuple[int, ...] = DEFAULT_DENSITY_PLAN,
     objects: ObjectIndex | None = None,
+    lexical_text: str | None = None,
 ) -> list[SlotFrame]:
-    query_vec = encoder.encode_one(query_text)
+    """Encode ``vector_text`` for CLIP search; boost with ``lexical_text``.
+
+    ``lexical_text`` defaults to ``vector_text`` (ad hoc single-string queries),
+    but batch entries pass the Vietnamese side so the metadata boost matches
+    BTC's Vietnamese metadata (P1-06/NEW-3).
+    """
+    query_vec = encoder.encode_one(vector_text)
     candidates = retrieve_candidates(
         query_vec,
         corpus,
         top_k=CANDIDATE_POOL_SIZE,
-        query_text=query_text,
+        query_text=lexical_text if lexical_text is not None else vector_text,
         media=media,
         objects=objects,
     )
@@ -231,6 +257,7 @@ def main() -> None:
         slots = run_query(
             args.query_id, args.query, encoder, corpus, media, spans, density_plan, objects
         )
+        print(f"[aic_search] encoding (CLIP) / boosting (lexical) with: {args.query!r}")
         answers = build_answers(args.type, slots)
         print(f"[aic_search] '{args.query}' -> {len(answers)} slots in {time.time() - t0:.2f}s")
         for s in slots[: args.top]:
@@ -245,15 +272,28 @@ def main() -> None:
             entries = [json.loads(line) for line in handle if line.strip()]
         for entry in entries:
             qid = entry.get("id") or entry.get("query_id")
-            text = _query_text(entry)
-            if not qid or not text:
+            vector_text, lexical_text = _query_texts(entry)
+            if not qid or not vector_text:
                 print(f"[aic_search] skipping malformed entry: {entry}")
                 continue
-            slots = run_query(qid, text, encoder, corpus, media, spans, density_plan, objects)
+            slots = run_query(
+                qid,
+                vector_text,
+                encoder,
+                corpus,
+                media,
+                spans,
+                density_plan,
+                objects,
+                lexical_text=lexical_text,
+            )
             query_answers[qid] = build_answers(args.type, slots)
             if args.review_out:
                 review_rows.extend(build_review_rows(qid, slots, corpus, media, args.review_top))
-            print(f"[aic_search] {qid}: {len(slots)} slots")
+            print(
+                f"[aic_search] {qid}: {len(slots)} slots "
+                f"(CLIP={vector_text!r}, lexical={lexical_text!r})"
+            )
 
     out_path = export_answers_aic_ranked_csv(query_answers, args.output)
     print(f"[aic_search] wrote {out_path} ({len(query_answers)} queries)")
