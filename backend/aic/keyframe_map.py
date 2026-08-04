@@ -46,9 +46,12 @@ class Keyframe:
 class VideoKeyframes:
     """All keyframes of a single video, indexed by ordinal ``n``."""
 
-    def __init__(self, video_id: str, keyframes: list[Keyframe]) -> None:
+    def __init__(self, video_id: str, keyframes: list[Keyframe], duplicate_frames: int = 0) -> None:
         self.video_id = video_id
         self.keyframes = keyframes
+        # Count of adjacent keyframes sharing a frame_idx (see
+        # parse_map_keyframes_csv) — surfaced, not swallowed.
+        self.duplicate_frames = duplicate_frames
         # Fast lookups.
         self._by_n: dict[int, Keyframe] = {kf.n: kf for kf in keyframes}
         self.fps: float = keyframes[0].fps if keyframes else 0.0
@@ -74,9 +77,19 @@ def parse_map_keyframes_csv(path: Path, video_id: str) -> VideoKeyframes:
     The map is the ordinal<->official-frame_id bridge; a corrupt CSV here
     silently mis-maps every submission (P2-01). Validate rather than trust:
     ``n`` must be a contiguous 1..N with no duplicates, ``frame_idx`` must be
-    strictly increasing and non-negative (keyframes are in temporal order), and
+    **non-decreasing** and non-negative (keyframes are in temporal order), and
     ``fps`` must be consistent within a video. Any violation raises with the
     file and line.
+
+    ``frame_idx`` is checked non-decreasing, **not** strictly increasing:
+    measured over real batch-1 map-keyframes, 192 of 873 videos (22%) contain
+    adjacent keyframes that share a ``frame_idx`` — two frames ~33 ms apart at
+    30 fps both round to the same original-frame index — for 614 duplicate
+    pairs total, 604 of them mid-video, and zero true inversions. A
+    strictly-increasing rule would reject nearly a quarter of the shipped data;
+    it is the *decrease* that signals corruption, and that still raises. The
+    number of duplicate pairs is surfaced on ``VideoKeyframes.duplicate_frames``
+    for observability rather than silently swallowed (P2-01/P3-02).
     """
     keyframes: list[Keyframe] = []
     with path.open(encoding="utf-8", newline="") as handle:
@@ -101,6 +114,7 @@ def parse_map_keyframes_csv(path: Path, video_id: str) -> VideoKeyframes:
 
     fps0 = keyframes[0].fps
     prev_frame_idx = -1
+    duplicate_frames = 0
     for i, kf in enumerate(keyframes):
         if kf.n != i + 1:
             raise ValueError(
@@ -108,18 +122,20 @@ def parse_map_keyframes_csv(path: Path, video_id: str) -> VideoKeyframes:
             )
         if kf.frame_idx < 0:
             raise ValueError(f"{path}: negative frame_idx {kf.frame_idx} at n={kf.n}")
-        if kf.frame_idx <= prev_frame_idx:
+        if kf.frame_idx < prev_frame_idx:
             raise ValueError(
-                f"{path}: frame_idx not strictly increasing at n={kf.n} "
-                f"({kf.frame_idx} <= {prev_frame_idx})"
+                f"{path}: frame_idx decreases at n={kf.n} "
+                f"({kf.frame_idx} < {prev_frame_idx}) — keyframes must be in temporal order"
             )
+        if kf.frame_idx == prev_frame_idx:
+            duplicate_frames += 1
         if kf.fps != fps0:
             raise ValueError(
                 f"{path}: inconsistent fps within video (n={kf.n} has {kf.fps}, expected {fps0})"
             )
         prev_frame_idx = kf.frame_idx
 
-    return VideoKeyframes(video_id, keyframes)
+    return VideoKeyframes(video_id, keyframes, duplicate_frames=duplicate_frames)
 
 
 class KeyframeMap:
@@ -157,6 +173,10 @@ class KeyframeMap:
 
     def total_keyframes(self) -> int:
         return sum(len(v) for v in self.videos.values())
+
+    def total_duplicate_frames(self) -> int:
+        """Corpus-wide count of adjacent keyframes sharing a frame_idx."""
+        return sum(v.duplicate_frames for v in self.videos.values())
 
     def iter_videos(self) -> Iterator[VideoKeyframes]:
         for video_id in sorted(self.videos):

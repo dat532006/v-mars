@@ -126,12 +126,25 @@ class KeyframeMapValidationTests(unittest.TestCase):
             with pytest.raises(ValueError, match="contiguous"):
                 parse_map_keyframes_csv(p, "V1")
 
-    def test_frame_idx_not_increasing_raises(self) -> None:
+    def test_frame_idx_decreasing_raises(self) -> None:
         with TemporaryDirectory() as tmp:
             p = Path(tmp) / "V1.csv"
             self._write_csv(p, [(1, 0.0, 25.0, 200), (2, 1.0, 25.0, 100)])
-            with pytest.raises(ValueError, match="strictly increasing"):
+            with pytest.raises(ValueError, match="decreases"):
                 parse_map_keyframes_csv(p, "V1")
+
+    def test_duplicate_frame_idx_tolerated_and_counted(self) -> None:
+        # Real batch-1 data: 192/873 videos have adjacent keyframes sharing a
+        # frame_idx (two frames rounding to the same original-frame index). A
+        # strictly-increasing rule wrongly rejected ~22% of the shipped corpus;
+        # non-decreasing is the correct invariant, and duplicates are surfaced.
+        with TemporaryDirectory() as tmp:
+            p = Path(tmp) / "V1.csv"
+            self._write_csv(p, [(1, 0.0, 30.0, 0), (2, 0.03, 30.0, 0), (3, 4.0, 30.0, 120)])
+            vk = parse_map_keyframes_csv(p, "V1")
+            self.assertEqual(len(vk), 3)
+            self.assertEqual(vk.duplicate_frames, 1)
+            self.assertEqual(vk.frame_idx_for_n(2), 0)
 
     def test_inconsistent_fps_raises(self) -> None:
         with TemporaryDirectory() as tmp:
