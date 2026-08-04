@@ -22,6 +22,7 @@ import csv
 import json
 from pathlib import Path
 
+from backend.aic.atomic_io import atomic_write_text
 from backend.config import settings
 from backend.database.connection import get_connection
 
@@ -163,8 +164,10 @@ class SubmissionService:
         if not rows:
             return None, f"No query items for batch {request.batch_id}"
 
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        with output_path.open("w", encoding="utf-8", newline="") as file:
+        # Atomic write: the path was validated above, so the helper's
+        # parent-mkdir side effect stays inside the submission root. A raise
+        # mid-write leaves any previous submission untouched (PR56-NEW-005).
+        with atomic_write_text(output_path) as file:
             writer = csv.DictWriter(
                 file,
                 fieldnames=[
