@@ -56,7 +56,7 @@ Q-01 range width mỗi task · Q-02 duplicate answer policy · Q-04 duplicate fr
 
 ## Nhóm B — Chờ dữ liệu / model / artifact thật
 
-Artifact BTC batch 1 (`map-keyframes`, `clip-features-32`, `media-info`, `objects`) đã có trong workspace và `data/aic_corpus` đã được rebuild. Các mục dưới đây chỉ còn block bởi dependency cụ thể được nêu trong từng finding; không còn được quy chung thành “thiếu raw batch 1”.
+Artifact BTC batch 1 (`map-keyframes`, `clip-features-32`, `media-info`) đã có trong workspace. `data/aic_corpus` đã được rebuild sau B2 (exact command `py pipelines/build_aic_corpus.py`, exit 0, `meta.json` mới có `schema_version=2` + `features_sha256`/`rows_sha256`, số liệu `n_rows=177321 / n_videos=873 / n_shots=80760 / dim=512`). **Ngoại lệ `objects`:** bản `objects-aic25-b1` tải về chỉ có 7/873 video (xem `### P0-05 residual`), nên kênh object boost hiện gần như trơ — chưa được coi là "có đủ artifact". Các mục dưới đây chỉ còn block bởi dependency cụ thể được nêu trong từng finding; không còn được quy chung thành “thiếu raw batch 1”.
 
 ### P1-01 — TRAKE full-rate decode (Tier-3)
 - **Chặn bởi:** video gốc BTC có nhưng chưa đưa vào lượt test này vì dung lượng; đồng thời chưa có GT event thật để đánh giá.
@@ -111,12 +111,14 @@ Artifact BTC batch 1 (`map-keyframes`, `clip-features-32`, `media-info`, `object
 - **Ai gỡ được:** Leader gán owner cho data/evaluation contract.
 - **Acceptance:** manifest được review, có provenance/version, bao phủ toàn bộ query ID BTC và chạy `--prequal` thành công.
 
-### P0-05 residual — `objects.jsonl` ngoài vành đai integrity
+### P0-05 residual — `objects.jsonl` ngoài vành đai integrity + coverage 7/873
 - **Hiện trạng:** `data/aic_corpus/objects.jsonl` do `pipelines/build_aic_objects.py` ghi riêng; `save_corpus` không hash và `load_corpus` không kiểm tra file này. Rebuild corpus không rebuild object artifact.
+- **Coverage thật (đo 2026-08-05):** `objects.jsonl` chỉ có 1.188 row / 7 video (`L24_V028, L24_V045, L25_V042, L26_V321, L26_V361, L26_V362, L28_V016`) = 0,67% corpus. Nguồn raw `data/objects-aic25-b1/objects/` cũng chỉ có 7 thư mục — tức bản tải về **thiếu**, không phải lỗi build. `OBJECT_BOOST_WEIGHT` vì thế đang cộng điểm cho <1% corpus; mọi benchmark bật `--use-objects` không đo được gì có ý nghĩa.
+- **Đã làm (code, đợt này):** `scripts/aic_search.py` nay in coverage object index đối chiếu corpus và cảnh báo `WARNING` khi < 90% — kênh trơ không còn im lặng. Vẫn **chưa** đưa `objects.jsonl` vào vành đai hash.
 - **Rủi ro:** file stale có thể gán detection sang keyframe khác, cùng lớp lỗi vector/keyframe alignment với P0-05; vì vậy Batch 2 không đồng nghĩa toàn bộ corpus đã được bảo vệ integrity.
-- **Chặn bởi:** cần quyết định đưa object artifact vào `meta.json` hiện tại hay tách một manifest có hash riêng.
-- **Ai gỡ được:** owner corpus/object pipeline.
-- **Acceptance:** hash + row identity/provenance của `objects.jsonl` được verify fail-closed trước object boost.
+- **Chặn bởi:** (1) tải lại đủ `objects-aic25-b1` cho 873 video rồi chạy lại `build_aic_objects.py` — việc data, không phải code; (2) quyết định đưa object artifact vào `meta.json` hiện tại hay tách một manifest có hash riêng.
+- **Ai gỡ được:** owner corpus/object pipeline + người tải data.
+- **Acceptance:** object index phủ ≥ 90% corpus video; hash + row identity/provenance của `objects.jsonl` được verify fail-closed trước object boost.
 
 ### PR56-NEW-008 — Báo cáo test phải phản ánh đúng process
 - **Hiện trạng:** PR body từng gọi full-suite pass trong khi một command khác có failure OCR; đây là lỗi quy trình báo cáo, không phải lỗi code runtime mới.
