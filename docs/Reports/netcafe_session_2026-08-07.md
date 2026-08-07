@@ -10,8 +10,9 @@
   Vietnamese straight into the English-only OpenAI CLIP text tower.
 - Evaluated on **33 verified BTC-style Vietnamese queries** (`queries_btc.jsonl`,
   58–92 tokens, with human `query_en` + verified single-keyframe GT).
-- **Best Vietnamese result so far: Track B (NLLB→CLIP) = 0.2182**, no re-embed,
-  no query-time GPU. SigLIP2-base re-embed = 0.1394. Both massively beat 0.0000.
+- **Best Vietnamese result: fusion RRF(Track B NLLB→CLIP, Track C SigLIP2) =
+  0.2727** — 82% of the EN ceiling, from a starting point of 0.0000. Track B
+  alone = 0.2182 (no re-embed); Track C alone = 0.1394.
 - English ceiling on this corpus = **0.3333** (human `query_en` → OpenAI CLIP).
 
 ## Results (33 BTC queries, Mean Final Score)
@@ -21,10 +22,16 @@
 | Current (broken) | CLIP shipped | VI raw | **0.0000** | — | no |
 | Track A: multilingual text swap | CLIP shipped | VI | 0.0303 | no | no |
 | Track C: SigLIP2-base re-embed | SigLIP2-base | VI | 0.1394 | yes | no |
-| **Track B: NLLB→CLIP** | CLIP shipped | VI→EN | **0.2182** | **no** | no¹ |
+| Track B: NLLB→CLIP | CLIP shipped | VI→EN | 0.2182 | no | no¹ |
+| **Fusion: RRF(Track B, Track C)** | both | VI | **0.2727** | yes² | no¹ |
 | — SigLIP2-base sanity | SigLIP2-base | EN | 0.2788 | yes | no |
 | Ceiling: human EN | CLIP shipped | EN | 0.3333 | — | no |
 | Track C': SigLIP2-so400m | so400m | VI | _pending_ | yes | no |
+
+² Fusion needs the SigLIP2 corpus (Track C) built; Track B needs no re-embed.
+Late-fusion RRF over the two 100-slot submissions, k=10 (k=30→0.2667,
+k=60→0.2424). **This is the best Vietnamese result: 82% of the EN ceiling.**
+Candidate-pool fusion (before slot-fill) should do better still.
 
 ¹ NLLB is ~2s/query on CPU; trivially GPU-accelerated if needed.
 
