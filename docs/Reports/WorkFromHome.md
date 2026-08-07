@@ -17,7 +17,7 @@ that if you run out of time the most valuable, smallest things are already safe.
 
 | # | Push to Drive | Size | Why it must survive | Rebuild cost if lost |
 |---|---|---:|---|---|
-| **1** | `H:\Datasets\v-mars-out\eval_2026-08-07\` + `eval_backup\` | **18 MB** | The **0.4880 evidence** — every CSV, per-run log, exact argv, `results.json`/`results.md`. Tiny, precious. | Re-run whole eval matrix (hours) |
+| **1** | `H:\Datasets\v-mars-out\eval_2026-08-07\` + `eval_backup\` | **18 MB** | The **0.4880 → 0.5040 evidence** — every CSV, per-run log, exact argv, `results.json`/`results.md`, **plus the `h1_h2\` subfolder** (H1/H2/fusion CSVs from tonight). Tiny, precious. | Re-run whole eval matrix (hours) |
 | **2** | `H:\Datasets\v-mars-out\aic_corpus_siglip2_so400m\` | **800 MB** | `features.npy` (dim 1152, 177 321 rows) — feeds **2 of the 3 retrievers** in the 0.4880 fusion, and the only input needed for the §H2 shot re-tune. | **~2.5 h GPU** re-embed |
 | **3** | `H:\Datasets\v-mars-out\aic_corpus_clip_backup\` | **382 MB** | `features.npy` (dim 512) **+ `objects.jsonl`** — the CLIP retriever and the objects signal. | GPU re-embed |
 | **—** | *core subtotal* | **~1.2 GB** | **mandatory tonight** | — |
@@ -76,8 +76,8 @@ Done: `scripts/aic_reshot_corpus.py` + `corpus.SHOT_COS_BY_EMBED_SPACE` /
 Re-shot so400m 0.80→**0.883** (51 642→**80 776** shots, CLIP parity); Track C′
 (so400m, VI) **0.2540 → 0.2860 (+12.6%)**. Re-shotted corpus at
 `data/aic_corpus_so400m_reshot/` — regenerable, **not** for Drive. Write-up:
-[h1_h2_results_2026-08-07.md](docs/Reports/h1_h2_results_2026-08-07.md). Remaining:
-re-run the full fusion with the re-shotted so400m to see if 0.4880 moves.
+[h1_h2_results_2026-08-07.md](docs/Reports/h1_h2_results_2026-08-07.md).
+**Fusion re-run done (see session log below): 0.4880 → 0.5040.**
 
 <details><summary>original H2 spec</summary>
 **State:** `SHOT_COS_THRESHOLD = 0.80` (`backend/aic/corpus.py:59`) is applied to
@@ -132,3 +132,67 @@ scores. No GPU.
 Point `aic_search.py` at the Drive-copied so400m corpus + `queries_btc_en.jsonl`
 and confirm the English so400m ceiling reproduces **0.4140**. If that number
 comes back, the whole retrieval stack is alive on CPU and H1/H2/H5 can proceed.
+
+---
+
+## Session log — everything done at the net cafe 2026-08-07 (evening)
+
+All on the RTX 3060 net-cafe machine while `H:\` + models were still local. Every
+result was verified end-to-end (search → `aic_eval.py`), not just coded. All
+commits pushed to `origin/Cuong/vi-query-reembed-netcafe`.
+
+### Headline
+- **Best VI fusion 0.4880 → 0.5040** (+3.3%), from fixing one space-blind
+  constant. That is **122% of the so400m English ceiling (0.4140)** and 138% of
+  the CLIP English ceiling (0.3660), from a starting point of 0.0000.
+
+### What was done, in order
+1. **Committed + pushed the uncommitted annotation work** (`6880922`): +29 verified
+   GT rows (`aic_ground_truth.jsonl`/`gt_timestamps.jsonl`), `queries.jsonl`
+   re-serialized (content unchanged), `_smoke_map/` fixtures tracked. The working
+   tree was dirty and unbacked-up; now safe on GitHub.
+2. **Wrote this doc + the Drive-preservation gate** (`3e3ea01`) — §0 above.
+3. **H1 — precomputed VI→EN as a first-class search path** (`d22ae6f`, auto-
+   checkpointed under your git identity): `query_lang.query_texts(en_field=...)`
+   + `aic_search.py --query-en-field`; merged file `queries_btc_vinai_lexvi.jsonl`
+   (VI kept for lexical). Reproduced **0.3860 with no NMT loaded**; VI lexical
+   channel restored (design-correct) but **score-neutral** on this 100-set
+   (metadata boost weight only 0.05). +2 unit tests.
+4. **H2 — per-space shot threshold** (`ad3a025`): new tool
+   `scripts/aic_reshot_corpus.py` re-derives `shot_id` from `features.npy`
+   (features untouched, same sha256) into a new corpus dir; `SHOT_COS_BY_EMBED_SPACE`
+   + `shot_cos_threshold_for()`; `build_corpus` now auto-calibrates per space and
+   warns on an unknown one. so400m 0.80 → 0.883 (51 642 → 80 776 shots, CLIP
+   parity). Single-arm gains: C′ **0.2540 → 0.2860**, `vinai→so400m` **0.3740 →
+   0.4260**. +2 unit tests. **Full suite: 33 passing.**
+5. **Full fusion re-run** (`c9037bc`): reproduced baseline 0.4880 first, then
+   re-fused with the two re-shotted so400m arms → **0.5040**, robust across
+   k∈{1,2,3} (k=5 → 0.4980, k=8 → 0.4880). Evidence CSVs in
+   `H:\Datasets\v-mars-out\eval_2026-08-07\h1_h2\`.
+6. **Folded results into the canonical docs** (`e468737`):
+   [Problem.md](Problem.md) P2-05 (shot-cosine ablation now has real GT numbers;
+   boost-weight + time-gap still open) and Risk #1 (0.5040); [PlanCompetition.md](PlanCompetition.md)
+   B6 marked done 3 days early at $0, and the 0.5040 top-k number recorded against
+   the 13–15/8 milestone.
+
+### New/changed code (all on GitHub)
+- `backend/aic/corpus.py` — per-space shot threshold + auto-calibrating `build_corpus`.
+- `backend/aic/query_lang.py`, `scripts/aic_search.py` — `en_field` / `--query-en-field`.
+- `scripts/aic_reshot_corpus.py` — new reshot/sweep tool (no GPU).
+- `tests/test_aic_query_language.py`, `tests/test_aic_corpus_integrity.py` — +4 tests.
+- `data/eval/queries_btc_vinai_lexvi.jsonl` — H1 merged eval file.
+- Docs: `h1_h2_results_2026-08-07.md` (full write-up), this file, Problem.md, PlanCompetition.md.
+
+### What this unblocked
+- **PlanCompetition B6** (precompute VI→EN → `query_lang`) — was 🟡 half, now ✅.
+- **Problem.md P2-05** — the shot-cosine-threshold ablation on real GT is now done
+  (0.80 was CLIP-only; 0.883 lifts fusion to 0.5040). Boost-weight (.05/.03) and
+  time-gap (8 s) dimensions remain un-ablated.
+- **Problem.md Risk #1** — already closed at 0.4880, now strengthened to 0.5040.
+
+### Still open (unchanged tonight)
+- **H3 OCR** — biggest untouched item; 26/100 `ocr` queries still CLIP-only.
+- **H5 latency** — no numbers yet.
+- **H4 Branch A/B** + all BTC-blocked items (Nhóm A, P1-07, P1-01/P1-03).
+- Threshold sweep *against the eval* (not just shot-count parity) — 0.883 matches
+  CLIP granularity; the eval-optimal so400m threshold may be higher still.
