@@ -70,13 +70,15 @@ def keyframe_image_path(keyframes_dir: Path, video_id: str, n: int) -> Path:
     raise FileNotFoundError(f"no keyframe image for {video_id} n={n} under {video_dir}")
 
 
-class _VideoImageDataset:
-    """Ordered image dataset for a single video, Windows-spawn safe.
+class _FlatImageDataset:
+    """One ordered image list across ALL pending videos, Windows-spawn safe.
 
-    The HF processor is rebuilt inside each DataLoader worker (not pickled from
-    the parent) because Windows uses ``spawn``. ``__getitem__`` returns the
-    preprocessed ``pixel_values`` for one image; the JPEG decode — the real CPU
-    bottleneck — happens in parallel across workers. Row order == keyframe order.
+    A single flat dataset (not one per video) means the DataLoader's worker pool
+    is spawned **once** for the whole run instead of re-spawned per video — on
+    Windows ``spawn`` that per-video respawn was the dominant cost (~2× slowdown).
+    The HF processor is rebuilt inside each worker (not pickled from the parent).
+    ``__getitem__`` returns ``pixel_values`` for one image; row order across the
+    flat list is preserved by ``shuffle=False``.
     """
 
     def __init__(self, paths: list[str], model_name: str) -> None:
@@ -132,37 +134,11 @@ def _load_model(model_name: str, device: str):
     return model
 
 
-def _encode_video(video, keyframes_dir, model, model_name, device, batch_size, num_workers):
-    """Encode one video's frames in keyframe order → (N, dim) float16, normalized."""
-    import torch
-
-    paths = [str(keyframe_image_path(keyframes_dir, video.video_id, kf.n)) for kf in video.keyframes]
-    dataset = _VideoImageDataset(paths, model_name)
-    loader = torch.utils.data.DataLoader(
-        dataset,
-        batch_size=batch_size,
-        num_workers=num_workers,
-        collate_fn=_collate,
-        pin_memory=False,  # pinning many workers × large batches can std::bad_alloc on Windows
-        persistent_workers=False,
-    )
-
-    blocks: list[np.ndarray] = []
-    with torch.no_grad():
-        for pixels in loader:
-            pixels = pixels.to(device)
-            if device == "cuda":
-                pixels = pixels.half()
-            feats = model.get_image_features(pixel_values=pixels)
-            # Some transformers versions return a ModelOutput whose pooler_output
-            # IS the SigLIP image embedding; the text side unwraps identically.
-            if not torch.is_tensor(feats):
-                feats = getattr(feats, "pooler_output", None)
-                if feats is None:
-                    raise TypeError("get_image_features returned no tensor / pooler_output")
-            feats = feats / feats.norm(dim=-1, keepdim=True)
-            blocks.append(feats.float().cpu().numpy().astype(np.float16))
-    return np.vstack(blocks)
+def _write_video_npy(out_dir: Path, video_id: str, block: np.ndarray) -> None:
+    """Atomic-ish per-video write (temp .npy then replace) for crash-safe resume."""
+    tmp = out_dir / f"{video_id}.tmp.npy"
+    np.save(tmp, block)
+    tmp.replace(out_dir / f"{video_id}.npy")
 
 
 def main() -> None:
@@ -202,35 +178,69 @@ def main() -> None:
     total_frames = sum(len(v) for v in pending)
     print(f"[embed] {len(pending)} videos pending, {total_frames} images to encode", flush=True)
 
+    # Flat ordered path list across all pending videos + contiguous per-video
+    # spans, so one worker pool serves the whole run and each video's rows are a
+    # known slice of the stream.
+    import torch
+
+    flat_paths: list[str] = []
+    spans: list[tuple[VideoKeyframes, int, int]] = []  # (video, start, end) into flat_paths
+    for video in pending:
+        start = len(flat_paths)
+        for kf in video.keyframes:
+            flat_paths.append(str(keyframe_image_path(keyframes_dir, video.video_id, kf.n)))
+        spans.append((video, start, len(flat_paths)))
+
     model = _load_model(args.model, device)
     dim = int(model.config.vision_config.hidden_size)
 
+    dataset = _FlatImageDataset(flat_paths, args.model)
+    loader = torch.utils.data.DataLoader(
+        dataset,
+        batch_size=args.batch_size,
+        num_workers=args.num_workers,
+        collate_fn=_collate,
+        shuffle=False,  # order preserved: flat row i == flat_paths[i]
+        pin_memory=False,  # pinning × many workers can std::bad_alloc on Windows
+        persistent_workers=(args.num_workers > 0),  # spawn the pool once, not per video
+    )
+
+    features = np.zeros((len(flat_paths), dim), dtype=np.float16)  # ~272MB for 177k×768
     t0 = time.time()
-    done_frames = 0
-    for vi, video in enumerate(pending, start=1):
-        block = _encode_video(
-            video, keyframes_dir, model, args.model, device, args.batch_size, args.num_workers
-        )
-        if block.shape[0] != len(video):
-            raise ValueError(
-                f"miscount for {video.video_id}: {block.shape[0]} rows vs map {len(video)}"
-            )
-        # Atomic-ish write: temp then replace, so a kill mid-write can't leave a
-        # half-written .npy that a resume would trust. The tmp name ends in .npy
-        # so np.save does not append a second .npy suffix.
-        tmp = out_dir / f"{video.video_id}.tmp.npy"
-        np.save(tmp, block)
-        tmp.replace(out_dir / f"{video.video_id}.npy")
-        done_frames += len(video)
-        dt = time.time() - t0
-        rate = done_frames / dt if dt else 0.0
-        eta = (total_frames - done_frames) / rate if rate else 0.0
-        print(
-            f"[embed] {vi}/{len(pending)} {video.video_id} ({len(video)} kf) "
-            f"| {done_frames}/{total_frames} @ {rate:.1f} img/s | ETA {eta/60:.1f} min",
-            flush=True,
-        )
-    print(f"[embed] done: {done_frames} images in {(time.time()-t0)/60:.1f} min → {out_dir} (dim={dim})", flush=True)
+    filled = 0
+    next_span = 0  # index into spans of the next video to flush
+    with torch.no_grad():
+        for pixels in loader:
+            pixels = pixels.to(device)
+            if device == "cuda":
+                pixels = pixels.half()
+            feats = model.get_image_features(pixel_values=pixels)
+            # Some transformers versions return a ModelOutput whose pooler_output
+            # IS the SigLIP image embedding; the text side unwraps identically.
+            if not torch.is_tensor(feats):
+                feats = getattr(feats, "pooler_output", None)
+                if feats is None:
+                    raise TypeError("get_image_features returned no tensor / pooler_output")
+            feats = feats / feats.norm(dim=-1, keepdim=True)
+            block = feats.float().cpu().numpy().astype(np.float16)
+            features[filled : filled + block.shape[0]] = block
+            filled += block.shape[0]
+
+            # Flush every video whose rows are now fully in `features` — this is
+            # the incremental checkpoint: a crash loses only the in-flight video.
+            while next_span < len(spans) and spans[next_span][2] <= filled:
+                video, start, end = spans[next_span]
+                _write_video_npy(out_dir, video.video_id, features[start:end])
+                next_span += 1
+                dt = time.time() - t0
+                rate = filled / dt if dt else 0.0
+                eta = (total_frames - filled) / rate if rate else 0.0
+                print(
+                    f"[embed] {next_span}/{len(spans)} {video.video_id} "
+                    f"| {filled}/{total_frames} @ {rate:.1f} img/s | ETA {eta/60:.1f} min",
+                    flush=True,
+                )
+    print(f"[embed] done: {filled} images in {(time.time()-t0)/60:.1f} min → {out_dir} (dim={dim})", flush=True)
 
 
 if __name__ == "__main__":
