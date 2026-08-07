@@ -31,6 +31,15 @@ CONTEXT_TAIL_RE = re.compile(r"\s+(?:trong|trên|ở|tại|với|của|về)\b.*
 
 
 def _external_translate(query: str) -> str | None:
+    # Competition constraint: self-host only, no external APIs (PlanCompetition.md).
+    # AIC_OFFLINE hard-blocks the Gemini branch so a stray GEMINI_API_KEY +
+    # ENABLE_EXTERNAL_API left set on the contest machine cannot cost a 10s
+    # network timeout per query (there is no datacenter network during the round).
+    if os.getenv("AIC_OFFLINE", "").lower() in ("1", "true", "yes"):
+        raise RuntimeError(
+            "external translation is disabled (AIC_OFFLINE set); "
+            "use a local Vietnamese-capable encoder or NMT instead"
+        )
     api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
     if not api_key:
         return None

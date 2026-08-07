@@ -38,7 +38,12 @@ from backend.aic.densify import (  # noqa: E402
     count_interpolated,
     fill_slots_dense,
 )
-from backend.aic.encoder import ClipTextEncoder  # noqa: E402
+from backend.aic.encoder import (  # noqa: E402
+    ClipTextEncoder,
+    MultilingualClipTextEncoder,
+    SiglipTextEncoder,
+    make_text_encoder,
+)
 from backend.aic.media_info import DEFAULT_MEDIA_INFO_DIR, MediaInfoStore  # noqa: E402
 from backend.aic.objects import DEFAULT_OBJECTS_INDEX_PATH, ObjectIndex  # noqa: E402
 from backend.aic.query_lang import (  # noqa: E402
@@ -55,6 +60,23 @@ from backend.aic.submission import export_answers_aic_ranked_csv  # noqa: E402
 
 CANDIDATE_POOL_SIZE = 3000  # generous recall pool fed into the slot builder (H4)
 DEFAULT_REVIEW_TOP = 30
+
+# CLIP tokenizes to a 77-token context (SigLIP: 64) and truncates the overflow
+# *silently* — a long AIC description loses its tail with no error. ~1.3 tokens
+# per word, minus 2 special tokens, so ~55 words is the CLIP danger line. Warn so
+# a truncated query is visible rather than a mystery low score (encoder trap #2).
+LONG_QUERY_WORD_WARN = 55
+
+
+def warn_long_query(qid: str, text: str) -> None:
+    """Print a warning when a query is long enough that CLIP likely truncates it."""
+    words = len(text.split())
+    if words > LONG_QUERY_WORD_WARN:
+        print(
+            f"[aic_search] WARNING: {qid} query is {words} words (~>{LONG_QUERY_WORD_WARN}); "
+            "CLIP truncates at 77 tokens silently — the tail may be dropped. Consider "
+            "shortening or splitting the description."
+        )
 
 REVIEW_FIELDNAMES = [
     "query_id",
@@ -110,6 +132,52 @@ def run_query(
         lexical_mode=lexical_mode,
     )
     return fill_slots_dense(candidates, spans, density_plan=density_plan)
+
+
+def build_encoder(kind: str, corpus):
+    """Build the query text encoder and reject a corpus/tower space mismatch.
+
+    Searching a corpus with a tower that encodes into a *different* space
+    produces plausible-looking but meaningless scores with no crash — the exact
+    trap documented in backend/aic/encoder.py, here enforced at the corpus
+    boundary. ``kind='auto'`` selects the tower matching ``corpus.embed_space``.
+    """
+    if kind == "auto":
+        encoder = make_text_encoder(corpus.embed_space)
+    elif kind == "clip":
+        encoder = ClipTextEncoder()
+    elif kind == "multilingual":
+        encoder = MultilingualClipTextEncoder()
+    elif kind == "siglip":
+        model_name = corpus.model_name or f"google/{corpus.embed_space}"
+        encoder = SiglipTextEncoder(model_name=model_name)
+    else:
+        raise ValueError(f"unknown encoder kind: {kind!r}")
+
+    if encoder.embed_space != corpus.embed_space:
+        raise SystemExit(
+            f"[aic_search] FATAL: encoder space {encoder.embed_space!r} != corpus space "
+            f"{corpus.embed_space!r}. Searching a corpus with a mismatched text tower yields "
+            f"meaningless scores. Use --encoder auto, or re-embed/rebuild so the spaces agree."
+        )
+    return encoder
+
+
+def require_vietnamese_capable(encoder, vi_query_ids: list[str]) -> None:
+    """Fail loudly if raw-Vietnamese queries are routed to an English-only tower.
+
+    This is the guard that should have stopped the 0.0000 Vietnamese run: an
+    English-only CLIP tower silently encodes Vietnamese into the wrong place. If
+    any query stayed ``vector_lang=='vi'`` and the tower can't handle it, stop
+    rather than submit a zero-scoring run.
+    """
+    if vi_query_ids and not getattr(encoder, "handles_vietnamese", False):
+        raise SystemExit(
+            f"[aic_search] FATAL: {len(vi_query_ids)} query(ies) are raw Vietnamese but the "
+            f"selected encoder ({type(encoder).__name__}) is English-only. This is the 0.0000 "
+            f"failure. Use --encoder auto (multilingual/SigLIP) or --translate. "
+            f"First offenders: {', '.join(vi_query_ids[:10])}"
+        )
 
 
 def build_answers(query_type: str, slots: list[SlotFrame]) -> list:
@@ -233,6 +301,21 @@ def main() -> None:
         help="metadata boost scorer: 'bm25' (default, IDF-weighted) or 'overlap' "
         "(the original unweighted token fraction, for ablation)",
     )
+    parser.add_argument(
+        "--encoder",
+        choices=["auto", "clip", "multilingual", "siglip"],
+        default="auto",
+        help="query text tower. 'auto' picks the tower matching the corpus's "
+        "embed_space (multilingual for the legacy CLIP corpus, so Vietnamese "
+        "works out of the box; SigLIP for a re-embedded corpus). 'clip' forces "
+        "the English-only OpenAI tower (for reproducing the EN baseline).",
+    )
+    parser.add_argument(
+        "--translate",
+        action="store_true",
+        help="Track B: translate Vietnamese-only queries to English with the "
+        "local resolver before CLIP encoding (only relevant with --encoder clip).",
+    )
     args = parser.parse_args()
 
     if not args.query and not args.queries_file:
@@ -279,7 +362,16 @@ def main() -> None:
                 "the object boost is inactive for the rest. Rebuild it from a complete "
                 "objects-aic25-b* download via pipelines/build_aic_objects.py"
             )
-    encoder = ClipTextEncoder()
+    encoder = build_encoder(args.encoder, corpus)
+    print(
+        f"[aic_search] encoder={type(encoder).__name__} space={encoder.embed_space} "
+        f"(handles_vietnamese={getattr(encoder, 'handles_vietnamese', False)})"
+    )
+    vi_resolver = None
+    if args.translate:
+        from backend.utils.translation import translate_vi_to_en
+
+        vi_resolver = translate_vi_to_en
 
     query_answers: dict[str, list] = {}
     review_rows: list[dict] = []
@@ -287,6 +379,7 @@ def main() -> None:
 
     if args.query:
         t0 = time.time()
+        warn_long_query(args.query_id, args.query)
         slots = run_query(
             args.query_id,
             args.query,
@@ -321,12 +414,14 @@ def main() -> None:
         # per-entry ``type`` lets one mixed kis/qa file run in a single command.
         for line_no, entry in enumerate(entries, start=1):
             qid = entry.get("id") or entry.get("query_id")
-            selected_texts = query_texts(entry)
+            selected_texts = query_texts(entry, vi_resolver=vi_resolver)
             vector_text = selected_texts.vector_text
             lexical_text = selected_texts.lexical_text
             language_records.append(selected_texts)
             if selected_texts.vector_lang == "vi":
                 vi_query_ids.append(str(qid or f"line {line_no}"))
+                # Fail fast rather than submit a zero-scoring run (the 0.0000 bug).
+                require_vietnamese_capable(encoder, vi_query_ids)
             entry_type = entry.get("type", args.type)
             if not qid:
                 problems.append(f"line {line_no}: missing id/query_id")
@@ -337,6 +432,7 @@ def main() -> None:
             if entry_type not in ("kis", "qa"):
                 problems.append(f"{qid}: unsupported type {entry_type!r} (use aic_trake for trake)")
                 continue
+            warn_long_query(str(qid), vector_text)
             slots = run_query(
                 qid,
                 vector_text,
@@ -365,10 +461,14 @@ def main() -> None:
         )
         print(f"[aic_search] CLIP language: {language_summary or '0 queries'}")
         if vi_query_ids:
+            # Reaching here means the encoder handles Vietnamese (an English-only
+            # tower would have raised in require_vietnamese_capable), so this is
+            # informational, not a warning: raw-VI queries are being encoded by a
+            # Vietnamese-capable tower ({encoder}).
             print(
-                f"[aic_search] WARNING: {len(vi_query_ids)}/{len(entries)} queries are "
-                f"CLIP-encoded from Vietnamese (missing query_en): {', '.join(vi_query_ids[:10])}; "
-                "clip-ViT-B-32 is OpenAI CLIP and English-biased"
+                f"[aic_search] {len(vi_query_ids)}/{len(entries)} queries encoded from raw "
+                f"Vietnamese by {type(encoder).__name__} (multilingual space "
+                f"{encoder.embed_space})"
             )
 
         print(

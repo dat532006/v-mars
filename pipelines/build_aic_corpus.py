@@ -68,6 +68,17 @@ def main() -> None:
     parser.add_argument(
         "--manifest", help="CSV of batch_id,map_keyframes_dir,features_dir,... (multi-batch build)"
     )
+    parser.add_argument(
+        "--embed-space",
+        default="",
+        help="Encoder space id these features live in (e.g. 'siglip2-base-patch16-224'). "
+        "Recorded in meta.json; the query tower must match it. Empty = legacy CLIP corpus.",
+    )
+    parser.add_argument(
+        "--model-name",
+        default="",
+        help="Full model name/path that produced the features, for provenance.",
+    )
     args = parser.parse_args()
 
     t0 = time.time()
@@ -81,7 +92,12 @@ def main() -> None:
         kmap = KeyframeMap.load(args.map_dir)
         print(f"[build] {len(kmap)} videos, {kmap.total_keyframes()} keyframes")
         print(f"[build] assembling features from {args.features_dir} ...")
-        corpus = build_corpus(kmap, features_dir=args.features_dir)
+        corpus = build_corpus(
+            kmap,
+            features_dir=args.features_dir,
+            model_name=args.model_name,
+            embed_space=args.embed_space,
+        )
 
     meta = save_corpus(corpus, out_dir=args.out)
 

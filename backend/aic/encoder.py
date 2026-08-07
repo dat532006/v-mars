@@ -49,6 +49,19 @@ import numpy as np
 CLIP_MODEL_NAME = "ViT-B-32-quickgelu"
 CLIP_PRETRAINED_TAG = "openai"
 
+# Canonical id of the OpenAI CLIP ViT-B/32 embedding space — the space BTC's
+# shipped ``clip-features-32`` corpus lives in. Must stay in sync with
+# ``backend.aic.corpus.LEGACY_EMBED_SPACE``; a query encoder and the corpus it
+# searches must advertise the same ``embed_space`` (guarded in
+# scripts/aic_search.py). NOTE: the multilingual distilled text tower below
+# deliberately shares THIS space — that is what lets it search the shipped
+# corpus with Vietnamese queries and no re-embedding.
+OPENAI_CLIP_EMBED_SPACE = "openai-clip-vit-b32"
+
+# The sentence-transformers text tower distilled to map ~50 languages (incl.
+# Vietnamese) into the OpenAI CLIP ViT-B/32 image space. This is Track A.
+MULTILINGUAL_CLIP_MODEL = "sentence-transformers/clip-ViT-B-32-multilingual-v1"
+
 
 class ClipTextEncoder:
     """Lazy-loaded, CPU-only CLIP text encoder singleton-per-instance.
@@ -58,6 +71,12 @@ class ClipTextEncoder:
     """
 
     _shared: ClassVar["ClipTextEncoder | None"] = None
+
+    # OpenAI CLIP text tower: English only. A Vietnamese query encoded here
+    # lands nowhere near the right image vector — query_lang refuses to route
+    # ``vector_lang=="vi"`` to an encoder whose ``handles_vietnamese`` is False.
+    embed_space: ClassVar[str] = OPENAI_CLIP_EMBED_SPACE
+    handles_vietnamese: ClassVar[bool] = False
 
     def __init__(
         self,
@@ -112,3 +131,141 @@ class ClipTextEncoder:
         if cls._shared is None:
             cls._shared = cls()
         return cls._shared
+
+
+class MultilingualClipTextEncoder:
+    """Track A: Vietnamese-capable text tower into the OpenAI CLIP ViT-B/32 space.
+
+    ``sentence-transformers/clip-ViT-B-32-multilingual-v1`` is a text encoder
+    *distilled from* the OpenAI CLIP ViT-B/32 text tower, so its 512-d output
+    lives in the **same** image space as BTC's shipped ``clip-features-32``
+    corpus. That is the entire point: a raw Vietnamese query encoded here can
+    search the existing corpus directly — no translation, no re-embedding.
+
+    Whether that distillation actually preserved the alignment is an empirical
+    question (gate G1: cosine of the same English sentence encoded by this tower
+    vs the real OpenAI tower must be high). This class only makes it callable;
+    the gate decides whether Track A is used.
+    """
+
+    _shared: ClassVar["MultilingualClipTextEncoder | None"] = None
+
+    embed_space: ClassVar[str] = OPENAI_CLIP_EMBED_SPACE
+    handles_vietnamese: ClassVar[bool] = True
+
+    def __init__(self, model_name: str = MULTILINGUAL_CLIP_MODEL, device: str = "cpu") -> None:
+        self.model_name = model_name
+        self.device = device
+        self._model = None
+
+    def _ensure_loaded(self) -> None:
+        if self._model is not None:
+            return
+        from sentence_transformers import SentenceTransformer
+
+        self._model = SentenceTransformer(self.model_name, device=self.device)
+
+    def encode(self, texts: list[str]) -> np.ndarray:
+        """Encode a batch to L2-normalized float32 vectors (N, 512)."""
+        self._ensure_loaded()
+        assert self._model is not None
+        vecs = self._model.encode(
+            texts, normalize_embeddings=True, convert_to_numpy=True, show_progress_bar=False
+        )
+        return vecs.astype(np.float32)
+
+    def encode_one(self, text: str) -> np.ndarray:
+        """Encode a single query; returns a (512,) vector."""
+        return self.encode([text])[0]
+
+    @classmethod
+    def shared(cls) -> "MultilingualClipTextEncoder":
+        if cls._shared is None:
+            cls._shared = cls()
+        return cls._shared
+
+
+class SiglipTextEncoder:
+    """Track C: SigLIP 2 text tower, matching a re-embedded SigLIP 2 corpus.
+
+    ``embed_space`` is the model's short name (e.g. ``siglip2-base-patch16-224``)
+    and must equal the ``embed_space`` recorded in the re-embedded corpus's
+    meta.json — searching a SigLIP 2 corpus with any other tower is the silent
+    wrong-space failure this whole provenance chain exists to prevent.
+
+    SigLIP 2 was trained on multilingual data, so it handles Vietnamese natively.
+    """
+
+    _shared: ClassVar[dict[str, "SiglipTextEncoder"]] = {}
+
+    handles_vietnamese: ClassVar[bool] = True
+
+    def __init__(self, model_name: str = "google/siglip2-base-patch16-224", device: str = "cpu") -> None:
+        self.model_name = model_name
+        # Short name = embed_space id, so a corpus built with --embed-space
+        # siglip2-base-patch16-224 matches an encoder loaded from the full path.
+        self.embed_space = model_name.rsplit("/", 1)[-1]
+        self.device = device
+        self._model = None
+        self._processor = None
+
+    def _ensure_loaded(self) -> None:
+        if self._model is not None:
+            return
+        from transformers import AutoModel, AutoProcessor
+
+        self._model = AutoModel.from_pretrained(self.model_name).to(self.device)
+        self._model.eval()
+        self._processor = AutoProcessor.from_pretrained(self.model_name)
+
+    def encode(self, texts: list[str]) -> np.ndarray:
+        """Encode a batch to L2-normalized float32 vectors (N, dim)."""
+        import torch
+
+        self._ensure_loaded()
+        assert self._model is not None
+        assert self._processor is not None
+        # SigLIP 2 uses a fixed 64-token max with padding="max-length"; the
+        # processor truncates longer text (guarded/split upstream for long AIC
+        # descriptions).
+        inputs = self._processor(
+            text=texts, return_tensors="pt", padding="max_length", truncation=True
+        ).to(self.device)
+        with torch.no_grad():
+            feats = self._model.get_text_features(**inputs)
+            # Some transformers versions (e.g. 5.14) return a ModelOutput whose
+            # pooler_output IS the SigLIP text embedding (no separate projection);
+            # the image side extracts pooler_output identically so both land in
+            # the same contrastive space. Normalize to match the corpus.
+            if not torch.is_tensor(feats):
+                feats = feats.pooler_output
+            feats = feats / feats.norm(dim=-1, keepdim=True)
+        return feats.cpu().numpy().astype(np.float32)
+
+    def encode_one(self, text: str) -> np.ndarray:
+        return self.encode([text])[0]
+
+    @classmethod
+    def shared(cls, model_name: str = "google/siglip2-base-patch16-224") -> "SiglipTextEncoder":
+        if model_name not in cls._shared:
+            cls._shared[model_name] = cls(model_name)
+        return cls._shared[model_name]
+
+
+def make_text_encoder(embed_space: str, device: str = "cpu"):
+    """Return the text encoder whose output lives in ``embed_space``.
+
+    ``embed_space`` is the value recorded in a corpus's meta.json, so passing
+    ``corpus.embed_space`` here always yields a tower that searches that corpus
+    in the right space. Track A (multilingual) is preferred for the legacy CLIP
+    space because it also handles Vietnamese; the English-only OpenAI tower is
+    still available explicitly via ``ClipTextEncoder``.
+    """
+    if embed_space in (OPENAI_CLIP_EMBED_SPACE, "", None):
+        return MultilingualClipTextEncoder(device=device)
+    if embed_space.startswith("siglip2"):
+        return SiglipTextEncoder(model_name=f"google/{embed_space}", device=device)
+    raise ValueError(
+        f"no text encoder registered for embed_space={embed_space!r}; "
+        f"add one to backend/aic/encoder.make_text_encoder"
+    )

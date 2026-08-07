@@ -94,12 +94,29 @@ def _assign_shots(
     return shot_ids
 
 
+# Identifier for the embedding space the OpenAI CLIP ViT-B/32 corpus lives in.
+# A legacy artifact (meta.json without ``embed_space``) is assumed to be this
+# space, since that is what BTC ships — so the existing EN pipeline keeps working
+# while the guard in scripts/aic_search.py starts catching cross-space searches
+# once a re-embedded corpus (a different ``embed_space``) exists on disk.
+LEGACY_EMBED_SPACE = "openai-clip-vit-b32"
+
+
 @dataclass
 class Corpus:
-    """In-memory corpus: feature matrix + aligned row table."""
+    """In-memory corpus: feature matrix + aligned row table.
 
-    features: np.ndarray  # (N, 512) float32, L2-normalized
+    ``model_name``/``embed_space`` record which encoder produced ``features`` so
+    a query encoded by a *different* text tower can be rejected before it
+    silently searches the wrong embedding space (the failure class documented in
+    backend/aic/encoder.py). Both default to empty for in-memory corpora built
+    without provenance; ``load_corpus`` fills them from meta.json.
+    """
+
+    features: np.ndarray  # (N, dim) float32, L2-normalized
     rows: list[CorpusRow]
+    model_name: str = ""
+    embed_space: str = ""
 
     def __len__(self) -> int:
         return len(self.rows)
@@ -128,12 +145,16 @@ def build_corpus(
     cos_threshold: float = SHOT_COS_THRESHOLD,
     time_gap_s: float = SHOT_TIME_GAP_S,
     batch_id: str = "",
+    model_name: str = "",
+    embed_space: str = "",
 ) -> Corpus:
     """Assemble the corpus matrix + row table from per-video npy files.
 
     Enforces the npy<->CSV alignment invariant (row count must match) so a
     silent misalignment can never corrupt the frame_id mapping. ``batch_id`` is
-    stamped on every row for multi-batch provenance.
+    stamped on every row for multi-batch provenance. ``model_name``/
+    ``embed_space`` record which encoder produced ``features_dir`` (e.g. a
+    re-embedded SigLIP 2 corpus) so a mismatched query tower can be rejected.
     """
     features_dir = Path(features_dir)
     feature_blocks: list[np.ndarray] = []
@@ -174,7 +195,7 @@ def build_corpus(
         feature_blocks.append(block)
 
     features = np.vstack(feature_blocks).astype(np.float32)
-    return Corpus(features=features, rows=rows)
+    return Corpus(features=features, rows=rows, model_name=model_name, embed_space=embed_space)
 
 
 def save_corpus(corpus: Corpus, out_dir: Path | str = DEFAULT_CORPUS_DIR) -> dict:
@@ -195,6 +216,10 @@ def save_corpus(corpus: Corpus, out_dir: Path | str = DEFAULT_CORPUS_DIR) -> dic
         "n_shots": len({(r.video_id, r.shot_id) for r in corpus.rows}),
         "batches": sorted({r.batch_id for r in corpus.rows if r.batch_id}),
         "dtype": str(corpus.features.dtype),
+        # Encoder provenance: which text-tower space this corpus must be queried
+        # in. Empty is written as-is for a provenance-less in-memory corpus.
+        "model_name": corpus.model_name,
+        "embed_space": corpus.embed_space,
         "features_sha256": _sha256(features_path),
         "rows_sha256": _sha256(rows_path),
     }
@@ -295,7 +320,15 @@ def load_corpus(corpus_dir: Path | str = DEFAULT_CORPUS_DIR, *, verify_hash: boo
             if recorded != _sha256(path):
                 raise _stale_corpus_error(path.parent, f"{path.name} sha256 mismatch ({name})")
 
-    return Corpus(features=features, rows=rows)
+    # Encoder provenance. A legacy artifact (no meta, or meta without an
+    # ``embed_space``) predates re-embedding and is BTC's OpenAI CLIP corpus, so
+    # default to LEGACY_EMBED_SPACE — the existing EN pipeline keeps searching it
+    # unchanged, and the aic_search guard only bites once a re-embedded corpus
+    # advertises a different space.
+    model_name = (meta or {}).get("model_name") or ""
+    embed_space = (meta or {}).get("embed_space") or LEGACY_EMBED_SPACE
+
+    return Corpus(features=features, rows=rows, model_name=model_name, embed_space=embed_space)
 
 
 def concat_corpora(corpora: list[Corpus]) -> Corpus:
@@ -316,6 +349,14 @@ def concat_corpora(corpora: list[Corpus]) -> Corpus:
             raise ValueError(f"video_id(s) present in more than one batch: {sorted(dup)}")
         seen_videos |= video_ids
 
+    # All batches must live in the same embedding space; merging features from
+    # two different encoders would silently corrupt cosine search.
+    spaces = {c.embed_space for c in corpora}
+    if len(spaces) > 1:
+        raise ValueError(f"cannot merge corpora from different embed_space values: {sorted(spaces)}")
+    embed_space = corpora[0].embed_space if corpora else ""
+    model_name = corpora[0].model_name if corpora else ""
+
     features = np.vstack([c.features for c in corpora]).astype(np.float32)
 
     rows: list[CorpusRow] = []
@@ -334,4 +375,4 @@ def concat_corpora(corpora: list[Corpus]) -> Corpus:
                 )
             )
             row_cursor += 1
-    return Corpus(features=features, rows=rows)
+    return Corpus(features=features, rows=rows, model_name=model_name, embed_space=embed_space)

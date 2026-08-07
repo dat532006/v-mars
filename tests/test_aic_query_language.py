@@ -46,6 +46,27 @@ class QueryTextsTests(unittest.TestCase):
         assert selected.vector_lang == "vi"
         assert selected.lexical_lang == "vi"
 
+    def test_vi_resolver_translates_only_when_no_english(self) -> None:
+        selected = query_texts({"query_vi": "xe đỏ"}, vi_resolver=lambda _: "red car")
+        assert selected.vector_text == "red car"
+        assert selected.vector_lang == "vi2en"
+        # lexical channel still uses the raw Vietnamese for VI metadata boost.
+        assert selected.lexical_text == "xe đỏ"
+        assert selected.lexical_lang == "vi"
+
+    def test_vi_resolver_ignored_when_english_present(self) -> None:
+        selected = query_texts(
+            {"query_en": "red car", "query_vi": "xe đỏ"},
+            vi_resolver=lambda _: "SHOULD NOT BE USED",
+        )
+        assert selected.vector_text == "red car"
+        assert selected.vector_lang == "en"
+
+    def test_vi_resolver_empty_result_falls_back_to_raw_vi(self) -> None:
+        selected = query_texts({"query_vi": "xe đỏ"}, vi_resolver=lambda _: "  ")
+        assert selected.vector_text == "xe đỏ"
+        assert selected.vector_lang == "vi"
+
     def test_empty_entry_records_none(self) -> None:
         selected = query_texts({})
         assert selected.vector_text == ""
@@ -62,7 +83,7 @@ class QueryTextsTests(unittest.TestCase):
                 query_texts({}),
             ]
         )
-        assert summary == {"en": 1, "generic": 1, "vi": 1, "none": 1}
+        assert summary == {"en": 1, "generic": 1, "vi": 1, "vi2en": 0, "none": 1}
 
 
 class EventTextsTests(unittest.TestCase):

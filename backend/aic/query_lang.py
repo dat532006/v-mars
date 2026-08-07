@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Iterable
+from typing import Callable, Iterable
 
-LANGUAGES = ("en", "generic", "vi", "none")
+# "vi2en": a Vietnamese source translated into English by a resolver (Track B).
+LANGUAGES = ("en", "generic", "vi", "vi2en", "none")
 
 
 @dataclass(frozen=True)
@@ -30,8 +31,17 @@ def _text(entry: dict, field: str) -> str:
     return (entry.get(field) or "").strip()
 
 
-def query_texts(entry: dict) -> QueryTexts:
-    """Preserve EN/generic/VI precedence while recording each selected source."""
+def query_texts(entry: dict, vi_resolver: Callable[[str], str] | None = None) -> QueryTexts:
+    """Preserve EN/generic/VI precedence while recording each selected source.
+
+    ``vi_resolver`` (Track B) is an optional Vietnamese→English translator. It is
+    applied **only** when the vector channel would otherwise be raw Vietnamese
+    (no ``query_en``/``query`` given): the returned ``vector_text`` becomes the
+    English translation and ``vector_lang`` becomes ``"vi2en"``. Without a
+    resolver the raw Vietnamese is returned with ``vector_lang=="vi"`` — the
+    caller must then use a Vietnamese-capable encoder (Track A/C); scripts that
+    pair it with an English-only tower raise (see scripts/aic_search.py).
+    """
     en = _text(entry, "query_en")
     vi = _text(entry, "query_vi")
     generic = _text(entry, "query")
@@ -40,6 +50,9 @@ def query_texts(entry: dict) -> QueryTexts:
         vector_text, vector_lang = en, "en"
     elif generic:
         vector_text, vector_lang = generic, "generic"
+    elif vi and vi_resolver is not None:
+        translated = (vi_resolver(vi) or "").strip()
+        vector_text, vector_lang = (translated, "vi2en") if translated else (vi, "vi")
     elif vi:
         vector_text, vector_lang = vi, "vi"
     else:
