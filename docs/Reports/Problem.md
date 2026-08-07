@@ -52,7 +52,11 @@ argv + exit code + thời gian cho từng lần chạy).
 - **Rủi ro #1 (query tiếng Việt = 0.0000) đã đóng bằng số đo:** fusion RRF k=3
   đạt **0.4880** trên 100 query VI, cao hơn trần tiếng Anh của chính corpus BTC
   (0.3660). Đòn bẩy lớn nhất là chất lượng dịch (NLLB 0.2700 → vinai 0.3860),
-  không phải encoder ảnh.
+  không phải encoder ảnh. **Cập nhật 2026-08-07 (phiên 2, cùng ngày):** sau khi
+  hiệu chỉnh lại `shot_id` cho so400m (xem P2-05 bên dưới), fusion cùng công
+  thức đạt **0.5040** (122% trần tiếng Anh so400m 0.4140) — ổn định qua
+  k∈{1,2,3}, không phải overfit trên 100 query. Chi tiết:
+  [h1_h2_results_2026-08-07.md](h1_h2_results_2026-08-07.md).
 - **Diễn tập offline đạt:** 100 query full pipeline với `HF_HUB_OFFLINE=1`,
   `TRANSFORMERS_OFFLINE=1`, `AIC_OFFLINE=1` → exit 0, coverage 100/100.
 
@@ -135,10 +139,24 @@ Artifact BTC batch 1 (`map-keyframes`, `clip-features-32`, `media-info`) đã c�
 - **Acceptance:** trên blinded TRAKE GT, `expected_gain` ≥ `hamming` về Final Score → có thể cân nhắc đặt default.
 
 ### P2-05 · P2-07 · P2-09
-- **P2-05** trọng số shot/boost (cosine .80, time 8s, boost .05/.03) chưa ablation trên GT thật.
+- **P2-05** trọng số shot/boost (cosine .80, time 8s, boost .05/.03) ~~chưa
+  ablation trên GT thật~~ **chiều cosine-threshold đã ablation 2026-08-07**:
+  `SHOT_COS_THRESHOLD=0.80` được tune trong không gian CLIP (dim 512, 0,456
+  shot/frame) và bị kế thừa nguyên cho so400m (dim 1152), nơi cùng ngưỡng chỉ
+  cho 0,291 shot/frame (51.642 shot, thay vì 80.760 nếu theo mật độ CLIP) —
+  gộp shot quá thô, làm bước diversify-across-shot khắt khe bất thường với
+  nhánh so400m. Sweep trên `features.npy` thật (không cần GPU/ảnh, xem
+  `scripts/aic_reshot_corpus.py`) tìm ra 0,883 khớp mật độ CLIP (80.776 shot);
+  đo lại trên 100 query GT: nhánh so400m đơn lẻ (Track C′) 0.2540 → 0.2860
+  (+12,6%), nhánh `vinai→so400m` 0.3740 → 0.4260 (+13,9%), **fusion 3 nhánh
+  0.4880 → 0.5040**. Code: `backend/aic/corpus.py`
+  (`SHOT_COS_BY_EMBED_SPACE`/`shot_cos_threshold_for`), `build_corpus` nay tự
+  hiệu chỉnh theo `embed_space` nên lỗi kế thừa mù không tái diễn cho model
+  mới. **Còn lại chưa ablation:** boost weight .05/.03 (đo trung tính điểm khi
+  bật lại kênh lexical VI, xem H1 dưới) và time-gap 8s.
 - **P2-07** ~~chưa đo peak RSS thật~~ **đã đo 2026-08-07**: 1.219 MiB (corpus CLIP) và 3.245 MiB (corpus so400m) sau 1 query. "Tier-0 163 MB" là kích thước nén trên đĩa.
 - **P2-09** TRAKE fixed top-50 prefilter + hedge chưa đo video-recall@K.
-- **Chặn bởi:** artifact batch 1 đã có, nhưng cần live model/GT/video và thiết kế benchmark được duyệt để đo. **Acceptance:** report ablation/RSS/recall trên artifact thật.
+- **Chặn bởi:** artifact batch 1 đã có, nhưng cần live model/GT/video và thiết kế benchmark được duyệt để đo. **Acceptance:** report ablation/RSS/recall trên artifact thật — **chiều shot-threshold đạt acceptance**; boost-weight và time-gap vẫn mở.
 
 ### P3-02 · P3-05 — Evidence bundle
 - Source batch 1 hiện đã có; blocker còn lại là clean rerun có exact command, hash, environment và log cho corpus/object report.

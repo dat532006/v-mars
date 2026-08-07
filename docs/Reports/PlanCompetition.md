@@ -47,6 +47,13 @@ Nguyên tắc xuyên suốt: **tách bạch 2 chế độ thuê** — prep chị
 | 8/8 | Đóng **1 Docker image/template** cố định để boot lặp lại y hệt 3 lần | — | — |
 | 9–10/8 | **Re-embed 350k keyframe** (~1h) + **OCR tiếng Việt** (~3–6h) trên máy thuê. Tải ảnh **thẳng vào máy thuê** (băng thông datacenter), không qua laptop | 1× **RTX 4090** spot, ≥8 vCPU, 32–64GB RAM, 1TB NVMe | ~$20–40 |
 | 10/8 | Precompute **dịch VI→EN** toàn bộ query mẫu (envit5 / NLLB distilled) → cache JSONL. Cắm vào `query_lang.query_texts` khi `vector_lang=="vi"` (điểm B6) | Cùng máy | gộp |
+
+> ✅ **Đã cắm 2026-08-07** (sớm 3 ngày, tại quán net, $0 — không cần máy thuê):
+> `query_lang.query_texts(en_field=...)` + `aic_search.py --query-en-field` đọc
+> thẳng cột dịch sẵn (vinai) vào kênh vector trong khi `query_vi` gốc vẫn giữ
+> kênh lexical (đúng thiết kế B6, khác bản nháp cũ làm mất kênh VI). Tái lập
+> đúng 0.3860, **không nạp NMT lúc search**. Chi tiết:
+> [h1_h2_results_2026-08-07.md](h1_h2_results_2026-08-07.md).
 | 11/8 | Tải về **chỉ** `features.npy` + `rows.jsonl` + index (vài trăm MB). Ảnh gốc để lại SSD rời / bỏ sau embed | — | — |
 | 11/8 | **Tắt máy thuê** ngay khi xong | — | Dừng tính tiền |
 
@@ -59,6 +66,13 @@ Nguyên tắc xuyên suốt: **tách bạch 2 chế độ thuê** — prep chị
 | Ngày | Việc | Máy |
 |---|---|---|
 | 13–15/8 | Chạy full pipeline retrieval trên **laptop**; đo latency, kiểm chất lượng top-k; sửa query understanding | Laptop |
+
+> ✅ **Chất lượng top-k đã đo sớm 2026-08-07** (chưa đo latency): fusion RRF k=3
+> ba nhánh (vinai→CLIP+objects, vinai→so400m, VI→so400m) đạt **0.5040** trên
+> 100 query VI verified — sau khi hiệu chỉnh lại ngưỡng shot cosine của so400m
+> (0.80 → 0.883, tune riêng cho CLIP bị kế thừa nhầm sang so400m; xem P2-05 ở
+> [Problem.md](Problem.md)). Từ mốc 0.4880 hôm trước lên **0.5040 = 122% trần
+> tiếng Anh so400m (0.4140)**, ổn định qua k∈{1,2,3}. Latency (H5) vẫn chưa đo.
 | 16/8 | (Nếu Nhánh B) **Dry-run GPU on-demand**: spin up → mount volume → load VLM → 1 query full pipeline. Bấm giờ boot→sẵn sàng | RunPod on-demand (~1h, ~$0.5) |
 | 17/8 | Viết **checklist runbook tối thi** (in ra giấy): model load OK, index OK, dịch OK, submit endpoint OK, provider dự phòng | — |
 | 18/8 | Tập dượt thao tác nộp đáp án theo đúng format & giao diện thi | — |
