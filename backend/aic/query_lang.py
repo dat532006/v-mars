@@ -31,7 +31,11 @@ def _text(entry: dict, field: str) -> str:
     return (entry.get(field) or "").strip()
 
 
-def query_texts(entry: dict, vi_resolver: Callable[[str], str] | None = None) -> QueryTexts:
+def query_texts(
+    entry: dict,
+    vi_resolver: Callable[[str], str] | None = None,
+    en_field: str = "query_en",
+) -> QueryTexts:
     """Preserve EN/generic/VI precedence while recording each selected source.
 
     ``vi_resolver`` (Track B) is an optional Vietnamese→English translator. It is
@@ -41,8 +45,16 @@ def query_texts(entry: dict, vi_resolver: Callable[[str], str] | None = None) ->
     resolver the raw Vietnamese is returned with ``vector_lang=="vi"`` — the
     caller must then use a Vietnamese-capable encoder (Track A/C); scripts that
     pair it with an English-only tower raise (see scripts/aic_search.py).
+
+    ``en_field`` names the entry field feeding the English/vector channel
+    (default ``"query_en"``). Point it at a *precomputed* machine-translation
+    column (e.g. ``"query_en_vinai"``) to run Track B from a file — no NMT is
+    loaded at search time — while the original ``query_vi`` stays on the lexical
+    channel so the metadata boost still matches BTC's Vietnamese metadata. This
+    is what the standalone vi2en file could not do: it dropped ``query_vi``, so
+    its lexical channel silently ran on English (P1-06/NEW-3).
     """
-    en = _text(entry, "query_en")
+    en = _text(entry, en_field)
     vi = _text(entry, "query_vi")
     generic = _text(entry, "query")
 

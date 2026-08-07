@@ -316,6 +316,14 @@ def main() -> None:
         help="Track B: translate Vietnamese-only queries to English with the "
         "local resolver before CLIP encoding (only relevant with --encoder clip).",
     )
+    parser.add_argument(
+        "--query-en-field",
+        default="query_en",
+        help="entry field feeding the vector/English channel (default: query_en). "
+        "Point at a precomputed machine-translation column (e.g. 'query_en_vinai') "
+        "to run Track B from a file with NO NMT loaded, while query_vi still drives "
+        "the Vietnamese lexical boost.",
+    )
     args = parser.parse_args()
 
     if not args.query and not args.queries_file:
@@ -414,7 +422,9 @@ def main() -> None:
         # per-entry ``type`` lets one mixed kis/qa file run in a single command.
         for line_no, entry in enumerate(entries, start=1):
             qid = entry.get("id") or entry.get("query_id")
-            selected_texts = query_texts(entry, vi_resolver=vi_resolver)
+            selected_texts = query_texts(
+                entry, vi_resolver=vi_resolver, en_field=args.query_en_field
+            )
             vector_text = selected_texts.vector_text
             lexical_text = selected_texts.lexical_text
             language_records.append(selected_texts)
