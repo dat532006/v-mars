@@ -56,8 +56,37 @@ def _stale_corpus_error(corpus_dir: Path, problem: str) -> ValueError:
 
 # Shot-grouping defaults. A new shot starts when adjacent-keyframe cosine drops
 # below SHOT_COS_THRESHOLD or the time gap exceeds SHOT_TIME_GAP_S. Tunable.
+#
+# WARNING: this cosine threshold is SPACE-SPECIFIC. 0.80 was tuned in the OpenAI
+# CLIP space (dim 512), where it yields ~0.456 shots/frame (80 760 shots over the
+# 177 321-frame batch-1 corpus). A re-embedded space has a different adjacent-
+# cosine distribution, so the SAME 0.80 produces a different granularity:
+# SigLIP2-so400m (dim 1152) packs adjacent frames tighter and gives only ~0.291
+# shots/frame (51 642 shots) at 0.80 — ~1.6x coarser, which over-merges and makes
+# the slot builder's diversify-across-shot dedupe far harsher for the so400m
+# retriever. Measured effect (100 BTC VI queries, Track C'): re-shotting so400m to
+# CLIP-parity granularity lifted Mean Final 0.2540 -> 0.2860. Use
+# SHOT_COS_BY_EMBED_SPACE below (or scripts/aic_reshot_corpus.py --target-shots)
+# when building/re-shotting a non-CLIP corpus; do NOT inherit 0.80 blindly.
 SHOT_COS_THRESHOLD = 0.80
 SHOT_TIME_GAP_S = 8.0
+
+# Per-space thresholds that reproduce the CLIP ~0.456 shots/frame granularity.
+# Empirically calibrated on batch-1 (177 321 frames) with SHOT_TIME_GAP_S=8.0.
+SHOT_COS_BY_EMBED_SPACE = {
+    "openai-clip-vit-b32": 0.80,
+    "siglip2-so400m-patch14-384": 0.883,  # -> 80 776 shots; C' 0.2540 -> 0.2860
+}
+
+
+def shot_cos_threshold_for(embed_space: str) -> float:
+    """Return the calibrated shot cosine threshold for an embedding space.
+
+    Falls back to the CLIP-tuned default for unknown spaces, but a re-embedded
+    corpus should be calibrated (scripts/aic_reshot_corpus.py --sweep) rather than
+    inheriting 0.80 silently — see the WARNING on SHOT_COS_THRESHOLD.
+    """
+    return SHOT_COS_BY_EMBED_SPACE.get(embed_space, SHOT_COS_THRESHOLD)
 
 
 @dataclass
@@ -142,7 +171,7 @@ class Corpus:
 def build_corpus(
     keyframe_map: KeyframeMap,
     features_dir: Path | str = DEFAULT_FEATURES_DIR,
-    cos_threshold: float = SHOT_COS_THRESHOLD,
+    cos_threshold: float | None = None,
     time_gap_s: float = SHOT_TIME_GAP_S,
     batch_id: str = "",
     model_name: str = "",
@@ -155,7 +184,20 @@ def build_corpus(
     stamped on every row for multi-batch provenance. ``model_name``/
     ``embed_space`` record which encoder produced ``features_dir`` (e.g. a
     re-embedded SigLIP 2 corpus) so a mismatched query tower can be rejected.
+
+    ``cos_threshold`` defaults to the value calibrated for ``embed_space`` (see
+    SHOT_COS_BY_EMBED_SPACE) rather than a fixed constant, so a re-embedded corpus
+    is shot at its own granularity instead of silently inheriting the CLIP-tuned
+    0.80. An unknown space falls back to 0.80 with a warning.
     """
+    if cos_threshold is None:
+        cos_threshold = shot_cos_threshold_for(embed_space)
+        if embed_space and embed_space not in SHOT_COS_BY_EMBED_SPACE:
+            print(
+                f"[build_corpus] WARNING: embed_space {embed_space!r} has no calibrated shot "
+                f"threshold; using the CLIP default {SHOT_COS_THRESHOLD}. Calibrate with "
+                f"scripts/aic_reshot_corpus.py --sweep and add it to SHOT_COS_BY_EMBED_SPACE."
+            )
     features_dir = Path(features_dir)
     feature_blocks: list[np.ndarray] = []
     rows: list[CorpusRow] = []

@@ -54,6 +54,29 @@ class QueryTextsTests(unittest.TestCase):
         assert selected.lexical_text == "xe đỏ"
         assert selected.lexical_lang == "vi"
 
+    def test_en_field_routes_precomputed_translation_to_vector(self) -> None:
+        # H1: a precomputed machine translation in a custom column feeds the
+        # vector channel while the original query_vi stays on lexical — the
+        # standalone vi2en file dropped query_vi and silently lexed in English.
+        selected = query_texts(
+            {
+                "query_vi": "người đàn ông xe máy đỏ",
+                "query_en_vinai": "a man on a red motorbike",
+            },
+            en_field="query_en_vinai",
+        )
+        assert selected.vector_text == "a man on a red motorbike"
+        assert selected.vector_lang == "en"
+        assert selected.lexical_text == "người đàn ông xe máy đỏ"
+        assert selected.lexical_lang == "vi"
+
+    def test_en_field_default_is_query_en(self) -> None:
+        # A file carrying only the custom field is ignored under the default,
+        # so the flag is required — no accidental pickup of query_en_vinai.
+        selected = query_texts({"query_en_vinai": "unused", "query_vi": "xe đỏ"})
+        assert selected.vector_text == "xe đỏ"
+        assert selected.vector_lang == "vi"
+
     def test_vi_resolver_ignored_when_english_present(self) -> None:
         selected = query_texts(
             {"query_en": "red car", "query_vi": "xe đỏ"},

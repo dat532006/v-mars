@@ -15,9 +15,30 @@ from tempfile import TemporaryDirectory
 import numpy as np
 import pytest
 
-from backend.aic.corpus import CORPUS_SCHEMA_VERSION, CorpusRow, load_corpus, save_corpus
+from backend.aic.corpus import (
+    CORPUS_SCHEMA_VERSION,
+    SHOT_COS_THRESHOLD,
+    CorpusRow,
+    load_corpus,
+    save_corpus,
+    shot_cos_threshold_for,
+)
 from backend.aic.corpus import Corpus as CorpusObj
 from backend.aic.keyframe_map import parse_map_keyframes_csv
+
+
+class ShotThresholdBySpaceTests(unittest.TestCase):
+    """H2: a re-embedded space must not silently inherit the CLIP-tuned 0.80."""
+
+    def test_so400m_has_a_distinct_calibrated_threshold(self) -> None:
+        clip = shot_cos_threshold_for("openai-clip-vit-b32")
+        so400m = shot_cos_threshold_for("siglip2-so400m-patch14-384")
+        assert clip == SHOT_COS_THRESHOLD
+        assert so400m != clip  # the whole point: geometry differs, so must the threshold
+
+    def test_unknown_space_falls_back_to_clip_default(self) -> None:
+        assert shot_cos_threshold_for("some-future-space") == SHOT_COS_THRESHOLD
+        assert shot_cos_threshold_for("") == SHOT_COS_THRESHOLD
 
 
 def _write_corpus(dir_: Path, n_feature_rows: int, row_dicts: list[dict]) -> None:

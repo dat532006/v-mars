@@ -35,8 +35,10 @@ sha256sum H:/Datasets/v-mars-out/aic_corpus_clip_backup/features.npy
 # b906a7ecf47c42ca3fb725bde5b4dfdc2f6d79140e90ba102c639c2fb17fb933
 ```
 
-**Not needed on Drive** — code + eval GT are already on GitHub as of commit
-`6880922` (pushed). Don't duplicate the repo to Drive.
+**Not needed on Drive** — code + eval GT are already on GitHub. Don't duplicate
+the repo to Drive. `data/aic_corpus_so400m_reshot/` (800 MB, from H2) is also
+skippable — it regenerates from the so400m `features.npy` (push #2) in seconds
+via `scripts/aic_reshot_corpus.py`.
 
 ---
 
@@ -45,7 +47,15 @@ sha256sum H:/Datasets/v-mars-out/aic_corpus_clip_backup/features.npy
 Ordered by expected upside. H3 (OCR) is the single largest untouched Giai đoạn 1
 item; H1/H2 are fast and unblock cheaper home eval iteration.
 
-### H1 — Feed precomputed VI→EN into the query path *(your item #2, half-done)*
+### H1 — Feed precomputed VI→EN into the query path — ✅ DONE 2026-08-07 (net cafe)
+Done while data was local. `query_lang.query_texts(en_field=...)` +
+`aic_search.py --query-en-field`; merged file `queries_btc_vinai_lexvi.jsonl`.
+Reproduces **0.3860 with no NMT loaded**; VI lexical channel restored (design
+-correct) but **score-neutral** on this 100-set. Full write-up:
+[h1_h2_results_2026-08-07.md](docs/Reports/h1_h2_results_2026-08-07.md).
+Original task description kept below for reference.
+
+<details><summary>original H1 spec</summary>
 **State:** translation *works* but only at runtime — `aic_search.py --translate`
 calls `backend.utils.translation.translate_vi_to_en`, loading the vinai NMT on
 every run. The precomputed files already exist:
@@ -58,8 +68,18 @@ every run. The precomputed files already exist:
 so400m text tower is CPU-fine; the whole point is to stop loading the 3.2 GB NMT.
 **Done when:** running on `queries_btc_vi2en_vinai.jsonl` reproduces **0.3860**
 (CLIP) / **0.3740** (so400m) with no NMT load in the logs.
+</details>
 
-### H2 — Re-derive so400m shot_ids with a per-space cos threshold *(new finding)*
+### H2 — Re-derive so400m shot_ids with a per-space cos threshold — ✅ DONE 2026-08-07 (net cafe)
+Done: `scripts/aic_reshot_corpus.py` + `corpus.SHOT_COS_BY_EMBED_SPACE` /
+`shot_cos_threshold_for()`; `build_corpus` now auto-calibrates per space.
+Re-shot so400m 0.80→**0.883** (51 642→**80 776** shots, CLIP parity); Track C′
+(so400m, VI) **0.2540 → 0.2860 (+12.6%)**. Re-shotted corpus at
+`data/aic_corpus_so400m_reshot/` — regenerable, **not** for Drive. Write-up:
+[h1_h2_results_2026-08-07.md](docs/Reports/h1_h2_results_2026-08-07.md). Remaining:
+re-run the full fusion with the re-shotted so400m to see if 0.4880 moves.
+
+<details><summary>original H2 spec</summary>
 **State:** `SHOT_COS_THRESHOLD = 0.80` (`backend/aic/corpus.py:59`) is applied to
 **both** embedding spaces by `_assign_shots` (`corpus.py:76`). Same 177 321
 frames, same 873 videos, but CLIP → **80 760** shots and so400m → **51 642**
@@ -74,6 +94,7 @@ eval; regenerate the `shot_id` column in the so400m `rows.jsonl` from
 model, no GPU.
 **Done when:** so400m shot count lands in the target band **and** the C′ (0.2540)
 and fusion (0.4880) evals don't regress — ideally C′ climbs.
+</details>
 
 ### H3 — Wire OCR into the AIC search path *(largest untouched item)*
 **State:** OCR is at **0** on the BTC corpus. `data/ocr/` holds only the 15 dev
