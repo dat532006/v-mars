@@ -30,6 +30,13 @@ import sys
 from pathlib import Path
 from typing import Any
 
+# Run as `py scripts/validate_submission.py` the repo root is not on sys.path,
+# so the lazy `from backend.aic.corpus import ...` in _load_corpus_membership
+# raised ModuleNotFoundError — caught and reported as "corpus load failed",
+# which made --corpus-dir/--prequal permanently INVALID. Same seam every other
+# script in this directory already uses.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
 REQUIRED_COLUMNS_CSV = {"query_id", "frame_id", "video_id"}
 OPTIONAL_COLUMNS_CSV = {"timestamp", "confidence", "answer_text"}
 

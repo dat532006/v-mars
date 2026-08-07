@@ -23,6 +23,52 @@ Mỗi mục ghi: **Chặn bởi gì · Ai gỡ được · Acceptance khi gỡ x
 
 ---
 
+## Cập nhật 2026-08-07 (đợt 4) — phiên máy có GPU + data đầy đủ
+
+Đo trên máy quán net (RTX 3060 12GB, toàn bộ artifact batch 1 nằm trên H:).
+Chi tiết số liệu và log: [netcafe_session_2026-08-07.md](netcafe_session_2026-08-07.md),
+raw evidence ở `H:\Datasets\v-mars-out\eval_2026-08-07\` (`results.json` ghi
+argv + exit code + thời gian cho từng lần chạy).
+
+**Đã gỡ được blocker dữ liệu:**
+- **`objects-aic25-b1` giờ đủ 873/873 video** (177.321 file JSON, tải lại
+  2026-08-07); `data/aic_corpus/objects.jsonl` = 168.470 row. Con số "7/873 =
+  0,67%" ở `### P0-05 residual` bên dưới **không còn đúng** — phần chặn bởi dữ
+  liệu đã hết, chỉ còn phần đưa `objects.jsonl` vào vành đai hash (việc code).
+- **`data/eval/queries_btc.jsonl` = 100 query `verified`** (39 visual · 26 ocr ·
+  20 event · 15 counting), mỗi query có `query_vi` + `query_en` người viết và GT
+  keyframe đã mở ảnh kiểm. Ngưỡng "≥50 GT định dạng AIC" của **P1-05** đạt về
+  mặt dữ liệu; còn lại là KPI contract cần Leader duyệt.
+- **`data/eval/query_manifest_btc.jsonl`** (100 dòng `{query_id, type}`) — bản
+  manifest thật đầu tiên cho profile `--prequal`.
+
+**Đã đo được, không còn là ước lượng:**
+- **P2-05 object boost:** phủ đủ corpus rồi mới đo được thật. EN 0.3660 →
+  0.3680; VI (vinai→CLIP) 0.3860 → 0.3920. Dương thật nhưng nhỏ (+0,005).
+- **P2-07 peak RSS thật** (`PeakWorkingSetSize`, không phải kích thước file):
+  corpus CLIP dim 512 = **1.219 MiB** sau 1 query (load_corpus một mình 720
+  MiB); corpus so400m dim 1152 = **3.245 MiB** (load 1.585 MiB). Chạy fusion cả
+  hai corpus → ~4,5 GB. Con số "Tier-0 163 MB" là dung lượng nén trên đĩa.
+- **Rủi ro #1 (query tiếng Việt = 0.0000) đã đóng bằng số đo:** fusion RRF k=3
+  đạt **0.4880** trên 100 query VI, cao hơn trần tiếng Anh của chính corpus BTC
+  (0.3660). Đòn bẩy lớn nhất là chất lượng dịch (NLLB 0.2700 → vinai 0.3860),
+  không phải encoder ảnh.
+- **Diễn tập offline đạt:** 100 query full pipeline với `HF_HUB_OFFLINE=1`,
+  `TRANSFORMERS_OFFLINE=1`, `AIC_OFFLINE=1` → exit 0, coverage 100/100.
+
+**Lỗi mới phát hiện khi chạy cổng thật (đã vá):** `scripts/validate_submission.py`
+không đưa repo root vào `sys.path`, nên `--prequal`/`--corpus-dir` **luôn** trả
+INVALID với thông điệp `corpus load failed: No module named 'backend'` — cổng
+fail-closed dựng để bảo vệ bài nộp 21/8 chưa từng chạy qua được lần nào. Unit
+test không bắt được vì pytest tự đặt rootdir vào `sys.path`. Sau khi vá,
+`--prequal` chạy qua trên bài nộp 100 query / 10.000 dòng, exit 0.
+
+**Vẫn chặn (không đổi):** toàn bộ Nhóm A chờ BTC · P1-07 batch 2 · P1-01 và
+P1-03 cần video gốc + GT event/TRAKE do người annotate (`data/raw` vẫn rỗng) ·
+API auth và KPI contract là quyết định của người.
+
+---
+
 ## Nhóm A — Chờ BTC trả lời (không thể tự quyết)
 
 ### P0-03 — Schema file nộp chính thức + upload dry-run
@@ -66,9 +112,12 @@ Artifact BTC batch 1 (`map-keyframes`, `clip-features-32`, `media-info`) đã c�
 ### P1-05 — KPI contract + ≥50 GT định dạng AIC
 - **Hiện trạng:** `benchmark.py` dùng proxy discrete + ngưỡng tự đặt 0.50; `groundtruth.py` thừa nhận là proxy.
 - **Đã làm:** `scripts/aic_make_gt.py` đã sẵn sàng chuyển timestamp annotation thành GT range theo kiểu fail-closed; phần còn lại là công annotate của con người.
-- **Chặn bởi:** chưa có ít nhất 50 GT range thật định dạng AIC và chưa có contract KPI được duyệt.
-- **Ai gỡ được:** owner evaluation tổ chức annotate/review GT; Leader duyệt KPI contract.
-- **Acceptance:** ≥50 GT AIC-format, contract được leader duyệt, report R@all cliffs + per-type.
+- **Cập nhật 2026-08-07:** phần dữ liệu đã xong — `data/eval/queries_btc.jsonl`
+  có **100 query verified** → `aic_ground_truth_btc.jsonl` (100 GT range, fps
+  thật từ map-keyframes). Còn thiếu: contract KPI được duyệt và report per-type.
+- **Chặn bởi:** contract KPI chưa được duyệt (không còn chặn bởi số lượng GT).
+- **Ai gỡ được:** Leader duyệt KPI contract.
+- **Acceptance:** ~~≥50 GT AIC-format~~ (đạt: 100), contract được leader duyệt, report R@all cliffs + per-type.
 
 ### P1-11 — E2E dữ liệu thật cả ba task
 - **Chặn bởi:** raw batch 1 đã có, nhưng lượt chạy này chưa ghép đủ live CLIP model (~354 MB), video, GT thật và platform upload cho cả ba task.
@@ -87,7 +136,7 @@ Artifact BTC batch 1 (`map-keyframes`, `clip-features-32`, `media-info`) đã c�
 
 ### P2-05 · P2-07 · P2-09
 - **P2-05** trọng số shot/boost (cosine .80, time 8s, boost .05/.03) chưa ablation trên GT thật.
-- **P2-07** "Tier-0 163 MB" là kích thước nén, chưa đo peak RSS thật (ma trận đơn ~346 MiB, chưa kể rows/torch).
+- **P2-07** ~~chưa đo peak RSS thật~~ **đã đo 2026-08-07**: 1.219 MiB (corpus CLIP) và 3.245 MiB (corpus so400m) sau 1 query. "Tier-0 163 MB" là kích thước nén trên đĩa.
 - **P2-09** TRAKE fixed top-50 prefilter + hedge chưa đo video-recall@K.
 - **Chặn bởi:** artifact batch 1 đã có, nhưng cần live model/GT/video và thiết kế benchmark được duyệt để đo. **Acceptance:** report ablation/RSS/recall trên artifact thật.
 
@@ -106,8 +155,8 @@ Artifact BTC batch 1 (`map-keyframes`, `clip-features-32`, `media-info`) đã c�
 - **Acceptance:** nếu deploy ngoài localhost → thêm auth (API key/session) cho các endpoint ghi (`/submit`, `/submission/export`, `/query/*/selection`).
 
 ### Quyền sở hữu query manifest cho profile `--prequal`
-- **Hiện trạng:** cổng `--prequal` đã dựng và bắt buộc corpus + mapped-only + query manifest, nhưng `data/eval/` chưa có manifest thật dạng `{query_id, type, n_events?}` cho query set BTC.
-- **Chặn bởi:** chưa có quyết định ai sở hữu việc tạo, review và version manifest này.
+- **Hiện trạng:** cổng `--prequal` đã dựng và bắt buộc corpus + mapped-only + query manifest. **Cập nhật 2026-08-07:** `data/eval/query_manifest_btc.jsonl` (100 dòng, sinh từ `queries_btc.jsonl`) là manifest thật đầu tiên; `--prequal` chạy qua trên bài nộp 100 query, exit 0 — sau khi vá lỗi `sys.path` khiến cổng này chưa từng pass (xem đợt 4).
+- **Chặn bởi:** chưa có quyết định ai sở hữu việc tạo, review và version manifest này; manifest hiện tại chỉ phủ query set nội bộ, chưa phải query ID của BTC.
 - **Ai gỡ được:** Leader gán owner cho data/evaluation contract.
 - **Acceptance:** manifest được review, có provenance/version, bao phủ toàn bộ query ID BTC và chạy `--prequal` thành công.
 
@@ -116,7 +165,8 @@ Artifact BTC batch 1 (`map-keyframes`, `clip-features-32`, `media-info`) đã c�
 - **Coverage thật (đo 2026-08-05):** `objects.jsonl` chỉ có 1.188 row / 7 video (`L24_V028, L24_V045, L25_V042, L26_V321, L26_V361, L26_V362, L28_V016`) = 0,67% corpus. Nguồn raw `data/objects-aic25-b1/objects/` cũng chỉ có 7 thư mục — tức bản tải về **thiếu**, không phải lỗi build. `OBJECT_BOOST_WEIGHT` vì thế đang cộng điểm cho <1% corpus; mọi benchmark bật `--use-objects` không đo được gì có ý nghĩa.
 - **Đã làm (code, đợt này):** `scripts/aic_search.py` nay in coverage object index đối chiếu corpus và cảnh báo `WARNING` khi < 90% — kênh trơ không còn im lặng. Vẫn **chưa** đưa `objects.jsonl` vào vành đai hash.
 - **Rủi ro:** file stale có thể gán detection sang keyframe khác, cùng lớp lỗi vector/keyframe alignment với P0-05; vì vậy Batch 2 không đồng nghĩa toàn bộ corpus đã được bảo vệ integrity.
-- **Chặn bởi:** (1) tải lại đủ `objects-aic25-b1` cho 873 video rồi chạy lại `build_aic_objects.py` — việc data, không phải code; (2) quyết định đưa object artifact vào `meta.json` hiện tại hay tách một manifest có hash riêng.
+- **Cập nhật 2026-08-07:** (1) **đã xong** — `objects-aic25-b1` tải lại đủ 873/873 video (177.321 JSON), `objects.jsonl` = 168.470 row, `aic_search --use-objects` in coverage 100% không còn WARNING. Ảnh hưởng thật của kênh này: +0,002 (EN) / +0,006 (VI) trên 100 query.
+- **Chặn bởi:** (2) quyết định đưa object artifact vào `meta.json` hiện tại hay tách một manifest có hash riêng — việc code, làm được ở nhà.
 - **Ai gỡ được:** owner corpus/object pipeline + người tải data.
 - **Acceptance:** object index phủ ≥ 90% corpus video; hash + row identity/provenance của `objects.jsonl` được verify fail-closed trước object boost.
 
