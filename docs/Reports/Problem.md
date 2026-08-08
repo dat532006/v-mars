@@ -154,8 +154,11 @@ nhắc tự trích keyframe dày hơn từ video gốc (tài liệu cho phép t�
   `scripts/aic_pack_submission.py` (ranked csv → zip nộp được, có `--dry-run`)
   + `validate_submission.py --format official_zip` bắt đủ 9 ca hỏng gồm cả 5
   lỗi BTC liệt kê; zip byte-reproducible để hash làm evidence. 24 test mới
-  (`tests/test_aic_official_submission.py`), full suite 449 pass / 1 fail
-  (`test_ocr.py`, thiếu `cv2` — có sẵn từ trước, không liên quan).
+  (`tests/test_aic_official_submission.py`). **Đính chính 2026-08-08 (phiên nhà,
+  phần 2):** full suite thật là **462 → 474 passed, 1 skipped, exit 0** khi chạy
+  bằng `.venv/Scripts/python.exe -m pytest -q`. Con số "449 pass / 1 fail
+  (`test_ocr.py` thiếu cv2)" ghi trước đó là do chạy nhầm **python hệ thống**
+  (3.14, không có cv2); venv project có `cv2 4.13.0`, `test_ocr.py` pass.
 - **Chặn bởi:** còn lại là xác nhận spec 2026 không đổi so với 2025, và **tên
   file**: mapping `query_id → <N>` (`q101` → `query-101-kis.csv`) là suy đoán,
   phải đối chiếu tên query BTC phát thật.
