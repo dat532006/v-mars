@@ -14,7 +14,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from backend.aic.corpus import Corpus, CorpusRow  # noqa: E402
 from backend.aic.keyframe_map import KeyframeMap  # noqa: E402
-from backend.aic.objects import ObjectIndex, parse_object_labels  # noqa: E402
+from backend.aic.objects import (  # noqa: E402
+    ObjectIndex,
+    parse_object_labels,
+    write_objects_meta,
+)
 from backend.aic.retrieval import object_boost, retrieve_candidates  # noqa: E402
 from pipelines.build_aic_objects import build_objects_jsonl  # noqa: E402
 
@@ -68,17 +72,44 @@ class ObjectIndexTests(unittest.TestCase):
         self.assertEqual(len(idx), 0)
         self.assertEqual(idx.get("v1", 1), ())
 
-    def test_round_trip(self) -> None:
+    def _write_index(self, path: Path) -> None:
+        with path.open("w", encoding="utf-8") as f:
+            f.write(json.dumps({"video_id": "v1", "n": 5, "labels": ["Person", "Car"]}) + "\n")
+            f.write(json.dumps({"video_id": "v2", "n": 1, "labels": ["Dog"]}) + "\n")
+
+    def test_round_trip_with_manifest(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "objects.jsonl"
-            with path.open("w", encoding="utf-8") as f:
-                f.write(json.dumps({"video_id": "v1", "n": 5, "labels": ["Person", "Car"]}) + "\n")
-                f.write(json.dumps({"video_id": "v2", "n": 1, "labels": ["Dog"]}) + "\n")
+            self._write_index(path)
+            write_objects_meta(path)  # the build pipeline does this automatically
             idx = ObjectIndex.load(path)
             self.assertEqual(idx.get("v1", 5), ("Person", "Car"))
             self.assertEqual(idx.get("v2", 1), ("Dog",))
             self.assertEqual(idx.get("v1", 6), ())  # n not present
             self.assertEqual(idx.videos_covered, frozenset({"v1", "v2"}))
+
+    def test_missing_manifest_is_rejected_fail_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "objects.jsonl"
+            self._write_index(path)  # no write_objects_meta -> no sibling manifest
+            with self.assertRaisesRegex(ValueError, "no integrity manifest"):
+                ObjectIndex.load(path)
+            # ...but an explicit opt-out still loads it, unverified.
+            idx = ObjectIndex.load(path, verify_hash=False)
+            self.assertEqual(idx.get("v1", 5), ("Person", "Car"))
+
+    def test_tampered_file_is_rejected_by_sha_mismatch(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "objects.jsonl"
+            self._write_index(path)
+            write_objects_meta(path)
+            # Swap a label after the manifest was written -- the exact
+            # stale-file/wrong-attribution failure the gate exists to catch.
+            with path.open("w", encoding="utf-8") as f:
+                f.write(json.dumps({"video_id": "v1", "n": 5, "labels": ["Boat"]}) + "\n")
+                f.write(json.dumps({"video_id": "v2", "n": 1, "labels": ["Dog"]}) + "\n")
+            with self.assertRaisesRegex(ValueError, "sha256 mismatch"):
+                ObjectIndex.load(path)
 
 
 class BuildObjectsJsonlTests(unittest.TestCase):

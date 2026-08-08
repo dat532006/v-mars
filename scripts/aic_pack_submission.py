@@ -29,6 +29,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from backend.aic.console import ensure_utf8_console  # noqa: E402
+
+# See console.ensure_utf8_console's docstring: --dry-run prints every packed
+# filename/row, which can include Vietnamese Q&A answer_text.
+ensure_utf8_console()
+
 from backend.aic.scoring import KISAnswer, QAAnswer, TrakeAnswer  # noqa: E402
 from backend.aic.submission import (  # noqa: E402
     export_answers_aic_official,

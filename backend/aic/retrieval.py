@@ -8,6 +8,7 @@ precision, so we only ever widen, never prune, on metadata signals.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -127,8 +128,36 @@ def object_boost(query_tokens: set[str], objects: ObjectIndex, video_id: str, n:
     return hits / len(query_tokens)
 
 
+def _search_hits(
+    query_vec: np.ndarray | Sequence[np.ndarray], corpus: Corpus, top_k: int
+) -> list[tuple[int, float]]:
+    """Cosine search, optionally max-pooling scores across several query vectors.
+
+    A single vector is the ordinary path. A sequence of vectors is how a
+    chunked over-long query (``backend.aic.query_chunk.split_for_context``) is
+    searched under ``--query-chunking max``: each chunk is searched
+    independently and a row's pooled score is the best score it earned from
+    *any* chunk — mirroring the max-over-top-k structure of the R@k metric
+    itself (``backend/aic/scoring.py``) rather than averaging chunk scores
+    together and diluting whichever single chunk actually named the answer.
+    A row missing from one chunk's top_k simply doesn't contribute a score
+    from that chunk — top_k is generous enough (thousands) that this is a
+    negligible approximation, not a silent drop.
+    """
+    if isinstance(query_vec, np.ndarray):
+        return corpus.search(query_vec, top_k)
+
+    merged: dict[int, float] = {}
+    for vec in query_vec:
+        for row_idx, score in corpus.search(vec, top_k):
+            if row_idx not in merged or score > merged[row_idx]:
+                merged[row_idx] = score
+    ranked = sorted(merged.items(), key=lambda kv: kv[1], reverse=True)
+    return ranked[:top_k]
+
+
 def retrieve_candidates(
-    query_vec: np.ndarray,
+    query_vec: np.ndarray | Sequence[np.ndarray],
     corpus: Corpus,
     top_k: int,
     query_text: str = "",
@@ -146,8 +175,12 @@ def retrieve_candidates(
     additive nudges to the cosine score, never a filter — passing ``objects``
     can only re-rank the pool ``corpus.search`` already returned, never
     shrink it.
+
+    ``query_vec`` is normally a single L2-normalized vector; pass a sequence
+    of vectors (one per chunk of an over-budget query) to max-pool across them
+    instead — see ``_search_hits``.
     """
-    hits = corpus.search(query_vec, top_k)
+    hits = _search_hits(query_vec, corpus, top_k)
     query_tokens = _tokenize(query_text) if query_text else set()
 
     candidates: list[Candidate] = []

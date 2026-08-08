@@ -27,9 +27,18 @@ import sys
 import time
 from pathlib import Path
 
+import numpy as np
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from backend.aic.atomic_io import atomic_write_text  # noqa: E402
+from backend.aic.console import ensure_utf8_console  # noqa: E402
+
+# See console.ensure_utf8_console's docstring: Windows console streams default
+# to a legacy codepage that crashes on Vietnamese query/CLIP text, *after* the
+# submission CSV has already been written — call this before any print().
+ensure_utf8_console()
+
 from backend.aic.corpus import DEFAULT_CORPUS_DIR, Corpus, load_corpus  # noqa: E402
 from backend.aic.densify import (  # noqa: E402
     MAPPED_ONLY_DENSITY_PLAN,
@@ -46,6 +55,7 @@ from backend.aic.encoder import (  # noqa: E402
 )
 from backend.aic.media_info import DEFAULT_MEDIA_INFO_DIR, MediaInfoStore  # noqa: E402
 from backend.aic.objects import DEFAULT_OBJECTS_INDEX_PATH, ObjectIndex  # noqa: E402
+from backend.aic.query_chunk import split_for_context  # noqa: E402
 from backend.aic.query_lang import (  # noqa: E402
     query_texts,
     summarize_query_languages,
@@ -66,6 +76,63 @@ DEFAULT_REVIEW_TOP = 30
 # per word, minus 2 special tokens, so ~55 words is the CLIP danger line. Warn so
 # a truncated query is visible rather than a mystery low score (encoder trap #2).
 LONG_QUERY_WORD_WARN = 55
+
+# --query-chunking: opt-in fix for the truncation warn_long_query only warns
+# about. Measured on the 100 BTC KIS queries with the real CLIP tokenizer:
+# 80/100 exceed the 77-token context (median 88 content tokens, max 148), and
+# for those, median 20%/max 49% of tokens are silently dropped — usually the
+# most distinguishing tail detail. See backend/aic/query_chunk.py.
+#   "off"  (default) - today's behavior: encode whole text, let the tower truncate.
+#   "mean" - split into chunks, mean-pool their vectors into one query vector.
+#   "max"  - split into chunks, search each and max-pool the per-row cosine
+#            score across chunks (backend/aic/retrieval._search_hits) --
+#            metric-consistent with R@k's own max-over-top-k structure, at the
+#            cost of one corpus.search per chunk.
+# Default stays "off" until measured against both the current GT and the
+# anti-bias GT variants (docs/Reports/home_eval_2026-08-08.md) -- same
+# convention as mapped-only/provisional matcher: a scoring-affecting change
+# lives behind a flag until it has evidence, not just a plausible mechanism.
+QUERY_CHUNKING_MODES = ("off", "mean", "max")
+DEFAULT_QUERY_CHUNKING = "off"
+
+
+def encode_chunked_query(
+    encoder, vector_text: str, mode: str = DEFAULT_QUERY_CHUNKING
+) -> np.ndarray | list[np.ndarray]:
+    """Encode ``vector_text``, splitting it first when ``mode`` requests chunking.
+
+    ``mode="off"`` is a plain ``encoder.encode_one`` call — unchanged behavior.
+    ``"mean"``/``"max"`` require the encoder to expose ``max_content_tokens``/
+    ``count_tokens`` (``ClipTextEncoder``, ``SiglipTextEncoder``); a query that
+    already fits under budget still returns a single vector either way, so
+    chunking mode is a no-op for the ~20% of BTC queries short enough not to
+    need it.
+    """
+    if mode == "off":
+        return encoder.encode_one(vector_text)
+    if mode not in QUERY_CHUNKING_MODES:
+        raise ValueError(
+            f"unknown query_chunking mode: {mode!r} (use one of {QUERY_CHUNKING_MODES})"
+        )
+
+    max_tokens = getattr(encoder, "max_content_tokens", None)
+    count_tokens = getattr(encoder, "count_tokens", None)
+    if max_tokens is None or count_tokens is None:
+        raise ValueError(
+            f"{type(encoder).__name__} does not support --query-chunking "
+            "(no max_content_tokens/count_tokens) -- use --query-chunking off"
+        )
+
+    chunks = split_for_context(vector_text, max_tokens, count_tokens)
+    if len(chunks) == 1:
+        return encoder.encode_one(chunks[0])
+
+    vecs = encoder.encode(chunks)
+    if mode == "mean":
+        pooled = vecs.mean(axis=0)
+        norm = np.linalg.norm(pooled)
+        return (pooled / norm if norm else pooled).astype(np.float32)
+    return list(vecs)  # mode == "max": per-chunk vectors, pooled in retrieve_candidates
 
 
 def warn_long_query(qid: str, text: str) -> None:
@@ -114,14 +181,18 @@ def run_query(
     objects: ObjectIndex | None = None,
     lexical_text: str | None = None,
     lexical_mode: str = DEFAULT_LEXICAL_MODE,
+    query_chunking: str = DEFAULT_QUERY_CHUNKING,
 ) -> list[SlotFrame]:
     """Encode ``vector_text`` for CLIP search; boost with ``lexical_text``.
 
     ``lexical_text`` defaults to ``vector_text`` (ad hoc single-string queries),
     but batch entries pass the Vietnamese side so the metadata boost matches
-    BTC's Vietnamese metadata (P1-06/NEW-3).
+    BTC's Vietnamese metadata (P1-06/NEW-3). ``query_chunking`` controls how a
+    query over the tower's token budget is handled — see
+    ``encode_chunked_query``; default "off" preserves today's silent-truncation
+    behavior exactly.
     """
-    query_vec = encoder.encode_one(vector_text)
+    query_vec = encode_chunked_query(encoder, vector_text, mode=query_chunking)
     candidates = retrieve_candidates(
         query_vec,
         corpus,
@@ -295,6 +366,13 @@ def main() -> None:
     )
     parser.add_argument("--objects-index", default=str(DEFAULT_OBJECTS_INDEX_PATH))
     parser.add_argument(
+        "--skip-objects-hash-check",
+        action="store_true",
+        help="skip objects.jsonl sha256 verification against its objects.meta.json "
+        "sibling (P0-05 residual) -- for legacy/ad-hoc inspection only, same escape "
+        "hatch as --skip-corpus-hash-check",
+    )
+    parser.add_argument(
         "--lexical-mode",
         choices=LEXICAL_MODES,
         default=DEFAULT_LEXICAL_MODE,
@@ -309,6 +387,18 @@ def main() -> None:
         "embed_space (multilingual for the legacy CLIP corpus, so Vietnamese "
         "works out of the box; SigLIP for a re-embedded corpus). 'clip' forces "
         "the English-only OpenAI tower (for reproducing the EN baseline).",
+    )
+    parser.add_argument(
+        "--query-chunking",
+        choices=QUERY_CHUNKING_MODES,
+        default=DEFAULT_QUERY_CHUNKING,
+        help="how to handle a query longer than the tower's token context "
+        "(measured: 80/100 BTC queries exceed CLIP's 77 tokens, median 20%% "
+        "dropped). 'off' (default) keeps today's silent-truncation behavior. "
+        "'mean' splits into sentence chunks and mean-pools their vectors. "
+        "'max' splits and max-pools the per-row search score across chunks "
+        "(one corpus.search per chunk; metric-consistent with R@k). Only "
+        "'clip'/'siglip' encoders support chunking -- see backend/aic/query_chunk.py.",
     )
     parser.add_argument(
         "--translate",
@@ -352,7 +442,9 @@ def main() -> None:
         )
     objects = None
     if args.use_objects:
-        objects = ObjectIndex.load(args.objects_index)
+        objects = ObjectIndex.load(
+            args.objects_index, verify_hash=not args.skip_objects_hash_check
+        )
         corpus_videos = {row.video_id for row in corpus.rows}
         covered = len(objects.videos_covered & corpus_videos)
         pct = 100.0 * covered / len(corpus_videos) if corpus_videos else 0.0
@@ -398,6 +490,7 @@ def main() -> None:
             density_plan,
             objects,
             lexical_mode=args.lexical_mode,
+            query_chunking=args.query_chunking,
         )
         interpolated = count_interpolated(slots)
         level = "WARNING: " if interpolated else ""
@@ -454,6 +547,7 @@ def main() -> None:
                 objects,
                 lexical_text=lexical_text,
                 lexical_mode=args.lexical_mode,
+                query_chunking=args.query_chunking,
             )
             interpolated = count_interpolated(slots)
             level = "WARNING: " if interpolated else ""

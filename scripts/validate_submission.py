@@ -46,6 +46,12 @@ from typing import Any
 # script in this directory already uses.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from backend.aic.console import ensure_utf8_console  # noqa: E402
+
+# See console.ensure_utf8_console's docstring: error/warning messages here can
+# quote Vietnamese answer_text, which crashes a legacy-codepage console.
+ensure_utf8_console()
+
 REQUIRED_COLUMNS_CSV = {"query_id", "frame_id", "video_id"}
 OPTIONAL_COLUMNS_CSV = {"timestamp", "confidence", "answer_text"}
 

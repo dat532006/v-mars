@@ -78,6 +78,11 @@ class ClipTextEncoder:
     embed_space: ClassVar[str] = OPENAI_CLIP_EMBED_SPACE
     handles_vietnamese: ClassVar[bool] = False
 
+    # CLIP's context is 77 tokens including the SOT/EOT specials it always
+    # adds, so 75 is the real content budget (see query_chunk.split_for_context
+    # and the 80/100-BTC-query measurement in its module docstring).
+    max_content_tokens: ClassVar[int] = 75
+
     def __init__(
         self,
         model_name: str = CLIP_MODEL_NAME,
@@ -89,6 +94,21 @@ class ClipTextEncoder:
         self.device = device
         self._model = None
         self._tokenizer = None
+
+    def _ensure_tokenizer(self) -> None:
+        """Load just the tokenizer, not the ~350MB vision+text model.
+
+        ``count_tokens`` is called once per sentence/clause while chunking a
+        long query, potentially before ``encode`` ever runs (e.g. a dry-run
+        that only reports chunk counts) — it should not force the full model
+        load that ``_ensure_loaded`` does. ``encode``'s own ``_ensure_loaded``
+        reuses this tokenizer instead of creating a second one.
+        """
+        if self._tokenizer is not None:
+            return
+        import open_clip
+
+        self._tokenizer = open_clip.get_tokenizer(self.model_name)
 
     def _ensure_loaded(self) -> None:
         if self._model is not None:
@@ -106,7 +126,16 @@ class ClipTextEncoder:
             )
         model.eval()
         self._model = model
-        self._tokenizer = open_clip.get_tokenizer(self.model_name)
+        self._ensure_tokenizer()
+
+    def count_tokens(self, text: str) -> int:
+        """Content-token count CLIP would produce, excluding the SOT/EOT
+        specials it always adds — directly comparable to ``max_content_tokens``.
+        """
+        self._ensure_tokenizer()
+        assert self._tokenizer is not None
+        ids = self._tokenizer([text], context_length=8192)[0]
+        return int((ids != 0).sum().item()) - 2
 
     def encode(self, texts: list[str]) -> np.ndarray:
         """Encode a batch of texts to L2-normalized float32 vectors (N, 512)."""
@@ -200,6 +229,12 @@ class SiglipTextEncoder:
 
     handles_vietnamese: ClassVar[bool] = True
 
+    # SigLIP 2's context is a fixed 64 tokens and the processor always
+    # appends a trailing EOS (confirmed by encoding a 200-word string and
+    # inspecting the last id), so 63 is the real content budget — see
+    # query_chunk.split_for_context.
+    max_content_tokens: ClassVar[int] = 63
+
     def __init__(self, model_name: str = "google/siglip2-base-patch16-224", device: str = "cpu") -> None:
         self.model_name = model_name
         # Short name = embed_space id, so a corpus built with --embed-space
@@ -209,14 +244,38 @@ class SiglipTextEncoder:
         self._model = None
         self._processor = None
 
+    def _ensure_tokenizer(self) -> None:
+        """Load just the processor/tokenizer, not the full vision+text model.
+
+        Mirrors ``ClipTextEncoder._ensure_tokenizer`` — ``count_tokens`` runs
+        while chunking a query and should not force a model load on its own;
+        ``_ensure_loaded`` reuses this processor instead of creating a second.
+        """
+        if self._processor is not None:
+            return
+        from transformers import AutoProcessor
+
+        self._processor = AutoProcessor.from_pretrained(self.model_name)
+
     def _ensure_loaded(self) -> None:
         if self._model is not None:
             return
-        from transformers import AutoModel, AutoProcessor
+        from transformers import AutoModel
 
         self._model = AutoModel.from_pretrained(self.model_name).to(self.device)
         self._model.eval()
-        self._processor = AutoProcessor.from_pretrained(self.model_name)
+        self._ensure_tokenizer()
+
+    def count_tokens(self, text: str) -> int:
+        """Content-token count SigLIP 2 would produce, excluding the trailing
+        EOS the processor always appends — directly comparable to
+        ``max_content_tokens``. Unpadded/untruncated, so it reports the true
+        length even for text far longer than the fixed 64-token context.
+        """
+        self._ensure_tokenizer()
+        assert self._processor is not None
+        ids = self._processor.tokenizer(text)["input_ids"]
+        return len(ids) - 1
 
     def encode(self, texts: list[str]) -> np.ndarray:
         """Encode a batch to L2-normalized float32 vectors (N, dim)."""

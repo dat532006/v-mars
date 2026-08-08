@@ -36,6 +36,7 @@ from backend.aic.objects import (  # noqa: E402
     DEFAULT_OBJECTS_INDEX_PATH,
     DEFAULT_TOP_N,
     parse_object_labels,
+    write_objects_meta,
 )
 
 
@@ -114,7 +115,9 @@ def build_objects_jsonl(
     """Compile one batch's raw per-keyframe object JSON into ``out_path``."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with out_path.open("w", encoding="utf-8") as handle:
-        return _write_batch_rows(kmap, objects_dir, handle, min_score, top_n)
+        stats = _write_batch_rows(kmap, objects_dir, handle, min_score, top_n)
+    write_objects_meta(out_path)
+    return stats
 
 
 def load_manifest(path: Path | str) -> list[dict[str, str]]:
@@ -145,6 +148,7 @@ def build_objects_jsonl_from_manifest(
             corrupt_files += stats["corrupt_files"]
             unknown_ordinals += stats["unknown_ordinals"]
 
+    write_objects_meta(out_path)
     return {
         "total_videos": total_videos,
         "covered_videos": covered_videos,

@@ -17,6 +17,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 from backend.aic.corpus import Corpus, CorpusRow, save_corpus
+from backend.aic.objects import write_objects_meta
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SEARCH_CLI = REPO_ROOT / "scripts" / "aic_search.py"
@@ -84,6 +85,7 @@ class SearchCoverageGateTests(unittest.TestCase):
                 json.dumps({"video_id": "OTHER", "n": 1, "labels": ["Person"]}) + "\n",
                 encoding="utf-8",
             )
+            write_objects_meta(objects_index)  # integrity gate (P0-05 residual)
             qfile = tmp_path / "queries.jsonl"
             qfile.write_text(json.dumps({"id": "q2"}) + "\n", encoding="utf-8")
             res = subprocess.run(
