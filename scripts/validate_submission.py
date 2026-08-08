@@ -12,21 +12,30 @@ Two independent formats, two independent validators:
                       query_id across rows is the *entire point* of this
                       format, not a bug — validation here checks rank
                       contiguity and the 100-slot ceiling instead.
+- ``official_zip``    the **upload** artifact: a zip (or the unpacked folder)
+                      holding one headerless CSV per query inside a folder
+                      named ``submission``. Checks the five failure modes BTC
+                      calls out. Produced by scripts/aic_pack_submission.py.
 
 Usage:
     py scripts/validate_submission.py submissions/sub_001.csv
     py scripts/validate_submission.py submissions/sub_001.csv --format generic_csv
     py scripts/validate_submission.py submissions/sub_001.csv --format aic_ranked_csv
     py scripts/validate_submission.py submissions/sub_001.csv --db-path data/vmars.db
+    py scripts/validate_submission.py runs/pack_01/submission.zip --format official_zip \\
+        --query-manifest data/eval/query_manifest_btc.jsonl
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+import io
 import json
+import re
 import sqlite3
 import sys
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -505,13 +514,257 @@ def _check_type_and_corpus(
                     break
 
 
+OFFICIAL_NAME_RE = re.compile(r"^query-(.+)-(kis|qa|trake)\.csv$")
+OFFICIAL_MAX_ROWS = 100
+OFFICIAL_MAX_ANSWER_CHARS = 100
+#: First-field values that betray a header row. The official format has none —
+#: a header silently becomes a bogus rank-1 answer and burns the top slot.
+_HEADER_SMELLS = {"video_id", "video", "query_id", "video_name", "rank"}
+
+
+def _official_members(path: Path) -> tuple[dict[str, bytes], list[dict]]:
+    """Return ``{basename: raw_bytes}`` for the CSVs plus structural errors.
+
+    Accepts either the upload ``.zip`` or the unpacked ``submission/`` folder
+    (or its parent), so the same checks run before and after packing.
+    """
+    errors: list[dict] = []
+    members: dict[str, bytes] = {}
+
+    if path.is_dir():
+        root = path if path.name == "submission" else path / "submission"
+        if not root.is_dir():
+            errors.append(
+                {"row": 0, "field": "layout", "message": f"no 'submission' folder under {path}"}
+            )
+            return members, errors
+        for child in sorted(root.iterdir()):
+            if child.is_file():
+                members[child.name] = child.read_bytes()
+        return members, errors
+
+    if not zipfile.is_zipfile(path):
+        errors.append({"row": 0, "field": "file", "message": f"{path} is not a zip archive"})
+        return members, errors
+
+    with zipfile.ZipFile(path) as archive:
+        bad = archive.testzip()
+        if bad is not None:
+            errors.append({"row": 0, "field": "file", "message": f"corrupt zip entry: {bad}"})
+            return members, errors
+        for info in archive.infolist():
+            if info.is_dir():
+                continue
+            parts = Path(info.filename).parts
+            if len(parts) < 2 or parts[0] != "submission":
+                # BTC's #2 most common error: zipping the CSVs, not the folder.
+                errors.append(
+                    {
+                        "row": 0,
+                        "field": "layout",
+                        "message": f"{info.filename!r} is not inside a top-level "
+                        "'submission/' folder — zip the folder, not the CSVs",
+                    }
+                )
+                continue
+            if len(parts) > 2:
+                errors.append(
+                    {
+                        "row": 0,
+                        "field": "layout",
+                        "message": f"{info.filename!r} is nested too deep; expected "
+                        "submission/<file>.csv",
+                    }
+                )
+                continue
+            members[parts[1]] = archive.read(info)
+    return members, errors
+
+
+def validate_official_submission(
+    filepath: str,
+    manifest: dict[str, dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Validate the official upload layout (AIC 2025 Bảng A rules).
+
+    Checks exactly the five failure modes BTC calls out — Excel instead of CSV,
+    missing ``submission`` folder, wrong encoding, unquoted commas in answers,
+    wrong TRAKE frame count — plus the row/char ceilings and the no-header rule.
+    """
+    errors: list[dict] = []
+    warnings: list[str] = []
+    path = Path(filepath)
+
+    if not path.exists():
+        return {
+            "valid": False,
+            "errors": [{"row": 0, "field": "", "message": f"File not found: {filepath}"}],
+            "warnings": [],
+            "profile": "official",
+        }
+
+    members, errors = _official_members(path)
+    if errors:
+        return {"valid": False, "errors": errors, "warnings": warnings, "profile": "official"}
+    if not members:
+        return {
+            "valid": False,
+            "errors": [{"row": 0, "field": "layout", "message": "no files in submission/"}],
+            "warnings": warnings,
+            "profile": "official",
+        }
+
+    seen_types: dict[str, str] = {}
+    total_rows = 0
+    for name in sorted(members):
+        if name.lower().endswith((".xlsx", ".xls")):
+            errors.append(
+                {"row": 0, "field": name, "message": "Excel file — the format must be real CSV"}
+            )
+            continue
+        match = OFFICIAL_NAME_RE.match(name)
+        if not match:
+            errors.append(
+                {
+                    "row": 0,
+                    "field": name,
+                    "message": "filename must be query-<N>-{kis,qa,trake}.csv",
+                }
+            )
+            continue
+        stem, qtype = match.group(1), match.group(2)
+        seen_types[stem] = qtype
+
+        raw = members[name]
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            errors.append({"row": 0, "field": name, "message": f"not valid UTF-8: {exc}"})
+            continue
+        if text.startswith("﻿"):
+            warnings.append(f"{name}: starts with a UTF-8 BOM (Excel's doing) — strip it")
+            text = text.lstrip("﻿")
+
+        rows = [row for row in csv.reader(io.StringIO(text, newline="")) if row]
+        if not rows:
+            errors.append({"row": 0, "field": name, "message": "file has no data rows"})
+            continue
+        total_rows += len(rows)
+        if len(rows) > OFFICIAL_MAX_ROWS:
+            errors.append(
+                {
+                    "row": len(rows),
+                    "field": name,
+                    "message": f"{len(rows)} rows exceeds the {OFFICIAL_MAX_ROWS}-row ceiling",
+                }
+            )
+        if rows[0] and rows[0][0].strip().lower() in _HEADER_SMELLS:
+            errors.append(
+                {
+                    "row": 1,
+                    "field": name,
+                    "message": f"first row looks like a header ({rows[0][0]!r}); "
+                    "the official format has no header row",
+                }
+            )
+
+        expected_events = None
+        if manifest is not None:
+            entry = next(
+                (v for k, v in manifest.items() if k.endswith(stem) or stem.endswith(k)), None
+            )
+            if entry is not None:
+                if entry["type"] != qtype:
+                    errors.append(
+                        {
+                            "row": 0,
+                            "field": name,
+                            "message": f"manifest says type {entry['type']!r}, filename says {qtype!r}",
+                        }
+                    )
+                expected_events = entry.get("n_events")
+
+        for idx, row in enumerate(rows, start=1):
+            video = row[0].strip() if row else ""
+            if video.lower().endswith(".mp4"):
+                errors.append(
+                    {"row": idx, "field": name, "message": "video name must not carry .mp4"}
+                )
+            if qtype == "kis" and len(row) != 2:
+                errors.append(
+                    {"row": idx, "field": name, "message": f"KIS row needs 2 fields, got {len(row)}"}
+                )
+            elif qtype == "qa":
+                if len(row) != 3:
+                    # 4+ fields almost always means an unquoted comma in the answer.
+                    errors.append(
+                        {
+                            "row": idx,
+                            "field": name,
+                            "message": f"Q&A row needs 3 fields, got {len(row)}"
+                            + (" — unquoted comma in the answer?" if len(row) > 3 else ""),
+                        }
+                    )
+                elif len(row[2]) > OFFICIAL_MAX_ANSWER_CHARS:
+                    errors.append(
+                        {
+                            "row": idx,
+                            "field": name,
+                            "message": f"answer is {len(row[2])} chars, over "
+                            f"{OFFICIAL_MAX_ANSWER_CHARS}",
+                        }
+                    )
+            elif qtype == "trake":
+                n_frames = len(row) - 1
+                if n_frames < 1:
+                    errors.append({"row": idx, "field": name, "message": "TRAKE row has no frames"})
+                elif expected_events is not None and n_frames != expected_events:
+                    errors.append(
+                        {
+                            "row": idx,
+                            "field": name,
+                            "message": f"TRAKE row has {n_frames} frames, manifest "
+                            f"requires {expected_events}",
+                        }
+                    )
+            for field_idx, cell in enumerate(row[1:], start=1):
+                if qtype == "qa" and field_idx == 2:
+                    continue
+                if not cell.strip().lstrip("-").isdigit():
+                    errors.append(
+                        {
+                            "row": idx,
+                            "field": name,
+                            "message": f"frame id {cell!r} is not an integer",
+                        }
+                    )
+
+    if manifest is not None:
+        covered = set(seen_types)
+        missing = [q for q in manifest if not any(q.endswith(s) or s.endswith(q) for s in covered)]
+        if missing:
+            warnings.append(
+                f"{len(missing)} manifest query id(s) have no file: "
+                f"{', '.join(sorted(missing)[:5])}{' ...' if len(missing) > 5 else ''}"
+            )
+
+    return {
+        "valid": not errors,
+        "errors": errors,
+        "warnings": warnings,
+        "profile": "official",
+        "files": len(members),
+        "total_rows": total_rows,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="V-MARS Submission Validator")
     parser.add_argument("file", help="Submission file path")
     parser.add_argument(
         "--format",
         default="generic_csv",
-        choices=["generic_csv", "aic_ranked_csv"],
+        choices=["generic_csv", "aic_ranked_csv", "official_zip"],
         help="Submission format",
     )
     parser.add_argument(
@@ -557,6 +810,14 @@ def main() -> None:
         used = [flag for flag, enabled in aic_only_flags.items() if enabled]
         if used:
             parser.error(f"{', '.join(used)} only valid with --format aic_ranked_csv")
+    if args.format == "official_zip":
+        used = [
+            flag
+            for flag, enabled in aic_only_flags.items()
+            if enabled and flag != "--query-manifest"
+        ]
+        if used:
+            parser.error(f"{', '.join(used)} not valid with --format official_zip")
     if args.mapped_only and not args.corpus_dir:
         parser.error("--mapped-only requires --corpus-dir")
     if args.strict_slots and args.expect_slots is None:
@@ -569,7 +830,10 @@ def main() -> None:
 
     print(f"[validate] Checking: {args.file} (format: {args.format})")
     result: dict[str, Any]
-    if args.format == "aic_ranked_csv":
+    if args.format == "official_zip":
+        manifest = load_query_manifest(args.query_manifest) if args.query_manifest else None
+        result = validate_official_submission(args.file, manifest=manifest)
+    elif args.format == "aic_ranked_csv":
         manifest = load_query_manifest(args.query_manifest) if args.query_manifest else None
         if args.prequal:
             result = validate_aic_prequal_csv(

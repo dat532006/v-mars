@@ -95,11 +95,15 @@ API auth và KPI contract là quyết định của người.
   (≤100 ký tự) · `TRAKE: <video>, <frame_1>, ..., <frame_N>`. Tất cả nằm trong
   thư mục **`submission`**, zip cả thư mục, chỉ nhận `.zip`. Video **không** có
   `.mp4`.
-- **Khoảng cách thật:** repo **chưa có** writer per-query / thư mục `submission/`
-  / bước zip nào (`grep zipfile` chỉ ra `.venv`). Định dạng nội bộ vẫn dùng
-  được cho eval/fusion; thiếu **adapter cuối** — đúng chỗ seam `export_answers_*`
-  đã chừa sẵn. → việc code, làm được ở nhà (R1/R2).
-- **Chặn bởi:** còn lại chỉ là xác nhận spec 2026 không đổi so với 2025.
+- **✅ Đã cắm 2026-08-08 (R1+R2):** `export_answers_aic_official` +
+  `scripts/aic_pack_submission.py` (ranked csv → zip nộp được, có `--dry-run`)
+  + `validate_submission.py --format official_zip` bắt đủ 9 ca hỏng gồm cả 5
+  lỗi BTC liệt kê; zip byte-reproducible để hash làm evidence. 24 test mới
+  (`tests/test_aic_official_submission.py`), full suite 449 pass / 1 fail
+  (`test_ocr.py`, thiếu `cv2` — có sẵn từ trước, không liên quan).
+- **Chặn bởi:** còn lại là xác nhận spec 2026 không đổi so với 2025, và **tên
+  file**: mapping `query_id → <N>` (`q101` → `query-101-kis.csv`) là suy đoán,
+  phải đối chiếu tên query BTC phát thật.
 - **Acceptance:** byte/schema parity với sample BTC; upload dry-run thành công; thêm versioned official adapter.
 
 ### P0-02 (phần còn lại) — Q&A matcher parity với BTC

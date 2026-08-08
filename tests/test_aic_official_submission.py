@@ -1,0 +1,236 @@
+"""Official upload format — export adapter and validator (Q-03).
+
+The internal ``aic_ranked_csv`` is *not* uploadable: it has a header and
+``query_id``/``rank`` columns the official reader does not expect. These tests
+pin the real layout recovered from Codabench comp. 10187 (AIC 2025 Bảng A):
+one headerless CSV per query, rank implied by row order, inside a folder named
+``submission``, zipped.
+
+The validator half is deliberately negative-heavy — it exists to catch the five
+mistakes BTC calls out, and a validator that never fails is worthless. Note the
+stakes: an invalid upload still burns one of the three attempts per pack.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import unittest
+import zipfile
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from backend.aic.scoring import KISAnswer, QAAnswer, TrakeAnswer
+from backend.aic.submission import (
+    MAX_ANSWER_CHARS,
+    SUBMISSION_DIR_NAME,
+    export_answers_aic_official,
+    official_filename,
+)
+from scripts.validate_submission import validate_official_submission
+
+
+def _read(zip_path: Path, name: str) -> str:
+    with zipfile.ZipFile(zip_path) as archive:
+        return archive.read(f"{SUBMISSION_DIR_NAME}/{name}").decode("utf-8")
+
+
+class OfficialFilenameTests(unittest.TestCase):
+    def test_trailing_integer_becomes_the_query_number(self):
+        self.assertEqual(official_filename("q101", "kis"), "query-101-kis.csv")
+        self.assertEqual(official_filename("q140", "qa"), "query-140-qa.csv")
+
+    def test_query_id_without_digits_is_used_verbatim(self):
+        self.assertEqual(official_filename("alpha", "trake"), "query-alpha-trake.csv")
+
+    def test_unknown_type_rejected(self):
+        with self.assertRaises(ValueError):
+            official_filename("q1", "vkis")
+
+
+class OfficialExportTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.addCleanup(self._tmp.cleanup)
+
+    def test_no_header_and_rank_is_row_order(self):
+        answers = {"q101": [KISAnswer("L01_V028", 10), KISAnswer("L01_V028", 20)]}
+        out = export_answers_aic_official(answers, {"q101": "kis"}, self.tmp)
+        text = (out / "query-101-kis.csv").read_text(encoding="utf-8")
+        rows = list(csv.reader(io.StringIO(text, newline="")))
+        # No header: the first row is already an answer, and rank 1 is row 1.
+        self.assertEqual(rows, [["L01_V028", "10"], ["L01_V028", "20"]])
+
+    def test_qa_quotes_only_when_required(self):
+        answers = {
+            "q140": [
+                QAAnswer("L21_V001", 900, "ba bon"),
+                QAAnswer("L21_V001", 901, "ba, bon"),
+                QAAnswer("L21_V001", 902, 'noi "xin chao"'),
+            ]
+        }
+        out = export_answers_aic_official(answers, {"q140": "qa"}, self.tmp)
+        lines = (out / "query-140-qa.csv").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(lines[0], "L21_V001,900,ba bon")  # plain answer: no quotes
+        self.assertEqual(lines[1], 'L21_V001,901,"ba, bon"')  # comma: quoted
+        self.assertEqual(lines[2], 'L21_V001,902,"noi ""xin chao"""')  # quote: doubled
+
+    def test_trake_frames_are_inline_columns(self):
+        answers = {"q160": [TrakeAnswer("L26_V361", (100, 200, 300))]}
+        out = export_answers_aic_official(answers, {"q160": "trake"}, self.tmp)
+        text = (out / "query-160-trake.csv").read_text(encoding="utf-8")
+        self.assertEqual(text.strip(), "L26_V361,100,200,300")
+
+    def test_zip_contains_the_submission_folder_not_loose_files(self):
+        answers = {"q101": [KISAnswer("L01_V028", 10)]}
+        zip_path = self.tmp / "submission.zip"
+        export_answers_aic_official(
+            answers, {"q101": "kis"}, self.tmp, zip_path=zip_path
+        )
+        with zipfile.ZipFile(zip_path) as archive:
+            names = archive.namelist()
+        self.assertEqual(names, ["submission/query-101-kis.csv"])
+
+    def test_zip_is_byte_reproducible(self):
+        answers = {"q101": [KISAnswer("L01_V028", 10)]}
+        first = self.tmp / "a.zip"
+        second = self.tmp / "b.zip"
+        for target in (first, second):
+            export_answers_aic_official(answers, {"q101": "kis"}, self.tmp, zip_path=target)
+        self.assertEqual(first.read_bytes(), second.read_bytes())
+
+    def test_over_100_slots_rejected(self):
+        answers = {"q101": [KISAnswer("L01_V028", i) for i in range(101)]}
+        with self.assertRaises(ValueError):
+            export_answers_aic_official(answers, {"q101": "kis"}, self.tmp)
+
+    def test_long_answer_rejected(self):
+        answers = {"q140": [QAAnswer("L21_V001", 1, "x" * (MAX_ANSWER_CHARS + 1))]}
+        with self.assertRaises(ValueError):
+            export_answers_aic_official(answers, {"q140": "qa"}, self.tmp)
+
+    def test_mp4_extension_rejected(self):
+        answers = {"q101": [KISAnswer("L01_V028.mp4", 1)]}
+        with self.assertRaises(ValueError):
+            export_answers_aic_official(answers, {"q101": "kis"}, self.tmp)
+
+    def test_answer_type_must_match_the_manifest(self):
+        answers = {"q101": [QAAnswer("L01_V028", 1, "x")]}
+        with self.assertRaises(ValueError):
+            export_answers_aic_official(answers, {"q101": "kis"}, self.tmp)
+
+    def test_missing_query_type_rejected(self):
+        answers = {"q101": [KISAnswer("L01_V028", 1)]}
+        with self.assertRaises(ValueError):
+            export_answers_aic_official(answers, {}, self.tmp)
+
+
+class OfficialValidatorTests(unittest.TestCase):
+    """One test per failure mode BTC lists, plus the round-trip."""
+
+    def setUp(self):
+        self._tmp = TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.addCleanup(self._tmp.cleanup)
+
+    def _zip(self, entries: dict[str, bytes], name: str = "s.zip") -> str:
+        path = self.tmp / name
+        with zipfile.ZipFile(path, "w") as archive:
+            for entry, blob in entries.items():
+                archive.writestr(entry, blob)
+        return str(path)
+
+    def _messages(self, result: dict) -> str:
+        return " | ".join(e["message"] for e in result["errors"])
+
+    def test_exported_submission_round_trips_as_valid(self):
+        answers = {
+            "q101": [KISAnswer("L01_V028", 10)],
+            "q140": [QAAnswer("L21_V001", 900, "ba, bon")],
+            "q160": [TrakeAnswer("L26_V361", (100, 200, 300))],
+        }
+        types = {"q101": "kis", "q140": "qa", "q160": "trake"}
+        zip_path = self.tmp / "submission.zip"
+        export_answers_aic_official(answers, types, self.tmp, zip_path=zip_path)
+        manifest = {
+            "q101": {"type": "kis", "n_events": None},
+            "q140": {"type": "qa", "n_events": None},
+            "q160": {"type": "trake", "n_events": 3},
+        }
+        result = validate_official_submission(str(zip_path), manifest=manifest)
+        self.assertTrue(result["valid"], self._messages(result))
+        self.assertEqual(result["total_rows"], 3)
+
+    def test_loose_csvs_without_submission_folder(self):
+        path = self._zip({"query-101-kis.csv": b"L01_V028,1\r\n"})
+        result = validate_official_submission(path)
+        self.assertFalse(result["valid"])
+        self.assertIn("submission/", self._messages(result))
+
+    def test_header_row_detected(self):
+        path = self._zip(
+            {"submission/query-101-kis.csv": b"video_id,frame_id\r\nL01_V028,1\r\n"}
+        )
+        result = validate_official_submission(path)
+        self.assertFalse(result["valid"])
+        self.assertIn("header", self._messages(result))
+
+    def test_row_ceiling_enforced(self):
+        blob = b"".join(b"L01_V028,%d\r\n" % i for i in range(101))
+        path = self._zip({"submission/query-101-kis.csv": blob})
+        result = validate_official_submission(path)
+        self.assertFalse(result["valid"])
+        self.assertIn("100-row ceiling", self._messages(result))
+
+    def test_excel_file_rejected(self):
+        path = self._zip({"submission/query-101-kis.xlsx": b"PK-not-a-csv"})
+        result = validate_official_submission(path)
+        self.assertFalse(result["valid"])
+        self.assertIn("Excel", self._messages(result))
+
+    def test_non_utf8_rejected(self):
+        path = self._zip({"submission/query-140-qa.csv": b"L21_V001,900,ba b\xf4n\r\n"})
+        result = validate_official_submission(path)
+        self.assertFalse(result["valid"])
+        self.assertIn("UTF-8", self._messages(result))
+
+    def test_unquoted_comma_in_answer_flagged(self):
+        path = self._zip({"submission/query-140-qa.csv": b"L21_V001,900,ba, bon\r\n"})
+        result = validate_official_submission(path)
+        self.assertFalse(result["valid"])
+        self.assertIn("unquoted comma", self._messages(result))
+
+    def test_trake_cardinality_checked_against_manifest(self):
+        path = self._zip({"submission/query-160-trake.csv": b"L26_V361,100,200\r\n"})
+        manifest = {"q160": {"type": "trake", "n_events": 3}}
+        result = validate_official_submission(path, manifest=manifest)
+        self.assertFalse(result["valid"])
+        self.assertIn("requires 3", self._messages(result))
+
+    def test_bad_filename_rejected(self):
+        path = self._zip({"submission/answers.csv": b"L01_V028,1\r\n"})
+        result = validate_official_submission(path)
+        self.assertFalse(result["valid"])
+        self.assertIn("query-<N>", self._messages(result))
+
+    def test_unpacked_folder_validates_the_same(self):
+        answers = {"q101": [KISAnswer("L01_V028", 10)]}
+        export_answers_aic_official(answers, {"q101": "kis"}, self.tmp)
+        result = validate_official_submission(str(self.tmp))
+        self.assertTrue(result["valid"], self._messages(result))
+
+    def test_missing_manifest_query_warns_but_stays_valid(self):
+        answers = {"q101": [KISAnswer("L01_V028", 10)]}
+        export_answers_aic_official(answers, {"q101": "kis"}, self.tmp)
+        manifest = {
+            "q101": {"type": "kis", "n_events": None},
+            "q999": {"type": "kis", "n_events": None},
+        }
+        result = validate_official_submission(str(self.tmp), manifest=manifest)
+        self.assertTrue(result["valid"], self._messages(result))
+        self.assertTrue(any("no file" in w for w in result["warnings"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

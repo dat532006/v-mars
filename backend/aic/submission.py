@@ -1,12 +1,17 @@
-"""Submission export — behind an adapter, because the exact Codabench file
-format is not yet confirmed by BTC (strategy doc Q-03).
+"""Submission export — two adapters over one adapter-agnostic representation
+(query_id, ranked list of answers).
 
-The internal representation (query_id, ranked list of answers) is adapter-
-agnostic. ``aic_ranked_csv`` is the only adapter implemented now — one row per
-submitted slot, explicit ``rank`` column (1-indexed) so the R@k tiering is
-unambiguous on read-back, regardless of what the final Codabench column names
-turn out to be. Swapping in the real adapter later is a new function behind
-the same ``export_answers_*`` naming, not a rewrite of the callers.
+- ``aic_ranked_csv`` — the **internal working format**. One row per submitted
+  slot with an explicit ``rank`` column (1-indexed) and a header, all queries
+  in one file. This is what ``aic_search``/``aic_trake`` emit and what
+  ``aic_fuse``/``aic_eval`` consume: the header and the ``query_id``/``rank``
+  columns make read-back unambiguous, which the official format cannot do.
+- ``aic_official`` — the **upload format**, added 2026-08-08 once the real
+  spec was recovered from Codabench comp. 10187 (AIC 2025 Bảng A). One
+  headerless CSV *per query* inside a folder named ``submission``, zipped.
+
+Keep the two apart: score and fuse on ``aic_ranked_csv``, convert to
+``aic_official`` only as the last step before upload.
 
 Deliberately named ``aic_ranked_csv``, not ``generic_csv`` — the pre-existing
 ``scripts/validate_submission.py`` / ``backend/services/submission_service.py``
@@ -14,11 +19,22 @@ already use ``generic_csv`` for a *different* shape (one row per query, no
 rank column) backing the interactive-round single-answer workflow. Reusing
 the name across two incompatible schemas would be a standing trap for anyone
 wiring up a validator or CLI flag later.
+
+.. warning::
+   The official layout below is **AIC 2025**'s, not AIC 2026's. BTC stated the
+   task is largely unchanged year over year, and the evaluation document
+   promised for 2026-07-25 has not been obtained yet. Re-verify the filename
+   convention in particular — ``query-<N>-<type>.csv`` is the 2025 naming and
+   the mapping from our internal ``query_id`` to ``<N>`` is a guess. See
+   ``docs/Reports/aic2025_rules_research_2026-08-08.md``.
 """
 
 from __future__ import annotations
 
 import csv
+import re
+import zipfile
+from collections.abc import Mapping
 from pathlib import Path
 
 from backend.aic.atomic_io import atomic_write_text
@@ -27,6 +43,21 @@ from backend.aic.scoring import KISAnswer, QAAnswer, TrakeAnswer
 Answer = KISAnswer | QAAnswer | TrakeAnswer
 
 MAX_SLOTS_PER_QUERY = 100
+
+#: Folder name the CSVs must sit in before zipping. Fixed by the rules
+#: ("đặt tất cả CSV vào thư mục tên ``submission``, rồi zip cả thư mục đó") —
+#: zipping loose CSVs is one of the five errors BTC calls out.
+SUBMISSION_DIR_NAME = "submission"
+
+#: Query-type suffixes that make up the official filename.
+OFFICIAL_QUERY_TYPES = ("kis", "qa", "trake")
+
+#: Rules cap the Q&A answer string at 100 characters.
+MAX_ANSWER_CHARS = 100
+
+#: Fixed timestamp so repeated packs of identical answers are byte-identical
+#: and therefore hashable as evidence (repo convention). Zip stores no tz.
+_ZIP_TIMESTAMP = (1980, 1, 1, 0, 0, 0)
 
 
 def _answer_row(rank: int, answer: Answer) -> dict[str, str]:
@@ -90,6 +121,124 @@ def export_answers_aic_ranked_csv(
                 row = _answer_row(rank, answer)
                 writer.writerow({"query_id": query_id, **row})
     return output_path
+
+
+# --------------------------------------------------------------------------- #
+# aic_official — the upload format
+# --------------------------------------------------------------------------- #
+def _official_row(answer: Answer) -> list[str]:
+    """One official CSV row. No rank column: rank *is* the row position."""
+    if isinstance(answer, KISAnswer):
+        return [answer.video_id, str(answer.frame_id)]
+    if isinstance(answer, QAAnswer):
+        return [answer.video_id, str(answer.frame_id), answer.answer]
+    if isinstance(answer, TrakeAnswer):
+        return [answer.video_id, *(str(f) for f in answer.frame_ids)]
+    raise TypeError(f"unsupported answer type: {type(answer)!r}")
+
+
+def official_filename(query_id: str, query_type: str) -> str:
+    """Official per-query filename: ``query-<N>-<type>.csv``.
+
+    ``<N>`` is the trailing integer of ``query_id`` (``q101`` -> ``101``); a
+    query_id with no trailing digits is used verbatim in its place. This
+    mapping is **unverified against BTC** — see the module warning. Pass an
+    explicit ``filenames`` mapping to ``export_answers_aic_official`` to
+    override it wholesale.
+    """
+    query_type = query_type.lower()
+    if query_type not in OFFICIAL_QUERY_TYPES:
+        raise ValueError(
+            f"{query_id}: query type {query_type!r} not one of {OFFICIAL_QUERY_TYPES}"
+        )
+    match = re.search(r"(\d+)$", query_id)
+    stem = match.group(1) if match else query_id
+    return f"query-{stem}-{query_type}.csv"
+
+
+_TYPE_BY_ANSWER = {KISAnswer: "kis", QAAnswer: "qa", TrakeAnswer: "trake"}
+
+
+def _validate_official(
+    query_answers: Mapping[str, list[Answer]],
+    query_types: Mapping[str, str],
+) -> None:
+    """Fail closed on everything the official reader would reject."""
+    _validate_answers(dict(query_answers))
+    for query_id, answers in query_answers.items():
+        if query_id not in query_types:
+            raise ValueError(f"{query_id}: no query type given (need one of {OFFICIAL_QUERY_TYPES})")
+        declared = query_types[query_id].lower()
+        if declared not in OFFICIAL_QUERY_TYPES:
+            raise ValueError(f"{query_id}: query type {declared!r} not one of {OFFICIAL_QUERY_TYPES}")
+        for answer in answers:
+            actual = _TYPE_BY_ANSWER[type(answer)]
+            if actual != declared:
+                raise ValueError(
+                    f"{query_id}: manifest says {declared!r} but got a {actual!r} answer"
+                )
+            if answer.video_id.lower().endswith(".mp4"):
+                raise ValueError(
+                    f"{query_id}: video id {answer.video_id!r} must not carry the .mp4 extension"
+                )
+            if isinstance(answer, QAAnswer) and len(answer.answer) > MAX_ANSWER_CHARS:
+                raise ValueError(
+                    f"{query_id}: answer is {len(answer.answer)} chars, "
+                    f"over the {MAX_ANSWER_CHARS}-char ceiling"
+                )
+            if isinstance(answer, TrakeAnswer) and not answer.frame_ids:
+                raise ValueError(f"{query_id}: TRAKE answer has no frames")
+
+
+def export_answers_aic_official(
+    query_answers: Mapping[str, list[Answer]],
+    query_types: Mapping[str, str],
+    output_dir: Path | str,
+    *,
+    filenames: Mapping[str, str] | None = None,
+    zip_path: Path | str | None = None,
+) -> Path:
+    """Write the official upload layout: ``<output_dir>/submission/*.csv``.
+
+    One headerless UTF-8 CSV per query, at most 100 rows, rank implied by row
+    order. ``query_types`` maps query_id -> ``kis``/``qa``/``trake`` (the shape
+    of ``data/eval/query_manifest_btc.jsonl``). Pass ``zip_path`` to also
+    produce the zip that actually gets uploaded — the archive contains the
+    ``submission/`` folder itself, not loose CSVs.
+
+    Returns the submission directory (or ``zip_path`` when zipping).
+    """
+    _validate_official(query_answers, query_types)
+    submission_dir = Path(output_dir) / SUBMISSION_DIR_NAME
+
+    written: list[Path] = []
+    for query_id, answers in query_answers.items():
+        if filenames is not None and query_id in filenames:
+            name = filenames[query_id]
+        else:
+            name = official_filename(query_id, query_types[query_id])
+        target = submission_dir / name
+        if target in written:
+            raise ValueError(f"{query_id}: filename {name!r} collides with an earlier query")
+        with atomic_write_text(target) as handle:
+            writer = csv.writer(handle)  # QUOTE_MINIMAL: quotes only when needed
+            for answer in answers:
+                writer.writerow(_official_row(answer))
+        written.append(target)
+
+    if zip_path is None:
+        return submission_dir
+
+    zip_path = Path(zip_path)
+    zip_path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for target in sorted(written):
+            info = zipfile.ZipInfo(
+                f"{SUBMISSION_DIR_NAME}/{target.name}", date_time=_ZIP_TIMESTAMP
+            )
+            info.compress_type = zipfile.ZIP_DEFLATED
+            archive.writestr(info, target.read_bytes())
+    return zip_path
 
 
 def load_answers_aic_ranked_csv(path: Path | str) -> dict[str, list[dict[str, str]]]:

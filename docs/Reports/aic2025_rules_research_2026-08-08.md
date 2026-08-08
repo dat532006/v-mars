@@ -58,6 +58,37 @@ docstring mô tả, và giữ được `rank` tường minh cho eval. Cái còn 
 **adapter cuối** đổ nó ra layout Codabench. Seam `export_answers_*` đã được
 thiết kế sẵn cho đúng việc này.
 
+### ✅ Đã đóng 2026-08-08 (R1 + R2)
+
+```bash
+# ranked csv (nội bộ) -> zip nộp được
+py scripts/aic_pack_submission.py runs/fused.csv \
+    --manifest data/eval/query_manifest_btc.jsonl \
+    --out-dir runs/pack_01 --zip runs/pack_01/submission.zip
+
+# cổng kiểm trước khi upload (nhận cả .zip lẫn thư mục đã giải nén)
+py scripts/validate_submission.py runs/pack_01/submission.zip \
+    --format official_zip --query-manifest data/eval/query_manifest_btc.jsonl
+```
+
+- `backend/aic/submission.py::export_answers_aic_official` — CSV không header,
+  rank = thứ tự dòng, quote tối thiểu (chỉ khi answer có `,` `"` hoặc xuống
+  dòng), zip chứa đúng thư mục `submission/`, **byte-reproducible** (timestamp
+  cố định) để hash làm evidence.
+- `scripts/aic_pack_submission.py` — có `--dry-run` in ra toàn bộ tên file dự
+  kiến để soi mapping `query_id → <N>` trước khi ghi.
+- `validate_submission.py --format official_zip` — bắt đủ **9 ca hỏng**, gồm cả
+  5 lỗi BTC liệt kê. Kiểm chứng bằng fixture âm: zip file rời (không có thư mục
+  `submission/`) · có dòng header · 101 dòng · file Excel · sai encoding ·
+  comma không quote · TRAKE sai số frame · frame id không phải số · video còn
+  đuôi `.mp4`. Exit code 1 khi INVALID, 0 khi VALID.
+- `tests/test_aic_official_submission.py` — **24 test**, gồm round-trip
+  export→validate và một test cho mỗi ca hỏng.
+
+**Vẫn chưa chắc:** mapping `query_id → <N>` trong tên file (`q101` →
+`query-101-kis.csv`) là **suy đoán**. Dùng `--dry-run` đối chiếu với tên query
+BTC phát thật trước lượt nộp đầu, hoặc truyền `filenames=` để ghi đè.
+
 ---
 
 ## 2. Công thức chấm điểm — xác nhận code đang **đúng** 🟢
@@ -183,8 +214,8 @@ và `objects-aic25-b1` là bộ chuẩn, không phải bản rút gọn.
 
 | # | Việc | Ưu tiên | Cần GPU |
 |---|---|---|---|
-| R1 | Viết adapter `export_answers_aic_official` → per-query CSV, no header, thư mục `submission/`, zip | **P0** | Không |
-| R2 | Thêm validator profile `--official` kiểm đúng 5 lỗi BTC liệt kê | **P0** | Không |
+| R1 | ✅ **xong 2026-08-08** — `export_answers_aic_official` + CLI `scripts/aic_pack_submission.py` | **P0** | Không |
+| R2 | ✅ **xong 2026-08-08** — `validate_submission.py --format official_zip` | **P0** | Không |
 | R3 | Đối chiếu tài liệu AIC 2026 (đáng lẽ công bố 25/07/2026) với mọi kết luận ở trên | **P0** | Không |
 | R4 | Đo lại lợi ích `density > 1` khi đã biết Q-05 hợp lệ; cần giả định độ rộng `[s,e]` | P1 | Không |
 | R5 | Kiểm lại giờ nộp thật (sáng hay tối) → sửa runbook §2 PlanCompetition.md | P1 | Không |
