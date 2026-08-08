@@ -301,9 +301,8 @@ Artifact BTC batch 1 (`map-keyframes`, `clip-features-32`, `media-info`) đã c�
 - **Đã làm (code, đợt này):** `scripts/aic_search.py` nay in coverage object index đối chiếu corpus và cảnh báo `WARNING` khi < 90% — kênh trơ không còn im lặng. Vẫn **chưa** đưa `objects.jsonl` vào vành đai hash.
 - **Rủi ro:** file stale có thể gán detection sang keyframe khác, cùng lớp lỗi vector/keyframe alignment với P0-05; vì vậy Batch 2 không đồng nghĩa toàn bộ corpus đã được bảo vệ integrity.
 - **Cập nhật 2026-08-07:** (1) **đã xong** — `objects-aic25-b1` tải lại đủ 873/873 video (177.321 JSON), `objects.jsonl` = 168.470 row, `aic_search --use-objects` in coverage 100% không còn WARNING. Ảnh hưởng thật của kênh này: +0,002 (EN) / +0,006 (VI) trên 100 query.
-- **Chặn bởi:** (2) quyết định đưa object artifact vào `meta.json` hiện tại hay tách một manifest có hash riêng — việc code, làm được ở nhà.
-- **Ai gỡ được:** owner corpus/object pipeline + người tải data.
-- **Acceptance:** object index phủ ≥ 90% corpus video; hash + row identity/provenance của `objects.jsonl` được verify fail-closed trước object boost.
+- **✅ ĐÓNG 2026-08-08 (phiên nhà, phần 2):** chọn **manifest hash riêng** (không nhét vào `meta.json` corpus — object có build step + nhịp refresh riêng). `backend/aic/objects.py`: `ObjectIndex.load(verify_hash=True)` mặc định verify `objects.meta.json` cạnh file (sha256 + n_rows + n_videos), fail-closed; `write_objects_meta()` để backfill file tin cậy; `build_aic_objects.py` tự ghi manifest sau mỗi build; `aic_search --skip-objects-hash-check` khớp `--skip-corpus-hash-check`. Manifest cho bản 873-video hiện tại đã ghi (`sha256=67d17af8…`). +3 test (thiếu manifest → reject; sha lệch → reject; round-trip có manifest → OK).
+- **Acceptance:** ~~object index phủ ≥ 90% corpus video~~ (đạt: 100%); ~~hash + row identity/provenance verify fail-closed~~ (đạt).
 
 ### PR56-NEW-008 — Báo cáo test phải phản ánh đúng process
 - **Hiện trạng:** PR body từng gọi full-suite pass trong khi một command khác có failure OCR; đây là lỗi quy trình báo cáo, không phải lỗi code runtime mới.
