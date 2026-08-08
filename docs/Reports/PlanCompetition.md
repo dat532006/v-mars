@@ -12,6 +12,27 @@
 
 3 đợt sơ tuyển → thắng vào bán kết. Điểm cộng dồn/lấy tốt nhất tuỳ thể lệ → **phải xác minh** (xem §1).
 
+> ### ⚠️ Cập nhật 2026-08-08 — nghiên cứu luật AIC 2025 ([chi tiết](aic2025_rules_research_2026-08-08.md))
+>
+> **1. Giờ nộp có thể sai.** Cửa sổ nộp AIC 2025 là **02:00–06:00 UTC = 09:00–13:00
+> sáng giờ VN**, không phải 19g30 tối. Mốc "19g30" trong bảng trên cần truy lại
+> nguồn — nó chi phối toàn bộ runbook §2 (giờ spin-up, giờ đội ngồi sẵn).
+>
+> **2. "Điểm cộng dồn hay lấy tốt nhất" — 2025 là _không cái nào_.** Leaderboard
+> chạy rule `Force_Last`: **lượt nộp cuối cùng được tính**, kể cả khi nó tệ hơn
+> lượt trước. Mỗi gói query có **3 lượt**, và **nộp sai định dạng vẫn tiêu một
+> lượt**. → runbook tối thi phải có quy tắc "không nộp thêm sau bài tốt trừ khi
+> chắc chắn hơn".
+>
+> **3. Điểm public không phải điểm thật.** Public leaderboard chỉ chấm **50%**
+> đáp án; xếp hạng thật dùng 100%. Không tune theo public.
+>
+> **4. Có phase nộp thử nghiệm riêng** (2025: 10 lượt/ngày, ~1 tuần trước lượt
+> tính điểm) → chỗ burn-in định dạng **miễn phí**, phải dùng.
+>
+> **5. Quy mô dữ liệu đầy đủ 2025 = 1.478 video / 324 giờ** (batch 1 hiện có 873)
+> → ảnh hưởng cỡ SSD ở §4/§5.
+
 ---
 
 ## 1. Quyết định cốt lõi phải chốt TRƯỚC — quyết định toàn bộ chi phí
@@ -148,15 +169,30 @@ Lặp lại runbook. Sau đợt 3: nếu vào bán kết → chuyển sang kế 
 
 - Chung kết interactive **có thể bắt buộc VLM local tại chỗ** → cần **1 GPU 24GB tại máy thi** (không CPU-only).
 - Nếu chung kết yêu cầu **giữ ảnh keyframe để VLM đọc tại chỗ** → cần ổ đủ lớn (200–300GB) mang tới nơi thi → đây là lúc SSD rời 1TB phát huy.
+
+> ⚠️ **2026-08-08 — team đang đặt SSD 512GB, không phải 1TB.** Cần tính lại:
+> ước lượng "200–300GB keyframe" ở trên dựa trên **batch 1 (873 video)**. Quy mô
+> đầy đủ AIC 2025 là **1.478 video / 324 giờ** (~1,7×) → keyframe đầy đủ có thể
+> chạm **340–510GB**, tức **vượt 512GB** khi cộng thêm corpus + weights + OS.
+> 512GB vẫn đủ nếu chỉ mang **keyframe đã lọc + `features.npy` + index**
+> (~vài GB), là kịch bản Nhánh A. Chỉ thiếu nếu chung kết bắt giữ **toàn bộ**
+> ảnh gốc. → xác nhận yêu cầu chung kết trước khi chốt dung lượng.
 - Chuẩn bị trước: template + volume tái dùng được, không dựng lại từ đầu.
 
 ---
 
 ## 6. Checklist hành động ngay (tuần này)
 
+- [ ] **Lấy tài liệu BTC công bố 25/07/2026** (phương thức đánh giá + chỉ số chấm
+      điểm + mô tả đề bài) — mốc đã qua, đây là việc gỡ block lớn nhất. Đối chiếu
+      với [nghiên cứu luật 2025](aic2025_rules_research_2026-08-08.md).
+- [ ] **Xác minh giờ nộp thật** (sáng hay 19g30 tối) → sửa runbook §2.
 - [ ] Đọc thể lệ → chốt **Nhánh A hay B**.
 - [ ] Hỏi team ai có **GPU 24GB tại chỗ**.
 - [ ] Mở tài khoản **RunPod + Vast**, nạp credit nhỏ.
-- [ ] Đặt mua **SSD rời 1TB** dùng chung.
+- [x] ~~Đặt mua **SSD rời 1TB** dùng chung~~ → team đã đặt **512GB** (xem cảnh báo §5).
 - [ ] Test **script prep** trên ~5 video (máy rẻ) trước khi thuê 4090.
 - [ ] Ngày 8/8: tạo **volume RunPod** + đóng **Docker template**.
+- [ ] **R1/R2 (mới, P0, không cần GPU):** viết adapter xuất định dạng nộp chính
+      thức (per-query CSV, không header, thư mục `submission/`, zip) + validator
+      profile `--official`. Hiện repo **chưa có** bước này.

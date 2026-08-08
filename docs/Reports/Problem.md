@@ -75,10 +75,31 @@ API auth và KPI contract là quyết định của người.
 
 ## Nhóm A — Chờ BTC trả lời (không thể tự quyết)
 
+> **Cập nhật 2026-08-08 — nghiên cứu luật AIC 2025 đã gỡ phần lớn nhóm này.**
+> Luật gốc mùa 2025 đọc được công khai từ Codabench comp. 10187 (`vnaic`).
+> BTC 2026 đã nói bản chất bài toán "không có nhiều thay đổi so với các năm
+> trước", nên đây là nguồn tốt nhất đang có — nhưng **là luật 2025, chưa phải
+> 2026**. Chi tiết + mức tin cậy từng mục:
+> [aic2025_rules_research_2026-08-08.md](aic2025_rules_research_2026-08-08.md).
+>
+> **Việc chặn lớn nhất còn lại không phải kỹ thuật:** BTC cam kết công bố
+> phương thức đánh giá và chỉ số chấm điểm **chậm nhất 25/07/2026** (bảng tổng
+> hợp thắc mắc thí sinh, dòng 12) — mốc này **đã qua**. Phải đi lấy tài liệu đó
+> và đối chiếu lại toàn bộ kết luận dưới đây.
+
 ### P0-03 — Schema file nộp chính thức + upload dry-run
 - **Hiện trạng:** `backend/aic/submission.py` dùng adapter `aic_ranked_csv` tự định nghĩa (cột `query_id,rank,video_id,frame_id,answer_text`). Đã có sẵn seam `export_answers_*` để thay adapter mà không sửa caller.
-- **Chặn bởi:** BTC chưa công bố định dạng file Codabench/upload chính thức (câu hỏi Q-03).
-- **Ai gỡ được:** BTC cung cấp spec + sample file; hoặc team truy cập được platform để thử.
+- **Cập nhật 2026-08-08 — có spec 2025 🟢:** một `.csv` **cho mỗi query**, tên
+  `query-<N>-{kis,qa,trake}.csv`, **không header**, UTF-8, ≤100 dòng, thứ hạng =
+  thứ tự dòng. `KIS: <video>, <frame_idx>` · `QA: <video>, <frame_idx>, <answer>`
+  (≤100 ký tự) · `TRAKE: <video>, <frame_1>, ..., <frame_N>`. Tất cả nằm trong
+  thư mục **`submission`**, zip cả thư mục, chỉ nhận `.zip`. Video **không** có
+  `.mp4`.
+- **Khoảng cách thật:** repo **chưa có** writer per-query / thư mục `submission/`
+  / bước zip nào (`grep zipfile` chỉ ra `.venv`). Định dạng nội bộ vẫn dùng
+  được cho eval/fusion; thiếu **adapter cuối** — đúng chỗ seam `export_answers_*`
+  đã chừa sẵn. → việc code, làm được ở nhà (R1/R2).
+- **Chặn bởi:** còn lại chỉ là xác nhận spec 2026 không đổi so với 2025.
 - **Acceptance:** byte/schema parity với sample BTC; upload dry-run thành công; thêm versioned official adapter.
 
 ### P0-02 (phần còn lại) — Q&A matcher parity với BTC
@@ -89,18 +110,52 @@ API auth và KPI contract là quyết định của người.
 
 ### P0-06 — Tính hợp lệ của frame ID nội suy (densify)
 - **Đã làm:** mapped-only là mặc định ở domain layer `fill_slots_dense`, `run_query`, CLI search và validator profile `--prequal` — không chỉ ở CLI. Chỉ legacy plan tường minh mới phát frame nội suy và luôn có observability/cảnh báo.
-- **Chặn bởi:** BTC chưa xác nhận có chấp nhận integer frame_id giữa hai keyframe hay chỉ nhận mapped frame (Q-05).
+- **Cập nhật 2026-08-08 — luật 2025 nói frame nội suy HỢP LỆ 🟢:** điều kiện
+  đúng là `id ∈ [s, e]` (nguyên văn *"nằm trong khoảng đáp án đúng"*), tức một
+  **khoảng**, không phải khớp đúng keyframe BTC phát. Mapped-only vì thế **an
+  toàn nhưng bảo thủ quá mức**; bật `density > 1` là hợp lệ về luật.
+- **Chặn bởi:** không còn chặn về tính hợp lệ. Chặn còn lại là **Q-01 — độ rộng
+  `[s,e]`**, BTC chưa công bố. Range rộng → nội suy gần như miễn phí; range hẹp
+  → dễ trượt. Chưa đủ cơ sở để đổi default.
 - **Ai gỡ được:** BTC trả lời Q-05 hoặc cung cấp official validator/golden submission để kiểm.
 - **Acceptance:** official validator chấp nhận sample nội suy → có thể bật lại density > 1 an toàn.
 
 ### P1-10 (phần còn lại) — BTC chấm TRAKE tuple sai cardinality thế nào
 - **Đã làm:** validator (`--query-manifest`) hard-error khi số frame != `n_events`. **Không** đụng `rscore_trake` (giữ hành vi index-aligned) vì cách BTC xử lý chưa rõ.
-- **Chặn bởi:** BTC chưa nói tuple thiếu/thừa event bị 0 hay chấm partial (Q-08).
-- **Ai gỡ được:** BTC trả lời Q-08.
+- **Cập nhật 2026-08-08 — cả hai quyết định đều đúng 🟢:** luật 2025 chấm TRAKE
+  **partial theo tỉ lệ** `(1/N) Σ_j 𝟙(id_j ∈ [s_j, e_j])`, video sai → 0. Tức
+  `rscore_trake` index-aligned là đúng, **không cần strict mode**. Song song,
+  format gate vẫn phải chặt: *"Số lượng Frame ID phải khớp với số events"* và
+  "TRAKE sai số frame" nằm trong 5 lỗi thường gặp BTC liệt kê → hard-error của
+  validator đúng chủ trương.
+- **Chặn bởi:** 🟡 chỉ còn: file sai số frame bị reject **cả submission** hay chỉ query đó bị 0.
 - **Acceptance:** scorer khớp hành vi official; nếu BTC = "0 khi sai N" thì thêm strict mode vào `rscore_trake`.
 
 ### Các câu hỏi BTC còn treo (từ FINAL_REPORT.md)
-Q-01 range width mỗi task · Q-02 duplicate answer policy · Q-04 duplicate frame policy · Q-07 batch 2 schema/order/release · Q-09 runtime/memory/file/deadline. Tất cả cần BTC; không có tác động code cho tới khi có câu trả lời.
+
+**Cập nhật 2026-08-08** sau khi đọc luật AIC 2025:
+
+| Q | Nội dung | Trạng thái mới |
+|---|---|---|
+| Q-01 | Range width mỗi task | 🔴 **vẫn hở** — xác nhận **có** range `[s,e]`, không rõ rộng bao nhiêu. Đây là biến chặn P0-06/densify. |
+| Q-02 | Duplicate answer policy | 🟡 luật không nêu phạt; Final Score lấy `max` trên top-k nên trùng chỉ **phí slot**, không trừ điểm. |
+| Q-04 | Duplicate frame policy | 🟡 như Q-02. |
+| Q-06 | Thuật toán khớp answer Q&A | 🔴 **vẫn hở** — luật 2025 tự mâu thuẫn: một chỗ "so sánh dưới dạng chuỗi chính xác", chỗ khác "chính xác về mặt ngữ nghĩa". Giữ `exact` mặc định + `provisional` sau cờ là đúng. |
+| Q-07 | Batch 2 schema/order/release | 🔴 không có thông tin 2026. 🟡 quy mô 2025 = **1.478 video / 324 giờ** → batch 2 ước ~600 video nữa (batch 1 = 873). |
+| Q-09 | Runtime/memory/file/deadline | 🟢 **phần lớn đã có** — xem mục "Nhịp nộp bài" dưới. |
+
+#### Q-09 — nhịp nộp bài và giới hạn (luật 2025) 🟡
+Sơ tuyển 2025 có **3 gói query**, mỗi gói **3 lượt nộp**, cộng một phase
+**nộp thử nghiệm** riêng (10 lượt/ngày, ~1 tuần) để burn-in định dạng miễn phí.
+Time limit chấm: 600 s (lượt 1) → 1200 s (lượt 2) → 1600 s (lượt 3). Không nêu
+giới hạn RAM.
+
+Ba rủi ro vận hành, mức nghiêm trọng cao:
+1. 🔴 **Lượt nộp CUỐI được tính, không phải lượt tốt nhất** (`Force_Last`).
+   Nộp thử sau khi đã có bài tốt = **mất điểm**.
+2. 🔴 **Nộp sai định dạng vẫn tiêu một lượt** trong 3 lượt.
+3. 🟡 **Public leaderboard chỉ dùng 50% đáp án**, private dùng 100% → **không
+   được tune theo điểm public**.
 
 ---
 
