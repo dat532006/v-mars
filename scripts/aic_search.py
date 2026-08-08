@@ -145,6 +145,7 @@ def warn_long_query(qid: str, text: str) -> None:
             "shortening or splitting the description."
         )
 
+
 REVIEW_FIELDNAMES = [
     "query_id",
     "rank",
@@ -442,9 +443,7 @@ def main() -> None:
         )
     objects = None
     if args.use_objects:
-        objects = ObjectIndex.load(
-            args.objects_index, verify_hash=not args.skip_objects_hash_check
-        )
+        objects = ObjectIndex.load(args.objects_index, verify_hash=not args.skip_objects_hash_check)
         corpus_videos = {row.video_id for row in corpus.rows}
         covered = len(objects.videos_covered & corpus_videos)
         pct = 100.0 * covered / len(corpus_videos) if corpus_videos else 0.0

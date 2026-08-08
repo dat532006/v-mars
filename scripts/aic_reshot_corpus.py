@@ -30,8 +30,6 @@ import argparse
 import sys
 from pathlib import Path
 
-import numpy as np
-
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from backend.aic.corpus import (  # noqa: E402
@@ -101,8 +99,12 @@ def main() -> None:
     ap.add_argument("--out-dir", help="destination corpus dir (omit for a read-only sweep)")
     ap.add_argument("--cos-threshold", type=float, help="new adjacent-cosine shot threshold")
     ap.add_argument("--time-gap", type=float, default=SHOT_TIME_GAP_S)
-    ap.add_argument("--target-shots", type=int, help="binary-search a threshold to hit ~this many shots")
-    ap.add_argument("--sweep", help="comma-separated thresholds to report shot counts for (no write)")
+    ap.add_argument(
+        "--target-shots", type=int, help="binary-search a threshold to hit ~this many shots"
+    )
+    ap.add_argument(
+        "--sweep", help="comma-separated thresholds to report shot counts for (no write)"
+    )
     ap.add_argument(
         "--skip-hash-check",
         action="store_true",
@@ -125,7 +127,9 @@ def main() -> None:
         print(f"[reshot] sweep (time_gap={args.time_gap}s):")
         for thr in _parse_floats(args.sweep):
             _, n_shots = reassign_shots(corpus, thr, args.time_gap)
-            print(f"  cos_threshold={thr:.3f} -> {n_shots} shots ({n_shots / n_frames:.3f} shots/frame)")
+            print(
+                f"  cos_threshold={thr:.3f} -> {n_shots} shots ({n_shots / n_frames:.3f} shots/frame)"
+            )
         if not args.out_dir:
             return
 

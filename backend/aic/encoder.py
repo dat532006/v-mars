@@ -235,7 +235,9 @@ class SiglipTextEncoder:
     # query_chunk.split_for_context.
     max_content_tokens: ClassVar[int] = 63
 
-    def __init__(self, model_name: str = "google/siglip2-base-patch16-224", device: str = "cpu") -> None:
+    def __init__(
+        self, model_name: str = "google/siglip2-base-patch16-224", device: str = "cpu"
+    ) -> None:
         self.model_name = model_name
         # Short name = embed_space id, so a corpus built with --embed-space
         # siglip2-base-patch16-224 matches an encoder loaded from the full path.

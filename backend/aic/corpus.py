@@ -395,7 +395,9 @@ def concat_corpora(corpora: list[Corpus]) -> Corpus:
     # two different encoders would silently corrupt cosine search.
     spaces = {c.embed_space for c in corpora}
     if len(spaces) > 1:
-        raise ValueError(f"cannot merge corpora from different embed_space values: {sorted(spaces)}")
+        raise ValueError(
+            f"cannot merge corpora from different embed_space values: {sorted(spaces)}"
+        )
     embed_space = corpora[0].embed_space if corpora else ""
     model_name = corpora[0].model_name if corpora else ""
 

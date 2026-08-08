@@ -85,9 +85,7 @@ class OfficialExportTests(unittest.TestCase):
     def test_zip_contains_the_submission_folder_not_loose_files(self):
         answers = {"q101": [KISAnswer("L01_V028", 10)]}
         zip_path = self.tmp / "submission.zip"
-        export_answers_aic_official(
-            answers, {"q101": "kis"}, self.tmp, zip_path=zip_path
-        )
+        export_answers_aic_official(answers, {"q101": "kis"}, self.tmp, zip_path=zip_path)
         with zipfile.ZipFile(zip_path) as archive:
             names = archive.namelist()
         self.assertEqual(names, ["submission/query-101-kis.csv"])
@@ -169,9 +167,7 @@ class OfficialValidatorTests(unittest.TestCase):
         self.assertIn("submission/", self._messages(result))
 
     def test_header_row_detected(self):
-        path = self._zip(
-            {"submission/query-101-kis.csv": b"video_id,frame_id\r\nL01_V028,1\r\n"}
-        )
+        path = self._zip({"submission/query-101-kis.csv": b"video_id,frame_id\r\nL01_V028,1\r\n"})
         result = validate_official_submission(path)
         self.assertFalse(result["valid"])
         self.assertIn("header", self._messages(result))

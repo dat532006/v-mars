@@ -44,7 +44,9 @@ def main() -> None:
     args = parser.parse_args()
 
     src = Path(args.src)
-    entries = [json.loads(line) for line in src.read_text(encoding="utf-8").splitlines() if line.strip()]
+    entries = [
+        json.loads(line) for line in src.read_text(encoding="utf-8").splitlines() if line.strip()
+    ]
 
     queries_rows: list[dict] = []
     gt_rows: list[dict] = []

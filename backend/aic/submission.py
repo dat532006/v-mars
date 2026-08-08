@@ -148,9 +148,7 @@ def official_filename(query_id: str, query_type: str) -> str:
     """
     query_type = query_type.lower()
     if query_type not in OFFICIAL_QUERY_TYPES:
-        raise ValueError(
-            f"{query_id}: query type {query_type!r} not one of {OFFICIAL_QUERY_TYPES}"
-        )
+        raise ValueError(f"{query_id}: query type {query_type!r} not one of {OFFICIAL_QUERY_TYPES}")
     match = re.search(r"(\d+)$", query_id)
     stem = match.group(1) if match else query_id
     return f"query-{stem}-{query_type}.csv"
@@ -167,10 +165,14 @@ def _validate_official(
     _validate_answers(dict(query_answers))
     for query_id, answers in query_answers.items():
         if query_id not in query_types:
-            raise ValueError(f"{query_id}: no query type given (need one of {OFFICIAL_QUERY_TYPES})")
+            raise ValueError(
+                f"{query_id}: no query type given (need one of {OFFICIAL_QUERY_TYPES})"
+            )
         declared = query_types[query_id].lower()
         if declared not in OFFICIAL_QUERY_TYPES:
-            raise ValueError(f"{query_id}: query type {declared!r} not one of {OFFICIAL_QUERY_TYPES}")
+            raise ValueError(
+                f"{query_id}: query type {declared!r} not one of {OFFICIAL_QUERY_TYPES}"
+            )
         for answer in answers:
             actual = _TYPE_BY_ANSWER[type(answer)]
             if actual != declared:
@@ -233,9 +235,7 @@ def export_answers_aic_official(
     zip_path.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for target in sorted(written):
-            info = zipfile.ZipInfo(
-                f"{SUBMISSION_DIR_NAME}/{target.name}", date_time=_ZIP_TIMESTAMP
-            )
+            info = zipfile.ZipInfo(f"{SUBMISSION_DIR_NAME}/{target.name}", date_time=_ZIP_TIMESTAMP)
             info.compress_type = zipfile.ZIP_DEFLATED
             archive.writestr(info, target.read_bytes())
     return zip_path

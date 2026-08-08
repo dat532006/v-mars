@@ -142,7 +142,9 @@ def _write_video_npy(out_dir: Path, video_id: str, block: np.ndarray) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Re-embed AIC keyframes with a multilingual encoder")
+    parser = argparse.ArgumentParser(
+        description="Re-embed AIC keyframes with a multilingual encoder"
+    )
     parser.add_argument("--keyframes-dir", default=str(DEFAULT_KEYFRAMES_DIR))
     parser.add_argument("--map-dir", default=str(DEFAULT_MAP_KEYFRAMES_DIR))
     parser.add_argument("--out", default=str(DEFAULT_OUT_DIR))
@@ -237,10 +239,13 @@ def main() -> None:
                 eta = (total_frames - filled) / rate if rate else 0.0
                 print(
                     f"[embed] {next_span}/{len(spans)} {video.video_id} "
-                    f"| {filled}/{total_frames} @ {rate:.1f} img/s | ETA {eta/60:.1f} min",
+                    f"| {filled}/{total_frames} @ {rate:.1f} img/s | ETA {eta / 60:.1f} min",
                     flush=True,
                 )
-    print(f"[embed] done: {filled} images in {(time.time()-t0)/60:.1f} min → {out_dir} (dim={dim})", flush=True)
+    print(
+        f"[embed] done: {filled} images in {(time.time() - t0) / 60:.1f} min → {out_dir} (dim={dim})",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":

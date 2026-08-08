@@ -698,7 +698,11 @@ def validate_official_submission(
                 )
             if qtype == "kis" and len(row) != 2:
                 errors.append(
-                    {"row": idx, "field": name, "message": f"KIS row needs 2 fields, got {len(row)}"}
+                    {
+                        "row": idx,
+                        "field": name,
+                        "message": f"KIS row needs 2 fields, got {len(row)}",
+                    }
                 )
             elif qtype == "qa":
                 if len(row) != 3:

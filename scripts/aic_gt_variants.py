@@ -98,7 +98,9 @@ def shift_center(t: float, kf_times: list[float], mode: str, rng: random.Random)
     raise ValueError(f"unknown center mode {mode!r} (use one of {CENTER_MODES})")
 
 
-def _apply(row: dict, kmap: KeyframeMap, mode: str, width: float | None, rng: random.Random) -> dict:
+def _apply(
+    row: dict, kmap: KeyframeMap, mode: str, width: float | None, rng: random.Random
+) -> dict:
     """Return a copy of a timestamp row with its center(s) shifted / width set."""
     out = dict(row)
     kf_times = _keyframe_times(kmap, row["video_id"]) if row["video_id"] in kmap else []
