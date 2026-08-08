@@ -73,6 +73,61 @@ API auth và KPI contract là quyết định của người.
 
 ---
 
+## Cập nhật 2026-08-08 (đợt 5) — tài liệu BTC 2026 chính thức
+
+Nguồn: `docs/Competition/Thong tin vong So tuyen AIC2026.pdf` (6 trang, BTC phát).
+Tài liệu này **xác nhận cho 2026** phần lớn những gì nghiên cứu luật 2025 đã
+suy ra — nâng các mục đó từ 🟡 lên 🟢 — nhưng **không** có định dạng file nộp.
+
+**Chốt được cho 2026:**
+- **Công thức chấm điểm y hệt:** `R@k = max_{1≤i≤k} R-Score`, k ∈ {1,5,20,50,100},
+  `Final Score = (1/5) Σ R@k`. `backend/aic/scoring.py` **đúng nguyên xi**.
+- **Q-05 đóng 🟢:** `id ∈ [s,e]` — một **khoảng**. KIS còn nói rõ "chỉ ra một
+  khung hình **bất kỳ** thuộc đoạn video đó". Frame nội suy **hợp lệ**.
+- **Q-08 đóng 🟢:** TRAKE = `(1/N) Σ_j I(id_j ∈ [s_j,e_j])`, video sai → 0.
+  Ví dụ trong tài liệu cho R-Score = 3/4 = 0.75. `rscore_trake` **đúng**.
+- **Q-06 gỡ phần lớn 🟢:** answer khớp **"về mặt ngữ nghĩa"**, và ví dụ chính
+  thức nhận **cả `"5"` lẫn `"Năm"`** → `provisional_answer_matches` (số↔chữ
+  VI/EN) là **đúng hướng**, nên cân nhắc bật mặc định. Vẫn chưa có scorer để
+  đạt parity tuyệt đối.
+- **Q-07 🟡:** xác nhận data hiện tại **chính là batch 1 của AIC 2025**; batch 2
+  "dự kiến thông báo trong thời gian tới".
+- **Vòng sơ tuyển có ĐỦ CẢ 3 loại truy vấn** (KIS + Q&A + TRAKE), không phải
+  chỉ Textual KIS như tin tức 2025 gợi ý → TRAKE có trọng số thật ngay đợt 1.
+- **Dữ liệu thi chính thức là VIDEO**; keyframe/objects/CLIP features BTC phát
+  chỉ là "hỗ trợ xây dựng giải pháp mẫu" → **được phép tự trích keyframe dày hơn**.
+
+### 🔴 Phát hiện lớn nhất — mapped-only đặt trần cứng lên TRAKE
+
+Tài liệu nói đoạn `[s_j, e_j]` của mỗi khoảnh khắc ngữ nghĩa TRAKE **"thường
+rất ngắn, thông thường là dưới 10 frame"** (ví dụ trong tài liệu: `[95,105]`,
+`[145,155]` — rộng 11 frame).
+
+Đo mật độ keyframe BTC thật trên 873 video (`data/map-keyframes-aic25-b1`,
+175.834 khoảng dương): **median 56 frame ≈ 2,24 s giữa hai keyframe** (mean
+69,3; mode 150 frame xuất hiện 18.182 lần). Suy ra xác suất một keyframe
+**mapped** rơi vào cửa sổ GT:
+
+| Độ rộng cửa sổ | @25fps | P(có keyframe mapped bên trong) |
+|---:|---:|---:|
+| 5 frame | 0,20 s | **20,4%** |
+| **10 frame (TRAKE)** | 0,40 s | **30,8%** |
+| 25 frame | 1,00 s | 53,4% |
+| 101 frame | 4,04 s | 92,4% |
+
+→ **Với `mapped-only`, TRAKE bị chặn ở ~31% mỗi event kể cả khi retrieval và
+định vị thời gian hoàn hảo.** Đây là trần do chính chính sách của mình đặt ra,
+không phải do model. Mà Q-05 vừa xác nhận nội suy là hợp lệ → **bật nội suy cho
+TRAKE là việc P0, không còn là tuỳ chọn.**
+
+Với KIS/Q&A thì ngược lại: nếu `[s,e]` rộng cỡ ví dụ Q&A trong tài liệu
+(`[800,900]` = 101 frame) thì mapped-only đã phủ 92% — không gấp.
+
+**Việc phát sinh:** R6 — bật `density > 1` cho nhánh TRAKE và đo lại; R7 — cân
+nhắc tự trích keyframe dày hơn từ video gốc (tài liệu cho phép tường minh).
+
+---
+
 ## Nhóm A — Chờ BTC trả lời (không thể tự quyết)
 
 > **Cập nhật 2026-08-08 — nghiên cứu luật AIC 2025 đã gỡ phần lớn nhóm này.**
