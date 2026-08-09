@@ -63,6 +63,8 @@ from backend.aic.query_lang import (  # noqa: E402
 from backend.aic.retrieval import (  # noqa: E402
     DEFAULT_LEXICAL_MODE,
     LEXICAL_MODES,
+    METADATA_BOOST_WEIGHT,
+    OBJECT_BOOST_WEIGHT,
     retrieve_candidates,
 )
 from backend.aic.scoring import KISAnswer, QAAnswer  # noqa: E402
@@ -183,6 +185,8 @@ def run_query(
     lexical_text: str | None = None,
     lexical_mode: str = DEFAULT_LEXICAL_MODE,
     query_chunking: str = DEFAULT_QUERY_CHUNKING,
+    boost_weight: float = METADATA_BOOST_WEIGHT,
+    object_boost_weight: float = OBJECT_BOOST_WEIGHT,
 ) -> list[SlotFrame]:
     """Encode ``vector_text`` for CLIP search; boost with ``lexical_text``.
 
@@ -192,6 +196,10 @@ def run_query(
     query over the tower's token budget is handled — see
     ``encode_chunked_query``; default "off" preserves today's silent-truncation
     behavior exactly.
+
+    ``boost_weight``/``object_boost_weight`` default to the module constants in
+    ``retrieval.py``; they are exposed so the un-ablated weights (P2-05) can be
+    swept from the CLI without editing source.
     """
     query_vec = encode_chunked_query(encoder, vector_text, mode=query_chunking)
     candidates = retrieve_candidates(
@@ -200,7 +208,9 @@ def run_query(
         top_k=CANDIDATE_POOL_SIZE,
         query_text=lexical_text if lexical_text is not None else vector_text,
         media=media,
+        boost_weight=boost_weight,
         objects=objects,
+        object_boost_weight=object_boost_weight,
         lexical_mode=lexical_mode,
     )
     return fill_slots_dense(candidates, spans, density_plan=density_plan)
@@ -381,6 +391,21 @@ def main() -> None:
         "(the original unweighted token fraction, for ablation)",
     )
     parser.add_argument(
+        "--boost-weight",
+        type=float,
+        default=METADATA_BOOST_WEIGHT,
+        help=f"weight of the metadata (title/description) soft boost "
+        f"(default {METADATA_BOOST_WEIGHT}); 0 disables it. Exposed for the "
+        f"P2-05 ablation — the default was never swept against real GT.",
+    )
+    parser.add_argument(
+        "--object-boost-weight",
+        type=float,
+        default=OBJECT_BOOST_WEIGHT,
+        help=f"weight of the object-detection soft boost (default "
+        f"{OBJECT_BOOST_WEIGHT}); 0 disables it. Only applies with --use-objects.",
+    )
+    parser.add_argument(
         "--encoder",
         choices=["auto", "clip", "multilingual", "siglip"],
         default="auto",
@@ -490,6 +515,8 @@ def main() -> None:
             objects,
             lexical_mode=args.lexical_mode,
             query_chunking=args.query_chunking,
+            boost_weight=args.boost_weight,
+            object_boost_weight=args.object_boost_weight,
         )
         interpolated = count_interpolated(slots)
         level = "WARNING: " if interpolated else ""
@@ -547,6 +574,8 @@ def main() -> None:
                 lexical_text=lexical_text,
                 lexical_mode=args.lexical_mode,
                 query_chunking=args.query_chunking,
+                boost_weight=args.boost_weight,
+                object_boost_weight=args.object_boost_weight,
             )
             interpolated = count_interpolated(slots)
             level = "WARNING: " if interpolated else ""
