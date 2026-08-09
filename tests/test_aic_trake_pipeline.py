@@ -1,0 +1,222 @@
+"""Tests for the end-to-end TRAKE submission pipeline (A2 fix for D-05)."""
+
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from backend.aic.corpus import Corpus, CorpusRow  # noqa: E402
+from scripts.aic_trake import (  # noqa: E402
+    dp_align,
+    group_rows_by_video,
+    rank_candidate_videos,
+    stage2_event_candidates,
+)
+from scripts.validate_submission import validate_aic_ranked_csv  # noqa: E402
+
+
+def _row(row: int, video_id: str, n: int, frame_idx: int, shot_id: int = 0) -> CorpusRow:
+    return CorpusRow(
+        row=row,
+        video_id=video_id,
+        n=n,
+        frame_idx=frame_idx,
+        pts_time=frame_idx / 25.0,
+        shot_id=shot_id,
+    )
+
+
+class DpAlignTests(unittest.TestCase):
+    def test_monotonic_path_for_clean_signal(self) -> None:
+        # 4 events, keyframes 0..9; the true moments are at indices 1,4,6,8
+        # with a strong signal there and noise elsewhere.
+        k, n = 10, 4
+        scores = np.random.default_rng(0).normal(scale=0.05, size=(k, n)).astype(np.float32)
+        true_idx = [1, 4, 6, 8]
+        for j, i in enumerate(true_idx):
+            scores[i, j] = 1.0
+        best_score, path = dp_align(scores)
+        self.assertEqual(path, true_idx)
+        self.assertGreater(best_score, 3.9)  # ~4 * 1.0 minus noise
+
+    def test_path_is_strictly_increasing(self) -> None:
+        rng = np.random.default_rng(1)
+        scores = rng.normal(size=(20, 5)).astype(np.float32)
+        _, path = dp_align(scores)
+        self.assertEqual(path, sorted(path))
+        self.assertEqual(len(path), len(set(path)))
+
+    def test_insufficient_keyframes_returns_no_path(self) -> None:
+        # 3 keyframes, but 5 events -> no strictly-increasing 5-path exists.
+        scores = np.zeros((3, 5), dtype=np.float32)
+        best_score, path = dp_align(scores)
+        self.assertEqual(best_score, float("-inf"))
+        self.assertEqual(path, [])
+
+    def test_single_event_picks_the_max(self) -> None:
+        scores = np.array([[0.1], [0.9], [0.3]], dtype=np.float32)
+        best_score, path = dp_align(scores)
+        self.assertEqual(path, [1])
+        self.assertAlmostEqual(best_score, 0.9, places=5)
+
+
+class GroupRowsByVideoTests(unittest.TestCase):
+    def test_groups_and_sorts_by_n(self) -> None:
+        rows = [
+            _row(0, "v1", 3, 300),
+            _row(1, "v1", 1, 100),
+            _row(2, "v2", 1, 50),
+            _row(3, "v1", 2, 200),
+        ]
+        corpus = Corpus(features=np.zeros((4, 4), dtype="float32"), rows=rows)
+        by_video = group_rows_by_video(corpus)
+        self.assertEqual([r.n for r in by_video["v1"]], [1, 2, 3])
+        self.assertEqual([r.n for r in by_video["v2"]], [1])
+
+
+class RankCandidateVideosTests(unittest.TestCase):
+    def test_ranks_video_with_true_ordered_signal_first(self) -> None:
+        rng = np.random.default_rng(2)
+        rows: list[CorpusRow] = []
+        row_cursor = 0
+        by_video: dict[str, list[CorpusRow]] = {}
+        n_events = 3
+        n_rows_total = 60
+        scores_all = rng.normal(scale=0.05, size=(n_rows_total, n_events)).astype(np.float32)
+
+        for v in range(5):
+            video_id = f"v{v}"
+            video_rows = []
+            for i in range(10):
+                r = _row(row_cursor, video_id, i + 1, i * 10)
+                rows.append(r)
+                video_rows.append(r)
+                row_cursor += 1
+            by_video[video_id] = video_rows
+
+        # Plant a clean increasing 3-event signal only in v2.
+        target_rows = by_video["v2"]
+        for j, local_i in enumerate([1, 5, 8]):
+            scores_all[target_rows[local_i].row, j] = 1.0
+
+        ranked = rank_candidate_videos(scores_all, by_video, n_events, stage1_videos=5)
+        self.assertTrue(ranked)
+        self.assertEqual(ranked[0][0], "v2")
+
+    def test_excludes_videos_shorter_than_n_events(self) -> None:
+        rows = [_row(0, "short", 1, 0)]
+        by_video = {"short": rows}
+        scores_all = np.zeros((1, 3), dtype=np.float32)
+        ranked = rank_candidate_videos(scores_all, by_video, n_events=3, stage1_videos=5)
+        self.assertEqual(ranked, [])
+
+
+class Stage2EventCandidatesTests(unittest.TestCase):
+    def test_windows_respect_dp_path_boundaries(self) -> None:
+        rows = [_row(i, "v1", i + 1, i * 10) for i in range(10)]
+        sub_scores = np.random.default_rng(3).normal(size=(10, 3)).astype(np.float32)
+        path = [1, 5, 8]
+        candidates = stage2_event_candidates(rows, sub_scores, path)
+        self.assertEqual(len(candidates), 3)
+        # Event 0 window: [0, path[1]-1] = [0, 4]
+        for c in candidates[0]:
+            self.assertLessEqual(c.frame_id, rows[4].frame_idx)
+        # Event 1 window: [path[0]+1, path[2]-1] = [2, 7]
+        for c in candidates[1]:
+            self.assertGreaterEqual(c.frame_id, rows[2].frame_idx)
+            self.assertLessEqual(c.frame_id, rows[7].frame_idx)
+        # Event 2 window: [path[1]+1, 9] = [6, 9]
+        for c in candidates[2]:
+            self.assertGreaterEqual(c.frame_id, rows[6].frame_idx)
+
+    def test_candidates_sorted_best_first(self) -> None:
+        rows = [_row(i, "v1", i + 1, i * 10) for i in range(6)]
+        sub_scores = np.array(
+            [[0.1], [0.9], [0.3], [0.5], [0.2], [0.05]], dtype=np.float32
+        )  # single event, no path bounds
+        candidates = stage2_event_candidates(rows, sub_scores, path=[2])
+        scores = [c.score for c in candidates[0]]
+        self.assertEqual(scores, sorted(scores, reverse=True))
+
+
+class RunTrakeQueryIntegrationTests(unittest.TestCase):
+    """End-to-end on a small synthetic corpus, no model/network required."""
+
+    def _build_corpus(self) -> tuple[Corpus, dict[str, list[CorpusRow]]]:
+        rng = np.random.default_rng(42)
+        dim = 8
+        rows: list[CorpusRow] = []
+        blocks: list[np.ndarray] = []
+        row_cursor = 0
+        for v in range(8):
+            video_id = f"v{v}"
+            n_kf = 30
+            block = rng.normal(size=(n_kf, dim)).astype(np.float32)
+            block /= np.linalg.norm(block, axis=1, keepdims=True)
+            for i in range(n_kf):
+                rows.append(_row(row_cursor, video_id, i + 1, i * 10, shot_id=i))
+                row_cursor += 1
+            blocks.append(block)
+        features = np.vstack(blocks)
+        corpus = Corpus(features=features, rows=rows)
+        return corpus, group_rows_by_video(corpus)
+
+    def test_end_to_end_produces_valid_submission(self) -> None:
+        from scripts.aic_trake import run_trake_query
+
+        corpus, by_video = self._build_corpus()
+
+        class FakeEncoder:
+            def encode(self, texts: list[str]) -> np.ndarray:
+                rng = np.random.default_rng(7)
+                vecs = rng.normal(size=(len(texts), corpus.dim)).astype(np.float32)
+                return vecs / np.linalg.norm(vecs, axis=1, keepdims=True)
+
+        answers = run_trake_query(
+            events=["e1", "e2", "e3", "e4"],
+            encoder=FakeEncoder(),
+            corpus=corpus,
+            by_video=by_video,
+            stage1_videos=8,
+            hedge_second_video=True,
+        )
+        self.assertLessEqual(len(answers), 100)
+        self.assertGreater(len(answers), 0)
+        for a in answers:
+            self.assertEqual(len(a.frame_ids), 4)
+
+        # Round-trip through the real CSV export + validator.
+        import csv
+        import tempfile
+
+        from backend.aic.submission import export_answers_aic_ranked_csv
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "sub.csv"
+            export_answers_aic_ranked_csv({"t1": answers}, out)
+            result = validate_aic_ranked_csv(str(out))
+            self.assertTrue(result["valid"], result["errors"])
+            with out.open(encoding="utf-8") as f:
+                rows_out = list(csv.DictReader(f))
+            self.assertEqual(len(rows_out), len(answers))
+
+    def test_no_events_returns_empty(self) -> None:
+        from scripts.aic_trake import run_trake_query
+
+        corpus, by_video = self._build_corpus()
+
+        class FakeEncoder:
+            def encode(self, texts: list[str]) -> np.ndarray:
+                return np.zeros((0, corpus.dim), dtype=np.float32)
+
+        answers = run_trake_query([], FakeEncoder(), corpus, by_video)
+        self.assertEqual(answers, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

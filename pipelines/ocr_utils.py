@@ -7,6 +7,7 @@ Fixes:
 - m.1: write_ocr_output / write_combined_sample helpers (tách từ ocr_engine)
 - m.2: lazy import numpy/PIL (--mock không đòi lib nặng)
 """
+
 import json
 import os
 import re
@@ -15,9 +16,16 @@ TIMESTAMP_RE = re.compile(r"_(\d+(?:\.\d+)?)s\.jpg$")
 
 # Mock keywords cho --mock mode
 MOCK_KEYWORDS = [
-    "UBND phuong", "uy ban nhan dan", "Pho bo Nam Dinh", "Da Nang",
-    "xe may do", "VinFast VF8", "Bien hieu cua hang",
-    "Tin tuc thoi su VTV", "Quan pho", "Duong Nguyen Trai",
+    "UBND phuong",
+    "uy ban nhan dan",
+    "Pho bo Nam Dinh",
+    "Da Nang",
+    "xe may do",
+    "VinFast VF8",
+    "Bien hieu cua hang",
+    "Tin tuc thoi su VTV",
+    "Quan pho",
+    "Duong Nguyen Trai",
 ]
 
 
@@ -133,8 +141,10 @@ def write_ocr_output(output_file, video_id, frame_count, frames_map, ocr_results
     }
     with open(output_file, "w", encoding="utf-8") as f:
         json.dump(output_data, f, ensure_ascii=False, indent=2)
-    print(f"  Saved {video_id}: {len(ocr_results)} records, "
-          f"{len(frames_map)} frames w/text / {frame_count} scanned -> {output_file}")
+    print(
+        f"  Saved {video_id}: {len(ocr_results)} records, "
+        f"{len(frames_map)} frames w/text / {frame_count} scanned -> {output_file}"
+    )
 
 
 def write_combined_sample(output_file, release_id, records, scanned):
@@ -167,5 +177,7 @@ def write_combined_sample(output_file, release_id, records, scanned):
     }
     with open(output_file, "w", encoding="utf-8") as f:
         json.dump(output_data, f, ensure_ascii=False, indent=2)
-    print(f"  Sample saved: {len(records)} records, "
-          f"{len(frames_map)} frames w/text / {scanned} scanned -> {output_file}")
+    print(
+        f"  Sample saved: {len(records)} records, "
+        f"{len(frames_map)} frames w/text / {scanned} scanned -> {output_file}"
+    )

@@ -3,6 +3,7 @@
 Computes Character Error Rate and Word Error Rate using
 self-implemented Levenshtein distance (no external deps).
 """
+
 import json
 import os
 import sys
@@ -70,10 +71,6 @@ def load_ocr_output(ocr_dir, video_id):
     return data.get("ocr_details", [])
 
 
-
-
-
-
 def find_ocr_text(ocr_records, frame_id, gt_bbox):
     """Lấy box OVERLAP nhất với bbox ground-truth (IoU>=0.5), KHÔNG cherry-pick CER."""
     cands = [r for r in ocr_records if r["frame_id"] == frame_id]
@@ -125,16 +122,18 @@ def evaluate(gt_path, ocr_dir):
         c_corr = cer(expected, hyp_corrected)
         w_corr = wer(expected, hyp_corrected)
 
-        results.append({
-            "frame_id": frame_id,
-            "expected": expected,
-            "ocr_raw": hyp_text,
-            "ocr_corrected": hyp_corrected,
-            "cer_raw": round(c, 4),
-            "wer_raw": round(w, 4),
-            "cer_corrected": round(c_corr, 4),
-            "wer_corrected": round(w_corr, 4),
-        })
+        results.append(
+            {
+                "frame_id": frame_id,
+                "expected": expected,
+                "ocr_raw": hyp_text,
+                "ocr_corrected": hyp_corrected,
+                "cer_raw": round(c, 4),
+                "wer_raw": round(w, 4),
+                "cer_corrected": round(c_corr, 4),
+                "wer_corrected": round(w_corr, 4),
+            }
+        )
         total_cer += c_corr
         total_wer += w_corr
         total_cer_raw += c
@@ -150,8 +149,8 @@ def evaluate(gt_path, ocr_dir):
 
 def main():
     """CLI entry point for OCR CER/WER evaluation."""
-    if hasattr(sys.stdout, 'reconfigure'):
-        sys.stdout.reconfigure(encoding='utf-8')
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     gt_path = "data/eval/ocr_ground_truth.jsonl"
     ocr_dir = "data/ocr/"
 
@@ -166,31 +165,35 @@ def main():
 
     results, avg_cer, avg_wer, avg_cer_raw = evaluate(gt_path, ocr_dir)
 
-    print(f"\n{'='*80}")
+    print(f"\n{'=' * 80}")
     print(f"OCR CER/WER Evaluation — {len(results)} samples")
-    print(f"{'='*80}")
-    print(f"{'Frame ID':<25} {'Expected':<20} {'OCR Raw':<20} "
-          f"{'CER raw':>8} {'CER corr':>9} {'WER':>6}")
-    print(f"{'-'*25} {'-'*20} {'-'*20} {'-'*8} {'-'*9} {'-'*6}")
+    print(f"{'=' * 80}")
+    print(
+        f"{'Frame ID':<25} {'Expected':<20} {'OCR Raw':<20} "
+        f"{'CER raw':>8} {'CER corr':>9} {'WER':>6}"
+    )
+    print(f"{'-' * 25} {'-' * 20} {'-' * 20} {'-' * 8} {'-' * 9} {'-' * 6}")
 
     for r in results:
         exp = r["expected"][:18]
         raw = r["ocr_raw"][:18]
-        print(f"{r['frame_id']:<25} {exp:<20} {raw:<20} "
-              f"{r['cer_raw']:>7.1%} {r['cer_corrected']:>8.1%} "
-              f"{r['wer_corrected']:>5.1%}")
+        print(
+            f"{r['frame_id']:<25} {exp:<20} {raw:<20} "
+            f"{r['cer_raw']:>7.1%} {r['cer_corrected']:>8.1%} "
+            f"{r['wer_corrected']:>5.1%}"
+        )
 
-    print(f"\n{'='*80}")
+    print(f"\n{'=' * 80}")
     print(f"Average CER (raw):       {avg_cer_raw:.1%}")
     print(f"Average CER (corrected): {avg_cer:.1%}")
     print(f"Average WER (corrected): {avg_wer:.1%}")
     gap = avg_cer_raw - avg_cer
     if gap > 0.05:
-        print(f"\n⚠️  Gazetteer CER gap: {gap:.1%} "
-              f"(raw {avg_cer_raw:.1%} vs corrected {avg_cer:.1%})")
-        print("   If corrected ≪ raw AND GT overlaps gazetteer "
-              "→ possible test leakage!")
-    print(f"{'='*80}")
+        print(
+            f"\n⚠️  Gazetteer CER gap: {gap:.1%} (raw {avg_cer_raw:.1%} vs corrected {avg_cer:.1%})"
+        )
+        print("   If corrected ≪ raw AND GT overlaps gazetteer → possible test leakage!")
+    print(f"{'=' * 80}")
 
 
 if __name__ == "__main__":

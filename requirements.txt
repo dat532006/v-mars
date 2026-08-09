@@ -18,15 +18,25 @@ opencv-python
 faiss-cpu
 open-clip-torch>=2.24.0
 
+# Multilingual / re-embedded retrieval towers and self-hosted VI->EN NMT.
+# Track A (sentence-transformers multilingual CLIP), Track B (vinai vi2en NMT,
+# needs sentencepiece+protobuf or transformers>=5 dies with a confusing
+# "tiktoken is required" error), Track C (SigLIP 2 so400m via transformers).
+# These are core to the fusion retrieval path, NOT the optional VLM rerank below.
+transformers>=4.45
+sentence-transformers
+sentencepiece
+protobuf
+accelerate  # low_cpu_mem_usage weight loading on small-RAM machines
+
 # Pipeline
 scenedetect[opencv]
 
 # Evaluation & fusion
 ranx
 
-# Linting
-ruff
-httpx
+# Dev/test tooling has moved to requirements-dev.txt (ruff, pytest, httpx) so a
+# production install does not pull test-only packages (P3-06).
 
 # OCR (W2)
 paddlepaddle
@@ -39,6 +49,5 @@ ultralytics==8.2.28
 
 # Optional VLM rerank dependencies (W4, gated by ENABLE_VLM_RERANK).
 # Do not install in the CPU sandbox; uncomment only on Kaggle/GPU runtime.
-# transformers
-# accelerate
+# (transformers/accelerate are already required above for the retrieval towers.)
 # qwen-vl-utils

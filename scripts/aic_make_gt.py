@@ -1,0 +1,168 @@
+"""Build AIC-format ground truth from human-noted YouTube timestamps.
+
+This is the Tier-0 path to a real evaluation set (P1-05) that needs **zero**
+extra downloads. Every batch-1 video already ships a ``watch_url`` in
+``media-info`` and a real per-video ``fps`` in ``map-keyframes``. So a human
+can, per query:
+
+    1. open the video's ``watch_url`` (``aic_search --review-out`` already
+       emits a ``youtube_url`` seeked to each reviewable keyframe),
+    2. scrub to the moment the query describes and read the timestamp ``t``
+       (seconds; YouTube shows it, or hover the scrubber),
+    3. record ``t`` here with a half-width ``w`` (in seconds).
+
+This tool turns each ``(query_id, type, video_id, t, w)`` into the official
+``[s, e]`` frame range that ``groundtruth.py`` / ``aic_eval.py`` consume:
+
+    frame = round(t * fps)                    # fps from map-keyframes, verbatim
+    [s, e] = [round((t - w) * fps), round((t + w) * fps)]  # clamped to >= 0
+
+``fps`` is read from the video's own ``map-keyframes`` CSV — never assumed 25
+or 30 (batch 1 has 25.0, 29.97, 30.0, 26.44). We compute the frame index from
+the timestamp here because the moment a human marks is almost never exactly on
+a shipped keyframe; that is the whole point (the GT range is defined on the
+original video's frame axis, not on the keyframe subset — rules 2.1.1 and BTC
+Q&A row 11/§3). The keyframe CSV is used only for its authoritative ``fps``.
+
+Input (JSONL, one object per line)::
+
+    {"query_id": "q1", "type": "kis", "video_id": "L21_V001", "t": 42.5, "w": 2.0}
+    {"query_id": "q2", "type": "qa",  "video_id": "L22_V010", "t": 12.0, "w": 1.5,
+     "answers": ["màu đỏ"]}
+    {"query_id": "t1", "type": "trake", "video_id": "L10_V010",
+     "events": [{"t": 4.0, "w": 0.5}, {"t": 6.2, "w": 0.5}, {"t": 9.0, "w": 0.5}]}
+
+Output: ``data/eval/aic_ground_truth.jsonl`` in the exact schema
+``GroundTruthStore.load`` parses — validated on the way out, so a bad row
+fails here instead of at eval time.
+
+Usage::
+
+    py scripts/aic_make_gt.py data/eval/gt_timestamps.jsonl \\
+        -o data/eval/aic_ground_truth.jsonl
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from backend.aic.groundtruth import (  # noqa: E402
+    GroundTruthEntry,
+    GroundTruthStore,
+    parse_ground_truth_line,
+)
+from backend.aic.keyframe_map import DEFAULT_MAP_KEYFRAMES_DIR, KeyframeMap  # noqa: E402
+
+DEFAULT_OUT = Path("data/eval/aic_ground_truth.jsonl")
+
+
+def time_to_range(t: float, w: float, fps: float) -> list[int]:
+    """``[s, e]`` official frame range for a moment at ``t`` +/- ``w`` seconds.
+
+    Clamped so ``s >= 0``; ``e`` is left unclamped on the high side (the caller
+    does not know the video's last frame here, and an over-long ``e`` only ever
+    makes the range more forgiving, never wrong-way inverted).
+    """
+    if w < 0:
+        raise ValueError(f"half-width w must be >= 0, got {w}")
+    s = max(0, round((t - w) * fps))
+    e = round((t + w) * fps)
+    if e < s:  # only possible via a rounding edge at t≈0
+        e = s
+    return [s, e]
+
+
+def build_entry(row: dict, kmap: KeyframeMap) -> GroundTruthEntry:
+    """Convert one timestamp row into a validated GroundTruthEntry."""
+    query_id = row["query_id"]
+    qtype = row["type"]
+    video_id = row["video_id"]
+
+    if video_id not in kmap:
+        raise ValueError(f"{query_id}: video_id {video_id!r} not in map-keyframes")
+    fps = kmap[video_id].fps
+    if fps <= 0:
+        raise ValueError(f"{query_id}: video {video_id!r} has no usable fps")
+
+    if qtype in ("kis", "qa"):
+        if "t" not in row:
+            raise ValueError(f"{query_id}: {qtype} row needs a 't' (timestamp seconds)")
+        ranges = [time_to_range(float(row["t"]), float(row.get("w", 0.0)), fps)]
+        out: dict = {"query_id": query_id, "type": qtype, "video_id": video_id, "ranges": ranges}
+        if qtype == "qa":
+            answers = row.get("answers") or []
+            if not answers:
+                raise ValueError(f"{query_id}: qa row needs a non-empty 'answers' list")
+            out["answers"] = list(answers)
+    elif qtype == "trake":
+        events = row.get("events") or []
+        if not events:
+            raise ValueError(f"{query_id}: trake row needs a non-empty 'events' list")
+        event_ranges = [
+            time_to_range(float(ev["t"]), float(ev.get("w", 0.0)), fps) for ev in events
+        ]
+        out = {
+            "query_id": query_id,
+            "type": qtype,
+            "video_id": video_id,
+            "event_ranges": event_ranges,
+        }
+    else:
+        raise ValueError(f"{query_id}: unknown type {qtype!r} (kis|qa|trake)")
+
+    # Round-trip through the real parser so this file can never emit a row the
+    # evaluator would reject — same schema, same validation, one source of truth.
+    return parse_ground_truth_line(out)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Timestamps -> AIC ground truth JSONL")
+    parser.add_argument("timestamps_file", help="JSONL of {query_id, type, video_id, t, w, ...}")
+    parser.add_argument("-o", "--output", default=str(DEFAULT_OUT))
+    parser.add_argument("--map-dir", default=str(DEFAULT_MAP_KEYFRAMES_DIR))
+    args = parser.parse_args()
+
+    print(f"[aic_make_gt] loading map-keyframes from {args.map_dir} ...")
+    kmap = KeyframeMap.load(args.map_dir)
+    print(f"[aic_make_gt] {len(kmap)} videos in map")
+
+    entries: dict[str, GroundTruthEntry] = {}
+    problems: list[str] = []
+    with open(args.timestamps_file, encoding="utf-8") as handle:
+        for line_no, line in enumerate(handle, start=1):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                row = json.loads(line)
+                entry = build_entry(row, kmap)
+            except (json.JSONDecodeError, KeyError, ValueError) as exc:
+                problems.append(f"line {line_no}: {exc}")
+                continue
+            if entry.query_id in entries:
+                problems.append(f"line {line_no}: duplicate query_id {entry.query_id!r}")
+                continue
+            entries[entry.query_id] = entry
+
+    for p in problems:
+        print(f"[aic_make_gt]   PROBLEM: {p}")
+    if problems:
+        print(f"[aic_make_gt] FAIL: {len(problems)} bad row(s); no output written")
+        sys.exit(1)
+
+    store = GroundTruthStore(entries)
+    store.save(args.output)
+    by_type: dict[str, int] = {}
+    for e in entries.values():
+        by_type[e.query_type] = by_type.get(e.query_type, 0) + 1
+    counts = ", ".join(f"{t}={n}" for t, n in sorted(by_type.items()))
+    print(f"[aic_make_gt] wrote {args.output} ({len(entries)} queries: {counts})")
+
+
+if __name__ == "__main__":
+    main()

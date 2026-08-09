@@ -8,6 +8,13 @@ requires-python = ">=3.11"
 venv_path = ".venv"
 python_version = "3.11"
 
+[tool.pytest.ini_options]
+# Put the repo root on sys.path so `backend.*` / `scripts.*` / `pipelines.*`
+# import the same way under a bare `pytest` as under `python -m pytest` (the
+# latter adds CWD implicitly, which is why a missing path shim in a test
+# module can pass locally and fail in CI).
+pythonpath = ["."]
+
 [tool.ruff]
 target-version = "py311"
 line-length = 100

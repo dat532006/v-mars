@@ -49,23 +49,33 @@ def parse_args():
         "--sample-rate", type=int, default=1, help="Sampling rate (fps) for scenes > 10s"
     )
     parser.add_argument("--force", action="store_true", help="Re-process even if metadata exists")
-    parser.add_argument("--dense-motion", action="store_true", help="Enable dense sampling in high motion scenes")
+    parser.add_argument(
+        "--dense-motion", action="store_true", help="Enable dense sampling in high motion scenes"
+    )
     parser.add_argument("--dense-fps", type=int, default=3, help="FPS for dense sampling mode")
     parser.add_argument(
-        "--output-frames-dense", type=str, default="data/frames_dense",
-        help="Separate output dir for dense frames (versioned, không lẫn v001)"
+        "--output-frames-dense",
+        type=str,
+        default="data/frames_dense",
+        help="Separate output dir for dense frames (versioned, không lẫn v001)",
     )
     parser.add_argument(
-        "--output-thumbs-dense", type=str, default="data/thumbnails_dense",
-        help="Separate output dir for dense thumbnails"
+        "--output-thumbs-dense",
+        type=str,
+        default="data/thumbnails_dense",
+        help="Separate output dir for dense thumbnails",
     )
     parser.add_argument(
-        "--motion-threshold", type=float, default=8.0,
-        help="Ngưỡng mean abs frame-diff coi là shot chuyển động cao (dense)"
+        "--motion-threshold",
+        type=float,
+        default=8.0,
+        help="Ngưỡng mean abs frame-diff coi là shot chuyển động cao (dense)",
     )
     parser.add_argument(
-        "--max-frames", type=int, default=0,
-        help="Storage guard: chặn nếu ước lượng dense > max-frames (0 = tắt)"
+        "--max-frames",
+        type=int,
+        default=0,
+        help="Storage guard: chặn nếu ước lượng dense > max-frames (0 = tắt)",
     )
     args = parser.parse_args()
     if args.sample_rate <= 0:
@@ -320,8 +330,10 @@ def process_video(video_path: Path, manifest_info: dict, args) -> dict | None:
             frame_resized_ssim = cv2.resize(frame, (336, 336))
 
             # Deduplicate (BỎ QUA ở dense mode để giữ đủ frame N fps, deterministic)
-            if (not args.dense_motion) and last_saved_img is not None and is_duplicate(
-                last_saved_img, frame_resized_ssim, threshold=0.95
+            if (
+                (not args.dense_motion)
+                and last_saved_img is not None
+                and is_duplicate(last_saved_img, frame_resized_ssim, threshold=0.95)
             ):
                 continue
 

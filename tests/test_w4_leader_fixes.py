@@ -115,9 +115,7 @@ class ObjectCriteriaWiringTest(unittest.TestCase):
         request = SearchRequest(query="xe máy màu đỏ")
         results = [{"frame_id": "f1", "channel_scores": {"openclip": 0.8, "asr": 0.6}}]
         warnings: list[str] = []
-        routes._ensure_channel_warnings(
-            request, results, warnings, [{"label": "motorcycle"}]
-        )
+        routes._ensure_channel_warnings(request, results, warnings, [{"label": "motorcycle"}])
         self.assertIn("object_data_not_available", warnings)
 
 
@@ -130,13 +128,11 @@ class VideoPreviewTest(unittest.TestCase):
         clipped_dir.mkdir(parents=True)
         (clipped_dir / "v1.mp4").write_bytes(b"fake")
         self.conn.execute(
-            "INSERT INTO videos(video_id,filename,filepath,duration) "
-            "VALUES('v1','v1.mp4',?,120.0)",
+            "INSERT INTO videos(video_id,filename,filepath,duration) VALUES('v1','v1.mp4',?,120.0)",
             (str(self.video_root / "sample_v001" / "v1.mp4"),),
         )
         self.conn.execute(
-            "INSERT INTO videos(video_id,filename,filepath,duration) "
-            "VALUES('v2','v2.mp4',?,60.0)",
+            "INSERT INTO videos(video_id,filename,filepath,duration) VALUES('v2','v2.mp4',?,60.0)",
             (str(self.video_root / "sample_v001" / "v2.mp4"),),
         )
         self.conn.commit()
@@ -260,37 +256,46 @@ class HitAtKTest(unittest.TestCase):
 
 
 class KpiGateTest(unittest.TestCase):
-    """P0 fix: milestone KPI must NOT be claimable on < 50 GT (QĐ-W4-1)."""
+    """P0 fix: milestone KPI must NOT be claimable on < 50 GT (QĐ-W4-1).
+
+    A5 fix (2026-08-03): the BTC rules PDF supersedes QĐ-W4-1's hit@10/MRR
+    gate with the official 5-step Final Score ladder (strategy doc H5) --
+    `evaluate_kpi` now takes `mean_final_score` instead of
+    `mean_hit10`/`mean_mrr`. This is a rules change, not a regression: the
+    GT-sufficiency honesty gate these tests exist to guard is unchanged,
+    only the scored quantity and its pass threshold (FINAL_SCORE_TARGET =
+    0.50) are different.
+    """
 
     def test_28_gt_real_good_numbers_is_not_claimable(self) -> None:
         from scripts.benchmark import evaluate_kpi
 
-        # Even with passing numbers, 28 GT cannot pass the milestone.
+        # Even with a passing score, 28 GT cannot pass the milestone.
         gt_sufficient, kpi_pass = evaluate_kpi(
-            quality_claimable=True, evaluated_gt_count=28, mean_hit10=0.9, mean_mrr=0.8
+            quality_claimable=True, evaluated_gt_count=28, mean_final_score=0.9
         )
         self.assertFalse(gt_sufficient)
         self.assertIsNone(kpi_pass)
 
-    def test_28_gt_real_actual_w3_numbers_is_null_not_false(self) -> None:
+    def test_28_gt_real_low_score_is_null_not_false(self) -> None:
         from scripts.benchmark import evaluate_kpi
 
-        # Reviewer rerun: hit@10=0.25, MRR=0.0832 on 28 GT -> must be N/A, not FAIL,
-        # so a thin-GT run never produces a milestone verdict at all.
-        _, kpi_pass = evaluate_kpi(True, 28, 0.25, 0.0832)
+        # Low Final Score on 28 GT -> must be N/A, not FAIL, so a thin-GT
+        # run never produces a milestone verdict at all.
+        _, kpi_pass = evaluate_kpi(True, 28, 0.08)
         self.assertIsNone(kpi_pass)
 
-    def test_50_gt_real_passing_numbers_pass(self) -> None:
+    def test_50_gt_real_passing_score_passes(self) -> None:
         from scripts.benchmark import evaluate_kpi
 
-        gt_sufficient, kpi_pass = evaluate_kpi(True, 50, 0.6, 0.45)
+        gt_sufficient, kpi_pass = evaluate_kpi(True, 50, 0.6)
         self.assertTrue(gt_sufficient)
         self.assertTrue(kpi_pass)
 
-    def test_50_gt_real_failing_numbers_fail(self) -> None:
+    def test_50_gt_real_failing_score_fails(self) -> None:
         from scripts.benchmark import evaluate_kpi
 
-        _, kpi_pass = evaluate_kpi(True, 50, 0.4, 0.45)
+        _, kpi_pass = evaluate_kpi(True, 50, 0.4)
         self.assertFalse(kpi_pass)
 
     def test_50_gt_but_mock_run_is_not_claimable(self) -> None:
@@ -298,7 +303,7 @@ class KpiGateTest(unittest.TestCase):
 
         # Enough GT but not an honest run (mock/fallback) -> null.
         gt_sufficient, kpi_pass = evaluate_kpi(
-            quality_claimable=False, evaluated_gt_count=50, mean_hit10=0.9, mean_mrr=0.9
+            quality_claimable=False, evaluated_gt_count=50, mean_final_score=0.9
         )
         self.assertTrue(gt_sufficient)
         self.assertIsNone(kpi_pass)
@@ -347,7 +352,9 @@ class RerankDispatchWiring(unittest.TestCase):
         warnings: list[str] = []
         models: list[str] = []
         with mock.patch("backend.search.rerank_model.vlm_available", return_value=False):
-            out = routes._dispatch_rerank(request, results, {"query_vi": "xe máy"}, warnings, models)
+            out = routes._dispatch_rerank(
+                request, results, {"query_vi": "xe máy"}, warnings, models
+            )
         # Skip-path preserves results exactly; no model attributed.
         self.assertEqual(out, results)
         self.assertIn("vlm_unavailable", warnings)
@@ -358,9 +365,7 @@ class RerankDispatchWiring(unittest.TestCase):
         results = self._results()
         warnings: list[str] = []
         models: list[str] = []
-        with mock.patch(
-            "backend.search.rerank.rerank_results", side_effect=RuntimeError("boom")
-        ):
+        with mock.patch("backend.search.rerank.rerank_results", side_effect=RuntimeError("boom")):
             out = routes._dispatch_rerank(request, results, {"query_vi": "q"}, warnings, models)
         # VLM error never fails search — fused results survive.
         self.assertEqual(out, results)
@@ -379,7 +384,9 @@ class RerankDispatchWiring(unittest.TestCase):
         warnings: list[str] = []
         models: list[str] = []
         with mock.patch("backend.search.rerank.rerank_results", return_value=fake_out):
-            out = routes._dispatch_rerank(request, self._results(), {"query_vi": "q"}, warnings, models)
+            out = routes._dispatch_rerank(
+                request, self._results(), {"query_vi": "q"}, warnings, models
+            )
         self.assertEqual(out, fake_out["results"])
         self.assertIn("clip_mode_downgraded", warnings)
         self.assertIn("rerank:qwen2.5-vl-7b", models)
