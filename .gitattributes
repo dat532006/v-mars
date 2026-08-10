@@ -8,10 +8,16 @@
 #
 # See Plan32GB_Final_Report.md §20.8. Everything outside these paths keeps the
 # repo's normal behaviour.
-runs/t1_regression/** -text
-runs/t1_service/**    -text
-runs/t2_verify/**     -text
-runs/t3/**            -text
-runs/t4_rehearsal/**  -text
-runs/EVIDENCE_SHA256.txt -text
-data/query_embeddings/** -text
+#
+# `-whitespace` goes with it. The submission CSVs are CRLF-terminated because the
+# competition format says so, and once the tree is `-text` git stops treating
+# that CR as a line ending and starts reporting it as trailing whitespace — 347
+# files' worth, which would bury the gate `git diff --check` exists to be. The
+# check is for source; these are recorded outputs.
+runs/t1_regression/**    -text -whitespace
+runs/t1_service/**       -text -whitespace
+runs/t2_verify/**        -text -whitespace
+runs/t3/**               -text -whitespace
+runs/t4_rehearsal/**     -text -whitespace
+runs/EVIDENCE_SHA256.txt -text -whitespace
+data/query_embeddings/** -text -whitespace
