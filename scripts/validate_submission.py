@@ -586,6 +586,21 @@ def _official_members(path: Path) -> tuple[dict[str, bytes], list[dict]]:
                     }
                 )
                 continue
+            if parts[1] in members:
+                # A zip may legally hold two entries with the same name, and the
+                # last one silently won here — so a pack could validate on one
+                # payload and be extracted as another, depending on which entry
+                # BTC's unzip keeps. Whatever they keep, it is not what was
+                # checked (R3-06).
+                errors.append(
+                    {
+                        "row": 0,
+                        "field": "layout",
+                        "message": f"{info.filename!r} appears twice in the archive — "
+                        "which copy is scored depends on the unzip tool",
+                    }
+                )
+                continue
             members[parts[1]] = archive.read(info)
     return members, errors
 
@@ -761,6 +776,17 @@ def validate_official_submission(
 
         for idx, row in enumerate(rows, start=1):
             video = row[0].strip() if row else ""
+            if not video:
+                # Well-formed CSV that names no video. The internal ranked
+                # profile has always rejected it; this one did not look at the
+                # first field at all (R3-01).
+                errors.append(
+                    {
+                        "row": idx,
+                        "field": name,
+                        "message": "empty video name — the row identifies nothing and scores 0",
+                    }
+                )
             if video.lower().endswith(".mp4"):
                 errors.append(
                     {"row": idx, "field": name, "message": "video name must not carry .mp4"}
@@ -822,12 +848,27 @@ def validate_official_submission(
             for field_idx, cell in enumerate(row[1:], start=1):
                 if qtype == "qa" and field_idx == 2:
                     continue
-                if not cell.strip().lstrip("-").isdigit():
+                try:
+                    frame_id = int(cell.strip())
+                except ValueError:
                     errors.append(
                         {
                             "row": idx,
                             "field": name,
                             "message": f"frame id {cell!r} is not an integer",
+                        }
+                    )
+                    continue
+                if frame_id < 0:
+                    # The old test was `cell.lstrip("-").isdigit()`, which reads
+                    # "-1" as the digit string "1" and passed it (R3-01). There
+                    # is no negative keyframe index; a negative id is a sentinel
+                    # or an arithmetic slip that reached the pack.
+                    errors.append(
+                        {
+                            "row": idx,
+                            "field": name,
+                            "message": f"frame id {frame_id} is negative — keyframe indices start at 0",
                         }
                     )
 

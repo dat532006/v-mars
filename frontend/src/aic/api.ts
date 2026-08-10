@@ -17,6 +17,17 @@ export const AIC_API_BASE_URL =
 
 const aicApi = axios.create({ baseURL: AIC_API_BASE_URL, timeout: 600_000 });
 
+/**
+ * Absolute URL for an API-relative asset path (`keyframe_url`).
+ *
+ * The server returns the path without a host so this file stays the only place
+ * the API origin is written down. Empty in, empty out — an empty `keyframe_url`
+ * means "no image on disk", and it must not become a request for `/`.
+ */
+export function aicAssetUrl(path: string): string {
+  return path ? `${AIC_API_BASE_URL}${path}` : "";
+}
+
 export interface SearchArgs {
   queryVi: string;
   queryEn: string;

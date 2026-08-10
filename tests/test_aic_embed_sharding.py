@@ -20,12 +20,19 @@ import pytest
 from backend.aic.keyframe_map import Keyframe, VideoKeyframes
 from pipelines.embed_aic_keyframes import (
     _pending_videos,
+    existing_blocks,
     npy_header,
     parse_shard,
+    read_run_stamp,
+    require_compatible_run,
     select_shard,
     shard_videos,
     write_output_manifest,
+    write_run_stamp,
 )
+
+BASE_MODEL = "google/siglip2-base-patch16-224"
+SO400M = "google/siglip2-so400m-patch14-384"
 
 DIM = 4
 
@@ -261,6 +268,69 @@ def test_manifest_skips_a_video_that_never_got_written(tmp_path) -> None:
 
     assert manifest["n_files"] == 1
     assert manifest["files"][0]["video_id"] == "V0"
+
+
+# --- R3-05: resume is bound to the encoder, not just to the shape ----------- #
+
+
+def test_a_fresh_directory_accepts_any_model(tmp_path) -> None:
+    require_compatible_run(tmp_path, SO400M, overwrite=False, adopt=False)
+
+
+def test_resuming_with_a_different_model_is_refused(tmp_path) -> None:
+    """The accident this prevents: default run first, so400m run second.
+
+    Every block still matches its own keyframe count and the dimension the other
+    blocks agree on, so resume skips them all, the run exits early — and the
+    manifest it writes on the way out names so400m over base/768 vectors.
+    """
+    _write_block(tmp_path, _video("V0", 3))
+    write_run_stamp(tmp_path, BASE_MODEL, 768)
+
+    with pytest.raises(SystemExit, match="was built with --model"):
+        require_compatible_run(tmp_path, SO400M, overwrite=False, adopt=False)
+
+
+def test_resuming_with_the_same_model_is_allowed(tmp_path) -> None:
+    _write_block(tmp_path, _video("V0", 3))
+    write_run_stamp(tmp_path, SO400M, 1152)
+
+    require_compatible_run(tmp_path, SO400M, overwrite=False, adopt=False)
+
+
+def test_overwrite_bypasses_the_stamp(tmp_path) -> None:
+    """`--overwrite` re-encodes everything, so there is nothing to mix."""
+    _write_block(tmp_path, _video("V0", 3))
+    write_run_stamp(tmp_path, BASE_MODEL, 768)
+
+    require_compatible_run(tmp_path, SO400M, overwrite=True, adopt=False)
+
+
+def test_blocks_with_no_stamp_are_refused_rather_than_assumed(tmp_path) -> None:
+    """Directories written before the stamp existed cannot prove their model."""
+    _write_block(tmp_path, _video("V0", 3))
+
+    with pytest.raises(SystemExit, match="no embed_run.json"):
+        require_compatible_run(tmp_path, SO400M, overwrite=False, adopt=False)
+
+    require_compatible_run(tmp_path, SO400M, overwrite=False, adopt=True)
+
+
+def test_a_corrupt_stamp_is_treated_as_missing(tmp_path) -> None:
+    _write_block(tmp_path, _video("V0", 3))
+    (tmp_path / "embed_run.json").write_text("{not json", encoding="utf-8")
+
+    assert read_run_stamp(tmp_path) is None
+    with pytest.raises(SystemExit, match="no embed_run.json"):
+        require_compatible_run(tmp_path, SO400M, overwrite=False, adopt=False)
+
+
+def test_the_stamp_is_not_mistaken_for_a_block(tmp_path) -> None:
+    write_run_stamp(tmp_path, SO400M, 1152)
+    np.save(tmp_path / "V0.tmp.npy", np.zeros((3, DIM), dtype=np.float16))
+
+    assert existing_blocks(tmp_path) == []
+    require_compatible_run(tmp_path, BASE_MODEL, overwrite=False, adopt=False)
 
 
 def test_manifest_hash_changes_when_the_file_changes(tmp_path) -> None:

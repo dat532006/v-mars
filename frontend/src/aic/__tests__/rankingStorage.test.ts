@@ -54,6 +54,7 @@ function slot(videoId: string, frameId: number, rank: number): OperatorSlot {
     youtube_url: "",
     thumbnail_url: "",
     keyframe_path: "",
+    keyframe_url: "",
     keyframe_available: false,
     originalRank: rank,
     removed: false,

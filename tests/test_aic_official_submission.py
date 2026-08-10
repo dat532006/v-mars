@@ -16,6 +16,7 @@ from __future__ import annotations
 import csv
 import io
 import unittest
+import warnings
 import zipfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -377,6 +378,41 @@ class OfficialValidatorTests(unittest.TestCase):
         result = validate_official_submission(path)
         self.assertFalse(result["valid"])
         self.assertIn("two files for query 101", self._messages(result))
+
+    # -- R3-01 / R3-06: rows and archives that used to pass ------------------ #
+
+    def test_empty_video_name_is_rejected(self):
+        """``,-1`` validated clean and was reported upload-ready."""
+        path = self._zip({"submission/query-101-kis.csv": b",1\r\n"})
+        result = validate_official_submission(path)
+        self.assertFalse(result["valid"])
+        self.assertIn("empty video name", self._messages(result))
+
+    def test_negative_frame_id_is_rejected(self):
+        """The old check was ``cell.lstrip("-").isdigit()`` — it read -1 as 1."""
+        path = self._zip({"submission/query-101-kis.csv": b"L01_V028,-1\r\n"})
+        result = validate_official_submission(path)
+        self.assertFalse(result["valid"])
+        self.assertIn("negative", self._messages(result))
+
+    def test_negative_frame_id_is_rejected_in_a_trake_tuple(self):
+        path = self._zip({"submission/query-160-trake.csv": b"L26_V361,100,-200,300\r\n"})
+        result = validate_official_submission(path)
+        self.assertFalse(result["valid"])
+        self.assertIn("negative", self._messages(result))
+
+    def test_a_zip_with_two_members_of_the_same_name_is_rejected(self):
+        """Two entries, one name: which one BTC scores depends on their unzip."""
+        path = self.tmp / "dup.zip"
+        with warnings.catch_warnings():
+            # zipfile warns about the duplicate name; writing one is the point.
+            warnings.simplefilter("ignore", UserWarning)
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("submission/query-101-kis.csv", b"L01_V028,1\r\n")
+                archive.writestr("submission/query-101-kis.csv", b"L99_V999,999\r\n")
+        result = validate_official_submission(str(path))
+        self.assertFalse(result["valid"])
+        self.assertIn("appears twice", self._messages(result))
 
 
 if __name__ == "__main__":

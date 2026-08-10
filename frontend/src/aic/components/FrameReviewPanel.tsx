@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { aicFrame } from "../api";
+import { aicAssetUrl, aicFrame } from "../api";
 import type { AicFrameContext, OperatorSlot } from "../types";
 
 interface FrameReviewPanelProps {
@@ -17,12 +17,12 @@ function formatTime(seconds: number): string {
 /**
  * Review surface for the focused candidate.
  *
- * BTC keyframe images are not in this checkout (`data/keyframes` missing), so
- * there is no local thumbnail to show. Rather than render broken <img> tags,
- * the panel reviews through what *does* exist for all 873 videos: the
- * `media-info` YouTube `watch_url` plus the keyframe's `pts_time`, which
- * together deep-link to the exact second. `keyframe_available` drives this —
- * once the images land, the same panel shows them.
+ * Shows the keyframe itself plus a filmstrip of its temporal neighbours when
+ * the images are on disk, and falls back to the YouTube deep link (`watch_url`
+ * + `pts_time`, available for all 873 videos) when they are not — BTC's
+ * ~200 GB keyframe archive is not in this checkout. `keyframe_url` is the
+ * switch: the server sets it only for files it can actually serve, so the panel
+ * never renders a broken image.
  */
 export default function FrameReviewPanel({
   slot,
@@ -101,23 +101,36 @@ export default function FrameReviewPanel({
 
       {context && (
         <>
-          {!context.target.keyframe_available && (
-            <div className="mb-3 rounded border border-amber-300 bg-amber-50 p-2 text-[12px] text-amber-900">
-              <strong>No local keyframe image.</strong> <code>data/keyframes</code> is
-              not present in this checkout, so review runs on the YouTube deep link
-              below. Expected path:{" "}
-              <code className="break-all">{context.target.keyframe_path}</code>
-            </div>
-          )}
-
-          {context.media.thumbnail_url && (
+          {context.target.keyframe_url ? (
+            // The frame itself. Everything else on this panel is a proxy for it.
             <img
-              src={context.media.thumbnail_url}
-              alt={`thumbnail for ${context.video_id}`}
-              className="mb-3 w-full rounded"
-              loading="lazy"
-              referrerPolicy="no-referrer"
+              src={aicAssetUrl(context.target.keyframe_url)}
+              alt={`keyframe ${context.target.n} of ${context.video_id}`}
+              className="mb-3 w-full rounded border"
+              style={{ borderColor: "var(--border-subtle)" }}
+              decoding="async"
             />
+          ) : (
+            <>
+              <div className="mb-3 rounded border border-amber-300 bg-amber-50 p-2 text-[12px] text-amber-900">
+                <strong>No local keyframe image.</strong>{" "}
+                {context.keyframes_dir_present
+                  ? "This frame is missing from data/keyframes."
+                  : "data/keyframes is not present in this checkout,"}{" "}
+                so review runs on the YouTube deep link below. Expected path:{" "}
+                <code className="break-all">{context.target.keyframe_path}</code>
+              </div>
+
+              {context.media.thumbnail_url && (
+                <img
+                  src={context.media.thumbnail_url}
+                  alt={`thumbnail for ${context.video_id}`}
+                  className="mb-3 w-full rounded"
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                />
+              )}
+            </>
           )}
 
           <div className="mb-3">
@@ -143,6 +156,34 @@ export default function FrameReviewPanel({
           <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
             Temporal neighbours
           </div>
+          {context.neighbors.some((n) => n.keyframe_url) && (
+            // A filmstrip: the answer is often one shot either side of the
+            // engine's pick, and spotting that is a glance, not a click-through.
+            <div className="mb-3 flex gap-1 overflow-x-auto pb-1">
+              {context.neighbors
+                .filter((n) => n.keyframe_url)
+                .map((n) => (
+                  <button
+                    key={`strip-${n.video_id}-${n.frame_id}`}
+                    type="button"
+                    onClick={() => onJumpFrame(n.video_id, n.frame_id)}
+                    title={`frame ${n.frame_id} · n=${n.n} · ${formatTime(n.pts_time)}`}
+                    className={`shrink-0 rounded border ${
+                      n.is_target ? "ring-2 ring-blue-500" : ""
+                    }`}
+                    style={{ borderColor: "var(--border-subtle)" }}
+                  >
+                    <img
+                      src={aicAssetUrl(n.keyframe_url)}
+                      alt={`keyframe ${n.n}`}
+                      className="h-12 w-20 rounded object-cover"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </button>
+                ))}
+            </div>
+          )}
           <ul className="mb-3">
             {context.neighbors.map((n) => (
               <li

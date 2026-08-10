@@ -256,6 +256,76 @@ def shard_videos(
     return select_shard(videos, *shard)
 
 
+#: Records which encoder produced the blocks in an output directory.
+RUN_STAMP_NAME = "embed_run.json"
+
+
+def read_run_stamp(out_dir: Path) -> dict | None:
+    path = out_dir / RUN_STAMP_NAME
+    if not path.exists():
+        return None
+    try:
+        stamp = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return None
+    return stamp if isinstance(stamp, dict) else None
+
+
+def write_run_stamp(out_dir: Path, model: str, dim: int | None = None) -> None:
+    stamp = {"model": model}
+    if dim is not None:
+        stamp["dim"] = dim
+    (out_dir / RUN_STAMP_NAME).write_text(
+        json.dumps(stamp, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+
+
+def existing_blocks(out_dir: Path) -> list[Path]:
+    return [p for p in out_dir.glob("*.npy") if not p.name.endswith(".tmp.npy")]
+
+
+def require_compatible_run(out_dir: Path, model: str, *, overwrite: bool, adopt: bool) -> None:
+    """Refuse a resume whose encoder disagrees with the blocks already there.
+
+    Resume decided "done" from shape, dtype and the dimension the other blocks
+    agree on — none of which says *which model* wrote them. Run the default
+    (``siglip2-base-patch16-224``, dim 768) into a directory, then re-run with
+    ``--model .../siglip2-so400m-patch14-384`` (dim 1152, the configuration the
+    0.5240 evidence used): every existing block still looks complete, nothing is
+    re-encoded, the run exits early — and the manifest it writes on the way out
+    names so400m. The corpus built from that is 768-dimension base vectors
+    labelled so400m, which is the silent-wrong-answer failure
+    ``backend/aic/query_embeddings`` exists to prevent, arriving instead through
+    a filename (R3-05).
+    """
+    if overwrite:
+        return
+    blocks = existing_blocks(out_dir)
+    if not blocks:
+        return
+    stamp = read_run_stamp(out_dir)
+    if stamp is None:
+        if adopt:
+            print(
+                f"[embed] adopting {len(blocks)} existing block(s) in {out_dir} as {model}",
+                flush=True,
+            )
+            return
+        raise SystemExit(
+            f"[embed] {out_dir} holds {len(blocks)} .npy block(s) but no {RUN_STAMP_NAME}, so "
+            f"the encoder that produced them is unknown. Resuming would mix embedding spaces "
+            f"silently. Re-run with --overwrite to re-encode, or --adopt-existing if you are "
+            f"certain they came from {model}."
+        )
+    if stamp.get("model") != model:
+        raise SystemExit(
+            f"[embed] {out_dir} was built with --model {stamp.get('model')!r}, this run asks "
+            f"for {model!r}. Mixing two encoders in one directory produces a corpus whose "
+            f"vectors and whose label disagree. Use a different --out, or --overwrite to "
+            f"re-encode the shard from scratch."
+        )
+
+
 def write_output_manifest(out_dir: Path, videos: list[VideoKeyframes], extra: dict) -> Path:
     """Hash every produced ``.npy`` so the download off the rented box is verifiable.
 
@@ -326,6 +396,13 @@ def main() -> None:
     parser.add_argument("--limit-videos", type=int, default=0, help="0 = all; >0 for smoke test")
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument(
+        "--adopt-existing",
+        action="store_true",
+        help="accept .npy blocks that predate the run stamp as this --model's output. "
+        "Only when you know which encoder wrote them: the whole point of the stamp is "
+        "that shape and dtype cannot tell two same-dimension models apart",
+    )
+    parser.add_argument(
         "--shard",
         default="0/1",
         help="'i/N' — process only shard i of N (round-robin over videos), so several "
@@ -381,6 +458,11 @@ def main() -> None:
         return
 
     out_dir.mkdir(parents=True, exist_ok=True)
+    # Before the early return below, not after: the "nothing to do" path is the
+    # one that writes a manifest naming this run's model over another model's
+    # blocks (R3-05).
+    require_compatible_run(out_dir, args.model, overwrite=args.overwrite, adopt=args.adopt_existing)
+    write_run_stamp(out_dir, args.model)
 
     if not pending:
         print("[embed] nothing to do (all target videos already embedded)", flush=True)
@@ -423,6 +505,18 @@ def main() -> None:
 
     model = _load_model(args.model, device)
     dim = int(model.config.vision_config.hidden_size)
+    # Second, independent check: the stamp compares names, this compares what
+    # the blocks on disk actually are. A directory adopted with --adopt-existing
+    # (or stamped by an older build) has only this one.
+    for path in existing_blocks(out_dir):
+        header = npy_header(path)
+        if header is not None and len(header[0]) == 2 and header[0][1] != dim:
+            raise SystemExit(
+                f"[embed] {path.name} is {header[0][1]}-dimension but {args.model} produces "
+                f"{dim}. These are different embedding spaces; a corpus built from both "
+                f"returns confident nonsense. Use a different --out or --overwrite."
+            )
+    write_run_stamp(out_dir, args.model, dim)
 
     dataset = _FlatImageDataset(flat_paths, args.model)
     loader = torch.utils.data.DataLoader(

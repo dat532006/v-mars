@@ -115,6 +115,13 @@ def main() -> int:
         help="name of the run to show deltas against (default: the first one)",
     )
     parser.add_argument("--markdown", action="store_true", help="also print a markdown table")
+    parser.add_argument(
+        "--allow-missing-gt",
+        action="store_true",
+        help="report on whatever GT variants exist instead of refusing. The accept "
+        "rule needs the narrow-window columns, so a matrix without them cannot "
+        "support an ACCEPT — use this only to look at a partial picture knowingly",
+    )
     args = parser.parse_args()
 
     pairs: list[tuple[str, str]] = []
@@ -129,8 +136,24 @@ def main() -> int:
 
     gts = [(label, path) for label, path in DEFAULT_GTS if Path(path).exists()]
     missing_gt = [label for label, path in DEFAULT_GTS if not Path(path).exists()]
+    missing_narrow = [label for label in missing_gt if label in NARROW_COLUMNS]
+    if missing_narrow and not args.allow_missing_gt:
+        # "Reports the whole row or nothing" is this tool's stated rule, and the
+        # narrow-window columns are the ones an ACCEPT hinges on. Printing a
+        # warning and continuing produced a matrix that *looks* complete and
+        # supports a decision the missing columns might have reversed (R3-06).
+        print(
+            f"[matrix] ERROR: missing narrow-window GT variant(s): {', '.join(missing_narrow)}.\n"
+            f"[matrix] Those columns decide ACCEPT vs CONDITIONAL, so a matrix without them "
+            f"cannot support a verdict. Generate them, or pass --allow-missing-gt to look "
+            f"anyway."
+        )
+        return 2
     if missing_gt:
         print(f"[matrix] WARNING: missing GT variant(s), skipped: {', '.join(missing_gt)}")
+    if not gts:
+        print("[matrix] ERROR: no ground-truth file exists; nothing to score against")
+        return 2
 
     matrix: dict[str, dict] = {}
     for name, path in pairs:

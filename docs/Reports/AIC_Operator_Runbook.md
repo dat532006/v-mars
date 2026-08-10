@@ -103,6 +103,16 @@ Mỗi query, thao tác trong UI tại `http://localhost:5173/aic`:
 | `qa` | như KIS, **cộng ô đáp án** (≤100 ký tự) | đáp án rỗng → nút xuất **bị khoá** |
 | `trake` | một ô, **mỗi dòng một khoảnh khắc**, đúng thứ tự | cần ≥2 dòng; mỗi dòng ứng với một event |
 
+**Ô đáp án Q&A gắn theo query id.** Chuyển từ `q140` sang `q141`, ô đáp án đổi theo —
+quay lại `q140` thì đáp án cũ hiện lại. Cái được xuất luôn là đáp án của **query mà danh
+sách trên màn hình thuộc về**, không phải chữ đang nằm trong ô. Trước fix pass đây là một
+ô duy nhất dùng chung cả phiên, nên đáp án của query trước lặng lẽ đi theo query sau.
+
+**Ô English có nhãn nguồn.** Khi máy dịch, ô English hiện nhãn `auto-translated`. Sửa
+tiếng Việt mà không sửa English thì nhãn chuyển thành `stale auto-translation` kèm banner
+— và lần Search kế tiếp **bỏ** bản dịch cũ để dịch lại, thay vì tìm câu mới bằng nghĩa của
+câu cũ. Gõ tay vào ô English thì nhãn biến mất: từ đó nó là chữ của người, không bị bỏ.
+
 TRAKE chạy đường hai chặng (chọn video → chọn frame cho từng event) của
 `scripts/aic_trake.py`, giờ gọi được từ UI. Mỗi dòng kết quả là **một bộ frame**, hiện
 dạng `frame·frame·frame`; số frame mỗi dòng phải bằng `n_events` trong manifest, và
@@ -138,9 +148,31 @@ Người lái để làm gì, nói bằng số của chính cấu hình hiện t
 điểm đó là phần người có thể chuyển hoá — đó là **dư địa, không phải mức tăng điểm đã
 đo**. Chưa có thí nghiệm nào trong repo này đo xem người lái thật sự lấy lại được bao nhiêu.
 
-Duyệt khi không có ảnh keyframe: `data/keyframes` không có, nên khung duyệt trỏ thẳng
-link YouTube tới đúng `pts_time` của keyframe (cả 873 video đều có `watch_url`). Giao
-diện nói rõ điều này thay vì hiện ảnh vỡ.
+### 3.3 Ảnh keyframe
+
+Màn duyệt hiển thị ảnh keyframe khi ảnh có trên máy:
+
+* mỗi dòng kết quả có một thumbnail;
+* khung bên phải hiện ảnh của ô đang chọn, cộng một dải phim các keyframe lân cận — bấm
+  vào một ô trong dải là nhảy tới đó.
+
+Ảnh lấy từ `data/keyframes/<video_id>/<n:03d>.jpg` qua
+`GET /api/aic/keyframe/{video_id}/{n}` (`n` là **thứ tự keyframe** trong map-keyframes,
+không phải `frame_id`). Kiểm nhanh một ảnh bất kỳ:
+
+```powershell
+curl.exe -I http://localhost:8010/api/aic/keyframe/L21_V001/7
+```
+
+`200 image/jpeg` = có ảnh · `404` = thiếu đúng file đó.
+
+**Khi chưa tải ảnh về** (tình trạng hiện tại: `data/keyframes` không có trên máy này),
+mọi ô hiện chữ `no image` và khung bên phải ghi rõ đường dẫn cần tìm trong bản tải BTC.
+Duyệt lúc đó chạy trên link YouTube trỏ thẳng tới `pts_time` của keyframe — cả 873 video
+đều có `watch_url`. Giao diện nói rõ điều này thay vì hiện ảnh vỡ.
+
+Có thể tải **một phần**: chỉ những video đã có ảnh mới hiện ảnh, phần còn lại vẫn duyệt
+được bằng link. Cổng kiểm là từng file, không phải thư mục video.
 
 ---
 
@@ -163,15 +195,33 @@ UI **không bao giờ** tự dựng byte bài nộp: nó gửi thứ tự đã d
 `/api/aic/export`, endpoint này gọi đúng
 `backend/aic/submission.export_answers_aic_official` mà CLI vẫn dùng.
 
-Chỉ đọc đúng một trường: **`upload_ready`**. Từ 2026-08-10 nó là **AND của ba cổng**:
+Chỉ đọc đúng một trường: **`upload_ready`**. Nó là **AND của ba cổng**:
 
 | Cổng | Trường | Bắt gì |
 |---|---|---|
-| validator chính thức | `validator_valid` | layout ZIP, tên file, UTF-8, ceiling, header, **Q&A rỗng**, **coverage** |
-| validator nội bộ (ranked) | `ranked_valid` | rank liên tục, số frame theo type, Q&A rỗng — bộ kiểm chặt hơn của repo |
-| cổng coverage | `coverage_ok` | query nào trong manifest chưa có file (liệt kê tên trong `missing_queries`) |
+| validator chính thức | `validator_valid` | layout ZIP, tên file, UTF-8, ceiling, header, **video rỗng**, **frame âm**, **member trùng tên**, **Q&A rỗng**, **coverage** |
+| validator nội bộ (ranked) | `ranked_valid` | rank liên tục, số frame theo type, Q&A rỗng, video rỗng, frame âm — bộ kiểm chặt hơn của repo. **Chạy mọi lần**, kể cả khi không có manifest |
+| cổng coverage | `coverage_ok` | có manifest **và** không query nào của nó thiếu file (tên nằm trong `missing_queries`) |
 
 Không còn tình trạng validator nội bộ FAIL mà API vẫn `upload_ready: true`.
+
+### 🔴 Ô manifest không được để trống
+
+`require complete coverage` được đo **so với manifest**. Nếu tick nó mà ô manifest trống,
+`/api/aic/export` trả **422 và không tạo thư mục nào**:
+
+```
+require_complete=true needs a manifest_path: coverage is measured against the manifest,
+and without one every pack trivially covers everything.
+```
+
+Bỏ tick (`require_complete=false`) thì gói vẫn xuất được để debug, nhưng **`coverage_ok`
+= false và `upload_ready` = false** — coverage chưa từng được đo thì không được đọc là
+coverage đã đạt.
+
+Trước fix pass 2026-08-10: xoá ô manifest trong khi vẫn để tick khiến cả cổng coverage
+lẫn validator nội bộ biến mất, và một gói **1 trên 100 query** — kể cả gói chỉ có đúng
+một dòng `,-1` (không có video, frame âm) — trả về `upload_ready: true`.
 
 Tương đương bên CLI, kèm thời gian đo trên gói đủ 100 query:
 
@@ -287,7 +337,13 @@ hoặc ~20 phút nếu mọi query đều chạy NMT sống. Cả hai đều v�
 | Xuất TRAKE báo `requires exactly N` | Số frame mỗi dòng khác `n_events` trong manifest. Search lại đúng số dòng event, hoặc sửa manifest nếu manifest sai. |
 | `missing_queries` còn tên khi Assemble all | Những query đó chưa bấm `a`. Quay lại duyệt, đừng upload. |
 | Máy chính chết | ZIP + hash + `export_manifest.json` là toàn bộ thứ cần để upload từ máy khác — chúng không phụ thuộc vào service đang chạy. Gói query, manifest và `runs/ui_export_*` nên nằm trên ổ được đồng bộ/sao lưu ngay từ đầu buổi. |
-| Artifact query-embedding báo `schema_version=1` | Pack cũ trước fix pass. Nâng metadata tại chỗ, **không** encode lại: `scripts/aic_precompute_queries.py --emit embeddings --out-dir <dir> --upgrade-schema` (kiểm `features_sha256` trước, ma trận không bị đụng). |
+| Artifact query-embedding báo `schema_version=1` | Pack cũ trước fix pass. Nâng metadata tại chỗ, **không** encode lại: `scripts/aic_precompute_queries.py --emit embeddings --out-dir <dir> --upgrade-schema` (kiểm `features_sha256`, rồi **tái dựng ánh xạ query id từ file nguồn**; ma trận không bị đụng). Nếu file query nguồn không còn trên máy, lệnh sẽ từ chối — thêm `--allow-unverified-mapping` để đóng dấu và ghi `bundle_mapping_verified: false` vào metadata. |
+| Banner **NOT SAVED TO THIS BROWSER** | `localStorage` từ chối ghi (cửa sổ ẩn danh, hoặc hết dung lượng). Gói và thứ tự đã duyệt **chỉ nằm trong tab này**; reload là mất. Xuất hoặc Assemble ngay, đừng đóng tab. |
+| Banner **ENGLISH IS FROM THE PREVIOUS QUERY** | Ô English là bản máy dịch của câu tiếng Việt cũ. Search lại là nó tự dịch lại; hoặc gõ tay tiếng Anh nếu muốn giữ quyền kiểm soát. |
+| Ô ảnh hiện `no image` | Ảnh keyframe chưa có trên máy (§3.3). Duyệt bằng link YouTube; hoặc tải phần ảnh của những video đang cần vào `data/keyframes/<video_id>/`. |
+| `/api/aic/status` không trả lời khi đang search | Không còn xảy ra từ 2026-08-10 (search chạy ở threadpool). Nếu vẫn thấy: đang chạy bản cũ — kiểm `git log -1`. |
+| Pipeline embed báo `was built with --model …` | Thư mục output đã có block của model khác. Dùng `--out` khác, hoặc `--overwrite` để encode lại từ đầu. **Đừng** ép chạy tiếp: trộn hai không gian embedding cho ra corpus mà vector và nhãn không khớp nhau. |
+| Pipeline embed báo `no embed_run.json` | Thư mục có block từ trước khi có run stamp, không biết model nào sinh ra. `--overwrite` để chắc chắn, hoặc `--adopt-existing` nếu chắc chắn chúng đến từ đúng `--model` đang truyền. |
 
 ---
 
@@ -296,6 +352,8 @@ hoặc ~20 phút nếu mọi query đều chạy NMT sống. Cả hai đều v�
 - [ ] `/api/aic/status`: 3/3 tower nóng, không `load_error`
 - [ ] Mọi query trong manifest đã được duyệt và đã bấm `a` — thanh pack đếm đủ N
 - [ ] Không banner **STALE REVIEW** ở query nào khi bấm `a`
+- [ ] Không banner **NOT SAVED TO THIS BROWSER** (nếu có: gói chỉ sống trong tab này)
+- [ ] Ô manifest **có đường dẫn**, và `require complete coverage` đang bật
 - [ ] **Assemble all** trả `upload_ready: true`, `missing_queries: []`,
       `validator_valid` + `ranked_valid` + `coverage_ok` cùng `true`
       *(một query lẻ với manifest 100 query sẽ không bao giờ đạt — xem §4)*

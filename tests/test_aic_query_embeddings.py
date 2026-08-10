@@ -20,8 +20,10 @@ from backend.aic.query_embeddings import (
     QueryEmbeddingError,
     bundle_digest,
     load_query_embeddings,
+    query_ids_from_source,
     save_query_embeddings,
     sha256_file,
+    upgrade_v1_meta,
 )
 
 
@@ -265,3 +267,131 @@ def test_writer_rejects_id_vector_count_mismatch(tmp_path) -> None:
 def test_writer_requires_an_embed_space(tmp_path) -> None:
     with pytest.raises(QueryEmbeddingError, match="embed_space is required"):
         save_query_embeddings(tmp_path / "bad", ["q1"], _unit(1, 4), embed_space="")
+
+
+# --------------------------------------------------------------------------- #
+# R3-04 — `extra` is provenance, not a way into the schema
+# --------------------------------------------------------------------------- #
+
+
+@pytest.mark.parametrize(
+    "smuggled",
+    [
+        {"query_ids": ["q3", "q2", "q1"]},
+        {"features_sha256": "0" * 64},
+        {"embed_space": "openai-clip-vit-b32"},
+        {"n_rows": 99},
+        {"bundle_sha256": "0" * 64},
+    ],
+)
+def test_writer_refuses_to_let_extra_overwrite_the_schema(tmp_path, smuggled) -> None:
+    """The reproduced hole: ``**extra`` was splatted after the computed fields.
+
+    ``extra={"query_ids": reversed}`` produced an artifact whose bundle hash was
+    computed *over the reversed mapping*, so every gate in the loader passed and
+    ``vector_for("q1")`` returned q3's row — a confident, silent, wrong answer of
+    exactly the kind this module exists to prevent.
+    """
+    with pytest.raises(QueryEmbeddingError, match="extra may not set"):
+        save_query_embeddings(
+            tmp_path / "bad",
+            ["q1", "q2", "q3"],
+            _unit(3, 4),
+            embed_space="siglip2-so400m-patch14-384",
+            extra=smuggled,
+        )
+
+
+def test_writer_still_accepts_ordinary_provenance(tmp_path) -> None:
+    meta = save_query_embeddings(
+        tmp_path / "ok",
+        ["q1"],
+        _unit(1, 4),
+        embed_space="siglip2-so400m-patch14-384",
+        extra={"corpus_dir": "data/aic_corpus", "encoder_kind": "siglip2", "encode_seconds": 1.5},
+    )
+    assert meta["corpus_dir"] == "data/aic_corpus"
+    assert load_query_embeddings(tmp_path / "ok").query_ids == ["q1"]
+
+
+# --------------------------------------------------------------------------- #
+# R3-04 — the v1 migration must not seal a mapping it never checked
+# --------------------------------------------------------------------------- #
+
+
+def _downgrade_to_v1(out) -> dict:
+    """Make the fixture look like a pre-`bundle_sha256` artifact."""
+    meta = _read_meta(out)
+    meta["schema_version"] = 1
+    meta.pop("bundle_sha256", None)
+    (out / META_NAME).write_text(json.dumps(meta), encoding="utf-8")
+    return meta
+
+
+def test_v1_upgrade_verifies_the_mapping_against_the_source(artifact) -> None:
+    out, queries, ids, _ = artifact
+    _downgrade_to_v1(out)
+
+    meta = upgrade_v1_meta(out)
+
+    assert meta["schema_version"] == QUERY_EMBED_SCHEMA_VERSION
+    assert meta["bundle_upgraded_from"] == 1
+    assert meta["bundle_mapping_verified"] is True
+    assert load_query_embeddings(out).query_ids == ids
+
+
+def test_v1_upgrade_refuses_a_mapping_the_source_contradicts(artifact) -> None:
+    """v1 hashed only the matrix, so its ``query_ids`` were unprotected.
+
+    Stamping ``bundle_sha256`` over an edited v1 mapping converts an unverified
+    mapping into a *sealed* one — the loader would then defend the wrong answer.
+    """
+    out, queries, _ids, _ = artifact
+    meta = _downgrade_to_v1(out)
+    meta["query_ids"] = ["q103", "q102", "q101"]
+    (out / META_NAME).write_text(json.dumps(meta), encoding="utf-8")
+
+    with pytest.raises(QueryEmbeddingError, match="mapping disagrees"):
+        upgrade_v1_meta(out)
+    # And the artifact is left as it was: still v1, still not blessed.
+    assert _read_meta(out)["schema_version"] == 1
+
+
+def test_v1_upgrade_refuses_when_the_source_is_gone(artifact) -> None:
+    out, queries, _ids, _ = artifact
+    _downgrade_to_v1(out)
+    queries.unlink()
+
+    with pytest.raises(QueryEmbeddingError, match="cannot be re-derived"):
+        upgrade_v1_meta(out)
+
+
+def test_v1_upgrade_records_an_unverified_mapping_as_unverified(artifact) -> None:
+    """The escape hatch exists, and it writes down that it was used."""
+    out, queries, ids, _ = artifact
+    _downgrade_to_v1(out)
+    queries.unlink()
+
+    meta = upgrade_v1_meta(out, allow_unverified_mapping=True)
+
+    assert meta["bundle_mapping_verified"] is False
+    assert load_query_embeddings(out).query_ids == ids
+
+
+def test_v1_upgrade_refuses_an_edited_source_file(artifact) -> None:
+    out, queries, _ids, _ = artifact
+    _downgrade_to_v1(out)
+    queries.write_text(queries.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+
+    with pytest.raises(QueryEmbeddingError, match="cannot attest the mapping"):
+        upgrade_v1_meta(out)
+
+
+def test_mapping_verification_reads_both_id_spellings(tmp_path) -> None:
+    """The producer accepts `id` or `query_id`; so must the re-derivation."""
+    path = tmp_path / "q.jsonl"
+    path.write_text(
+        json.dumps({"id": "q1", "query_vi": "a"}) + "\n" + json.dumps({"query_id": "q2"}) + "\n",
+        encoding="utf-8",
+    )
+    assert query_ids_from_source(path) == ["q1", "q2"]

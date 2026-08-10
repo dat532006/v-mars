@@ -52,6 +52,33 @@ META_NAME = "query_embeddings.meta.json"
 #: Excluded from the bundle hash because it *is* the bundle hash.
 _BUNDLE_HASH_FIELD = "bundle_sha256"
 
+#: Metadata this module computes itself. ``extra`` used to be splatted in
+#: **after** these, so a caller could hand over ``{"query_ids": [...]}`` and
+#: replace the row->query mapping, or ``{"features_sha256": ...}`` and replace
+#: the matrix hash — and because ``bundle_sha256`` is computed over the result,
+#: the tampered artifact then passed every gate in the loader (R3-04). ``extra``
+#: is for provenance notes; it is not a back door into the schema.
+RESERVED_META_KEYS = frozenset(
+    {
+        "schema_version",
+        "n_rows",
+        "dim",
+        "dtype",
+        "embed_space",
+        "model_name",
+        "text_field",
+        "query_chunking",
+        "source_file",
+        "source_sha256",
+        "created_utc",
+        "query_ids",
+        "features_sha256",
+        _BUNDLE_HASH_FIELD,
+        "bundle_upgraded_from",
+        "bundle_mapping_verified",
+    }
+)
+
 
 def sha256_file(path: Path | str) -> str:
     digest = hashlib.sha256()
@@ -171,6 +198,13 @@ def save_query_embeddings(
         raise QueryEmbeddingError(f"expected a 2-D matrix, got shape {vectors.shape}")
     if not embed_space:
         raise QueryEmbeddingError("embed_space is required — an unlabelled artifact is unusable")
+    reserved = sorted(RESERVED_META_KEYS & set(extra or {}))
+    if reserved:
+        raise QueryEmbeddingError(
+            f"extra may not set {reserved}: those fields describe the artifact and are "
+            f"computed here. Overriding one produces a file that passes its own hashes "
+            f"while meaning something else."
+        )
 
     vectors = np.ascontiguousarray(vectors.astype(np.float32))
     norms = np.linalg.norm(vectors, axis=1)
@@ -223,7 +257,69 @@ def save_query_embeddings(
     return meta
 
 
-def upgrade_v1_meta(artifact_dir: Path | str) -> dict:
+def query_ids_from_source(queries_file: Path | str) -> list[str]:
+    """The query ids a JSONL query file defines, in file order.
+
+    This is the order ``scripts/aic_precompute_queries.py`` builds its matrix
+    in — row *i* is the *i*-th query in the file — which is what makes the
+    row->query mapping re-derivable from the source rather than only assertable
+    by the metadata.
+    """
+    ids: list[str] = []
+    for line in Path(queries_file).read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        row = json.loads(line)
+        qid = row.get("id") or row.get("query_id")
+        if qid:
+            ids.append(str(qid))
+    return ids
+
+
+def verify_mapping_against_source(meta: dict, queries_file: Path | str | None = None) -> None:
+    """Check ``meta["query_ids"]`` against the query file it was built from.
+
+    ``features_sha256`` proves the matrix is untouched and ``bundle_sha256``
+    proves the metadata has not changed *since it was stamped* — neither says
+    the mapping was right when it was stamped. This does, by rebuilding it from
+    the source file, and it is the only check that can catch a v1 artifact whose
+    ``query_ids`` were edited before the migration ran.
+    """
+    source = Path(queries_file or meta.get("source_file") or "")
+    if not source.name:
+        raise QueryEmbeddingError("no source_file recorded — the id mapping cannot be re-derived")
+    if not source.exists():
+        raise QueryEmbeddingError(
+            f"{source} is not on this machine, so the id mapping cannot be re-derived"
+        )
+    recorded_source = meta.get("source_sha256")
+    actual_source = sha256_file(source)
+    if recorded_source and recorded_source != actual_source:
+        raise QueryEmbeddingError(
+            f"{source} sha256 {actual_source[:12]}… does not match the file these embeddings "
+            f"were built from ({str(recorded_source)[:12]}…) — it cannot attest the mapping"
+        )
+    expected = query_ids_from_source(source)
+    recorded_ids = list(meta.get("query_ids") or [])
+    if expected != recorded_ids:
+        first = next(
+            (i for i, (a, b) in enumerate(zip(expected, recorded_ids)) if a != b),
+            min(len(expected), len(recorded_ids)),
+        )
+        raise QueryEmbeddingError(
+            f"query id mapping disagrees with {source}: {len(expected)} ids in the file, "
+            f"{len(recorded_ids)} in the metadata, first difference at row {first} "
+            f"(file says {expected[first : first + 1]}, metadata says {recorded_ids[first : first + 1]})"
+        )
+
+
+def upgrade_v1_meta(
+    artifact_dir: Path | str,
+    *,
+    queries_file: Path | str | None = None,
+    allow_unverified_mapping: bool = False,
+) -> dict:
     """Add ``bundle_sha256`` to a v1 artifact in place, without re-encoding.
 
     The v2 gate rejects v1 artifacts, and the two shipped packs
@@ -233,11 +329,18 @@ def upgrade_v1_meta(artifact_dir: Path | str) -> dict:
     ``Plan32GB_Final_Report.md`` invalidated for no gain, since the matrices
     themselves are fine.
 
-    So: verify the matrix against the hash the producer recorded, then stamp the
-    metadata as it stands. The upgrade is recorded in the metadata
-    (``bundle_upgraded_from``) because a hash computed by a migration attests
-    less than one computed by the producer, and that difference should be
-    visible rather than inferred.
+    Two things are verified before anything is stamped:
+
+    * the matrix still matches the hash the producer recorded;
+    * the row->query mapping still matches the query file it was built from.
+
+    The second one is the point. v1 hashed only the matrix, so its ``query_ids``
+    were unprotected — and a migration that stamps ``bundle_sha256`` over
+    whatever the v1 JSON happens to say converts an *unverified* mapping into a
+    *sealed* one, which is worse than leaving it unverified (R3-04). Pass
+    ``allow_unverified_mapping=True`` when the source file is genuinely gone;
+    the metadata then records ``bundle_mapping_verified: false`` so nobody has
+    to guess later which kind of attestation this artifact carries.
     """
     artifact_dir = Path(artifact_dir)
     meta_path = artifact_dir / META_NAME
@@ -257,8 +360,17 @@ def upgrade_v1_meta(artifact_dir: Path | str) -> dict:
             f"— refusing to bless a matrix that already fails its own v1 hash"
         )
 
+    mapping_verified = True
+    try:
+        verify_mapping_against_source(meta, queries_file)
+    except QueryEmbeddingError:
+        if not allow_unverified_mapping:
+            raise
+        mapping_verified = False
+
     meta["schema_version"] = QUERY_EMBED_SCHEMA_VERSION
     meta["bundle_upgraded_from"] = previous
+    meta["bundle_mapping_verified"] = mapping_verified
     meta.pop(_BUNDLE_HASH_FIELD, None)
     meta[_BUNDLE_HASH_FIELD] = bundle_digest(meta)
     meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")

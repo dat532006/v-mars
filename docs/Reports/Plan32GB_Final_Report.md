@@ -1060,6 +1060,13 @@ gián tiếp mạnh nhất là ZIP 100 query pack lại ra đúng hash `8db2da45
 
 **No verified P0 remaining after Review Round 2 fix pass.**
 
+> ⚠️ **Câu trên đúng với những finding của vòng 2, và SAI như một phát biểu về hệ
+> thống.** Vòng review thứ ba (2026-08-10) tìm thêm **một P0 vẫn còn sống**: xoá ô
+> manifest trên UI làm cổng coverage rỗng nghĩa và bỏ luôn validator nội bộ, nên một gói
+> 1/100 query — kể cả gói chỉ chứa dòng `,-1` — vẫn trả `upload_ready: true`. Đã tái hiện
+> và đã sửa; xem **§19**. Bảng này giữ nguyên vì nó ghi lại trạng thái tại thời điểm vòng
+> 2, không phải trạng thái hiện tại.
+
 `R12` chỉ còn phần **dữ liệu**: chưa có ảnh keyframe local nên mất mạng vẫn mất khả năng
 duyệt bằng mắt. Phần code/tài liệu của nó đã xong (runbook §8 có chế độ suy giảm và cách
 stage ảnh). Đây là cùng họ `BLOCKED_BY_KEYFRAMES` với T6.
@@ -1075,7 +1082,11 @@ stage ảnh). Đây là cùng họ `BLOCKED_BY_KEYFRAMES` với T6.
 | Diễn tập runbook bởi người khác | Nghiệm thu FIX-7 ("người không viết code đi hết KIS+Q&A+TRAKE") | Một người + một buổi; lưu transcript |
 | Ground truth Q&A/TRAKE | Mọi số đo cho hai loại task này | Plan4GB U1/U2 (P0-2, không đổi) |
 
-## 18.9 Current Plan32GB Verdict
+## 18.9 Plan32GB Verdict sau vòng 2 — **đã bị thay thế bởi §19.9**
+
+> ⚠️ Verdict dưới đây được ghi sau vòng 2 và **không còn là verdict hiện hành**. Nó dựa
+> trên câu "không còn P0/P1", mà vòng 3 đã bác bằng bằng chứng runtime. Giữ lại nguyên
+> văn để thấy kết luận đã sai ở đâu; verdict hiện hành ở **§19.9**.
 
 **`COMPLETE_WITH_RESIDUAL_RISKS`**
 
@@ -1084,3 +1095,234 @@ Rủi ro còn lại **không phải lỗi code**: định dạng nộp bài 2026
 chưa có ảnh keyframe (duyệt offline + OCR + T6), chưa có ground truth Q&A/TRAKE, chưa có
 máy 4 GB để đóng T2, và runbook sau khi viết lại vẫn cần một buổi diễn tập bởi người
 khác. Không upload thật trước khi có đủ uỷ quyền và một lượt diễn tập trên portal.
+
+---
+
+# 19. Post-Review Fixes — Review Round 3
+
+## 19.1 Bối cảnh
+
+Sau khi PR #58 được mở, một vòng review độc lập thứ ba chạy trên nhánh
+`Cuong/vi-query-reembed-netcafe` và kết luận **chưa nên nghiệm thu**: còn 1 P0, nhiều P1,
+và một số DoD của Plan32GB chưa hoàn thành. Điểm quan trọng nhất của vòng này không phải
+số lượng finding mà là **nó bác một câu kết luận của chính báo cáo này** (§18.7:
+"No verified P0 remaining").
+
+Nguyên tắc xử lý giống hai vòng trước và giống convention của dự án: **không tin mô tả**.
+Từng claim được dựng lại thành script chạy thật trước khi sửa một dòng nào. Kết quả: **mọi
+claim tôi kiểm đều tái hiện được**. Không có false positive nào bị bác ở vòng này.
+
+## 19.2 Trạng thái trước fix — bằng chứng tái hiện
+
+Chạy trên code tại `3c51f02`, `.venv` Python 3.14.2:
+
+```
+CLAIM P0: xoá manifest_path -> coverage gate + ranked validator biến mất
+HTTP 200
+{ "upload_ready": true, "validator_valid": true, "ranked_valid": true,
+  "coverage_ok": true, "manifest_queries": 0, "missing_queries": [], "files": 1 }
+  'submission/query-1-kis.csv' -> b',-1\r\n'          <- video rỗng, frame âm
+ranked_csv: q1,1,,-1,
+
+CLAIM: validate_official_submission nhận video rỗng / frame âm
+valid=True errors=[]
+
+CLAIM: ZIP có hai member trùng tên vẫn hợp lệ
+members on disk: ['submission/query-101-kis.csv', 'submission/query-101-kis.csv']
+valid=True files=1 errors=[]
+
+CLAIM: save_query_embeddings(extra=...) ghi đè được query_ids
+loader accepted the artifact. query_ids = ['q3', 'q2', 'q1']
+row for 'q1' = [0. 0. 1. 0.]   (đúng ra phải là [1. 0. 0. 0.])
+
+CLAIM: --skip-hash-check không thể tắt
+no flag           -> True
+--skip-hash-check -> True
+
+CLAIM: translate zip() cắt âm thầm
+rows=5 english=3 written=3
+```
+
+Ba claim còn lại hiển nhiên từ code, không cần script: `answerText` là state toàn app
+(không gắn `queryId`), kết quả NMT được ghi vào chính ô English của người dùng, và
+`putReviewed`/effect persist bỏ qua giá trị trả về của `writeAll`/`writeSavedRanking`.
+
+## 19.3 Fix batches
+
+| Batch | Sev | Trạng thái | Kết quả chính |
+|---|:--:|---|---|
+| `R3-01` coverage bypass | **P0** | **FIXED** | `require_complete` **bắt buộc** phải có manifest (422, không tạo thư mục); `validate_aic_ranked_csv` chạy **vô điều kiện**; `coverage_ok` = "đã chứng minh đủ", không còn là "không ai phản đối"; `video_id`/`frame_id` chặn ở Pydantic; official validator từ chối video rỗng và frame âm |
+| `R3-02` ảnh keyframe | P1 | **FIXED** | `GET /api/aic/keyframe/{video_id}/{n}` phục vụ JPEG (allow-list id + containment + 404); `keyframe_url` trong kết quả search và frame context; `SlotRow` render thumbnail, `FrameReviewPanel` render ảnh chính + filmstrip hàng xóm; `keyframe_available` giờ kiểm **từng file**, không phải thư mục video |
+| `R3-03` rò state giữa query | P1 | **FIXED** | Đáp án Q&A khoá theo `queryId`; export lấy đáp án **của chủ sở hữu list**; English tự dịch mang theo `autoEnFor`, đổi VI thì bị bỏ thay vì gửi kèm; banner cảnh báo; logic gate tách ra `exportGate.ts` để test được |
+| `R3-04` toàn vẹn artifact | P1 | **FIXED** | `extra` không được đụng key thuộc schema; `upgrade_v1_meta` **tái dựng** ánh xạ id từ file nguồn trước khi đóng dấu, có `--allow-unverified-mapping` ghi rõ vào metadata |
+| `R3-05` resume theo model | P1 | **FIXED** | `embed_run.json` ghi model; resume khác model → từ chối; kiểm dim thực tế sau khi nạp model; `--adopt-existing` cho thư mục cũ |
+| `R3-06` các cổng fail-open | P1/P2 | **FIXED** | ZIP trùng tên member → error; `--skip-hash-check` hết bị kẹt `True`; `aic_translate_queries` từ chối ghi file thiếu dòng; `aic_eval_matrix` exit 2 khi thiếu cột narrow-window |
+| `R3-07` persistence giả | P2 | **FIXED** | `putReviewed`/`removeReviewed` trả `{queries, persisted}`; hook trả `persistFailed`; UI có banner **NOT SAVED TO THIS BROWSER** |
+| `R3-08` chặn event loop | P2 | **FIXED** | `/search`, `/export`, `/warmup`, `/frame` chuyển sang `def` (threadpool); `/health`, `/status` giữ trên loop; `get_service()` thêm lock |
+
+## 19.4 Các thay đổi hệ thống quan trọng
+
+* **`coverage_ok` đổi nghĩa.** Trước: `not (require_complete and missing)` — đúng một cách
+  vô nghĩa khi không có manifest. Sau: `bool(manifest_specs) and not missing`. Hệ quả cố
+  ý: **một gói không đo được coverage thì không bao giờ `upload_ready`**, kể cả khi người
+  vận hành tự tắt `require_complete`. `require_complete=false` là lối debug, không phải
+  đường nộp bài.
+* **Validator nội bộ hết là mặc định.** `ranked = {"valid": True}` từng đứng làm giá trị
+  mặc định khi không có manifest — tức là validator chặt hơn bị bỏ qua đúng trong cấu hình
+  đã mất cổng coverage. Giờ nó chạy mọi lần; các kiểm tra không cần manifest (video rỗng,
+  frame âm, rank liên tục, trần 100 dòng) là thứ bắt được dòng hỏng.
+* **Màn duyệt có ảnh.** Plan32GB §2.2 nói người vận hành "duyệt 100 ô ảnh"; trước vòng này
+  API chỉ trả **tên** file ảnh và UI duyệt bằng metadata + link YouTube. Ảnh BTC vẫn chưa
+  có trên máy (external, §19.8) nên toàn bộ đường ảnh suy giảm trung thực: không có file →
+  không có URL → UI vẽ placeholder ghi rõ đường dẫn cần tìm trong bản tải.
+* **Ranh giới người/máy trong ô English.** Ô English vừa là nơi người gõ vừa là nơi NMT
+  ghi kết quả, nên server không phân biệt được. `autoEnFor` giữ đúng câu tiếng Việt đã sinh
+  ra bản dịch đó; sửa VI thì bản dịch cũ bị bỏ, không gửi kèm và không được cache như
+  "người khẳng định".
+* **Hai lớp bảo vệ cho resume embed.** Tên model (stamp) bắt được hai model cùng chiều;
+  dim thực tế bắt được thư mục cũ chưa có stamp. Trước đó resume chỉ nhìn shape/dtype/dim,
+  nên chạy mặc định `base/768` rồi chạy lại `so400m` sẽ **bỏ qua toàn bộ** file cũ và ghi
+  manifest mang tên so400m lên vector base.
+
+## 19.5 Verification sau fix
+
+### Targeted tests
+
+```
+tests/test_aic_service_api.py         57 passed
+tests/test_aic_official_submission.py 36 passed, 10 subtests
+tests/test_aic_pack_submission.py      8 passed
+tests/test_aic_embed_sharding.py      30 passed
+tests/test_aic_query_embeddings.py    32 passed
+frontend: tsc -b 0 · eslint 0 · 33 test (Node test runner, không thêm dependency)
+```
+
+### Test có tự chứng minh là bắt được lỗi không
+
+Tạm hoàn nguyên `/search` về `async def` rồi chạy lại đúng hai test của `R3-08`:
+
+```
+AssertionError: aic_search would block the event loop
+AssertionError: /status waited 1.03s behind a 1s search
+```
+
+### Runtime verification (E2E qua API, chạy thật)
+
+```
+1. gói đủ 3 loại task -> official=True ranked=True coverage=True UPLOAD_READY=True
+   files=3 rows=5 · sha256 trả về == sha256 đọc lại từ đĩa: True
+   ZIP: ['submission/query-101-kis.csv','submission/query-140-qa.csv','submission/query-160-trake.csv']
+   q140: 'L21_V002,25,hai người\r\n'      q160: 'L26_V361,100,200,300\r\n'
+2. thiếu 1 query      -> upload_ready=False missing=['q160'] + official error nêu tên
+3. xoá ô manifest     -> HTTP 422 "require_complete=true needs a manifest_path"
+                         số thư mục export bị tạo bởi lần từ chối này: 0
+4. require_complete=false, không manifest -> official=True ranked=True
+                         coverage=False upload_ready=False
+5. đáp án Q&A rỗng    -> HTTP 422
+6. list q101 xuất dưới danh tính q105 -> HTTP 422 (snapshot không khớp)
+7. video rỗng / frame âm -> HTTP 422, 2 field error
+8. /keyframe: có ảnh -> 200 image/jpeg · thiếu ảnh -> 404 · path traversal -> 404
+```
+
+### Hồi quy định dạng nộp bài
+
+```
+repack 100 query: sha256 8db2da4526f5734b33d09af26b42ddfddc1466208397cebdda26a017b6a33ae3
+                  60.986 byte  ==  hash diễn tập T4 cũ                        exit 0
+```
+
+Hash không đổi ⇒ các cổng mới **chỉ từ chối cái vốn đã sai**, không đụng vào định dạng
+hay thứ hạng.
+
+### Artifact thật
+
+```
+so400m_en_off : 100 ids x 1152, mapping tái dựng từ data/eval/queries_btc_vi2en_vinai.jsonl -> OK
+so400m_vi_mean: 100 ids x 1152, mapping tái dựng từ data/eval/queries_btc_vi.jsonl         -> OK
+cả hai: bundle_mapping_verified=true (trước đây: không có trường này), require_source OK
+```
+
+Nghĩa là bản migration của vòng 2 **không** đóng dấu nhầm ánh xạ sai — nó đóng dấu một
+ánh xạ đúng nhưng chưa được kiểm. Giờ đã kiểm và ghi lại kết quả.
+
+### Full regression
+
+```powershell
+.venv\Scripts\python.exe -m pytest -q
+```
+
+```
+Python 3.14.2 (.venv, không dùng system Python)
+619 passed, 1 skipped, 1 warning, 12 subtests passed in 84.56s
+exit 0
+```
+
+Mốc trước vòng 3: 587 passed → **+32 test**. Warning duy nhất là
+`faster-whisper is not installed` của `pipelines/run_asr.py` (có từ trước, không liên quan).
+Gate lint: `ruff check` exit 0 · `ruff format --check` 163 files already formatted ·
+`compileall` exit 0.
+
+## 19.6 Regression status
+
+| Vùng | Trạng thái | Căn cứ |
+|---|---|---|
+| Retrieval / fusion (3 nhánh, RRF k=3) | không đổi | không sửa `retrieval.py`/`fusion.py`/`densify.py`/`run_query`; repack 100 query ra đúng hash cũ |
+| Generic `/search` (W1–W4) | không đổi | không file nào của stack generic bị sửa |
+| Định dạng ZIP nộp bài | không đổi | `8db2da45…`, 60.986 byte |
+| `/export` | siết chặt | coverage phải đo được; ranked validator chạy mọi lần; dòng hỏng bị chặn ở edge |
+| `/search`, `/frame`, `/warmup` | không đổi hành vi, đổi nơi chạy | cùng response; chạy trong threadpool nên `/status` không bị treo |
+| UI operator | mở rộng | thêm ảnh, banner stale-English, banner not-saved; phím tắt cũ giữ nguyên |
+| Q&A | siết chặt | đáp án gắn theo query; export lấy đáp án của chủ list |
+| Embed pipeline | siết chặt | resume phải khớp model; `--adopt-existing` là lối thoát tường minh |
+| Query-embedding artifact | siết chặt | `extra` không đụng schema; migration phải tái dựng được ánh xạ |
+| Fallback/degraded đã verify đúng ở vòng 2 | không đụng | banner DEGRADED, `load_errors`, logic TRAKE, `validate_aic_ranked_csv` |
+
+## 19.7 Findings Remaining
+
+| Severity | Vòng 3 phát hiện | Còn lại |
+|---|---:|---:|
+| P0 | 1 | **0** |
+| P1 | 5 | 0 |
+| P2 | 3 | 0 |
+
+Các hạng mục DoD mà vòng 3 xếp "Partial" và **vẫn Partial** sau fix pass này, vì lý do
+không phải code:
+
+| Task | Còn thiếu | Vì sao không đóng được ở đây |
+|---|---|---|
+| T2 | Nghiệm thu cross-machine trên máy 4 GB | Không có máy 4 GB |
+| T3 | `runs/t3` chưa có trên remote | Artifact nặng, chưa quyết chỗ lưu; ma trận đã hết fail-open |
+| T4 | Diễn tập trên portal BTC | Portal chưa mở |
+| T5 | Lượt encode thật 569 ảnh | Chưa có phiên GPU; đường resume giờ đã an toàn |
+| T6 | OCR | `BLOCKED_BY_KEYFRAMES` như cũ |
+
+## 19.8 External / Pending
+
+Giữ nguyên bảng §18.8, cộng hai mục vòng 3 làm rõ:
+
+| Hạng mục | Chặn gì | Cần gì |
+|---|---|---|
+| Ảnh keyframe BTC (~200 GB) | Đường ảnh của T1 chạy được nhưng **chưa từng chạy với ảnh thật**; OCR/T6 | Một lượt tải, hoặc một tập con để duyệt |
+| Thư mục bằng chứng chưa có trên remote (`runs/t1_*`, `runs/t2_verify`, `runs/t4_rehearsal`, `data/query_embeddings`) | Người thứ hai chưa tự xác minh được 0.5240, hash ZIP và latency | Quyết chỗ lưu artifact (LFS / release / máy chung) rồi đẩy lên |
+
+Mục thứ hai là một phản hồi đúng của vòng 3 và **không sửa bằng code được**: mọi con số
+trong báo cáo này hiện chỉ tái lập được trên máy đã sinh ra chúng.
+
+## 19.9 Plan32GB Verdict (hiện hành)
+
+**`COMPLETE_WITH_RESIDUAL_RISKS` — nhưng chỉ về phần code, và với một sửa đổi về cách
+đọc §18.**
+
+Vòng 3 đã chứng minh rằng "không còn P0" ở §18.7 là một kết luận rút quá sớm: nó đúng với
+danh sách finding của vòng 2 chứ không đúng với hệ thống. Bài học ghi lại ở đây để không
+lặp: **một fix pass chỉ chứng minh được điều gì về những đường đi mà nó đã thử**, và
+`upload_ready` là thứ phải được tấn công từ mọi cấu hình đầu vào chứ không chỉ từ cấu hình
+mặc định của UI.
+
+Sau vòng 3: mọi finding đã tái hiện đều đã sửa, có regression test, và các test đó đã được
+kiểm chứng là **thật sự đỏ trên code cũ**. Rủi ro còn lại không phải lỗi code — chưa có
+ảnh keyframe, chưa có GPU, chưa có ground truth Q&A/TRAKE, chưa có máy 4 GB, định dạng nộp
+2026 chưa được BTC xác nhận, artifact bằng chứng chưa lên remote, và runbook vẫn cần một
+lượt đi thật bởi người không viết code.
+
+Không upload bài thật trước khi có uỷ quyền rõ ràng và một lượt diễn tập trên portal.

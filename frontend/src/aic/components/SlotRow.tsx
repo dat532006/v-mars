@@ -1,3 +1,4 @@
+import { aicAssetUrl } from "../api";
 import type { OperatorSlot } from "../types";
 
 interface SlotRowProps {
@@ -35,6 +36,45 @@ function formatTime(seconds: number | null): string {
   const m = Math.floor(seconds / 60);
   const s = Math.floor(seconds % 60);
   return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+/**
+ * The picture, or an honest placeholder.
+ *
+ * Plan32GB §2.2: the answer is in the top 100 for 67% of queries but at rank 1
+ * for only 22%, and what closes that gap is a human recognising the shot. The
+ * row used to carry no image at all, which made "duyệt 100 ô ảnh" a screen of
+ * video ids. `keyframe_url` is empty when the JPEG is not on this machine, and
+ * the placeholder names the archive path so it can be found in the download.
+ */
+function Thumbnail({ slot }: { slot: OperatorSlot }) {
+  const src = aicAssetUrl(slot.keyframe_url);
+  if (!src) {
+    return (
+      <span
+        className="flex h-[54px] w-24 shrink-0 items-center justify-center rounded border bg-slate-50 text-center text-[9px] leading-tight text-slate-400"
+        style={{ borderColor: "var(--border-subtle)" }}
+        title={
+          slot.keyframe_path
+            ? `no local image — expected ${slot.keyframe_path}`
+            : "no keyframe for this slot"
+        }
+      >
+        no image
+      </span>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt={`keyframe ${slot.n ?? "?"} of ${slot.video_id}`}
+      className="h-[54px] w-24 shrink-0 rounded border object-cover"
+      style={{ borderColor: "var(--border-subtle)" }}
+      loading="lazy"
+      decoding="async"
+      draggable={false}
+    />
+  );
 }
 
 export default function SlotRow({
@@ -80,6 +120,8 @@ export default function SlotRow({
           <span className="text-slate-300">·</span>
         )}
       </span>
+
+      <Thumbnail slot={slot} />
 
       <span
         className="w-44 shrink-0 font-mono text-[13px]"

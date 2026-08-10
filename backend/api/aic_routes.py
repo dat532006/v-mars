@@ -18,13 +18,21 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import FileResponse
 
+from backend.aic.keyframes import (
+    VIDEO_ID_RE,
+    btc_keyframe_path,
+    keyframe_file,
+    keyframe_url,
+)
 from backend.aic.scoring import KISAnswer, QAAnswer, TrakeAnswer
 from backend.aic.service import AicSearchService
 from backend.aic.snapshot import matches_identity, snapshot_id
@@ -50,13 +58,18 @@ router = APIRouter()
 EXPORT_ROOT = Path("runs")
 
 _service: AicSearchService | None = None
+#: The heavy routes run in the threadpool (see below), so two first-requests can
+#: reach this at once and build two services — two copies of an 817 MB corpus.
+_service_lock = threading.Lock()
 
 
 def get_service() -> AicSearchService:
     """Process-wide service holding the hot towers and corpora."""
     global _service
     if _service is None:
-        _service = AicSearchService()
+        with _service_lock:
+            if _service is None:
+                _service = AicSearchService()
     return _service
 
 
@@ -87,8 +100,14 @@ async def aic_status() -> dict:
 
 
 @router.post("/warmup")
-async def aic_warmup(arms: list[str] | None = None) -> dict:
-    """Force the towers/corpora to load now instead of on the first query."""
+def aic_warmup(arms: list[str] | None = None) -> dict:
+    """Force the towers/corpora to load now instead of on the first query.
+
+    Plain ``def``, so Starlette runs it in the threadpool. As ``async def`` this
+    held the event loop for the whole ~30 s so400m load, during which
+    ``/health`` and ``/status`` — the two things a UI polls to find out whether
+    the API is alive — could not be answered at all (R3-08).
+    """
     started = time.perf_counter()
     errors = get_service().warmup(arms)
     return {
@@ -125,7 +144,11 @@ def _result_item(
     if info and info.watch_url and row is not None:
         sep = "&" if "?" in info.watch_url else "?"
         youtube_url = f"{info.watch_url}{sep}t={int(row.pts_time)}s"
-    keyframe_path = f"Keyframes/{video_id}/{row.n:03d}.jpg" if row else ""
+    keyframe_path = btc_keyframe_path(video_id, row.n) if row else ""
+    # Availability is per *image*, not per video directory. The old check was
+    # `(data/keyframes/<video_id>).exists()`, which is true for a partial
+    # download and told the panel to promise a picture it could not show.
+    image_url = keyframe_url(video_id, row.n if row else None)
     return AicResultItem(
         rank=rank,
         video_id=video_id,
@@ -141,7 +164,8 @@ def _result_item(
         youtube_url=youtube_url,
         thumbnail_url=info.thumbnail_url if info else "",
         keyframe_path=keyframe_path,
-        keyframe_available=bool(keyframe_path and (Path("data/keyframes") / video_id).exists()),
+        keyframe_url=image_url,
+        keyframe_available=bool(image_url),
     )
 
 
@@ -208,8 +232,14 @@ def _trake_search(service: AicSearchService, request: AicSearchRequest) -> AicSe
 
 
 @router.post("/search", response_model=AicSearchResponse)
-async def aic_search(request: AicSearchRequest) -> AicSearchResponse:
-    """Run the requested arms and return the fused top-``top`` with provenance."""
+def aic_search(request: AicSearchRequest) -> AicSearchResponse:
+    """Run the requested arms and return the fused top-``top`` with provenance.
+
+    Plain ``def`` on purpose: retrieval is seconds of synchronous NumPy and
+    torch, and on the event loop it blocked every other route for its whole
+    duration. ``AicSearchService`` is built for this — loads are serialized
+    behind its own lock and each tower has one around ``encode``.
+    """
     service = get_service()
     if request.query_type == "trake":
         return _trake_search(service, request)
@@ -310,7 +340,7 @@ async def aic_search(request: AicSearchRequest) -> AicSearchResponse:
 
 
 @router.get("/frame/{video_id}/{frame_idx}")
-async def aic_frame(
+def aic_frame(
     video_id: str,
     frame_idx: int,
     neighbors: int = Query(4, ge=0, le=25),
@@ -332,6 +362,41 @@ async def aic_frame(
         }
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/keyframe/{video_id}/{n}")
+async def aic_keyframe(video_id: str, n: int) -> FileResponse:
+    """The keyframe JPEG itself — the picture the operator actually judges.
+
+    Plan32GB T1 asks for a screen of 100 image cells; until this route existed
+    the API returned only the *name* of an image and the UI reviewed on
+    metadata and a YouTube link. ``n`` is the map-keyframes ordinal, not the
+    frame index, because that is what the filename is built from.
+
+    ``video_id`` is a path segment taken from the URL, so it is checked against
+    ``VIDEO_ID_RE`` and the resolved file is confirmed to sit under the keyframe
+    root before anything is opened.
+    """
+    if not VIDEO_ID_RE.match(video_id):
+        raise HTTPException(status_code=422, detail=f"video_id {video_id!r} is not a video id")
+    if n < 1:
+        raise HTTPException(status_code=422, detail="keyframe ordinal n starts at 1")
+    path = keyframe_file(video_id, n)
+    if path is None:
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                f"no keyframe image for {video_id} n={n}: expected "
+                f"{btc_keyframe_path(video_id, n)} under data/keyframes"
+            ),
+        )
+    return FileResponse(
+        path,
+        media_type="image/jpeg",
+        # A keyframe never changes once extracted, and the review screen fetches
+        # a hundred of them per query.
+        headers={"Cache-Control": "public, max-age=604800, immutable"},
+    )
 
 
 #: Manifests must live inside the repo. ``manifest_path`` arrives from the
@@ -403,7 +468,7 @@ def _new_export_dir(label: str) -> Path:
 
 
 @router.post("/export", response_model=AicExportResponse)
-async def aic_export(request: AicExportRequest) -> AicExportResponse:
+def aic_export(request: AicExportRequest) -> AicExportResponse:
     """Reviewed UI order → internal ranked CSV → official ZIP → validator.
 
     The UI never builds submission bytes itself. It hands over an ordered list;
@@ -428,6 +493,23 @@ async def aic_export(request: AicExportRequest) -> AicExportResponse:
     # behind: a half-written runs/ui_export_* is exactly the kind of artifact
     # someone uploads at 2 a.m. because it looked like the newest one.
     manifest_path = _resolve_manifest(request.manifest_path) if request.manifest_path else None
+    if request.require_complete and manifest_path is None:
+        # R3-01: the coverage gate is computed against the manifest, so with no
+        # manifest `missing` is empty for arithmetic reasons and `coverage_ok`
+        # comes out true for a one-query pack. Clearing the manifest box in the
+        # UI therefore *silently disabled the gate whose checkbox was still
+        # ticked* — a one-of-100 ZIP came back upload_ready. A coverage promise
+        # with nothing to check against is not a weaker promise, it is a false
+        # one, so it is refused instead.
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "require_complete=true needs a manifest_path: coverage is measured against "
+                "the manifest, and without one every pack trivially covers everything. "
+                "Give the manifest, or set require_complete=false to export a deliberate "
+                "partial pack (which is never upload-ready for the real submission)."
+            ),
+        )
     manifest_specs: dict[str, dict] = {}
     if manifest_path is not None:
         manifest_specs = _load_manifest_types(manifest_path)
@@ -513,16 +595,31 @@ async def aic_export(request: AicExportRequest) -> AicExportResponse:
     # by the gate below, and this run reports only content faults (empty Q&A,
     # rank contiguity, per-type frame count). Before this the export path ran
     # only the official profile, which is the weaker of the two the repo owns.
-    ranked = {"valid": True, "errors": []}
-    if manifest is not None:
-        subset = {qid: spec for qid, spec in manifest.items() if qid in query_answers}
-        if subset:
-            ranked = validate_aic_ranked_csv(str(ranked_csv), manifest=subset)
+    #
+    # It runs unconditionally. Guarding it with `if manifest is not None` left
+    # `ranked = {"valid": True}` standing as a *default* whenever the manifest
+    # box was empty, so the stricter validator was skipped in exactly the
+    # configuration that had already lost the coverage gate (R3-01). Its
+    # manifest-free checks — non-empty video_id, frame_id >= 0, contiguous
+    # ranks, the 100-row ceiling — are the ones that catch a malformed row.
+    subset = (
+        {qid: spec for qid, spec in manifest.items() if qid in query_answers}
+        if manifest is not None
+        else None
+    )
+    ranked = validate_aic_ranked_csv(str(ranked_csv), manifest=subset or None)
 
     # Independent coverage gate, kept separate from the validators so the
     # response can name exactly which queries are absent.
+    #
+    # `coverage_ok` means "coverage was *proven* complete", not "nobody
+    # objected". It used to be `not (require_complete and missing)`, which is
+    # true whenever the operator unticks the box or supplies no manifest — so a
+    # one-query debug pack reported coverage_ok and, with both validators
+    # happy, upload_ready. Under Force_Last an upload-ready one-query pack
+    # replaces a complete submission (R3-01).
     missing = sorted(set(manifest_specs) - set(query_answers))
-    coverage_ok = not (request.require_complete and missing)
+    coverage_ok = bool(manifest_specs) and not missing
 
     zip_sha = _sha256(zip_path)
     (out_dir / "export_manifest.json").write_text(

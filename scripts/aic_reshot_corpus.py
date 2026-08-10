@@ -108,8 +108,11 @@ def main() -> None:
     ap.add_argument(
         "--skip-hash-check",
         action="store_true",
-        default=True,
-        help="skip source sha256 verify (default on — the source is trusted input here)",
+        help="skip the source corpus sha256 verify. Off by default: this reads a corpus "
+        "and writes a new one, so an unnoticed corruption in the input propagates. It "
+        "was declared `action='store_true', default=True`, which argparse resolves to "
+        "True whether or not the flag is passed — the check could not be enabled at all "
+        "(R3-06)",
     )
     args = ap.parse_args()
 

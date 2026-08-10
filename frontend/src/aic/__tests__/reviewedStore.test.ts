@@ -65,8 +65,9 @@ describe("the pack under construction", () => {
     putReviewed(store, entry("q101", 2));
     const after = putReviewed(store, entry("q101", 7));
 
-    assert.equal(after.length, 1);
-    assert.equal(after[0].answers.length, 7);
+    assert.equal(after.queries.length, 1);
+    assert.equal(after.queries[0].answers.length, 7);
+    assert.equal(after.persisted, true);
   });
 
   it("survives a reload — a second reader sees the same pack", () => {
@@ -86,9 +87,25 @@ describe("the pack under construction", () => {
     putReviewed(store, entry("q102"));
 
     assert.deepEqual(
-      removeReviewed(store, "q101").map((q) => q.queryId),
+      removeReviewed(store, "q101").queries.map((q) => q.queryId),
       ["q102"],
     );
+  });
+
+  it("reports a write that localStorage refused instead of looking saved", () => {
+    // Private mode / quota exceeded. The pack still works in memory for this
+    // tab; what must not happen is the chip appearing as if it were durable.
+    class FullStore extends MemoryStore {
+      override setItem(): void {
+        throw new DOMException("quota exceeded", "QuotaExceededError");
+      }
+    }
+    const store = new FullStore();
+    const written = putReviewed(store, entry("q101"));
+
+    assert.equal(written.persisted, false);
+    assert.equal(written.queries.length, 1, "the caller still gets a usable pack");
+    assert.deepEqual(readReviewed(store), [], "but nothing reached storage");
   });
 
   it("builds an /export payload that carries every snapshot", () => {

@@ -16,6 +16,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.aic import keyframes
 from backend.aic.corpus import Corpus, CorpusRow, save_corpus
 from backend.aic.fusion import fuse_loaded, rrf, rrf_detailed
 from backend.aic.service import AicSearchService, ArmSpec, TranslationUnavailable
@@ -303,6 +304,140 @@ def test_frame_endpoint_404s_on_an_unknown_video(client) -> None:
     assert client.get("/api/aic/frame/NOPE_V999/1").status_code == 404
 
 
+# --------------------------------------------------------------------------- #
+# R3-02 — the keyframe image itself (Plan32GB T1: "duyệt 100 ô ảnh")
+# --------------------------------------------------------------------------- #
+
+
+@pytest.fixture
+def keyframe_root(tmp_path, monkeypatch):
+    """A stand-in for BTC's ~200 GB keyframe archive: one real 1x1 JPEG."""
+    root = tmp_path / "keyframes"
+    (root / "L21_V001").mkdir(parents=True)
+    # Smallest thing that is unambiguously a JPEG on the wire.
+    (root / "L21_V001" / "001.jpg").write_bytes(
+        bytes.fromhex(
+            "ffd8ffe000104a46494600010100000100010000ffdb004300"
+            + "08" * 64
+            + "ffc9000b080001000101011100ffcc000600101005ffda0008010100003f00d2cf20ffd9"
+        )
+    )
+    monkeypatch.setattr(keyframes, "KEYFRAMES_ROOT", root)
+    return root
+
+
+def test_keyframe_endpoint_serves_the_image(client, keyframe_root) -> None:
+    response = client.get("/api/aic/keyframe/L21_V001/1")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/jpeg"
+    assert response.content.startswith(b"\xff\xd8\xff")
+
+
+def test_keyframe_endpoint_404s_with_the_archive_path_when_absent(client, keyframe_root) -> None:
+    response = client.get("/api/aic/keyframe/L21_V001/999")
+    assert response.status_code == 404
+    # The operator needs to know *which* file to look for in the download.
+    assert "Keyframes/L21_V001/999.jpg" in response.json()["detail"]
+
+
+def test_keyframe_endpoint_refuses_to_walk_out_of_the_archive(client, keyframe_root) -> None:
+    """``video_id`` is a path segment straight off the URL."""
+    for bad in ("..", "..%2F..%2Fetc", "L21_V001%2F..%2F..%2Fsecrets", "a.b"):
+        response = client.get(f"/api/aic/keyframe/{bad}/1")
+        assert response.status_code in (404, 422), bad
+        assert b"\xff\xd8\xff" not in response.content, bad
+    assert client.get("/api/aic/keyframe/L21_V001/0").status_code == 422
+
+
+def test_search_results_link_the_image_only_when_it_exists(client, keyframe_root) -> None:
+    """`keyframe_available` used to be true for a whole video directory.
+
+    A partial download then told the panel to promise a picture for every frame
+    of that video, ninety-nine of which do not exist.
+    """
+    results = client.post("/api/aic/search", json={"query_en": "a news anchor", "top": 20}).json()[
+        "results"
+    ]
+    assert results, "the tiny corpus should return something to review"
+
+    by_n = {(r["video_id"], r["n"]): r for r in results}
+    # Row 0 of the tiny corpus is (L21_V001, n=1) with the top feature value, so
+    # it is always in a top-20 — asserting rather than skipping keeps the
+    # positive half of this test from quietly disappearing.
+    present = by_n[("L21_V001", 1)]
+    assert present["keyframe_url"] == "/api/aic/keyframe/L21_V001/1"
+    assert present["keyframe_available"] is True
+    assert present["keyframe_path"] == "Keyframes/L21_V001/001.jpg"
+
+    for (video_id, n), row in by_n.items():
+        if (video_id, n) != ("L21_V001", 1):
+            assert row["keyframe_url"] == "", (video_id, n)
+            assert row["keyframe_available"] is False, (video_id, n)
+
+
+# --------------------------------------------------------------------------- #
+# R3-08 — a running search must not make the API unanswerable
+# --------------------------------------------------------------------------- #
+
+
+def test_the_heavy_routes_are_not_declared_on_the_event_loop() -> None:
+    """`async def` + synchronous work = the loop is held for the whole request.
+
+    Starlette runs a plain ``def`` handler in a threadpool and an ``async def``
+    one directly on the event loop. Retrieval, export and warmup are seconds of
+    synchronous NumPy/torch, so as coroutines they blocked every other route —
+    including the health and status polls the UI header uses to decide whether
+    the API is alive.
+    """
+    import inspect
+
+    for fn in (
+        aic_routes.aic_search,
+        aic_routes.aic_export,
+        aic_routes.aic_warmup,
+        aic_routes.aic_frame,
+    ):
+        assert not inspect.iscoroutinefunction(fn), f"{fn.__name__} would block the event loop"
+
+    for fn in (aic_routes.aic_health, aic_routes.aic_status):
+        assert inspect.iscoroutinefunction(fn), f"{fn.__name__} is cheap; keep it on the loop"
+
+
+def test_status_answers_while_a_search_is_still_running(client, monkeypatch) -> None:
+    """The behavioural half of the test above."""
+    import threading
+    import time
+
+    service = aic_routes.get_service()
+    original = service.search
+    running = threading.Event()
+
+    def slow_search(**kwargs):
+        running.set()
+        time.sleep(1.0)
+        return original(**kwargs)
+
+    monkeypatch.setattr(service, "search", slow_search)
+
+    codes: list[int] = []
+    searcher = threading.Thread(
+        target=lambda: codes.append(
+            client.post("/api/aic/search", json={"query_en": "a news anchor", "top": 5}).status_code
+        )
+    )
+    searcher.start()
+    try:
+        assert running.wait(timeout=5), "the search never started"
+        started = time.perf_counter()
+        assert client.get("/api/aic/status").status_code == 200
+        waited = time.perf_counter() - started
+    finally:
+        searcher.join(timeout=15)
+
+    assert codes == [200]
+    assert waited < 0.5, f"/status waited {waited:.2f}s behind a 1s search"
+
+
 def test_status_endpoint_reports_what_is_hot(client) -> None:
     body = client.get("/api/aic/status").json()["data"]
     assert {a["name"] for a in body["arms"]} == {"arm1", "arm3"}
@@ -406,6 +541,10 @@ def test_export_preserves_the_reviewed_order(client, tmp_path, monkeypatch) -> N
                 _export_query("q101", [{"video_id": "L21_V001", "frame_id": f} for f in reordered])
             ],
             "manifest_path": "",
+            # Not a coverage test. `require_complete` without a manifest is a
+            # contradiction the route now refuses (R3-01), and leaving it on
+            # here would make these assertions pass on the wrong 422.
+            "require_complete": False,
         },
     ).json()
 
@@ -514,6 +653,10 @@ def test_export_refuses_a_ranking_reviewed_under_a_different_query(
                 )
             ],
             "manifest_path": "",
+            # Not a coverage test. `require_complete` without a manifest is a
+            # contradiction the route now refuses (R3-01), and leaving it on
+            # here would make these assertions pass on the wrong 422.
+            "require_complete": False,
         },
     )
 
@@ -534,15 +677,26 @@ def test_export_refuses_a_snapshot_issued_for_the_other_task_type(
             "queries": [
                 _export_query(
                     "q101",
-                    [{"video_id": "L21_V001", "frame_id": 1000}],
+                    # A filled answer on purpose: with a blank one the request
+                    # is rejected by the empty-Q&A rule and never reaches the
+                    # identity check this test is named after.
+                    [{"video_id": "L21_V001", "frame_id": 1000, "answer_text": "hai người"}],
                     query_type="qa",
                     snapshot_id=snapshot_id(query_id="q101", query_type="kis"),
                 )
             ],
             "manifest_path": "",
+            # Not a coverage test. `require_complete` without a manifest is a
+            # contradiction the route now refuses (R3-01), and leaving it on
+            # here would make these assertions pass on the wrong 422.
+            "require_complete": False,
         },
     )
     assert response.status_code == 422
+    # Asserting on the reason, not just the code: with a bare `== 422` this test
+    # kept passing when the request started being rejected for having no
+    # manifest, which proves nothing about the snapshot binding.
+    assert "snapshot_id" in response.json()["detail"]
 
 
 def test_export_refuses_a_missing_or_forged_snapshot(client, tmp_path, monkeypatch) -> None:
@@ -562,6 +716,10 @@ def test_export_refuses_a_missing_or_forged_snapshot(client, tmp_path, monkeypat
                 _export_query("q101", answers, snapshot_id="deadbeefcafe-0000000000000000")
             ],
             "manifest_path": "",
+            # Not a coverage test. `require_complete` without a manifest is a
+            # contradiction the route now refuses (R3-01), and leaving it on
+            # here would make these assertions pass on the wrong 422.
+            "require_complete": False,
         },
     )
     assert forged.status_code == 422
@@ -651,6 +809,89 @@ def test_export_accepts_a_filled_qa_answer(client, tmp_path, monkeypatch) -> Non
     with zipfile.ZipFile(body["zip_path"]) as archive:
         assert archive.namelist() == ["submission/query-201-qa.csv"]
         assert archive.read("submission/query-201-qa.csv").decode() == "L21_V001,1000,mau xanh\r\n"
+
+
+# --------------------------------------------------------------------------- #
+# R3-01 — the coverage gate cannot be switched off by emptying the manifest box
+# --------------------------------------------------------------------------- #
+
+
+def test_coverage_gate_refuses_to_run_without_a_manifest(client, tmp_path, monkeypatch) -> None:
+    """The UI ships `require complete coverage` ticked and the manifest path in a
+    free-text box. Clearing the box used to leave the tick in place while the
+    gate it controls became vacuous: `missing` is empty when there is no
+    manifest to be missing from, so `coverage_ok` was true for a one-query pack.
+    """
+    exports = tmp_path / "exports"
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", exports)
+
+    response = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [_export_query("q101", [{"video_id": "L21_V001", "frame_id": 1000}])],
+            "manifest_path": "",
+            "require_complete": True,
+        },
+    )
+
+    assert response.status_code == 422
+    assert "needs a manifest_path" in response.json()["detail"]
+    assert not exports.exists()
+
+
+def test_a_pack_with_no_manifest_is_never_upload_ready(client, tmp_path, monkeypatch) -> None:
+    """`require_complete=false` is the debug escape hatch, not a submission path.
+
+    Coverage that was never measured must not read as coverage that passed: the
+    export still runs (an operator debugging one query needs it), but nothing
+    about it says upload-ready.
+    """
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+
+    body = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [_export_query("q101", [{"video_id": "L21_V001", "frame_id": 1000}])],
+            "manifest_path": "",
+            "require_complete": False,
+        },
+    ).json()
+
+    assert body["validator_valid"] is True
+    assert body["ranked_valid"] is True
+    assert body["coverage_ok"] is False
+    assert body["upload_ready"] is False
+    assert body["manifest_queries"] == 0
+
+
+def test_export_refuses_a_blank_video_or_a_negative_frame(client, tmp_path, monkeypatch) -> None:
+    """The row that reached an upload-ready ZIP: ``,-1``.
+
+    Both halves are caught at the edge now. The official validator's frame test
+    was ``cell.lstrip("-").isdigit()``, which reads ``-1`` as ``1``, and it never
+    looked at the video field at all — see the companion test in
+    tests/test_aic_official_submission.py.
+    """
+    exports = tmp_path / "exports"
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", exports)
+
+    for answer in (
+        {"video_id": "", "frame_id": 1000},
+        {"video_id": "   ", "frame_id": 1000},
+        {"video_id": "L21_V001.mp4", "frame_id": 1000},
+        {"video_id": "L21_V001", "frame_id": -1},
+        {"video_id": "L21_V001", "frame_id": 1, "frame_ids": [1, -2]},
+    ):
+        response = client.post(
+            "/api/aic/export",
+            json={
+                "queries": [_export_query("q101", [answer])],
+                "manifest_path": "",
+                "require_complete": False,
+            },
+        )
+        assert response.status_code == 422, answer
+    assert not exports.exists()
 
 
 def test_a_short_pack_now_fails_the_official_validator_too(client, tmp_path, monkeypatch) -> None:
@@ -819,9 +1060,14 @@ def test_trake_export_refuses_rows_of_different_widths(client, tmp_path, monkeyp
                 )
             ],
             "manifest_path": "",
+            # Not a coverage test. `require_complete` without a manifest is a
+            # contradiction the route now refuses (R3-01), and leaving it on
+            # here would make these assertions pass on the wrong 422.
+            "require_complete": False,
         },
     )
     assert response.status_code == 422
+    assert "disagree on the event count" in str(response.json()["detail"])
 
 
 def test_export_rejects_a_query_id_with_no_official_form(client, tmp_path, monkeypatch) -> None:
@@ -836,6 +1082,7 @@ def test_export_rejects_a_query_id_with_no_official_form(client, tmp_path, monke
             json={
                 "queries": [_export_query(bad, [{"video_id": "L21_V001", "frame_id": 1000}])],
                 "manifest_path": "",
+                "require_complete": False,
             },
         )
         assert response.status_code == 422, bad
@@ -854,6 +1101,7 @@ def test_two_exports_in_the_same_second_get_their_own_directories(
         {
             "queries": [_export_query("q101", [{"video_id": "L21_V001", "frame_id": frame}])],
             "manifest_path": "",
+            "require_complete": False,
             "label": "same",
         }
         for frame in (1000, 1300)
@@ -877,6 +1125,10 @@ def test_export_rejects_the_same_query_twice(client, tmp_path, monkeypatch) -> N
         json={
             "queries": [_export_query("q101", answers), _export_query("q101", answers)],
             "manifest_path": "",
+            # Not a coverage test. `require_complete` without a manifest is a
+            # contradiction the route now refuses (R3-01), and leaving it on
+            # here would make these assertions pass on the wrong 422.
+            "require_complete": False,
         },
     )
 

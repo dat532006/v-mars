@@ -39,7 +39,10 @@ export interface AicResultItem {
   title: string;
   youtube_url: string;
   thumbnail_url: string;
+  /** Where the image lives in BTC's archive — shown when it is not on disk. */
   keyframe_path: string;
+  /** `/api/aic/keyframe/...` when the JPEG exists, `""` when it does not. */
+  keyframe_url: string;
   keyframe_available: boolean;
 }
 
@@ -72,6 +75,7 @@ export interface AicFrameRow {
   shot_id: number;
   is_target: boolean;
   keyframe_path: string;
+  keyframe_url: string;
   keyframe_available: boolean;
   youtube_url: string;
 }

@@ -74,8 +74,19 @@ def main() -> None:
     english = BACKENDS[args.model]([row["query_vi"] for row in rows], device, args.beams)
     elapsed = time.time() - started
 
+    if len(english) != len(rows):
+        # `zip` stops at the shorter side, so a backend that returned fewer
+        # translations wrote a short file and exited 0. The queries that fell
+        # off the end have no English at all, and the arms that search on the
+        # English vector silently skip them (R3-06).
+        raise SystemExit(
+            f"[aic_translate] {args.model} returned {len(english)} translations for "
+            f"{len(rows)} queries — refusing to write a file that is missing "
+            f"{len(rows) - len(english)} of them"
+        )
+
     with open(args.output, "w", encoding="utf-8") as handle:
-        for row, text in zip(rows, english):
+        for row, text in zip(rows, english, strict=True):
             out = {"id": row.get("id") or row.get("query_id"), "query_en": text}
             if row.get("type"):
                 out["type"] = row["type"]

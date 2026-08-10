@@ -80,22 +80,34 @@ function writeAll(store: RankingStore, queries: ReviewedQuery[]): boolean {
 }
 
 /**
+ * Outcome of a pack mutation.
+ *
+ * `persisted` exists because these functions used to return only the new list
+ * and drop `writeAll`'s result: in a private window, or with the quota full,
+ * the chip appeared, the operator moved on, and the reviewed work was gone on
+ * the next reload. An in-memory-only pack is a usable fallback; an in-memory
+ * pack that looks saved is not.
+ */
+export interface ReviewedWrite {
+  queries: ReviewedQuery[];
+  persisted: boolean;
+}
+
+/**
  * Add or replace one query's reviewed answers. Replacing is the common case:
  * an operator who comes back to a query after seeing a better candidate must
  * end up with one entry, not two.
  */
-export function putReviewed(store: RankingStore, entry: ReviewedQuery): ReviewedQuery[] {
-  if (!isReviewedQuery(entry)) return readReviewed(store);
+export function putReviewed(store: RankingStore, entry: ReviewedQuery): ReviewedWrite {
+  if (!isReviewedQuery(entry)) return { queries: readReviewed(store), persisted: false };
   const others = readReviewed(store).filter((q) => q.queryId !== entry.queryId);
   const next = [...others, entry].sort((a, b) => a.queryId.localeCompare(b.queryId, "en"));
-  writeAll(store, next);
-  return next;
+  return { queries: next, persisted: writeAll(store, next) };
 }
 
-export function removeReviewed(store: RankingStore, queryId: string): ReviewedQuery[] {
+export function removeReviewed(store: RankingStore, queryId: string): ReviewedWrite {
   const next = readReviewed(store).filter((q) => q.queryId !== queryId);
-  writeAll(store, next);
-  return next;
+  return { queries: next, persisted: writeAll(store, next) };
 }
 
 export function clearReviewed(store: RankingStore): void {

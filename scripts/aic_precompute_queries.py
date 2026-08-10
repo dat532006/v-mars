@@ -241,7 +241,16 @@ def main() -> int:
         action="store_true",
         help="embeddings: re-stamp an existing artifact in --out-dir for the current "
         "schema (adds bundle_sha256) instead of encoding. Verifies the recorded "
-        "features_sha256 first; the matrix is never touched",
+        "features_sha256 AND re-derives the query id mapping from the source query "
+        "file first; the matrix is never touched",
+    )
+    parser.add_argument(
+        "--allow-unverified-mapping",
+        action="store_true",
+        help="--upgrade-schema only: stamp even though the source query file is gone, "
+        "so the row->query mapping cannot be re-derived. Recorded in the metadata as "
+        "bundle_mapping_verified=false — a v1 mapping nobody checked must not become a "
+        "v2 mapping that looks checked",
     )
     args = parser.parse_args()
 
@@ -249,11 +258,16 @@ def main() -> int:
         if not args.out_dir:
             parser.error("--emit embeddings requires --out-dir")
         if args.upgrade_schema:
-            meta = upgrade_v1_meta(args.out_dir)
+            meta = upgrade_v1_meta(
+                args.out_dir,
+                queries_file=args.queries_file,
+                allow_unverified_mapping=args.allow_unverified_mapping,
+            )
             print(
                 f"[precompute] {args.out_dir}: schema_version={meta['schema_version']} "
                 f"bundle_sha256={meta['bundle_sha256'][:12]}… "
-                f"(upgraded from v{meta.get('bundle_upgraded_from', '?')}, matrix untouched)"
+                f"(upgraded from v{meta.get('bundle_upgraded_from', '?')}, matrix untouched, "
+                f"mapping_verified={meta.get('bundle_mapping_verified')})"
             )
             return 0
         if not args.queries_file:
@@ -261,6 +275,8 @@ def main() -> int:
         return emit_embeddings(args)
     if args.upgrade_schema:
         parser.error("--upgrade-schema only applies to --emit embeddings")
+    if args.allow_unverified_mapping:
+        parser.error("--allow-unverified-mapping only applies to --upgrade-schema")
     if not args.queries_file:
         parser.error("--emit translations requires --queries-file")
     if not args.output:

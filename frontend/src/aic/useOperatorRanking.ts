@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   clearSavedRanking,
   ownerMatches,
@@ -32,6 +32,12 @@ export function useOperatorRanking(queryId: string, queryType: AicQueryType) {
   const [owner, setOwner] = useState<RankingOwner | null>(null);
   const [focus, setFocus] = useState(0);
   const [dirty, setDirty] = useState(false);
+  /**
+   * The last persist attempt failed (quota, private mode, storage disabled).
+   * Reordering still works in memory; the point is that the operator learns
+   * this now rather than from an empty screen after a refresh.
+   */
+  const [persistFailed, setPersistFailed] = useState(false);
 
   /** True when slots are on screen but belong to a different query/type. */
   const stale = slots.length > 0 && !ownerMatches(owner, queryId, queryType);
@@ -52,6 +58,7 @@ export function useOperatorRanking(queryId: string, queryType: AicQueryType) {
     setOwner(nextOwner);
     setFocus(0);
     setDirty(false);
+    setPersistFailed(false);
   }, []);
 
   /** Restore a saved order for this query, if one exists. Returns true if restored. */
@@ -66,29 +73,45 @@ export function useOperatorRanking(queryId: string, queryType: AicQueryType) {
     });
     setFocus(0);
     setDirty(true);
+    // Just read from storage; there is nothing to write back, and any earlier
+    // failure no longer describes what is on screen.
+    setPersistFailed(false);
     return true;
   }, [queryId, queryType]);
 
-  useEffect(() => {
-    if (!dirty || owner === null || slots.length === 0) return;
-    // Keyed off `owner.queryId`, so this can only ever write into the storage
-    // slot of the query the list came from (R01).
-    writeSavedRanking(window.localStorage, owner, slots);
-  }, [dirty, slots, owner]);
+  /**
+   * Write the order through to storage and record whether it landed.
+   *
+   * Called from the mutations rather than from an effect on `slots`: persisting
+   * is something a keystroke *does*, not state React has to synchronise, and
+   * setting `persistFailed` from inside an effect is the cascading render
+   * `react-hooks/set-state-in-effect` warns about. Keyed off `owner.queryId`,
+   * so it can only ever write into the storage slot of the query the list came
+   * from (R01).
+   */
+  const persist = useCallback(
+    (next: OperatorSlot[]) => {
+      if (owner === null || next.length === 0) return;
+      setPersistFailed(!writeSavedRanking(window.localStorage, owner, next));
+    },
+    [owner],
+  );
 
-  const move = useCallback((from: number, to: number) => {
-    setSlots((prev) => {
-      if (from < 0 || from >= prev.length) return prev;
-      const target = Math.max(0, Math.min(prev.length - 1, to));
-      if (target === from) return prev;
-      const next = prev.slice();
+  const move = useCallback(
+    (from: number, to: number) => {
+      if (from < 0 || from >= slots.length) return;
+      const target = Math.max(0, Math.min(slots.length - 1, to));
+      if (target === from) return;
+      const next = slots.slice();
       const [item] = next.splice(from, 1);
       next.splice(target, 0, item);
-      return next;
-    });
-    setFocus(Math.max(0, Math.min(slots.length - 1, to)));
-    setDirty(true);
-  }, [slots.length]);
+      setSlots(next);
+      setFocus(target);
+      setDirty(true);
+      persist(next);
+    },
+    [slots, persist],
+  );
 
   /** The one-key action: send the focused candidate to rank 1. */
   const promoteToTop = useCallback(
@@ -106,12 +129,15 @@ export function useOperatorRanking(queryId: string, queryType: AicQueryType) {
    * so the operator can see and undo what they dropped. Only non-excluded slots
    * are exported.
    */
-  const toggleRemoved = useCallback((index: number) => {
-    setSlots((prev) =>
-      prev.map((s, i) => (i === index ? { ...s, removed: !s.removed } : s)),
-    );
-    setDirty(true);
-  }, []);
+  const toggleRemoved = useCallback(
+    (index: number) => {
+      const next = slots.map((s, i) => (i === index ? { ...s, removed: !s.removed } : s));
+      setSlots(next);
+      setDirty(true);
+      persist(next);
+    },
+    [slots, persist],
+  );
 
   const reset = useCallback(() => {
     setSlots((prev) =>
@@ -121,6 +147,7 @@ export function useOperatorRanking(queryId: string, queryType: AicQueryType) {
     );
     setFocus(0);
     setDirty(false);
+    setPersistFailed(false);
     if (owner !== null) clearSavedRanking(window.localStorage, owner.queryId);
   }, [owner]);
 
@@ -143,6 +170,7 @@ export function useOperatorRanking(queryId: string, queryType: AicQueryType) {
     slots,
     owner,
     stale,
+    persistFailed,
     focus,
     setFocus,
     dirty,

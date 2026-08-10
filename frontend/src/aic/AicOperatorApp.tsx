@@ -4,6 +4,12 @@ import type { ExportAnswer } from "./api";
 import FrameReviewPanel from "./components/FrameReviewPanel";
 import SlotRow from "./components/SlotRow";
 import {
+  englishToSend,
+  exportBlockedReason,
+  isStaleAutoEnglish,
+  manifestBlockedReason,
+} from "./exportGate";
+import {
   putReviewed,
   readReviewed,
   removeReviewed,
@@ -69,7 +75,24 @@ export default function AicOperatorApp() {
   const [queryEn, setQueryEn] = useState("");
   const [queryId, setQueryId] = useState("q101");
   const [queryType, setQueryType] = useState<AicQueryType>("kis");
-  const [answerText, setAnswerText] = useState("");
+  /**
+   * Q&A answers **per query id**, not one box for the whole session.
+   *
+   * As a single string it survived every query change: reviewing q101, typing
+   * its answer, then moving to q102 left q101's answer in the box, and it was
+   * the string that got exported for q102 — a wrong answer on frames that may
+   * have been perfect. Keyed like this, going back to q101 also gets its answer
+   * back instead of a blank.
+   */
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  /**
+   * Which Vietnamese text produced the English now in the box, or null when a
+   * human typed it. The English field is shared between "what the operator
+   * wrote" and "what the NMT returned", and without this the difference is
+   * invisible: editing only the Vietnamese re-ran the search with the previous
+   * query's English, and the backend then cached that pair as ground truth.
+   */
+  const [autoEnFor, setAutoEnFor] = useState<string | null>(null);
   const [eventsText, setEventsText] = useState("");
   const [arms, setArms] = useState<string[]>(ALL_ARMS);
   const [k, setK] = useState(3);
@@ -91,6 +114,8 @@ export default function AicOperatorApp() {
   // cascading render for no reason.
   const [pack, setPack] = useState<ReviewedQuery[]>(() => readReviewed(window.localStorage));
   const [assembling, setAssembling] = useState(false);
+  /** A pack write did not reach localStorage — see `ReviewedWrite.persisted`. */
+  const [packUnsaved, setPackUnsaved] = useState(false);
 
   const ranking = useOperatorRanking(queryId, queryType);
   const queryRef = useRef<HTMLTextAreaElement | null>(null);
@@ -105,6 +130,19 @@ export default function AicOperatorApp() {
 
   const events = useMemo(() => parseEvents(eventsText), [eventsText]);
 
+  /** The answer for the query in the boxes right now. */
+  const answerText = answers[queryId] ?? "";
+  const setAnswerText = useCallback(
+    (value: string) => setAnswers((prev) => ({ ...prev, [queryId]: value })),
+    [queryId],
+  );
+  /**
+   * The English in the box was machine-produced for a *different* Vietnamese
+   * text. Sending it would search the new query with the old query's vector on
+   * two of the three arms.
+   */
+  const staleEnglish = isStaleAutoEnglish(autoEnFor, queryVi);
+
   const runSearch = useCallback(async () => {
     if (queryType === "trake" ? events.length < 2 : !queryVi.trim() && !queryEn.trim()) return;
     const seq = searchSeq.current + 1;
@@ -116,7 +154,10 @@ export default function AicOperatorApp() {
     try {
       const data = await aicSearch({
         queryVi,
-        queryEn,
+        // Auto-filled English for the *previous* Vietnamese text is dropped
+        // rather than sent: the server re-translates (or says it cannot), which
+        // is always better than searching with a translation of another query.
+        queryEn: englishToSend(queryEn, autoEnFor, queryVi),
         queryId,
         queryType,
         arms,
@@ -149,7 +190,13 @@ export default function AicOperatorApp() {
         k,
       });
       setLastLatencyMs(Math.round(performance.now() - started));
-      if (queryType !== "trake" && !queryEn && data.query_en) setQueryEn(data.query_en);
+      if (queryType !== "trake" && (staleEnglish || !queryEn)) {
+        // Mirror whatever the server actually used — including the empty string
+        // when translation was unavailable. Leaving the previous query's
+        // English on screen would misreport what this ranking was built from.
+        setQueryEn(data.query_en);
+        setAutoEnFor(data.query_en ? data.query_vi : null);
+      }
     } catch (err) {
       if (seq !== searchSeq.current) return;
       const detail =
@@ -159,7 +206,19 @@ export default function AicOperatorApp() {
     } finally {
       if (seq === searchSeq.current) setLoading(false);
     }
-  }, [queryVi, queryEn, queryId, queryType, arms, k, allowNmt, events, ranking]);
+  }, [
+    queryVi,
+    queryEn,
+    autoEnFor,
+    staleEnglish,
+    queryId,
+    queryType,
+    arms,
+    k,
+    allowNmt,
+    events,
+    ranking,
+  ]);
 
   /**
    * The query changed after the search that produced the list on screen. Not
@@ -179,30 +238,38 @@ export default function AicOperatorApp() {
     );
   }, [lastSearch, queryId, queryType, queryVi, queryEn, events, arms, k]);
 
+  /** Applies to any export, single or assembled — see `exportGate.ts`. */
+  const manifestBlocked = manifestBlockedReason(requireComplete, manifestPath);
+
+  /** The Q&A answer belonging to the list on screen, which is what gets exported. */
+  const ownerAnswer = answers[ranking.owner?.queryId ?? queryId] ?? "";
+
   /** Why export is refused right now — empty string means it is allowed. */
-  const exportBlockedReason = useMemo(() => {
-    if (ranking.exportable.length === 0) return "nothing to export — run Search first";
-    if (ranking.owner === null) return "this list has no search identity — run Search again";
-    if (ranking.stale) {
-      return (
-        `the reviewed list belongs to ${ranking.owner.queryId} (${ranking.owner.queryType}); ` +
-        `the form says ${queryId} (${queryType}) — run Search for ${queryId} first`
-      );
-    }
-    if (searchDrift) return "the query changed after this search — run Search again";
-    if (queryType === "qa" && !answerText.trim()) {
-      return "Q&A needs a non-empty answer — an empty answer scores 0";
-    }
-    return "";
-  }, [
-    ranking.exportable.length,
-    ranking.owner,
-    ranking.stale,
-    searchDrift,
-    queryId,
-    queryType,
-    answerText,
-  ]);
+  const exportBlocked = useMemo(
+    () =>
+      exportBlockedReason({
+        exportableCount: ranking.exportable.length,
+        owner: ranking.owner,
+        stale: ranking.stale,
+        searchDrift,
+        formQueryId: queryId,
+        formQueryType: queryType,
+        ownerAnswer,
+        requireComplete,
+        manifestPath,
+      }),
+    [
+      ranking.exportable.length,
+      ranking.owner,
+      ranking.stale,
+      searchDrift,
+      queryId,
+      queryType,
+      ownerAnswer,
+      requireComplete,
+      manifestPath,
+    ],
+  );
 
   /** The reviewed order as export rows — shared by single export and the pack. */
   const currentAnswers = useMemo<ExportAnswer[]>(() => {
@@ -211,13 +278,15 @@ export default function AicOperatorApp() {
       video_id: s.video_id,
       frame_id: s.frame_id,
       frame_ids: s.frame_ids,
-      answer_text: type === "qa" ? answerText : "",
+      // The owner's answer, never the live box: those differ exactly when the
+      // list on screen belongs to another query, which is when it matters.
+      answer_text: type === "qa" ? ownerAnswer : "",
     }));
-  }, [ranking.exportable, ranking.owner, queryType, answerText]);
+  }, [ranking.exportable, ranking.owner, queryType, ownerAnswer]);
 
   const runExport = useCallback(async () => {
     const owner = ranking.owner;
-    if (owner === null || exportBlockedReason !== "") return;
+    if (owner === null || exportBlocked !== "") return;
     setExporting(true);
     setError("");
     try {
@@ -244,22 +313,24 @@ export default function AicOperatorApp() {
     } finally {
       setExporting(false);
     }
-  }, [ranking.owner, exportBlockedReason, currentAnswers, manifestPath, requireComplete]);
+  }, [ranking.owner, exportBlocked, currentAnswers, manifestPath, requireComplete]);
 
   /** Put the query now on screen into the pack (replacing any earlier take). */
   const addToPack = useCallback(() => {
     const owner = ranking.owner;
-    if (owner === null || exportBlockedReason !== "") return;
-    setPack(
-      putReviewed(window.localStorage, {
-        queryId: owner.queryId,
-        queryType: owner.queryType,
-        snapshotId: owner.snapshotId,
-        answers: currentAnswers,
-        reviewedAt: new Date().toISOString(),
-      }),
-    );
-  }, [ranking.owner, exportBlockedReason, currentAnswers]);
+    if (owner === null || exportBlocked !== "") return;
+    const written = putReviewed(window.localStorage, {
+      queryId: owner.queryId,
+      queryType: owner.queryType,
+      snapshotId: owner.snapshotId,
+      answers: currentAnswers,
+      reviewedAt: new Date().toISOString(),
+    });
+    setPack(written.queries);
+    // The chip must not be the only feedback: without this, a failed write in a
+    // private window looked exactly like a successful one.
+    setPackUnsaved(!written.persisted);
+  }, [ranking.owner, exportBlocked, currentAnswers]);
 
   /**
    * One `/export` call for every reviewed query. This is the path that turns an
@@ -269,6 +340,10 @@ export default function AicOperatorApp() {
    */
   const assembleAll = useCallback(async () => {
     if (pack.length === 0) return;
+    if (manifestBlocked) {
+      setError(manifestBlocked);
+      return;
+    }
     setAssembling(true);
     setError("");
     try {
@@ -287,7 +362,7 @@ export default function AicOperatorApp() {
     } finally {
       setAssembling(false);
     }
-  }, [pack, manifestPath, requireComplete]);
+  }, [pack, manifestPath, requireComplete, manifestBlocked]);
 
   // --- keyboard workflow --------------------------------------------------
   // Reordering must be one keystroke, not a drag: at ~10 minutes per query the
@@ -450,12 +525,33 @@ export default function AicOperatorApp() {
               />
             </div>
             <div className="col-span-5">
-              <label className="mb-1 block text-[11px] font-semibold uppercase text-slate-500">
+              <label className="mb-1 flex items-center gap-2 text-[11px] font-semibold uppercase text-slate-500">
                 English (optional — bypasses the 11.5 s NMT)
+                {autoEnFor !== null && (
+                  <span
+                    className={`rounded px-1 py-0.5 text-[10px] font-normal normal-case ${
+                      staleEnglish
+                        ? "bg-amber-100 text-amber-800"
+                        : "bg-slate-100 text-slate-500"
+                    }`}
+                    title={
+                      staleEnglish
+                        ? `machine-translated from: “${autoEnFor}” — the Vietnamese has changed since`
+                        : `machine-translated from the Vietnamese above`
+                    }
+                  >
+                    {staleEnglish ? "stale auto-translation" : "auto-translated"}
+                  </span>
+                )}
               </label>
               <textarea
                 value={queryEn}
-                onChange={(e) => setQueryEn(e.target.value)}
+                onChange={(e) => {
+                  setQueryEn(e.target.value);
+                  // Typed by a human from here on: it must not be discarded as
+                  // a stale machine translation when the Vietnamese changes.
+                  setAutoEnFor(null);
+                }}
                 rows={3}
                 className="w-full rounded border px-2 py-1 text-sm"
                 style={{ borderColor: "var(--border-subtle)" }}
@@ -538,9 +634,12 @@ export default function AicOperatorApp() {
             <input
               value={answerText}
               onChange={(e) => setAnswerText(e.target.value)}
-              placeholder="Q&A answer (≤100 chars)"
+              // Naming the query in the placeholder is the cheap version of the
+              // fix: the answer is per query id now, and the box should look
+              // like it belongs to one.
+              placeholder={`Q&A answer for ${queryId} (≤100 chars)`}
               maxLength={100}
-              className="w-64 rounded border px-2 py-0.5"
+              className="w-72 rounded border px-2 py-0.5"
               style={{ borderColor: "var(--border-subtle)" }}
             />
           )}
@@ -562,10 +661,25 @@ export default function AicOperatorApp() {
       )}
       {(ranking.stale || (searchDrift && ranking.slots.length > 0)) && (
         <div className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
-          <strong>STALE REVIEW</strong> — {exportBlockedReason}. The list below is still
+          <strong>STALE REVIEW</strong> — {exportBlocked}. The list below is still
           {" "}
           {ranking.owner ? `${ranking.owner.queryId}'s work` : "an earlier query's work"} and is
           kept so nothing is lost; export stays disabled until Search is re-run.
+        </div>
+      )}
+      {(packUnsaved || ranking.persistFailed) && (
+        <div className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+          <strong>NOT SAVED TO THIS BROWSER</strong> — localStorage refused the write
+          (private window, or storage full). {packUnsaved ? "The pack" : "The reviewed order"}{" "}
+          exists in this tab only and a reload will lose it. Export or assemble before
+          closing the tab.
+        </div>
+      )}
+      {staleEnglish && (
+        <div className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+          <strong>ENGLISH IS FROM THE PREVIOUS QUERY</strong> — it was machine-translated
+          from “{autoEnFor}”. The next Search drops it and translates the Vietnamese
+          on screen; type your own English to keep control of it.
         </div>
       )}
       {response?.degraded && (
@@ -686,8 +800,8 @@ export default function AicOperatorApp() {
             <button
               type="button"
               onClick={() => void runExport()}
-              disabled={exporting || exportBlockedReason !== ""}
-              title={exportBlockedReason || "Pack the reviewed order into the official ZIP"}
+              disabled={exporting || exportBlocked !== ""}
+              title={exportBlocked || "Pack the reviewed order into the official ZIP"}
               className="rounded px-3 py-1 text-white disabled:opacity-50"
               style={{ background: "var(--color-primary)" }}
             >
@@ -696,9 +810,9 @@ export default function AicOperatorApp() {
             <button
               type="button"
               onClick={addToPack}
-              disabled={exportBlockedReason !== ""}
+              disabled={exportBlocked !== ""}
               title={
-                exportBlockedReason ||
+                exportBlocked ||
                 "Keep this reviewed order in the pack (key: a), then assemble every query into one ZIP"
               }
               className="rounded border px-3 py-1 disabled:opacity-50"
@@ -716,8 +830,8 @@ export default function AicOperatorApp() {
             >
               {assembling ? "assembling…" : `Assemble all (${pack.length})`}
             </button>
-            {exportBlockedReason !== "" && ranking.slots.length > 0 && (
-              <span className="text-amber-700">export blocked: {exportBlockedReason}</span>
+            {exportBlocked !== "" && ranking.slots.length > 0 && (
+              <span className="text-amber-700">export blocked: {exportBlocked}</span>
             )}
             {pack.length > 0 && (
               <span className="w-full font-mono text-[11px] text-slate-500">
@@ -726,7 +840,11 @@ export default function AicOperatorApp() {
                   <button
                     key={q.queryId}
                     type="button"
-                    onClick={() => setPack(removeReviewed(window.localStorage, q.queryId))}
+                    onClick={() => {
+                      const written = removeReviewed(window.localStorage, q.queryId);
+                      setPack(written.queries);
+                      setPackUnsaved(!written.persisted);
+                    }}
                     title={`${q.answers.length} slots, reviewed ${q.reviewedAt.slice(0, 19)} — click to drop`}
                     className="mr-1 rounded border px-1 hover:bg-slate-100"
                     style={{ borderColor: "var(--border-subtle)" }}

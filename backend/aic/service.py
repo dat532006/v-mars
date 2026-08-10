@@ -44,6 +44,7 @@ from backend.aic.encoder import (
     make_text_encoder,
 )
 from backend.aic.fusion import DEFAULT_RRF_K, DEFAULT_TOP, FusedItem, rrf_detailed
+from backend.aic.keyframes import KEYFRAMES_ROOT, btc_keyframe_path, keyframe_url
 from backend.aic.media_info import DEFAULT_MEDIA_INFO_DIR, MediaInfoStore
 from backend.aic.objects import DEFAULT_OBJECTS_INDEX_PATH, ObjectIndex
 from backend.aic.query_chunk import split_for_context
@@ -820,6 +821,16 @@ class AicSearchService:
                 warnings.append(str(exc))
         elif query_en:
             # Typed English is ground truth for this query from now on.
+            #
+            # The server cannot tell a human's English from a machine's, so this
+            # trusts the caller to send a pair that actually belongs together.
+            # The operator UI used to break that: it wrote NMT output into the
+            # same box the operator types in, so editing only the Vietnamese
+            # sent (new VI, old EN) and cached it here as if asserted by a
+            # human. The UI now drops a machine translation whose Vietnamese has
+            # changed (`frontend/src/aic/exportGate.ts:englishToSend`). A later
+            # search for the same Vietnamese overwrites the entry, so a bad pair
+            # is corrigible rather than sticky.
             self.seed_translations({query_vi: query_en} if query_vi else {})
 
         results = [
@@ -954,7 +965,6 @@ class AicSearchService:
         hi = min(len(rows), exact + neighbors + 1)
 
         info = media.get(video_id)
-        keyframe_dir = Path("data/keyframes") / video_id
 
         def _row(row, is_target: bool) -> dict:
             watch = info.watch_url if info else ""
@@ -962,7 +972,7 @@ class AicSearchService:
             if watch:
                 sep = "&" if "?" in watch else "?"
                 youtube_url = f"{watch}{sep}t={int(row.pts_time)}s"
-            keyframe_path = f"Keyframes/{row.video_id}/{row.n:03d}.jpg"
+            image_url = keyframe_url(row.video_id, row.n)
             return {
                 "video_id": row.video_id,
                 "frame_id": row.frame_idx,
@@ -970,8 +980,11 @@ class AicSearchService:
                 "pts_time": round(row.pts_time, 3),
                 "shot_id": row.shot_id,
                 "is_target": is_target,
-                "keyframe_path": keyframe_path,
-                "keyframe_available": (keyframe_dir / f"{row.n:03d}.jpg").exists(),
+                "keyframe_path": btc_keyframe_path(row.video_id, row.n),
+                # Same helper the search rows and the /keyframe route use, so
+                # the panel can never claim an image the server would 404.
+                "keyframe_url": image_url,
+                "keyframe_available": bool(image_url),
                 "youtube_url": youtube_url,
             }
 
@@ -991,5 +1004,5 @@ class AicSearchService:
                 "length": info.length if info else None,
                 "description": (info.description[:600] if info else ""),
             },
-            "keyframes_dir_present": keyframe_dir.parent.exists(),
+            "keyframes_dir_present": KEYFRAMES_ROOT.exists(),
         }

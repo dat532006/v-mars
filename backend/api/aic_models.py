@@ -153,7 +153,12 @@ class AicResultItem(BaseModel):
     title: str = ""
     youtube_url: str = ""
     thumbnail_url: str = ""
+    #: Where this image sits inside BTC's archive — shown to the operator when
+    #: the file is not on this machine, so it can be found in the download.
     keyframe_path: str = ""
+    #: ``/api/aic/keyframe/...`` when the JPEG is really on disk, else empty.
+    #: Empty is the UI's signal to draw a placeholder instead of a broken image.
+    keyframe_url: str = ""
     keyframe_available: bool = False
 
 
@@ -179,13 +184,37 @@ class AicSearchResponse(BaseModel):
 
 
 class AicExportAnswer(BaseModel):
-    """One reviewed slot, in the operator's final order."""
+    """One reviewed slot, in the operator's final order.
 
-    video_id: str
-    frame_id: int
+    ``video_id`` and the frame ids are bounded here because this is the earliest
+    gate on the path to a submission byte. Without them a row of ``("", -1)``
+    travelled all the way to an ``upload_ready: true`` ZIP (R3-01): the official
+    validator's frame check was ``cell.lstrip("-").isdigit()``, which accepts
+    ``-1``, and it never looked at the video field at all.
+    """
+
+    video_id: str = Field(min_length=1, max_length=MAX_QUERY_ID_CHARS)
+    frame_id: int = Field(ge=0)
     #: TRAKE only: the whole event tuple. Empty means ``[frame_id]``.
     frame_ids: list[int] = Field(default_factory=list, max_length=MAX_TRAKE_EVENTS)
     answer_text: str = ""
+
+    @field_validator("video_id")
+    @classmethod
+    def _video_id_is_real(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("video_id is blank — a row with no video scores 0")
+        if value.lower().endswith(".mp4"):
+            raise ValueError(f"video_id {value!r} must not carry the .mp4 extension")
+        return value
+
+    @field_validator("frame_ids")
+    @classmethod
+    def _frames_are_non_negative(cls, value: list[int]) -> list[int]:
+        negative = [f for f in value if f < 0]
+        if negative:
+            raise ValueError(f"frame id(s) {negative[:3]} are negative")
+        return value
 
     @property
     def frames(self) -> list[int]:
@@ -299,6 +328,9 @@ class AicExportResponse(BaseModel):
     #: about the same pack (the export path used to run only the weaker of them).
     ranked_valid: bool = True
     ranked_errors: list[dict] = Field(default_factory=list)
+    #: True only when a manifest was supplied **and** every one of its queries
+    #: has a file. "No manifest" is not coverage, it is an unmeasured pack, and
+    #: it reads false here for that reason.
     coverage_ok: bool
     #: The single field an operator is allowed to act on: true only when the
     #: official validator, the internal ranked validator AND the coverage gate
