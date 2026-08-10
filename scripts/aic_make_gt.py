@@ -90,8 +90,8 @@ def build_entry(row: dict, kmap: KeyframeMap) -> GroundTruthEntry:
         raise ValueError(f"{query_id}: video {video_id!r} has no usable fps")
 
     if qtype in ("kis", "qa"):
-        if "t" not in row:
-            raise ValueError(f"{query_id}: {qtype} row needs a 't' (timestamp seconds)")
+        if row.get("t") is None:
+            raise ValueError(f"{query_id}: 't' is null -- still awaiting annotation")
         ranges = [time_to_range(float(row["t"]), float(row.get("w", 0.0)), fps)]
         out: dict = {"query_id": query_id, "type": qtype, "video_id": video_id, "ranges": ranges}
         if qtype == "qa":
@@ -103,6 +103,9 @@ def build_entry(row: dict, kmap: KeyframeMap) -> GroundTruthEntry:
         events = row.get("events") or []
         if not events:
             raise ValueError(f"{query_id}: trake row needs a non-empty 'events' list")
+        for ix, ev in enumerate(events):
+            if ev.get("t") is None:
+                raise ValueError(f"{query_id}: event {ix} 't' is null -- still awaiting annotation")
         event_ranges = [
             time_to_range(float(ev["t"]), float(ev.get("w", 0.0)), fps) for ev in events
         ]
