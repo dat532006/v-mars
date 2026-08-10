@@ -121,7 +121,37 @@ def tiny_corpus_dir(tmp_path):
 
 
 @pytest.fixture
-def service(tiny_corpus_dir, monkeypatch):
+def tiny_media_dir(tmp_path):
+    """Two synthetic media-info records for the two videos in the tiny corpus.
+
+    Deliberately **not** ``data/media-info-aic25-b1/media-info``: that is 873
+    files of BTC data, gitignored and absent from CI, and a contract test that
+    needs the real corpus to run is a contract test nobody can run.
+    """
+    out = tmp_path / "media-info"
+    out.mkdir()
+    for index, video_id in enumerate(("L21_V001", "L21_V002"), start=1):
+        (out / f"{video_id}.json").write_text(
+            json.dumps(
+                {
+                    "author": "stub channel",
+                    "description": f"stub description for {video_id}",
+                    "keywords": "['stub']",
+                    "length": 600 + index,
+                    "publish_date": "01/08/2024",
+                    "thumbnail_url": f"https://i.ytimg.com/vi/stub{index}/sddefault.jpg",
+                    "title": f"stub title {video_id}",
+                    "watch_url": f"https://youtube.com/watch?v=stub{index}",
+                },
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
+    return str(out)
+
+
+@pytest.fixture
+def service(tiny_corpus_dir, tiny_media_dir, monkeypatch):
     _StubEncoder.loads = 0
     monkeypatch.setattr(aic_routes, "get_service", lambda: svc)
     monkeypatch.setattr("backend.aic.service.build_encoder", lambda kind, corpus: _StubEncoder())
@@ -129,7 +159,7 @@ def service(tiny_corpus_dir, monkeypatch):
         ArmSpec(name="arm1", label="stub EN", corpus_dir=tiny_corpus_dir, query_source="en"),
         ArmSpec(name="arm3", label="stub VI", corpus_dir=tiny_corpus_dir, query_source="vi"),
     )
-    svc = AicSearchService(arms=arms, media_dir="data/media-info-aic25-b1/media-info")
+    svc = AicSearchService(arms=arms, media_dir=tiny_media_dir)
     return svc
 
 
