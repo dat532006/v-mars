@@ -15,10 +15,8 @@ else.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import logging
-import os
 import threading
 import time
 from datetime import datetime, timezone
@@ -28,6 +26,7 @@ from uuid import uuid4
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
 
+from backend.aic import official
 from backend.aic.keyframes import (
     VIDEO_ID_RE,
     btc_keyframe_path,
@@ -44,6 +43,7 @@ from backend.aic.submission import (
 )
 from backend.api.aic_models import (
     AicArmStatus,
+    AicConfigResponse,
     AicExportRequest,
     AicExportResponse,
     AicResultItem,
@@ -80,14 +80,6 @@ def set_service(service: AicSearchService | None) -> None:
     _service = service
 
 
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 @router.get("/health")
 async def aic_health() -> dict:
     """Liveness only — does not touch models, so it stays fast during a load."""
@@ -98,6 +90,28 @@ async def aic_health() -> dict:
 async def aic_status() -> dict:
     """What is loaded right now, plus any arm that failed to warm up."""
     return {"success": True, "data": get_service().status()}
+
+
+@router.get("/config", response_model=AicConfigResponse)
+async def aic_config() -> AicConfigResponse:
+    """The official-manifest identity ``/export`` currently gates on (R5-02).
+
+    Async and touches nothing but module-level constants set once at import
+    (``backend.aic.official.load_official_config``) — no ``get_service()``, no
+    file read — so it answers even while a search or an export is mid-flight.
+
+    Before this the frontend's manifest-path border hint duplicated the
+    server's value as a compiled-in constant. Pointing ``AIC_OFFICIAL_MANIFEST``
+    at a different file on competition day — the documented way to do exactly
+    that — changed what the server accepted without changing what the UI
+    showed as "correct", which is the one moment an operator most needs the
+    two to agree.
+    """
+    return AicConfigResponse(
+        official_manifest=OFFICIAL_MANIFEST.as_posix(),
+        expected_queries=EXPECTED_QUERY_COUNT,
+        official_manifest_sha256_pin=OFFICIAL_MANIFEST_SHA256_PIN or "",
+    )
 
 
 @router.post("/warmup")
@@ -408,7 +422,8 @@ async def aic_keyframe(video_id: str, n: int) -> FileResponse:
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 #: The *one* manifest a pack may be judged against and still be called
-#: upload-ready, and the number of queries it must contain.
+#: upload-ready, the number of queries it must contain, and (optionally) the
+#: sha256 its bytes must match.
 #:
 #: R4-01: `manifest_path` is free text. Checking it is inside the repo, ends in
 #: .jsonl and exists says nothing about *which* question set it holds, so
@@ -416,13 +431,28 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 #: one-query pack against a one-query debug manifest was upload-ready. Coverage
 #: needs a fixed ruler, not whichever ruler the caller brought.
 #:
-#: Both are read from the environment at import so a competition day that ships
-#: a different file or a different count is an operator action recorded in the
-#: export artifact, not a code edit. Neither is client-supplied.
-OFFICIAL_MANIFEST = Path(
-    os.environ.get("AIC_OFFICIAL_MANIFEST", "data/eval/query_manifest_btc.jsonl")
-)
-EXPECTED_QUERY_COUNT = int(os.environ.get("AIC_EXPECTED_QUERIES", "100"))
+#: R5-05: path + count alone don't see *content* — a manifest overwritten in
+#: place with different rows but the same line count would still pass. Setting
+#: AIC_OFFICIAL_MANIFEST_SHA256 closes that; it is optional and unset by
+#: default, so a deployment that never sets it sees no behaviour change.
+#:
+#: All three are read from the environment at import (via
+#: ``backend.aic.official.load_official_config``, shared with the CLI packer)
+#: so a competition day that ships a different file, count or pin is an
+#: operator action recorded in the export artifact, not a code edit. None are
+#: client-supplied. A malformed value raises ``RuntimeError`` with the
+#: variable name and a valid example, rather than a bare traceback out of
+#: ``int()`` (R5-03).
+_official_config = official.load_official_config()
+OFFICIAL_MANIFEST = _official_config.manifest_path
+EXPECTED_QUERY_COUNT = _official_config.expected_queries
+OFFICIAL_MANIFEST_SHA256_PIN = _official_config.sha256_pin
+
+#: Alias kept for callers/tests that reach for the module's own hashing
+#: helper by name (e.g. re-hashing a returned ``zip_path`` to confirm it
+#: matches ``zip_sha256``). The implementation lives in ``backend.aic.official``
+#: so the CLI packer can share it without importing this HTTP-only module.
+_sha256 = official.sha256_file
 
 
 def _official_manifest_path() -> Path:
@@ -468,7 +498,19 @@ def _load_manifest_types(path: Path) -> dict[str, dict]:
     return specs
 
 
-def _new_export_dir(label: str) -> Path:
+#: R5-04: a debug export's zip is otherwise byte-identical in shape to a real
+#: one — same directory layout, same CSVs, same ``submission.zip`` name — and
+#: only ``export_manifest.json`` inside it says so. That file does not travel
+#: with the zip when someone copies it out of ``runs/`` to upload it, which is
+#: the exact failure mode round 4's own reasoning ("a ZIP on disk outlives the
+#: JSON that explained it") argues against — just not yet applied to its own
+#: debug path. This prefix/suffix make the directory and the zip say it too.
+_DEBUG_DIR_PREFIX = "ui_export_DEBUG_"
+_DEBUG_ZIP_NAME = "submission_DEBUG_DO_NOT_UPLOAD.zip"
+_REAL_ZIP_NAME = "submission.zip"
+
+
+def _new_export_dir(label: str, *, debug: bool = False) -> Path:
     """A directory no earlier export is using.
 
     The name used to be second-resolution with ``exist_ok=True``, so two exports
@@ -480,7 +522,8 @@ def _new_export_dir(label: str) -> Path:
     """
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     suffix = "".join(c for c in label if c.isalnum() or c in "-_")[:32]
-    base = f"ui_export_{stamp}{('_' + suffix) if suffix else ''}"
+    prefix = _DEBUG_DIR_PREFIX if debug else "ui_export_"
+    base = f"{prefix}{stamp}{('_' + suffix) if suffix else ''}"
     for attempt in range(10):
         candidate = EXPORT_ROOT / (base if attempt == 0 else f"{base}_{uuid4().hex[:8]}")
         try:
@@ -538,7 +581,7 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
     manifest_sha = ""
     if manifest_path is not None:
         manifest_specs = _load_manifest_types(manifest_path)
-        manifest_sha = _sha256(manifest_path)
+        manifest_sha = official.sha256_file(manifest_path)
 
     # R4-01: is this the ruler we are supposed to be measured by?
     #
@@ -549,15 +592,21 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
     # case D showed `require_complete` did not enter into it — the gate only
     # ever asked whether anything was *missing*, and nothing was.
     #
-    # Two independent signals, both required: the file must be the configured
-    # official manifest (a copy under another name is not it), and it must hold
-    # the expected number of queries (a truncated official file is not it
-    # either). An absent manifest fails both, which is correct — an unmeasured
-    # pack is not an official one.
-    manifest_is_official = (
-        manifest_path is not None
-        and manifest_path == _official_manifest_path()
-        and len(manifest_specs) == EXPECTED_QUERY_COUNT
+    # Three independent signals via ``official.is_official_manifest`` (R5-05
+    # added the third): the file must be the configured official manifest (a
+    # copy under another name is not it), it must hold the expected number of
+    # queries (a truncated official file is not it either), and — only when
+    # AIC_OFFICIAL_MANIFEST_SHA256 is configured — its bytes must match that
+    # pin (an official-looking file overwritten in place with the same query
+    # count is not it). An absent manifest fails on the first check, which is
+    # correct — an unmeasured pack is not an official one.
+    manifest_is_official = official.is_official_manifest(
+        manifest_path,
+        len(manifest_specs),
+        official_path=_official_manifest_path(),
+        expected_queries=EXPECTED_QUERY_COUNT,
+        sha256_pin=OFFICIAL_MANIFEST_SHA256_PIN,
+        manifest_sha256=manifest_sha,
     )
     if not manifest_is_official and not request.debug_export:
         # Refused rather than exported-with-a-caveat. A ZIP on disk outlives the
@@ -634,10 +683,10 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
                 KISAnswer(a.video_id, a.frame_id) for a in entry.answers
             ]
 
-    out_dir = _new_export_dir(request.label)
+    out_dir = _new_export_dir(request.label, debug=request.debug_export)
 
     ranked_csv = out_dir / "reviewed_ranked.csv"
-    zip_path = out_dir / "submission.zip"
+    zip_path = out_dir / (_DEBUG_ZIP_NAME if request.debug_export else _REAL_ZIP_NAME)
     try:
         # Official first: it validates the whole payload before writing a byte,
         # so a refusal leaves the fresh directory empty rather than holding a
@@ -646,6 +695,16 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
         export_answers_aic_ranked_csv(query_answers, ranked_csv)
     except (ValueError, TypeError) as exc:
         raise HTTPException(status_code=422, detail=f"export rejected: {exc}") from exc
+
+    if request.debug_export:
+        # R5-04: the filename change survives a copy out of runs/; this does
+        # not — but it is what a person browsing the directory sees first.
+        (out_dir / "DO_NOT_UPLOAD.txt").write_text(
+            "This export was made with debug_export=true: it was not judged "
+            "against the official manifest. upload_ready is forced false in "
+            "export_manifest.json. Do not upload this zip.\n",
+            encoding="utf-8",
+        )
 
     manifest = load_query_manifest(str(manifest_path)) if manifest_path is not None else None
     verdict = validate_official_submission(
@@ -683,7 +742,7 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
     missing = sorted(set(manifest_specs) - set(query_answers))
     coverage_ok = bool(manifest_specs) and not missing and manifest_is_official
 
-    zip_sha = _sha256(zip_path)
+    zip_sha = official.sha256_file(zip_path)
     (out_dir / "export_manifest.json").write_text(
         json.dumps(
             {

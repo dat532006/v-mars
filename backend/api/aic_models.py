@@ -362,3 +362,22 @@ class AicExportResponse(BaseModel):
     #: official validator, the internal ranked validator, the coverage gate AND
     #: the manifest-identity gate all passed, on an export nobody flagged debug.
     upload_ready: bool
+
+
+class AicConfigResponse(BaseModel):
+    """What ``/export`` currently treats as "official" (R5-02).
+
+    Before this, the frontend's manifest-path border hint was a compiled-in
+    constant (``exportGate.ts: OFFICIAL_MANIFEST``) duplicating the server's
+    env-driven ``aic_routes.OFFICIAL_MANIFEST`` by hand. Changing
+    ``AIC_OFFICIAL_MANIFEST`` — the documented way to point at a different
+    manifest on competition day — desynced the two: the UI kept showing the
+    old path as "correct" while the server judged against the new one. This
+    endpoint is the one source both sides read from.
+    """
+
+    official_manifest: str
+    expected_queries: int
+    #: "" when no content pin is configured (the default) — see
+    #: ``backend.aic.official.OfficialConfig.sha256_pin``.
+    official_manifest_sha256_pin: str = ""

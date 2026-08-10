@@ -127,6 +127,21 @@ export interface AicExportResponse {
   upload_ready: boolean;
 }
 
+/**
+ * What `/api/aic/export` currently treats as "official" (R5-02).
+ *
+ * Before this, `exportGate.ts`'s `OFFICIAL_MANIFEST` was a compiled-in copy of
+ * the server's env-driven value. Changing `AIC_OFFICIAL_MANIFEST` on
+ * competition day desynced the two silently — the UI kept marking the old
+ * path as correct. `GET /api/aic/config` is the one place both sides read.
+ */
+export interface AicConfig {
+  official_manifest: string;
+  expected_queries: number;
+  /** "" when no content pin is configured (the default). */
+  official_manifest_sha256_pin: string;
+}
+
 export interface AicStatus {
   arms: {
     name: string;

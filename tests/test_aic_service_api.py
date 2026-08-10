@@ -17,7 +17,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.aic import keyframes
+from backend.aic import keyframes, official
 from backend.aic.corpus import Corpus, CorpusRow, save_corpus
 from backend.aic.fusion import fuse_loaded, rrf, rrf_detailed
 from backend.aic.service import AicSearchService, ArmSpec, TranslationUnavailable
@@ -1006,6 +1006,94 @@ def test_debug_export_forces_not_upload_ready_on_an_otherwise_perfect_pack(
     assert flagged["zip_sha256"] == ready["zip_sha256"]
 
 
+def test_debug_export_gets_a_distinguishable_directory_and_zip_name(
+    client, tmp_path, monkeypatch
+) -> None:
+    """R5-04: a debug pack used to be shaped exactly like a real one on disk —
+    same ``ui_export_<stamp>`` directory, same ``submission.zip`` — with only
+    ``export_manifest.json`` saying otherwise, a file that does not travel with
+    a zip copied out of ``runs/``. The directory and the zip name must say it
+    too, and a real (non-debug) export must be unaffected.
+    """
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    debug_manifest = _manifest(tmp_path, ["q101"], monkeypatch, official=False, name="debug_one")
+
+    debug_body = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [_export_query("q101", [{"video_id": "L21_V001", "frame_id": 1000}])],
+            "manifest_path": str(debug_manifest),
+            "require_complete": False,
+            "debug_export": True,
+        },
+    ).json()
+
+    debug_out = Path(debug_body["out_dir"])
+    assert debug_out.name.startswith("ui_export_DEBUG_")
+    assert Path(debug_body["zip_path"]).name == "submission_DEBUG_DO_NOT_UPLOAD.zip"
+    assert (debug_out / "DO_NOT_UPLOAD.txt").exists()
+
+    real_manifest = _manifest(tmp_path, ["q201", "q202"], monkeypatch, name="real")
+    real_body = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [
+                _export_query(q, [{"video_id": "L21_V001", "frame_id": 1000 + i}])
+                for i, q in enumerate(["q201", "q202"])
+            ],
+            "manifest_path": str(real_manifest),
+        },
+    ).json()
+
+    real_out = Path(real_body["out_dir"])
+    assert real_out.name.startswith("ui_export_")
+    assert not real_out.name.startswith("ui_export_DEBUG_")
+    assert Path(real_body["zip_path"]).name == "submission.zip"
+    assert not (real_out / "DO_NOT_UPLOAD.txt").exists()
+
+
+def test_a_content_swapped_official_manifest_is_refused_when_a_sha_pin_is_set(
+    client, tmp_path, monkeypatch
+) -> None:
+    """R5-05: path and query count alone don't see *content*. An official-
+    looking manifest overwritten in place with different rows but the same
+    line count passes both of those checks — this is what
+    ``AIC_OFFICIAL_MANIFEST_SHA256`` closes, and only when it is configured
+    (the default stays path+count only, so this must not affect any test
+    above that never sets it).
+    """
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    manifest = _manifest(tmp_path, ["q101", "q102"], monkeypatch)
+    pinned_sha = official.sha256_file(manifest)
+    monkeypatch.setattr(aic_routes, "OFFICIAL_MANIFEST_SHA256_PIN", pinned_sha)
+
+    pack = [
+        _export_query(q, [{"video_id": "L21_V001", "frame_id": 1000 + i}])
+        for i, q in enumerate(["q101", "q102"])
+    ]
+    still_pinned = client.post(
+        "/api/aic/export", json={"queries": pack, "manifest_path": str(manifest)}
+    ).json()
+    assert still_pinned["upload_ready"] is True  # unedited file matches its own pin
+
+    # Overwrite in place: same path, same query count, different rows.
+    manifest.write_text(
+        "\n".join(json.dumps({"query_id": q, "type": "kis"}) for q in ["q999", "q998"]),
+        encoding="utf-8",
+    )
+    swapped = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [_export_query("q999", [{"video_id": "L21_V001", "frame_id": 1000}])],
+            "manifest_path": str(manifest),
+            "require_complete": False,
+            "debug_export": True,  # only to get past the 422 and inspect the verdict
+        },
+    ).json()
+    assert swapped["manifest_queries"] == 2  # count still matches
+    assert swapped["manifest_is_official"] is False  # but content doesn't
+
+
 def test_a_truncated_official_manifest_is_not_the_official_manifest(
     client, tmp_path, monkeypatch
 ) -> None:
@@ -1076,6 +1164,44 @@ def test_the_shipped_configuration_is_the_btc_manifest_at_one_hundred_queries() 
     shipped = aic_routes.REPO_ROOT / aic_routes.OFFICIAL_MANIFEST
     lines = [ln for ln in shipped.read_text(encoding="utf-8").splitlines() if ln.strip()]
     assert len(lines) == 100, f"{shipped} holds {len(lines)} queries, not 100"
+
+
+def test_config_endpoint_reports_the_shipped_manifest_identity(client) -> None:
+    """R5-02: the one place the frontend can learn the current official-manifest
+    identity, instead of carrying its own compiled-in copy (``exportGate.ts``
+    used to hardcode this path — see ``types.ts: AicConfig``).
+    """
+    response = client.get("/api/aic/config")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["official_manifest"] == "data/eval/query_manifest_btc.jsonl"
+    assert body["expected_queries"] == 100
+    assert body["official_manifest_sha256_pin"] == ""
+
+
+def test_config_endpoint_reflects_an_overridden_manifest(client, tmp_path, monkeypatch) -> None:
+    """A competition-day override (``AIC_OFFICIAL_MANIFEST`` et al) shows up
+    here — this is what a frontend fetch would actually see."""
+    override = tmp_path / "other_manifest.jsonl"
+    monkeypatch.setattr(aic_routes, "OFFICIAL_MANIFEST", override)
+    monkeypatch.setattr(aic_routes, "EXPECTED_QUERY_COUNT", 7)
+    monkeypatch.setattr(aic_routes, "OFFICIAL_MANIFEST_SHA256_PIN", "c" * 64)
+
+    body = client.get("/api/aic/config").json()
+    assert body["official_manifest"] == override.as_posix()
+    assert body["expected_queries"] == 7
+    assert body["official_manifest_sha256_pin"] == "c" * 64
+
+
+def test_config_endpoint_does_not_touch_the_service(client, monkeypatch) -> None:
+    """Async and cheap: it must answer even if ``get_service()`` would explode,
+    the same reasoning as ``/health`` (R3-08 territory, not just R5-02)."""
+
+    def _boom():
+        raise AssertionError("aic_config must not call get_service()")
+
+    monkeypatch.setattr(aic_routes, "get_service", _boom)
+    assert client.get("/api/aic/config").status_code == 200
 
 
 def test_the_export_artifact_records_which_ruler_produced_the_verdict(

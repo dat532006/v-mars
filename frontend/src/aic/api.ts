@@ -1,5 +1,6 @@
 import axios from "axios";
 import type {
+  AicConfig,
   AicExportResponse,
   AicFrameContext,
   AicQueryType,
@@ -71,6 +72,12 @@ export async function aicFrame(
 export async function aicStatus(): Promise<AicStatus> {
   const { data } = await aicApi.get<{ data: AicStatus }>("/api/aic/status");
   return data.data;
+}
+
+/** R5-02: the official-manifest identity the server currently gates on. */
+export async function aicConfig(): Promise<AicConfig> {
+  const { data } = await aicApi.get<AicConfig>("/api/aic/config");
+  return data;
 }
 
 export interface ExportAnswer {

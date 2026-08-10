@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AIC_API_BASE_URL, aicExport, aicSearch, aicStatus } from "./api";
+import { AIC_API_BASE_URL, aicConfig, aicExport, aicSearch, aicStatus } from "./api";
 import type { ExportAnswer } from "./api";
 import FrameReviewPanel from "./components/FrameReviewPanel";
 import SlotRow from "./components/SlotRow";
@@ -9,6 +9,7 @@ import {
   exportBlockedReason,
   isStaleAutoEnglish,
   manifestBlockedReason,
+  normalisePath,
 } from "./exportGate";
 import {
   putReviewed,
@@ -18,7 +19,13 @@ import {
   type ReviewedQuery,
 } from "./reviewedStore";
 import { useOperatorRanking } from "./useOperatorRanking";
-import type { AicExportResponse, AicQueryType, AicSearchResponse, AicStatus } from "./types";
+import type {
+  AicConfig,
+  AicExportResponse,
+  AicQueryType,
+  AicSearchResponse,
+  AicStatus,
+} from "./types";
 
 const ALL_ARMS = ["arm1", "arm2", "arm3"];
 // One source of truth with the gate that checks it: a second copy of this
@@ -113,6 +120,15 @@ export default function AicOperatorApp() {
 
   const [response, setResponse] = useState<AicSearchResponse | null>(null);
   const [status, setStatus] = useState<AicStatus | null>(null);
+  /**
+   * R5-02: the official-manifest identity from `GET /api/aic/config`, fetched
+   * once at mount. `null` before it resolves *and* if it fails — both cases
+   * fall back to the compiled-in `OFFICIAL_MANIFEST` below, with a banner
+   * (`configFetchFailed`) only for the failure case so a slow-but-successful
+   * fetch doesn't flash a warning for no reason.
+   */
+  const [serverConfig, setServerConfig] = useState<AicConfig | null>(null);
+  const [configFetchFailed, setConfigFetchFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState(false);
@@ -138,6 +154,30 @@ export default function AicOperatorApp() {
   useEffect(() => {
     aicStatus().then(setStatus).catch(() => setStatus(null));
   }, []);
+
+  useEffect(() => {
+    aicConfig()
+      .then((cfg) => {
+        setServerConfig(cfg);
+        setConfigFetchFailed(false);
+      })
+      .catch(() => {
+        // Falls back to the compiled-in OFFICIAL_MANIFEST below. That constant
+        // can go stale the moment an operator repoints AIC_OFFICIAL_MANIFEST
+        // (R5-02) — this banner is so a fetch failure doesn't silently mean
+        // "trust the old value".
+        setServerConfig(null);
+        setConfigFetchFailed(true);
+      });
+  }, []);
+
+  /**
+   * The manifest identity actually gated on right now. Server value when the
+   * fetch succeeded; the shipped default otherwise — see `configFetchFailed`
+   * for whether that fallback is because the fetch is still in flight (fine)
+   * or because it failed (banner below).
+   */
+  const officialManifest = serverConfig?.official_manifest ?? OFFICIAL_MANIFEST;
 
   const events = useMemo(() => parseEvents(eventsText), [eventsText]);
 
@@ -250,7 +290,12 @@ export default function AicOperatorApp() {
   }, [lastSearch, queryId, queryType, queryVi, queryEn, events, arms, k]);
 
   /** Applies to any export, single or assembled — see `exportGate.ts`. */
-  const manifestBlocked = manifestBlockedReason(requireComplete, manifestPath, debugExport);
+  const manifestBlocked = manifestBlockedReason(
+    requireComplete,
+    manifestPath,
+    debugExport,
+    officialManifest,
+  );
 
   /** The Q&A answer belonging to the list on screen, which is what gets exported. */
   const ownerAnswer = answers[ranking.owner?.queryId ?? queryId] ?? "";
@@ -269,6 +314,7 @@ export default function AicOperatorApp() {
         requireComplete,
         manifestPath,
         debugExport,
+        officialManifest,
       }),
     [
       ranking.exportable.length,
@@ -281,6 +327,7 @@ export default function AicOperatorApp() {
       requireComplete,
       manifestPath,
       debugExport,
+      officialManifest,
     ],
   );
 
@@ -674,6 +721,15 @@ export default function AicOperatorApp() {
           {error}
         </div>
       )}
+      {configFetchFailed && (
+        <div className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+          <strong>USING BUILT-IN MANIFEST CONFIG</strong> — <code>GET /api/aic/config</code>{" "}
+          failed, so the manifest border/coverage checks below are comparing against the
+          compiled-in default (<code>{OFFICIAL_MANIFEST}</code>), not whatever the server is
+          actually gated on right now. If <code>AIC_OFFICIAL_MANIFEST</code> was repointed
+          today, this UI does not know it — the server's own 422 is still authoritative.
+        </div>
+      )}
       {(ranking.stale || (searchDrift && ranking.slots.length > 0)) && (
         <div className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
           <strong>STALE REVIEW</strong> — {exportBlocked}. The list below is still
@@ -798,9 +854,10 @@ export default function AicOperatorApp() {
                 value={manifestPath}
                 onChange={(e) => setManifestPath(e.target.value)}
                 className="w-72 rounded border px-1 py-0.5 font-mono"
+                title={`official: ${officialManifest}`}
                 style={{
                   borderColor:
-                    manifestPath.trim() === OFFICIAL_MANIFEST
+                    normalisePath(manifestPath) === normalisePath(officialManifest)
                       ? "var(--border-subtle)"
                       : "var(--color-danger, #dc2626)",
                 }}
