@@ -15,7 +15,7 @@
 | **Câu hỏi lớn nhất** | *"Làm hết mọi việc trong backlog thì có chắc tiệm cận tuyệt đối không?"* → **Không.** Xem §1 — nhưng lý do thật khác hẳn cái mình vẫn nghĩ |
 | **Việc số 1 của máy 4 GB** | **U1: annotate GT Q&A + TRAKE bằng YouTube.** Không cần ảnh keyframe — `media-info` có `watch_url` cho **cả 873 video** |
 | **Phần thưởng kép của U1** | Vừa lấp lỗ hổng lớn nhất (0 GT cho 2/3 loại task), vừa sinh ra GT **không thiên vị theo lưới keyframe** — thứ mà GT hiện tại về mặt cấu tạo không thể có (nhưng vẫn phải tự gỡ thiên vị **chọn cảnh** — xem cảnh báo ở §U1) |
-| **Trạng thái U1 (2026-08-10)** | **20 skeleton chờ annotate, 0 GT.** Mọi `t` = `null`. Chạy thật hôm nay: `FAIL: 20 bad row(s); no output written`. Quy trình thay thế: [Plan50Query.md](Plan50Query.md) |
+| **Trạng thái U1 (2026-08-11)** | **Đã annotate: 25 Q&A + 25 TRAKE, 0 `t: null`.** 20 skeleton cũ đã bị thay hoàn toàn, GT viết sau khi xem khung hình thật theo [Plan50Query.md](Plan50Query.md). Điểm đo được và hạn chế còn lại: [Plan50Query_Final_Report.md](Plan50Query_Final_Report.md). **Chưa nghiệm thu độc lập** phần "đã xem hình thật" và cổng duration — xem [Verification](Plan50Query_Codex_Review_Verification.md) §5 |
 | **Việc rẻ nhất, lời nhất** | **U3: hỏi BTC Q-01.** Không tốn một watt nào, mà quyết định giữa điểm ~0,35 và ~0,04 |
 | **Máy 4 GB có phải phế không** | Không. 5/9 việc dưới đây **không thể** làm trên máy khỏe hơn cho nhanh — chúng là việc người, việc luật, việc code |
 
@@ -295,7 +295,7 @@ Xếp theo mức gấp, giữ nguyên từ `FinalTest.md` §6:
 2. **Q-01: `[s,e]` rộng bao nhiêu?** — quyết định giữa ~0,35 và ~0,04
 3. **Định dạng + nền tảng nộp 2026** — mapping tên file vẫn là suy đoán
 4. **Q-06: khớp đáp án Q&A thế nào?** — luật 2025 tự mâu thuẫn
-5. Giờ nộp thật (2025 là **buổi sáng** 09:00–13:00, plan đang giả định 19g30)
+5. **Mỗi đợt nộp kéo dài bao lâu** — mốc 19g30 các ngày 21/8, 28/8, 4/9 đã được BTC công bố, **không còn là giả định**; vẫn chưa biết độ dài mỗi đợt, tối đa bao nhiêu lượt, và tính lượt cuối hay lượt tốt nhất (2025 là **buổi sáng** 09:00–13:00)
 6. TRAKE sai số frame → reject cả bài hay chỉ query đó 0 điểm?
 7. Chung kết có bắt mang toàn bộ ảnh keyframe không? → quyết 512 GB đủ hay thiếu
 
@@ -343,7 +343,9 @@ Cả nhóm đang lập kế hoạch dựa trên hai kết luận sai:
 | `FinalTest.md` §2, `tongketfinaltest.md` §5.2 | "vượt time limit 600 s gần 2 lần" → phải precompute/GPU | `execution_time_limit` là của **container chấm điểm BTC**. Cửa sổ đội thi là **3 tiếng**. 19 phút dịch là thoải mái |
 | `FinalTest.md` §4, §7 | GT Q&A/TRAKE chặn bởi "thiếu ảnh keyframe" | `media-info` có `watch_url` cho cả 873 video → annotate được ngay (U1) |
 
-Sửa luôn `PlanCompetition.md` §2 (giờ nộp 19g30 → đối chiếu lại; 2025 là buổi sáng).
+**Đã làm (F8):** `PlanCompetition.md` §2 chốt 19g30 cho 21/8, 28/8, 4/9 và tách
+riêng phần **vẫn chưa biết** (độ dài mỗi đợt, số lượt tối đa, tính lượt cuối hay
+lượt tốt nhất) — phần này vẫn nằm trong danh sách hỏi BTC ở §U3.
 
 **Ước lượng: 1–2 giờ.**
 

@@ -1,22 +1,24 @@
 # Hướng dẫn viết 30 query còn lại (Q&A + TRAKE)
 
-> Đi kèm 20 query mẫu ở `data/eval/queries_qa.jsonl` (q301–q310) và
-> `data/eval/queries_trake.jsonl` (q351–q360). File này chỉ nói cách **viết
-> tiếp** — xem [Plan4GB.md](Plan4GB.md) §U1 cho bối cảnh đầy đủ.
+> **Trạng thái 2026-08-11: đã viết đủ 50 câu** — 25 Q&A (`q301`–`q325`) và
+> 25 TRAKE (`q351`–`q375`), có GT thật ở
+> `data/eval/gt_timestamps_btc_qa_trake.jsonl`. File này giữ lại làm **quy tắc
+> viết** cho các đợt sau; xem [Plan4GB.md](Plan4GB.md) §U1 cho bối cảnh và
+> [Plan50Query_Final_Report.md](Plan50Query_Final_Report.md) cho kết quả.
 
 ## 1. Khối ID — đừng đụng q101–q200 (BTC)
 
-> ⚠️ **q301–q360 không phải "đã có".** Đó là **20 skeleton chưa annotate**: mọi
-> `t` = `null`, `answers` rỗng, câu còn `<<...>>`, và nội dung viết từ nhãn
-> detector **sai** (§4b). Cả 20 câu phải **viết lại sau khi xem hình thật**, chứ
-> không phải giữ nguyên rồi viết thêm 30 câu.
+> ⚠️ **Bài học giữ lại:** q301–q360 từng là **20 skeleton** viết từ nhãn object
+> detector — mà nhãn đó **sai**, không chỉ thiên vị (§4b). Cả 20 câu đã bị **viết
+> lại sau khi xem khung hình thật**. Đợt sau vẫn theo quy tắc đó: **xem hình
+> trước, viết sau**, không bao giờ viết từ `_hint`/nhãn detector.
 
 | Loại | Khối | Trạng thái |
 |---|---|---|
-| Q&A | `q301`–`q310` (10 câu) | skeleton — **viết lại** |
-| Q&A | `q311`–`q325` (15 câu) | viết mới |
-| TRAKE | `q351`–`q360` (10 câu) | skeleton — **viết lại** |
-| TRAKE | `q361`–`q375` (15 câu) | viết mới |
+| Q&A | `q301`–`q310` (10 câu) | đã viết lại từ hình thật |
+| Q&A | `q311`–`q325` (15 câu) | đã viết |
+| TRAKE | `q351`–`q360` (10 câu) | đã viết lại từ hình thật |
+| TRAKE | `q361`–`q375` (15 câu) | đã viết |
 
 Tổng đích: **25 Q&A + 25 TRAKE**.
 
@@ -154,10 +156,20 @@ print(json.load(open('data/media-info-aic25-b1/media-info/L26_V050.json',encodin
 "
 ```
 
-**Trước khi chọn video:** chạy cổng căn thời gian (xem
-[Plan4GB.md §U1 Bước 0](Plan4GB.md)) — video nào lệch bản cắt (`CHECK`) thì
-loại khỏi danh sách. Ngưỡng đúng đã sửa trong bản này là `−1 ≤ diff < 15`
-(xem mục U5 trong lịch sử sửa).
+**Trước khi chọn video:** chạy cổng căn thời gian — video nào lệch bản cắt thì
+loại khỏi danh sách, đừng cố.
+
+- **Cổng mạnh (dùng khi mở được YouTube):** `|duration − media-info.length| < 1.0s`,
+  với `duration` đọc thẳng từ `document.querySelector('video').duration` của chính
+  bản YouTube ([Plan50Query.md §3.1](Plan50Query.md)). Đây là bằng chứng trực tiếp
+  hai bản là cùng một bản cắt.
+- **Fallback (khi YouTube chặn, đúng tình huống hiện tại):** cổng gián tiếp
+  `length − last_pts` với ngưỡng `−1 ≤ diff < 15` (xem mục U5 trong lịch sử sửa).
+  Yếu hơn — chỉ dùng khi không lấy được `duration` thật.
+
+> Dù dùng cổng nào, **hãy ghi lại con số đo được ngay trong dòng GT**. Đợt annotate
+> 2026-08-10 không lưu `youtube_duration`, nên cổng đó tới nay vẫn **không ai
+> nghiệm thu lại được** ([Verification](Plan50Query_Codex_Review_Verification.md) §5.2).
 
 ## 6. Sau khi viết xong — điền GT
 
