@@ -79,8 +79,16 @@ Máy dev hiện tại: **TotalPhys 4,09 GB, AvailPhys ~0,45 GB.**
 | **SigLIP2-so400m** | **4,5 GB** | ❌ **segfault** |
 
 **Hệ quả nghiêm trọng cho đêm thi:** nếu phải dịch live 100 query trên máy yếu
-→ ≈37 phút chỉ riêng khâu dịch, **vượt time limit 600 s của lượt 1**. Bắt buộc
-precompute dịch trước, hoặc chạy trên máy nhiều RAM.
+→ ≈37 phút chỉ riêng khâu dịch. Bắt buộc precompute dịch trước, hoặc chạy trên
+máy nhiều RAM.
+
+> ⚠️ **Đính chính (Plan4GB.md, 2026-08-09):** bản gốc của đoạn này viết
+> "vượt time limit 600 s của lượt 1" — **sai**. `execution_time_limit` (600 s)
+> là ngân sách cho **container chấm điểm của BTC**, không phải cửa sổ nộp của
+> đội thi (cửa sổ đó kéo dài vài tiếng — xem `tongketfinaltest.md` §5.2 và
+> `PlanCompetition.md`). ≈37 phút dịch nằm gọn trong cửa sổ đó; lý do thật để
+> precompute là tránh phụ thuộc máy/NMT sống trong đêm thi, không phải để
+> tránh vi phạm luật.
 
 **Dữ liệu thì KHÔNG thiếu** — corpus so400m đã có đủ, sha256 khớp, corpus
 re-shot đã sinh xong tại nhà (80.776 shot, features sha không đổi). Chỉ thiếu

@@ -13,7 +13,7 @@
 | **0.5040 tái lập** | ✅ **hai lần độc lập**, khớp tuyệt đối cả 4 mốc arm + cả 5 điểm plateau k |
 | **Rủi ro #1 của FinalTest** | ❌ **hết hiệu lực** — "0.5040 hiện KHÔNG máy nào chạy lại được" không còn đúng |
 | **Tường RAM** | không tồn tại trên máy này; peak load so400m chỉ **2,3 GB** chứ không phải 4,5 GB |
-| **Nút thắt dịch** | vẫn còn, nhưng **không phải do RAM** — 11,5 s/query trên CPU 31 GB, vẫn vượt time limit 600 s gần 2× |
+| **Nút thắt dịch** | vẫn còn, nhưng **không phải do RAM** — 11,5 s/query trên CPU 31 GB, 100 query ≈ 19 phút |
 | **Cải thiện mới của phiên** | **0.5040 → 0.5240** (+4,0%) nhờ bật `--query-chunking mean` cho nhánh VI gốc — thắng **6/6** biến thể GT (§11.2) |
 | **Việc kỹ thuật còn lại** | §4 GT Q&A/TRAKE · §6 hỏi BTC — cả hai không phụ thuộc phần cứng |
 | **Rủi ro lớn nhất hiện nay** | **không có một GT Q&A hay TRAKE nào** (§4 FinalTest) — không đổi, không phụ thuộc phần cứng |
@@ -162,7 +162,7 @@ Cache tải thẳng từ HuggingFace có `snapshots/` là symlink trỏ vào `bl
 | load + encode 1 query so400m | segfault | **29,7 s** (peak WS 2.288 MiB) |
 | **dịch vinai, mỗi query** | **22,5 s** | **11,50 s** |
 | **dịch vinai, 100 query** | ~37 phút | **1.149,8 s ≈ 19,2 phút** |
-| Time limit lượt 1 | 600 s | 600 s |
+| `execution_time_limit` lượt 1 (ngân sách container chấm điểm BTC, *không phải* cửa sổ nộp của đội thi — xem §5.2) | 600 s | 600 s |
 
 ---
 
@@ -178,7 +178,14 @@ Sai kể từ phiên này. Peak working set khi load so400m text tower đo đư�
 
 FinalTest §2 quy 22,5 s/query cho **swap** ("chạy qua swap"). Bỏ hẳn ràng buộc RAM — 31,6 GB, không chạm swap — chỉ giảm được **một nửa**, còn 11,5 s/query. Nửa còn lại là chi phí inference CPU thuần, vì máy này không có GPU dùng được.
 
-→ **Kết luận "bắt buộc precompute dịch" vẫn đúng, nhưng lý do phải sửa.** Không phải vì máy yếu. Thêm RAM *không* gỡ được; muốn dịch live đêm thi thì phải có **GPU thật**, không phải máy nhiều RAM. 100 query vẫn vượt time limit 600 s gần 2 lần.
+> ⚠️ **Đính chính (Plan4GB.md, 2026-08-09):** cả bản gốc của mục này lẫn
+> `FinalTest.md` §2 từng kết luận "100 query vượt time limit 600 s gần 2×" —
+> **sai**. `execution_time_limit` (600 s) là ngân sách cho **container chấm
+> điểm của BTC**, không phải cho đội thi. Cửa sổ nộp thật của đội thi kéo dài
+> vài tiếng (2025: ~3 tiếng, xem `PlanCompetition.md` — mốc 2026 **chưa xác
+> nhận**, xem [Plan4GB.md §U3](Plan4GB.md)). 19,2 phút dịch nằm gọn trong đó.
+
+→ **Kết luận "bắt buộc precompute dịch" vẫn đúng, nhưng lý do phải sửa.** Không phải vì máy yếu, và không phải vì vi phạm time limit của BTC. Lý do thật: đêm thi không nên phụ thuộc vào máy/NMT chạy live — precompute loại bỏ rủi ro đó và giải phóng thời gian trong cửa sổ nộp cho việc sửa truy vấn. Muốn dịch live nhanh thì vẫn cần **GPU thật**, không phải máy nhiều RAM.
 
 ### 5.3 🟡 H1 "score-neutral" chỉ đúng trên CLIP
 

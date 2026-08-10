@@ -173,7 +173,7 @@ bản YouTube phải cùng bản cắt với video BTC, nếu lệch thì mọi 
 So `length` trong media-info với `pts_time` cuối trong map-keyframes:
 
 ```bash
-.venv/Scripts/python.exe -c "import json,glob,csv,os;[print(f'{\"OK \" if 0<=json.load(open(f,encoding=\"utf-8\"))[\"length\"]-float(list(csv.DictReader(open(f.replace(\"media-info-aic25-b1/media-info\",\"map-keyframes-aic25-b1/map-keyframes\").replace(\".json\",\".csv\"),encoding=\"utf-8\")))[-1][\"pts_time\"])<15 else \"CHECK\"} {os.path.basename(f)}') for f in sorted(glob.glob('data/media-info-aic25-b1/media-info/*.json'))]"
+.venv/Scripts/python.exe -c "import json,glob,csv,os;[print(f'{\"OK \" if -1<=json.load(open(f,encoding=\"utf-8\"))[\"length\"]-float(list(csv.DictReader(open(f.replace(\"media-info-aic25-b1/media-info\",\"map-keyframes-aic25-b1/map-keyframes\").replace(\".json\",\".csv\"),encoding=\"utf-8\")))[-1][\"pts_time\"])<15 else \"CHECK\"} {os.path.basename(f)}') for f in sorted(glob.glob('data/media-info-aic25-b1/media-info/*.json'))]"
 ```
 
 Đã chạy thử trên **12 video ngẫu nhiên: 12/12 pass**, lệch nằm trong khoảng
@@ -186,8 +186,13 @@ OK  L29_V023  length=1082  last_pts=1074.60  diff=7.40  fps=25.0
 OK  L30_V026  length= 182  last_pts= 177.08  diff=4.92  fps=25.0
 ```
 
-→ Ngưỡng dùng: **`0 ≤ length − last_pts < 15 s`**. Video nào ra `CHECK` →
-**loại khỏi danh sách annotate**, đừng cố.
+> ⚠️ **Sửa ngưỡng (đo lại trên cả 873 video, không chỉ 12 mẫu).** Ngưỡng
+> `0 ≤ diff < 15` ban đầu loại oan **33/873** video, tất cả đều có `diff` âm
+> rất nhỏ (**−0,01 … −0,32 s**) — không phải lệch bản cắt, mà vì `length`
+> trong `media-info` là **số nguyên bị cắt phần lẻ giây**, còn `pts_time` là
+> số thực. Ngưỡng đúng: **`−1 ≤ length − last_pts < 15 s`** → **873/873 pass**,
+> không video nào bị loại oan. Video nào vẫn ra `CHECK` với ngưỡng này mới thật
+> sự là lệch bản cắt → loại khỏi danh sách annotate, đừng cố.
 
 > ⚠️ **fps không đồng nhất** — mẫu trên có cả 25.0 và 30.0. Tuyệt đối không
 > hard-code fps khi đổi `t` → frame. `aic_make_gt.py` đã đọc fps thật từ

@@ -58,3 +58,6 @@ Thumbs.db
 docs/note/
 docs/notes/
 review_plan/
+
+# Cygwin/Git-bash crash dumps
+*.stackdump

@@ -186,7 +186,8 @@ Lặp lại runbook. Sau đợt 3: nếu vào bán kết → chuyển sang kế 
 - [ ] **Lấy tài liệu BTC công bố 25/07/2026** (phương thức đánh giá + chỉ số chấm
       điểm + mô tả đề bài) — mốc đã qua, đây là việc gỡ block lớn nhất. Đối chiếu
       với [nghiên cứu luật 2025](aic2025_rules_research_2026-08-08.md).
-- [ ] **Xác minh giờ nộp thật** (sáng hay 19g30 tối) → sửa runbook §2.
+- [ ] **Xác minh giờ nộp thật** (sáng hay 19g30 tối) → sửa runbook §2. **Chưa có
+      xác nhận từ BTC** — đây là mục hỏi số 5 trong [Plan4GB.md §U3](Plan4GB.md).
 - [ ] Đọc thể lệ → chốt **Nhánh A hay B**.
 - [ ] Hỏi team ai có **GPU 24GB tại chỗ**.
 - [ ] Mở tài khoản **RunPod + Vast**, nạp credit nhỏ.
