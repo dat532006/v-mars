@@ -1,0 +1,75 @@
+"""Standalone FastAPI app for the AIC operator UI.
+
+Separate from ``backend/app.py`` on purpose. The generic app's lifespan calls
+``init_database()`` and ``init_search_engine()``, which pull in SQLite, the W1
+FAISS index and the OpenCLIP ViT-L/14 model — none of which the competition path
+touches (see docs/Reports/CURRENT_SYSTEM_ARCHITECTURE.md §5: the two stacks have
+no call path between them). Loading them on the contest machine would burn RAM
+and startup time for a stack that contributes nothing to the score.
+
+Consequences of the split, both deliberate:
+
+* the generic ``/api/search`` behaviour is untouched — this file adds routes, it
+  does not modify the existing app;
+* running this app gives you the AIC engine **only**. There is no fallback to
+  mock search: if a corpus or tower is missing, ``/api/aic/status`` says so and
+  ``/api/aic/search`` returns a DEGRADED result naming the arm that failed.
+
+Run:
+    .venv/Scripts/python.exe -m uvicorn backend.aic_app:app --port 8010
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from backend.api.aic_routes import get_service
+from backend.api.aic_routes import router as aic_router
+
+#: Warm the towers at startup unless explicitly disabled. A cold so400m load is
+#: ~29.7 s; paying it during boot is right, paying it on the operator's first
+#: keystroke is not. Set AIC_WARMUP=0 for a fast start (tests, status checks).
+WARMUP_ON_STARTUP = os.getenv("AIC_WARMUP", "1") not in ("0", "false", "False")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+    log = logging.getLogger("aic")
+    if WARMUP_ON_STARTUP:
+        log.info("warming AIC arms (corpora + text towers) ...")
+        errors = get_service().warmup()
+        for name, message in errors.items():
+            log.error("arm %s unavailable: %s", name, message)
+        if not errors:
+            log.info("all AIC arms hot")
+    else:
+        log.info("AIC_WARMUP=0 — arms will load lazily on first query")
+    yield
+
+
+app = FastAPI(
+    title="V-MARS AIC Operator API",
+    description=(
+        "Human-in-the-loop driver for the AIC 2026 prequal engine: three-arm "
+        "retrieval, late RRF k=3, operator reranking, official ZIP export."
+    ),
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
+_origins = os.getenv("AIC_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[o.strip() for o in _origins.split(",") if o.strip()],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(aic_router, prefix="/api/aic")

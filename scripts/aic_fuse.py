@@ -1,5 +1,9 @@
 """RRF late-fusion of several aic_ranked_csv submissions into one 100-slot file.
 
+Thin CLI over :mod:`backend.aic.fusion` — the fusion itself lives in the package
+so the operator API (``backend/api/aic_routes.py``) runs the *same* code path
+instead of a second copy (T1.1).
+
 Retrievers that live in *different* embedding spaces cannot be score-averaged —
 a CLIP cosine and a SigLIP2 cosine are not comparable numbers. Reciprocal Rank
 Fusion only needs the rank, so it merges them without any calibration.
@@ -16,47 +20,21 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import csv
-from collections import defaultdict
+import sys
 from pathlib import Path
 
-FIELDNAMES = ["query_id", "rank", "video_id", "frame_id", "answer_text"]
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from backend.aic.fusion import (  # noqa: E402
+    DEFAULT_RRF_K,
+    DEFAULT_TOP,
+    FIELDNAMES,
+    fuse,
+    load_ranked,
+    rrf,
+)
 
-def load_ranked(path: str | Path) -> dict[str, list[tuple[str, str]]]:
-    """Read a submission into ``{query_id: [(video_id, frame_id), ...]}`` by rank."""
-    per_query: dict[str, list[tuple[str, str]]] = defaultdict(list)
-    with open(path, encoding="utf-8", newline="") as handle:
-        rows = sorted(csv.DictReader(handle), key=lambda r: (r["query_id"], int(r["rank"])))
-        for row in rows:
-            per_query[row["query_id"]].append((row["video_id"], row["frame_id"]))
-    return per_query
-
-
-def rrf(ranked_lists: list[list[tuple[str, str]]], k: int, top: int) -> list[tuple[str, str]]:
-    """Reciprocal Rank Fusion: score = sum(1 / (k + rank0)) over the input lists."""
-    score: dict[tuple[str, str], float] = defaultdict(float)
-    first_seen: dict[tuple[str, str], int] = {}
-    for ranked in ranked_lists:
-        for rank0, item in enumerate(ranked):
-            score[item] += 1.0 / (k + rank0)
-            first_seen.setdefault(item, rank0)
-    # Ties break by best rank in any input list, so fusion never reorders
-    # equally-scored candidates arbitrarily between runs.
-    return sorted(score, key=lambda item: (-score[item], first_seen[item]))[:top]
-
-
-def fuse(sources: list[str], out_path: str | Path, *, k: int = 3, top: int = 100) -> int:
-    loaded = [load_ranked(path) for path in sources]
-    query_ids = sorted({qid for per_query in loaded for qid in per_query})
-    with open(out_path, "w", encoding="utf-8", newline="") as handle:
-        writer = csv.writer(handle)
-        writer.writerow(FIELDNAMES)
-        for query_id in query_ids:
-            fused = rrf([per_query.get(query_id, []) for per_query in loaded], k=k, top=top)
-            for rank, (video_id, frame_id) in enumerate(fused, start=1):
-                writer.writerow([query_id, rank, video_id, frame_id, ""])
-    return len(query_ids)
+__all__ = ["FIELDNAMES", "fuse", "load_ranked", "main", "rrf"]
 
 
 def main() -> None:
@@ -66,10 +44,10 @@ def main() -> None:
     parser.add_argument(
         "--k",
         type=int,
-        default=3,
+        default=DEFAULT_RRF_K,
         help="RRF damping; smaller trusts each list's very top more (default: %(default)s)",
     )
-    parser.add_argument("--top", type=int, default=100, help="slots to emit per query")
+    parser.add_argument("--top", type=int, default=DEFAULT_TOP, help="slots to emit per query")
     args = parser.parse_args()
 
     if len(args.submissions) < 2:

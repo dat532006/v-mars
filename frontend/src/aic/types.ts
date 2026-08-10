@@ -1,0 +1,147 @@
+/**
+ * Wire types for the AIC operator API (`/api/aic/*`).
+ *
+ * Kept separate from `src/types/index.ts`, which describes the generic W1–W4
+ * stack (one selected answer per query, SQLite frame ids). The competition path
+ * is a ranked list of 100 slots fused from named arms — a different shape.
+ */
+
+/** The official task types. Mirrors `QueryType` in `backend/api/aic_models.py`. */
+export type AicQueryType = "kis" | "qa" | "trake";
+
+export interface AicArmStatus {
+  name: string;
+  label: string;
+  ok: boolean;
+  slots: number;
+  elapsed_ms: number;
+  vector_lang: string;
+  chunking: string;
+  error: string;
+  warnings: string[];
+}
+
+export interface AicResultItem {
+  rank: number;
+  video_id: string;
+  /** For TRAKE this is the tuple's first moment; `frame_ids` is the answer. */
+  frame_id: number;
+  /** One frame for KIS/Q&A, `n_events` frames for TRAKE. */
+  frame_ids: number[];
+  score: number;
+  /** Arms that returned this frame, in arm order. */
+  arms: string[];
+  /** 0-based rank the frame held inside each contributing arm. */
+  arm_ranks: Record<string, number>;
+  n: number | null;
+  pts_time: number | null;
+  shot_id: number | null;
+  title: string;
+  youtube_url: string;
+  thumbnail_url: string;
+  keyframe_path: string;
+  keyframe_available: boolean;
+}
+
+export interface AicSearchResponse {
+  query_id: string;
+  query_type: AicQueryType;
+  /**
+   * Identity of this search run (`backend/aic/snapshot.py`). Carried through
+   * review and handed back at export time; the server refuses an export whose
+   * snapshot was issued for a different query id or type.
+   */
+  snapshot_id: string;
+  query_vi: string;
+  query_en: string;
+  translation_source: string;
+  k: number;
+  top: number;
+  degraded: boolean;
+  elapsed_ms: number;
+  arms: AicArmStatus[];
+  results: AicResultItem[];
+  warnings: string[];
+}
+
+export interface AicFrameRow {
+  video_id: string;
+  frame_id: number;
+  n: number;
+  pts_time: number;
+  shot_id: number;
+  is_target: boolean;
+  keyframe_path: string;
+  keyframe_available: boolean;
+  youtube_url: string;
+}
+
+export interface AicFrameContext {
+  video_id: string;
+  frame_id: number;
+  exact_match: boolean;
+  corpus_dir: string;
+  target: AicFrameRow;
+  neighbors: AicFrameRow[];
+  media: {
+    title: string;
+    author: string;
+    publish_date: string;
+    watch_url: string;
+    thumbnail_url: string;
+    length: number | null;
+    description: string;
+  };
+  keyframes_dir_present: boolean;
+}
+
+export interface AicExportResponse {
+  out_dir: string;
+  ranked_csv: string;
+  zip_path: string;
+  zip_sha256: string;
+  files: number;
+  total_rows: number;
+  manifest_queries: number;
+  missing_queries: string[];
+  validator_valid: boolean;
+  validator_errors: { row: number; field: string; message: string }[];
+  validator_warnings: string[];
+  /** The stricter internal profile (`validate_aic_ranked_csv`) over the same rows. */
+  ranked_valid: boolean;
+  ranked_errors: { row: number; field: string; message: string }[];
+  coverage_ok: boolean;
+  /** The only field the operator may act on. */
+  upload_ready: boolean;
+}
+
+export interface AicStatus {
+  arms: {
+    name: string;
+    label: string;
+    corpus_dir: string;
+    encoder: string;
+    query_source: string;
+    query_chunking: string;
+    use_objects: boolean;
+    corpus_loaded: boolean;
+    encoder_loaded: boolean;
+    load_error: string;
+  }[];
+  corpora: Record<
+    string,
+    { rows: number; dim: number; embed_space: string; model_name: string; videos: number }
+  >;
+  objects_loaded: string[];
+  media_videos: number;
+  translations_cached: number;
+  nmt_loaded: boolean;
+  verify_hash: boolean;
+}
+
+/** A slot in the operator's working order — the thing that actually gets exported. */
+export interface OperatorSlot extends AicResultItem {
+  /** Rank the engine gave it, kept so the UI can show what the human changed. */
+  originalRank: number;
+  removed: boolean;
+}

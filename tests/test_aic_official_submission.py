@@ -40,8 +40,25 @@ class OfficialFilenameTests(unittest.TestCase):
         self.assertEqual(official_filename("q101", "kis"), "query-101-kis.csv")
         self.assertEqual(official_filename("q140", "qa"), "query-140-qa.csv")
 
-    def test_query_id_without_digits_is_used_verbatim(self):
-        self.assertEqual(official_filename("alpha", "trake"), "query-alpha-trake.csv")
+    def test_query_id_without_digits_is_rejected(self):
+        # Used to fall back to the raw id (``query-alpha-trake.csv``), a name no
+        # BTC reader can attribute to a query — a silent zero (R07).
+        with self.assertRaises(ValueError):
+            official_filename("alpha", "trake")
+
+    def test_ids_that_are_not_canonical_are_rejected(self):
+        for bad in ("q104 ", " q104", "q-104b", "safe/../../pwned", "q104.csv", "q12345", ""):
+            with self.subTest(query_id=bad), self.assertRaises(ValueError):
+                official_filename(bad, "kis")
+
+    def test_query_numbers_never_collide_across_similar_ids(self):
+        # NEW-02's collision set: the old suffix matcher treated these as equal.
+        names = [
+            official_filename(q, "kis") for q in ("q1", "q9", "q10", "q11", "q91", "q109", "q110")
+        ]
+        self.assertEqual(len(set(names)), len(names))
+        self.assertEqual(names[0], "query-1-kis.csv")
+        self.assertEqual(names[4], "query-91-kis.csv")
 
     def test_unknown_type_rejected(self):
         with self.assertRaises(ValueError):
@@ -122,6 +139,23 @@ class OfficialExportTests(unittest.TestCase):
         answers = {"q101": [KISAnswer("L01_V028", 1)]}
         with self.assertRaises(ValueError):
             export_answers_aic_official(answers, {}, self.tmp)
+
+    def test_empty_qa_answer_rejected(self):
+        # NEW-01: well-formed CSV, scores 0. Rejected before any byte is written.
+        for blank in ("", "   ", "\t"):
+            with self.subTest(answer=blank):
+                answers = {"q140": [QAAnswer("L21_V001", 900, blank)]}
+                with self.assertRaises(ValueError):
+                    export_answers_aic_official(answers, {"q140": "qa"}, self.tmp)
+        self.assertFalse((self.tmp / SUBMISSION_DIR_NAME / "query-140-qa.csv").exists())
+
+    def test_a_filename_override_cannot_escape_the_submission_folder(self):
+        answers = {"q101": [KISAnswer("L01_V028", 1)]}
+        with self.assertRaises(ValueError):
+            export_answers_aic_official(
+                answers, {"q101": "kis"}, self.tmp, filenames={"q101": "../pwned-kis.csv"}
+            )
+        self.assertFalse((self.tmp.parent / "pwned-kis.csv").exists())
 
 
 class OfficialValidatorTests(unittest.TestCase):
@@ -216,7 +250,8 @@ class OfficialValidatorTests(unittest.TestCase):
         result = validate_official_submission(str(self.tmp))
         self.assertTrue(result["valid"], self._messages(result))
 
-    def test_missing_manifest_query_warns_but_stays_valid(self):
+    def test_missing_manifest_query_is_an_error_by_default(self):
+        """R04: a short pack used to print OK VALID and exit 0."""
         answers = {"q101": [KISAnswer("L01_V028", 10)]}
         export_answers_aic_official(answers, {"q101": "kis"}, self.tmp)
         manifest = {
@@ -224,8 +259,124 @@ class OfficialValidatorTests(unittest.TestCase):
             "q999": {"type": "kis", "n_events": None},
         }
         result = validate_official_submission(str(self.tmp), manifest=manifest)
+        self.assertFalse(result["valid"])
+        self.assertIn("no file", self._messages(result))
+        self.assertEqual(result["missing_queries"], ["q999"])
+
+    def test_allow_partial_downgrades_coverage_to_a_warning(self):
+        answers = {"q101": [KISAnswer("L01_V028", 10)]}
+        export_answers_aic_official(answers, {"q101": "kis"}, self.tmp)
+        manifest = {
+            "q101": {"type": "kis", "n_events": None},
+            "q999": {"type": "kis", "n_events": None},
+        }
+        result = validate_official_submission(str(self.tmp), manifest=manifest, allow_partial=True)
         self.assertTrue(result["valid"], self._messages(result))
         self.assertTrue(any("no file" in w for w in result["warnings"]))
+
+    def test_every_missing_query_is_named_not_just_one(self):
+        """NEW-02: 10 missing queries used to produce a warning naming 1.
+
+        ``"q91".endswith("1")`` matched the file ``query-1-kis.csv``, so nine of
+        the ten absent queries were counted as covered.
+        """
+        answers = {f"q{i}": [KISAnswer("L01_V001", i)] for i in range(1, 91)}
+        types = dict.fromkeys(answers, "kis")
+        export_answers_aic_official(answers, types, self.tmp)
+        manifest = {f"q{i}": {"type": "kis", "n_events": None} for i in range(1, 101)}
+
+        result = validate_official_submission(str(self.tmp), manifest=manifest)
+
+        self.assertFalse(result["valid"])
+        self.assertEqual(result["missing_queries"], [f"q{i}" for i in range(91, 101)])
+
+    def test_similar_query_numbers_do_not_cover_each_other(self):
+        answers = {"q1": [KISAnswer("L01_V001", 1)]}
+        export_answers_aic_official(answers, {"q1": "kis"}, self.tmp)
+        manifest = {
+            "q1": {"type": "kis", "n_events": None},
+            "q11": {"type": "kis", "n_events": None},
+            "q91": {"type": "kis", "n_events": None},
+            "q109": {"type": "kis", "n_events": None},
+        }
+        result = validate_official_submission(str(self.tmp), manifest=manifest)
+        self.assertEqual(result["missing_queries"], ["q11", "q91", "q109"])
+
+    def test_a_file_outside_the_manifest_is_named_as_such(self):
+        """The other half of NEW-02: no more type errors against a random entry.
+
+        ``query-1-kis.csv`` used to be matched against the manifest entry
+        ``q101`` and reported as "manifest says type 'qa', filename says 'kis'".
+        """
+        answers = {"q1": [KISAnswer("L01_V001", 1)]}
+        export_answers_aic_official(answers, {"q1": "kis"}, self.tmp)
+        manifest = {"q101": {"type": "qa", "n_events": None}}
+
+        result = validate_official_submission(str(self.tmp), manifest=manifest)
+
+        self.assertFalse(result["valid"])
+        self.assertIn("belongs to no manifest query", self._messages(result))
+        self.assertNotIn("manifest says type", self._messages(result))
+
+    def test_wrong_type_for_a_real_manifest_query_is_reported_once(self):
+        answers = {"q101": [KISAnswer("L01_V001", 1)]}
+        export_answers_aic_official(answers, {"q101": "kis"}, self.tmp)
+        manifest = {"q101": {"type": "qa", "n_events": None}}
+
+        result = validate_official_submission(str(self.tmp), manifest=manifest)
+
+        self.assertFalse(result["valid"])
+        self.assertIn("manifest says type 'qa' for q101", self._messages(result))
+        self.assertEqual(result["missing_queries"], [])
+
+    def test_a_manifest_id_with_no_official_number_is_reported(self):
+        answers = {"q101": [KISAnswer("L01_V001", 1)]}
+        export_answers_aic_official(answers, {"q101": "kis"}, self.tmp)
+        manifest = {
+            "q101": {"type": "kis", "n_events": None},
+            "alpha": {"type": "kis", "n_events": None},
+        }
+
+        result = validate_official_submission(str(self.tmp), manifest=manifest)
+
+        self.assertFalse(result["valid"])
+        self.assertIn("no official query number", self._messages(result))
+
+    def test_two_manifest_ids_mapping_to_one_number_are_reported(self):
+        answers = {"q7": [KISAnswer("L01_V001", 1)]}
+        export_answers_aic_official(answers, {"q7": "kis"}, self.tmp)
+        manifest = {
+            "q7": {"type": "kis", "n_events": None},
+            "q007": {"type": "kis", "n_events": None},
+        }
+
+        result = validate_official_submission(str(self.tmp), manifest=manifest)
+
+        self.assertFalse(result["valid"])
+        self.assertIn("both map to query-7", self._messages(result))
+
+    def test_empty_qa_answer_in_the_pack_is_an_error(self):
+        path = self._zip({"submission/query-140-qa.csv": b"L21_V001,900,\r\nL21_V002,901,\r\n"})
+        result = validate_official_submission(path)
+        self.assertFalse(result["valid"])
+        self.assertIn("empty Q&A answer", self._messages(result))
+
+    def test_a_filename_that_is_not_query_number_is_rejected(self):
+        path = self._zip({"submission/query-q104 -kis.csv": b"L01_V028,1\r\n"})
+        result = validate_official_submission(path)
+        self.assertFalse(result["valid"])
+        self.assertIn("query-<N>", self._messages(result))
+
+    def test_two_files_for_the_same_query_number_are_rejected(self):
+        path = self._zip(
+            {
+                "submission/query-101-kis.csv": b"L01_V028,1\r\n",
+                "submission/query-101-qa.csv": b"L01_V028,1,answer\r\n",
+            }
+        )
+        result = validate_official_submission(path)
+        self.assertFalse(result["valid"])
+        self.assertIn("two files for query 101", self._messages(result))
 
 
 if __name__ == "__main__":

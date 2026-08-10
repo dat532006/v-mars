@@ -1,0 +1,96 @@
+import axios from "axios";
+import type {
+  AicExportResponse,
+  AicFrameContext,
+  AicQueryType,
+  AicSearchResponse,
+  AicStatus,
+} from "./types";
+
+/**
+ * The AIC operator API runs as its own process (`backend/aic_app.py`), separate
+ * from the generic W1–W4 FastAPI app, so it gets its own base URL. Default port
+ * 8010; override with VITE_AIC_API_BASE_URL.
+ */
+export const AIC_API_BASE_URL =
+  import.meta.env.VITE_AIC_API_BASE_URL || "http://localhost:8010";
+
+const aicApi = axios.create({ baseURL: AIC_API_BASE_URL, timeout: 600_000 });
+
+export interface SearchArgs {
+  queryVi: string;
+  queryEn: string;
+  queryId: string;
+  queryType: AicQueryType;
+  arms: string[];
+  k: number;
+  top: number;
+  allowNmt: boolean;
+  /** TRAKE only: one description per event moment, in order. */
+  events?: string[];
+}
+
+export async function aicSearch(args: SearchArgs): Promise<AicSearchResponse> {
+  const { data } = await aicApi.post<AicSearchResponse>("/api/aic/search", {
+    query_vi: args.queryVi,
+    query_en: args.queryEn,
+    query_id: args.queryId,
+    query_type: args.queryType,
+    arms: args.arms,
+    k: args.k,
+    top: args.top,
+    allow_nmt: args.allowNmt,
+    events: args.events ?? [],
+  });
+  return data;
+}
+
+export async function aicFrame(
+  videoId: string,
+  frameIdx: number,
+  neighbors = 4,
+): Promise<AicFrameContext> {
+  const { data } = await aicApi.get<{ data: AicFrameContext }>(
+    `/api/aic/frame/${encodeURIComponent(videoId)}/${frameIdx}`,
+    { params: { neighbors } },
+  );
+  return data.data;
+}
+
+export async function aicStatus(): Promise<AicStatus> {
+  const { data } = await aicApi.get<{ data: AicStatus }>("/api/aic/status");
+  return data.data;
+}
+
+export interface ExportAnswer {
+  video_id: string;
+  frame_id: number;
+  /** TRAKE only: the whole event tuple. Omitted means `[frame_id]`. */
+  frame_ids?: number[];
+  answer_text: string;
+}
+
+export interface ExportQuery {
+  query_id: string;
+  type: AicQueryType;
+  /** Issued by `/search`; the server checks it against `query_id`/`type`. */
+  snapshot_id: string;
+  answers: ExportAnswer[];
+}
+
+export async function aicExport(
+  queries: ExportQuery[],
+  manifestPath: string,
+  requireComplete: boolean,
+  label = "",
+): Promise<AicExportResponse> {
+  const { data } = await aicApi.post<AicExportResponse>("/api/aic/export", {
+    queries,
+    manifest_path: manifestPath,
+    require_complete: requireComplete,
+    label,
+  });
+  return data;
+}
+
+export default aicApi;

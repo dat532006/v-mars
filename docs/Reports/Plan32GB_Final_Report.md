@@ -1,0 +1,1086 @@
+# Plan32GB — Báo cáo bàn giao cuối
+
+> Phiên 2026-08-09 · nhánh `Cuong/vi-query-reembed-netcafe` · commit gốc `5d16efe`
+> ("docs: add hardware plan reports") · cây làm việc **chưa commit** (không có yêu cầu
+> push và không push gì).
+>
+> **Updated after Review Round 2 fix pass — 2026-08-10, HEAD `5d16efe`, cây làm việc vẫn
+> chưa commit.** §5.3, §15 và §17 đã sửa theo trạng thái sau fix; toàn bộ diễn biến vòng
+> sửa nằm ở **§18**. Mọi số đo cũ giữ nguyên — không có số nào bị viết lại.
+>
+> Mọi con số dưới đây đo trên chính máy này trong phiên này. Điểm số luôn là
+> **Mean Final Score nội bộ trên 100 query KIS đã annotate**, không bao giờ là điểm
+> leaderboard AIC 2026. Chỗ nào không chứng minh được thì ghi rõ là không chứng minh được.
+
+---
+
+# 1. Tóm tắt điều hành
+
+| Task | Trạng thái |
+|---|---|
+| **T1** — nối engine AIC ra API + UI vận hành | **PASS** |
+| **T2** — producer precompute query | **PASS** (local) · nghiệm thu cross-machine **WAITING_EXTERNAL** (Plan4GB U6) |
+| **T3** — thí nghiệm fusion phía truy vấn | **PASS** (đã chạy) — cả bốn ứng viên **REJECTED_EXPERIMENT** |
+| **T4** — diễn tập nộp bài | **PASS** phần local · các bước trên portal BTC **WAITING_EXTERNAL** |
+| **T5** — chuẩn bị buổi thuê GPU | **PARTIAL** — workflow + sharding xong; chọn encoder **NEEDS APPROVAL** |
+| **T6** — OCR | **BLOCKED** ×3 (ảnh keyframe, Python/Paddle, và không có nơi tiêu thụ OCR trong `backend/aic`) |
+
+**Kết quả chính của T1 không phải là điểm — mà là điểm số giờ đã lái được bằng tay.**
+Trước phiên này, `grep -rn "aic" backend/api/` trả về rỗng: cấu hình cho 0.5240 chỉ
+chạm tới được từ CLI. Bây giờ nó chạy sau `POST /api/aic/search` và một bảng điều khiển
+vận hành lái bằng bàn phím, và file CSV fusion mà service trả về **giống từng byte** với
+file CLI sinh ra (`27e5de72…`).
+
+**Cấu hình tốt nhất vẫn là 0.5240** — arm1 + arm2 + arm3(`mean`), RRF k=3. T3 thử bốn
+cách để vượt qua nó và cả bốn đều thua.
+
+Số đo mới đáng để ra quyết định nhất, từ bảng phân rã theo loại nội dung (§9):
+
+| loại nội dung | n | Final | R@100 |
+|---|---:|---:|---:|
+| visual | 39 | 0.6462 | 0,90 |
+| counting | 15 | 0.6533 | 0,80 |
+| event | 20 | 0.4000 | 0,55 |
+| **ocr** | **26** | **0.3615** | **0,50** |
+
+Một nửa số query gắn nhãn OCR **không có đáp án đúng ở bất kỳ đâu trong 100 ô**. Người
+lái không cứu được nhóm đó — đáp án không nằm trong danh sách. Điều này định khung lại
+backlog: chỗ thủng R@100 tập trung ở query OCR và event, và một người lái hoàn hảo trên
+danh sách hôm nay chỉ đáng **+0.0360**, trong khi giải thật sự được nhóm đó đáng tới
+**+0.1660**.
+
+**Chặn còn lại:** ảnh keyframe BTC (chặn OCR, re-embed, duyệt bằng mắt), máy không có
+Python 3.11 (chặn mọi việc dính Paddle), phase nộp thử nghiệm của BTC chưa mở (chặn việc
+xác nhận mapping tên file và diễn tập `Force_Last`), và không có GPU.
+
+**Kết luận cuối: COMPLETE_WITH_EXTERNAL_PENDING.**
+
+---
+
+# 2. Môi trường
+
+| | |
+|---|---|
+| Máy | Intel Core Ultra 5 125H · 14 nhân / 18 luồng · **31,61 GB RAM** |
+| GPU | Intel Arc tích hợp — **torch không dùng được**; mọi việc model đều chạy CPU |
+| Đĩa | C: còn 11,5 GB · D: còn 485 GB |
+| OS | Windows 11 Home 10.0.26200, PowerShell |
+| Python | `.venv` **3.14.2** (hệ thống chỉ có 3.14 — không có 3.11) |
+| Cache model | `HF_HOME=D:\hf-cache` — so400m 4,3 GB, timm CLIP 1,7 GB, VinAI 1,6 GB |
+| Offline | mọi lượt chạy model đều bật `HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 AIC_OFFLINE=1` |
+| Thư viện chính | torch 2.12.0 · transformers 5.14.1 · numpy 2.4.5 · sentence-transformers 5.7.0 · fastapi 0.136.1 · uvicorn 0.47.0 · pydantic 2.13.4 · pytest 9.0.3 · ruff 0.15.13 |
+| Frontend | Vite 8 · React 19 · TypeScript 6 · Tailwind 4 |
+
+---
+
+# 3. Bảng trạng thái task
+
+| Task | Trạng thái | Cài đặt | Bằng chứng runtime | Còn thiếu |
+|---|---|---|---|---|
+| T1.1 tách service/fusion | PASS | `backend/aic/service.py`, `fusion.py`, `translate.py`; CLI thành lớp mỏng | 4 artifact giống từng byte | — |
+| T1.2 hồi quy CLI | PASS | — | arm1 `d990f342…`, arm2 `9e6a687a…`, arm3 `fde95e32…`, fusion `27e5de72…` | — |
+| T1.3 model nóng | PASS | `AicSearchService` + lock | 100 query / tổng 160,8 s; mỗi không gian nạp tower đúng 1 lần | — |
+| T1.4 API | PASS | `backend/aic_app.py`, `api/aic_routes.py` | server chạy thật, 100 query qua HTTP | — |
+| T1.5 UI vận hành | PASS | `frontend/src/aic/*` | trình duyệt: tìm → đổi thứ tự → xuất → validate | không có ảnh keyframe để hiện |
+| T1.6 bỏ qua NMT + latency | PASS | gõ EN / cache / NMT tuỳ chọn | p50 1.551 / 1.525 / 7.154 ms | — |
+| T2 producer | PASS | `query_embeddings.py`, `aic_precompute_queries.py`, `aic_verify_precompute.py` | fusion từ vector cache giống từng byte với 0.5240 | CLI phía tiêu thụ cho máy 4 GB = Plan4GB U6 |
+| T3 thí nghiệm | REJECTED_EXPERIMENT ×4 | `aic_eval_matrix.py`, `aic_shorten_queries.py` | ma trận GT đủ 7 cột cho từng lượt | — |
+| T4 diễn tập local | PASS | packer/validator sẵn có | prequal→pack→validate exit 0, 5,89 s, ZIP byte-reproducible | — |
+| T4 portal BTC | WAITING_EXTERNAL | — | — | phase thử nghiệm chưa mở |
+| T5 chuẩn bị GPU | PARTIAL | `--shard`, `--plan-only`, manifest đầu ra, sửa docstring | phân mảnh đã kiểm trên map 873 video thật; 15 test; throughput CPU **0,246 ảnh/s → 199,9 giờ** | encoder NEEDS APPROVAL; không có GPU để smoke |
+| T6 OCR | BLOCKED | — | ba chặn độc lập đã chứng minh | keyframe + Python 3.11 + một nơi tiêu thụ OCR |
+
+---
+
+# 4. T1 — Nối AIC ra API / UI
+
+## 4.1 Kiến trúc trước → sau
+
+Trước: hai stack không có đường gọi nhau (`CURRENT_SYSTEM_ARCHITECTURE.md` §5). Pipeline
+tính điểm nằm bên trong `scripts/aic_search.py`; `backend/api/` không có một dòng nào
+nhắc tới `aic`.
+
+Sau:
+
+```
+frontend/src/aic  ──HTTP──▶  backend/aic_app.py  ──▶  backend/api/aic_routes.py
+                                                          │
+scripts/aic_search.py ─────────────────────────────▶  backend/aic/service.py
+scripts/aic_fuse.py   ─────────────────────────────▶  backend/aic/fusion.py
+scripts/aic_translate_queries.py ──────────────────▶  backend/aic/translate.py
+```
+
+Cả hai lối vào gọi **một** cài đặt duy nhất. `scripts/aic_search.py` bớt 315 dòng và
+thêm một khối re-export để những nơi đang import (`tests/test_aic_qa_flow.py`,
+`tests/test_aic_search_defaults.py`) chạy y nguyên, không phải sửa.
+
+`backend/aic_app.py` là một **app ASGI riêng**, tách khỏi `backend/app.py`. Lifespan của
+app generic gọi `init_database()` và `init_search_engine()`, kéo theo SQLite, index FAISS
+W1 và OpenCLIP ViT-L/14 — không thứ nào nằm trên đường thi. Tách ra nghĩa là (a) máy thi
+không bao giờ nạp chúng, và (b) `backend/app.py` cùng `backend/api/routes.py`
+**không bị sửa một dòng nào**, nên `/api/search` generic không thể hồi quy.
+
+## 4.2 Đối chiếu CLI — bằng chứng hồi quy cốt lõi
+
+Chạy lại qua code đã refactor với cờ mặc định, so với artifact của PR #57:
+
+| Lượt chạy | SHA-256 | Trùng | Điểm |
+|---|---|:--:|---:|
+| arm1 vinai→CLIP+objects | `d990f342f78f02655d4c6d91eb0bb9decd3b96b6bbf90cc68cf06e16435647f3` | ✅ | 0.3920 |
+| arm2 vinai→so400m | `9e6a687a09e852183851d4eb418d07b5ecf154c77d9845283d478faa9f421d3c` | ✅ | 0.4260 |
+| arm3 VI thuần→so400m `mean` | `fde95e323f9ec78fa506be4442a8fff22f7bb7f743bfddbbfb75f07a6d9012ff` | ✅ | 0.3420 |
+| **fusion RRF k=3** | `27e5de7258e0e3eab8147347c9993ae2181269de08ef6f7ec4406ee6e9c7333b` | ✅ | **0.5240** |
+
+## 4.3 Đường service == đường CLI
+
+Đẩy **API HTTP đang chạy thật** qua cả 100 query (`scripts/aic_service_bench.py`):
+
+* kết quả fusion: **giống từng byte** với fusion của CLI, `27e5de72…`, **0.5240**,
+  coverage 100/100 với `--require-full-coverage`;
+* riêng arm1 qua service: **cả 10.000 dòng trùng khớp** với `runs/arm1.csv`, đúng thứ tự,
+  0.3920.
+
+Mốc nghiệm thu 0.5240 trong Plan32GB §2.5 đã được **kiểm chứng trước khi dùng**, không
+mặc định tin: `runs/_f_mean.csv` = arm1 + arm2_standalone + arm3_mean tại k=3, fuse lại
+từ đúng ba đầu vào đó và khớp hash.
+
+## 4.4 Một lỗi đối chiếu bị bắt trước khi thành con số sai
+
+CLI nạp arm1/arm2 từ file **standalone** `queries_btc_vi2en_vinai.jsonl`, file này không
+có `query_vi`, nên `query_lang.query_texts` rơi về tiếng Anh cho cả kênh *lexical*. Một
+service tự nhiên đẩy tiếng Việt vào BM25 sẽ cho 0.4240 thay vì 0.4260 trên arm2.
+`ArmSpec.lexical_source` nay khai báo tường minh chuyện này; mặc định `"vector"` tái lập
+đúng các lượt đã đo. Phát hiện liên quan ở §12.3.
+
+## 4.5 Model nóng
+
+`AicSearchService` nạp mỗi corpus và mỗi tower đúng một lần. Các lượt nạp được tuần tự
+hoá sau một `RLock`; mỗi tower có lock riêng bọc `encode` vì việc vật chất hoá torch theo
+kiểu lazy không re-entrant. Tìm kiếm trên corpus là phép nhân ma trận NumPy chỉ đọc,
+không cần lock.
+
+Bằng chứng: 100 query fusion trong **160,8 s wall**. Một service nạp lại tower so400m
+mỗi request sẽ tốn ~29,7 s mỗi lần — khoảng 50 phút. Warmup lúc khởi động mất ~90 s và
+`/api/aic/status` báo `encoder_loaded: true` cho cả ba arm.
+
+## 4.6 API
+
+| Endpoint | Công dụng |
+|---|---|
+| `POST /api/aic/search` | top-N đã fuse kèm nguồn gốc từng nhánh và thời gian từng nhánh |
+| `GET /api/aic/frame/{video_id}/{frame_idx}` | frame đích, ±N hàng xóm thời gian, media-info, link YouTube đúng giây |
+| `POST /api/aic/export` | thứ tự đã duyệt → ZIP chính thức → validator → cổng coverage |
+| `GET /api/aic/status`, `POST /api/aic/warmup`, `GET /api/aic/health` | vận hành |
+
+*Lệch so với kế hoạch:* Plan32GB §2.3 ghi `POST /aic/search`; thực tế gắn ở
+`/api/aic/*` cho khớp quy ước `/api` của app hiện có.
+
+Export không bao giờ dựng byte bài nộp trong UI. Nó gọi `export_answers_aic_official`
+sẵn có và `validate_official_submission` sẵn có, rồi thêm cổng coverage mà validator
+thiếu, và trả về đúng một boolean `upload_ready` chỉ đúng khi cả hai cùng qua.
+
+## 4.7 UI vận hành
+
+`frontend/src/aic/` — một nhánh cây mới. `main.tsx` rẽ theo đường dẫn (`/aic` hoặc
+`#aic`); `App.tsx` không bị đụng, nên bản demo generic không đổi (đã kiểm trên trình duyệt).
+
+Thao tác bàn phím: `j`/`k` di chuyển, **`t` đẩy lên hạng 1**, `Shift+↑/↓` nhích,
+`x` loại/phục hồi, `o` mở khoảnh khắc trên YouTube, `e` xuất, `r` reset, `?` trợ giúp.
+Thứ tự được lưu vào `localStorage` theo từng query id.
+
+Lượt chạy thật trên trình duyệt với query **q104**:
+
+| Hạng mục | Kết quả |
+|---|---|
+| trả về 100 ô | ✅ `engine 1525 ms · round-trip 1544 ms · translation: typed` |
+| hiện nhánh đóng góp | ✅ chip `arm1 #1`, `arm2 #1`, `arm3 #1`, kèm huy hiệu đồng thuận `3/3` |
+| đổi thứ tự bằng phím | ✅ 5×`j` rồi `t` đưa `L23_V014/7334` từ hạng 6 → 1, header hiện "6 reordered by hand" |
+| loại bỏ | ✅ `x` → "99 slots to submit (1 excluded)" |
+| xuất bài | ✅ ghi ZIP, các dòng đầu của CSV đúng thứ tự đã duyệt, ô bị loại vắng mặt |
+| cổng coverage | ✅ **NOT UPLOAD-READY · missing 99** (1 query so với manifest 100 query) |
+
+Bài nộp luôn là toàn bộ danh sách có thứ tự; ô bị loại vẫn hiển thị để quyết định có thể
+đảo ngược. UI không có chỗ nào cho phép "chọn một đáp án".
+
+## 4.8 Độ trễ
+
+| Đường | n | p50 | p95 | max |
+|---|---:|---:|---:|---:|
+| gõ tiếng Anh (bỏ qua NMT) | 100 | **1.551 ms** | 2.158 ms | 2.555 ms |
+| trúng cache bản dịch | 6 | **1.525 ms** | 1.792 ms | — |
+| NMT VinAI chạy sống | 6 | **7.154 ms** | 10.008 ms | 10.008 ms |
+| chỉ arm1 (đường lùi CLIP) | 100 | **134 ms** | 189 ms | — |
+
+Thời gian server theo nhánh trên một query điển hình: arm1 ~100 ms, arm2 ~470 ms,
+arm3 ~900 ms. Mẫu NMT là 6 query đầu và p95 của nó đã gồm lần nạp model 1,7 GB một lần
+duy nhất; đây **không** phải mẫu ngẫu nhiên và không mâu thuẫn với con số trung bình
+11,5 s/query đã công bố trước đó trên cả 100 query.
+
+## 4.9 Về tuyên bố "+0,13 điểm"
+
+Plan32GB §2.2 nói UI vận hành "ăn ngay ~0,13 điểm". **Chưa đo, và báo cáo này không
+tuyên bố như vậy.** Cái đo được là dư địa:
+
+| | R@1 | R@5 | R@20 | R@50 | R@100 |
+|---|---:|---:|---:|---:|---:|
+| fusion, GT gốc | 0,250 | 0,400 | 0,590 | 0,670 | **0,710** |
+
+71% query có đáp án đâu đó trong danh sách, 25% ở hạng 1. **R@100 cho thấy dư địa cho
+việc người xếp lại hạng.** Chuyển hoá được bao nhiêu là tuỳ người lái, và chưa có thí
+nghiệm human-in-the-loop nào được chạy.
+
+---
+
+# 5. T2 — Producer precompute
+
+## 5.1 Lược đồ artifact
+
+`backend/aic/query_embeddings.py`, cố ý soi gương hợp đồng của corpus, vì nó mang đúng
+mối nguy đó — ma trận query sai không gian vẫn nhân ra kết quả sạch sẽ.
+
+```
+<dir>/query_embeddings.npy        float32 (N, dim), chuẩn hoá L2, dòng i ↔ query_ids[i]
+<dir>/query_embeddings.meta.json  schema_version, n_rows, dim, dtype, embed_space,
+                                  model_name, text_field, query_chunking, source_file,
+                                  source_sha256, created_utc, query_ids[], features_sha256
+```
+
+Fail-closed khi: sai schema version, sai `features_sha256`, lệch số dòng/số chiều, thiếu
+`embed_space`, thiếu meta, `query_id` không có trong artifact, lệch không gian embedding,
+và khi file query nguồn đã đổi hash kể từ lúc sinh vector. 13 test, mỗi kiểu hỏng một test.
+
+## 5.2 Artifact đã sinh
+
+| Artifact | Dòng × chiều | SHA-256 (`.npy`) | Thời gian encode |
+|---|---|---|---:|
+| `data/query_embeddings/so400m_vi_mean` (VI thuần, `mean`) | 100 × 1152 | `8d81f341d58633d596c520d020bc1b5dc9f7affd9cfc684fe37eef2a0b3c87eb` | 106,8 s (1,068 s/query) |
+| `data/query_embeddings/so400m_en_off` (VinAI EN, `off`) | 100 × 1152 | `0a88a531c36215d0e6dd9e19315279e6cd919cde48bae00bdcee01eb608e096c` | 63,0 s (0,630 s/query) |
+
+Mỗi artifact được đọc lại ngay qua chính loader thật sau khi ghi — thứ không qua nổi cổng
+của chính nó thì không rời khỏi máy này.
+
+## 5.3 Tương đương: vector precompute == vector online
+
+`scripts/aic_verify_precompute.py`, cả hai artifact:
+
+```
+max |online - cached|        : 0.000e+00   (dung sai 1e-05)
+min cosine(online, cached)   : 0.99999982
+danh sách 100 slot trùng khớp: 100/100
+VERDICT: PASS
+```
+
+Mạnh hơn nữa — tìm kiếm **chỉ bằng vector cache**:
+
+| Lượt chạy từ cache | SHA-256 | so với CLI | Điểm |
+|---|---|:--:|---:|
+| arm3 | `fde95e32…` | giống từng byte | 0.3420 |
+| arm2 | `9e6a687a…` | giống từng byte | 0.4260 |
+| **arm1 + hai nhánh từ cache, fuse k=3** | `27e5de72…` | **giống từng byte với mốc 0.5240** | **0.5240** |
+
+Nghĩa là hai artifact 456 KB này **chứa đủ** thứ mà fusion cần từ so400m: bài chạy trên
+máy này dùng chúng thay cho tower và ra đúng 0.5240. Suy ra rằng một máy chỉ có tower
+CLIP 0,35 GB sẽ tái lập được là **suy luận năng lực**, không phải phép đo cross-machine
+— chưa máy 4 GB nào chạy, và đường tiêu thụ CLI là Plan4GB U6 (§5.6:
+`T2 CROSS-MACHINE ACCEPTANCE: WAITING_EXTERNAL`). Điều đã đóng được là khoảng trống dữ
+liệu mà `CURRENT_SYSTEM_ARCHITECTURE.md` §26 ghi là `INCORRECT/NOT IMPLEMENTED`.
+
+## 5.4 Xuất xứ bản dịch
+
+Sinh lại toàn bộ 100 bản dịch qua `backend/aic/translate.py` đã refactor:
+**100/100 giống hệt từng ký tự** file `data/eval/queries_btc_vi2en_vinai.jsonl` đang
+trong git (1.071,7 s, 10,72 s/query).
+
+Hash file ở lượt đầu vẫn khác: producer của tôi ghi LF trong khi bản gốc ghi CRLF trên
+Windows. Đó là **hồi quy do tôi gây ra** và đã sửa (`newline=None`); phát lại bước
+serialize với bản sửa cho ra file **giống từng byte** với bản trong git
+(`600f630cf63e4c67e59ac9ab90b5bc8a71865a8de09e81f38ac434382ab70007`).
+
+## 5.5 Standalone vs merged — xác nhận, nhưng cơ chế thì phải sửa
+
+Plan32GB §3 cảnh báo phải dùng file standalone vì bản merged cho 0.4240 thay vì 0.4260.
+**Xác nhận đúng ở mức arm.** Nhưng cơ chế được nêu thì không phải cái đang xảy ra:
+
+| biến thể arm2 | Final |
+|---|---:|
+| standalone (lexical rơi về EN) | 0.4260 |
+| merged (lexical = VI), boost 0,05 | 0.4240 |
+| merged (lexical = VI), **boost 0,00** | 0.4240 |
+
+Tắt hẳn metadata boost **không đổi gì cả** trên file merged — trong khi nó xáo trộn danh
+sách rất mạnh (chỉ 1/100 query giữ nguyên thứ tự). Vậy 0.0020 đó là đúng một ô R@k trên
+một query, nằm gọn trong ~0.004 tổng ảnh hưởng mà ablation P2-05 đã quy cho cả kênh boost.
+Ở mức **fusion**, cả hai biến thể đều cho 0.5240.
+
+Hướng dẫn thực hành vẫn giữ nguyên (dùng file standalone để tái lập chính xác); còn cách
+đọc "tại kênh lexical tiếng Việt" thì không đứng vững.
+
+## 5.6 Trạng thái cross-machine
+
+`T2 LOCAL PRODUCER: PASS` · `T2 CROSS-MACHINE ACCEPTANCE: WAITING_EXTERNAL (Plan4GB U6)`
+
+Plan4GB §5 giao cờ tiêu thụ `aic_search.py --query-embedding-file` cho máy 4 GB, nên ở
+đây **cố ý không** cài đặt. Phiên này bàn giao lược đồ dùng chung, hàm ghi, loader
+fail-closed và công cụ kiểm chứng mà U6 sẽ dùng.
+
+Không upload gì lên Drive — không có uỷ quyền nào cho việc đó. Artifact và hash liệt kê
+ở §14 chính là manifest để upload.
+
+---
+
+# 6. T3 — Thí nghiệm fusion
+
+Mọi lượt chạy đều chấm trên GT gốc **và** cả sáu biến thể chống thiên vị. Tiêu chí nhận
+(PR #57 §8, Plan32GB §4): thắng ở cửa sổ hẹp (`w0.4`) → nhận vô điều kiện; chỉ thắng ở
+cửa sổ rộng → CÓ ĐIỀU KIỆN, tức đặt cược vào Q-01; thua ở cửa sổ hẹp → loại.
+
+## 6.1 Các nhánh ứng viên
+
+| nhánh | GT gốc | kf w2.0 | kf w0.4 | mid w2.0 | mid w0.4 | rnd w2.0 | rnd w0.4 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| arm1 vinai→CLIP+obj | 0.3920 | 0.3920 | 0.3160 | 0.2940 | 0.0180 | 0.2700 | 0.0600 |
+| arm2 vinai→so400m | 0.4260 | 0.4260 | 0.3420 | 0.2760 | 0.0180 | 0.2660 | 0.0580 |
+| arm3 VI→so400m `mean` | 0.3420 | 0.3420 | 0.3000 | 0.2340 | 0.0280 | 0.2140 | 0.0460 |
+| E1a NLLB→so400m | 0.3580 | 0.3580 | 0.2760 | 0.2560 | 0.0200 | 0.2440 | 0.0740 |
+| E1b NLLB→CLIP+obj | 0.2800 | 0.2800 | 0.2120 | 0.1820 | 0.0080 | 0.1860 | 0.0440 |
+| E2 truy vấn rút gọn (1 câu) | 0.2840 | 0.2840 | 0.1960 | 0.1820 | 0.0000 | 0.1840 | 0.0140 |
+| E3 arm2 `mean` | 0.4160 | 0.4160 | 0.3500 | 0.2780 | 0.0200 | 0.2780 | 0.0560 |
+
+## 6.2 Các tổ hợp fusion
+
+| tổ hợp | GT gốc | kf w0.4 | mid w0.4 | rnd w0.4 | phán quyết |
+|---|---:|---:|---:|---:|---|
+| **F0 baseline 3 nhánh** | **0.5240** | 0.4760 | 0.0420 | 0.0920 | mốc tham chiếu |
+| F1 + NLLB→so400m | 0.5060 | 0.4620 | 0.0400 | 0.0900 | **LOẠI** |
+| F2 + NLLB→CLIP | 0.5060 | 0.4580 | 0.0400 | 0.0880 | **LOẠI** |
+| F3 + truy vấn rút gọn | 0.4940 | 0.4440 | 0.0360 | 0.0880 | **LOẠI** |
+| F4 arm2 chunking `mean` | 0.5180 | 0.4640 | 0.0440 | 0.0860 | **LOẠI** |
+| F5 năm nhánh | 0.4980 | 0.4520 | 0.0380 | 0.0940 | **LOẠI** |
+| F6 bỏ arm1 | 0.4440 | 0.3960 | 0.0300 | 0.0660 | **LOẠI** |
+| F7 bỏ arm3 | 0.4880 | 0.4260 | 0.0280 | 0.0840 | **LOẠI** |
+| F8 bỏ arm2 | 0.4680 | 0.4040 | 0.0360 | 0.0780 | **LOẠI** |
+
+## 6.3 Quét k — đỉnh không dịch chuyển
+
+| k | 1 | 2 | **3** | 5 | 8 | 12 |
+|---|---:|---:|---:|---:|---:|---:|
+| 3 nhánh, GT gốc | 0.5200 | 0.5220 | **0.5240** | 0.5200 | 0.5100 | 0.5020 |
+| 4 nhánh, GT gốc | 0.5060 | — | 0.5060 | 0.5000 | 0.4980 | 0.4900 |
+
+k=3 là đỉnh trên **mọi** biến thể GT, và cấu hình 4 nhánh thua ở mọi k.
+
+## 6.4 Cách đọc
+
+**Cả bốn thí nghiệm T3 của Plan32GB đều bị loại. Kỳ vọng +0,02…+0,05; đo được −0,006 đến −0,030.**
+
+* *Thêm nhánh phía truy vấn không giúp ở đây.* RRF với k=3 đánh trọng số rất nặng vào
+  các hạng đầu của từng nhánh, nên một nhánh yếu bơm thẳng hạng-1 của nó vào top fusion.
+  NLLB vừa kém hơn arm2 (0.3580 so với 0.4260) **vừa** tương quan với arm2 — cùng lộ trình
+  VI→EN→so400m — nên nó góp nhiễu chứ không góp đa dạng. Lập luận của Plan32GB ("NLLB lỗi
+  khác kiểu vinai → RRF ăn đúng chỗ này") không được số đo ủng hộ.
+* *Rút gọn là lần bác bỏ thứ ba của nhóm giả thuyết "cắt/khôi phục token"*, sau W2
+  (chunking CLIP) và R6 (densify). Giữ 29,7% số từ làm mất 0.058 trên nhánh đó.
+* *Cả ba nhánh hiện tại đều đang gánh việc.* Bỏ bất kỳ nhánh nào cũng mất nhiều hơn cái
+  mà thêm bất kỳ nhánh mới nào đem lại. Bỏ arm1 mất nhiều nhất (−0.0800) dù arm1 đứng một
+  mình yếu hơn arm2 — vì nó là nhánh duy nhất ở một không gian embedding khác, đúng thứ
+  mà late fusion cần.
+* Cấu hình 3 nhánh k=3 là một **cực trị địa phương** trên GT này.
+
+---
+
+# 7. T4 — Diễn tập nộp bài
+
+## 7.1 Chuỗi local có bấm giờ (100 query, gói đầy đủ)
+
+| Chặng | Exit | Thời gian |
+|---|---:|---:|
+| prequal nội bộ (`--prequal --expect-slots 100 --strict-slots`) | 0 | 2,51 s |
+| dry-run pack | 0 | 0,36 s |
+| pack thật (100 file, 10.000 dòng) | 0 | 2,66 s |
+| validator chính thức (`--format official_zip`) | 0 | 0,36 s |
+| **tổng pack → validate** | | **5,89 s** |
+| tìm kiếm, 3 nhánh, tiếng Anh gõ sẵn | 0 | 160,8 s |
+| **nhận query → ZIP đã validate** | | **≈ 2,8 phút** |
+
+ZIP `8db2da4526f5734b33d09af26b42ddfddc1466208397cebdda26a017b6a33ae3`, 60.986 byte.
+Pack lại từ cùng đầu vào cho ra đúng hash đó — **byte-reproducible**, nên hash dùng làm
+bằng chứng được.
+
+Cổng coverage trên gói tốt: `manifest=100 zip=100 → PASS`, và cả 100 ánh xạ
+`query_id → filename` đều khớp.
+
+## 7.2 🔴 Lỗ coverage, tái hiện ở mức CLI
+
+Bỏ 10 query (q191–q200) rồi chạy đúng chuỗi tiền-upload:
+
+```
+packer            : WARNING: 10 manifest query id(s) have no answers …   exit 0
+official validator: [validate] OK VALID -- 9000 rows                     exit 0
+                    WARN: 10 manifest query id(s) have no file: q191 …
+đếm độc lập       : manifest=100 zip=90 → FAIL
+```
+
+Bài nộp 90% vượt qua mọi cổng tự động mà CLI đang có. Cộng với `Force_Last` — lượt cuối
+mới là lượt được chấm — một lượt chạy rớt query giữa chừng sẽ qua cổng rồi phá cả vòng.
+
+Đã đóng ở **đường UI** (`require_complete`, mặc định bật, chi phối `upload_ready`).
+**Chưa** đóng ở đường CLI: vá `validate_submission.py --require-complete` là Plan4GB U4,
+làm ở đây sẽ giẫm lên phân công đó.
+
+## 7.3 "Giới hạn 600 s" — phán quyết
+
+Plan32GB §5.1 đính chính `FinalTest.md` §2 / `tongketfinaltest.md` §5.2, hai chỗ coi
+`execution_time_limit` 600 s của Codabench là ngân sách của chính đội thi.
+**Đính chính đó đúng; nhưng hai chi tiết chống lưng cho nó thì không.**
+
+| Tuyên bố | Phán quyết |
+|---|---|
+| 600 s là ngân sách của container chấm điểm, không phải của đội | **ĐỨNG VỮNG** — bằng chứng AIC 2025 + suy luận, xem dưới |
+| `make_programs_available: false` | **KHÔNG CÓ NGUỒN** — chuỗi này không xuất hiện ở đâu trong repo ngoài chính Plan32GB.md; tài liệu được trích `aic2025_rules_research` không chứa nó |
+| "cửa sổ 09h–11h59 GMT+7 = 3 tiếng" | **MÂU THUẪN VỚI CHÍNH NGUỒN CỦA NÓ** — `aic2025_rules_research` §6 ghi lượt 1 là 02:00–06:00 UTC = 09:00–13:00 VN = **4 tiếng**; lượt 2/3 mới là 3 tiếng |
+
+Lập luận chống lưng rút ra được từ chính bảng đã trích: giới hạn theo phase **tăng**
+(600 → 1.200 → 1.600 s) trong khi cửa sổ nộp **co lại** (4 h → 3 h → 3 h). Ngân sách cho
+phần tìm kiếm của đội không biến thiên như thế; ngân sách chấm điểm theo từng bài nộp,
+tăng theo cỡ gói, thì có.
+
+Phân loại: **bằng chứng AIC 2025 + suy luận nội bộ. CHƯA xác nhận cho AIC 2026.**
+Hệ quả thực dụng: chuỗi local đo được là ~2,8 phút (gõ sẵn tiếng Anh) hoặc ~20 phút (dịch
+sống toàn bộ). Cả hai đều vừa 3 hay 4 tiếng.
+
+## 7.4 Sản phẩm bàn giao
+
+[`AIC_Operator_Runbook.md`](AIC_Operator_Runbook.md) — quy trình máy kèm số đo, trình tự
+cổng kiểm, các chế độ suy giảm và checklist trước upload. Sổ tay người (vai trò, ngân
+sách phút, thang sửa truy vấn) vẫn thuộc Plan4GB U8.
+
+## 7.5 WAITING_BTC_PHASE
+
+- nộp một gói rác để xác nhận `q101 → query-101-kis.csv` (hiện vẫn là suy đoán)
+- hành vi `Force_Last` trên portal thật
+- thời gian upload thật
+- xác nhận định dạng/nền tảng 2026 nói chung
+
+Không thực hiện bất kỳ lượt nộp ra ngoài nào; không có uỷ quyền cho việc đó.
+
+---
+
+# 8. T5 — Chuẩn bị buổi thuê GPU
+
+## 8.1 Những gì đã thêm vào `pipelines/embed_aic_keyframes.py`
+
+| Khả năng | Chi tiết |
+|---|---|
+| `--shard i/N` | chia xoay vòng theo video, không cắt khối liên tiếp: video batch 1 dài từ ~60 đến ~630 keyframe, cắt khối sẽ để một máy thuê ngồi không trong khi máy khác còn chạy |
+| `--plan-only` | in kế hoạch (video/frame/RAM staging/ETA) **mà không nạp model** — dùng để định cỡ buổi thuê trước khi trả tiền |
+| `--manifest-out` | ghi `embed_manifest_shard<i>of<N>.json` kèm SHA-256 cho từng `.npy`, để kiểm được bản tải về từ máy thuê |
+| resume | vốn đã có: bỏ qua `.npy` đã tồn tại, ghi temp rồi replace theo từng video |
+
+Kiểm tra phân mảnh trên map 873 video thật, N=4:
+
+```
+per-shard videos : [219, 218, 218, 218]
+per-shard frames : [44687, 44717, 43774, 44143]
+disjoint         : True
+covers everything: True
+```
+
+`--plan-only` trên toàn corpus: 177.321 ảnh, ma trận staging ≈ 390 MiB (so400m),
+ETA 19,7 phút ở 150 ảnh/s hoặc 7,4 phút ở 400 ảnh/s.
+
+## 8.2 Sửa docstring sai
+
+Module tuyên bố "Memory is bounded to a single video at a time". Chưa bao giờ đúng — ma
+trận staging trải trên toàn bộ tập pending (cố ý, để worker pool của DataLoader spawn một
+lần thay vì mỗi video một lần). Đã sửa lại thành con số thật.
+
+## 8.3 Smoke 500 ảnh trên máy
+
+Không có ảnh keyframe BTC, nên workflow được smoke trên **569 ảnh JPEG thật** (1.185
+frame mẫu generic W1) dựng đúng quy ước thư mục/đặt tên cho hai video đầu của map
+keyframe BTC thật. Việc này chứng minh sharding, resume, ghi atomic và manifest; nó
+**không** chứng minh chất lượng embedding trên nội dung BTC, và ảnh mẫu là 336×336 trong
+khi keyframe BTC lớn hơn.
+
+**Smoke không chạy xong, và chính điều đó là kết quả.** Sau **55 phút** lượt chạy vẫn
+chưa xong video đầu tiên (307 frame) — pipeline chỉ in tiến độ khi xong một video, xem
+§12.10, mà chính lượt chạy này minh hoạ. Đã dừng ở 5.486 s CPU time và thay bằng một
+phép đo chính xác dùng đúng model, dtype và tiền xử lý:
+
+```
+probe: 16 ảnh, google/siglip2-so400m-patch14-384, device=cpu
+load                     : 2,2 s
+preprocess 16 ảnh        : 0,08 s  (196,79 ảnh/s)   <- không phải nút thắt
+forward    16 ảnh        : 64,87 s (  0,25 ảnh/s)   <- nút thắt
+end-to-end (trừ load)    : 64,95 s -> 0,246 ảnh/s
+output (16, 1152) float16, chuẩn ≈ 1.0000
+```
+
+| | |
+|---|---|
+| Throughput CPU đo được | **0,246 ảnh/s** |
+| Ngoại suy toàn corpus (177.321 ảnh) | **199,9 giờ** |
+| Ở 150 ảnh/s (GPU dè dặt) | 19,7 phút |
+| Ở 400 ảnh/s (cỡ RTX 4090) | 7,4 phút |
+
+Tiền xử lý chạy 197 ảnh/s, nên thêm worker cho DataLoader cũng vô ích — forward pass áp
+đảo khoảng 800 lần. Plan32GB §6 ước lượng 50–150 giờ cho re-embed trên CPU; số đo là
+**199,9 giờ**, tệ hơn cả đầu trên của khoảng đó. Chỉ thị "đừng re-embed trên CPU" là đúng,
+mà nếu có gì thì là nói còn nhẹ.
+
+Những phần workflow mà smoke lẽ ra kiểm được thì nay được phủ tất định bằng 15 test trong
+`tests/test_aic_embed_sharding.py`: parse shard, phân mảnh rời nhau và phủ hết, cân bằng
+xoay vòng trên phân bố độ dài video thực tế, resume bỏ qua file đã ghi, resume kết hợp
+sharding, và manifest hashing kể cả ca bị giết giữa chừng. Bản thân forward pass là code
+sẵn có không đổi và đã được phép đo trên xác nhận chạy đúng (đúng shape, đúng dtype,
+chuẩn đơn vị).
+
+## 8.4 Chọn encoder — NEEDS APPROVAL
+
+Không chốt ở đây, và cố ý không chốt theo tên hay theo cỡ. Ma trận quyết định:
+
+| Encoder | Chiều | Tower text tiếng Việt | Chi phí tích hợp | Cỡ artifact (177k) | Rủi ro |
+|---|---:|---|---|---:|---|
+| **SigLIP2-so400m** (đang dùng) | 1152 | đa ngữ bản địa, đo được 0.3420 với VI thuần | bằng 0 — corpus, ngưỡng 0,883 và hiệu chỉnh shot theo không gian đều đã có | 817 MB | không; đã biết rõ |
+| SigLIP2-giant | 1536 | cùng họ, bản địa | thấp — cùng loader; cần hiệu chỉnh lại `SHOT_COS_BY_EMBED_SPACE` | ~1,1 GB | tốn VRAM hơn, mức lợi chưa đo |
+| EVA-CLIP | 1024–1792 | thiên tiếng Anh | trung bình — thêm đường loader mới; sẽ phải dịch như arm1/arm2 | ~0,7–1,3 GB | mất tính độc lập của nhánh VI thuần, đúng thứ đang làm fusion ăn tiền |
+| InternVideo2 | video-native | tuỳ | **cao** — mức clip chứ không phải keyframe; toàn bộ mô hình corpus/slot/shot đang giả định một vector cho một keyframe | lớn | đổi kiến trúc, không phải đổi encoder |
+
+Khuyến nghị, chờ duyệt: **dùng buổi thuê đầu tiên để re-embed bằng chính so400m ở mật độ
+keyframe dày hơn (R7) thay vì đổi encoder.** T3 vừa cho thấy thêm đa dạng phía truy vấn
+không giúp, và §9 cho thấy chỗ thủng R@100 tập trung ở query OCR/event — không cái nào
+được sửa bằng một encoder ảnh khác. Đổi sang không gian embedding mới còn làm mất hiệu
+lực ngưỡng shot, corpus re-shot, và mọi con số trong báo cáo này.
+
+## 8.5 Checklist buổi GPU
+
+1. Chuẩn bị network volume ≥50 GB; kéo sẵn weights vào đó để reboot không phải tải lại.
+2. Chạy `--plan-only` trước; xác nhận số frame và RAM staging.
+3. Smoke `--limit-videos 2` trên chính GPU đó; đối chiếu `img/s` với kế hoạch.
+4. Chạy full theo `--shard i/N` cho từng worker, tất cả ghi vào cùng một output volume.
+5. Kiểm: `n_files` == số video của shard; số dòng từng `.npy` == số keyframe trong map.
+6. **Chỉ** tải về tập `.npy` + manifest (~800 MB), không tải ảnh.
+7. Kiểm lại từng SHA-256 tại máy nhà theo manifest trước khi build corpus.
+8. `build_aic_corpus.py --embed-space … --model-name …` — **bắt buộc** truyền tường minh;
+   đường manifest làm rơi hai tham số này (`CURRENT_SYSTEM_ARCHITECTURE.md` §8).
+9. `aic_reshot_corpus.py --sweep` để hiệu chỉnh ngưỡng shot cho không gian mới; đừng kế
+   thừa 0,883.
+10. Chạy lại toàn bộ ma trận GT trước khi tin bất kỳ cải thiện nào.
+
+**Không thuê GPU, không tạo tài nguyên cloud, không tiêu một đồng nào.**
+
+---
+
+# 9. T6 — OCR
+
+**BLOCKED**, vì ba lý do độc lập. Chỉ lý do thứ nhất có trong Plan32GB §7.
+
+| # | Chặn bởi | Bằng chứng |
+|---|---|---|
+| 1 | **BLOCKED_BY_KEYFRAMES** | `data/keyframes` không tồn tại; cần tải 200–300 GB |
+| 2 | **BLOCKED_BY_ENVIRONMENT** | `py -0p` chỉ liệt kê **duy nhất** Python 3.14. Plan32GB §7 bảo "dựng venv Python 3.11 riêng" — máy chưa cài 3.11, nên bước đó còn phải cài trình thông dịch trước. `paddle`/`paddleocr`/`vietocr` đều vắng trong `.venv`; `requirements.txt` pin cả ba |
+| 3 | **BLOCKED_BY_ARCHITECTURE** | `grep -rln "ocr" backend/aic/` → **không có kết quả nào**. Không có nơi nào tiêu thụ OCR trên đường retrieval AIC. Kể cả có ảnh và Paddle chạy được, một job OCR 8–15 giờ sẽ thay đổi điểm số đúng bằng 0 cho tới khi có người viết kênh OCR vào `retrieve_candidates` |
+
+Chặn số 3 mới là cái làm đổi kế hoạch: ô checkbox cuối của Plan32GB §7 ("Nối kênh OCR vào
+fusion") không phải bước hoàn thiện, nó **chính là tính năng**.
+
+## 9.1 Định cỡ cơ hội OCR trước khi tiêu 8–15 giờ
+
+Phân rã lượt chạy 0.5240 hiện tại theo loại nội dung (nhãn lấy từ `queries_btc.jsonl`;
+cả 100 query đều thuộc loại task KIS):
+
+| loại | n | Final | R@1 | R@100 |
+|---|---:|---:|---:|---:|
+| visual | 39 | 0.6462 | 0,31 | 0,90 |
+| counting | 15 | 0.6533 | 0,40 | 0,80 |
+| event | 20 | 0.4000 | 0,20 | 0,55 |
+| **ocr** | **26** | **0.3615** | **0,12** | **0,50** |
+
+| | |
+|---|---|
+| Final tổng thể | 0.5240 |
+| mức tăng tối đa nếu query OCR đạt hoàn hảo | **+0.1660** |
+| mức tăng nếu chỉ *xếp lại hạng* hoàn hảo những gì query OCR đã lấy được | **+0.0360** |
+
+Hai hệ quả:
+
+1. **OCR là đòn bẩy đơn lẻ lớn nhất đã đo được trong dự án** — lớn hơn chunking (+0.020),
+   time-gap (+0.028, có điều kiện) và cosine (+0.014, có điều kiện) cộng lại.
+2. **UI vận hành không lấy lại được phần đó.** R@100 = 0,50 nghĩa là một nửa query OCR
+   không có đáp án đúng trong danh sách. T1 nâng cái mà người có thể chuyển hoá; nó không
+   biến ra được một ứng viên không tồn tại. Query event (R@100 = 0,55) cũng vậy.
+
+Điều này bổ nghĩa cho câu ở Plan32GB §9 "mọi việc còn lại chỉ nâng R@100 để người lái có
+cái mà lái": đúng, và số đo giờ chỉ ra **ở đâu** — query OCR và event, chứ không phải
+visual/counting vốn đã 0,90/0,80.
+
+Không nguỵ tạo dữ liệu OCR nào. Không chạy gì cả.
+
+---
+
+# 10. Kết quả test
+
+```
+.venv/Scripts/python.exe -m pytest -q
+529 passed, 1 skipped, 1 warning, 2 subtests passed in 70.21s      exit 0
+```
+
+Mốc trước phiên này là 474 passed / 1 skipped. **+55 test mới**, không sửa test cũ nào
+ngoài việc trỏ lại hai test export sang ràng buộc thư mục gốc manifest mới.
+
+| File test mới | Số test | Phủ cái gì |
+|---|---:|---|
+| `tests/test_aic_service_api.py` | 27 | số học RRF + phá hoà + nguồn gốc, mỗi tower nạp một lần, bỏ qua/cache/suy giảm bản dịch, kiểm tra arm, frame context + hàng xóm, hợp đồng API, export round-trip, cổng coverage, giữ nguyên thứ tự đã duyệt, allow-list corpus-dir, ràng buộc đường dẫn manifest |
+| `tests/test_aic_query_embeddings.py` | 13 | round-trip, ma trận bị sửa, lệch dòng/chiều/schema, thiếu meta, lệch không gian embedding, query id không phủ, file nguồn bị sửa, kiểm tra đầu vào của hàm ghi |
+| `tests/test_aic_embed_sharding.py` | 15 | parse/loại shard, phân mảnh rời nhau + phủ hết, cân bằng xoay vòng, resume, resume×shard, manifest hashing kể cả ca bị giết giữa chừng |
+
+Lint/format toàn bộ bề mặt:
+
+```
+.venv/Scripts/ruff.exe check backend/ scripts/ tests/ pipelines/     All checks passed!
+.venv/Scripts/ruff.exe format --check …                              159 files unchanged
+frontend: npx tsc -b                                                  exit 0
+frontend: npm run lint                                                sạch
+```
+
+`tsc`/eslint bắt được một lỗi thật (gọi `setState` đồng bộ trong effect gây render dây
+chuyền); đã sửa bằng cách khoá cache theo key thay vì clear trong effect.
+
+---
+
+# 11. Kết quả hồi quy
+
+| Bề mặt | Cách kiểm | Kết quả |
+|---|---|---|
+| CLI arm1/arm2/arm3/fusion | SHA-256 so với artifact PR #57 | **4/4 giống từng byte** |
+| Điểm fusion | `aic_eval.py --require-full-coverage` | **0.5240**, coverage 100/100 |
+| Service vs CLI (arm1) | so từng dòng | **10.000/10.000 trùng khớp, đúng thứ tự** |
+| Service vs CLI (fusion) | SHA-256 | **giống từng byte** |
+| `/api/search` generic | `backend/app.py` và `backend/api/routes.py` không đổi (`git diff` rỗng) | không đụng đường code nào |
+| UI generic ở `/` | render thật trên trình duyệt | không đổi; ô tìm kiếm, filter, panel export đều còn |
+| Packer/validator nộp bài | diễn tập đủ + ca âm | exit 0 / exit 0, tái hiện được lỗ hổng |
+| Toàn vẹn corpus + object | mặc định `load_corpus` / `ObjectIndex.load` | giữ `verify_hash=True`; không dùng `--skip-*` ở bất kỳ đâu |
+| Bộ test cũ | pytest | 474 → 529, không có test nào fail |
+
+---
+
+# 12. Phát hiện từ lượt rà soát
+
+Các phát hiện từ một lượt review sau khi cài đặt xong. Chỉ liệt kê thứ có ảnh hưởng thật.
+
+**12.1 — `frame_context` với tới corpus ngoài phạm vi service (ĐÃ SỬA).**
+Nó mặc định về `DEFAULT_CORPUS_DIR` toàn cục trong khi route lại allow-list `corpus_dir`
+theo các arm đã cấu hình, nên giá trị mặc định lặng lẽ đi vòng qua allow-list. Nay mặc
+định là `default_corpus_dir()`, hàm này chỉ trả về corpus của một arm đã cấu hình. Bị bắt
+bởi một test kỳ vọng corpus tổng hợp nhưng nhận về corpus thật 177k dòng.
+
+**12.2 — `manifest_path` là một lệnh đọc file tuỳ ý do client điều khiển (ĐÃ SỬA).**
+`POST /api/aic/export` nhận mọi đường dẫn. Nay bị ràng buộc phải là `.jsonl` nằm trong
+thư mục gốc repo, kèm hai test âm.
+
+**12.3 — định tuyến kênh lexical làm đổi điểm (ĐÃ SỬA bằng cách khai báo tường minh).**
+Xem §4.4. Nếu để ngầm, một mặc định trông rất hợp lý của service sẽ lặng lẽ sinh ra các
+nhánh mang hương vị 0.4240 trong khi báo cáo tuyên bố 0.4260.
+
+**12.4 — producer của tôi đổi ký tự xuống dòng (ĐÃ SỬA).** Xem §5.4.
+
+**12.5 — `aic_fuse` ghi file không atomic (ĐÃ SỬA).** Nó mở thẳng file đích, nên crash
+giữa chừng để lại một CSV cụt vẫn parse được và vẫn validate được như một bài nộp thiếu —
+đúng lỗ coverage, chỉ thêm vài bước. Nay dùng `atomic_write_text`; byte đầu ra không đổi
+(chứng minh bằng fusion giống từng byte).
+
+**12.6 — cảnh báo truy vấn dài gọi sai tên tower (ĐÃ SỬA).** Nó in "CLIP truncates at 77
+tokens" ngay cả trên lượt chạy so400m, nơi ngưỡng thật là 64 (`tongketfinaltest.md` §6.2).
+Nay lấy ngưỡng từ chính encoder đang dùng.
+
+**12.7 — UI vận hành tải thumbnail từ `i.ytimg.com` (CÒN MỞ, P2).**
+Đây là một phụ thuộc Internet đi ra ngoài, nằm trong khung duyệt. Nó suy giảm êm — ảnh
+đơn giản là không tải được và mọi thành phần khác vẫn chạy, `referrerPolicy` đặt
+`no-referrer` — nhưng trên máy thi cách ly mạng thì khung sẽ không có ảnh. Đề xuất thêm
+một cờ cấu hình trước đêm thi. Các link YouTube cũng vô dụng khi offline; không có ảnh
+keyframe thì **không tồn tại đường duyệt offline nào cả**, và đó là lý do mạnh hơn mọi
+con số điểm để phải lấy cho được bộ keyframe.
+
+**12.8 — `save_query_embeddings` ghi `.npy` không atomic (CÒN MỞ, P2).**
+`np.save` ghi tại chỗ. Crash giữa chừng để lại ma trận cụt — nhưng meta được ghi sau kèm
+hash, nên loader fail-closed trong cả hai trường hợp. Ưu tiên thấp, ghi lại cho đủ.
+
+**12.9 — cache bản dịch phình không giới hạn (CÒN MỞ, P3).** `_translations` không bao giờ
+dọn. Ở quy mô đêm thi (vài trăm mục) chuyện này không đáng kể; ghi lại để không ai phát
+hiện nó trong một triển khai chạy dài.
+
+**12.10 — không có tiến độ nào cho tới khi xong video đầu tiên (CÒN MỞ, P3).** Trong
+`embed_aic_keyframes.py` việc flush là theo từng video, nên một video 307 frame không in
+gì suốt cả quãng đó. Trên GPU tính tiền theo giờ, đó là ấn tượng đầu tiên rất giống một
+job treo.
+
+---
+
+# 13. Sai lệch tài liệu đã phát hiện
+
+| # | Nguồn | Tuyên bố | Thực tế |
+|---|---|---|---|
+| D1 | Plan32GB §5.1 | `make_programs_available: false` | Chuỗi này **chỉ tồn tại trong Plan32GB.md**. Không có trong tài liệu luật được trích, không có ở đâu khác trong repo. Không có nguồn. |
+| D2 | Plan32GB §5.1, Plan4GB §1.2 | cửa sổ nộp "09h–11h59 = 3 tiếng" | Chính nguồn họ trích ghi lượt 1 là 02:00–06:00 UTC = 09:00–13:00 VN = **4 tiếng**. Lượt 2/3 mới 3 tiếng. |
+| D3 | Plan32GB §4 | "Chunking `max` cho arm2 — arm2 chưa quét" | Đã đo rồi: `tongketfinaltest.md` §11.2 có arm2 `off`/`mean`/`max` trên cả sáu biến thể GT, và `max` thua 0/12. Cái thật sự chưa đo là arm2 `mean` **trong fusion**, phiên này đã chạy (F4, bị loại). |
+| D4 | Plan32GB §4 | kỳ vọng +0,02…+0,05 từ nhánh phía truy vấn | Đo được −0,006 đến −0,030 qua bốn thí nghiệm. |
+| D5 | Plan32GB §2.2 | UI vận hành "ăn ngay ~0,13 điểm" | Không phải mức tăng điểm đã đo. R@100 = 0,710 so với R@1 = 0,250 chỉ là dư địa. |
+| D6 | Plan32GB §7 | OCR chặn bởi keyframe + Python/Paddle | Còn chặn bởi việc **không có nơi tiêu thụ OCR** nào trong `backend/aic`. |
+| D7 | `tongketfinaltest.md` §5.3 | kênh lexical tiếng Việt của file merged gây ra 0.4240 | Boost ở đây trơ hoàn toàn — boost 0,00 và 0,05 đều cho 0.4240. Chênh 0.0020 là một ô R@k. Xem §5.5. |
+| D8 | docstring `embed_aic_keyframes.py` | "Memory is bounded to a single video at a time" | Chưa bao giờ đúng; ma trận staging trải cả tập pending. Đã sửa. |
+| D9 | Plan32GB §2.3 | endpoint ở `/aic/*` | Cài đặt ở `/api/aic/*` cho khớp mount hiện có. |
+| D10 | Plan32GB §2.2 | R@100 = 67% (từ artifact 0.4880) | Cấu hình hiện tại đo được **0,710**. |
+| D11 | Plan32GB §6 | re-embed CPU "50–150 giờ" | Đo được **0,246 ảnh/s** → **199,9 giờ**, tệ hơn đầu trên của khoảng. |
+| D12 | `CURRENT_SYSTEM_ARCHITECTURE.md` §22, §27, `CURRENT_SYSTEM_RUNBOOK.md` §23 | corpus so400m và `objects.meta.json` "missing"; 0.5040 không tái lập được từ checkout này | Viết theo trạng thái workspace cũ hơn. Nay tất cả đều có và 0.5240 đã tái lập hai lần trong phiên này. Hai file đó là snapshot local riêng của người dùng nên không sửa. |
+
+---
+
+# 14. Artifact đã sinh
+
+| Artifact | Mục đích | Đường dẫn | SHA-256 / cỡ | Tái tạo được |
+|---|---|---|---|---|
+| arm1 chạy lại | bằng chứng hồi quy CLI | `runs/t1_regression/arm1.csv` | `d990f342f78f02655d4c6d91eb0bb9decd3b96b6bbf90cc68cf06e16435647f3` | có (~98 s) |
+| arm2 chạy lại | như trên | `runs/t1_regression/arm2.csv` | `9e6a687a09e852183851d4eb418d07b5ecf154c77d9845283d478faa9f421d3c` | có (~63 s) |
+| arm3 `mean` chạy lại | như trên | `runs/t1_regression/arm3_mean.csv` | `fde95e323f9ec78fa506be4442a8fff22f7bb7f743bfddbbfb75f07a6d9012ff` | có (~123 s) |
+| fusion chạy lại | 0.5240 | `runs/t1_regression/fused_k3_mean.csv` | `27e5de7258e0e3eab8147347c9993ae2181269de08ef6f7ec4406ee6e9c7333b` | có |
+| fusion qua service | đối chiếu API + latency | `runs/t1_service/service_fused_typed_en.csv` | cùng `27e5de72…` | có (~161 s) |
+| bản ghi latency | p50/p95 từng đường | `runs/t1_service/latency_*.json` | thư mục 597 KB | có |
+| **query embeddings (VI, mean)** | cho máy 4 GB, arm3 | `data/query_embeddings/so400m_vi_mean/` | `8d81f341d58633d596c520d020bc1b5dc9f7affd9cfc684fe37eef2a0b3c87eb` · 456 KB | có (107 s) |
+| **query embeddings (EN, off)** | cho máy 4 GB, arm2 | `data/query_embeddings/so400m_en_off/` | `0a88a531c36215d0e6dd9e19315279e6cd919cde48bae00bdcee01eb608e096c` · 456 KB | có (63 s) |
+| fusion từ vector cache | bằng chứng T2 | `runs/t2_verify/fused_from_cache.csv` | `27e5de72…` | có |
+| bản dịch sinh lại | xuất xứ | `runs/t2_verify/queries_vi2en_vinai_regen.jsonl` | 100/100 giống bản trong git | có (1.072 s) |
+| ma trận T3 | bằng chứng thí nghiệm | `runs/t3/matrix_{arms,fusion,ksweep,lexical}.json` | thư mục 6,2 MB | có |
+| ZIP diễn tập | bằng chứng nộp bài | `runs/t4_rehearsal/submission.zip` | `8db2da4526f5734b33d09af26b42ddfddc1466208397cebdda26a017b6a33ae3` · 60.986 B | có, byte-reproducible |
+| ZIP gói thiếu | ca âm | `runs/t4_rehearsal/submission90.zip` | 90 file | có |
+| export từ UI | bằng chứng UI→ZIP | `runs/ui_export_20260809-132014_q104/` | `1ba6c8ed185a…` | có |
+
+**Manifest để upload** (cho người đẩy lên Drive — phiên này không làm, không có uỷ quyền):
+hai thư mục `data/query_embeddings/*`, tổng 912 KB, kèm file `.meta.json` của chúng.
+Người nhận phải kiểm `features_sha256` trước khi dùng; loader tự làm việc đó.
+
+---
+
+# 15. Còn lại P0 / P1 / P2
+
+> **Cập nhật 2026-08-10:** danh sách này là ảnh chụp *trước* fix pass Review Round 2.
+> Trạng thái sau vòng sửa ở **§18.7**; P0-1 đã đóng, P2-2 đã đóng.
+
+## P0
+
+| # | Hạng mục | Chủ sở hữu |
+|---|---|---|
+| ~~P0-1~~ | ~~**Đường CLI nộp bài không có cổng coverage cứng.**~~ **CLOSED 2026-08-10** (§18.3 FIX-2): packer trả exit 2, validator chính thức trả exit 1, cả hai fail-closed mặc định. | — |
+| P0-2 | **Không tồn tại ground truth Q&A hay TRAKE nào.** Mọi con số trong báo cáo này là KIS-only. Vòng sơ tuyển chấm cả ba loại task. | Plan4GB **U1/U2** |
+| P0-3 | **Q-01 (độ rộng `[s,e]`) chưa có câu trả lời.** Các cột cửa sổ hẹp cho thấy cùng một bài nộp ăn 0.4760 hoặc 0.0420. | Plan4GB **U3** (hỏi BTC) |
+| P0-4 | **Định dạng nộp 2026 chưa xác nhận.** `q101 → query-101-kis.csv` vẫn là suy đoán. | T4 WAITING_BTC_PHASE |
+
+## P1
+
+| # | Hạng mục |
+|---|---|
+| P1-1 | **Query OCR: R@100 = 0,50, Final 0.3615, đáng tới +0.1660.** Cần cả keyframe **lẫn** một kênh retrieval OCR chưa tồn tại. Đòn bẩy lớn nhất đã đo trong dự án. |
+| P1-2 | **Query event: R@100 = 0,55.** Chỗ thủng lớn thứ hai; đường AIC không có retrieval theo thời gian/sự kiện. |
+| P1-3 | Thiếu ảnh keyframe BTC — chặn OCR, re-embed, và mọi hình thức duyệt bằng mắt khi offline. |
+| P1-4 | Máy chưa có Python 3.11; mọi việc dính Paddle phải cài trình thông dịch trước. |
+| P1-5 | Chọn encoder cho buổi thuê GPU — **NEEDS APPROVAL** (§8.4); khuyến nghị là **không** đổi. |
+
+## P2
+
+| # | Hạng mục |
+|---|---|
+| P2-1 | UI tải thumbnail từ `i.ytimg.com` — phụ thuộc Internet; thêm cờ cấu hình (§12.7). |
+| ~~P2-2~~ | ~~`save_query_embeddings` ghi `.npy` không atomic (§12.8).~~ **CLOSED 2026-08-10** (§18.3 FIX-13). |
+| P2-3 | Cache bản dịch không bao giờ dọn (§12.9). |
+| P2-4 | Không có tiến độ theo batch trước khi xong video đầu tiên trong pipeline embed (§12.10). |
+| P2-5 | `runs/` vẫn chưa nằm trong `.gitignore` — mọi artifact ở trên đều hiện untracked. |
+| P2-6 | `data/tmp_*` (7,81 GB, 10 bản sao y hệt cùng một `features.npy`) vẫn chưa dọn; C: chỉ còn 11,5 GB. |
+
+---
+
+# 16. Lệnh tái lập chính xác
+
+```powershell
+Set-Location "C:\Users\Admin\Code\AI Challenge"
+$env:HF_HOME="D:\hf-cache"; $env:HF_HUB_OFFLINE="1"; $env:TRANSFORMERS_OFFLINE="1"
+$env:AIC_OFFLINE="1"; $env:PYTHONUTF8="1"
+$py = ".venv\Scripts\python.exe"
+```
+
+**T1.2 — hồi quy CLI (giống từng byte với PR #57)**
+```powershell
+& $py scripts/aic_search.py --queries-file data/eval/queries_btc_vi2en_vinai.jsonl --encoder clip --use-objects -o runs/t1_regression/arm1.csv
+& $py scripts/aic_search.py --queries-file data/eval/queries_btc_vi2en_vinai.jsonl --corpus-dir data/aic_corpus_so400m_reshot --encoder auto -o runs/t1_regression/arm2.csv
+& $py scripts/aic_search.py --queries-file data/eval/queries_btc_vi.jsonl --corpus-dir data/aic_corpus_so400m_reshot --encoder auto --query-chunking mean -o runs/t1_regression/arm3_mean.csv
+& $py scripts/aic_fuse.py runs/t1_regression/arm1.csv runs/t1_regression/arm2.csv runs/t1_regression/arm3_mean.csv -o runs/t1_regression/fused_k3_mean.csv --k 3
+& $py scripts/aic_eval.py runs/t1_regression/fused_k3_mean.csv --gt data/eval/aic_ground_truth_btc.jsonl --require-full-coverage   # 0.5240
+```
+
+**T1 — bộ đôi API + UI**
+```powershell
+& $py -m uvicorn backend.aic_app:app --host 127.0.0.1 --port 8010     # ~90 s để nóng máy
+cd frontend; npm run dev; cd ..                                        # http://localhost:5173/aic
+& $py scripts/aic_service_bench.py --tag fused_typed_en --out-dir runs/t1_service
+& $py scripts/aic_service_bench.py --arms arm1 --tag arm1_only --out-dir runs/t1_service
+& $py scripts/aic_service_bench.py --english "" --allow-nmt --limit 6 --tag nmt_live --out-dir runs/t1_service
+```
+
+**T2 — producer + kiểm chứng**
+```powershell
+& $py scripts/aic_precompute_queries.py --emit embeddings --queries-file data/eval/queries_btc_vi.jsonl `
+    --corpus-dir data/aic_corpus_so400m_reshot --text-field query_vi --query-chunking mean `
+    --out-dir data/query_embeddings/so400m_vi_mean
+& $py scripts/aic_verify_precompute.py --artifact data/query_embeddings/so400m_vi_mean `
+    --corpus-dir data/aic_corpus_so400m_reshot --queries-file data/eval/queries_btc_vi.jsonl `
+    --lexical-field query_vi -o runs/t2_verify/arm3_from_cache.csv
+& $py scripts/aic_precompute_queries.py --emit translations --queries-file data/eval/queries_btc_kis.jsonl -o runs/t2_verify/queries_vi2en_vinai_regen.jsonl
+```
+
+**T3 — thí nghiệm**
+```powershell
+& $py scripts/aic_shorten_queries.py data/eval/queries_btc_vi.jsonl -o runs/t3/queries_btc_vi_short1.jsonl --field query_vi --sentences 1
+& $py scripts/aic_search.py --queries-file data/eval/queries_btc_vi2en_nllb.jsonl --corpus-dir data/aic_corpus_so400m_reshot --encoder auto -o runs/t3/nllb_so400m.csv
+& $py scripts/aic_eval_matrix.py --out runs/t3/matrix_fusion.json "F0 baseline 3-arm=runs/t3/F0_base.csv" "F1 +nllb-so400m=runs/t3/F1_plus_nllbSO.csv"
+```
+
+**T4 — diễn tập**
+```powershell
+& $py scripts/validate_submission.py runs/t1_service/service_fused_typed_en.csv --format aic_ranked_csv --query-manifest data/eval/query_manifest_btc.jsonl --corpus-dir data/aic_corpus --prequal --expect-slots 100 --strict-slots
+& $py scripts/aic_pack_submission.py runs/t1_service/service_fused_typed_en.csv --manifest data/eval/query_manifest_btc.jsonl --out-dir runs/t4_rehearsal/pack --zip runs/t4_rehearsal/submission.zip
+& $py scripts/validate_submission.py runs/t4_rehearsal/submission.zip --format official_zip --query-manifest data/eval/query_manifest_btc.jsonl
+$expected = (Get-Content data/eval/query_manifest_btc.jsonl | Where-Object { $_.Trim() }).Count
+$entries  = @(& tar -tf runs/t4_rehearsal/submission.zip | Where-Object { $_ -match '^submission/query-.+\.csv$' })
+if ($entries.Count -ne $expected) { throw "STOP: coverage $($entries.Count)/$expected" }
+```
+
+**T5 — lập kế hoạch / smoke**
+```powershell
+& $py pipelines/embed_aic_keyframes.py --plan-only
+& $py pipelines/embed_aic_keyframes.py --shard 0/4 --plan-only
+```
+
+**Test**
+```powershell
+& $py -m pytest -q                                                  # 529 passed, 1 skipped
+& .venv\Scripts\ruff.exe check backend/ scripts/ tests/ pipelines/
+& .venv\Scripts\ruff.exe format --check backend/ scripts/ tests/ pipelines/
+cd frontend; npx tsc -b; npm run lint; cd ..
+```
+
+---
+
+# 17. Kết luận cuối
+
+**COMPLETE_WITH_EXTERNAL_PENDING**
+
+Mọi thứ Plan32GB giao cho máy này mà có thể thực thi được khi không có GPU, không có ảnh
+keyframe BTC, không có trình thông dịch Python 3.11 và không có phase nộp bài đang mở —
+đều đã được cài đặt, đo đạc và kiểm chứng.
+
+Cái đã chứng minh được: engine thi đấu nay lái được bằng tay qua API và một UI ưu tiên
+bàn phím, đối chiếu giống từng byte với CLI ở mọi tầng; **vector cache đủ để tái lập
+0.5240 mà không cần nạp tower so400m — đã chứng minh trên chính máy này**, từ hai
+artifact 456 KB cộng tower CLIP nhỏ; chuỗi nộp bài chạy dưới sáu giây và cho ra ZIP
+byte-reproducible; và bốn thí nghiệm fusion phía truy vấn mà kế hoạch kỳ vọng
++0,02…+0,05 đều thua.
+
+⚠️ Câu trên **không** nói một máy 4 GB đã tái lập 0.5240. Chưa máy 4 GB nào chạy: đường
+tiêu thụ (`aic_search.py --query-embedding-file`) cố ý chưa cài — đó là Plan4GB U6 — nên
+nghiệm thu cross-machine vẫn là `WAITING_EXTERNAL` (§1 dòng T2, §5.6). Cái đã đo là
+**điều kiện đủ về dữ liệu**: các artifact chứa đúng những vector mà fusion cần. Suy ra
+năng lực của một máy 4 GB thật là **suy luận**, không phải phép đo — cũng là cách hiểu
+đúng cho câu ở §5.3 (dòng 277–278).
+
+Cái **không** chứng minh được, và không tuyên bố: bất kỳ điểm số nào cao hơn 0.5240; bất
+kỳ mức lợi nào từ người trong vòng lặp; bất cứ điều gì về Q&A hay TRAKE; và bất kỳ tính
+chất nào của luật AIC 2026.
+
+Thứ hữu ích nhất phiên này tạo ra có lẽ không phải cái UI, mà là bảng phân rã ở §9:
+**chỗ thủng R@100 tập trung ở 26 query OCR và 20 query event**, và không lượng kỹ năng
+người lái hay fusion phía truy vấn nào với tới được. Nỗ lực tiếp theo nên đổ vào đó.
+
+---
+
+# 18. Post-Review Fixes — Review Round 2
+
+## 18.1 Bối cảnh
+
+Bản cài đặt Plan32GB (T1–T6, §1–§17 ở trên) đã qua một vòng review độc lập của Codex
+(`Plan32GB_Review_Report.md`, 14 finding), rồi qua một vòng **kiểm chứng độc lập** để
+phân xử từng finding bằng runtime evidence
+(`Plan32GB_Codex_Findings_Verification.md`). Chỉ những finding đã được xác nhận mới đi
+vào fix pass này; danh sách và acceptance criteria nằm ở
+`Plan32GB_Verified_Fix_Queue.md`.
+
+Chi tiết root cause và evidence **không lặp lại ở đây** — hai file trên là nguồn.
+
+## 18.2 Trạng thái trước fix
+
+Verdict kiểm chứng: **`CODEX_REVIEW_MOSTLY_VALID`** — 14/14 finding trỏ đúng chỗ có lỗi,
+5 `CONFIRMED`, 5 `CONFIRMED_WITH_CORRECTION`, 4 `PARTIALLY_CONFIRMED`, 0 false positive ở
+mức finding (8 sub-claim bị bác), cộng 2 finding mới (`NEW-01`, `NEW-02`).
+
+Cần sửa: **3 hạng mục P0 (gộp 2 batch) · 5 P1 · 5 P2 · 2 P3.**
+
+## 18.3 Fix batches
+
+| Batch/Finding | Sev | Trạng thái | Kết quả chính |
+|---|:--:|---|---|
+| `R01` | **P0** | **FIXED** | `/search` cấp `snapshot_id` gắn `(query_id, type)`; state duyệt thuộc về đúng query ở cả 3 tầng; `/export` trả 422 khi lệch và **không ghi gì** |
+| `R04` + `NEW-01` + `NEW-02` | **P0** | **FIXED** | Ánh xạ query↔file chính xác qua số query; thiếu query → error; Q&A rỗng → error; packer exit 2 |
+| `R02` (FIX-3) | P1 | **FIXED** | Store "pack" trong UI + nút **Assemble all** → một lời gọi `/export` cho toàn bộ query đã duyệt. Backend **không đổi** (đã hỗ trợ batch từ trước) |
+| `R07` (FIX-4) | P1 | **FIXED** | Một regex chuẩn tắc duy nhất cho `query_id`; `official_filename` raise thay vì fallback; containment check; `OFFICIAL_NAME_RE` siết còn `\d{1,4}` |
+| `R03` (FIX-5) | P1 | **FIXED** | TRAKE nối vào `/search` + `/export` + UI; cardinality kiểm theo `n_events`. Logic TRAKE **không viết lại** |
+| `R08` (FIX-6) | P1 | **FIXED** | Resume kiểm header `.npy` (shape/dtype/dim) thay vì `exists()`; manifest phủ cả shard, và vẫn ghi khi không còn gì để làm |
+| `R09` (FIX-7) | P1 | **FIXED** | `AIC_Operator_Runbook.md` viết lại §0/§3/§4/§5/§6/§8/§9 theo code sau fix; §8 **bổ sung** 7 chế độ suy giảm, không viết lại 5 chế độ cũ |
+| `R05` (FIX-8) | P2 | **FIXED** | `bundle_sha256` phủ toàn bộ metadata; `dtype` được đọc lại; id trùng/rỗng bị chặn. Hai pack thật nâng schema tại chỗ, ma trận không đụng |
+| `R06` (FIX-9) | P2 | **FIXED** | §17 và §5.3 phân biệt rõ "đủ dữ liệu, đã đo trên máy này" với "máy 4 GB đã tái lập" (vẫn `WAITING_EXTERNAL`) |
+| `R10` (FIX-10) | P2 | **FIXED** | Mỗi lần xuất một thư mục riêng (`exist_ok=False` + hậu tố duy nhất khi trùng) |
+| `R11` (FIX-11) | P2 | **FIXED** | Bound cho `query_vi/en`, `query_id`, `k∈[1,60]`, `arms` (dedupe + cap), số answer/query, số query/pack. **Không** normalize thông báo lỗi (sub-claim đã bị bác) |
+| `R12` (FIX-12) | P2 | **PARTIAL** | Runbook §8 có mục "mất mạng" + cách stage keyframe local. Bản thân **dữ liệu keyframe vẫn thiếu** — external, xem §18.8 |
+| `R13` (FIX-13) | P3 | **FIXED** | Publish qua staging + `os.replace`; meta cụt giờ ném `QueryEmbeddingError` đúng contract |
+| `R14` (FIX-14) | P3 | **FIXED** | `mkdir` chuyển xuống sau nhánh `--plan-only`; `ensure_utf8_console()` + bỏ ký tự non-ASCII trong output |
+
+## 18.4 Các thay đổi hệ thống quan trọng
+
+* **Danh tính của một lần duyệt.** Mỗi kết quả search mang một `snapshot_id` =
+  `<identity>-<context>`; nửa identity băm `(query_id, query_type)` nên server tự kiểm
+  lại được mà không cần state. Danh sách đã duyệt lưu kèm chủ sở hữu, nên đổi ô query id
+  không còn đổi chủ dữ liệu; `localStorage` khoá theo chủ sở hữu, không theo ô đang gõ.
+  Thêm guard cho response đến muộn (search cũ không ghi đè search mới).
+* **Một hợp đồng nộp bài duy nhất.** `upload_ready = validator chính thức ∧ validator
+  ranked nội bộ ∧ cổng coverage`. Không còn khả năng validator nội bộ FAIL mà API vẫn
+  báo sẵn sàng. Cùng ba luật đó áp cho CLI: packer và validator đều fail-closed, và
+  `--allow-partial` là cách duy nhất để pack tập con (không dùng cho bài thật).
+* **Ánh xạ query ↔ file là hàm chính xác.** `query_id → query-<N>-<type>.csv` qua một
+  regex chuẩn tắc; chiều ngược lại dùng đúng ánh xạ đó. `q1`/`q11`/`q91`/`q109` độc lập.
+  File không thuộc manifest được báo riêng, không đem so type với entry ngẫu nhiên.
+* **Q&A.** Đáp án rỗng bị chặn ở 4 tầng: Pydantic (`/export`), `_validate_official`
+  (đường CLI), `validate_official_submission` (gói đến từ bất kỳ đâu),
+  `validate_aic_ranked_csv` (đã có sẵn).
+* **TRAKE.** Loại task thứ ba giờ đi hết đường UI → API → ZIP; `AicResultItem` mang
+  `frame_ids`, và route không còn ép `int` mù.
+* **Artifact.** Query-embedding lên schema v2 (`bundle_sha256`), publish atomic; embed
+  pipeline resume theo nội dung file chứ không theo sự tồn tại của file.
+
+## 18.5 Verification sau fix
+
+### Targeted tests (chạy sau từng batch)
+
+```powershell
+.venv\Scripts\python.exe -m pytest tests/test_aic_service_api.py -q          # 48 passed
+.venv\Scripts\python.exe -m pytest tests/test_aic_official_submission.py -q  # 38 passed, 10 subtests
+.venv\Scripts\python.exe -m pytest tests/test_aic_pack_submission.py -q      # 8 passed  (file mới)
+.venv\Scripts\python.exe -m pytest tests/test_aic_embed_sharding.py -q       # 23 passed
+.venv\Scripts\python.exe -m pytest tests/test_aic_query_embeddings.py -q     # 20 passed
+cd frontend; npx tsc -b; npx eslint .; node --test "src/**/*.test.ts"        # 0, 0, 19 passed
+```
+
+Frontend giờ có test chạy được **không thêm dependency nào**: Node tự strip type
+(`npm --prefix frontend run test`), kèm project `tsconfig.test.json` để `tsc -b` vẫn phủ.
+
+### Runtime verification (bằng chứng thật, không phải mô tả)
+
+```
+gói 100/100  : [validate] OK VALID -- 10000 rows                                  exit 0
+repack       : sha256 8db2da4526f5734b33d09af26b42ddfddc1466208397cebdda26a017b6a33ae3
+               == hash diễn tập cũ · 60.986 byte   -> ZIP vẫn byte-reproducible
+gói 90/100   : [validate] INVALID -- 1 errors  [coverage] 10 manifest query id(s) …  exit 1
+               missing_queries: q191…q200 (đủ 10 tên)
+packer 90/100: ERROR: refusing to pack an incomplete submission …                 exit 2 (không ghi gì)
+Q&A rỗng     : ERROR: refusing to pack: q11: Q&A answer is empty …                exit 2
+--plan-only  : không tạo thư mục nào; chạy được với -X utf8=0                     exit 0
+artifact v1  : REJECTED (schema_version=1) -> nâng tại chỗ -> 100 x 1152 load OK
+aic_verify_precompute --skip-online: cả hai pack thật                             exit 0
+```
+
+### E2E
+
+`search → review/reorder → chuyển query → review query khác → quay lại → export →
+pack → validate → inspect ZIP`: **PASS**
+
+```
+q104 engine   : [1000, 1075, 1150, 1225, 1300]
+q104 reviewed : [1150, 1000, 1075, 1225, 1300]
+xuất list q104 dưới danh tính q105 -> HTTP 422 · thư mục exports: KHÔNG được tạo
+q105 snapshot khác q104: True
+quay lại q104: thứ tự đã duyệt còn nguyên
+assemble 2 query -> files=2 rows=10 official=True ranked=True coverage=True UPLOAD_READY=True
+ZIP: ['submission/query-104-kis.csv', 'submission/query-105-kis.csv']
+thứ tự xuất == thứ tự UI cho từng query: True
+sha256 trả về == sha256 đọc lại từ đĩa: True
+```
+
+Phạm vi: chặng search chạy trên corpus tổng hợp 60 dòng với tower stub (như
+`tests/test_aic_service_api.py`); chặng pack/validate/hash chạy trên **artifact 100 query
+thật** của buổi diễn tập T4. Không nạp tower thật trong E2E này — fix pass không đụng
+retrieval/ranking, nên không chạy lại benchmark ML (§18.6).
+
+### Full regression
+
+```powershell
+.venv\Scripts\python.exe -m pytest -q
+```
+
+```
+Python 3.14.2 (.venv, không dùng system Python)
+587 passed, 1 skipped, 1 warning, 12 subtests passed in 149.52s
+exit 0
+```
+
+Mốc trước fix pass: 529 passed / 1 skipped / 2 subtests. **+58 test** (regression test cho
+từng finding đã sửa). Thời lượng dao động 70–203 s giữa các lần chạy trên máy này tuỳ tải
+CPU; số ở trên là lần chạy cuối. Gate lint: `ruff check` exit 0, `ruff format --check`
+162 files already formatted, `compileall` exit 0.
+
+## 18.6 Regression status
+
+| Vùng | Trạng thái | Căn cứ |
+|---|---|---|
+| Đường AIC hiện tại (3 nhánh, RRF k=3) | không đổi | không sửa `retrieval.py`/`fusion.py`/`densify.py`/`run_query`; test fusion + service pass |
+| Generic `/search` (W1–W4) | không đổi | không file nào của stack generic bị sửa |
+| UI/operator workflow | mở rộng, không phá | `tsc -b` + `eslint` sạch; thao tác phím cũ giữ nguyên, thêm `a` |
+| KIS | không đổi | gói 100 query repack ra **đúng hash cũ** |
+| Q&A | siết chặt | đáp án rỗng giờ bị từ chối (trước: lọt) |
+| TRAKE | mở rộng | 19 test TRAKE cũ giữ nguyên hành vi CLI; thêm đường API/UI |
+| Submission/packaging | siết chặt | deterministic ZIP giữ nguyên; coverage/type/Q&A fail-closed |
+| Integrity (corpus/objects/artifact) | siết chặt | corpus/objects không đụng; query-embedding lên v2; embed resume kiểm nội dung |
+| Fallback/degraded đã verify đúng | không đụng | banner DEGRADED, `FrameReviewPanel`, `load_errors`, §8 runbook cũ — giữ nguyên |
+
+Benchmark ML **không chạy lại**: fix pass không thay đổi retrieval/ranking. Bằng chứng
+gián tiếp mạnh nhất là ZIP 100 query pack lại ra đúng hash `8db2da45…` từ cùng đầu vào.
+
+## 18.7 Findings Remaining
+
+| Severity | Before Fix | Remaining |
+|---|---:|---:|
+| P0 | 3 (2 batch) | **0** |
+| P1 | 5 | 0 |
+| P2 | 5 | 1 phần (`R12`: dữ liệu keyframe — external) |
+| P3 | 2 | 0 |
+
+**No verified P0 remaining after Review Round 2 fix pass.**
+
+`R12` chỉ còn phần **dữ liệu**: chưa có ảnh keyframe local nên mất mạng vẫn mất khả năng
+duyệt bằng mắt. Phần code/tài liệu của nó đã xong (runbook §8 có chế độ suy giảm và cách
+stage ảnh). Đây là cùng họ `BLOCKED_BY_KEYFRAMES` với T6.
+
+## 18.8 External / Pending
+
+| Hạng mục | Chặn gì | Cần gì |
+|---|---|---|
+| Không có máy 4 GB | Đóng T2 cross-machine (§5.6) | Máy 4 GB thật, sau Plan4GB U6 |
+| Nguồn chính thức AIC 2026 chưa có | Xác nhận `query-<N>-<type>.csv`, layout ZIP, ánh xạ số query | Tài liệu 2026 hoặc phase nộp thử. **Không** nâng luật 2025 thành 2026 |
+| Không có GPU / ảnh keyframe BTC | T5 (throughput, crash/restart), T6, và phần dữ liệu của `R12` | Một phiên GPU có ảnh keyframe |
+| Portal BTC chưa mở | Mọi rehearsal upload thật | Phase mở **và** uỷ quyền rõ ràng |
+| Diễn tập runbook bởi người khác | Nghiệm thu FIX-7 ("người không viết code đi hết KIS+Q&A+TRAKE") | Một người + một buổi; lưu transcript |
+| Ground truth Q&A/TRAKE | Mọi số đo cho hai loại task này | Plan4GB U1/U2 (P0-2, không đổi) |
+
+## 18.9 Current Plan32GB Verdict
+
+**`COMPLETE_WITH_RESIDUAL_RISKS`**
+
+Mọi finding đã kiểm chứng đều đã sửa và verify bằng runtime evidence; không còn P0/P1.
+Rủi ro còn lại **không phải lỗi code**: định dạng nộp bài 2026 chưa được BTC xác nhận,
+chưa có ảnh keyframe (duyệt offline + OCR + T6), chưa có ground truth Q&A/TRAKE, chưa có
+máy 4 GB để đóng T2, và runbook sau khi viết lại vẫn cần một buổi diễn tập bởi người
+khác. Không upload thật trước khi có đủ uỷ quyền và một lượt diễn tập trên portal.

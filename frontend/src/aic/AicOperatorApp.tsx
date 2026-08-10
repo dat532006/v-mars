@@ -1,0 +1,827 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AIC_API_BASE_URL, aicExport, aicSearch, aicStatus } from "./api";
+import type { ExportAnswer } from "./api";
+import FrameReviewPanel from "./components/FrameReviewPanel";
+import SlotRow from "./components/SlotRow";
+import {
+  putReviewed,
+  readReviewed,
+  removeReviewed,
+  toExportQueries,
+  type ReviewedQuery,
+} from "./reviewedStore";
+import { useOperatorRanking } from "./useOperatorRanking";
+import type { AicExportResponse, AicQueryType, AicSearchResponse, AicStatus } from "./types";
+
+const ALL_ARMS = ["arm1", "arm2", "arm3"];
+const DEFAULT_MANIFEST = "data/eval/query_manifest_btc.jsonl";
+
+/**
+ * What the last successful search was run with. Compared field-by-field against
+ * the live form so an edit to *any* of it disables export: the ranked list on
+ * screen answers the old query, and exporting it under the new one is R01 with
+ * extra steps.
+ */
+interface SearchIdentity {
+  snapshotId: string;
+  queryId: string;
+  queryType: AicQueryType;
+  queryVi: string;
+  queryEn: string;
+  events: string;
+  arms: string;
+  k: number;
+}
+
+/** TRAKE: one event description per line, blank lines ignored. */
+function parseEvents(raw: string): string[] {
+  return raw
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+}
+
+const HELP_ROWS: [string, string][] = [
+  ["j / ↓", "focus next candidate"],
+  ["k / ↑", "focus previous candidate"],
+  ["t", "promote focused candidate to rank 1"],
+  ["Shift+↑ / Shift+↓", "nudge focused candidate one rank"],
+  ["x", "exclude / restore focused candidate"],
+  ["o", "open focused moment on YouTube"],
+  ["g / G", "jump to first / last"],
+  ["/", "focus the Vietnamese query box"],
+  ["Enter (in query box)", "run search"],
+  ["a", "add this reviewed order to the pack"],
+  ["e", "export reviewed order → official ZIP"],
+  ["r", "reset to the engine's order"],
+  ["?", "toggle this help"],
+];
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el) return false;
+  const tag = el.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || el.isContentEditable;
+}
+
+export default function AicOperatorApp() {
+  const [queryVi, setQueryVi] = useState("");
+  const [queryEn, setQueryEn] = useState("");
+  const [queryId, setQueryId] = useState("q101");
+  const [queryType, setQueryType] = useState<AicQueryType>("kis");
+  const [answerText, setAnswerText] = useState("");
+  const [eventsText, setEventsText] = useState("");
+  const [arms, setArms] = useState<string[]>(ALL_ARMS);
+  const [k, setK] = useState(3);
+  const [allowNmt, setAllowNmt] = useState(false);
+  const [manifestPath, setManifestPath] = useState(DEFAULT_MANIFEST);
+  const [requireComplete, setRequireComplete] = useState(true);
+
+  const [response, setResponse] = useState<AicSearchResponse | null>(null);
+  const [status, setStatus] = useState<AicStatus | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [exportResult, setExportResult] = useState<AicExportResponse | null>(null);
+  const [showHelp, setShowHelp] = useState(false);
+  const [lastLatencyMs, setLastLatencyMs] = useState<number | null>(null);
+  const [lastSearch, setLastSearch] = useState<SearchIdentity | null>(null);
+  // Lazy initialiser, not an effect: the pack is read once at mount and
+  // `react-hooks/set-state-in-effect` is right that an effect would be a
+  // cascading render for no reason.
+  const [pack, setPack] = useState<ReviewedQuery[]>(() => readReviewed(window.localStorage));
+  const [assembling, setAssembling] = useState(false);
+
+  const ranking = useOperatorRanking(queryId, queryType);
+  const queryRef = useRef<HTMLTextAreaElement | null>(null);
+  const listRef = useRef<HTMLUListElement | null>(null);
+  // Monotonic search counter: a slow response for the query the operator has
+  // already moved on from must not overwrite the list they are looking at now.
+  const searchSeq = useRef(0);
+
+  useEffect(() => {
+    aicStatus().then(setStatus).catch(() => setStatus(null));
+  }, []);
+
+  const events = useMemo(() => parseEvents(eventsText), [eventsText]);
+
+  const runSearch = useCallback(async () => {
+    if (queryType === "trake" ? events.length < 2 : !queryVi.trim() && !queryEn.trim()) return;
+    const seq = searchSeq.current + 1;
+    searchSeq.current = seq;
+    setLoading(true);
+    setError("");
+    setExportResult(null);
+    const started = performance.now();
+    try {
+      const data = await aicSearch({
+        queryVi,
+        queryEn,
+        queryId,
+        queryType,
+        arms,
+        k,
+        top: 100,
+        allowNmt,
+        events,
+      });
+      // A newer search was fired while this one was in flight: drop this
+      // response entirely rather than paint it over the newer query's list.
+      if (seq !== searchSeq.current) return;
+      setResponse(data);
+      // Identity comes from the response, so the list is labelled with the
+      // query it was actually run for — not with whatever the boxes say now.
+      ranking.load(data.results, {
+        queryId: data.query_id,
+        queryType: data.query_type,
+        snapshotId: data.snapshot_id,
+      });
+      setLastSearch({
+        snapshotId: data.snapshot_id,
+        queryId: data.query_id,
+        queryType: data.query_type,
+        // TRAKE's identity is its event list, which the server echoes back
+        // newline-joined in query_vi.
+        queryVi: data.query_type === "trake" ? "" : data.query_vi,
+        queryEn: data.query_en,
+        events: events.join("\n"),
+        arms: [...arms].sort().join(","),
+        k,
+      });
+      setLastLatencyMs(Math.round(performance.now() - started));
+      if (queryType !== "trake" && !queryEn && data.query_en) setQueryEn(data.query_en);
+    } catch (err) {
+      if (seq !== searchSeq.current) return;
+      const detail =
+        (err as { response?: { data?: { detail?: string } }; message?: string })?.response
+          ?.data?.detail ?? (err as Error)?.message;
+      setError(String(detail ?? "search failed"));
+    } finally {
+      if (seq === searchSeq.current) setLoading(false);
+    }
+  }, [queryVi, queryEn, queryId, queryType, arms, k, allowNmt, events, ranking]);
+
+  /**
+   * The query changed after the search that produced the list on screen. Not
+   * the same thing as `ranking.stale` (which is a query id/type mismatch): this
+   * catches an edited query text, a toggled arm or a changed k.
+   */
+  const searchDrift = useMemo(() => {
+    if (lastSearch === null) return false;
+    return (
+      lastSearch.queryId !== queryId ||
+      lastSearch.queryType !== queryType ||
+      (queryType !== "trake" && lastSearch.queryVi !== queryVi.trim()) ||
+      (queryType !== "trake" && lastSearch.queryEn !== queryEn.trim()) ||
+      lastSearch.events !== events.join("\n") ||
+      lastSearch.arms !== [...arms].sort().join(",") ||
+      lastSearch.k !== k
+    );
+  }, [lastSearch, queryId, queryType, queryVi, queryEn, events, arms, k]);
+
+  /** Why export is refused right now — empty string means it is allowed. */
+  const exportBlockedReason = useMemo(() => {
+    if (ranking.exportable.length === 0) return "nothing to export — run Search first";
+    if (ranking.owner === null) return "this list has no search identity — run Search again";
+    if (ranking.stale) {
+      return (
+        `the reviewed list belongs to ${ranking.owner.queryId} (${ranking.owner.queryType}); ` +
+        `the form says ${queryId} (${queryType}) — run Search for ${queryId} first`
+      );
+    }
+    if (searchDrift) return "the query changed after this search — run Search again";
+    if (queryType === "qa" && !answerText.trim()) {
+      return "Q&A needs a non-empty answer — an empty answer scores 0";
+    }
+    return "";
+  }, [
+    ranking.exportable.length,
+    ranking.owner,
+    ranking.stale,
+    searchDrift,
+    queryId,
+    queryType,
+    answerText,
+  ]);
+
+  /** The reviewed order as export rows — shared by single export and the pack. */
+  const currentAnswers = useMemo<ExportAnswer[]>(() => {
+    const type = ranking.owner?.queryType ?? queryType;
+    return ranking.exportable.map((s) => ({
+      video_id: s.video_id,
+      frame_id: s.frame_id,
+      frame_ids: s.frame_ids,
+      answer_text: type === "qa" ? answerText : "",
+    }));
+  }, [ranking.exportable, ranking.owner, queryType, answerText]);
+
+  const runExport = useCallback(async () => {
+    const owner = ranking.owner;
+    if (owner === null || exportBlockedReason !== "") return;
+    setExporting(true);
+    setError("");
+    try {
+      const data = await aicExport(
+        [
+          {
+            // Identity taken from the list's owner, never from the live boxes.
+            query_id: owner.queryId,
+            type: owner.queryType,
+            snapshot_id: owner.snapshotId,
+            answers: currentAnswers,
+          },
+        ],
+        manifestPath,
+        requireComplete,
+        owner.queryId,
+      );
+      setExportResult(data);
+    } catch (err) {
+      const detail =
+        (err as { response?: { data?: { detail?: string } }; message?: string })?.response
+          ?.data?.detail ?? (err as Error)?.message;
+      setError(String(detail ?? "export failed"));
+    } finally {
+      setExporting(false);
+    }
+  }, [ranking.owner, exportBlockedReason, currentAnswers, manifestPath, requireComplete]);
+
+  /** Put the query now on screen into the pack (replacing any earlier take). */
+  const addToPack = useCallback(() => {
+    const owner = ranking.owner;
+    if (owner === null || exportBlockedReason !== "") return;
+    setPack(
+      putReviewed(window.localStorage, {
+        queryId: owner.queryId,
+        queryType: owner.queryType,
+        snapshotId: owner.snapshotId,
+        answers: currentAnswers,
+        reviewedAt: new Date().toISOString(),
+      }),
+    );
+  }, [ranking.owner, exportBlockedReason, currentAnswers]);
+
+  /**
+   * One `/export` call for every reviewed query. This is the path that turns an
+   * evening of review into a submission; before it existed the only complete
+   * pack came from the CLI, which regenerates the machine order and discards
+   * everything the human did (R02).
+   */
+  const assembleAll = useCallback(async () => {
+    if (pack.length === 0) return;
+    setAssembling(true);
+    setError("");
+    try {
+      const data = await aicExport(
+        toExportQueries(pack),
+        manifestPath,
+        requireComplete,
+        `pack${pack.length}`,
+      );
+      setExportResult(data);
+    } catch (err) {
+      const detail =
+        (err as { response?: { data?: { detail?: string } }; message?: string })?.response
+          ?.data?.detail ?? (err as Error)?.message;
+      setError(String(detail ?? "assemble failed"));
+    } finally {
+      setAssembling(false);
+    }
+  }, [pack, manifestPath, requireComplete]);
+
+  // --- keyboard workflow --------------------------------------------------
+  // Reordering must be one keystroke, not a drag: at ~10 minutes per query the
+  // mouse round-trip is the bottleneck (Plan32GB §2.3).
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        (document.activeElement as HTMLElement | null)?.blur();
+        setShowHelp(false);
+        return;
+      }
+      if (isTypingTarget(event.target)) {
+        if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+          event.preventDefault();
+          void runSearch();
+        }
+        return;
+      }
+      const focus = ranking.focus;
+      switch (event.key) {
+        case "j":
+        case "ArrowDown":
+          event.preventDefault();
+          if (event.shiftKey) ranking.nudge(focus, 1);
+          else ranking.moveFocus(1);
+          break;
+        case "k":
+        case "ArrowUp":
+          event.preventDefault();
+          if (event.shiftKey) ranking.nudge(focus, -1);
+          else ranking.moveFocus(-1);
+          break;
+        case "t":
+          event.preventDefault();
+          ranking.promoteToTop(focus);
+          break;
+        case "x":
+          event.preventDefault();
+          ranking.toggleRemoved(focus);
+          break;
+        case "g":
+          event.preventDefault();
+          ranking.setFocus(0);
+          break;
+        case "G":
+          event.preventDefault();
+          ranking.setFocus(Math.max(0, ranking.slots.length - 1));
+          break;
+        case "o": {
+          const slot = ranking.slots[focus];
+          if (slot?.youtube_url) window.open(slot.youtube_url, "_blank", "noreferrer");
+          break;
+        }
+        case "/":
+          event.preventDefault();
+          queryRef.current?.focus();
+          break;
+        case "e":
+          event.preventDefault();
+          void runExport();
+          break;
+        case "a":
+          event.preventDefault();
+          addToPack();
+          break;
+        case "r":
+          event.preventDefault();
+          ranking.reset();
+          break;
+        case "?":
+          event.preventDefault();
+          setShowHelp((v) => !v);
+          break;
+        default:
+          break;
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [ranking, runSearch, runExport, addToPack]);
+
+  // Keep the focused row visible while navigating by keyboard.
+  useEffect(() => {
+    const el = listRef.current?.querySelector<HTMLElement>(
+      `[data-rank="${ranking.focus + 1}"]`,
+    );
+    el?.scrollIntoView({ block: "nearest" });
+  }, [ranking.focus]);
+
+  const focusedSlot = ranking.slots[ranking.focus];
+  const armOrder = useMemo(() => response?.arms.map((a) => a.name) ?? ALL_ARMS, [response]);
+
+  return (
+    <div className="flex h-screen flex-col" style={{ background: "var(--color-neutral)" }}>
+      {/* header */}
+      <header
+        className="flex items-center gap-4 border-b px-4 py-2"
+        style={{ background: "var(--color-surface)", borderColor: "var(--border-subtle)" }}
+      >
+        <div className="font-semibold">
+          V-MARS <span style={{ color: "var(--color-tertiary)" }}>AIC Operator</span>
+        </div>
+        <div className="text-[11px] text-slate-500">
+          three-arm · RRF k={k} · mapped-only · {AIC_API_BASE_URL}
+        </div>
+        <div className="ml-auto flex items-center gap-3 text-[11px]">
+          {status ? (
+            <span className="text-slate-500">
+              {status.arms.filter((a) => a.encoder_loaded).length}/{status.arms.length} towers hot
+              {status.nmt_loaded ? " · NMT resident" : ""}
+            </span>
+          ) : (
+            <span className="text-amber-600">API unreachable</span>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowHelp((v) => !v)}
+            className="rounded border px-2 py-1"
+            style={{ borderColor: "var(--border-subtle)" }}
+          >
+            ? keys
+          </button>
+        </div>
+      </header>
+
+      {/* query bar */}
+      <section
+        className="grid grid-cols-12 gap-3 border-b px-4 py-3"
+        style={{ background: "var(--color-surface)", borderColor: "var(--border-subtle)" }}
+      >
+        {queryType === "trake" ? (
+          <div className="col-span-10">
+            <label className="mb-1 block text-[11px] font-semibold uppercase text-slate-500">
+              TRAKE — một dòng cho mỗi khoảnh khắc, đúng thứ tự ({events.length} events)
+            </label>
+            <textarea
+              ref={queryRef}
+              value={eventsText}
+              onChange={(e) => setEventsText(e.target.value)}
+              rows={3}
+              className="w-full rounded border px-2 py-1 font-mono text-[13px]"
+              style={{ borderColor: "var(--border-subtle)" }}
+              placeholder={"vận động viên chuẩn bị xuất phát\nvận động viên bật khỏi bục\n…"}
+            />
+          </div>
+        ) : (
+          <>
+            <div className="col-span-5">
+              <label className="mb-1 block text-[11px] font-semibold uppercase text-slate-500">
+                Truy vấn tiếng Việt
+              </label>
+              <textarea
+                ref={queryRef}
+                value={queryVi}
+                onChange={(e) => setQueryVi(e.target.value)}
+                rows={3}
+                className="w-full rounded border px-2 py-1 text-sm"
+                style={{ borderColor: "var(--border-subtle)" }}
+                placeholder="Mô tả cảnh cần tìm… (Ctrl+Enter để chạy)"
+              />
+            </div>
+            <div className="col-span-5">
+              <label className="mb-1 block text-[11px] font-semibold uppercase text-slate-500">
+                English (optional — bypasses the 11.5 s NMT)
+              </label>
+              <textarea
+                value={queryEn}
+                onChange={(e) => setQueryEn(e.target.value)}
+                rows={3}
+                className="w-full rounded border px-2 py-1 text-sm"
+                style={{ borderColor: "var(--border-subtle)" }}
+                placeholder="Type your own English here to skip translation entirely"
+              />
+            </div>
+          </>
+        )}
+        <div className="col-span-2 flex flex-col gap-1 text-[12px]">
+          <div className="flex items-center gap-1">
+            <span className="w-14 text-slate-500">query id</span>
+            <input
+              value={queryId}
+              onChange={(e) => setQueryId(e.target.value)}
+              className="w-full rounded border px-1 py-0.5 font-mono"
+              style={{ borderColor: "var(--border-subtle)" }}
+            />
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="w-14 text-slate-500">type</span>
+            <select
+              value={queryType}
+              onChange={(e) => setQueryType(e.target.value as AicQueryType)}
+              className="w-full rounded border px-1 py-0.5"
+              style={{ borderColor: "var(--border-subtle)" }}
+            >
+              <option value="kis">kis</option>
+              <option value="qa">qa</option>
+              <option value="trake">trake</option>
+            </select>
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="w-14 text-slate-500">RRF k</span>
+            <input
+              type="number"
+              min={1}
+              max={60}
+              value={k}
+              onChange={(e) => setK(Number(e.target.value) || 3)}
+              className="w-full rounded border px-1 py-0.5 font-mono"
+              style={{ borderColor: "var(--border-subtle)" }}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => void runSearch()}
+            disabled={loading}
+            className="mt-1 rounded px-2 py-1 text-white disabled:opacity-50"
+            style={{ background: "var(--color-tertiary)" }}
+          >
+            {loading ? "searching…" : "Search"}
+          </button>
+        </div>
+
+        <div className="col-span-12 flex flex-wrap items-center gap-4 text-[12px]">
+          {ALL_ARMS.map((arm) => (
+            <label key={arm} className="flex items-center gap-1">
+              <input
+                type="checkbox"
+                checked={arms.includes(arm)}
+                onChange={(e) =>
+                  setArms((prev) =>
+                    e.target.checked ? [...prev, arm].sort() : prev.filter((a) => a !== arm),
+                  )
+                }
+              />
+              {arm}
+            </label>
+          ))}
+          <label className="flex items-center gap-1" title="Costs ~11.5 s/query on this CPU">
+            <input
+              type="checkbox"
+              checked={allowNmt}
+              onChange={(e) => setAllowNmt(e.target.checked)}
+            />
+            allow live NMT (slow)
+          </label>
+          {qaTypeHint(queryType)}
+          {queryType === "qa" && (
+            <input
+              value={answerText}
+              onChange={(e) => setAnswerText(e.target.value)}
+              placeholder="Q&A answer (≤100 chars)"
+              maxLength={100}
+              className="w-64 rounded border px-2 py-0.5"
+              style={{ borderColor: "var(--border-subtle)" }}
+            />
+          )}
+        </div>
+      </section>
+
+      {/* banners */}
+      {error && (
+        <div
+          className="px-4 py-2 text-sm"
+          style={{
+            background: "var(--danger-bg)",
+            borderBottom: "1px solid var(--danger-border)",
+            color: "var(--danger-text)",
+          }}
+        >
+          {error}
+        </div>
+      )}
+      {(ranking.stale || (searchDrift && ranking.slots.length > 0)) && (
+        <div className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+          <strong>STALE REVIEW</strong> — {exportBlockedReason}. The list below is still
+          {" "}
+          {ranking.owner ? `${ranking.owner.queryId}'s work` : "an earlier query's work"} and is
+          kept so nothing is lost; export stays disabled until Search is re-run.
+        </div>
+      )}
+      {response?.degraded && (
+        <div className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+          <strong>DEGRADED</strong> — {response.arms.filter((a) => !a.ok).map((a) => a.name).join(", ")}{" "}
+          did not contribute. This is <em>not</em> the measured 0.5240 configuration.
+          {response.arms
+            .filter((a) => !a.ok)
+            .map((a) => (
+              <div key={a.name} className="font-mono text-[11px]">
+                {a.name}: {a.error}
+              </div>
+            ))}
+        </div>
+      )}
+      {response?.warnings.map((w) => (
+        <div key={w} className="border-b border-slate-200 bg-slate-50 px-4 py-1 text-[12px] text-slate-600">
+          {w}
+        </div>
+      ))}
+
+      {/* main */}
+      <div className="flex min-h-0 flex-1">
+        <main className="flex min-w-0 flex-1 flex-col">
+          <div
+            className="flex items-center gap-4 border-b px-4 py-1.5 text-[12px]"
+            style={{ background: "var(--color-surface)", borderColor: "var(--border-subtle)" }}
+          >
+            <span>
+              <strong>{ranking.exportable.length}</strong> slots to submit
+              {ranking.slots.length !== ranking.exportable.length &&
+                ` (${ranking.slots.length - ranking.exportable.length} excluded)`}
+            </span>
+            <span className="text-slate-500">
+              {ranking.reorderedCount} reordered by hand
+            </span>
+            {response && (
+              <span className="text-slate-500">
+                engine {response.elapsed_ms} ms
+                {lastLatencyMs !== null && ` · round-trip ${lastLatencyMs} ms`} · translation:{" "}
+                {response.translation_source}
+              </span>
+            )}
+            {response?.arms.map((a) => (
+              <span
+                key={a.name}
+                className={`font-mono ${a.ok ? "text-slate-500" : "text-red-600"}`}
+                title={a.error || `${a.label} · chunking=${a.chunking}`}
+              >
+                {a.name}:{a.ok ? `${a.elapsed_ms}ms` : "FAILED"}
+              </span>
+            ))}
+            <button
+              type="button"
+              onClick={() => ranking.restore()}
+              className="ml-auto rounded border px-2 py-0.5"
+              style={{ borderColor: "var(--border-subtle)" }}
+              title="Restore the saved order for this query id"
+            >
+              restore saved
+            </button>
+            <button
+              type="button"
+              onClick={ranking.reset}
+              className="rounded border px-2 py-0.5"
+              style={{ borderColor: "var(--border-subtle)" }}
+              title="Back to the engine's order (key: r)"
+            >
+              reset (r)
+            </button>
+          </div>
+
+          <ul ref={listRef} className="min-h-0 flex-1 overflow-y-auto bg-white">
+            {ranking.slots.map((slot, index) => (
+              <SlotRow
+                key={`${slot.video_id}-${slot.frame_id}`}
+                slot={slot}
+                index={index}
+                focused={index === ranking.focus}
+                armOrder={armOrder}
+                onFocus={ranking.setFocus}
+                onPromote={ranking.promoteToTop}
+                onToggleRemoved={ranking.toggleRemoved}
+              />
+            ))}
+            {ranking.slots.length === 0 && !loading && (
+              <li className="p-8 text-center text-sm text-slate-400">
+                No results yet. Type a Vietnamese query and press Search.
+              </li>
+            )}
+          </ul>
+
+          {/* export bar */}
+          <div
+            className="flex flex-wrap items-center gap-3 border-t px-4 py-2 text-[12px]"
+            style={{ background: "var(--color-surface)", borderColor: "var(--border-subtle)" }}
+          >
+            <label className="flex items-center gap-1">
+              manifest
+              <input
+                value={manifestPath}
+                onChange={(e) => setManifestPath(e.target.value)}
+                className="w-72 rounded border px-1 py-0.5 font-mono"
+                style={{ borderColor: "var(--border-subtle)" }}
+              />
+            </label>
+            <label
+              className="flex items-center gap-1"
+              title="Refuse to call a pack upload-ready when a manifest query has no file"
+            >
+              <input
+                type="checkbox"
+                checked={requireComplete}
+                onChange={(e) => setRequireComplete(e.target.checked)}
+              />
+              require complete coverage
+            </label>
+            <button
+              type="button"
+              onClick={() => void runExport()}
+              disabled={exporting || exportBlockedReason !== ""}
+              title={exportBlockedReason || "Pack the reviewed order into the official ZIP"}
+              className="rounded px-3 py-1 text-white disabled:opacity-50"
+              style={{ background: "var(--color-primary)" }}
+            >
+              {exporting ? "packing…" : "Export reviewed order (e)"}
+            </button>
+            <button
+              type="button"
+              onClick={addToPack}
+              disabled={exportBlockedReason !== ""}
+              title={
+                exportBlockedReason ||
+                "Keep this reviewed order in the pack (key: a), then assemble every query into one ZIP"
+              }
+              className="rounded border px-3 py-1 disabled:opacity-50"
+              style={{ borderColor: "var(--border-subtle)" }}
+            >
+              + add to pack (a)
+            </button>
+            <button
+              type="button"
+              onClick={() => void assembleAll()}
+              disabled={assembling || pack.length === 0}
+              title="One /export call with every reviewed query"
+              className="rounded px-3 py-1 text-white disabled:opacity-50"
+              style={{ background: "var(--color-tertiary)" }}
+            >
+              {assembling ? "assembling…" : `Assemble all (${pack.length})`}
+            </button>
+            {exportBlockedReason !== "" && ranking.slots.length > 0 && (
+              <span className="text-amber-700">export blocked: {exportBlockedReason}</span>
+            )}
+            {pack.length > 0 && (
+              <span className="w-full font-mono text-[11px] text-slate-500">
+                pack:{" "}
+                {pack.map((q) => (
+                  <button
+                    key={q.queryId}
+                    type="button"
+                    onClick={() => setPack(removeReviewed(window.localStorage, q.queryId))}
+                    title={`${q.answers.length} slots, reviewed ${q.reviewedAt.slice(0, 19)} — click to drop`}
+                    className="mr-1 rounded border px-1 hover:bg-slate-100"
+                    style={{ borderColor: "var(--border-subtle)" }}
+                  >
+                    {q.queryId}:{q.queryType}·{q.answers.length}
+                  </button>
+                ))}
+              </span>
+            )}
+            {exportResult && (
+              <span
+                className={`font-mono ${
+                  exportResult.upload_ready ? "text-emerald-700" : "text-red-600"
+                }`}
+              >
+                {exportResult.upload_ready ? "UPLOAD-READY" : "NOT UPLOAD-READY"} ·{" "}
+                {exportResult.files} file(s), {exportResult.total_rows} rows · sha
+                {exportResult.zip_sha256.slice(0, 12)}…
+                {exportResult.missing_queries.length > 0 &&
+                  ` · missing ${exportResult.missing_queries.length}: ${exportResult.missing_queries
+                    .slice(0, 5)
+                    .join(", ")}`}
+              </span>
+            )}
+            {exportResult && !exportResult.upload_ready && (
+              <span className="w-full font-mono text-[11px] text-red-600">
+                {[...exportResult.validator_errors, ...exportResult.ranked_errors]
+                  .slice(0, 4)
+                  .map((e) => `${e.field || "-"}: ${e.message}`)
+                  .join(" · ") || "coverage gate refused this pack"}
+              </span>
+            )}
+            {exportResult && (
+              <span className="w-full break-all font-mono text-[11px] text-slate-500">
+                {exportResult.zip_path}
+              </span>
+            )}
+          </div>
+        </main>
+
+        <aside
+          className="w-[380px] shrink-0 border-l"
+          style={{ background: "var(--color-surface)", borderColor: "var(--border-subtle)" }}
+        >
+          <FrameReviewPanel
+            slot={focusedSlot}
+            neighbors={4}
+            onJumpFrame={(videoId, frameId) => {
+              const index = ranking.slots.findIndex(
+                (s) => s.video_id === videoId && s.frame_id === frameId,
+              );
+              if (index >= 0) ranking.setFocus(index);
+            }}
+          />
+        </aside>
+      </div>
+
+      {showHelp && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+          onClick={() => setShowHelp(false)}
+        >
+          <div
+            className="w-[520px] rounded-lg p-5"
+            style={{ background: "var(--color-surface)" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 font-semibold">Keyboard workflow</div>
+            <table className="w-full text-sm">
+              <tbody>
+                {HELP_ROWS.map(([keys, what]) => (
+                  <tr key={keys}>
+                    <td className="w-44 py-0.5 font-mono text-[12px]">{keys}</td>
+                    <td className="py-0.5 text-slate-600">{what}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-3 text-[11px] text-slate-500">
+              The submission is always the full ordered list, never a single pick.
+              Excluded slots are dropped from the export but stay visible so the
+              decision is reversible.
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function qaTypeHint(queryType: AicQueryType) {
+  if (queryType !== "qa") return null;
+  return (
+    <span className="text-[11px] text-amber-700">
+      Q&amp;A rows carry the same answer on every slot — an empty answer scores 0.
+    </span>
+  );
+}
