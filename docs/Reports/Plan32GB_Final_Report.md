@@ -1473,12 +1473,21 @@ Cùng một ZIP, cùng một hash, giờ **nằm trong repo** để người kh�
 
 ```
 Python 3.14.2 (.venv, không dùng system Python)
-627 passed, 1 skipped, 1 warning, 12 subtests passed
+637 passed, 1 skipped, 1 warning, 12 subtests passed
 exit 0
 ```
 
-Mốc trước vòng 4: 619 passed → **+8 test**. Gate lint: `ruff check` exit 0 ·
-`ruff format --check` exit 0 · `compileall` exit 0.
+Tách con số cho rõ, vì nhánh có người khác đẩy commit lên trong lúc làm:
+
+| Mốc | Test | Do đâu |
+|---|---:|---|
+| sau vòng 3 (`b53942b`) | 619 | |
+| sau fix vòng 4, **trước** rebase | 627 | +8, phần của vòng này |
+| sau rebase trên `5c280e9…3ea2b1e` | **637** | +10 nữa, của 4 commit Plan4GB/Plan50Query |
+
+Cả ba con số đều đo thật; 637 là con số của trạng thái đang được push. Gate lint trên
+trạng thái đã rebase: `ruff check` exit 0 · `ruff format --check` 164 files exit 0 ·
+`compileall` exit 0 · `git diff --check origin/develop...HEAD` exit 0.
 
 ## 20.6 Regression status
 
@@ -1490,6 +1499,7 @@ Mốc trước vòng 4: 619 passed → **+8 test**. Gate lint: `ruff check` exit
 | Đường debug một query | vẫn còn, phải khai báo | case F |
 | UI operator | thêm 1 checkbox + 1 dòng verdict | `debug export`, dòng `manifest: N/100 · official=…` |
 | Test cũ dùng manifest tự chế | phải khai báo official | `_make_official()` trong test helper — không manifest nào là chính thức chỉ vì được truyền vào |
+| Manifest 20 query của Plan50Query (`de50613`) | **cần `debug export`** | `data/eval/query_manifest_qa_trake.jsonl` không phải manifest chính thức, nên xuất qua UI với nó sẽ 422 trừ khi tick cờ debug — đúng ý (gói diễn tập 20 query không phải bài nộp), nhưng người chạy Plan50Query nên biết trước. Đường CLI `aic_pack_submission.py` **không** đi qua cổng này |
 
 ## 20.7 Findings Remaining
 
