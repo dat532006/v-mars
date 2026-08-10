@@ -16,6 +16,14 @@ data/eval/reports/
 !data/manifests/
 !data/manifests/.gitkeep
 *.npy
+# ...except the query-side embeddings, which are evidence rather than bulk data:
+# 2 files, 460 KB each, and without them nobody but this machine can re-derive
+# 0.5240 — re-encoding them needs the so400m tower and a GPU session (R4-05,
+# Plan32GB_Final_Report.md §20.8). Negations must come after the pattern they
+# override, and the directory itself has to be un-ignored before git will look
+# inside it — same shape as the data/eval/ pair above.
+!data/query_embeddings/
+!data/query_embeddings/**
 *.faiss
 *.pkl
 *.pt

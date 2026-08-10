@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import threading
 import time
 from datetime import datetime, timezone
@@ -406,6 +407,29 @@ async def aic_keyframe(video_id: str, n: int) -> FileResponse:
 #: manifests, so the restriction costs nothing.
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
+#: The *one* manifest a pack may be judged against and still be called
+#: upload-ready, and the number of queries it must contain.
+#:
+#: R4-01: `manifest_path` is free text. Checking it is inside the repo, ends in
+#: .jsonl and exists says nothing about *which* question set it holds, so
+#: `coverage_ok` only ever proved "this pack covers the manifest you typed" — a
+#: one-query pack against a one-query debug manifest was upload-ready. Coverage
+#: needs a fixed ruler, not whichever ruler the caller brought.
+#:
+#: Both are read from the environment at import so a competition day that ships
+#: a different file or a different count is an operator action recorded in the
+#: export artifact, not a code edit. Neither is client-supplied.
+OFFICIAL_MANIFEST = Path(
+    os.environ.get("AIC_OFFICIAL_MANIFEST", "data/eval/query_manifest_btc.jsonl")
+)
+EXPECTED_QUERY_COUNT = int(os.environ.get("AIC_EXPECTED_QUERIES", "100"))
+
+
+def _official_manifest_path() -> Path:
+    """``OFFICIAL_MANIFEST`` resolved the same way a request's path is."""
+    path = OFFICIAL_MANIFEST
+    return (path if path.is_absolute() else REPO_ROOT / path).resolve()
+
 
 def _resolve_manifest(raw: str) -> Path:
     path = Path(raw)
@@ -506,13 +530,51 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
             detail=(
                 "require_complete=true needs a manifest_path: coverage is measured against "
                 "the manifest, and without one every pack trivially covers everything. "
-                "Give the manifest, or set require_complete=false to export a deliberate "
-                "partial pack (which is never upload-ready for the real submission)."
+                "Give the official manifest, or set debug_export=true to export a "
+                "deliberate debug pack (which can never be upload-ready)."
             ),
         )
     manifest_specs: dict[str, dict] = {}
+    manifest_sha = ""
     if manifest_path is not None:
         manifest_specs = _load_manifest_types(manifest_path)
+        manifest_sha = _sha256(manifest_path)
+
+    # R4-01: is this the ruler we are supposed to be measured by?
+    #
+    # `coverage_ok` answers "does the pack cover the manifest", which is a
+    # different question from "is that the competition's manifest". Case B of
+    # the round-4 review: a one-query pack against a one-query debug manifest
+    # satisfied the first question completely and came back upload_ready, and
+    # case D showed `require_complete` did not enter into it — the gate only
+    # ever asked whether anything was *missing*, and nothing was.
+    #
+    # Two independent signals, both required: the file must be the configured
+    # official manifest (a copy under another name is not it), and it must hold
+    # the expected number of queries (a truncated official file is not it
+    # either). An absent manifest fails both, which is correct — an unmeasured
+    # pack is not an official one.
+    manifest_is_official = (
+        manifest_path is not None
+        and manifest_path == _official_manifest_path()
+        and len(manifest_specs) == EXPECTED_QUERY_COUNT
+    )
+    if not manifest_is_official and not request.debug_export:
+        # Refused rather than exported-with-a-caveat. A ZIP on disk outlives the
+        # JSON that explained it, and "the one in the newest folder" is how a
+        # wrong file gets uploaded at 2 a.m.
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"this pack is not being judged against the official manifest "
+                f"({OFFICIAL_MANIFEST.as_posix()}, {EXPECTED_QUERY_COUNT} queries): "
+                f"got {manifest_path.as_posix() if manifest_path else '<none>'} with "
+                f"{len(manifest_specs)} queries. Coverage against a smaller manifest is "
+                f"not coverage — a one-query pack covers a one-query manifest completely. "
+                f"Point at the official manifest, or set debug_export=true to export a "
+                f"deliberate debug pack (which can never be upload-ready)."
+            ),
+        )
 
     query_answers: dict[str, list] = {}
     query_types: dict[str, str] = {}
@@ -619,7 +681,7 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
     # happy, upload_ready. Under Force_Last an upload-ready one-query pack
     # replaces a complete submission (R3-01).
     missing = sorted(set(manifest_specs) - set(query_answers))
-    coverage_ok = bool(manifest_specs) and not missing
+    coverage_ok = bool(manifest_specs) and not missing and manifest_is_official
 
     zip_sha = _sha256(zip_path)
     (out_dir / "export_manifest.json").write_text(
@@ -637,7 +699,12 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
                     for qid, answers in query_answers.items()
                 },
                 "manifest_path": str(manifest_path) if manifest_path else "",
+                "manifest_sha256": manifest_sha,
                 "manifest_queries": len(manifest_specs),
+                "manifest_is_official": manifest_is_official,
+                "expected_queries": EXPECTED_QUERY_COUNT,
+                "official_manifest": OFFICIAL_MANIFEST.as_posix(),
+                "debug_export": request.debug_export,
                 "missing_queries": missing,
                 "require_complete": request.require_complete,
                 "validator": verdict,
@@ -649,14 +716,27 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
         encoding="utf-8",
     )
 
-    upload_ready = bool(verdict.get("valid")) and bool(ranked.get("valid")) and coverage_ok
+    # `debug_export` is listed separately from `coverage_ok` even though a debug
+    # pack cannot currently satisfy the coverage gate: the flag means "nobody
+    # intended this to be submitted", and that must stay true if some later
+    # change makes the two gates less than perfectly correlated.
+    upload_ready = (
+        bool(verdict.get("valid"))
+        and bool(ranked.get("valid"))
+        and coverage_ok
+        and manifest_is_official
+        and not request.debug_export
+    )
     if not upload_ready:
         logger.warning(
-            "AIC export %s is NOT upload-ready (official=%s ranked=%s coverage_ok=%s missing=%d)",
+            "AIC export %s is NOT upload-ready (official=%s ranked=%s coverage_ok=%s "
+            "manifest_is_official=%s debug_export=%s missing=%d)",
             out_dir,
             verdict.get("valid"),
             ranked.get("valid"),
             coverage_ok,
+            manifest_is_official,
+            request.debug_export,
             len(missing),
         )
 
@@ -668,6 +748,10 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
         files=int(verdict.get("files", 0)),
         total_rows=int(verdict.get("total_rows", 0)),
         manifest_queries=len(manifest_specs),
+        manifest_sha256=manifest_sha,
+        manifest_is_official=manifest_is_official,
+        expected_queries=EXPECTED_QUERY_COUNT,
+        debug_export=request.debug_export,
         missing_queries=missing,
         validator_valid=bool(verdict.get("valid")),
         validator_errors=list(verdict.get("errors", [])),

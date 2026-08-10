@@ -1167,6 +1167,13 @@ Ba claim còn lại hiển nhiên từ code, không cần script: `answerText` l
   ý: **một gói không đo được coverage thì không bao giờ `upload_ready`**, kể cả khi người
   vận hành tự tắt `require_complete`. `require_complete=false` là lối debug, không phải
   đường nộp bài.
+
+  > ⚠️ **Câu trên là overclaim — xem §20.** Nó đúng cho gói *không đo được* coverage,
+  > nhưng tôi đã viết nó như thể `require_complete=false` tự nó chặn `upload_ready`. Không
+  > phải: `coverage_ok` không hề đọc `require_complete` nữa. Một gói 1 query đo với một
+  > manifest debug 1 query thì coverage **đo được và đạt**, nên `upload_ready = true` —
+  > với `require_complete` bật hay tắt đều thế (vòng 4, case B và D). Điều kiện đúng là
+  > gói phải được đo bằng **đúng manifest chính thức**, và đó là thứ §20 thêm vào.
 * **Validator nội bộ hết là mặc định.** `ranked = {"valid": True}` từng đứng làm giá trị
   mặc định khi không có manifest — tức là validator chặt hơn bị bỏ qua đúng trong cấu hình
   đã mất cổng coverage. Giờ nó chạy mọi lần; các kiểm tra không cần manifest (video rỗng,
@@ -1277,11 +1284,16 @@ Gate lint: `ruff check` exit 0 · `ruff format --check` 163 files already format
 | Query-embedding artifact | siết chặt | `extra` không đụng schema; migration phải tái dựng được ánh xạ |
 | Fallback/degraded đã verify đúng ở vòng 2 | không đụng | banner DEGRADED, `load_errors`, logic TRAKE, `validate_aic_ranked_csv` |
 
-## 19.7 Findings Remaining
+## 19.7 Findings Remaining — **đã bị thay thế bởi §20.7**
 
-| Severity | Vòng 3 phát hiện | Còn lại |
+> ⚠️ Ô "P0 còn lại: **0**" dưới đây **sai**, và sai theo đúng kiểu §18.7 đã sai: nó nói về
+> danh sách finding của vòng 3, không nói về hệ thống. Vòng 4 tìm được một P0 nữa ở đúng
+> đường `upload_ready`, ngay dưới chỗ vòng 3 vừa vá. Giữ nguyên bảng để so sánh; con số
+> hiện hành ở §20.7.
+
+| Severity | Vòng 3 phát hiện | Còn lại (đã bị bác) |
 |---|---:|---:|
-| P0 | 1 | **0** |
+| P0 | 1 | ~~0~~ → **1** (§20) |
 | P1 | 5 | 0 |
 | P2 | 3 | 0 |
 
@@ -1303,12 +1315,13 @@ Giữ nguyên bảng §18.8, cộng hai mục vòng 3 làm rõ:
 | Hạng mục | Chặn gì | Cần gì |
 |---|---|---|
 | Ảnh keyframe BTC (~200 GB) | Đường ảnh của T1 chạy được nhưng **chưa từng chạy với ảnh thật**; OCR/T6 | Một lượt tải, hoặc một tập con để duyệt |
-| Thư mục bằng chứng chưa có trên remote (`runs/t1_*`, `runs/t2_verify`, `runs/t4_rehearsal`, `data/query_embeddings`) | Người thứ hai chưa tự xác minh được 0.5240, hash ZIP và latency | Quyết chỗ lưu artifact (LFS / release / máy chung) rồi đẩy lên |
+| ~~Thư mục bằng chứng chưa có trên remote~~ | ~~Người thứ hai chưa tự xác minh được 0.5240, hash ZIP và latency~~ | **ĐÃ XONG ở §20.8** — commit thẳng vào repo, 347 file / ~11 MB, kèm `runs/EVIDENCE_SHA256.txt` |
 
 Mục thứ hai là một phản hồi đúng của vòng 3 và **không sửa bằng code được**: mọi con số
-trong báo cáo này hiện chỉ tái lập được trên máy đã sinh ra chúng.
+trong báo cáo này hiện chỉ tái lập được trên máy đã sinh ra chúng. *(Vòng 4 đã đóng mục
+này — xem §20.8.)*
 
-## 19.9 Plan32GB Verdict (hiện hành)
+## 19.9 Plan32GB Verdict sau vòng 3 — **đã bị thay thế bởi §20.9**
 
 **`COMPLETE_WITH_RESIDUAL_RISKS` — nhưng chỉ về phần code, và với một sửa đổi về cách
 đọc §18.**
@@ -1324,5 +1337,246 @@ kiểm chứng là **thật sự đỏ trên code cũ**. Rủi ro còn lại kh�
 ảnh keyframe, chưa có GPU, chưa có ground truth Q&A/TRAKE, chưa có máy 4 GB, định dạng nộp
 2026 chưa được BTC xác nhận, artifact bằng chứng chưa lên remote, và runbook vẫn cần một
 lượt đi thật bởi người không viết code.
+
+Không upload bài thật trước khi có uỷ quyền rõ ràng và một lượt diễn tập trên portal.
+
+---
+
+# 20. Post-Review Fixes — Review Round 4
+
+## 20.1 Bối cảnh
+
+Vòng 3 đóng lỗ "không có manifest thì coverage rỗng nên coi như đủ". Vòng 4 làm đúng việc
+mà §19.9 vừa tự đề nghị — tấn công `upload_ready` từ các cấu hình ngoài đường mặc định —
+và tìm thấy lỗ kế tiếp **ngay dưới chỗ vừa vá**:
+
+> `coverage_ok` chứng minh "đủ so với cái manifest bạn gõ vào ô". Không có gì ghim ô đó
+> vào manifest chính thức 100 query.
+
+`manifest_path` là text tự do, chỉ bị kiểm ba thứ: nằm trong repo · đuôi `.jsonl` · tồn
+tại. Không thứ nào nói về **nội dung**. Một manifest debug 1 query được một gói 1 query
+phủ 100% — và đó là đúng nghĩa `coverage_ok = true`.
+
+Đây là lần thứ ba liên tiếp một báo cáo trong file này viết "P0 còn lại: 0" rồi bị bác
+(§18.7 → §19, §19.7 → §20). Cả ba lần cùng một cơ chế: kết luận đúng với **danh sách
+finding** của vòng đó, và được viết ra như thể đúng với **hệ thống**.
+
+## 20.2 Trạng thái trước fix — bằng chứng tái hiện
+
+Năm cấu hình của người review, chạy lại trên code tại `b53942b`, `.venv` Python 3.14.2,
+qua `TestClient` với corpus tổng hợp. Gói luôn là **1 query** (`q101`):
+
+```
+A  1-query pack vs OFFICIAL 100-query manifest -> upload_ready=FALSE coverage_ok=False manifest_queries=100
+B  1-query pack vs DEBUG 1-query manifest      -> upload_ready=TRUE  coverage_ok=True   manifest_queries=  1
+C  1-query pack vs EMPTY manifest              -> upload_ready=FALSE coverage_ok=False manifest_queries=  0
+D  B but require_complete=FALSE                -> upload_ready=TRUE  coverage_ok=True   manifest_queries=  1
+E  no manifest + require_complete=true         -> HTTP 422 "require_complete=true needs a manifest_path"
+```
+
+**B và D tái hiện đúng như mô tả.** Cả hai đều `validator_valid=True` và
+`ranked_valid=True` — không validator nào sai, chúng chỉ đang được hỏi câu hỏi sai.
+
+Và D bác thẳng một câu trong §19.4 của chính báo cáo này: `require_complete=false` **không**
+tự chặn `upload_ready`. Sau vòng 3, `coverage_ok` không còn đọc `require_complete` nữa —
+nên tắt nó chẳng thay đổi gì khi manifest đã nhỏ sẵn. Câu đó giờ có cảnh báo tại chỗ ở
+§19.4, và §19.7 được đánh dấu bị thay thế thay vì sửa số cho đẹp.
+
+## 20.3 Fix batches
+
+| Batch | Sev | Trạng thái | Kết quả chính |
+|---|:--:|---|---|
+| `R4-01` manifest không được ghim | **P0** | **FIXED** | Thêm cổng **danh tính manifest**: `OFFICIAL_MANIFEST` + `EXPECTED_QUERY_COUNT` (env, không phải client). `upload_ready` cần **cả bốn** cổng + `debug_export=false`. Manifest không chính thức → **422, không tạo thư mục**, trừ khi bật cờ `debug_export` tường minh — và cờ đó ép `upload_ready=false` |
+| `R4-02` sửa overclaim | P1 | **FIXED** | §19.7 đánh dấu bị thay thế (giữ nguyên bảng cũ), §19.4 có cảnh báo tại chỗ, §19.9 trỏ sang §20.9; commit message vòng 3 được đính chính trong commit message vòng 4 chứ không viết lại lịch sử đã push |
+| `R4-03` runbook | P1 | **FIXED** | §4 đổi "ba cổng" → **bốn cổng** + `debug_export`; mục "ô manifest không được để trống" viết lại thành "phải là **đúng** manifest chính thức" kèm cả hai thông báo 422 thật; §8 thêm 3 chế độ suy giảm; §9 thêm 4 mục checklist, trong đó có đối chiếu `manifest_sha256` |
+| `R4-04` regression test B/D | P1 | **FIXED** | 8 test mới ở `tests/test_aic_service_api.py` + 5 test gate ở frontend, gồm cả bản sao **byte-identical** của manifest chính thức dưới tên khác (vẫn bị từ chối) và test khoá cấu hình mặc định = `data/eval/query_manifest_btc.jsonl` / 100 |
+| `R4-05` chỗ lưu artifact | P1 | **FIXED** | Chốt: **commit thẳng vào repo**. 347 file, ~11 MB, kèm `runs/EVIDENCE_SHA256.txt`. Xem §20.8 |
+
+## 20.4 Các thay đổi hệ thống quan trọng
+
+* **`upload_ready` giờ có đúng một đường đạt được.** Manifest chính thức, đủ số query, gói
+  phủ hết, hai validator sạch, và không ai gắn cờ debug. Mọi cấu hình khác hoặc bị từ chối
+  ở 422, hoặc xuất được nhưng vĩnh viễn không upload-ready.
+* **Hai tín hiệu độc lập cho "đúng manifest".** Đường dẫn phải là manifest được cấu hình
+  (một bản copy dưới tên khác **không** phải nó, dù byte giống hệt), **và** số query phải
+  đúng `EXPECTED_QUERY_COUNT`. Tín hiệu thứ hai bắt trường hợp chính file chính thức bị
+  ghi đè hoặc cắt cụt — tức là case B xảy ra do tai nạn chứ không do cố ý.
+* **Từ chối, không phải "xuất kèm chú thích".** Manifest sai → 422 trước `mkdir` đầu tiên.
+  Một ZIP nằm trên đĩa sống lâu hơn cái JSON giải thích nó, và "cái trong thư mục mới
+  nhất" là cách một file sai được upload lúc 2 giờ sáng.
+* **Cấu hình nằm ở environment, không ở request.** Nếu BTC phát bộ query khác 100 câu, đó
+  là `$env:AIC_EXPECTED_QUERIES` trước khi khởi động server — một hành động của người vận
+  hành, được ghi vào `export_manifest.json` của mọi lần xuất. Không phải sửa code giữa đêm
+  thi, và cũng không phải một trường mà client tự đặt được (đặt được thì nó là lối lách,
+  không phải cấu hình).
+* **Verdict mang theo thước đo.** Response và `export_manifest.json` thêm `manifest_sha256`,
+  `manifest_is_official`, `expected_queries`, `debug_export`. `upload_ready` chỉ đáng tin
+  bằng đúng manifest đã sinh ra nó, nên manifest đó phải đi kèm nó tới lúc upload.
+* **Cờ debug không được nhớ.** UI khởi động với `debug export` tắt, mỗi lần xuất debug phải
+  tick lại. Trạng thái khiến bài nộp không an toàn thì không được là trạng thái mặc định.
+
+## 20.5 Verification sau fix
+
+### Targeted tests
+
+```
+tests/test_aic_service_api.py         65 passed   (57 trước vòng này, +8)
+frontend: tsc -b 0 · eslint 0 · 38 test (33 trước vòng này, +5)
+```
+
+### Test có tự chứng minh là bắt được lỗi không
+
+Tạm hoàn nguyên cổng về hành vi trước fix (`manifest_is_official = True` vô điều kiện) rồi
+chạy lại đúng 6 test của `R4-01`:
+
+```
+5 failed, 1 passed
+FAILED test_case_b_a_debug_manifest_is_refused_instead_of_blessed            assert 200 == 422
+FAILED test_case_d_require_complete_false_does_not_rescue_a_debug_manifest   assert 200 == 422
+FAILED test_a_debug_manifest_still_exports_when_asked_but_never_upload_ready assert True is False
+FAILED test_a_truncated_official_manifest_is_not_the_official_manifest       assert 200 == 422
+FAILED test_a_copy_of_the_official_manifest_under_another_name_is_not_it     assert 200 == 422
+```
+
+Cái **passed** là `test_debug_export_forces_not_upload_ready_on_an_otherwise_perfect_pack`,
+và nó xanh là đúng: bản hoàn nguyên chỉ gỡ cổng danh tính, cờ `debug_export` vẫn nguyên.
+Test đó canh cờ, không canh cổng. Ghi ra đây vì "6/6 đỏ" sẽ là một câu dễ viết hơn và sai.
+
+### Năm cấu hình cũ, chạy lại — cộng ba cấu hình đối chứng
+
+```
+A  1-query  pack vs OFFICIAL 100-query manifest  -> upload_ready=FALSE coverage_ok=False official=True  100/100
+B  1-query  pack vs DEBUG 1-query manifest       -> HTTP 422  dirs created: 0
+C  1-query  pack vs EMPTY manifest               -> HTTP 422  dirs created: 0
+D  B but require_complete=FALSE                  -> HTTP 422  dirs created: 0
+E  no manifest + require_complete=true           -> HTTP 422  dirs created: 0
+F  B with debug_export=TRUE (opt-in)             -> upload_ready=FALSE coverage_ok=False official=False   1/100
+G  100-query pack vs OFFICIAL manifest           -> upload_ready=TRUE  coverage_ok=True  official=True  100/100
+H  G with debug_export=TRUE                      -> upload_ready=FALSE coverage_ok=True  official=True  100/100
+```
+
+F, G, H là phần quan trọng không kém: F chứng minh đường debug vẫn dùng được, **G chứng
+minh tôi không chỉ chặn tất cả** — gói thật vẫn đạt `upload_ready` — và H chứng minh cờ
+debug thắng cả một gói hoàn hảo.
+
+### Hồi quy định dạng nộp bài
+
+```
+runs/t4_rehearsal/submission.zip
+  sha256 8db2da4526f5734b33d09af26b42ddfddc1466208397cebdda26a017b6a33ae3   60.986 byte
+  == hash trong §19.5 và §18.5, không đổi
+```
+
+Cùng một ZIP, cùng một hash, giờ **nằm trong repo** để người khác tự chạy `sha256sum`.
+
+### Full regression
+
+```
+Python 3.14.2 (.venv, không dùng system Python)
+627 passed, 1 skipped, 1 warning, 12 subtests passed
+exit 0
+```
+
+Mốc trước vòng 4: 619 passed → **+8 test**. Gate lint: `ruff check` exit 0 ·
+`ruff format --check` exit 0 · `compileall` exit 0.
+
+## 20.6 Regression status
+
+| Vùng | Trạng thái | Căn cứ |
+|---|---|---|
+| Retrieval / fusion | không đổi | không sửa file nào của `backend/aic/{retrieval,fusion,densify}.py` |
+| Định dạng ZIP nộp bài | không đổi | `8db2da45…`, 60.986 byte |
+| `/export` | siết chặt | thêm cổng danh tính manifest; case G chứng minh đường nộp thật vẫn thông |
+| Đường debug một query | vẫn còn, phải khai báo | case F |
+| UI operator | thêm 1 checkbox + 1 dòng verdict | `debug export`, dòng `manifest: N/100 · official=…` |
+| Test cũ dùng manifest tự chế | phải khai báo official | `_make_official()` trong test helper — không manifest nào là chính thức chỉ vì được truyền vào |
+
+## 20.7 Findings Remaining
+
+| Severity | Vòng 4 phát hiện | Còn lại |
+|---|---:|---:|
+| P0 | 1 | 0 *(xem cảnh báo dưới)* |
+| P1 | 4 | 0 |
+
+⚠️ **Đọc con số "0" đó cho đúng.** Nó có nghĩa: mọi finding của vòng 4 đã sửa và có test
+đỏ-trước-xanh-sau. Nó **không** có nghĩa hệ thống không còn P0 — đúng câu này đã sai ở
+§18.7 và §19.7. Ba vòng review vừa rồi, vòng nào cũng tìm được một P0 ở đường
+`upload_ready` mà vòng trước vừa tuyên bố sạch. Giả định làm việc nên là **còn**, cho tới
+khi có một vòng tấn công `upload_ready` mà không tìm ra gì.
+
+DoD vẫn Partial vì lý do không phải code (T2 máy 4 GB, T4 portal, T5 phiên GPU, T6 OCR) —
+giữ nguyên như §19.7. Riêng T3 đổi trạng thái: `runs/t3` **đã có trên remote** (§20.8).
+
+## 20.8 Chốt chỗ lưu artifact bằng chứng (R4-05)
+
+**Quyết định: commit thẳng vào repo.** Đã đo trước khi quyết:
+
+| Thư mục | Dung lượng | File | Chứng minh cho |
+|---|---:|---:|---|
+| `runs/t1_regression` | 964 KB | 4 | arm1/arm2/arm3 + fused byte-identical với CLI |
+| `runs/t1_service` | 597 KB | 13 | latency service (`latency_*.json`) |
+| `runs/t2_verify` | 813 KB | 6 | tái sinh bản dịch + fusion từ cache |
+| `runs/t3` | 6,2 MB | ~300 | ma trận fusion query-side (F0…F8) |
+| `runs/t4_rehearsal` | 1,7 MB | 295 | gói 100 query + `submission.zip` hash `8db2da45…` |
+| `data/query_embeddings` | 912 KB | 4 | 2 bundle so400m (100×1152), `bundle_mapping_verified` |
+| **tổng** | **~11 MB** | **347** | file lớn nhất 242 KB |
+
+Vì sao không phải LFS / release asset / máy chung:
+
+* 11 MB không cần LFS. Thêm LFS là thêm một thứ phải cài đúng trên máy người thứ hai giữa
+  đêm thi.
+* Release asset **thay được mà không để lại diff**. Với một dự án từng dính overclaim, đó
+  đúng là thuộc tính không nên có ở bằng chứng. Trong git, sửa một byte của
+  `runs/t4_rehearsal/submission.zip` là một commit ai cũng thấy.
+* Máy chung không giải quyết gì cho người review từ xa.
+
+Repo là **private**, nên dữ liệu dẫn xuất từ gói BTC không bị phát tán ra ngoài đội.
+
+`.gitignore` được mở đúng một lỗ có ghi lý do: `!data/query_embeddings/**` (đè `*.npy`),
+vì hai file 460 KB đó là thứ duy nhất không tái tạo được nếu không có phiên GPU + tower
+so400m. `*.log` vẫn bị bỏ qua.
+
+Kèm theo là `runs/EVIDENCE_SHA256.txt` — sha256 của cả 347 file. Người nghiệm thu chạy:
+
+```bash
+sha256sum -c runs/EVIDENCE_SHA256.txt
+```
+
+Đã dry-run: **347/347 OK**, và dòng `runs/t4_rehearsal/submission.zip` trong file đó đúng
+bằng `8db2da4526f5734b33d09af26b42ddfddc1466208397cebdda26a017b6a33ae3` — con số §18.5 đã
+báo cáo từ vòng 1.
+
+⚠️ Một cái bẫy suýt làm hỏng chính lệnh verify đó: repo đang chạy `core.autocrlf=true`, nên
+mọi file text sẽ được đổi LF → CRLF **lúc checkout**, và mọi sha256 ở trên sẽ sai trên bản
+clone mới — vì lý do không liên quan gì tới bằng chứng. Đã thêm `.gitattributes` đánh dấu
+cả cây bằng chứng là `-text` (tắt chuyển đổi hai chiều). Kiểm lại bằng cách hash **blob đã
+staged** chứ không phải file trên đĩa:
+
+```
+347 blob đã staged so với runs/EVIDENCE_SHA256.txt -> mismatches: 0
+```
+
+Điều này **không** làm 0.5240 tự nhiên thành đã-được-kiểm-độc-lập. Nó làm được đúng một
+việc: người khác giờ có **cùng những byte** đã sinh ra con số đó, nên chênh lệch (nếu có)
+sẽ chỉ ra máy hoặc pipeline chứ không còn là "không có gì để đối chiếu".
+
+## 20.9 Plan32GB Verdict (hiện hành)
+
+**`COMPLETE_WITH_RESIDUAL_RISKS` về phần code — và một khuyến nghị rõ ràng về cách nghiệm
+thu.**
+
+Vòng 4 đóng lỗ P0 cuối cùng đã biết trên đường `upload_ready`, và lần này lỗ đó được đóng
+bằng một bất biến chứ không bằng một điều kiện: **một gói hoặc được đo bằng manifest chính
+thức, hoặc bị từ chối, hoặc tự khai là debug** — không còn trạng thái thứ tư.
+
+Nhưng bài học ba vòng liền nên được viết vào chỗ dễ thấy, chứ không nằm trong bảng
+findings: **đừng nghiệm thu dựa trên câu "P0 = 0" của người vừa sửa code.** Ba lần liên
+tiếp câu đó sai, và cả ba lần nó sai theo cùng một cách — người sửa chỉ chứng minh được
+điều gì đó về những đường đi mà họ đã thử. Cách nghiệm thu đúng cho phần này là tự dựng
+một cấu hình `/export` chưa ai thử và xem `upload_ready` có giữ được không.
+
+Rủi ro còn lại vẫn không phải lỗi code: chưa có ảnh keyframe BTC, chưa có phiên GPU, chưa
+có ground truth Q&A/TRAKE, chưa có máy 4 GB, định dạng nộp 2026 chưa được BTC xác nhận, và
+runbook vẫn cần một lượt đi thật bởi người không viết code.
 
 Không upload bài thật trước khi có uỷ quyền rõ ràng và một lượt diễn tập trên portal.

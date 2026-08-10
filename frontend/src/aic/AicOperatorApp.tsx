@@ -4,6 +4,7 @@ import type { ExportAnswer } from "./api";
 import FrameReviewPanel from "./components/FrameReviewPanel";
 import SlotRow from "./components/SlotRow";
 import {
+  OFFICIAL_MANIFEST,
   englishToSend,
   exportBlockedReason,
   isStaleAutoEnglish,
@@ -20,7 +21,9 @@ import { useOperatorRanking } from "./useOperatorRanking";
 import type { AicExportResponse, AicQueryType, AicSearchResponse, AicStatus } from "./types";
 
 const ALL_ARMS = ["arm1", "arm2", "arm3"];
-const DEFAULT_MANIFEST = "data/eval/query_manifest_btc.jsonl";
+// One source of truth with the gate that checks it: a second copy of this
+// string is a second thing to forget to change.
+const DEFAULT_MANIFEST = OFFICIAL_MANIFEST;
 
 /**
  * What the last successful search was run with. Compared field-by-field against
@@ -99,6 +102,14 @@ export default function AicOperatorApp() {
   const [allowNmt, setAllowNmt] = useState(false);
   const [manifestPath, setManifestPath] = useState(DEFAULT_MANIFEST);
   const [requireComplete, setRequireComplete] = useState(true);
+  /**
+   * "This pack is not being judged against the official manifest, and I know."
+   *
+   * Off by default and never remembered: the operator has to say it again for
+   * every debug export, because the state that makes a submission unsafe must
+   * not be the state the tool boots into (R4-01).
+   */
+  const [debugExport, setDebugExport] = useState(false);
 
   const [response, setResponse] = useState<AicSearchResponse | null>(null);
   const [status, setStatus] = useState<AicStatus | null>(null);
@@ -239,7 +250,7 @@ export default function AicOperatorApp() {
   }, [lastSearch, queryId, queryType, queryVi, queryEn, events, arms, k]);
 
   /** Applies to any export, single or assembled — see `exportGate.ts`. */
-  const manifestBlocked = manifestBlockedReason(requireComplete, manifestPath);
+  const manifestBlocked = manifestBlockedReason(requireComplete, manifestPath, debugExport);
 
   /** The Q&A answer belonging to the list on screen, which is what gets exported. */
   const ownerAnswer = answers[ranking.owner?.queryId ?? queryId] ?? "";
@@ -257,6 +268,7 @@ export default function AicOperatorApp() {
         ownerAnswer,
         requireComplete,
         manifestPath,
+        debugExport,
       }),
     [
       ranking.exportable.length,
@@ -268,6 +280,7 @@ export default function AicOperatorApp() {
       ownerAnswer,
       requireComplete,
       manifestPath,
+      debugExport,
     ],
   );
 
@@ -303,6 +316,7 @@ export default function AicOperatorApp() {
         manifestPath,
         requireComplete,
         owner.queryId,
+        debugExport,
       );
       setExportResult(data);
     } catch (err) {
@@ -313,7 +327,7 @@ export default function AicOperatorApp() {
     } finally {
       setExporting(false);
     }
-  }, [ranking.owner, exportBlocked, currentAnswers, manifestPath, requireComplete]);
+  }, [ranking.owner, exportBlocked, currentAnswers, manifestPath, requireComplete, debugExport]);
 
   /** Put the query now on screen into the pack (replacing any earlier take). */
   const addToPack = useCallback(() => {
@@ -352,6 +366,7 @@ export default function AicOperatorApp() {
         manifestPath,
         requireComplete,
         `pack${pack.length}`,
+        debugExport,
       );
       setExportResult(data);
     } catch (err) {
@@ -362,7 +377,7 @@ export default function AicOperatorApp() {
     } finally {
       setAssembling(false);
     }
-  }, [pack, manifestPath, requireComplete, manifestBlocked]);
+  }, [pack, manifestPath, requireComplete, manifestBlocked, debugExport]);
 
   // --- keyboard workflow --------------------------------------------------
   // Reordering must be one keystroke, not a drag: at ~10 minutes per query the
@@ -783,7 +798,12 @@ export default function AicOperatorApp() {
                 value={manifestPath}
                 onChange={(e) => setManifestPath(e.target.value)}
                 className="w-72 rounded border px-1 py-0.5 font-mono"
-                style={{ borderColor: "var(--border-subtle)" }}
+                style={{
+                  borderColor:
+                    manifestPath.trim() === OFFICIAL_MANIFEST
+                      ? "var(--border-subtle)"
+                      : "var(--color-danger, #dc2626)",
+                }}
               />
             </label>
             <label
@@ -796,6 +816,20 @@ export default function AicOperatorApp() {
                 onChange={(e) => setRequireComplete(e.target.checked)}
               />
               require complete coverage
+            </label>
+            <label
+              className="flex items-center gap-1"
+              title={
+                "Export against something other than the official manifest. " +
+                "The pack can never be upload-ready — a small manifest is covered by a small pack."
+              }
+            >
+              <input
+                type="checkbox"
+                checked={debugExport}
+                onChange={(e) => setDebugExport(e.target.checked)}
+              />
+              debug export (never upload-ready)
             </label>
             <button
               type="button"
@@ -874,7 +908,24 @@ export default function AicOperatorApp() {
                 {[...exportResult.validator_errors, ...exportResult.ranked_errors]
                   .slice(0, 4)
                   .map((e) => `${e.field || "-"}: ${e.message}`)
-                  .join(" · ") || "coverage gate refused this pack"}
+                  .join(" · ") ||
+                  (exportResult.debug_export
+                    ? "debug export — never upload-ready by construction"
+                    : !exportResult.manifest_is_official
+                      ? `not judged against the official manifest ` +
+                        `(${exportResult.manifest_queries}/${exportResult.expected_queries} queries)`
+                      : "coverage gate refused this pack")}
+              </span>
+            )}
+            {/* Which ruler produced that verdict. Runbook §9 has the operator
+                read these back before uploading, because "upload-ready" is only
+                as good as the manifest it was measured against (R4-01). */}
+            {exportResult && (
+              <span className="w-full font-mono text-[11px] text-slate-500">
+                manifest: {exportResult.manifest_queries}/{exportResult.expected_queries} queries ·
+                official={String(exportResult.manifest_is_official)}
+                {exportResult.manifest_sha256 &&
+                  ` · sha${exportResult.manifest_sha256.slice(0, 12)}…`}
               </span>
             )}
             {exportResult && (

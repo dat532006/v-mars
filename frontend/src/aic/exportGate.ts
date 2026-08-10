@@ -29,17 +29,54 @@ export interface ExportGateInput {
   ownerAnswer: string;
   requireComplete: boolean;
   manifestPath: string;
+  /** "I know this is not the official manifest" — forces a not-upload-ready pack. */
+  debugExport: boolean;
 }
 
 /**
- * Coverage is measured against the manifest, so demanding complete coverage
- * without one is a promise nothing can keep. The server returns 422 for this;
- * the UI says it first so the operator does not learn it from a failed export.
+ * The manifest the competition is scored against. The server holds the real
+ * copy of this rule (it can also count the queries inside the file, which the
+ * browser cannot); this constant exists so the operator is told *before* an
+ * export round-trip, not after.
  */
-export function manifestBlockedReason(requireComplete: boolean, manifestPath: string): string {
-  return requireComplete && !manifestPath.trim()
-    ? "coverage needs a manifest — give a manifest path, or untick “require complete coverage”"
-    : "";
+export const OFFICIAL_MANIFEST = "data/eval/query_manifest_btc.jsonl";
+
+/** `./data/x.jsonl`, `data\\x.jsonl` and `data/x.jsonl` are the same path here. */
+function normalisePath(path: string): string {
+  return path.trim().replace(/\\/g, "/").replace(/^\.\//, "");
+}
+
+/**
+ * Why the manifest box blocks export.
+ *
+ * Two different failures, both ending in a promise nothing keeps:
+ *
+ * - Demanding complete coverage with no manifest — nothing to measure against.
+ * - Measuring against a manifest that is not the official one. This is the
+ *   R4-01 hole: coverage was computed against whatever path the box held, so a
+ *   one-query pack checked against a one-query debug manifest was fully covered
+ *   and came back upload-ready. `debugExport` is the way to say that is
+ *   deliberate; it makes the pack permanently not-upload-ready.
+ */
+export function manifestBlockedReason(
+  requireComplete: boolean,
+  manifestPath: string,
+  debugExport = false,
+): string {
+  const path = normalisePath(manifestPath);
+  if (requireComplete && !path) {
+    return "coverage needs a manifest — give a manifest path, or untick “require complete coverage”";
+  }
+  if (!debugExport && path !== OFFICIAL_MANIFEST) {
+    return (
+      `coverage must be measured against ${OFFICIAL_MANIFEST}` +
+      `${path ? ` — this is ${path}` : " — the manifest box is empty"}. ` +
+      `A smaller manifest is covered by a smaller pack, which is how a one-query ` +
+      `export passes a coverage gate. Point at the official manifest, or tick ` +
+      `“debug export” (never upload-ready).`
+    );
+  }
+  return "";
 }
 
 /** Why export is refused right now. Empty string means it is allowed. */
@@ -57,7 +94,7 @@ export function exportBlockedReason(input: ExportGateInput): string {
   if (input.owner.queryType === "qa" && !input.ownerAnswer.trim()) {
     return "Q&A needs a non-empty answer — an empty answer scores 0";
   }
-  return manifestBlockedReason(input.requireComplete, input.manifestPath);
+  return manifestBlockedReason(input.requireComplete, input.manifestPath, input.debugExport);
 }
 
 /**

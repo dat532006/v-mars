@@ -293,14 +293,27 @@ class AicExportRequest(BaseModel):
     """
 
     queries: list[AicExportQuery] = Field(max_length=MAX_QUERIES_PER_EXPORT)
-    #: Manifest the pack is checked against. When given, the export refuses to
-    #: emit a ZIP that is missing any manifest query (see ``require_complete``).
+    #: Manifest the pack is checked against. To reach ``upload_ready`` it must be
+    #: *the* official manifest (``aic_routes.OFFICIAL_MANIFEST``) at the expected
+    #: query count; anything else needs ``debug_export`` (R4-01).
     manifest_path: str = Field("data/eval/query_manifest_btc.jsonl", max_length=512)
     #: Hard coverage gate. The official validator only *warns* about a missing
     #: query file, so a subset ZIP passes it with exit 0 — combined with the
     #: 2025 `Force_Last` rule that is a score-destroying trap
     #: (docs/Reports/tongketfinaltest.md §11.1). Default on for the UI path.
     require_complete: bool = True
+    #: "I know this pack is not being judged against the official manifest."
+    #:
+    #: R4-01: coverage used to be measured against whatever path was in the box,
+    #: so a one-query pack checked against a one-query *debug* manifest came back
+    #: ``upload_ready`` — with ``require_complete`` either way, because the gate
+    #: only ever asked "is anything missing from **this** manifest". Exporting
+    #: against a non-official manifest is a real need (debugging one query), so
+    #: it stays possible, but it must be *said out loud* and it can never produce
+    #: an upload-ready verdict. Without this flag such an export is refused
+    #: outright rather than emitted with a softer verdict, because the artifact
+    #: on disk outlives the response that explained it.
+    debug_export: bool = False
     label: str = Field("", max_length=MAX_QUERY_ID_CHARS)
 
     @field_validator("queries")
@@ -319,6 +332,18 @@ class AicExportResponse(BaseModel):
     files: int
     total_rows: int
     manifest_queries: int
+    #: sha256 of the manifest bytes the verdict was computed against, "" when
+    #: there was none. Lets an acceptance step pin *which* manifest was used
+    #: instead of trusting a path string that any box could hold.
+    manifest_sha256: str = ""
+    #: The manifest was the configured official one **and** held exactly
+    #: ``expected_queries`` queries. Required for ``upload_ready`` (R4-01).
+    manifest_is_official: bool = False
+    #: How many queries the official manifest must contain for this competition.
+    expected_queries: int = 0
+    #: Echo of the request flag, so the artifact and the response agree about
+    #: whether anyone ever intended this pack to be submittable.
+    debug_export: bool = False
     missing_queries: list[str] = Field(default_factory=list)
     validator_valid: bool
     validator_errors: list[dict] = Field(default_factory=list)
@@ -330,9 +355,10 @@ class AicExportResponse(BaseModel):
     ranked_errors: list[dict] = Field(default_factory=list)
     #: True only when a manifest was supplied **and** every one of its queries
     #: has a file. "No manifest" is not coverage, it is an unmeasured pack, and
-    #: it reads false here for that reason.
+    #: it reads false here for that reason. Note it says nothing about *which*
+    #: manifest — that is ``manifest_is_official``, and both are needed.
     coverage_ok: bool
     #: The single field an operator is allowed to act on: true only when the
-    #: official validator, the internal ranked validator AND the coverage gate
-    #: all passed.
+    #: official validator, the internal ranked validator, the coverage gate AND
+    #: the manifest-identity gate all passed, on an export nobody flagged debug.
     upload_ready: bool

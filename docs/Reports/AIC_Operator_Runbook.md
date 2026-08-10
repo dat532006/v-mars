@@ -195,33 +195,67 @@ UI **không bao giờ** tự dựng byte bài nộp: nó gửi thứ tự đã d
 `/api/aic/export`, endpoint này gọi đúng
 `backend/aic/submission.export_answers_aic_official` mà CLI vẫn dùng.
 
-Chỉ đọc đúng một trường: **`upload_ready`**. Nó là **AND của ba cổng**:
+Chỉ đọc đúng một trường: **`upload_ready`**. Nó là **AND của bốn cổng**:
 
 | Cổng | Trường | Bắt gì |
 |---|---|---|
 | validator chính thức | `validator_valid` | layout ZIP, tên file, UTF-8, ceiling, header, **video rỗng**, **frame âm**, **member trùng tên**, **Q&A rỗng**, **coverage** |
 | validator nội bộ (ranked) | `ranked_valid` | rank liên tục, số frame theo type, Q&A rỗng, video rỗng, frame âm — bộ kiểm chặt hơn của repo. **Chạy mọi lần**, kể cả khi không có manifest |
-| cổng coverage | `coverage_ok` | có manifest **và** không query nào của nó thiếu file (tên nằm trong `missing_queries`) |
+| cổng coverage | `coverage_ok` | không query nào của manifest thiếu file (tên nằm trong `missing_queries`) |
+| **cổng danh tính manifest** | `manifest_is_official` | manifest được đo **đúng là** `data/eval/query_manifest_btc.jsonl` **và** chứa đúng `expected_queries` (100) query |
+
+Cộng thêm một điều kiện phủ định: `debug_export` phải là `false`. Bật cờ đó là tự nói
+"gói này không nhằm để nộp", và nó ép `upload_ready = false` vĩnh viễn.
 
 Không còn tình trạng validator nội bộ FAIL mà API vẫn `upload_ready: true`.
 
-### 🔴 Ô manifest không được để trống
+### 🔴 Ô manifest phải là **đúng** manifest chính thức, không phải "một manifest nào đó"
 
-`require complete coverage` được đo **so với manifest**. Nếu tick nó mà ô manifest trống,
-`/api/aic/export` trả **422 và không tạo thư mục nào**:
+Hai lỗi khác nhau, cùng một hậu quả — một lời hứa không ai giữ được:
+
+**a) Tick `require complete coverage` nhưng ô manifest trống.** `/api/aic/export` trả
+**422 và không tạo thư mục nào**:
 
 ```
 require_complete=true needs a manifest_path: coverage is measured against the manifest,
 and without one every pack trivially covers everything.
 ```
 
-Bỏ tick (`require_complete=false`) thì gói vẫn xuất được để debug, nhưng **`coverage_ok`
-= false và `upload_ready` = false** — coverage chưa từng được đo thì không được đọc là
-coverage đã đạt.
+**b) Ô manifest trỏ vào một manifest **không phải** manifest chính thức** — kể cả khi gói
+phủ nó 100%. Cũng **422, không tạo thư mục**:
 
-Trước fix pass 2026-08-10: xoá ô manifest trong khi vẫn để tick khiến cả cổng coverage
-lẫn validator nội bộ biến mất, và một gói **1 trên 100 query** — kể cả gói chỉ có đúng
-một dòng `,-1` (không có video, frame âm) — trả về `upload_ready: true`.
+```
+this pack is not being judged against the official manifest
+(data/eval/query_manifest_btc.jsonl, 100 queries): got runs/debug_one.jsonl with 1 queries.
+Coverage against a smaller manifest is not coverage — a one-query pack covers a one-query
+manifest completely.
+```
+
+Cần xuất một gói debug thì tick ô **`debug export (never upload-ready)`**. Khi đó gói vẫn
+xuất bình thường (để soi CSV, để thử một query), nhưng `manifest_is_official = false`,
+`coverage_ok = false`, `upload_ready = false` — và ô manifest được đóng viền đỏ trong UI
+mỗi khi nó khác đường dẫn chính thức.
+
+Cờ này **không được nhớ** giữa các lần: mỗi lần xuất debug phải tick lại. Trạng thái
+khiến bài nộp không an toàn thì không được là trạng thái công cụ khởi động cùng.
+
+Hai vòng review, hai lỗ ở đúng chỗ này:
+
+* Trước 2026-08-10 (R3-01): xoá ô manifest trong khi vẫn để tick khiến cả cổng coverage
+  lẫn validator nội bộ biến mất, và một gói **1 trên 100 query** — kể cả gói chỉ có đúng
+  một dòng `,-1` (không có video, frame âm) — trả về `upload_ready: true`.
+* Trước 2026-08-11 (R4-01): fix trên chỉ bắt buộc **có** manifest, không bắt buộc **đúng**
+  manifest. Một gói 1 query đo với một manifest debug 1 query vẫn ra `upload_ready: true`,
+  và bỏ tick `require complete coverage` cũng không đổi gì — cổng cũ chỉ hỏi "có thiếu
+  không", mà không thiếu thật.
+
+⚠️ Nếu BTC phát một bộ query khác 100 câu, **không** sửa code: đặt biến môi trường trước
+khi chạy server, và giá trị đó được ghi vào `export_manifest.json` của mọi lần xuất.
+
+```powershell
+$env:AIC_OFFICIAL_MANIFEST = "data/eval/query_manifest_btc.jsonl"   # mặc định
+$env:AIC_EXPECTED_QUERIES  = "100"                                  # mặc định
+```
 
 Tương đương bên CLI, kèm thời gian đo trên gói đủ 100 query:
 
@@ -343,6 +377,9 @@ hoặc ~20 phút nếu mọi query đều chạy NMT sống. Cả hai đều v�
 | Ô ảnh hiện `no image` | Ảnh keyframe chưa có trên máy (§3.3). Duyệt bằng link YouTube; hoặc tải phần ảnh của những video đang cần vào `data/keyframes/<video_id>/`. |
 | `/api/aic/status` không trả lời khi đang search | Không còn xảy ra từ 2026-08-10 (search chạy ở threadpool). Nếu vẫn thấy: đang chạy bản cũ — kiểm `git log -1`. |
 | Pipeline embed báo `was built with --model …` | Thư mục output đã có block của model khác. Dùng `--out` khác, hoặc `--overwrite` để encode lại từ đầu. **Đừng** ép chạy tiếp: trộn hai không gian embedding cho ra corpus mà vector và nhãn không khớp nhau. |
+| Xuất báo `not being judged against the official manifest` | Ô manifest không trỏ vào `data/eval/query_manifest_btc.jsonl`, hoặc file đó không còn đủ 100 dòng (bị ghi đè/cắt cụt). Sửa ô manifest; nếu file sai thì lấy lại bản BTC. Chỉ tick `debug export` khi **thật sự** đang debug — gói đó không nộp được. |
+| Verdict hiện `NOT UPLOAD-READY` mà không có lỗi validator nào | Đọc dòng `manifest: N/100 queries · official=…` ngay dưới. `official=false` nghĩa là đo sai thước; `debug_export=true` nghĩa là chính bạn đã tự loại gói này. |
+| BTC phát bộ query khác 100 câu | Đặt `$env:AIC_EXPECTED_QUERIES` (và `$env:AIC_OFFICIAL_MANIFEST` nếu đổi tên file) **trước** khi khởi động server, rồi kiểm lại `expected_queries` trong response. Không sửa code giữa đêm thi. |
 | Pipeline embed báo `no embed_run.json` | Thư mục có block từ trước khi có run stamp, không biết model nào sinh ra. `--overwrite` để chắc chắn, hoặc `--adopt-existing` nếu chắc chắn chúng đến từ đúng `--model` đang truyền. |
 
 ---
@@ -353,9 +390,17 @@ hoặc ~20 phút nếu mọi query đều chạy NMT sống. Cả hai đều v�
 - [ ] Mọi query trong manifest đã được duyệt và đã bấm `a` — thanh pack đếm đủ N
 - [ ] Không banner **STALE REVIEW** ở query nào khi bấm `a`
 - [ ] Không banner **NOT SAVED TO THIS BROWSER** (nếu có: gói chỉ sống trong tab này)
-- [ ] Ô manifest **có đường dẫn**, và `require complete coverage` đang bật
+- [ ] Ô manifest là **đúng** `data/eval/query_manifest_btc.jsonl` (không phải bản copy,
+      không phải manifest debug), và `require complete coverage` đang bật
+- [ ] Ô **`debug export`** đang **tắt**
+- [ ] Response trả về `manifest_queries: 100` và `manifest_is_official: true`
+      — đọc thẳng từ response, không suy từ đường dẫn trong ô nhập
+      *(nếu BTC phát khác 100 câu: `expected_queries` phải bằng đúng số đó và bằng
+      `manifest_queries`)*
+- [ ] `manifest_sha256` trong response khớp hash của file manifest BTC phát:
+      `(Get-FileHash data/eval/query_manifest_btc.jsonl -Algorithm SHA256).Hash.ToLower()`
 - [ ] **Assemble all** trả `upload_ready: true`, `missing_queries: []`,
-      `validator_valid` + `ranked_valid` + `coverage_ok` cùng `true`
+      `validator_valid` + `ranked_valid` + `coverage_ok` + `manifest_is_official` cùng `true`
       *(một query lẻ với manifest 100 query sẽ không bao giờ đạt — xem §4)*
 - [ ] Không dùng `--allow-partial` ở bất kỳ chặng nào
 - [ ] Cổng đếm file thủ công (§5): số file query trong zip == số query trong manifest

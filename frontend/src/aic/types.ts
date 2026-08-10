@@ -107,6 +107,13 @@ export interface AicExportResponse {
   files: number;
   total_rows: number;
   manifest_queries: number;
+  /** sha256 of the manifest the verdict was computed against, "" when none. */
+  manifest_sha256: string;
+  /** The manifest was the official one, at the expected query count (R4-01). */
+  manifest_is_official: boolean;
+  /** How many queries the official manifest must hold this competition. */
+  expected_queries: number;
+  debug_export: boolean;
   missing_queries: string[];
   validator_valid: boolean;
   validator_errors: { row: number; field: string; message: string }[];
@@ -114,6 +121,7 @@ export interface AicExportResponse {
   /** The stricter internal profile (`validate_aic_ranked_csv`) over the same rows. */
   ranked_valid: boolean;
   ranked_errors: { row: number; field: string; message: string }[];
+  /** The pack covers every manifest query — says nothing about *which* manifest. */
   coverage_ok: boolean;
   /** The only field the operator may act on. */
   upload_ready: boolean;

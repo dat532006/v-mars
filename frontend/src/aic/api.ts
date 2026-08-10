@@ -94,11 +94,13 @@ export async function aicExport(
   manifestPath: string,
   requireComplete: boolean,
   label = "",
+  debugExport = false,
 ): Promise<AicExportResponse> {
   const { data } = await aicApi.post<AicExportResponse>("/api/aic/export", {
     queries,
     manifest_path: manifestPath,
     require_complete: requireComplete,
+    debug_export: debugExport,
     label,
   });
   return data;

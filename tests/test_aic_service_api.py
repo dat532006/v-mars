@@ -9,6 +9,7 @@ CLI rerun recorded in docs/Reports/Plan32GB_Final_Report.md.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -461,20 +462,42 @@ def _export_query(query_id: str, answers: list[dict], query_type: str = "kis", *
     return entry
 
 
-def _manifest(tmp_path, query_ids: list[str], monkeypatch=None):
+def _make_official(monkeypatch, path, count: int) -> None:
+    """Tell the server *this* file, at this length, is the competition manifest.
+
+    In production those two facts come from the environment and default to
+    ``data/eval/query_manifest_btc.jsonl`` / 100 (asserted below). A test that
+    wants a pack to be able to reach ``upload_ready`` has to install its fixture
+    manifest deliberately, which is the point: since R4-01 no manifest is
+    official merely by being passed in the request.
+    """
+    monkeypatch.setattr(aic_routes, "OFFICIAL_MANIFEST", path)
+    monkeypatch.setattr(aic_routes, "EXPECTED_QUERY_COUNT", count)
+
+
+def _manifest(tmp_path, query_ids: list[str], monkeypatch=None, *, official=True, name="manifest"):
     """Write a manifest and, when asked, make tmp_path the allowed manifest root.
 
     ``/api/aic/export`` only accepts manifests under the repository root, so a
     test manifest in tmp_path needs that root repointed — the same restriction
     the negative tests below assert.
+
+    ``official=True`` also installs it as *the* manifest this server measures
+    coverage against (R4-01), at its own length. That is what the shipped
+    configuration means: ``data/eval/query_manifest_btc.jsonl`` holding exactly
+    100 queries. Tests that need a manifest which is **not** the official one —
+    the debug manifest of review cases B and D — pass ``official=False`` and get
+    a second file the server has never been told to trust.
     """
-    path = tmp_path / "manifest.jsonl"
+    path = tmp_path / f"{name}.jsonl"
     path.write_text(
         "\n".join(json.dumps({"query_id": q, "type": "kis"}) for q in query_ids),
         encoding="utf-8",
     )
     if monkeypatch is not None:
         monkeypatch.setattr(aic_routes, "REPO_ROOT", tmp_path.resolve())
+        if official:
+            _make_official(monkeypatch, path, len(query_ids))
     return path
 
 
@@ -542,9 +565,11 @@ def test_export_preserves_the_reviewed_order(client, tmp_path, monkeypatch) -> N
             ],
             "manifest_path": "",
             # Not a coverage test. `require_complete` without a manifest is a
-            # contradiction the route now refuses (R3-01), and leaving it on
-            # here would make these assertions pass on the wrong 422.
+            # contradiction the route refuses (R3-01), and an export that is not
+            # measured against the official manifest has to say so since R4-01.
+            # Leaving either off would make these assertions pass on the wrong 422.
             "require_complete": False,
+            "debug_export": True,
         },
     ).json()
 
@@ -654,9 +679,11 @@ def test_export_refuses_a_ranking_reviewed_under_a_different_query(
             ],
             "manifest_path": "",
             # Not a coverage test. `require_complete` without a manifest is a
-            # contradiction the route now refuses (R3-01), and leaving it on
-            # here would make these assertions pass on the wrong 422.
+            # contradiction the route refuses (R3-01), and an export that is not
+            # measured against the official manifest has to say so since R4-01.
+            # Leaving either off would make these assertions pass on the wrong 422.
             "require_complete": False,
+            "debug_export": True,
         },
     )
 
@@ -687,9 +714,11 @@ def test_export_refuses_a_snapshot_issued_for_the_other_task_type(
             ],
             "manifest_path": "",
             # Not a coverage test. `require_complete` without a manifest is a
-            # contradiction the route now refuses (R3-01), and leaving it on
-            # here would make these assertions pass on the wrong 422.
+            # contradiction the route refuses (R3-01), and an export that is not
+            # measured against the official manifest has to say so since R4-01.
+            # Leaving either off would make these assertions pass on the wrong 422.
             "require_complete": False,
+            "debug_export": True,
         },
     )
     assert response.status_code == 422
@@ -717,9 +746,11 @@ def test_export_refuses_a_missing_or_forged_snapshot(client, tmp_path, monkeypat
             ],
             "manifest_path": "",
             # Not a coverage test. `require_complete` without a manifest is a
-            # contradiction the route now refuses (R3-01), and leaving it on
-            # here would make these assertions pass on the wrong 422.
+            # contradiction the route refuses (R3-01), and an export that is not
+            # measured against the official manifest has to say so since R4-01.
+            # Leaving either off would make these assertions pass on the wrong 422.
             "require_complete": False,
+            "debug_export": True,
         },
     )
     assert forged.status_code == 422
@@ -730,6 +761,7 @@ def test_export_refuses_a_type_that_contradicts_the_manifest(client, tmp_path, m
     path = tmp_path / "manifest.jsonl"
     path.write_text(json.dumps({"query_id": "q101", "type": "qa"}) + "\n", encoding="utf-8")
     monkeypatch.setattr(aic_routes, "REPO_ROOT", tmp_path.resolve())
+    _make_official(monkeypatch, path, 1)
 
     response = client.post(
         "/api/aic/export",
@@ -752,6 +784,7 @@ def _qa_manifest(tmp_path, monkeypatch, query_id: str = "q201"):
     path = tmp_path / "manifest.jsonl"
     path.write_text(json.dumps({"query_id": query_id, "type": "qa"}) + "\n", encoding="utf-8")
     monkeypatch.setattr(aic_routes, "REPO_ROOT", tmp_path.resolve())
+    _make_official(monkeypatch, path, 1)
     return path
 
 
@@ -839,6 +872,246 @@ def test_coverage_gate_refuses_to_run_without_a_manifest(client, tmp_path, monke
     assert not exports.exists()
 
 
+# --------------------------------------------------------------------------- #
+# R4-01 — the manifest the pack is measured against must be *the* manifest
+#
+# Round 3 made `coverage_ok` mean "proven complete". Round 4 pointed out that
+# it was proven complete *against whatever manifest the request carried*, and
+# nothing tied that to the competition's question set. Cases B and D below are
+# the reviewer's, reproduced before this was fixed:
+#
+#   A  1-query pack vs OFFICIAL 100-query manifest -> upload_ready=FALSE  ok
+#   B  1-query pack vs DEBUG 1-query manifest      -> upload_ready=TRUE   bug
+#   C  1-query pack vs EMPTY manifest              -> upload_ready=FALSE  ok
+#   D  B but require_complete=FALSE                -> upload_ready=TRUE   bug
+#   E  no manifest + require_complete=true         -> 422                 ok
+# --------------------------------------------------------------------------- #
+
+
+def test_case_b_a_debug_manifest_is_refused_instead_of_blessed(
+    client, tmp_path, monkeypatch
+) -> None:
+    """One query, one manifest entry, everything "covered" — and refused.
+
+    This is the whole R4-01 hole in one request: `missing` is empty because the
+    manifest is tiny, so every downstream gate agreed the pack was complete.
+    """
+    exports = tmp_path / "exports"
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", exports)
+    _manifest(tmp_path, [f"q{100 + i}" for i in range(100)], monkeypatch)
+    debug = _manifest(tmp_path, ["q101"], monkeypatch, official=False, name="debug_one")
+
+    response = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [_export_query("q101", [{"video_id": "L21_V001", "frame_id": 1000}])],
+            "manifest_path": str(debug),
+        },
+    )
+
+    assert response.status_code == 422
+    assert "not being judged against the official manifest" in response.json()["detail"]
+    # Refused before the first mkdir — no half-written pack to mistake for the
+    # newest good one.
+    assert not exports.exists()
+
+
+def test_case_d_require_complete_false_does_not_rescue_a_debug_manifest(
+    client, tmp_path, monkeypatch
+) -> None:
+    """Case D. `require_complete` never entered into case B, and still does not.
+
+    The old gate only ever asked "is anything missing", which is why unticking
+    the box changed nothing: nothing was missing either way.
+    """
+    exports = tmp_path / "exports"
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", exports)
+    _manifest(tmp_path, [f"q{100 + i}" for i in range(100)], monkeypatch)
+    debug = _manifest(tmp_path, ["q101"], monkeypatch, official=False, name="debug_one")
+
+    response = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [_export_query("q101", [{"video_id": "L21_V001", "frame_id": 1000}])],
+            "manifest_path": str(debug),
+            "require_complete": False,
+        },
+    )
+
+    assert response.status_code == 422
+    assert "not being judged against the official manifest" in response.json()["detail"]
+    assert not exports.exists()
+
+
+def test_a_debug_manifest_still_exports_when_asked_but_never_upload_ready(
+    client, tmp_path, monkeypatch
+) -> None:
+    """The opt-in keeps the debugging workflow, minus the false verdict.
+
+    Both validators pass — the rows are fine, that was never the problem — and
+    the pack is still not upload-ready, because it was measured with the wrong
+    ruler and said so.
+    """
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    _manifest(tmp_path, [f"q{100 + i}" for i in range(100)], monkeypatch)
+    debug = _manifest(tmp_path, ["q101"], monkeypatch, official=False, name="debug_one")
+
+    body = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [_export_query("q101", [{"video_id": "L21_V001", "frame_id": 1000}])],
+            "manifest_path": str(debug),
+            "debug_export": True,
+        },
+    ).json()
+
+    assert body["validator_valid"] is True
+    assert body["ranked_valid"] is True
+    assert body["missing_queries"] == []
+    assert body["manifest_queries"] == 1
+    assert body["expected_queries"] == 100
+    assert body["manifest_is_official"] is False
+    assert body["coverage_ok"] is False
+    assert body["upload_ready"] is False
+
+
+def test_debug_export_forces_not_upload_ready_on_an_otherwise_perfect_pack(
+    client, tmp_path, monkeypatch
+) -> None:
+    """The flag means "nobody intended this to be submitted", not "probably fine".
+
+    Same request as the happy path, one boolean apart.
+    """
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    manifest = _manifest(tmp_path, ["q101", "q102"], monkeypatch)
+    pack = [
+        _export_query(q, [{"video_id": "L21_V001", "frame_id": 1000 + i}])
+        for i, q in enumerate(["q101", "q102"])
+    ]
+
+    ready = client.post(
+        "/api/aic/export",
+        json={"queries": pack, "manifest_path": str(manifest)},
+    ).json()
+    flagged = client.post(
+        "/api/aic/export",
+        json={"queries": pack, "manifest_path": str(manifest), "debug_export": True},
+    ).json()
+
+    assert ready["upload_ready"] is True
+    assert flagged["upload_ready"] is False
+    assert flagged["debug_export"] is True
+    # The bytes are identical; only the verdict differs. The flag is a statement
+    # about intent, so it must not quietly change what got written.
+    assert flagged["zip_sha256"] == ready["zip_sha256"]
+
+
+def test_a_truncated_official_manifest_is_not_the_official_manifest(
+    client, tmp_path, monkeypatch
+) -> None:
+    """Right path, wrong contents.
+
+    Path identity alone would bless whatever happens to sit at that filename, so
+    the count is checked independently: `head -1 manifest.jsonl > manifest.jsonl`
+    is exactly how case B happens by accident rather than on purpose.
+    """
+    exports = tmp_path / "exports"
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", exports)
+    manifest = _manifest(tmp_path, ["q101"], monkeypatch)
+    monkeypatch.setattr(aic_routes, "EXPECTED_QUERY_COUNT", 100)
+
+    response = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [_export_query("q101", [{"video_id": "L21_V001", "frame_id": 1000}])],
+            "manifest_path": str(manifest),
+        },
+    )
+
+    assert response.status_code == 422
+    assert "1 queries" in response.json()["detail"]
+    assert not exports.exists()
+
+
+def test_a_copy_of_the_official_manifest_under_another_name_is_not_it(
+    client, tmp_path, monkeypatch
+) -> None:
+    """Right contents, wrong path — the other half of the identity check.
+
+    Byte-identical to the official manifest and still refused: an export whose
+    provenance is "some file that looked right" cannot be told apart later from
+    one whose provenance was the real thing.
+    """
+    exports = tmp_path / "exports"
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", exports)
+    ids = [f"q{100 + i}" for i in range(100)]
+    official = _manifest(tmp_path, ids, monkeypatch)
+    copy = _manifest(tmp_path, ids, monkeypatch, official=False, name="copy")
+    assert copy.read_bytes() == official.read_bytes()
+
+    response = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [
+                _export_query(q, [{"video_id": "L21_V001", "frame_id": 1000}]) for q in ids
+            ],
+            "manifest_path": str(copy),
+        },
+    )
+
+    assert response.status_code == 422
+    assert not exports.exists()
+
+
+def test_the_shipped_configuration_is_the_btc_manifest_at_one_hundred_queries() -> None:
+    """The default nobody passes is the one that matters.
+
+    Every other test in this section installs its own fixture manifest, so
+    without this the constants could drift to anything and the suite would stay
+    green.
+    """
+    assert aic_routes.OFFICIAL_MANIFEST.as_posix() == "data/eval/query_manifest_btc.jsonl"
+    assert aic_routes.EXPECTED_QUERY_COUNT == 100
+
+    shipped = aic_routes.REPO_ROOT / aic_routes.OFFICIAL_MANIFEST
+    lines = [ln for ln in shipped.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    assert len(lines) == 100, f"{shipped} holds {len(lines)} queries, not 100"
+
+
+def test_the_export_artifact_records_which_ruler_produced_the_verdict(
+    client, tmp_path, monkeypatch
+) -> None:
+    """`upload_ready` is only as good as the manifest behind it, so store it.
+
+    The response is gone once the tab closes; the ZIP outlives it. Whoever picks
+    the folder up later needs the manifest's hash and length next to the verdict.
+    """
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    manifest = _manifest(tmp_path, ["q101", "q102"], monkeypatch)
+
+    body = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [
+                _export_query(q, [{"video_id": "L21_V001", "frame_id": 1000 + i}])
+                for i, q in enumerate(["q101", "q102"])
+            ],
+            "manifest_path": str(manifest),
+        },
+    ).json()
+
+    recorded = json.loads(
+        (Path(body["out_dir"]) / "export_manifest.json").read_text(encoding="utf-8")
+    )
+    assert recorded["manifest_is_official"] is True
+    assert recorded["expected_queries"] == 2
+    assert recorded["debug_export"] is False
+    assert recorded["manifest_sha256"] == body["manifest_sha256"]
+    assert len(recorded["manifest_sha256"]) == 64
+    # ...and it is the hash of the file that was actually read.
+    assert recorded["manifest_sha256"] == hashlib.sha256(manifest.read_bytes()).hexdigest()
+
+
 def test_a_pack_with_no_manifest_is_never_upload_ready(client, tmp_path, monkeypatch) -> None:
     """`require_complete=false` is the debug escape hatch, not a submission path.
 
@@ -854,6 +1127,7 @@ def test_a_pack_with_no_manifest_is_never_upload_ready(client, tmp_path, monkeyp
             "queries": [_export_query("q101", [{"video_id": "L21_V001", "frame_id": 1000}])],
             "manifest_path": "",
             "require_complete": False,
+            "debug_export": True,
         },
     ).json()
 
@@ -888,6 +1162,7 @@ def test_export_refuses_a_blank_video_or_a_negative_frame(client, tmp_path, monk
                 "queries": [_export_query("q101", [answer])],
                 "manifest_path": "",
                 "require_complete": False,
+                "debug_export": True,
             },
         )
         assert response.status_code == 422, answer
@@ -924,6 +1199,7 @@ def _trake_manifest(tmp_path, monkeypatch, query_id: str = "q160", n_events: int
         encoding="utf-8",
     )
     monkeypatch.setattr(aic_routes, "REPO_ROOT", tmp_path.resolve())
+    _make_official(monkeypatch, path, 1)
     return path
 
 
@@ -1061,9 +1337,11 @@ def test_trake_export_refuses_rows_of_different_widths(client, tmp_path, monkeyp
             ],
             "manifest_path": "",
             # Not a coverage test. `require_complete` without a manifest is a
-            # contradiction the route now refuses (R3-01), and leaving it on
-            # here would make these assertions pass on the wrong 422.
+            # contradiction the route refuses (R3-01), and an export that is not
+            # measured against the official manifest has to say so since R4-01.
+            # Leaving either off would make these assertions pass on the wrong 422.
             "require_complete": False,
+            "debug_export": True,
         },
     )
     assert response.status_code == 422
@@ -1083,6 +1361,7 @@ def test_export_rejects_a_query_id_with_no_official_form(client, tmp_path, monke
                 "queries": [_export_query(bad, [{"video_id": "L21_V001", "frame_id": 1000}])],
                 "manifest_path": "",
                 "require_complete": False,
+                "debug_export": True,
             },
         )
         assert response.status_code == 422, bad
@@ -1102,6 +1381,7 @@ def test_two_exports_in_the_same_second_get_their_own_directories(
             "queries": [_export_query("q101", [{"video_id": "L21_V001", "frame_id": frame}])],
             "manifest_path": "",
             "require_complete": False,
+            "debug_export": True,
             "label": "same",
         }
         for frame in (1000, 1300)
@@ -1126,9 +1406,11 @@ def test_export_rejects_the_same_query_twice(client, tmp_path, monkeypatch) -> N
             "queries": [_export_query("q101", answers), _export_query("q101", answers)],
             "manifest_path": "",
             # Not a coverage test. `require_complete` without a manifest is a
-            # contradiction the route now refuses (R3-01), and leaving it on
-            # here would make these assertions pass on the wrong 422.
+            # contradiction the route refuses (R3-01), and an export that is not
+            # measured against the official manifest has to say so since R4-01.
+            # Leaving either off would make these assertions pass on the wrong 422.
             "require_complete": False,
+            "debug_export": True,
         },
     )
 
