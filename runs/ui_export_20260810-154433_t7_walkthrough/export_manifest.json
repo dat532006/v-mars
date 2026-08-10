@@ -1,0 +1,532 @@
+{
+  "created_utc": "2026-08-10T15:44:33+00:00",
+  "out_dir": "ui_export_20260810-154433_t7_walkthrough",
+  "zip_sha256": "83f4df5456898af797a2345c55973fa1670f4797160438eee702f249f6869a54",
+  "queries": {
+    "q101": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-101-kis.csv"
+    },
+    "q102": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-102-kis.csv"
+    },
+    "q103": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-103-kis.csv"
+    },
+    "q104": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-104-kis.csv"
+    },
+    "q105": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-105-kis.csv"
+    },
+    "q106": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-106-kis.csv"
+    },
+    "q107": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-107-kis.csv"
+    },
+    "q108": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-108-kis.csv"
+    },
+    "q109": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-109-kis.csv"
+    },
+    "q110": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-110-kis.csv"
+    },
+    "q111": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-111-kis.csv"
+    },
+    "q112": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-112-kis.csv"
+    },
+    "q113": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-113-kis.csv"
+    },
+    "q114": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-114-kis.csv"
+    },
+    "q115": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-115-kis.csv"
+    },
+    "q116": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-116-kis.csv"
+    },
+    "q117": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-117-kis.csv"
+    },
+    "q118": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-118-kis.csv"
+    },
+    "q119": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-119-kis.csv"
+    },
+    "q120": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-120-kis.csv"
+    },
+    "q121": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-121-kis.csv"
+    },
+    "q122": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-122-kis.csv"
+    },
+    "q123": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-123-kis.csv"
+    },
+    "q124": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-124-kis.csv"
+    },
+    "q125": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-125-kis.csv"
+    },
+    "q126": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-126-kis.csv"
+    },
+    "q127": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-127-kis.csv"
+    },
+    "q128": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-128-kis.csv"
+    },
+    "q129": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-129-kis.csv"
+    },
+    "q130": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-130-kis.csv"
+    },
+    "q131": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-131-kis.csv"
+    },
+    "q132": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-132-kis.csv"
+    },
+    "q133": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-133-kis.csv"
+    },
+    "q134": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-134-kis.csv"
+    },
+    "q135": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-135-kis.csv"
+    },
+    "q136": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-136-kis.csv"
+    },
+    "q137": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-137-kis.csv"
+    },
+    "q138": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-138-kis.csv"
+    },
+    "q139": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-139-kis.csv"
+    },
+    "q140": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-140-kis.csv"
+    },
+    "q141": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-141-kis.csv"
+    },
+    "q142": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-142-kis.csv"
+    },
+    "q143": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-143-kis.csv"
+    },
+    "q144": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-144-kis.csv"
+    },
+    "q145": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-145-kis.csv"
+    },
+    "q146": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-146-kis.csv"
+    },
+    "q147": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-147-kis.csv"
+    },
+    "q148": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-148-kis.csv"
+    },
+    "q149": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-149-kis.csv"
+    },
+    "q150": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-150-kis.csv"
+    },
+    "q151": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-151-kis.csv"
+    },
+    "q152": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-152-kis.csv"
+    },
+    "q153": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-153-kis.csv"
+    },
+    "q154": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-154-kis.csv"
+    },
+    "q155": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-155-kis.csv"
+    },
+    "q156": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-156-kis.csv"
+    },
+    "q157": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-157-kis.csv"
+    },
+    "q158": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-158-kis.csv"
+    },
+    "q159": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-159-kis.csv"
+    },
+    "q160": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-160-kis.csv"
+    },
+    "q161": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-161-kis.csv"
+    },
+    "q162": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-162-kis.csv"
+    },
+    "q163": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-163-kis.csv"
+    },
+    "q164": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-164-kis.csv"
+    },
+    "q165": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-165-kis.csv"
+    },
+    "q166": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-166-kis.csv"
+    },
+    "q167": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-167-kis.csv"
+    },
+    "q168": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-168-kis.csv"
+    },
+    "q169": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-169-kis.csv"
+    },
+    "q170": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-170-kis.csv"
+    },
+    "q171": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-171-kis.csv"
+    },
+    "q172": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-172-kis.csv"
+    },
+    "q173": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-173-kis.csv"
+    },
+    "q174": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-174-kis.csv"
+    },
+    "q175": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-175-kis.csv"
+    },
+    "q176": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-176-kis.csv"
+    },
+    "q177": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-177-kis.csv"
+    },
+    "q178": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-178-kis.csv"
+    },
+    "q179": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-179-kis.csv"
+    },
+    "q180": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-180-kis.csv"
+    },
+    "q181": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-181-kis.csv"
+    },
+    "q182": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-182-kis.csv"
+    },
+    "q183": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-183-kis.csv"
+    },
+    "q184": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-184-kis.csv"
+    },
+    "q185": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-185-kis.csv"
+    },
+    "q186": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-186-kis.csv"
+    },
+    "q187": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-187-kis.csv"
+    },
+    "q188": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-188-kis.csv"
+    },
+    "q189": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-189-kis.csv"
+    },
+    "q190": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-190-kis.csv"
+    },
+    "q191": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-191-kis.csv"
+    },
+    "q192": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-192-kis.csv"
+    },
+    "q193": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-193-kis.csv"
+    },
+    "q194": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-194-kis.csv"
+    },
+    "q195": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-195-kis.csv"
+    },
+    "q196": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-196-kis.csv"
+    },
+    "q197": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-197-kis.csv"
+    },
+    "q198": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-198-kis.csv"
+    },
+    "q199": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-199-kis.csv"
+    },
+    "q200": {
+      "type": "kis",
+      "rows": 1,
+      "filename": "query-200-kis.csv"
+    }
+  },
+  "manifest_path": "E:\\v-mars\\data\\eval\\query_manifest_btc.jsonl",
+  "manifest_sha256": "4df89393049de93e2244856b291cabcadca332a7bf47544a574b37286a31d6c7",
+  "manifest_queries": 100,
+  "manifest_is_official": true,
+  "expected_queries": 100,
+  "official_manifest": "data/eval/query_manifest_btc.jsonl",
+  "debug_export": false,
+  "missing_queries": [],
+  "require_complete": true,
+  "validator": {
+    "valid": true,
+    "errors": [],
+    "warnings": [],
+    "profile": "official",
+    "files": 100,
+    "total_rows": 100,
+    "missing_queries": []
+  },
+  "ranked_validator": {
+    "valid": true,
+    "total_rows": 100,
+    "total_queries": 100,
+    "errors": [],
+    "warnings": []
+  }
+}

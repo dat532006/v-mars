@@ -1,0 +1,60 @@
+=== R5-07 runbook walkthrough (export side) — 2026-08-10T15:44:33.342829+00:00 ===
+git HEAD-ish: branch Cuong/r5-submission-gate-parity, on top of 143b810
+machine: 3.8 GB RAM total (see docs/Reports/*RAM-wall* memory) — no retrieval service
+
+§3 Tìm kiếm + người duyệt: SKIPPED — no so400m/CLIP tower fits in 3.8 GB.
+   /api/aic/status, STALE REVIEW banner, NOT SAVED banner, and the real
+   review UI all require a live AicSearchService this machine cannot host.
+   Substituting a synthetic 'reviewed order': one fabricated
+   (video_id, frame_id) per official-manifest query, standing in for what
+   §3's `a` (add to pack) would have produced from real search results.
+
+§4 step 1-2: 'duyệt xong -> bấm a' simulated for all 100 manifest queries.
+§4 step 3: POST /api/aic/export (Assemble all) against the real official manifest
+  HTTP 200
+{
+  "out_dir": "runs\\ui_export_20260810-154433_t7_walkthrough",
+  "ranked_csv": "runs\\ui_export_20260810-154433_t7_walkthrough\\reviewed_ranked.csv",
+  "zip_path": "runs\\ui_export_20260810-154433_t7_walkthrough\\submission.zip",
+  "zip_sha256": "83f4df5456898af797a2345c55973fa1670f4797160438eee702f249f6869a54",
+  "files": 100,
+  "total_rows": 100,
+  "manifest_queries": 100,
+  "manifest_sha256": "4df89393049de93e2244856b291cabcadca332a7bf47544a574b37286a31d6c7",
+  "manifest_is_official": true,
+  "expected_queries": 100,
+  "debug_export": false,
+  "missing_queries": [],
+  "validator_valid": true,
+  "validator_errors": [],
+  "validator_warnings": [],
+  "ranked_valid": true,
+  "ranked_errors": [],
+  "coverage_ok": true,
+  "upload_ready": true
+}
+
+§6 Hash, rồi upload đúng file đó
+  [PASS] re-hashed zip bytes match the response's zip_sha256 — 83f4df5456898af7... vs 83f4df5456898af7...
+
+§9 Checklist trước khi upload
+  [N/A] /api/aic/status: 3/3 tower nóng, không load_error — no service running — needs the 32 GB machine
+  [PASS] mọi query trong manifest đã duyệt + bấm a — 100/100 (synthetic)
+  [N/A] không banner STALE REVIEW — UI-only, no DOM in this walkthrough
+  [N/A] không banner NOT SAVED TO THIS BROWSER — UI-only, no DOM in this walkthrough
+  [PASS] ô manifest là đúng manifest chính thức + require_complete bật
+  [PASS] debug export đang tắt
+  [PASS] response trả manifest_queries=100 và manifest_is_official=true
+  [PASS] manifest_sha256 trong response khớp hash file manifest BTC phát
+  [PASS] Assemble all trả upload_ready=true + mọi cổng con true
+  [PASS] không dùng --allow-partial — require_complete=True throughout
+  [PASS] cổng đếm file thủ công: số file zip == số query manifest — 100/100
+  [PASS] ánh xạ query_id -> filename khớp tên query BTC phát
+  [N/A] hàng Q&A: đáp án không rỗng, <=100 ký tự — manifest này toàn KIS, không có Q&A
+  [N/A] hàng TRAKE: số frame == n_events — manifest này toàn KIS, không có TRAKE
+  [PASS] đã hash ZIP, không pack lại sau khi hash — hashed once above, no re-pack follows
+  [N/A] đây là lượt upload cuối cùng (Force_Last) — policy statement, not walkable — DO NOT UPLOAD this synthetic zip regardless
+
+=== upload_ready reached via the export pipe with a SYNTHETIC reviewed order. ===
+=== This is NOT a real submission — do not upload runs/ui_export_*_t7_walkthrough/. ===
+=== §3 (search + human review) remains untested here; owed to the 32 GB machine. ===
