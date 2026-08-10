@@ -1501,7 +1501,7 @@ trạng thái đã rebase: `ruff check` exit 0 · `ruff format --check` 164 file
 | Test cũ dùng manifest tự chế | phải khai báo official | `_make_official()` trong test helper — không manifest nào là chính thức chỉ vì được truyền vào |
 | Manifest 20 query của Plan50Query (`de50613`) | **cần `debug export`** | `data/eval/query_manifest_qa_trake.jsonl` không phải manifest chính thức, nên xuất qua UI với nó sẽ 422 trừ khi tick cờ debug — đúng ý (gói diễn tập 20 query không phải bài nộp), nhưng người chạy Plan50Query nên biết trước. Đường CLI `aic_pack_submission.py` **không** đi qua cổng này |
 
-## 20.7 Findings Remaining
+## 20.7 Findings Remaining — **đã bị thay thế bởi §21.7**
 
 | Severity | Vòng 4 phát hiện | Còn lại |
 |---|---:|---:|
@@ -1570,7 +1570,7 @@ staged** chứ không phải file trên đĩa:
 việc: người khác giờ có **cùng những byte** đã sinh ra con số đó, nên chênh lệch (nếu có)
 sẽ chỉ ra máy hoặc pipeline chứ không còn là "không có gì để đối chiếu".
 
-## 20.9 Plan32GB Verdict (hiện hành)
+## 20.9 Plan32GB Verdict sau vòng 4 — **đã bị thay thế bởi §21.9**
 
 **`COMPLETE_WITH_RESIDUAL_RISKS` về phần code — và một khuyến nghị rõ ràng về cách nghiệm
 thu.**
@@ -1588,5 +1588,254 @@ một cấu hình `/export` chưa ai thử và xem `upload_ready` có giữ đư
 Rủi ro còn lại vẫn không phải lỗi code: chưa có ảnh keyframe BTC, chưa có phiên GPU, chưa
 có ground truth Q&A/TRAKE, chưa có máy 4 GB, định dạng nộp 2026 chưa được BTC xác nhận, và
 runbook vẫn cần một lượt đi thật bởi người không viết code.
+
+Không upload bài thật trước khi có uỷ quyền rõ ràng và một lượt diễn tập trên portal.
+
+---
+
+## 21.1 Bối cảnh
+
+Hai comment review round 3/4 trên PR #58 (dat532006) đóng lỗ P0 chính trên `/api/aic/export`:
+manifest giờ phải là **đúng** file cấu hình, đủ số query, không thì 422 trước `mkdir` đầu
+tiên. Cả hai comment đều tự nêu việc chưa làm — comment #1 §5: *"Tấn công lại chính cái P0
+này ... từ mọi cấu hình đầu vào bạn nghĩ ra, không chỉ đường mặc định của UI"*; comment #2
+§7: *"Đường CLI (`aic_pack_submission.py`) **không** đi qua cổng này"*, và §8: *"runbook vẫn
+cần một lượt đi thật bởi người không viết code (chưa làm trong PR này)"*.
+
+Vòng 5 làm đúng hai việc đó — tấn công `/export` **và** đường CLI từ các cấu hình chưa ai
+thử, rồi đi một nửa runbook (nửa `/export`, máy này 3,8 GB không tải nổi so400m nên nửa
+`/search` vẫn nợ) — và tìm được 6 điểm, đứng đầu là chính cái đường CLI dat đã tự nêu.
+
+Không đụng file nào thuộc `docs/Reports/Plan50Query.md` (giao cho teammate máy 32 GB):
+`aic_make_gt.py`, `aic_gt_variants.py`, `aic_search.py`, `queries_*.jsonl`, `Plan4GB.md`,
+`HuongDanViet30Query.md`, `PlanCompetition.md` — không file nào trong số đó bị chạm.
+
+## 21.2 Trạng thái trước fix — bằng chứng tái hiện
+
+Năm cấu hình, chạy trên code tại `143b810` (đầu nhánh trước vòng 5) trước khi sửa dòng nào,
+`.venv` Python 3.12:
+
+```
+[R5-01a] CLI pack 1 query vs manifest debug 1 query -> exit=0 zip_exists=True
+[R5-01b] CLI pack 20 query vs query_manifest_qa_trake.jsonl (rehearsal, không phải official)
+         -> exit=0 files_written=20
+[R5-03] AIC_EXPECTED_QUERIES='one hundred' -> import backend.api.aic_routes crash,
+        traceback thô "ValueError: invalid literal for int()", không nêu tên biến
+[R5-04] /export debug_export=true -> HTTP 200 upload_ready=False
+        dir='ui_export_20260810-150351' zip='submission.zip'   <- giống hệt tên thật
+[R5-05] manifest cùng path, cùng count=100, nội dung ghi đè khác nhau
+        -> real_sha=98d6e80ba4f3 debug_sha=40ac2993ae18 (khác nhau, nhưng code cũ không nhìn)
+
+5 passed in 4.26s   (script tấn công, mỗi test PASS nghĩa là tái hiện được lỗ)
+```
+
+R5-01a/b là nặng nhất: **CLI packer không có khái niệm "official manifest" nào cả**. Không
+validator, không `upload_ready`, in `wrote N file(s)` và `return 0` — đúng những gì cổng
+R4-01 vừa vá ở `/export`. Và runbook §8 hàng "Không vào được UI" **chính là chỗ bảo operator
+chuyển sang đường CLI này**, tức là cổng biến mất đúng lúc căng nhất.
+
+## 21.3 Fix batches
+
+| Batch | Sev | Trạng thái | Kết quả chính |
+|---|:--:|---|---|
+| `R5-01` CLI packer không có cổng | **P0** | **FIXED** | `backend/aic/official.py` mới: `load_official_config()` + `is_official_manifest()` thuần, dùng chung bởi `/export` **và** `aic_pack_submission.py`. Packer thêm `--debug-pack`, từ chối exit 2 trước khi ghi byte nào nếu manifest không official; pack xong tự chạy validator chính thức + ghi `pack_verdict.json` cạnh ZIP, cùng tên trường với `export_manifest.json` |
+| `R5-02` UI/server bất đồng về manifest chính thức | P1 | **FIXED** | `GET /api/aic/config` (async, không đọc file, không gọi `get_service()`) trả `official_manifest`/`expected_queries`/pin; frontend fetch lúc mount, fallback hằng số + banner khi fetch lỗi; viền ô manifest đổi từ so sánh chuỗi thô sang `normalisePath` |
+| `R5-03` env sai kiểu crash lúc import | P2 | **FIXED** | `load_official_config()` bắt `ValueError`, raise `RuntimeError` nêu tên biến + giá trị đọc được + ví dụ hợp lệ; chặn luôn `< 1` |
+| `R5-04` ZIP debug/thật không phân biệt trên đĩa | P1 | **FIXED** | Debug export → thư mục `ui_export_DEBUG_<stamp>`, ZIP `submission_DEBUG_DO_NOT_UPLOAD.zip`, kèm `DO_NOT_UPLOAD.txt`. CLI debug pack tương tự. `zip_sha256` không đổi (đổi tên không đổi nội dung) |
+| `R5-05` danh tính manifest chỉ nhìn path+count, chưa nhìn nội dung | P2 | **FIXED** | `AIC_OFFICIAL_MANIFEST_SHA256` tuỳ chọn; không đặt = hành vi cũ (không hồi quy), đặt rồi thì sha phải khớp. Dùng chung cho cả API lẫn CLI |
+| `R5-06` CI không chạy test frontend / không canh cây bằng chứng | P2 | **FIXED** | 2 job CI mới: `aic-frontend` (`npm ci` · `tsc -b` · `eslint` · `npm run test`), `aic-evidence` (`sha256sum -c runs/EVIDENCE_SHA256.txt`) |
+| `R5-07` runbook chưa ai đi thử (nửa) | P1 | **PARTIAL** | Đi §4→§6→§9 qua `TestClient` với gói 100 query tổng hợp (không phải kết quả search thật) — xem §21.8 về nửa còn thiếu |
+
+## 21.4 Các thay đổi hệ thống quan trọng
+
+* **Một luật, hai đường vào.** `backend/aic/official.py` là nơi duy nhất định nghĩa "manifest
+  chính thức là gì" — hàm thuần, không đọc env bên trong, để `/export` (module-level
+  `OFFICIAL_MANIFEST`/`EXPECTED_QUERY_COUNT` mà 65 test cũ monkeypatch trực tiếp) và CLI
+  packer gọi cùng một logic mà không đứa nào phải đọc lại env theo cách của đứa kia.
+* **Đường CLI giờ siết ngang `/export`.** Manifest không official → exit 2, không byte nào
+  được ghi, trước cả `--dry-run`. `--allow-partial` không còn ngụ ý debug — pack thiếu câu
+  trên manifest official vẫn pack được, chỉ là `upload_ready=false`.
+* **`pack_verdict.json` — một trường để đọc, hai đường tạo ra nó.** Cùng tên trường với
+  `export_manifest.json` (`manifest_sha256`, `manifest_is_official`, `debug_export`,
+  `coverage_ok`, `upload_ready`), nên runbook §8 "chuyển sang CLI khi UI hỏng" không còn
+  nghĩa là "đổi cách đọc phán quyết".
+* **Debug và thật không còn giống nhau trên đĩa.** Tên thư mục, tên ZIP, và một
+  `DO_NOT_UPLOAD.txt` — không chỉ `export_manifest.json`/`pack_verdict.json`, thứ không đi
+  theo khi ZIP bị copy ra khỏi `runs/`.
+* **UI đọc cấu hình từ server, không mang bản sao riêng.** `exportGate.ts` từng hardcode
+  `OFFICIAL_MANIFEST` — đổi `AIC_OFFICIAL_MANIFEST` ngày thi (đúng cách runbook §4 bảo làm)
+  sẽ khiến UI tự chặn theo giá trị cũ. Giờ UI fetch `/api/aic/config`, và nói rõ bằng banner
+  khi đang dùng giá trị fallback vì fetch lỗi.
+* **Danh tính có thể ghim tới nội dung, không chỉ path+count.** Tuỳ chọn — mặc định tắt,
+  không hồi quy bất kỳ hành vi nào của vòng 3/4.
+* **Một phát hiện phụ, không phải lỗi:** ZIP nộp bài **byte-reproducible trên cùng một máy**,
+  nhưng **không** byte-reproducible **giữa hai máy khác nhau** — vì DEFLATE/zlib không cam
+  kết cùng output nén cho cùng input giữa các bản build khác nhau. Repack
+  `runs/t1_service/service_fused_typed_en.csv` trên máy này (chạy cả code cũ lẫn code mới,
+  hai kết quả **giống hệt nhau**) ra `777f457f…`/60.609 byte — khác `8db2da45…`/60.986 byte
+  đã commit. Per-file: CRC32 và nội dung CSV giải nén **khớp 100%** ở cả 100 file. Bất biến
+  đúng là *nội dung từng file*, không phải *sha256 của cả ZIP* — điều này không được nêu rõ
+  ở §18–§20 vì chưa ai repack trên máy thứ hai để thấy nó.
+
+## 21.5 Verification sau fix
+
+### Targeted tests
+
+```
+tests/test_aic_service_api.py       70 passed   (65 trước vòng này, +5)
+tests/test_aic_pack_submission.py   11 passed   (8 trước vòng này,  +3)
+tests/test_aic_official.py          17 passed   (file mới)
+frontend: tsc -b 0 · eslint 0 · 42 test (38 trước vòng này, +4)
+```
+
+### Test có tự chứng minh là bắt được lỗi không — ba lần hoàn nguyên riêng
+
+**(a) `backend/api/aic_routes.py` + `aic_models.py`** (`git stash` về `143b810`, chạy đúng 5
+test mới liên quan tới `/config` và cổng R5-04/05):
+
+```
+5 failed, 1 passed, 64 deselected
+FAILED test_debug_export_gets_a_distinguishable_directory_and_zip_name
+FAILED test_a_content_swapped_official_manifest_is_refused_when_a_sha_pin_is_set
+FAILED test_config_endpoint_reports_the_shipped_manifest_identity        404 != 200
+FAILED test_config_endpoint_reflects_an_overridden_manifest              AttributeError
+FAILED test_config_endpoint_does_not_touch_the_service                   404 != 200
+```
+
+**(b) `scripts/aic_pack_submission.py`** (hoàn nguyên về `143b810`, chạy cả file):
+
+```
+5 failed, 6 passed
+FAILED PackCoverageTests::test_allow_partial_is_the_explicit_way_to_pack_a_subset
+FAILED PackCoverageTests::test_complete_pack_exits_zero
+FAILED PackOfficialManifestGateTests::test_a_non_official_manifest_is_refused_and_writes_nothing
+FAILED PackOfficialManifestGateTests::test_debug_pack_writes_but_is_never_upload_ready
+FAILED PackOfficialManifestGateTests::test_the_real_official_manifest_reaches_upload_ready
+```
+
+Đường CLI trước fix còn không nhận `--debug-pack` (`argparse: unrecognized arguments`) —
+đúng nghĩa "cổng chưa từng tồn tại", không phải "cổng có bug".
+
+**(c) `backend/aic/official.py` gỡ khỏi cây** (di chuyển ra ngoài, chạy `test_aic_official.py`):
+
+```
+ERROR collecting tests/test_aic_official.py
+ModuleNotFoundError: No module named 'backend.aic.official'
+```
+
+**(d) `frontend/src/aic/exportGate.ts`** (`git stash`, chạy 4 test R5-02 mới):
+
+```
+3 failed, 1 passed
+✖ blocks against the server-reported manifest, not the compiled default
+✖ exportBlockedReason threads officialManifest through to the manifest check
+✖ normalises the officialManifest side too (./ and backslash spellings)
+✔ falls back to OFFICIAL_MANIFEST when no server value is given   <- đúng là phải xanh:
+  test này canh hành vi tham số mặc định, không canh cổng bị hoàn nguyên
+```
+
+Cả bốn lần hoàn nguyên đều `git stash pop` lại ngay sau khi ghi số, cây làm việc không đổi.
+
+### Đường thật vẫn thông (case G kiểu vòng 4)
+
+```
+CLI: 100-query pack vs OFFICIAL manifest, không cờ nào -> upload_ready=True
+     (repack runs/t1_service/service_fused_typed_en.csv qua packer mới)
+API: 100-query pack (tổng hợp) vs OFFICIAL manifest -> upload_ready=True
+     (runs/t7_runbook_walkthrough — xem §21.8)
+```
+
+### Hồi quy định dạng nộp bài — có một khác biệt cần nói rõ
+
+```
+runs/t4_rehearsal/submission.zip (đã commit) : 8db2da4526f5…, 60.986 byte
+repack trên máy này (code cũ VÀ code mới)    : 777f457f53a8…, 60.609 byte
+```
+
+Hai hash khác nhau, nhưng **không phải hồi quy**: nội dung 100 file CSV giải nén từ hai ZIP
+**giống hệt nhau từng byte** (đối chiếu trực tiếp bằng `zipfile`, không suy từ CRC), và chạy
+**đúng code cũ** (`143b810`, chưa sửa gì) trên máy này ra **cùng con số** `777f457f…` — tức
+chênh lệch tới từ zlib/Python build khác nhau giữa máy này và máy sinh ra bằng chứng gốc, có
+từ trước vòng 5, không phải do vòng 5 gây ra. Bất biến đúng để kiểm là nội dung từng file
+(§21.4), không phải sha256 của cả ZIP khi so sánh **giữa hai máy** — trên **cùng một máy**
+hash vẫn tái lập được (đã kiểm hai lần liên tiếp, khớp tuyệt đối).
+
+### Full regression
+
+```
+pytest -q (toàn repo)
+662 passed, 1 skipped, 1 warning, 12 subtests passed   exit 0
+```
+
+| Mốc | Test | Do đâu |
+|---|---:|---|
+| sau vòng 4 + rebase (`143b810`) | 637 | mốc §20.5 |
+| sau vòng 5 | **662** | +25 = 17 (`test_aic_official.py` mới) + 3 (packer gate) + 5 (routes: config x3, R5-04, R5-05) |
+
+Gate: `ruff check backend/ scripts/ pipelines/ tests/` exit 0 · `ruff format --check` 166
+file exit 0 · `python -m compileall` exit 0 · `git diff --check` exit 0 · frontend `tsc -b`
+exit 0 · `eslint .` exit 0.
+
+## 21.6 Regression status
+
+| Vùng | Trạng thái | Căn cứ |
+|---|---|---|
+| Retrieval / fusion | không đổi | không sửa file nào của `backend/aic/{retrieval,fusion,densify}.py` |
+| Nội dung CSV/định dạng nộp bài | không đổi | 100/100 file giải nén khớp byte-cho-byte với bản đã commit |
+| sha256 của cả ZIP | **không so sánh được giữa hai máy** | DEFLATE không cam kết output giống nhau cross-machine — xem §21.4/21.5 |
+| `/export` | siết thêm 2 cổng | debug naming (R5-04), sha pin tuỳ chọn (R5-05) — cả hai đều không hồi quy đường mặc định |
+| CLI packer | từ "không cổng" thành ngang hàng `/export` | R5-01, test case G-tương-đương chứng minh đường thật vẫn thông |
+| UI operator | thêm 1 fetch lúc mount + 1 banner fallback | `/api/aic/config`, banner "USING BUILT-IN MANIFEST CONFIG" |
+| CI | +2 job | `aic-frontend`, `aic-evidence` — trước đây 38 rồi 42 test frontend chỉ chạy tay |
+| Test cũ `test_aic_pack_submission.py` | phải khai báo official | `_declare_official()` thêm vào mọi test trước đó pack được — hệt kiểu `_make_official()` bên `test_aic_service_api.py` |
+
+## 21.7 Findings Remaining
+
+| Severity | Vòng 5 phát hiện | Còn lại |
+|---|---:|---:|
+| P0 | 1 | 0 *(xem cảnh báo dưới — cùng một câu, lặp lần thứ tư)* |
+| P1 | 3 | 0 |
+| P2 | 3 | 0 |
+
+⚠️ **Bốn vòng liên tiếp, cùng một cấu trúc.** §18.7, §19.7, §20.7 đều viết "P0 còn lại: 0"
+rồi bị vòng sau bác — không phải vì người sửa gian dối, mà vì "P0 = 0" luôn chỉ đúng với
+**danh sách finding của vòng đó**, và bị đọc nhầm thành đúng với **hệ thống**. Vòng 5 không
+đổi được quy luật này chỉ bằng cách tự nói nó "đã tấn công đủ" — chỉ vòng sau, làm đúng việc
+tấn công lại, mới trả lời được câu đó.
+
+DoD vẫn Partial vì lý do không phải code (T2 máy 4 GB, T4 portal, T5 phiên GPU, T6 OCR) —
+giữ nguyên như §20.7. T7 (runbook đi thật) đổi từ "chưa làm" thành **nửa đã đi** (§21.8).
+
+## 21.8 Còn lại — không sửa bằng code được
+
+| Hạng mục | Cần gì |
+|---|---|
+| T2/T4/T5/T6, định dạng nộp 2026 | Như §20.7/§18/§19 — chưa đổi |
+| **T7 nửa `/search`** | Máy 32 GB thật: đi §1→§3 của runbook với một search thật, đối chiếu banner STALE REVIEW / NOT SAVED TO THIS BROWSER trên DOM thật (walkthrough này chỉ chứng minh được các banner đó *tồn tại trong code*, không phải *hiện đúng trên màn hình*), rồi nối vào đúng gói 100 query mà `runs/t7_runbook_walkthrough` đã đi hết nửa sau |
+| Cross-machine ZIP hash | Nếu quy trình nghiệm thu cần so `submission.zip` sha256 **giữa hai máy khác nhau**, phải chuẩn hoá zlib/Python build trước, hoặc đổi bất biến kiểm sang per-file CRC32 (script đã có trong phiên làm việc này, chưa đóng gói thành lệnh) |
+| `runs/ui_export_20260810-154433_t7_walkthrough/` | **Không phải bài nộp** — dữ liệu tổng hợp (`L21_V001`, `frame_id=1000+i` cho mọi query). Có `SYNTHETIC_DO_NOT_UPLOAD.txt` cạnh ZIP. Giữ lại làm bằng chứng cho §21.2/21.5, không dùng cho việc khác |
+
+Không upload bài thật trước khi có uỷ quyền rõ ràng và một lượt diễn tập trên portal.
+
+## 21.9 Plan32GB Verdict (hiện hành)
+
+**`COMPLETE_WITH_RESIDUAL_RISKS` về phần code — đường CLI giờ ngang hàng `/export`, và nửa
+runbook (`/export`) đã có người ngoài-viết-code-về-mặt-hình-thức (một script, không phải một
+người) đi qua tới `upload_ready: true`.**
+
+Vòng 5 đóng lỗ CLI packer — lỗ nặng nhất còn lại, vì nó nằm đúng ở đường lùi mà runbook §8
+tự khai là an toàn. Nhưng giữ nguyên khuyến nghị của §20.9: **đừng nghiệm thu dựa trên câu
+"P0 = 0"**. Bốn vòng liên tiếp câu đó sai theo cùng một cách; cách nghiệm thu đúng vẫn là tự
+dựng một cấu hình `/export` **và** một lệnh CLI packer chưa ai thử, xem `upload_ready` /
+exit code có giữ được không.
+
+Một phát hiện nên đưa vào quy trình nghiệm thu kể từ vòng này: **đừng so sánh sha256 của cả
+ZIP nộp bài giữa hai máy khác nhau** — DEFLATE không cam kết điều đó, và một cảnh báo sai về
+"định dạng đã đổi" tốn thời gian điều tra hơn cả một finding thật. Trên cùng một máy, hash
+vẫn là bằng chứng hợp lệ.
+
+Rủi ro còn lại vẫn không phải lỗi code: chưa có ảnh keyframe BTC, chưa có phiên GPU, chưa có
+ground truth Q&A/TRAKE, chưa có máy 4 GB, định dạng nộp 2026 chưa được BTC xác nhận, và nửa
+`/search` của runbook vẫn cần một lượt đi thật trên máy 32 GB bởi người không viết code.
 
 Không upload bài thật trước khi có uỷ quyền rõ ràng và một lượt diễn tập trên portal.

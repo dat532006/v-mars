@@ -250,12 +250,38 @@ Hai vòng review, hai lỗ ở đúng chỗ này:
   không", mà không thiếu thật.
 
 ⚠️ Nếu BTC phát một bộ query khác 100 câu, **không** sửa code: đặt biến môi trường trước
-khi chạy server, và giá trị đó được ghi vào `export_manifest.json` của mọi lần xuất.
+khi chạy server, và giá trị đó được ghi vào `export_manifest.json` của mọi lần xuất. Từ
+review round 5, ba biến này được đọc bởi **cả** `/api/aic/export` **lẫn**
+`aic_pack_submission.py` qua cùng một hàm (`backend/aic/official.py`), nên đặt một lần là
+đủ cho cả hai đường:
 
 ```powershell
 $env:AIC_OFFICIAL_MANIFEST = "data/eval/query_manifest_btc.jsonl"   # mặc định
 $env:AIC_EXPECTED_QUERIES  = "100"                                  # mặc định
+$env:AIC_OFFICIAL_MANIFEST_SHA256 = ""                               # tuỳ chọn, mặc định trống = không ghim nội dung
 ```
+
+Đặt sai kiểu (`AIC_EXPECTED_QUERIES` không phải số) giờ báo lỗi rõ ràng thay vì traceback:
+`RuntimeError: AIC_EXPECTED_QUERIES must be a positive integer ..., got 'x'`.
+
+### 🔴 Đường CLI giờ chạy đúng cổng này, không còn là đường lùi không cổng
+
+Trước review round 5, `aic_pack_submission.py` nhận `--manifest` bất kỳ, không chạy
+validator, không có khái niệm `upload_ready`, và exit 0 ngay cả khi manifest là một file
+debug 1 query. Đây chính là đường mà hàng "Không vào được UI" ở §8 bảo operator chuyển
+sang — nghĩa là cổng danh tính biến mất đúng lúc căng nhất.
+
+Giờ packer chạy **cùng cổng** với `/api/aic/export`:
+
+* Manifest không phải `AIC_OFFICIAL_MANIFEST` ở đúng `AIC_EXPECTED_QUERIES` query → từ chối
+  **exit 2, không ghi byte nào**, trước cả `--dry-run`.
+* Cần pack một manifest không chính thức (thử nghiệm, không phải bài nộp) → thêm cờ
+  `--debug-pack`. Gói vẫn được ghi ra để soi, nhưng `pack_verdict.json` ép
+  `upload_ready: false` vĩnh viễn, và một `DO_NOT_UPLOAD.txt` nằm cạnh ZIP.
+* Sau khi pack (có `--zip` hay không), packer tự chạy validator chính thức và ghi
+  **`pack_verdict.json`** cạnh ZIP — cùng tên trường với `export_manifest.json`
+  (`manifest_sha256`, `manifest_is_official`, `expected_queries`, `debug_pack`,
+  `coverage_ok`, `upload_ready`). Chỉ đọc đúng một trường: `upload_ready`, giống hệt UI.
 
 Tương đương bên CLI, kèm thời gian đo trên gói đủ 100 query:
 
@@ -263,9 +289,21 @@ Tương đương bên CLI, kèm thời gian đo trên gói đủ 100 query:
 |---|---|---:|---:|
 | prequal nội bộ | `validate_submission.py … --prequal --expect-slots 100 --strict-slots` | 0 | 2,51 s |
 | dry-run pack | `aic_pack_submission.py … --dry-run` | 0 | 0,36 s |
-| pack thật | `aic_pack_submission.py … --zip …` | 0 | 2,66 s |
+| pack thật (kèm cổng danh tính + `pack_verdict.json`) | `aic_pack_submission.py … --zip …` | 0 | 2,66 s |
 | validator chính thức | `validate_submission.py … --format official_zip` | 0 | 0,36 s |
 | **tổng pack→validate** | | | **5,89 s** |
+
+Manifest không official mà quên `--debug-pack`:
+
+```
+ERROR: this pack is not being judged against the official manifest
+(data/eval/query_manifest_btc.jsonl, 100 queries): got runs/debug_one.jsonl with 1 queries.
+Coverage against a smaller manifest is not coverage — a one-query pack covers a one-query
+manifest completely. Point --manifest at the official manifest, or pass --debug-pack to
+pack a deliberate debug pack (which can never be upload-ready).
+```
+
+exit 2, không thư mục nào được tạo — cùng thông điệp gốc với 422 của `/api/aic/export`.
 
 ---
 
@@ -364,7 +402,8 @@ hoặc ~20 phút nếu mọi query đều chạy NMT sống. Cả hai đều v�
 | so400m không nạp được | Chỉ arm1: CLIP + objects, p50 134 ms, mốc tham chiếu **0.3920**. Gắn nhãn `FALLBACK_CLIP_ONLY`. |
 | Object index fail integrity | Bỏ `--use-objects`; **không bao giờ** dùng `--skip-objects-hash-check`. Mốc không objects ≈ 0.3860. |
 | Không có bản dịch và không ai gõ nổi tiếng Anh | arm3 (VI thuần) vẫn trả lời một mình, mốc **0.3420**. |
-| Không vào được UI | Đường CLI đầy đủ trong [tongketfinaltest.md](tongketfinaltest.md) §8 tái lập 0.5240 không cần giao diện. ⚠️ Đường CLI sinh lại **thứ tự máy** — công người duyệt mất. Trước khi chuyển sang CLI, chụp/chép `runs/ui_export_*/reviewed_ranked.csv` gần nhất: nó là `aic_ranked_csv`, `aic_pack_submission.py` nhận trực tiếp. |
+| Không vào được UI | Đường CLI đầy đủ trong [tongketfinaltest.md](tongketfinaltest.md) §8 tái lập 0.5240 không cần giao diện. ⚠️ Đường CLI sinh lại **thứ tự máy** — công người duyệt mất. Trước khi chuyển sang CLI, chụp/chép `runs/ui_export_*/reviewed_ranked.csv` gần nhất: nó là `aic_ranked_csv`, `aic_pack_submission.py` nhận trực tiếp. Từ review round 5, `aic_pack_submission.py` chạy **cùng cổng danh tính manifest** với `/api/aic/export` (§4) — không còn là đường lùi không kiểm; đọc `pack_verdict.json` cạnh ZIP đúng như đọc `export_manifest.json`. |
+| CLI packer báo `not being judged against the official manifest`, exit 2 | Y hệt lỗi 422 của `/export` (§4), chỉ khác đường vào. `--manifest` không trỏ đúng `AIC_OFFICIAL_MANIFEST` ở đúng `AIC_EXPECTED_QUERIES` query. Sửa `--manifest`, hoặc thêm `--debug-pack` nếu **thật sự** đang debug — gói đó `pack_verdict.json` sẽ ép `upload_ready: false` vĩnh viễn. |
 | **Mất mạng** | Ảnh keyframe BTC không có trong checkout này, nên khung duyệt sống bằng thumbnail + deep link YouTube — mất mạng là **mất khả năng nhìn khung hình**. Đường lùi: duyệt bằng metadata (`title`, `pts_time`, `shot_id`, arm consensus) và **giữ nguyên thứ tự máy** khi không đủ căn cứ. Chuẩn bị trước: stage một bộ keyframe/thumbnail local vào `data/keyframes/<video_id>/<n:03d>.jpg` thì UI tự dùng ảnh local (`keyframe_available`). Đây là **thiếu dữ liệu**, không phải lỗi code. |
 | Banner **STALE REVIEW**, nút xuất bị khoá | Danh sách trên màn hình thuộc query/type khác với ô đang chọn (§3.2). Sửa lại query id/type cho khớp, hoặc bấm Search lại. Không có cách ép xuất — server cũng từ chối. |
 | Xuất báo `empty answer` / nút xuất khoá ở query Q&A | Ô đáp án rỗng. Đáp án rỗng ăn 0 điểm dù frame đúng. Điền rồi bấm `a` lại. |
@@ -377,9 +416,9 @@ hoặc ~20 phút nếu mọi query đều chạy NMT sống. Cả hai đều v�
 | Ô ảnh hiện `no image` | Ảnh keyframe chưa có trên máy (§3.3). Duyệt bằng link YouTube; hoặc tải phần ảnh của những video đang cần vào `data/keyframes/<video_id>/`. |
 | `/api/aic/status` không trả lời khi đang search | Không còn xảy ra từ 2026-08-10 (search chạy ở threadpool). Nếu vẫn thấy: đang chạy bản cũ — kiểm `git log -1`. |
 | Pipeline embed báo `was built with --model …` | Thư mục output đã có block của model khác. Dùng `--out` khác, hoặc `--overwrite` để encode lại từ đầu. **Đừng** ép chạy tiếp: trộn hai không gian embedding cho ra corpus mà vector và nhãn không khớp nhau. |
-| Xuất báo `not being judged against the official manifest` | Ô manifest không trỏ vào `data/eval/query_manifest_btc.jsonl`, hoặc file đó không còn đủ 100 dòng (bị ghi đè/cắt cụt). Sửa ô manifest; nếu file sai thì lấy lại bản BTC. Chỉ tick `debug export` khi **thật sự** đang debug — gói đó không nộp được. |
+| Xuất báo `not being judged against the official manifest` | Ô manifest không trỏ vào `data/eval/query_manifest_btc.jsonl`, hoặc file đó không còn đủ 100 dòng (bị ghi đè/cắt cụt), hoặc (nếu `AIC_OFFICIAL_MANIFEST_SHA256` đang đặt) nội dung file bị ghi đè dù path/số dòng vẫn đúng. Sửa ô manifest; nếu file sai thì lấy lại bản BTC. Chỉ tick `debug export` khi **thật sự** đang debug — gói đó không nộp được. Cùng lỗi, cùng cách sửa ở cả `/export` lẫn CLI packer. |
 | Verdict hiện `NOT UPLOAD-READY` mà không có lỗi validator nào | Đọc dòng `manifest: N/100 queries · official=…` ngay dưới. `official=false` nghĩa là đo sai thước; `debug_export=true` nghĩa là chính bạn đã tự loại gói này. |
-| BTC phát bộ query khác 100 câu | Đặt `$env:AIC_EXPECTED_QUERIES` (và `$env:AIC_OFFICIAL_MANIFEST` nếu đổi tên file) **trước** khi khởi động server, rồi kiểm lại `expected_queries` trong response. Không sửa code giữa đêm thi. |
+| BTC phát bộ query khác 100 câu | Đặt `$env:AIC_EXPECTED_QUERIES` (và `$env:AIC_OFFICIAL_MANIFEST` nếu đổi tên file) **trước** khi khởi động server, rồi kiểm lại `expected_queries` trong response (hoặc `GET /api/aic/config`). Không sửa code giữa đêm thi. Gõ sai kiểu (chữ thay vì số) giờ báo `RuntimeError` nêu rõ tên biến, thay vì làm API sập lúc khởi động với traceback không nói gì về nguyên nhân. |
 | Pipeline embed báo `no embed_run.json` | Thư mục có block từ trước khi có run stamp, không biết model nào sinh ra. `--overwrite` để chắc chắn, hoặc `--adopt-existing` nếu chắc chắn chúng đến từ đúng `--model` đang truyền. |
 
 ---
@@ -392,6 +431,9 @@ hoặc ~20 phút nếu mọi query đều chạy NMT sống. Cả hai đều v�
 - [ ] Không banner **NOT SAVED TO THIS BROWSER** (nếu có: gói chỉ sống trong tab này)
 - [ ] Ô manifest là **đúng** `data/eval/query_manifest_btc.jsonl` (không phải bản copy,
       không phải manifest debug), và `require complete coverage` đang bật
+      — đường dẫn hiển thị từ `GET /api/aic/config`, không phải hằng số cứng trong UI
+      *(nếu thấy banner "USING BUILT-IN MANIFEST CONFIG": fetch đó vừa lỗi — không tin viền
+      ô manifest cho tới khi banner biến mất)*
 - [ ] Ô **`debug export`** đang **tắt**
 - [ ] Response trả về `manifest_queries: 100` và `manifest_is_official: true`
       — đọc thẳng từ response, không suy từ đường dẫn trong ô nhập
@@ -413,4 +455,6 @@ hoặc ~20 phút nếu mọi query đều chạy NMT sống. Cả hai đều v�
 Đường CLI tương đương cho hai dòng đầu về cổng: `--prequal --expect-slots 100
 --strict-slots` (validator nội bộ) rồi `--format official_zip --query-manifest …`
 (validator chính thức) — **cả hai phải exit 0**, và giờ cả hai đều fail-closed về
-coverage.
+coverage. Từ review round 5, `aic_pack_submission.py` tự chạy validator chính thức và
+ghi `pack_verdict.json` — đọc đúng một trường `upload_ready` ở đó thay vì tự suy từ exit
+code + validator riêng lẻ, giống hệt cách đọc response của `/export`.
