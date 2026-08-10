@@ -30,7 +30,13 @@ Input (JSONL, one object per line)::
     {"query_id": "q2", "type": "qa",  "video_id": "L22_V010", "t": 12.0, "w": 1.5,
      "answers": ["màu đỏ"]}
     {"query_id": "t1", "type": "trake", "video_id": "L10_V010",
-     "events": [{"t": 4.0, "w": 0.5}, {"t": 6.2, "w": 0.5}, {"t": 9.0, "w": 0.5}]}
+     "events": [{"t": 4.0, "w_frames": 4}, {"t": 6.2, "w_frames": 4}]}
+
+``w`` is a half-width in **seconds**; ``w_frames`` is a half-width in **frames**
+and takes priority where both appear. Use ``w`` for KIS/QA (BTC's own Q&A example
+spans 101 frames, which is what ``w = 2.0`` gives) and ``w_frames`` for TRAKE,
+whose tolerance BTC states in frames -- ``w_frames = 4`` is 9 frames on 25.0,
+26.44, 29.97 and 30.0 fps alike, where ``w`` would silently differ per video.
 
 Output: ``data/eval/aic_ground_truth.jsonl`` in the exact schema
 ``GroundTruthStore.load`` parses — validated on the way out, so a bad row
@@ -77,6 +83,44 @@ def time_to_range(t: float, w: float, fps: float) -> list[int]:
     return [s, e]
 
 
+def frames_to_range(t: float, w_frames: int, fps: float) -> list[int]:
+    """``[s, e]`` for a moment at ``t`` +/- ``w_frames`` **frames** (fps-independent).
+
+    ``w`` is in seconds, so the same ``w`` yields a different number of frames on
+    every fps in the batch (25.0 / 26.44 / 29.97 / 30.0) -- but BTC states the
+    TRAKE tolerance in *frames* ("usually under 10", btc_email:19). Expressing the
+    half-width in frames makes the window mean the same thing on every video:
+    ``w_frames=4`` is exactly 9 frames everywhere.
+    """
+    if w_frames < 0:
+        raise ValueError(f"half-width w_frames must be >= 0, got {w_frames}")
+    center = round(t * fps)
+    return [max(0, center - w_frames), center + w_frames]
+
+
+def _half_width_frames(spec: dict, query_id: str) -> int | None:
+    """Validated ``w_frames`` from a row/event, or None if it does not use one."""
+    raw = spec.get("w_frames")
+    if raw is None:
+        return None
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        raise ValueError(f"{query_id}: w_frames must be a number, got {raw!r}")
+    if float(raw) != int(raw):
+        # Half a frame does not exist; rounding one silently would quietly widen
+        # or narrow the window the whole TRAKE score depends on.
+        raise ValueError(f"{query_id}: w_frames must be a whole number of frames, got {raw!r}")
+    return int(raw)
+
+
+def moment_to_range(spec: dict, fps: float, query_id: str) -> list[int]:
+    """``[s, e]`` for one annotated moment, ``w_frames`` taking priority over ``w``."""
+    t = float(spec["t"])
+    w_frames = _half_width_frames(spec, query_id)
+    if w_frames is not None:
+        return frames_to_range(t, w_frames, fps)
+    return time_to_range(t, float(spec.get("w", 0.0)), fps)
+
+
 def build_entry(row: dict, kmap: KeyframeMap) -> GroundTruthEntry:
     """Convert one timestamp row into a validated GroundTruthEntry."""
     query_id = row["query_id"]
@@ -92,7 +136,7 @@ def build_entry(row: dict, kmap: KeyframeMap) -> GroundTruthEntry:
     if qtype in ("kis", "qa"):
         if row.get("t") is None:
             raise ValueError(f"{query_id}: 't' is null -- still awaiting annotation")
-        ranges = [time_to_range(float(row["t"]), float(row.get("w", 0.0)), fps)]
+        ranges = [moment_to_range(row, fps, query_id)]
         out: dict = {"query_id": query_id, "type": qtype, "video_id": video_id, "ranges": ranges}
         if qtype == "qa":
             answers = row.get("answers") or []
@@ -106,9 +150,7 @@ def build_entry(row: dict, kmap: KeyframeMap) -> GroundTruthEntry:
         for ix, ev in enumerate(events):
             if ev.get("t") is None:
                 raise ValueError(f"{query_id}: event {ix} 't' is null -- still awaiting annotation")
-        event_ranges = [
-            time_to_range(float(ev["t"]), float(ev.get("w", 0.0)), fps) for ev in events
-        ]
+        event_ranges = [moment_to_range(ev, fps, query_id) for ev in events]
         out = {
             "query_id": query_id,
             "type": qtype,
@@ -128,6 +170,16 @@ def main() -> None:
     parser.add_argument("timestamps_file", help="JSONL of {query_id, type, video_id, t, w, ...}")
     parser.add_argument("-o", "--output", default=str(DEFAULT_OUT))
     parser.add_argument("--map-dir", default=str(DEFAULT_MAP_KEYFRAMES_DIR))
+    parser.add_argument(
+        "--only-type",
+        choices=("kis", "qa", "trake"),
+        default=None,
+        help="emit only rows of this type, so one timestamp file can produce a "
+        "per-type GT. aic_eval averages over every entry in the GT it is given, "
+        "so scoring a qa-only run against a mixed qa+trake GT divides by the wrong "
+        "denominator. Filtering happens before validation: rows of other types are "
+        "skipped entirely, not merely dropped from the output.",
+    )
     args = parser.parse_args()
 
     print(f"[aic_make_gt] loading map-keyframes from {args.map_dir} ...")
@@ -143,6 +195,8 @@ def main() -> None:
                 continue
             try:
                 row = json.loads(line)
+                if args.only_type is not None and row.get("type") != args.only_type:
+                    continue
                 entry = build_entry(row, kmap)
             except (json.JSONDecodeError, KeyError, ValueError) as exc:
                 problems.append(f"line {line_no}: {exc}")

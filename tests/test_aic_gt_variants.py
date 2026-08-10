@@ -90,6 +90,35 @@ class TestBuildVariant:
         mid, _ = build_variant(rows, kmap, "midpoint", None, seed=0)
         assert kf["q1"].gt.ranges != mid["q1"].gt.ranges
 
+    def test_width_frames_override_is_fps_independent(self):
+        rows = [{"query_id": "q1", "type": "kis", "video_id": "V1", "t": 2.0, "w": 0.5}]
+        for fps in (25.0, 30.0):
+            kmap = _kmap("V1", [10, 20, 30], fps=fps)
+            entries, problems = build_variant(rows, kmap, "keyframe", None, seed=0, width_frames=4)
+            assert not problems
+            ((s, e),) = entries["q1"].gt.ranges
+            assert e - s + 1 == 9, f"fps={fps} gave {e - s + 1} frames"
+
+    def test_seconds_sweep_overrides_a_row_that_already_carries_w_frames(self):
+        # The trap: w_frames wins over w in aic_make_gt, and every TRAKE row has
+        # one. If --width-seconds did not clear it, the sweep would report the
+        # identical range at every width -- a flat curve that looks like a result.
+        kmap = _kmap("V1", [10, 20, 30])
+        rows = [
+            {
+                "query_id": "t1",
+                "type": "trake",
+                "video_id": "V1",
+                "events": [{"t": 2.0, "w_frames": 4}],
+            }
+        ]
+        narrow, _ = build_variant(rows, kmap, "keyframe", width=0.5, seed=0)
+        wide, _ = build_variant(rows, kmap, "keyframe", width=2.0, seed=0)
+        assert narrow["t1"].gt.event_ranges != wide["t1"].gt.event_ranges
+        # fps=10: w=0.5s -> +/-5 frames, w=2.0s -> +/-20 frames around frame 20.
+        assert narrow["t1"].gt.event_ranges == ((15, 25),)
+        assert wide["t1"].gt.event_ranges == ((0, 40),)
+
     def test_bad_row_is_collected_as_a_problem_not_raised(self):
         kmap = _kmap("V1", [10, 20, 30])
         rows = [{"query_id": "q1", "type": "kis", "video_id": "MISSING", "t": 2.0, "w": 0.5}]

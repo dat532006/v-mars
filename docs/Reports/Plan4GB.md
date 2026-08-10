@@ -14,7 +14,8 @@
 |---|---|
 | **Câu hỏi lớn nhất** | *"Làm hết mọi việc trong backlog thì có chắc tiệm cận tuyệt đối không?"* → **Không.** Xem §1 — nhưng lý do thật khác hẳn cái mình vẫn nghĩ |
 | **Việc số 1 của máy 4 GB** | **U1: annotate GT Q&A + TRAKE bằng YouTube.** Không cần ảnh keyframe — `media-info` có `watch_url` cho **cả 873 video** |
-| **Phần thưởng kép của U1** | Vừa lấp lỗ hổng lớn nhất (0 GT cho 2/3 loại task), vừa sinh ra **GT không thiên vị** — thứ mà GT hiện tại về mặt cấu tạo không thể có |
+| **Phần thưởng kép của U1** | Vừa lấp lỗ hổng lớn nhất (0 GT cho 2/3 loại task), vừa sinh ra GT **không thiên vị theo lưới keyframe** — thứ mà GT hiện tại về mặt cấu tạo không thể có (nhưng vẫn phải tự gỡ thiên vị **chọn cảnh** — xem cảnh báo ở §U1) |
+| **Trạng thái U1 (2026-08-10)** | **20 skeleton chờ annotate, 0 GT.** Mọi `t` = `null`. Chạy thật hôm nay: `FAIL: 20 bad row(s); no output written`. Quy trình thay thế: [Plan50Query.md](Plan50Query.md) |
 | **Việc rẻ nhất, lời nhất** | **U3: hỏi BTC Q-01.** Không tốn một watt nào, mà quyết định giữa điểm ~0,35 và ~0,04 |
 | **Máy 4 GB có phải phế không** | Không. 5/9 việc dưới đây **không thể** làm trên máy khỏe hơn cho nhanh — chúng là việc người, việc luật, việc code |
 
@@ -159,12 +160,20 @@ trường `watch_url` cho **cả 873 video**:
 → Xem thẳng trên YouTube, tua tới khoảnh khắc, ghi lại `t`. **Không cần một GB
 đĩa nào.**
 
-#### 🎁 Phần thưởng không ngờ: GT này **không thiên vị**
+#### 🎁 Phần thưởng không ngờ: GT này **không thiên vị theo lưới keyframe**
 
 GT hiện tại lệch vì quy trình là *mở ảnh keyframe ra xem rồi ghi `t`* → 86/100 mốc
 rơi **chính xác** lên keyframe BTC phát. Annotate từ YouTube thì người tua tới một
-khoảnh khắc **bất kỳ** — đúng cách BTC ra đề. **GT sinh ra từ U1 là GT sạch đầu
-tiên của dự án**, và nó cũng dùng lại được cho KIS.
+khoảnh khắc **bất kỳ** — đúng cách BTC ra đề. GT sinh ra từ U1 gỡ được **đúng một**
+thiên vị đó, và nó cũng dùng lại được cho KIS.
+
+> ⚠️ **Đừng đọc thành "GT sạch".** Gỡ thiên vị lưới keyframe không gỡ thiên vị
+> **chọn cảnh**. 20 skeleton đầu tiên chọn khoảnh khắc theo nhãn object detector,
+> và nhãn đó **sai** chứ không chỉ lệch: tại `L21_V001` `t = 752.833` detector gán
+> `Fish` + `Marine mammal`, khung hình thật là **rùa biển** trong phóng sự bảo tồn
+> (xem [Plan50Query.md §1.5](Plan50Query.md)). Query viết từ nhãn đó hỏi "loại hải
+> sản là gì" cho một cảnh **không có hải sản**. ⇒ Chọn cảnh phải độc lập với
+> detector, và **mọi query viết sau khi đã xem khung hình thật**.
 
 #### Bước làm
 
@@ -209,19 +218,35 @@ OK  L30_V026  length= 182  last_pts= 177.08  diff=4.92  fps=25.0
 **Bước 2 — ghi timestamp** vào `data/eval/gt_timestamps_btc_qa_trake.jsonl`:
 
 ```json
-{"query_id": "q301", "type": "qa",    "video_id": "L21_V018", "t": 568.8, "w": 2.0}
-{"query_id": "q321", "type": "trake", "video_id": "L22_V012", "events": [{"t": 120.5, "w": 2.0}, {"t": 143.0, "w": 2.0}, {"t": 201.7, "w": 2.0}]}
+{"query_id": "q301", "type": "qa",    "video_id": "L21_V018", "t": 568.8, "w": 2.0, "answers": ["06:44:26"]}
+{"query_id": "q361", "type": "trake", "video_id": "L22_V012", "events": [{"t": 120.5, "w_frames": 4}, {"t": 143.0, "w_frames": 4}, {"t": 201.7, "w_frames": 4}]}
 ```
+
+> ⚠️ Ba chỗ dễ sai trong hai dòng trên:
+> - **`answers` là bắt buộc với `qa`** — thiếu thì `aic_make_gt.py` fail cả file
+>   (`qa row needs a non-empty 'answers' list`), không phải cảnh báo.
+> - **Khối ID**: q301–q325 là Q&A, **TRAKE là q361–q375** (q311–q325 vẫn là Q&A —
+>   xem [HuongDanViet30Query.md](HuongDanViet30Query.md)). Đừng gán `type: trake`
+>   cho một id thuộc khối Q&A.
+> - **TRAKE dùng `w_frames`, không dùng `w`.** `w` tính bằng giây nên cùng một `w`
+>   ra số frame khác nhau trên 25.0 / 26.44 / 29.97 / 30.0 fps, trong khi luật BTC
+>   phát biểu bằng **frame**. `w_frames: 4` = đúng 9 frame trên mọi fps.
 
 **Bước 3 — sinh GT** (đọc fps thật từ map-keyframes, fail-closed):
 
 ```bash
+# GT gộp, và GT tách theo loại (aic_eval lấy trung bình trên TOÀN BỘ file GT nó
+# nhận, nên chấm một file qa-only bằng GT gộp là chia sai mẫu số)
 .venv/Scripts/python.exe scripts/aic_make_gt.py data/eval/gt_timestamps_btc_qa_trake.jsonl --map-dir data/map-keyframes-aic25-b1/map-keyframes -o data/eval/aic_ground_truth_qa_trake.jsonl
+.venv/Scripts/python.exe scripts/aic_make_gt.py data/eval/gt_timestamps_btc_qa_trake.jsonl --map-dir data/map-keyframes-aic25-b1/map-keyframes --only-type qa    -o data/eval/aic_ground_truth_qa.jsonl
+.venv/Scripts/python.exe scripts/aic_make_gt.py data/eval/gt_timestamps_btc_qa_trake.jsonl --map-dir data/map-keyframes-aic25-b1/map-keyframes --only-type trake -o data/eval/aic_ground_truth_trake.jsonl
 ```
 
-**Bước 4 — cập nhật manifest** `query_manifest_btc.jsonl` với `type` đúng cho từng query mới.
+**Bước 4 — cập nhật manifest** `query_manifest_qa_trake.jsonl` với `type` đúng cho
+từng query mới. (`query_manifest_btc.jsonl` là manifest **100 query KIS chính
+thức** — không thêm q3xx vào đó.)
 
-**DoD:** ≥20 Q&A + ≥20 TRAKE có GT · cổng căn thời gian pass cho mọi video dùng ·
+**DoD:** **25 Q&A + 25 TRAKE** có GT · cổng căn thời gian pass cho mọi video dùng ·
 `aic_eval.py` chạy được trên GT mới không lỗi.
 
 **Ước lượng: 3–5 ngày người.** Không cần máy khỏe. Đây là **công việc người**, và
@@ -238,11 +263,15 @@ Có GT rồi thì đo được. Cả hai nhánh chạy trên **corpus CLIP**, t�
 .venv/Scripts/python.exe scripts/aic_trake.py data/eval/queries_trake.jsonl -o runs/trake.csv
 
 # Q&A: search ra slot + phiếu review cho người điền đáp án
-.venv/Scripts/python.exe scripts/aic_search.py data/eval/queries_qa.jsonl --type qa --review-out runs/qa_review.csv -o runs/qa.csv
+#   (aic_search BẮT BUỘC --queries-file; chỉ aic_trake.py nhận positional)
+.venv/Scripts/python.exe scripts/aic_search.py --queries-file data/eval/queries_qa.jsonl --type qa --review-out runs/qa_review.csv -o runs/qa.csv
 .venv/Scripts/python.exe scripts/aic_apply_answers.py runs/qa.csv runs/qa_review.csv -o runs/qa_final.csv
 
-# Chấm
-.venv/Scripts/python.exe scripts/aic_eval.py runs/trake.csv --gt data/eval/aic_ground_truth_qa_trake.jsonl
+# Chấm — mỗi nhánh chấm bằng GT CỦA CHÍNH NÓ, không dùng GT gộp:
+#   --require-full-coverage mặc định ON -> trake.csv vs GT gộp 50 câu = exit 2
+.venv/Scripts/python.exe scripts/aic_eval.py runs/trake.csv    --gt data/eval/aic_ground_truth_trake.jsonl
+.venv/Scripts/python.exe scripts/aic_eval.py runs/qa_final.csv --gt data/eval/aic_ground_truth_qa.jsonl --matcher exact
+.venv/Scripts/python.exe scripts/aic_eval.py runs/qa_final.csv --gt data/eval/aic_ground_truth_qa.jsonl --matcher provisional
 ```
 
 **Cái cần tìm không phải là điểm — mà là chỗ vỡ.** Dự đoán sẽ lộ ra:
@@ -274,7 +303,14 @@ Xếp theo mức gấp, giữ nguyên từ `FinalTest.md` §6:
 
 ---
 
-### 🔴 U4 — Vá lỗ validator  *(rủi ro vận hành nặng nhất đang mở)*
+### ✅ U4 — Vá lỗ validator  *(ĐÃ XONG — mục này giữ lại làm hồ sơ)*
+
+> **Trạng thái thật (kiểm ngày 2026-08-10):** đã vá, fail-closed. Cả hai script
+> đều mặc định từ chối gói thiếu query, opt-out là **`--allow-partial`** (không
+> phải `--require-complete` như đề xuất ban đầu):
+> `scripts/aic_pack_submission.py:107,135` (`ERROR: refusing to pack an incomplete
+> submission; pass --allow-partial ...`) và `scripts/validate_submission.py:937,970`.
+> Phần dưới là mô tả lỗ hổng **lúc phát hiện**, giữ nguyên để truy vết.
 
 PR #57 §5 phát hiện: bỏ 10/100 query rồi pack + validate vẫn ra
 
