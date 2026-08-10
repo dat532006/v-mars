@@ -211,6 +211,43 @@ def run_query(
     return fill_slots_dense(candidates, spans, density_plan=density_plan)
 
 
+def run_query_from_vector(
+    query_vec: np.ndarray,
+    corpus,
+    media: MediaInfoStore,
+    spans: NeighborSpans,
+    density_plan: tuple[int, ...] = MAPPED_ONLY_DENSITY_PLAN,
+    objects: ObjectIndex | None = None,
+    lexical_text: str | None = None,
+    lexical_mode: str = DEFAULT_LEXICAL_MODE,
+    boost_weight: float = METADATA_BOOST_WEIGHT,
+    object_boost_weight: float = OBJECT_BOOST_WEIGHT,
+) -> list[SlotFrame]:
+    """Same pipeline as :func:`run_query`, minus the text-encode step (Plan4GB U6).
+
+    ``query_vec`` is already an L2-normalized vector from a precomputed
+    :class:`~backend.aic.query_embeddings.QueryEmbeddings` artifact -- no text
+    tower is loaded to produce it, which is the whole point on a machine that
+    cannot hold SigLIP2-so400m. Skips ``encode_chunked_query`` entirely rather
+    than routing through a fake encoder: the cached vector was already pooled
+    however the producer chose (its ``query_chunking`` is recorded on the
+    artifact), so re-chunking here would be a no-op at best and silently wrong
+    at worst.
+    """
+    candidates = retrieve_candidates(
+        query_vec,
+        corpus,
+        top_k=CANDIDATE_POOL_SIZE,
+        query_text=lexical_text or "",
+        media=media,
+        boost_weight=boost_weight,
+        objects=objects,
+        object_boost_weight=object_boost_weight,
+        lexical_mode=lexical_mode,
+    )
+    return fill_slots_dense(candidates, spans, density_plan=density_plan)
+
+
 def build_encoder(kind: str, corpus):
     """Build the query text encoder and reject a corpus/tower space mismatch.
 

@@ -46,6 +46,10 @@ from backend.aic.densify import (  # noqa: E402
 )
 from backend.aic.media_info import DEFAULT_MEDIA_INFO_DIR, MediaInfoStore  # noqa: E402
 from backend.aic.objects import DEFAULT_OBJECTS_INDEX_PATH, ObjectIndex  # noqa: E402
+from backend.aic.query_embeddings import (  # noqa: E402
+    QueryEmbeddingError,
+    load_query_embeddings,
+)
 from backend.aic.query_lang import query_texts, summarize_query_languages  # noqa: E402
 from backend.aic.retrieval import (  # noqa: E402
     DEFAULT_LEXICAL_MODE,
@@ -67,6 +71,7 @@ from backend.aic.service import (  # noqa: E402
     parse_density_plan,
     require_vietnamese_capable,
     run_query,
+    run_query_from_vector,
     warn_long_query,
     write_review_csv,
 )
@@ -89,6 +94,7 @@ __all__ = [
     "parse_density_plan",
     "require_vietnamese_capable",
     "run_query",
+    "run_query_from_vector",
     "warn_long_query",
     "write_review_csv",
 ]
@@ -215,10 +221,23 @@ def main() -> None:
         "to run Track B from a file with NO NMT loaded, while query_vi still drives "
         "the Vietnamese lexical boost.",
     )
+    parser.add_argument(
+        "--query-embedding-file",
+        help="Plan4GB U6: a precomputed query-embedding artifact (directory, or "
+        "its query_embeddings.npy) from scripts/aic_precompute_queries.py -- runs "
+        "the whole arm with NO text tower loaded (the SigLIP2-so400m arms cannot "
+        "load at all on a 4 GB machine). Batch mode only (--queries-file). "
+        "--encoder/--translate/--query-chunking are ignored: the vectors are "
+        "already pooled however the producer chose.",
+    )
     args = parser.parse_args()
 
     if not args.query and not args.queries_file:
         parser.error("provide a query string or --queries-file")
+    if args.query_embedding_file and not args.queries_file:
+        parser.error("--query-embedding-file requires --queries-file (no ad hoc single query)")
+    if args.query_embedding_file and args.query:
+        parser.error("--query-embedding-file is for batch mode only; drop the ad hoc query string")
 
     density_plan = parse_density_plan(args.density_plan)
     if any(d > 1 for d in density_plan):
@@ -261,11 +280,35 @@ def main() -> None:
                 "the object boost is inactive for the rest. Rebuild it from a complete "
                 "objects-aic25-b* download via pipelines/build_aic_objects.py"
             )
-    encoder = build_encoder(args.encoder, corpus)
-    print(
-        f"[aic_search] encoder={type(encoder).__name__} space={encoder.embed_space} "
-        f"(handles_vietnamese={getattr(encoder, 'handles_vietnamese', False)})"
-    )
+    query_embeddings = None
+    encoder = None
+    if args.query_embedding_file:
+        embedding_dir = Path(args.query_embedding_file)
+        if embedding_dir.suffix == ".npy":
+            embedding_dir = embedding_dir.parent
+        try:
+            query_embeddings = load_query_embeddings(embedding_dir)
+            query_embeddings.require_space(corpus.embed_space)
+        except QueryEmbeddingError as exc:
+            print(f"[aic_search] FATAL: precomputed query embeddings rejected: {exc}")
+            sys.exit(1)
+        print(
+            f"[aic_search] query embeddings: {len(query_embeddings)} vector(s) from "
+            f"{embedding_dir} space={query_embeddings.embed_space} "
+            f"model={query_embeddings.model_name!r} -- NO text tower loaded"
+        )
+        if args.query_chunking != DEFAULT_QUERY_CHUNKING:
+            print(
+                f"[aic_search] NOTE: --query-chunking {args.query_chunking!r} is ignored with "
+                "--query-embedding-file (producer already pooled: "
+                f"query_chunking={query_embeddings.query_chunking!r})"
+            )
+    else:
+        encoder = build_encoder(args.encoder, corpus)
+        print(
+            f"[aic_search] encoder={type(encoder).__name__} space={encoder.embed_space} "
+            f"(handles_vietnamese={getattr(encoder, 'handles_vietnamese', False)})"
+        )
     vi_resolver = None
     if args.translate:
         from backend.utils.translation import translate_vi_to_en
@@ -311,6 +354,18 @@ def main() -> None:
         vi_query_ids: list[str] = []
         with open(args.queries_file, encoding="utf-8") as handle:
             entries = [json.loads(line) for line in handle if line.strip()]
+        if query_embeddings is not None:
+            try:
+                query_embeddings.require_source(args.queries_file)
+                entry_ids = [
+                    str(e.get("id") or e.get("query_id"))
+                    for e in entries
+                    if e.get("id") or e.get("query_id")
+                ]
+                query_embeddings.require_covers(entry_ids)
+            except QueryEmbeddingError as exc:
+                print(f"[aic_search] FATAL: precomputed query embeddings rejected: {exc}")
+                sys.exit(1)
         # Collect every malformed entry instead of skipping silently, so the run
         # fails closed when it did not cover the whole query set (P1-08). A
         # per-entry ``type`` lets one mixed kis/qa file run in a single command.
@@ -324,8 +379,14 @@ def main() -> None:
             language_records.append(selected_texts)
             if selected_texts.vector_lang == "vi":
                 vi_query_ids.append(str(qid or f"line {line_no}"))
-                # Fail fast rather than submit a zero-scoring run (the 0.0000 bug).
-                require_vietnamese_capable(encoder, vi_query_ids)
+                if query_embeddings is None:
+                    # Fail fast rather than submit a zero-scoring run (the 0.0000
+                    # bug). Skipped for precomputed vectors: require_space above
+                    # already proved the tower that produced them handles this
+                    # space, and encoder is None here -- asking a None encoder
+                    # "handles_vietnamese" would reject a legitimately-covered
+                    # raw-VI query.
+                    require_vietnamese_capable(encoder, vi_query_ids)
             entry_type = entry.get("type", args.type)
             if not qid:
                 problems.append(f"line {line_no}: missing id/query_id")
@@ -337,21 +398,35 @@ def main() -> None:
                 problems.append(f"{qid}: unsupported type {entry_type!r} (use aic_trake for trake)")
                 continue
             warn_long_query(str(qid), vector_text, encoder)
-            slots = run_query(
-                qid,
-                vector_text,
-                encoder,
-                corpus,
-                media,
-                spans,
-                density_plan,
-                objects,
-                lexical_text=lexical_text,
-                lexical_mode=args.lexical_mode,
-                query_chunking=args.query_chunking,
-                boost_weight=args.boost_weight,
-                object_boost_weight=args.object_boost_weight,
-            )
+            if query_embeddings is not None:
+                slots = run_query_from_vector(
+                    query_embeddings.vector_for(str(qid)),
+                    corpus,
+                    media,
+                    spans,
+                    density_plan,
+                    objects,
+                    lexical_text=lexical_text,
+                    lexical_mode=args.lexical_mode,
+                    boost_weight=args.boost_weight,
+                    object_boost_weight=args.object_boost_weight,
+                )
+            else:
+                slots = run_query(
+                    qid,
+                    vector_text,
+                    encoder,
+                    corpus,
+                    media,
+                    spans,
+                    density_plan,
+                    objects,
+                    lexical_text=lexical_text,
+                    lexical_mode=args.lexical_mode,
+                    query_chunking=args.query_chunking,
+                    boost_weight=args.boost_weight,
+                    object_boost_weight=args.object_boost_weight,
+                )
             interpolated = count_interpolated(slots)
             level = "WARNING: " if interpolated else ""
             print(f"[aic_search] {level}slots: {len(slots)} total, {interpolated} interpolated")
@@ -372,11 +447,18 @@ def main() -> None:
             # tower would have raised in require_vietnamese_capable), so this is
             # informational, not a warning: raw-VI queries are being encoded by a
             # Vietnamese-capable tower ({encoder}).
-            print(
-                f"[aic_search] {len(vi_query_ids)}/{len(entries)} queries encoded from raw "
-                f"Vietnamese by {type(encoder).__name__} (multilingual space "
-                f"{encoder.embed_space})"
-            )
+            if query_embeddings is not None:
+                print(
+                    f"[aic_search] {len(vi_query_ids)}/{len(entries)} queries are raw Vietnamese, "
+                    f"served from precomputed vectors (space {query_embeddings.embed_space}, "
+                    f"model {query_embeddings.model_name!r})"
+                )
+            else:
+                print(
+                    f"[aic_search] {len(vi_query_ids)}/{len(entries)} queries encoded from raw "
+                    f"Vietnamese by {type(encoder).__name__} (multilingual space "
+                    f"{encoder.embed_space})"
+                )
 
         print(
             f"[aic_search] coverage: {len(query_answers)}/{len(entries)} entries produced "
