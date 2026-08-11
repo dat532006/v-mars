@@ -1,0 +1,284 @@
+# Nghiệm thu PR #59 — review round 6
+
+**Đối tượng:** PR #59 `Cuong/r5-submission-gate-parity`, HEAD `f802e30`.
+**Việc được giao:** đúng một ô còn bỏ trống trong test plan của PR #59 —
+
+> *Nghiệm thu: tự dựng một cấu hình `/export` **và** một lệnh CLI packer chưa ai thử (khuyến nghị của chính §20.9/§21.9 — đừng tin câu "P0 = 0")*
+
+**Verdict: BLOCKED.** 8 finding mới, trong đó 3 P1.
+
+Cổng danh tính manifest mà round 5 dựng (R5-01) **đứng vững**: không cấu hình nào tôi dựng ép được `upload_ready: true` lên một gói không xứng đáng, và đường nộp thật vẫn thông. Nhưng cả 8 finding đều nằm ở nửa còn lại của lập luận R5-04 — *"một ZIP trên đĩa sống lâu hơn cái JSON giải thích nó"*. Round 5 áp lập luận đó cho **duy nhất** nhánh `debug_export` của `/export`. Nhánh không-debug và toàn bộ đường CLI vẫn ghi ra file tên `submission.zip` không phân biệt được với bài nộp thật.
+
+Điểm khiến nó không phải là finding lý thuyết: **đường sinh ra tạo tác đó là luồng mặc định của UI, và là đúng lệnh mà runbook §8 tự viết cho người vận hành.**
+
+---
+
+## 1. Cách tái lập
+
+Harness được commit kèm, chạy được từ gốc repo, không đụng `runs/` (mọi thứ ghi vào thư mục tạm):
+
+```powershell
+$env:PYTHONUTF8="1"; .venv\Scripts\python.exe runs\t8_acceptance_round6\probe_submission_gate.py
+```
+
+Bản ghi lần chạy dùng cho báo cáo này: [`runs/t8_acceptance_round6/transcript.txt`](../../runs/t8_acceptance_round6/transcript.txt).
+
+Cấu hình official **để nguyên mặc định shipped**, không monkeypatch — đây là điểm khác biệt so với test suite, vốn phải tự cài manifest của mình qua `_make_official()`:
+
+```
+{"official_manifest": "data/eval/query_manifest_btc.jsonl", "expected_queries": 100,
+ "official_manifest_sha256_pin": ""}
+```
+
+Toàn bộ chạy trong git worktree tách rời; nhánh `Cuong/plan50query-gt-50-query` và repo chính không bị đụng.
+
+---
+
+## 2. Các con số PR #59 tự khai — đã chạy lại, đều đúng
+
+Không đọc test plan rồi tin. Chạy lại từng cái trên `f802e30`:
+
+| PR #59 khai | Đo lại được | |
+|---|---|:--:|
+| `pytest -q` → 662 passed, 1 skipped | `662 passed, 1 skipped, 1 warning, 12 subtests passed in 32.67s` | ✅ |
+| `ruff check` / `ruff format --check` exit 0 | `All checks passed!` · `168 files already formatted` | ✅ |
+| `sha256sum -c runs/EVIDENCE_SHA256.txt` → 453/453 | `OK count: 453` (file 457 dòng, 4 dòng đầu là comment) | ✅ |
+| frontend `npm run test` → 42 | `tests 42 · pass 42 · fail 0` | ✅ |
+
+Phần số liệu không có overclaim. Ghi nhận rõ, vì đây là dự án từng dính overclaim và ba round trước đều phải đính chính con số của chính mình.
+
+---
+
+## 3. Cổng R5-01 đứng vững — và không bắt nhầm
+
+Một cổng chặn sạch mọi thứ thì vô dụng: nó dạy người vận hành tick `debug export` cho xong việc. Nên kiểm cả hai chiều.
+
+**Chiều tấn công — không thủng:**
+
+| # | Cấu hình | Kết quả | |
+|---|---|---|:--:|
+| P7 | CLI packer, manifest không chính thức, không `--debug-pack` | exit 2, **không tạo thư mục nào** | ✅ |
+| X3 | `/export`, không manifest, `require_complete=true` | 422, `dirs_created=0` | ✅ |
+| P6 | env trỏ manifest debug + `AIC_EXPECTED_QUERIES=1` | `upload_ready=True` — **đúng thiết kế**, xem R6-08 | ⚠️ |
+
+**Chiều bắt nhầm — không bắt nhầm cái nào:**
+
+| # | Input hợp lệ của người vận hành | `manifest_is_official` | |
+|---|---|:--:|:--:|
+| X4 | 100 query, manifest chính thức, `require_complete=true` | True → `upload_ready=TRUE` | ✅ |
+| C1 | đường dẫn tuyệt đối tới manifest chính thức | True | ✅ |
+| C2 | `data/eval/QUERY_MANIFEST_BTC.jsonl` (hoa/thường) | True | ✅ |
+| C3 | `data\eval\query_manifest_btc.jsonl` (dấu `\`) | True | ✅ |
+| C4 | `data/eval/../eval/query_manifest_btc.jsonl` | True | ✅ |
+
+**Không bác finding nào của round 5.** R5-01 làm đúng việc của nó.
+
+---
+
+## 4. Finding
+
+### R6-01 · P1 · `/export` ghi gói KHÔNG upload-ready dưới đúng tên bài nộp thật
+
+**Đường đi:** nút export-một-query của UI, **mọi ô để nguyên mặc định** (`require_complete=true`, manifest = file chính thức). Đây là thao tác thường ngày: duyệt xong query nào thì export query đó.
+
+Chạy đúng chuỗi thao tác — export q101, q102, q103 lẻ, rồi export pack 100 query (`transcript.txt` §A):
+
+```
+UI1  HTTP 200  upload_ready=FALSE  dir=ui_export_20260811-002133_q101     zip=submission.zip  DO_NOT_UPLOAD.txt=False
+UI1  HTTP 200  upload_ready=FALSE  dir=ui_export_20260811-002133_q102     zip=submission.zip  DO_NOT_UPLOAD.txt=False
+UI1  HTTP 200  upload_ready=FALSE  dir=ui_export_20260811-002133_q103     zip=submission.zip  DO_NOT_UPLOAD.txt=False
+UI2  HTTP 200  upload_ready=TRUE   dir=ui_export_20260811-002133_pack100  zip=submission.zip  DO_NOT_UPLOAD.txt=False
+```
+
+Trên đĩa sau đó:
+
+```
+ui_export_20260811-002133_pack100   submission.zip   15822B   queries=100   marker=-   uploadable=True
+ui_export_20260811-002133_q101      submission.zip     180B   queries=  1   marker=-   uploadable=False
+ui_export_20260811-002133_q102      submission.zip     180B   queries=  1   marker=-   uploadable=False
+ui_export_20260811-002133_q103      submission.zip     180B   queries=  1   marker=-   uploadable=False
+```
+
+Bốn thư mục `ui_export_*`, bốn file tên **`submission.zip`**, **không file nào có marker**, đúng một file được phép nộp. Phân biệt chúng bắt buộc phải mở `export_manifest.json` — chính là thứ mà §20.7/R5-04 lập luận là **không** đi cùng ZIP khi người ta copy nó ra ngoài. Một phiên thi tạo ra hàng chục thư mục như vậy, và cái đúng không nhất thiết là cái mới nhất (export lại một query lẻ sau khi đã pack là chuyện bình thường).
+
+Đối chứng — cùng gói 1 query đó nhưng tick `debug_export` (X2):
+
+```
+X2   dir=ui_export_DEBUG_...  zip=submission_DEBUG_DO_NOT_UPLOAD.zip  DO_NOT_UPLOAD.txt=True
+```
+
+Nghĩa là dự án **đã coi thuộc tính này là quan trọng** — chỉ gắn nó vào **cờ đầu vào** `debug_export` thay vì gắn vào **phán quyết** `upload_ready`. Người vận hành không bao giờ tick cờ đó trong luồng thường ngày, nên nhánh được bảo vệ đúng là nhánh hiếm dùng nhất.
+
+> **Ghi nhận công bằng:** màn hình UI trung thực — `frontend/src/aic/AicOperatorApp.tsx:963` in đỏ lý do khi `upload_ready=false`, và response API trả đủ trường. Lỗ hổng nằm **hoàn toàn ở tạo tác trên đĩa**, không ở response và không ở giao diện.
+
+**Cách sửa:** đặt tên theo phán quyết, không theo cờ. `manifest_is_official` và `missing` đều tính được **trước** `_new_export_dir` (`backend/api/aic_routes.py:686`); chỉ `validator_valid`/`ranked_valid` là sau — nên cách chắc nhất là ghi ZIP tên tạm rồi `rename()` trong cùng thư mục sau khi có `upload_ready`. `DO_NOT_UPLOAD.txt` phải ghi cho **mọi** gói không upload-ready, không riêng gói debug.
+
+**Acceptance:** export 1/100 query với mọi tham số mặc định → file **không** mang tên `submission.zip` và **có** `DO_NOT_UPLOAD.txt`; X4 (đủ 100) vẫn ra đúng `submission.zip` không marker.
+
+**Test hồi quy còn thiếu:** `tests/test_aic_service_api.py:1032-1052` đã assert bộ tên DEBUG cho nhánh `debug_export`; **không có** assert tương ứng cho nhánh không-debug-không-ready.
+
+---
+
+### R6-02 · P1 · CLI packer y hệt — và đây là lệnh runbook tự viết ra
+
+`transcript.txt` §D:
+
+```
+P2   exit=0
+     wrote 1 file(s), 3 row(s) -> ...\packs\p2\submission.zip
+     verdict: upload_ready=False -> ...\packs\p2\pack_verdict.json
+     WARNING: 99 manifest query id(s) have no answers and will produce no file: q102, q103, ...
+     WARNING: pack is NOT upload-ready (validator_valid=True coverage_ok=False manifest_is_official=True debug_pack=False)
+     files in p2: ['pack_verdict.json', 'submission', 'submission.zip']
+```
+
+Đây **không phải cấu hình bịa ra**. `docs/Reports/AIC_Operator_Runbook.md:331-332` dạy đúng lệnh này:
+
+```powershell
+.venv\Scripts\python.exe scripts/aic_pack_submission.py $ranked --manifest $manifest `
+  --out-dir runs/subset --zip runs/subset/submission.zip --allow-partial
+```
+
+kèm cảnh báo `🔴 Không dùng --allow-partial cho bài nộp thật.` — một cảnh báo **trong tài liệu**, trong khi tạo tác nó sinh ra trên đĩa không mang dấu vết nào.
+
+`exit=0` ở đây **không** phải lỗi: `--allow-partial` nghĩa là "tôi cố ý muốn tập con". Lỗi là **tên file**.
+
+**Cách sửa / acceptance:** như R6-01, tại `scripts/aic_pack_submission.py`. Sau khi tính `upload_ready`, nếu false thì đổi tên ZIP đã ghi và in ra tên mới.
+
+---
+
+### R6-03 · P1 · `--debug-pack` không đổi tên ZIP — đúng lỗ R5-04, trên đúng đường R5-01 vừa vá
+
+```
+P3   exit=0
+     files in p3: ['DO_NOT_UPLOAD.txt', 'pack_verdict.json', 'submission', 'submission.zip']
+```
+
+| | `/export` với `debug_export=true` | packer với `--debug-pack` |
+|---|---|---|
+| thư mục | `ui_export_DEBUG_<stamp>` | tên do `--out-dir`, không đổi |
+| ZIP | `submission_DEBUG_DO_NOT_UPLOAD.zip` | **`submission.zip`** |
+| sentinel | có | có (chỉ khi có `--zip`, xem R6-04) |
+
+**Gói debug bên CLI được đánh dấu yếu hơn gói debug bên UI** — trong khi luận điểm mở đầu của `backend/aic/official.py` là *"one place the rule lives, so `/export` and the CLI packer can't drift from each other again"*. Luật **danh tính manifest** thì đã dùng chung; luật **đặt tên tạo tác** thì chưa.
+
+**Test hồi quy còn thiếu:** `tests/test_aic_pack_submission.py:220` (`test_debug_pack_writes_but_is_never_upload_ready`) assert `DO_NOT_UPLOAD.txt` tồn tại nhưng **không assert tên ZIP** — vá xong vẫn phải thêm assert đó, không thì lần sau lại lệch.
+
+---
+
+### R6-04 · P2 · `--debug-pack` không kèm `--zip` → không có marker nào
+
+```
+P4   exit=0
+     wrote 1 file(s), 3 row(s) -> ...\packs\p4\submission
+     files in p4: ['pack_verdict.json', 'submission']
+```
+
+Sentinel bị chặn sau `if args.debug_pack and args.zip_path:` (`scripts/aic_pack_submission.py:286`). Thư mục `submission/` chứa toàn bộ CSV nằm trần, không dấu vết. Runbook §8 lại đúng là kịch bản người ta tự nén tay thư mục đó khi UI hỏng.
+
+Runbook `:279` viết *"một `DO_NOT_UPLOAD.txt` nằm cạnh ZIP"* — ở trường hợp không có ZIP, câu này không mô tả hành vi nào cả.
+
+**Cách sửa:** ghi sentinel vào `out_dir` khi không có `--zip`.
+
+---
+
+### R6-05 · P2 · `pack_verdict.json` không nằm cạnh ZIP, dù runbook nói hai lần là nằm cạnh
+
+`--out-dir` và thư mục chứa `--zip` là hai tham số độc lập; verdict luôn ghi vào `--out-dir`.
+
+```
+P5   exit=0
+     wrote 1 file(s), 3 row(s) -> ...\packs\p5_zip\submission.zip
+     verdict: upload_ready=False -> ...\packs\p5_dir\pack_verdict.json
+     files in p5_dir: ['pack_verdict.json', 'submission']
+     files in p5_zip: ['submission.zip']
+```
+
+`p5_zip/` — thư mục người vận hành sẽ upload từ đó — chứa **đúng một file**: `submission.zip`, 180 byte, 1/100 query, không upload-ready. Không verdict, không marker, không gì hết.
+
+Runbook `:282` — *"ghi **`pack_verdict.json`** cạnh ZIP"* — và `:405` — *"đọc `pack_verdict.json` cạnh ZIP"*. Ở cấu hình này, lời hướng dẫn trỏ vào một file không tồn tại.
+
+**Cách sửa:** ghi verdict cạnh ZIP khi có `--zip` (giữ thêm bản trong `out_dir` nếu muốn). Sửa **code**, không sửa doc — doc đang mô tả hành vi *đúng hơn* hành vi thật.
+
+---
+
+### R6-06 · P2 · Thông báo 422 bảo người vận hành làm một việc không có tác dụng
+
+```
+X3   HTTP 422  dirs_created=0
+     detail: require_complete=true needs a manifest_path: ... Give the official manifest,
+     or set debug_export=true to export a deliberate debug pack (which can never be upload-ready).
+```
+
+X3 **đã** gửi `debug_export=true`. Guard tại `backend/api/aic_routes.py:563` chỉ đọc `request.require_complete and manifest_path is None`, không hề nhìn `debug_export`. Người vận hành làm đúng như thông báo bảo → nhận lại y nguyên thông báo đó. Đường thoát thật là bỏ tick `require_complete`, và câu thông báo không nói.
+
+Không mất an toàn (vẫn 422, không ghi gì), nhưng lúc 2 giờ sáng thì đây là một vòng lặp.
+
+**Cách sửa:** hoặc cho `debug_export` bỏ qua guard này (đúng như câu chữ đang hứa), hoặc sửa câu thành "bỏ tick `require_complete`". Chọn cái nào cũng được, miễn hai thứ khớp nhau.
+
+---
+
+### R6-07 · P3 · `AIC_OFFICIAL_MANIFEST` rỗng biến thư mục repo thành "manifest chính thức"
+
+```
+P8   exit=2  env={'AIC_OFFICIAL_MANIFEST': ''}
+     ERROR: this pack is not being judged against the official manifest (.../wt_r5, 100 queries):
+            got .../data/eval/query_manifest_btc.jsonl with 100 queries. ...
+```
+
+`os.environ.get(name, default)` trả `""` khi biến được set rỗng → `Path("")` → `Path(".")` → official path thành **thư mục gốc repo**. Gói 100 query hợp lệ bị từ chối, và thông báo nêu một thư mục ở đúng chỗ lẽ ra là tên file.
+
+Fail-closed nên **không** mất an toàn — nhưng nó làm liệt công cụ đúng ngày thi bằng một thông báo không nói ra nguyên nhân thật. Và ngay trong cùng hàm `load_official_config`, biến `AIC_OFFICIAL_MANIFEST_SHA256` **đã** xử lý đúng ca này (`.strip()`, rỗng = coi như chưa set). Hai biến cạnh nhau, hai quy ước khác nhau.
+
+**Cách sửa:** `source.get(...).strip() or "data/eval/query_manifest_btc.jsonl"`, cho đồng bộ với biến sha.
+
+---
+
+### R6-08 · P3 · Packer không in ra "cây thước" nó vừa dùng
+
+```
+P6   exit=0  env={'AIC_OFFICIAL_MANIFEST': '...debug_manifest.jsonl', 'AIC_EXPECTED_QUERIES': '1'}
+     wrote 1 file(s), 3 row(s) -> ...\packs\p6\submission.zip
+     verdict: upload_ready=True -> ...\packs\p6\pack_verdict.json
+```
+
+Gói 1 query đạt `upload_ready=True`, tên `submission.zip`, không marker.
+
+**Đây là hành vi đúng theo thiết kế** — env là cấu hình vận hành, không phải trường của request, và `pack_verdict.json` có ghi `expected_queries: 1`. **Tôi không tính đây là lỗ hổng.** Nhưng có một bất đối xứng đáng nói: `/export` đọc env **lúc import** (đổi thước = phải restart server, ai cũng thấy), packer đọc env **mỗi lần chạy** — nên đúng cái kịch bản mà R5-03 tự nêu ("`AIC_EXPECTED_QUERIES=100` sót trong shell profile") sẽ âm thầm định nghĩa lại "chính thức" cho riêng lệnh đó. Packer hiện không in dòng nào cho biết nó đã dùng manifest/count nào.
+
+**Đề xuất:** in `official ruler: <path> @ <n> queries (sha pin: on/off)` ở mọi lần chạy, kể cả khi pass.
+
+---
+
+## 5. Tổng hợp
+
+| ID | Sev | Đường | Vấn đề |
+|---|:--:|---|---|
+| R6-01 | **P1** | `/export` | gói không-ready (không debug) ghi ra `submission.zip`, không marker — luồng UI mặc định |
+| R6-02 | **P1** | CLI packer | y hệt, và là lệnh runbook `:331-332` tự dạy |
+| R6-03 | **P1** | CLI packer | `--debug-pack` không đổi tên ZIP — lệch R5-04 của `/export` |
+| R6-04 | P2 | CLI packer | `--debug-pack` không `--zip` → không sentinel |
+| R6-05 | P2 | CLI packer | `pack_verdict.json` không cạnh ZIP, trái runbook `:282`/`:405` |
+| R6-06 | P2 | `/export` | 422 hướng dẫn `debug_export=true`, đặt vào vẫn 422 |
+| R6-07 | P3 | config | env rỗng → repo root thành "official manifest" |
+| R6-08 | P3 | CLI packer | không in ra manifest/count đã dùng |
+
+**Chủ đề chung của R6-01…R6-05:** `upload_ready` là một **phán quyết**, nhưng tên tạo tác trên đĩa lại phái sinh từ một **cờ đầu vào**. Vá từng ca một sẽ còn round 7. Luật nên là:
+
+> **ZIP nào không upload-ready thì không được mang tên bài nộp — bất kể vì sao nó không upload-ready.**
+
+Đặt luật đó vào `backend/aic/official.py` (chỗ R5 đã chọn để luật danh tính manifest không lệch giữa hai đường) thì R6-01…R6-05 đóng cùng lúc, và round 7 không phải kiểm lại chuyện này.
+
+---
+
+## 6. Chưa kiểm được
+
+| Hạng mục | Vì sao |
+|---|---|
+| Nửa `/search` của runbook | máy này 3,8 GB RAM, không tải nổi so400m — nợ máy 32 GB (PR #59 cũng đã tự nêu ở §8) |
+| Upload thật lên portal BTC | chưa có uỷ quyền, và định dạng 2026 chưa được BTC xác nhận |
+| Benchmark ML | không finding nào đụng retrieval/scoring, nên **không** con số đo nào cần chạy lại — cố ý không chạy |
+
+## 7. Ranh giới của lượt nghiệm thu này
+
+Không sửa file nào thuộc PR #59, không commit lên nhánh của PR #59, không merge. Báo cáo và harness nằm trên nhánh riêng `Cuong/pr59-acceptance-round6`. Việc quyết định sửa/không sửa từng finding thuộc về người chủ PR; việc ký duyệt thuộc về Leader (người), không thuộc agent.
