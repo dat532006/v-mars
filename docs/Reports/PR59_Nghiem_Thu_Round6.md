@@ -307,21 +307,30 @@ Trường này **đọc `true` ở cả hai** — nó không phân biệt đư�
 
 ---
 
-### R6-10 · P2 · Chuẩn bị cache offline theo cách hiển nhiên nhất sẽ nạp **nhầm** tower cho arm1
+### R6-10 · P2 · Repo có **hai** giá trị `HF_HOME` khác nhau, và đặt sai không có triệu chứng nào
 
-Runbook §1 chạy với `HF_HUB_OFFLINE=1` nhưng **không có lệnh nào** nói cách làm đầy cache trước đó. Cách hiển nhiên — "nạp một encoder cho mỗi corpus" — chính là cách `service.py:260` làm với `kind="auto"`:
+| Tài liệu | `HF_HOME` |
+|---|---|
+| `w1_retrieval_demo_runbook.md:223, 325, 348` | `$PWD\data\model_cache\hf` |
+| `AIC_Operator_Runbook.md:43` · `Plan32GB.md:6` · `Plan32GB_Final_Report.md:69` · `tongketfinaltest.md:43, 254` | `D:\hf-cache` |
 
-```python
-encoder = make_text_encoder(corpus.embed_space)
-```
+Đường thứ nhất là cache thời W1, còn lại đúng một model không arm nào dùng. Đường thứ hai là cache thật, 8,1 GB, đủ cả bốn repo. Cả hai đều nằm trong repo, đều là "runbook", và **không có gì cảnh báo khi bạn chọn nhầm**.
 
-Với corpus CLIP, hàm đó trả về `MultilingualClipTextEncoder` (`sentence-transformers/clip-ViT-B-32-multilingual-v1`) — **có chủ ý**, xem docstring `backend/aic/encoder.py:316`. Nhưng arm1 khai `encoder="clip"`, nên nó đi nhánh `service.py:262` → `ClipTextEncoder` → open_clip `ViT-B-32-quickgelu` tag `openai` → **`timm/vit_base_patch32_clip_224.openai`**. Một repo hoàn toàn khác.
+Tôi chọn nhầm — và đây là phần đáng chú ý: **chuỗi hậu quả kéo dài ba lượt chạy và một lần tải 5,57 GB, mà không lúc nào có triệu chứng ngoài một dòng log khởi động.**
 
-Tôi mắc đúng bẫy này khi làm đầy cache: tải 0,55 GB một tower **không arm mặc định nào dùng**, và thiếu đúng 0,61 GB mà arm1 cần. Giá phải trả là một lần khởi động lại đầy đủ mới phát hiện — và triệu chứng duy nhất nằm ở một dòng trong log khởi động, vì cổng `/status` vẫn báo `encoder_loaded=true` (R6-09).
+1. Trỏ `HF_HOME` vào `data/model_cache/hf` → ba arm nạp hỏng.
+2. `/api/aic/status` báo `3/3 encoder_loaded=true` (R6-09) → cổng runbook §1 **xanh**, UI ghi "3/3 towers hot".
+3. Kết luận "thiếu trọng số", tải 5,57 GB — trong đó 0,55 GB là tower `MultilingualClipTextEncoder` mà **không arm mặc định nào dùng**, vì `make_text_encoder(corpus.embed_space)` (`service.py:260`, nhánh `kind="auto"`) trả về nó cho corpus CLIP, trong khi arm1 khai `encoder="clip"` nên đi nhánh `service.py:262` → `ClipTextEncoder` → `timm/vit_base_patch32_clip_224.openai`. Hai repo khác nhau — có chủ ý, docstring `encoder.py:316` giải thích, nhưng không tài liệu vận hành nào nhắc.
+4. Chỉ khi kiểm `D:\hf-cache` mới thấy mọi thứ vốn đã có sẵn.
 
-Tổng cuối cùng đã tải: 0,61 GB (arm1) + 4,41 GB (arm2/arm3) + 0,55 GB (thừa) = **5,57 GB**; `data/model_cache/hf` 7,0 GB trên đĩa.
+Một người vận hành ngày thi đi đúng con đường này sẽ mất thời gian tải lại thứ máy đã có, hoặc tệ hơn — nếu không có mạng thì dừng hẳn, trong khi cache đúng nằm cách đó một biến môi trường.
 
-**Cách sửa:** thêm một lệnh "làm đầy cache offline" vào runbook §1, lặp qua `DEFAULT_ARMS` và gọi đúng nhánh encoder mỗi arm sẽ dùng thật (`kind` của arm, không phải `embed_space` của corpus) — và in ra repo/dung lượng từng cái. Đây cũng là thứ cần chạy trên máy thi trước khi rút mạng.
+**Cách sửa:**
+1. Chốt **một** `HF_HOME` cho đường AIC và ghi rõ ở §1 rằng `w1_retrieval_demo_runbook.md` dùng đường khác cho việc khác.
+2. Runbook §1 thêm một bước kiểm cache **trước** khi khởi động: liệt kê repo cần có, so với `$env:HF_HOME`, báo thiếu cái nào — và một lệnh làm đầy cache lặp qua `DEFAULT_ARMS` theo `kind` của từng arm (không theo `embed_space` của corpus), in repo + dung lượng.
+3. Sửa R6-09 thì bước 2 trên bớt quan trọng — nhưng bước 1 vẫn cần.
+
+**Đã kiểm đường đúng:** chạy lại nguyên văn lệnh runbook §1 với `HF_HOME="D:\hf-cache"`, offline → `all AIC arms hot`, 0 ERROR, warmup 140 s (cold), peak RSS 4,26 GB, search 3,97 s, và **`snapshot_id` cùng top-5 trùng khít** bản chạy từ cache trên C: — nghĩa là kết quả truy xuất không phụ thuộc vị trí cache.
 
 ---
 
@@ -338,7 +347,7 @@ Tổng cuối cùng đã tải: 0,61 GB (arm1) + 4,41 GB (arm2/arm3) + 0,55 GB (
 | R6-07 | P3 | config | env rỗng → repo root thành "official manifest" |
 | R6-08 | P3 | CLI packer | không in ra manifest/count đã dùng |
 | R6-09 | **P1** | status/UI | `encoder_loaded=true` khi 3/3 tower nạp hỏng **và** khi 3/3 chạy được — không phân biệt được; UI ghi "3/3 towers hot", `load_error` không render ở đâu |
-| R6-10 | P2 | runbook/cache | không có lệnh làm đầy cache offline; cách hiển nhiên nạp nhầm tower cho arm1 (`make_text_encoder` ≠ `encoder="clip"`) |
+| R6-10 | P2 | runbook/cache | repo có **hai** `HF_HOME` khác nhau; chọn nhầm thì không có triệu chứng nào ngoài một dòng log, vì `/status` vẫn xanh (R6-09) |
 
 **Chủ đề chung của R6-01…R6-05:** `upload_ready` là một **phán quyết**, nhưng tên tạo tác trên đĩa lại phái sinh từ một **cờ đầu vào**. Vá từng ca một sẽ còn round 7. Luật nên là:
 
@@ -363,20 +372,30 @@ FreePhysicalMemory  : 12.50 GB      (lúc bắt đầu)
 
 Và corpus **đã nạp được** trên máy này: `data/aic_corpus` 177 321 hàng dim 512, `data/aic_corpus_so400m_reshot` 177 321 hàng dim 1152, 873 video. RAM chưa bao giờ là chặn.
 
-Chặn thật là **thiếu trọng số text tower trong cache cục bộ**:
+**Công bằng với PR #59:** câu "3,8 GB không tải nổi so400m" của họ, xét như một **kết luận về máy của họ**, là đúng — đo trên máy này, service với đủ ba arm hot chiếm **peak RSS 4,26–4,27 GB**, tức máy 3,8 GB thật sự không giữ nổi. Lỗi là của tôi, ở chỗ bê một câu mô tả máy khác sang mô tả máy này mà không đo.
 
-| Arm | Cần | Có trong cache? |
-|---|---|:--:|
-| arm1 | `timm/vit_base_patch32_clip_224.openai` | ❌ |
-| arm2, arm3 | `google/siglip2-so400m-patch14-384` | ❌ |
+### 6.1b Đính chính lần hai: "thiếu trọng số" cũng sai
 
-`data/model_cache/hf/hub` chỉ có `models--laion--CLIP-ViT-L-14-laion2B-s32B-b82K`. Với `HF_HUB_OFFLINE=1` như runbook §1 chỉ định, cả ba arm nạp hỏng — đó là chuyện tải trọng số, không phải giới hạn phần cứng.
+Bản `b6e242e` sửa con số RAM nhưng thay nó bằng một kết luận **cũng sai**: *"chặn thật là thiếu trọng số text tower trong cache cục bộ"*.
 
-**Công bằng với PR #59:** câu "3,8 GB không tải nổi so400m" của họ, xét như một **kết luận về máy của họ**, là đúng — đo trên máy này, service với đủ ba arm hot chiếm **peak RSS 4,27 GB**, tức máy 3,8 GB thật sự không giữ nổi. Lỗi là của tôi, ở chỗ bê một câu mô tả máy khác sang mô tả máy này mà không đo.
+Trọng số **đã có sẵn trên máy này từ trước**, tại `D:\hf-cache` — 8,1 GB, đủ cả bốn repo:
 
-### 6.2 Nửa `/search` — đã chạy được, sau khi tải trọng số
+```
+models--timm--vit_base_patch32_clip_224.openai              (arm1)
+models--google--siglip2-so400m-patch14-384                  (arm2, arm3)
+models--sentence-transformers--clip-ViT-B-32-multilingual-v1
+models--vinai--vinai-translate-vi2en-v2
+```
 
-Sau khi người chủ máy đồng ý tải, chạy lại **đúng lệnh cũ, đúng cờ offline cũ**:
+Và đó chính là đường dẫn mà **bốn tài liệu** của dự án cùng chỉ định: `AIC_Operator_Runbook.md:43`, `Plan32GB.md:6`, `Plan32GB_Final_Report.md:69`, `tongketfinaltest.md:43`.
+
+Cái sai là **`HF_HOME` tôi đặt**: tôi trỏ nó vào `data/model_cache/hf` vì thấy thư mục đó nằm trong repo, mà không đọc lệnh runbook §1 chỉ định. `data/model_cache/hf` là cache cũ từ thời W1 (`w1_retrieval_demo_runbook.md:223` dùng đúng đường đó), chỉ chứa `CLIP-ViT-L-14`.
+
+Hệ quả: **5,57 GB tôi tải về là thừa hoàn toàn.** Xem R6-10 (đã viết lại) — và lưu ý rằng chuỗi sai này đi qua đúng cái lỗ mà R6-09 mô tả: suốt lúc tôi trỏ sai `HF_HOME`, `/api/aic/status` vẫn báo `3/3 encoder_loaded=true`.
+
+### 6.2 Nửa `/search` — đã chạy được
+
+Chạy lại **đúng lệnh runbook §1, đúng cờ offline**:
 
 ```
 INFO: all AIC arms hot
@@ -387,11 +406,17 @@ arm2   encoder_loaded=True   corpus_loaded=True   load_error=(none)
 arm3   encoder_loaded=True   corpus_loaded=True   load_error=(none)
 ```
 
-| Đo được | |
-|---|---|
-| warmup tới `all AIC arms hot` | **41 s** (runbook §1 ghi ~90 s — thoáng hơn thực tế, không phải overclaim) |
-| peak RSS cả ba arm hot + 1 search | **4,27 GB** |
-| `/api/aic/search`, query tiếng Việt, không NMT | **1,22 s**, `degraded=False`, cả 3 arm góp mặt |
+Đo hai lần, ở hai vị trí cache khác nhau:
+
+| Đo được | `HF_HOME=D:\hf-cache` (đường tài liệu chốt) | `HF_HOME=…\data\model_cache\hf` |
+|---|---|---|
+| warmup tới `all AIC arms hot` | **140 s** (OS file cache nguội) | **41 s** (file vừa được đụng) |
+| ERROR lúc warmup | **0** | **0** |
+| peak RSS, 3 arm hot + 1 search | **4,26 GB** | **4,27 GB** |
+| `/api/aic/search`, tiếng Việt, không NMT | **3,97 s** (query đầu, nguội) | **1,22 s** (đã ấm) |
+| `snapshot_id` + top-5 | \|— **trùng khít nhau** —\| | |
+
+Runbook §1 ghi ~90 s, nằm giữa hai số — tôi **không** coi đây là sai lệch của tài liệu, vì chưa làm phép so cold-start có kiểm soát.
 
 ```
 rank  video_id      frame_id   arms                score
@@ -402,7 +427,7 @@ rank  video_id      frame_id   arms                score
    5  L22_V027      13692      arm2,arm3           0.333333
 ```
 
-Món nợ "nửa `/search` chưa ai đi" — treo từ round 4 — **đóng**. Toàn bộ chạy offline sau khi cache đầy, tức đúng cấu hình ngày thi.
+Món nợ "nửa `/search` chưa ai đi" — treo từ round 4 — **đóng** ở mặt kỹ thuật. Toàn bộ chạy offline, đúng cấu hình ngày thi, và kết quả truy xuất **không phụ thuộc vị trí cache**.
 
 Bằng chứng: [`runs/t8_acceptance_round6/runbook_search_half_part2.txt`](../../runs/t8_acceptance_round6/runbook_search_half_part2.txt).
 
