@@ -458,3 +458,16 @@ fd5b50efcbd547a75be641c8c89b61ed336e2f8abb733887e28672c8bc798e0d *runs/ui_export
 608c3d26ce7758ce2c5cdeee4f60319e5bcc3656c1f17be08de36bb07f7b5192 *runs/t8_acceptance_round6/transcript.txt
 530c4df3ebb9cfa805acf225bdb90c96dbe6505c9d6941ccee1805c88cd7c679 *runs/t8_acceptance_round6/runbook_search_half.txt
 ccd575139077c2a25425e457d875c2abe64e8c150ad6125333ac6303148518aa *runs/t8_acceptance_round6/runbook_search_half_part2.txt
+# BTC-real 88 triage (BTC_Real_88_Eval_Final_Report.md). The three arm CSVs,
+# their fusion and the TRAKE run are what scripts/aic_btc_real_triage.py reads,
+# so every "found"/"unsure" decision is only re-checkable while these bytes are
+# intact. Appended 2026-08-12.
+367a509f23111c3ad6ea17a0299069beae8060f8fd80728a9c89a1950ea30e59 *runs/btc_real/arm1.csv
+b6c2657ec84979973e6ccc2f4e15570193134a8875570df2088968d22518ef0b *runs/btc_real/arm2.csv
+ab2a94329e09b477ea946e0e5ca22e8f9c3fa3972bc4d12535ffc5051128a7d0 *runs/btc_real/arm3.csv
+1d1566643ce56f69cd7d9a2262a2957404455d005cfe5fc1729c475556d2879a *runs/btc_real/fused.csv
+3f13993b858af0e1cce9e0f0beae1861091ce76a87da45b3a066aa3585023c12 *runs/btc_real/trake.csv
+fe499449002371f3d929496cc91ecea062049f1c9cbf9ec0f9d7ada8b1d6747f *runs/btc_real/queries_kisqa.jsonl
+b2152242b94ddc6ce0de974ddcc23cebc82db029ce0dbed86e5d6c98aca6e997 *runs/btc_real/queries_trake.jsonl
+b2c7e4061374dc37676cc6c76576a9b4311b55f00503746e2c57a2a70f46842f *runs/btc_real/triage_sheet.csv
+39d38b3b588bc3b4017fbd8aa9e6a208b60f5d5283944f78febf3159b8687ae9 *runs/btc_real/triage_sheet_trake.csv
