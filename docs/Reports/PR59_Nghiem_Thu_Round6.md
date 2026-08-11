@@ -5,11 +5,13 @@
 
 > *Nghiệm thu: tự dựng một cấu hình `/export` **và** một lệnh CLI packer chưa ai thử (khuyến nghị của chính §20.9/§21.9 — đừng tin câu "P0 = 0")*
 
-**Verdict: BLOCKED.** 9 finding mới, trong đó 4 P1.
+**Verdict: BLOCKED.** 10 finding mới, trong đó 4 P1.
 
 Cổng danh tính manifest mà round 5 dựng (R5-01) **đứng vững**: không cấu hình nào tôi dựng ép được `upload_ready: true` lên một gói không xứng đáng, và đường nộp thật vẫn thông. Nhưng R6-01…R6-08 đều nằm ở nửa còn lại của lập luận R5-04 — *"một ZIP trên đĩa sống lâu hơn cái JSON giải thích nó"*. Round 5 áp lập luận đó cho **duy nhất** nhánh `debug_export` của `/export`. Nhánh không-debug và toàn bộ đường CLI vẫn ghi ra file tên `submission.zip` không phân biệt được với bài nộp thật.
 
-R6-09 đến từ một hướng khác: đi thật nửa `/search` của runbook trên một máy chưa có sẵn trọng số model — và `GET /api/aic/status` báo `3/3 encoder_loaded=true` trong khi cả ba tower nạp hỏng.
+R6-09 và R6-10 đến từ một hướng khác: **đi thật** nửa `/search` của runbook — món nợ treo từ round 4. `GET /api/aic/status` báo `3/3 encoder_loaded=true` cả khi ba tower nạp hỏng lẫn khi ba tower chạy được, và runbook không có lệnh nào để làm đầy cache offline trước khi rút mạng.
+
+Nửa `/search` giờ **đã chạy được** trên máy này (§6.2): `all AIC arms hot` sau 41 s, offline, peak RSS 4,27 GB, một query tiếng Việt ra kết quả trong 1,22 s với cả ba arm góp mặt.
 
 Điểm khiến nó không phải là finding lý thuyết: **đường sinh ra tạo tác đó là luồng mặc định của UI, và là đúng lệnh mà runbook §8 tự viết cho người vận hành.**
 
@@ -292,7 +294,34 @@ Hai chỗ tiêu thụ nó đều là chỗ nguy hiểm:
 
 **Acceptance:** khởi động với `HF_HUB_OFFLINE=1` và cache trống → `/api/aic/status` báo `encoder_loaded=false` cho cả ba arm, UI ghi `0/3 towers hot` kèm lý do.
 
-**Bằng chứng:** [`runs/t8_acceptance_round6/runbook_search_half.txt`](../../runs/t8_acceptance_round6/runbook_search_half.txt).
+**Đo được cả hai phía** (sau khi tải trọng số về, §6.2 — cùng máy, cùng lệnh, cùng cờ offline):
+
+| Trạng thái thật | `encoder_loaded` | `load_error` | arm dùng được |
+|---|:--:|:--:|:--:|
+| chưa có trọng số | `true` ×3 | có ×3 | **0/3** |
+| đã có trọng số | `true` ×3 | rỗng ×3 | **3/3** |
+
+Trường này **đọc `true` ở cả hai** — nó không phân biệt được hai trạng thái đối lập nhau. Đó là định nghĩa của một chỉ báo fail-open, và nó chính là thứ mà cổng runbook §1 lẫn dòng "N/3 towers hot" của UI đang đọc.
+
+**Bằng chứng:** [`runbook_search_half.txt`](../../runs/t8_acceptance_round6/runbook_search_half.txt) (phía hỏng) và [`runbook_search_half_part2.txt`](../../runs/t8_acceptance_round6/runbook_search_half_part2.txt) (phía chạy được).
+
+---
+
+### R6-10 · P2 · Chuẩn bị cache offline theo cách hiển nhiên nhất sẽ nạp **nhầm** tower cho arm1
+
+Runbook §1 chạy với `HF_HUB_OFFLINE=1` nhưng **không có lệnh nào** nói cách làm đầy cache trước đó. Cách hiển nhiên — "nạp một encoder cho mỗi corpus" — chính là cách `service.py:260` làm với `kind="auto"`:
+
+```python
+encoder = make_text_encoder(corpus.embed_space)
+```
+
+Với corpus CLIP, hàm đó trả về `MultilingualClipTextEncoder` (`sentence-transformers/clip-ViT-B-32-multilingual-v1`) — **có chủ ý**, xem docstring `backend/aic/encoder.py:316`. Nhưng arm1 khai `encoder="clip"`, nên nó đi nhánh `service.py:262` → `ClipTextEncoder` → open_clip `ViT-B-32-quickgelu` tag `openai` → **`timm/vit_base_patch32_clip_224.openai`**. Một repo hoàn toàn khác.
+
+Tôi mắc đúng bẫy này khi làm đầy cache: tải 0,55 GB một tower **không arm mặc định nào dùng**, và thiếu đúng 0,61 GB mà arm1 cần. Giá phải trả là một lần khởi động lại đầy đủ mới phát hiện — và triệu chứng duy nhất nằm ở một dòng trong log khởi động, vì cổng `/status` vẫn báo `encoder_loaded=true` (R6-09).
+
+Tổng cuối cùng đã tải: 0,61 GB (arm1) + 4,41 GB (arm2/arm3) + 0,55 GB (thừa) = **5,57 GB**; `data/model_cache/hf` 7,0 GB trên đĩa.
+
+**Cách sửa:** thêm một lệnh "làm đầy cache offline" vào runbook §1, lặp qua `DEFAULT_ARMS` và gọi đúng nhánh encoder mỗi arm sẽ dùng thật (`kind` của arm, không phải `embed_space` của corpus) — và in ra repo/dung lượng từng cái. Đây cũng là thứ cần chạy trên máy thi trước khi rút mạng.
 
 ---
 
@@ -308,7 +337,8 @@ Hai chỗ tiêu thụ nó đều là chỗ nguy hiểm:
 | R6-06 | P2 | `/export` | 422 hướng dẫn `debug_export=true`, đặt vào vẫn 422 |
 | R6-07 | P3 | config | env rỗng → repo root thành "official manifest" |
 | R6-08 | P3 | CLI packer | không in ra manifest/count đã dùng |
-| R6-09 | **P1** | status/UI | `encoder_loaded=true` khi 3/3 tower nạp hỏng; UI ghi "3/3 towers hot", `load_error` không render ở đâu |
+| R6-09 | **P1** | status/UI | `encoder_loaded=true` khi 3/3 tower nạp hỏng **và** khi 3/3 chạy được — không phân biệt được; UI ghi "3/3 towers hot", `load_error` không render ở đâu |
+| R6-10 | P2 | runbook/cache | không có lệnh làm đầy cache offline; cách hiển nhiên nạp nhầm tower cho arm1 (`make_text_encoder` ≠ `encoder="clip"`) |
 
 **Chủ đề chung của R6-01…R6-05:** `upload_ready` là một **phán quyết**, nhưng tên tạo tác trên đĩa lại phái sinh từ một **cờ đầu vào**. Vá từng ca một sẽ còn round 7. Luật nên là:
 
@@ -340,17 +370,49 @@ Chặn thật là **thiếu trọng số text tower trong cache cục bộ**:
 | arm1 | `timm/vit_base_patch32_clip_224.openai` | ❌ |
 | arm2, arm3 | `google/siglip2-so400m-patch14-384` | ❌ |
 
-`data/model_cache/hf/hub` chỉ có `models--laion--CLIP-ViT-L-14-laion2B-s32B-b82K`. Với `HF_HUB_OFFLINE=1` như runbook §1 chỉ định, cả ba arm nạp hỏng → **~2,3 GB phải tải về từ huggingface.co**, và đó là hành động cần người chủ máy đồng ý, không phải giới hạn phần cứng.
+`data/model_cache/hf/hub` chỉ có `models--laion--CLIP-ViT-L-14-laion2B-s32B-b82K`. Với `HF_HUB_OFFLINE=1` như runbook §1 chỉ định, cả ba arm nạp hỏng — đó là chuyện tải trọng số, không phải giới hạn phần cứng.
 
-Lượt đi runbook hụt đó **không vô ích**: nó là thứ tìm ra R6-09. Một máy chưa có sẵn trọng số đúng là tình huống ngày thi ở phòng máy lạ, và đó là tình huống làm `encoder_loaded` nói dối.
+**Công bằng với PR #59:** câu "3,8 GB không tải nổi so400m" của họ, xét như một **kết luận về máy của họ**, là đúng — đo trên máy này, service với đủ ba arm hot chiếm **peak RSS 4,27 GB**, tức máy 3,8 GB thật sự không giữ nổi. Lỗi là của tôi, ở chỗ bê một câu mô tả máy khác sang mô tả máy này mà không đo.
 
-### 6.2 Còn lại
+### 6.2 Nửa `/search` — đã chạy được, sau khi tải trọng số
+
+Sau khi người chủ máy đồng ý tải, chạy lại **đúng lệnh cũ, đúng cờ offline cũ**:
+
+```
+INFO: all AIC arms hot
+INFO:     Application startup complete.
+
+arm1   encoder_loaded=True   corpus_loaded=True   load_error=(none)
+arm2   encoder_loaded=True   corpus_loaded=True   load_error=(none)
+arm3   encoder_loaded=True   corpus_loaded=True   load_error=(none)
+```
+
+| Đo được | |
+|---|---|
+| warmup tới `all AIC arms hot` | **41 s** (runbook §1 ghi ~90 s — thoáng hơn thực tế, không phải overclaim) |
+| peak RSS cả ba arm hot + 1 search | **4,27 GB** |
+| `/api/aic/search`, query tiếng Việt, không NMT | **1,22 s**, `degraded=False`, cả 3 arm góp mặt |
+
+```
+rank  video_id      frame_id   arms                score
+   1  L21_V024      17330      arm1,arm2,arm3      0.722222
+   2  L21_V030      20385      arm1,arm2,arm3      0.377027
+   3  L21_V002      11118      arm1,arm2,arm3      0.376623
+   4  L22_V002      29555      arm1                0.333333
+   5  L22_V027      13692      arm2,arm3           0.333333
+```
+
+Món nợ "nửa `/search` chưa ai đi" — treo từ round 4 — **đóng**. Toàn bộ chạy offline sau khi cache đầy, tức đúng cấu hình ngày thi.
+
+Bằng chứng: [`runs/t8_acceptance_round6/runbook_search_half_part2.txt`](../../runs/t8_acceptance_round6/runbook_search_half_part2.txt).
+
+### 6.3 Còn lại
 
 | Hạng mục | Vì sao |
 |---|---|
-| Nửa `/search` chạy **thật** (3 arm hot, query ra kết quả) | cần tải ~2,3 GB trọng số; chờ người chủ máy đồng ý. Không phải giới hạn RAM — xem §6.1 |
 | Upload thật lên portal BTC | chưa có uỷ quyền, và định dạng 2026 chưa được BTC xác nhận |
-| Benchmark ML | không finding nào đụng retrieval/scoring, nên **không** con số đo nào cần chạy lại — cố ý không chạy |
+| Benchmark ML (đo lại 0.5240) | không finding nào đụng retrieval/scoring, nên **không** con số đo nào cần chạy lại — cố ý không chạy |
+| Nửa `/search` với **người không viết code** | tôi đi được đường kỹ thuật; việc runbook có dễ theo với người khác hay không thì vẫn cần một người khác đi |
 
 ## 7. Ranh giới của lượt nghiệm thu này
 
