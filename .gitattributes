@@ -37,3 +37,19 @@ runs/ui_export_20260810-154433_t7_walkthrough/**  -text -whitespace
 runs/t8_acceptance_round6/transcript.txt             -text -whitespace
 runs/t8_acceptance_round6/runbook_search_half.txt       -text -whitespace
 runs/t8_acceptance_round6/runbook_search_half_part2.txt -text -whitespace
+
+# BTC's own 2025 prelim question sheets, and the retrieval run that was triaged
+# against them. The sheets are external evidence: BTC_Real_88_Eval_Final_Report.md
+# publishes their sha256 (R1 aa8fe36f, R2 0687d9a6, R3 f569b643) so a reviewer can
+# confirm the imported queries came from these exact bytes, and CRLF->LF
+# normalisation would break every one of those hashes on clone. The ranked CSVs
+# under runs/btc_real/ are recorded output the same way the runs above are.
+docs/Competition/btc_queries_2025/** -text -whitespace
+runs/btc_real/**                     -text -whitespace
+
+# 85e5fb2 added the same three BTC sheets a second time, as data/eval/Dot{1,2,3}-2025.txt
+# (content-identical to the R{1,2,3}.txt above, verified ignoring line endings).
+# They trip the same "new blank line at EOF" check for the same reason, and their
+# content must not be touched either. `-whitespace` only -- no `-text`, so the
+# blobs and checkout behaviour of that commit are left exactly as they are.
+data/eval/*-2025.txt -whitespace

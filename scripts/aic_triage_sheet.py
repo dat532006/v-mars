@@ -157,7 +157,10 @@ def main() -> None:
                         "duration_s": info.get("length", ""),
                         "publish_date": info.get("publish_date", ""),
                         "title": info.get("title", ""),
-                        "query_vi": query.get("query_vi", "")[:160],
+                        # Trimmed after slicing: a 160-char cut lands mid-word
+                        # about as often as not, and the leftover space becomes
+                        # trailing whitespace at the end of the CSV line.
+                        "query_vi": query.get("query_vi", "")[:160].strip(),
                     }
                 )
                 written += 1
