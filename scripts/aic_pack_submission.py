@@ -331,7 +331,7 @@ def main() -> int:
             )
         if not verdict.get("valid"):
             reasons.append(f"official validator rejected the pack: {verdict.get('errors', [])[:3]}")
-        sentinel_dir = Path(args.zip_path).parent if args.zip_path else out_dir
+        sentinel_dir = zip_final.parent if zip_final is not None else out_dir
         (sentinel_dir / official.SENTINEL_NAME).write_text(
             official.sentinel_text(
                 reasons,
@@ -340,8 +340,6 @@ def main() -> int:
             ),
             encoding="utf-8",
         )
-
-    if not upload_ready:
         print(
             f"WARNING: pack is NOT upload-ready (validator_valid={pack_verdict['validator_valid']} "
             f"coverage_ok={coverage_ok} manifest_is_official={manifest_is_official} "

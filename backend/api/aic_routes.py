@@ -504,7 +504,12 @@ def _load_manifest_types(path: Path) -> dict[str, dict]:
 #: with the zip when someone copies it out of ``runs/`` to upload it, which is
 #: the exact failure mode round 4's own reasoning ("a ZIP on disk outlives the
 #: JSON that explained it") argues against — just not yet applied to its own
-#: debug path. This prefix/suffix make the directory and the zip say it too.
+#: debug path. This prefix makes the *directory* say it.
+#:
+#: The zip's own name is no longer decided here: R6-01..R6-05 showed that
+#: deriving it from ``debug_export`` left every other way of failing looking
+#: like a valid submission, so it now follows the verdict — see
+#: ``official.submission_zip_name`` and the rename in ``aic_export``.
 _DEBUG_DIR_PREFIX = "ui_export_DEBUG_"
 #: The zip is written under this name and renamed once the verdict exists —
 #: see the rename in ``aic_export``. The names it can be renamed *to* live in
