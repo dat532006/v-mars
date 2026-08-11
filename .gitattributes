@@ -28,3 +28,12 @@ data/query_embeddings/** -text -whitespace
 # and EVIDENCE_SHA256.txt was hashed against exactly those bytes.
 runs/t7_runbook_walkthrough/**                    -text -whitespace
 runs/ui_export_20260810-154433_t7_walkthrough/**  -text -whitespace
+
+# R6: the recorded run of the round-6 acceptance probe
+# (docs/Reports/PR59_Nghiem_Thu_Round6.md). CRLF because it was captured on
+# Windows, and EVIDENCE_SHA256.txt was hashed against exactly those bytes.
+# probe_submission_gate.py next to it is source, not evidence, so it keeps the
+# repo's normal handling and stays under ruff.
+runs/t8_acceptance_round6/transcript.txt             -text -whitespace
+runs/t8_acceptance_round6/runbook_search_half.txt       -text -whitespace
+runs/t8_acceptance_round6/runbook_search_half_part2.txt -text -whitespace
