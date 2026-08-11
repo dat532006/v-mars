@@ -693,6 +693,37 @@ class AicSearchService:
         self.load_errors = errors
         return errors
 
+    def _encoder_weights_loaded(self, arm: ArmSpec) -> bool:
+        """Are this arm's text-tower weights actually in RAM? (R6-09)
+
+        This used to be ``(arm.encoder, arm.corpus_dir) in self._encoders`` —
+        "has a wrapper object been cached", which is not the same question. All
+        three towers construct lazily (``self._model = None`` in ``__init__``,
+        weights resolved in ``_ensure_loaded``), and ``self.encoder(arm)`` caches
+        the wrapper *before* anything tries to load it. So the flag read ``true``
+        from the moment the arm was first touched, whether or not the weights
+        existed.
+
+        Round 6 measured both sides on one machine: with the weights missing,
+        3/3 arms reported ``encoder_loaded: true`` and 0/3 could serve a query;
+        with the weights present, 3/3 true and 3/3 worked. A field with the same
+        value in both states carries no information — and it is the field
+        runbook §1's go/no-go gate and the UI's "N/3 towers hot" line both read,
+        so the light was green on a dead machine.
+
+        A recorded ``load_error`` also forces false: an arm that raised during
+        warmup is not ready no matter what the wrapper's internals say.
+        """
+        if self.load_errors.get(arm.name):
+            return False
+        encoder = self._encoders.get((arm.encoder, arm.corpus_dir))
+        if encoder is None:
+            return False
+        # Unknown/foreign encoder types (test stubs) have no _model attribute;
+        # treat "constructed and no error" as loaded for them rather than
+        # reporting a permanent false.
+        return getattr(encoder, "_model", "no-such-attr") is not None
+
     def status(self) -> dict:
         """Snapshot of what is hot right now — surfaced by ``GET /api/aic/status``."""
         return {
@@ -706,7 +737,7 @@ class AicSearchService:
                     "query_chunking": arm.query_chunking,
                     "use_objects": arm.use_objects,
                     "corpus_loaded": arm.corpus_dir in self._corpora,
-                    "encoder_loaded": (arm.encoder, arm.corpus_dir) in self._encoders,
+                    "encoder_loaded": self._encoder_weights_loaded(arm),
                     "load_error": self.load_errors.get(arm.name, ""),
                 }
                 for arm in self.arms.values()

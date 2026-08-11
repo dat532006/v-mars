@@ -39,6 +39,31 @@
 | Xác nhận cả ba tower đã nằm sẵn trong RAM | `GET /api/aic/status` | 3/3 `encoder_loaded=true` |
 | Khởi động UI vận hành | `npm run dev` (frontend) | ~5 s |
 
+### 1.0 — Làm đầy cache offline, **khi mạng còn chạy** (R6-10)
+
+`HF_HOME` chỉ có **một** giá trị đúng trong repo này: **`D:\hf-cache`**. Đây là bước
+đầu tiên, chạy **trước** khi rút mạng — mọi bước sau đều `HF_HUB_OFFLINE=1`, thiếu
+trọng số lúc đó là hỏng hẳn, không cứu được nếu không có mạng.
+
+```powershell
+$env:HF_HOME="D:\hf-cache"; $env:PYTHONUTF8="1"
+.venv\Scripts\python.exe scripts\aic_warm_cache.py          # tải, nếu thiếu
+.venv\Scripts\python.exe scripts\aic_warm_cache.py --check  # xác nhận offline, exit 0
+```
+
+`--check` tự bật `HF_HUB_OFFLINE=1` và trả lời đúng câu hỏi duy nhất quan trọng sáng
+ngày thi: *rút mạng ra thì ba arm có khởi động được không?* **Exit 1 nếu không.**
+
+> ⚠️ **Đừng tự làm đầy cache bằng cách "nạp một encoder cho mỗi corpus".** arm1 khai
+> `encoder="clip"` → `timm/vit_base_patch32_clip_224.openai`, trong khi
+> `make_text_encoder` trên **cùng corpus đó** trả `MultilingualClipTextEncoder`
+> (`sentence-transformers/clip-ViT-B-32-multilingual-v1`) — repo khác hẳn. Làm theo
+> corpus sẽ tải một tower **không arm mặc định nào dùng** và arm1 vẫn không khởi động
+> được. `aic_warm_cache.py` lặp qua `DEFAULT_ARMS` và gọi đúng `build_encoder` mà
+> service dùng, nên không thể lệch.
+
+### 1.1 — Khởi động API
+
 ```powershell
 $env:HF_HOME="D:\hf-cache"; $env:HF_HUB_OFFLINE="1"; $env:TRANSFORMERS_OFFLINE="1"; $env:AIC_OFFLINE="1"; $env:PYTHONUTF8="1"
 .venv\Scripts\python.exe -m uvicorn backend.aic_app:app --host 127.0.0.1 --port 8010
@@ -49,9 +74,54 @@ Cổng kiểm: `/api/aic/status` phải báo `encoder_loaded: true` cho arm1, ar
 `siglip2-so400m-patch14-384` (dim 1152). Có bất kỳ `load_error` nào → dừng và sửa trước
 khi query về; fusion thiếu nhánh **không phải** cấu hình 0.5240.
 
+> Từ Plan32, `encoder_loaded` phản ánh **trọng số đã vào RAM thật** (`_model is not
+> None`), và bị ép `false` khi arm có `load_error`. Trước đó nó chỉ nói "wrapper đã
+> nằm trong cache chưa" — round 6 đo được `3/3 encoder_loaded=true` trên máy **không
+> có một trọng số nào** và 0/3 arm chạy được, nên cổng này khi ấy vô nghĩa. UI cũng
+> đã hiện `load_error` cạnh dòng `N/3 towers hot` thay vì nuốt im.
+
 ---
 
 ## 2. Khi nhận gói query
+
+### 2.0 — ⚠️ BẮT BUỘC: chỉnh "thước đo chính thức" theo gói BTC vừa phát
+
+Cổng danh tính manifest (`/api/aic/export` và `aic_pack_submission.py`) so **đường
+dẫn + số câu**. Mặc định trong code là `data/eval/query_manifest_btc.jsonl` @ **100**
+câu — con số của bộ 100 query nội bộ, **không** phải của đợt thi. Không chỉnh thì
+cổng sẽ **từ chối chính bài nộp thật**.
+
+```powershell
+$env:AIC_OFFICIAL_MANIFEST="<đường dẫn manifest BTC vừa phát>"
+$env:AIC_EXPECTED_QUERIES="<đếm số dòng của chính file đó>"
+# tuỳ chọn nhưng nên có: ghim cả nội dung, không chỉ đường dẫn + số dòng
+$env:AIC_OFFICIAL_MANIFEST_SHA256=(Get-FileHash $env:AIC_OFFICIAL_MANIFEST -Algorithm SHA256).Hash.ToLower()
+```
+
+Đối chiếu **trước khi nộp** — đếm thật, không tin trí nhớ:
+
+```powershell
+(Get-Content $env:AIC_OFFICIAL_MANIFEST | Measure-Object -Line).Lines   # phải == AIC_EXPECTED_QUERIES
+```
+
+Mỗi lần chạy, packer in ra thước đo nó đang dùng — đọc dòng này **kể cả khi pass**:
+
+```
+official ruler: data/eval/query_manifest_btc.jsonl @ 100 queries (sha pin: off)
+```
+
+> **Vì sao in cả khi pass (R6-08):** packer đọc biến môi trường **mỗi lần chạy**
+> (khác `/export`, đọc một lần lúc import). Một biến sót trong shell profile sẽ âm
+> thầm định nghĩa lại "chính thức", và nếu chỉ in khi lỗi thì đúng lần nguy hiểm
+> nhất — lần **pass** với thước đo sai — lại là lần không nói gì.
+>
+> **Số 25:** luật 2025 ghi Bảng A **25 câu/đợt**. Đó là **sự thật lịch sử 2025, chưa
+> được BTC xác nhận cho 2026** — nên nó *không* được hard-code làm mặc định trong
+> code. Lấy số câu từ chính file manifest BTC phát, đừng lấy từ tài liệu này.
+>
+> `AIC_OFFICIAL_MANIFEST=` để trống (một dòng thừa trong profile) từng biến thư mục
+> gốc repo thành "manifest chính thức" và từ chối **mọi** gói hợp lệ; nay giá trị
+> rỗng = chưa đặt, quay về mặc định (R6-07).
 
 1. Lưu gói ở chế độ chỉ đọc và hash lại. Tuyệt đối không sửa bản gốc.
 2. Dựng file JSONL làm việc, giữ nguyên từng chữ `query_vi`.
@@ -278,6 +348,19 @@ Giờ packer chạy **cùng cổng** với `/api/aic/export`:
 * Cần pack một manifest không chính thức (thử nghiệm, không phải bài nộp) → thêm cờ
   `--debug-pack`. Gói vẫn được ghi ra để soi, nhưng `pack_verdict.json` ép
   `upload_ready: false` vĩnh viễn, và một `DO_NOT_UPLOAD.txt` nằm cạnh ZIP.
+* **Tên file ZIP đi theo phán quyết, không theo cờ (R6-01…R6-05, Plan32).** Chỉ gói
+  `upload_ready: true` mới được mang tên `submission.zip`:
+
+  | Kết cục | Tên ZIP | `DO_NOT_UPLOAD.txt` |
+  |---|---|:--:|
+  | upload-ready | `submission.zip` | không |
+  | `--debug-pack` | `submission_DEBUG_DO_NOT_UPLOAD.zip` | có |
+  | hỏng vì lý do khác (thiếu câu, validator từ chối, sai manifest) | `submission_NOT_READY_DO_NOT_UPLOAD.zip` | có |
+
+  Trước Plan32, chỉ `--debug-pack` đổi tên, nên **mọi cách hỏng khác** — kể cả gói
+  `--allow-partial` thiếu 10/100 câu — vẫn ra một file tên `submission.zip` không có
+  dấu hiệu gì. Với luật `Force_Last`, nộp nhầm file đó là **đè mất** bài tốt.
+  `DO_NOT_UPLOAD.txt` nay ghi rõ **cổng nào trượt**, và được ghi cả khi không có `--zip`.
 * Sau khi pack (có `--zip` hay không), packer tự chạy validator chính thức và ghi
   **`pack_verdict.json`** cạnh ZIP — cùng tên trường với `export_manifest.json`
   (`manifest_sha256`, `manifest_is_official`, `expected_queries`, `debug_pack`,

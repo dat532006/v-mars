@@ -1398,6 +1398,47 @@ def test_trake_search_returns_event_tuples(client) -> None:
         assert item["frame_ids"] == sorted(item["frame_ids"])
 
 
+def test_encoder_loaded_is_false_when_the_weights_never_loaded(
+    tiny_corpus_dir, tiny_media_dir, monkeypatch
+) -> None:
+    """R6-09: the field that read ``true`` on a machine with no model weights.
+
+    Towers load lazily, and ``service.encoder()`` caches the wrapper before
+    anything resolves weights — so "is the wrapper in the cache" was true from
+    first touch either way. Round 6 measured 3/3 ``encoder_loaded: true`` with
+    0/3 arms able to serve. Runbook §1's go/no-go gate and the UI's "N/3 towers
+    hot" both read this field.
+    """
+
+    class _LazyEncoder:
+        """Same shape as the real towers: weights arrive in _ensure_loaded."""
+
+        embed_space = "openai-clip-vit-b32"
+        handles_vietnamese = True
+
+        def __init__(self) -> None:
+            self._model = None
+
+        def encode_one(self, text):
+            raise RuntimeError("no local weights for openai-clip-vit-b32")
+
+    monkeypatch.setattr("backend.aic.service.build_encoder", lambda kind, corpus: _LazyEncoder())
+    arms = (ArmSpec(name="arm1", label="stub", corpus_dir=tiny_corpus_dir, query_source="en"),)
+    svc = AicSearchService(arms=arms, media_dir=tiny_media_dir)
+
+    errors = svc.warmup()
+    assert errors, "warmup should have recorded the failed load"
+
+    arm_status = svc.status()["arms"][0]
+    assert arm_status["encoder_loaded"] is False, "green light on a tower that never loaded"
+    assert arm_status["load_error"], "the reason must travel with the flag"
+
+    # And the other direction: weights present -> the flag goes true.
+    svc._encoders[("auto", tiny_corpus_dir)]._model = object()
+    svc.load_errors = {}
+    assert svc.status()["arms"][0]["encoder_loaded"] is True
+
+
 def test_trake_defaults_to_the_so400m_arm_not_whichever_arm_is_first(
     tiny_corpus_dir, tiny_media_dir, monkeypatch
 ) -> None:

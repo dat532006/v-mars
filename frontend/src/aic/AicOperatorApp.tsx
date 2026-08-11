@@ -532,10 +532,29 @@ export default function AicOperatorApp() {
         </div>
         <div className="ml-auto flex items-center gap-3 text-[11px]">
           {status ? (
-            <span className="text-slate-500">
-              {status.arms.filter((a) => a.encoder_loaded).length}/{status.arms.length} towers hot
-              {status.nmt_loaded ? " · NMT resident" : ""}
-            </span>
+            (() => {
+              // R6-09: load_error was declared in types.ts and rendered nowhere,
+              // so the only thing the operator saw was "N/3 towers hot" — which
+              // read 3/3 even when every arm had failed to load its weights.
+              // A broken arm now says so, in amber, with the reason.
+              const hot = status.arms.filter((a) => a.encoder_loaded).length;
+              const broken = status.arms.filter((a) => a.load_error);
+              return (
+                <span className={broken.length ? "text-amber-600" : "text-slate-500"}>
+                  {hot}/{status.arms.length} towers hot
+                  {status.nmt_loaded ? " · NMT resident" : ""}
+                  {broken.length > 0 && (
+                    <>
+                      {" · "}
+                      <span title={broken.map((a) => `${a.name}: ${a.load_error}`).join("\n")}>
+                        {broken.length} failed ({broken.map((a) => a.name).join(", ")}):{" "}
+                        {broken[0].load_error}
+                      </span>
+                    </>
+                  )}
+                </span>
+              );
+            })()
           ) : (
             <span className="text-amber-600">API unreachable</span>
           )}
