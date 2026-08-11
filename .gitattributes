@@ -1,0 +1,23 @@
+# Evidence must check out byte-for-byte.
+#
+# `core.autocrlf=true` on Windows rewrites LF to CRLF on checkout, which changes
+# every sha256 in runs/EVIDENCE_SHA256.txt and would make the one command a
+# reviewer is asked to run — `sha256sum -c runs/EVIDENCE_SHA256.txt` — fail on a
+# fresh clone, for a reason that has nothing to do with the evidence. Marking the
+# tree `-text` turns line-ending conversion off for it in both directions.
+#
+# See Plan32GB_Final_Report.md §20.8. Everything outside these paths keeps the
+# repo's normal behaviour.
+#
+# `-whitespace` goes with it. The submission CSVs are CRLF-terminated because the
+# competition format says so, and once the tree is `-text` git stops treating
+# that CR as a line ending and starts reporting it as trailing whitespace — 347
+# files' worth, which would bury the gate `git diff --check` exists to be. The
+# check is for source; these are recorded outputs.
+runs/t1_regression/**    -text -whitespace
+runs/t1_service/**       -text -whitespace
+runs/t2_verify/**        -text -whitespace
+runs/t3/**               -text -whitespace
+runs/t4_rehearsal/**     -text -whitespace
+runs/EVIDENCE_SHA256.txt -text -whitespace
+data/query_embeddings/** -text -whitespace

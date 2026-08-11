@@ -137,21 +137,44 @@ def _official_row(answer: Answer) -> list[str]:
     raise TypeError(f"unsupported answer type: {type(answer)!r}")
 
 
+#: A query id must reduce to the official ``<N>`` with no ambiguity: an optional
+#: short letter prefix, then 1-4 digits, nothing else. Anything looser is a
+#: filename bug waiting to happen — ``"q104 "`` used to produce
+#: ``query-q104 -kis.csv`` and ``"../../pwned"`` used to write outside the
+#: export directory entirely (R07). Both were accepted by every layer.
+QUERY_ID_RE = re.compile(r"^[A-Za-z]{0,4}([0-9]{1,4})$")
+
+
+def query_number(query_id: str) -> str:
+    """The official ``<N>`` for ``query_id`` (``q101`` -> ``101``).
+
+    Raises rather than falling back to the raw id: a query id that cannot be
+    mapped has no valid official filename, and inventing one produces a file BTC
+    cannot attribute to any query — a silent zero. Leading zeros are dropped, so
+    ``q007`` and ``q7`` map to the same ``<N>`` and collide loudly in
+    :func:`export_answers_aic_official` instead of yielding two files for one
+    query.
+    """
+    match = QUERY_ID_RE.match(query_id or "")
+    if match is None:
+        raise ValueError(
+            f"query_id {query_id!r} has no official query number: expected an optional "
+            f"letter prefix then 1-4 digits (e.g. 'q101', '140')"
+        )
+    return str(int(match.group(1)))
+
+
 def official_filename(query_id: str, query_type: str) -> str:
     """Official per-query filename: ``query-<N>-<type>.csv``.
 
-    ``<N>`` is the trailing integer of ``query_id`` (``q101`` -> ``101``); a
-    query_id with no trailing digits is used verbatim in its place. This
-    mapping is **unverified against BTC** — see the module warning. Pass an
-    explicit ``filenames`` mapping to ``export_answers_aic_official`` to
-    override it wholesale.
+    ``<N>`` comes from :func:`query_number`. This mapping is **unverified
+    against BTC** — see the module warning. Pass an explicit ``filenames``
+    mapping to ``export_answers_aic_official`` to override it wholesale.
     """
     query_type = query_type.lower()
     if query_type not in OFFICIAL_QUERY_TYPES:
         raise ValueError(f"{query_id}: query type {query_type!r} not one of {OFFICIAL_QUERY_TYPES}")
-    match = re.search(r"(\d+)$", query_id)
-    stem = match.group(1) if match else query_id
-    return f"query-{stem}-{query_type}.csv"
+    return f"query-{query_number(query_id)}-{query_type}.csv"
 
 
 _TYPE_BY_ANSWER = {KISAnswer: "kis", QAAnswer: "qa", TrakeAnswer: "trake"}
@@ -183,6 +206,16 @@ def _validate_official(
                 raise ValueError(
                     f"{query_id}: video id {answer.video_id!r} must not carry the .mp4 extension"
                 )
+            if isinstance(answer, QAAnswer) and not answer.answer.strip():
+                # An empty third field parses fine and uploads fine; it just
+                # scores 0 on a task the frames were already right for. The
+                # internal validator has always caught this
+                # (validate_aic_ranked_csv "empty qa answer"); the official
+                # export path used to write it out anyway (NEW-01).
+                raise ValueError(
+                    f"{query_id}: Q&A answer is empty — an empty answer scores 0 even when "
+                    f"the frame is correct. Fill the answer box before exporting."
+                )
             if isinstance(answer, QAAnswer) and len(answer.answer) > MAX_ANSWER_CHARS:
                 raise ValueError(
                     f"{query_id}: answer is {len(answer.answer)} chars, "
@@ -212,6 +245,7 @@ def export_answers_aic_official(
     """
     _validate_official(query_answers, query_types)
     submission_dir = Path(output_dir) / SUBMISSION_DIR_NAME
+    resolved_dir = submission_dir.resolve()
 
     written: list[Path] = []
     for query_id, answers in query_answers.items():
@@ -220,6 +254,15 @@ def export_answers_aic_official(
         else:
             name = official_filename(query_id, query_types[query_id])
         target = submission_dir / name
+        # Containment check. `official_filename` can no longer produce a path
+        # component, but `filenames` is caller-supplied and this is the last
+        # place before bytes hit the disk (R07).
+        try:
+            target.resolve().relative_to(resolved_dir)
+        except ValueError:
+            raise ValueError(
+                f"{query_id}: filename {name!r} would write outside {submission_dir}"
+            ) from None
         if target in written:
             raise ValueError(f"{query_id}: filename {name!r} collides with an earlier query")
         with atomic_write_text(target) as handle:

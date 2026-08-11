@@ -1,0 +1,416 @@
+# Sổ tay vận hành AIC — trình tự đêm thi trên máy 32 GB
+
+> Viết 2026-08-09 từ một **buổi diễn tập có bấm giờ trên chính máy này**, không lấy số
+> của máy khác. Nhánh `Cuong/vi-query-reembed-netcafe`, HEAD `5d16efe` + cây làm việc
+> T1–T6 của Plan32GB. Mọi con số dưới đây đều là đo thật; chỗ nào là ước lượng thì dòng
+> đó ghi rõ.
+>
+> **Cập nhật 2026-08-10 sau fix pass Review Round 2.** Các cổng an toàn đã đổi hành vi:
+> §0, §3, §4, §5, §6, §8, §9 được viết lại theo code hiện tại. Chi tiết finding và bằng
+> chứng: [Plan32GB_Codex_Findings_Verification.md](Plan32GB_Codex_Findings_Verification.md)
+> và [Plan32GB_Verified_Fix_Queue.md](Plan32GB_Verified_Fix_Queue.md).
+>
+> Phân chia phạm vi: file này là quy trình **máy** — lệnh, cổng kiểm, thời gian đo được.
+> Sổ tay **người** (ai gõ gì, thang sửa truy vấn, chia vai theo phút trong cửa sổ 3–4 giờ)
+> thuộc Plan4GB U8 và cố ý không lặp lại ở đây.
+
+---
+
+## 0. Ba luật đứng trên mọi tối ưu
+
+1. 🔴 **Lượt nộp CUỐI được tính, không phải lượt tốt nhất** (`Force_Last`, luật
+   leaderboard AIC 2025). Đã nộp một bài tốt rồi mà nộp thêm bài xấu là **mất điểm**.
+   Dán câu này lên màn hình.
+2. 🔴 **Nộp sai định dạng vẫn tiêu 1 trong 3 lượt.**
+3. 🔴 **Cổng nào fail thì dừng ở đó.** Từ 2026-08-10, thiếu query / đáp án Q&A rỗng /
+   sai `n_events` đều là **error**, không còn là warning: packer trả exit 2, validator
+   chính thức trả exit 1, `/api/aic/export` trả `upload_ready: false`. Trước fix pass,
+   gói 90/100 in `OK VALID` exit 0 ở cả hai đường (§5). Cổng đếm file thủ công vẫn giữ
+   như một kiểm tra **độc lập** — nó không dùng chung code với validator.
+
+---
+
+## 1. Tiền kiểm (T-2h) — đã đo
+
+| Bước | Lệnh | Đo được |
+|---|---|---:|
+| Kiểm tra toàn vẹn corpus, cả hai không gian | khởi động `aic_service_bench.py` / `load_corpus` | nằm trong warmup |
+| Khởi động API vận hành **kèm warmup** | `uvicorn backend.aic_app:app --port 8010` | **~90 s** tới `all AIC arms hot` |
+| Xác nhận cả ba tower đã nằm sẵn trong RAM | `GET /api/aic/status` | 3/3 `encoder_loaded=true` |
+| Khởi động UI vận hành | `npm run dev` (frontend) | ~5 s |
+
+```powershell
+$env:HF_HOME="D:\hf-cache"; $env:HF_HUB_OFFLINE="1"; $env:TRANSFORMERS_OFFLINE="1"; $env:AIC_OFFLINE="1"; $env:PYTHONUTF8="1"
+.venv\Scripts\python.exe -m uvicorn backend.aic_app:app --host 127.0.0.1 --port 8010
+```
+
+Cổng kiểm: `/api/aic/status` phải báo `encoder_loaded: true` cho arm1, arm2, arm3 và
+`corpora` liệt kê **cả hai** `openai-clip-vit-b32` (dim 512) lẫn
+`siglip2-so400m-patch14-384` (dim 1152). Có bất kỳ `load_error` nào → dừng và sửa trước
+khi query về; fusion thiếu nhánh **không phải** cấu hình 0.5240.
+
+---
+
+## 2. Khi nhận gói query
+
+1. Lưu gói ở chế độ chỉ đọc và hash lại. Tuyệt đối không sửa bản gốc.
+2. Dựng file JSONL làm việc, giữ nguyên từng chữ `query_vi`.
+3. **Dịch.** Ba đường, rẻ dần — tất cả đều đo trên máy này:
+
+| Đường | p50 | p95 | Khi nào dùng |
+|---|---:|---:|---|
+| Người tự gõ tiếng Anh | **1.551 ms** | 2.158 ms | Mặc định. Nhanh nhất và tốt nhất khi bị ép giờ. |
+| Trúng cache bản dịch | **1.525 ms** | 1.792 ms | Chạy lại một truy vấn vừa sửa |
+| NMT VinAI chạy sống | **7.154 ms** | 10.008 ms | Chỉ khi không ai viết nổi tiếng Anh |
+
+*(n=100 cho đường gõ tay, n=6 cho cache/NMT; p95 của NMT đã gồm lần nạp model 1,7 GB
+một lần duy nhất ở request đầu.)*
+
+Dịch sẵn cả 100 query nếu muốn chờ một lần thay vì chờ nhiều lần:
+
+```powershell
+.venv\Scripts\python.exe scripts/aic_precompute_queries.py --emit translations `
+  --queries-file <pack>.jsonl -o runs/<dem-thi>/queries_vi2en.jsonl
+```
+
+Đo được: **1.071,7 s (10,72 s/query)** cho 100 query. Con số đó nằm gọn trong mọi cửa
+sổ nộp bài hợp lý — xem §7 về chuyện "600 s".
+
+---
+
+## 3. Tìm kiếm + người duyệt
+
+Mỗi query, thao tác trong UI tại `http://localhost:5173/aic`:
+
+| Phím | Tác dụng |
+|---|---|
+| `/` | nhảy vào ô truy vấn tiếng Việt |
+| `Ctrl+Enter` | chạy tìm kiếm |
+| `j` / `k` | xuống / lên trong danh sách |
+| `t` | **đẩy ô đang chọn lên hạng 1** |
+| `Shift+↑/↓` | nhích một hạng |
+| `x` | loại bỏ / phục hồi |
+| `o` | mở đúng khoảnh khắc đó trên YouTube |
+| `a` | **đưa thứ tự đã duyệt vào gói** (pack) — bước bình thường cho mỗi query |
+| `e` | xuất riêng query đang mở ra một ZIP |
+| `r` | trả về thứ tự gốc của máy |
+
+### 3.1 Ba loại task, ba cách nhập
+
+| `type` | Ô nhập | Ràng buộc UI kiểm tại chỗ |
+|---|---|---|
+| `kis` | truy vấn VI (+ EN tuỳ chọn) | — |
+| `qa` | như KIS, **cộng ô đáp án** (≤100 ký tự) | đáp án rỗng → nút xuất **bị khoá** |
+| `trake` | một ô, **mỗi dòng một khoảnh khắc**, đúng thứ tự | cần ≥2 dòng; mỗi dòng ứng với một event |
+
+**Ô đáp án Q&A gắn theo query id.** Chuyển từ `q140` sang `q141`, ô đáp án đổi theo —
+quay lại `q140` thì đáp án cũ hiện lại. Cái được xuất luôn là đáp án của **query mà danh
+sách trên màn hình thuộc về**, không phải chữ đang nằm trong ô. Trước fix pass đây là một
+ô duy nhất dùng chung cả phiên, nên đáp án của query trước lặng lẽ đi theo query sau.
+
+**Ô English có nhãn nguồn.** Khi máy dịch, ô English hiện nhãn `auto-translated`. Sửa
+tiếng Việt mà không sửa English thì nhãn chuyển thành `stale auto-translation` kèm banner
+— và lần Search kế tiếp **bỏ** bản dịch cũ để dịch lại, thay vì tìm câu mới bằng nghĩa của
+câu cũ. Gõ tay vào ô English thì nhãn biến mất: từ đó nó là chữ của người, không bị bỏ.
+
+TRAKE chạy đường hai chặng (chọn video → chọn frame cho từng event) của
+`scripts/aic_trake.py`, giờ gọi được từ UI. Mỗi dòng kết quả là **một bộ frame**, hiện
+dạng `frame·frame·frame`; số frame mỗi dòng phải bằng `n_events` trong manifest, và
+`/api/aic/export` trả 422 nếu lệch.
+
+### 3.2 🔴 Trạng thái duyệt thuộc về query nào
+
+Mỗi lần Search, server cấp một `snapshot_id` gắn với `(query_id, type)` và danh sách
+đang duyệt mang theo nó. Hệ quả vận hành:
+
+* Gõ query id khác **không** biến danh sách đang có thành đáp án của query mới. UI hiện
+  banner **STALE REVIEW** và khoá nút xuất cho tới khi Search lại.
+* Sửa nội dung truy vấn / bật tắt arm / đổi `k` sau khi Search cũng khoá xuất — danh
+  sách trên màn hình trả lời câu hỏi cũ.
+* Chuyển qua query khác rồi quay lại: thứ tự đã duyệt của query cũ còn nguyên, và
+  `localStorage` của mỗi query tách biệt.
+* Nếu vẫn cố gửi (script, curl), server trả **422** và **không tạo thư mục hay ZIP nào**.
+
+Trước fix pass: duyệt `q104`, gõ `q105`, bấm xuất → ZIP `query-105-kis.csv` chứa đáp án
+của q104 và API trả `upload_ready: true`.
+
+Độ trễ end-to-end đo được (ba nhánh, đã fuse, 100 slot, tiếng Anh gõ tay):
+**p50 1.551 ms · p95 2.158 ms · max 2.555 ms** trên toàn bộ 100 query BTC.
+Riêng arm 1 (CLIP, đường lùi khi hỏng) là **p50 134 ms**.
+
+Người lái để làm gì, nói bằng số của chính cấu hình hiện tại:
+
+| | R@1 | R@5 | R@20 | R@50 | R@100 |
+|---|---:|---:|---:|---:|---:|
+| fusion, GT gốc | 0,25 | 0,40 | 0,59 | 0,67 | **0,71** |
+
+71% số query có đáp án nằm đâu đó trong 100 ô; 25% có đáp án ở hạng 1. Khoảng cách 46
+điểm đó là phần người có thể chuyển hoá — đó là **dư địa, không phải mức tăng điểm đã
+đo**. Chưa có thí nghiệm nào trong repo này đo xem người lái thật sự lấy lại được bao nhiêu.
+
+### 3.3 Ảnh keyframe
+
+Màn duyệt hiển thị ảnh keyframe khi ảnh có trên máy:
+
+* mỗi dòng kết quả có một thumbnail;
+* khung bên phải hiện ảnh của ô đang chọn, cộng một dải phim các keyframe lân cận — bấm
+  vào một ô trong dải là nhảy tới đó.
+
+Ảnh lấy từ `data/keyframes/<video_id>/<n:03d>.jpg` qua
+`GET /api/aic/keyframe/{video_id}/{n}` (`n` là **thứ tự keyframe** trong map-keyframes,
+không phải `frame_id`). Kiểm nhanh một ảnh bất kỳ:
+
+```powershell
+curl.exe -I http://localhost:8010/api/aic/keyframe/L21_V001/7
+```
+
+`200 image/jpeg` = có ảnh · `404` = thiếu đúng file đó.
+
+**Khi chưa tải ảnh về** (tình trạng hiện tại: `data/keyframes` không có trên máy này),
+mọi ô hiện chữ `no image` và khung bên phải ghi rõ đường dẫn cần tìm trong bản tải BTC.
+Duyệt lúc đó chạy trên link YouTube trỏ thẳng tới `pts_time` của keyframe — cả 873 video
+đều có `watch_url`. Giao diện nói rõ điều này thay vì hiện ảnh vỡ.
+
+Có thể tải **một phần**: chỉ những video đã có ảnh mới hiện ảnh, phần còn lại vẫn duyệt
+được bằng link. Cổng kiểm là từng file, không phải thư mục video.
+
+---
+
+## 4. Gom gói và xuất bài — thứ tự người duyệt trở thành bài nộp
+
+**Quy trình bình thường cho một gói 100 query:**
+
+1. Duyệt xong một query → bấm `a` (**add to pack**). Query đó vào danh sách gói, hiện ở
+   thanh dưới dạng `q104:kis·100`. Bấm lại sau khi duyệt lại sẽ **thay thế**, không nhân
+   đôi. Gói sống sót qua reload trình duyệt (`localStorage`).
+2. Lặp cho mọi query.
+3. Bấm **Assemble all (N)** — một lời gọi `/api/aic/export` duy nhất cho toàn bộ gói.
+4. Đọc `upload_ready`.
+
+`e` (xuất một query) vẫn còn, dùng để thử nhanh — nhưng với manifest 100 query nó
+**không bao giờ** đạt `upload_ready` vì cổng coverage sẽ thiếu 99 query. Đó là hành vi
+đúng, không phải lỗi.
+
+UI **không bao giờ** tự dựng byte bài nộp: nó gửi thứ tự đã duyệt sang
+`/api/aic/export`, endpoint này gọi đúng
+`backend/aic/submission.export_answers_aic_official` mà CLI vẫn dùng.
+
+Chỉ đọc đúng một trường: **`upload_ready`**. Nó là **AND của bốn cổng**:
+
+| Cổng | Trường | Bắt gì |
+|---|---|---|
+| validator chính thức | `validator_valid` | layout ZIP, tên file, UTF-8, ceiling, header, **video rỗng**, **frame âm**, **member trùng tên**, **Q&A rỗng**, **coverage** |
+| validator nội bộ (ranked) | `ranked_valid` | rank liên tục, số frame theo type, Q&A rỗng, video rỗng, frame âm — bộ kiểm chặt hơn của repo. **Chạy mọi lần**, kể cả khi không có manifest |
+| cổng coverage | `coverage_ok` | không query nào của manifest thiếu file (tên nằm trong `missing_queries`) |
+| **cổng danh tính manifest** | `manifest_is_official` | manifest được đo **đúng là** `data/eval/query_manifest_btc.jsonl` **và** chứa đúng `expected_queries` (100) query |
+
+Cộng thêm một điều kiện phủ định: `debug_export` phải là `false`. Bật cờ đó là tự nói
+"gói này không nhằm để nộp", và nó ép `upload_ready = false` vĩnh viễn.
+
+Không còn tình trạng validator nội bộ FAIL mà API vẫn `upload_ready: true`.
+
+### 🔴 Ô manifest phải là **đúng** manifest chính thức, không phải "một manifest nào đó"
+
+Hai lỗi khác nhau, cùng một hậu quả — một lời hứa không ai giữ được:
+
+**a) Tick `require complete coverage` nhưng ô manifest trống.** `/api/aic/export` trả
+**422 và không tạo thư mục nào**:
+
+```
+require_complete=true needs a manifest_path: coverage is measured against the manifest,
+and without one every pack trivially covers everything.
+```
+
+**b) Ô manifest trỏ vào một manifest **không phải** manifest chính thức** — kể cả khi gói
+phủ nó 100%. Cũng **422, không tạo thư mục**:
+
+```
+this pack is not being judged against the official manifest
+(data/eval/query_manifest_btc.jsonl, 100 queries): got runs/debug_one.jsonl with 1 queries.
+Coverage against a smaller manifest is not coverage — a one-query pack covers a one-query
+manifest completely.
+```
+
+Cần xuất một gói debug thì tick ô **`debug export (never upload-ready)`**. Khi đó gói vẫn
+xuất bình thường (để soi CSV, để thử một query), nhưng `manifest_is_official = false`,
+`coverage_ok = false`, `upload_ready = false` — và ô manifest được đóng viền đỏ trong UI
+mỗi khi nó khác đường dẫn chính thức.
+
+Cờ này **không được nhớ** giữa các lần: mỗi lần xuất debug phải tick lại. Trạng thái
+khiến bài nộp không an toàn thì không được là trạng thái công cụ khởi động cùng.
+
+Hai vòng review, hai lỗ ở đúng chỗ này:
+
+* Trước 2026-08-10 (R3-01): xoá ô manifest trong khi vẫn để tick khiến cả cổng coverage
+  lẫn validator nội bộ biến mất, và một gói **1 trên 100 query** — kể cả gói chỉ có đúng
+  một dòng `,-1` (không có video, frame âm) — trả về `upload_ready: true`.
+* Trước 2026-08-11 (R4-01): fix trên chỉ bắt buộc **có** manifest, không bắt buộc **đúng**
+  manifest. Một gói 1 query đo với một manifest debug 1 query vẫn ra `upload_ready: true`,
+  và bỏ tick `require complete coverage` cũng không đổi gì — cổng cũ chỉ hỏi "có thiếu
+  không", mà không thiếu thật.
+
+⚠️ Nếu BTC phát một bộ query khác 100 câu, **không** sửa code: đặt biến môi trường trước
+khi chạy server, và giá trị đó được ghi vào `export_manifest.json` của mọi lần xuất.
+
+```powershell
+$env:AIC_OFFICIAL_MANIFEST = "data/eval/query_manifest_btc.jsonl"   # mặc định
+$env:AIC_EXPECTED_QUERIES  = "100"                                  # mặc định
+```
+
+Tương đương bên CLI, kèm thời gian đo trên gói đủ 100 query:
+
+| Chặng | Lệnh | Exit | Đo được |
+|---|---|---:|---:|
+| prequal nội bộ | `validate_submission.py … --prequal --expect-slots 100 --strict-slots` | 0 | 2,51 s |
+| dry-run pack | `aic_pack_submission.py … --dry-run` | 0 | 0,36 s |
+| pack thật | `aic_pack_submission.py … --zip …` | 0 | 2,66 s |
+| validator chính thức | `validate_submission.py … --format official_zip` | 0 | 0,36 s |
+| **tổng pack→validate** | | | **5,89 s** |
+
+---
+
+## 5. Cổng coverage — giờ nằm trong chính validator
+
+Đo lại trên gói cố tình thiếu (90 trên 100 query), sau fix pass 2026-08-10:
+
+```
+packer            : ERROR: 10 manifest query id(s) have no answers …            exit 2
+                    ERROR: refusing to pack an incomplete submission; pass --allow-partial
+                    (không ghi thư mục nào)
+official validator: [validate] INVALID -- 1 errors                              exit 1
+                    Row 0: [coverage] 10 manifest query id(s) have no file: q191, q192, …
+                    missing_queries: 10 tên đầy đủ trong JSON
+```
+
+Trước fix pass cả hai đều exit 0. Và trên một manifest dạng `q1…q100`, cảnh báo cũ chỉ
+nêu **1** query thiếu trong số 10, vì nó khớp chuỗi (`"q91".endswith("1")` khớp file
+`query-1-kis.csv`). Ánh xạ giờ là chính xác qua số query, nên `q1`/`q11`/`q91`/`q109`
+không thể phủ cho nhau.
+
+Cần pack một tập con có chủ đích (thử nghiệm, không phải bài nộp) thì phải nói rõ:
+
+```powershell
+.venv\Scripts\python.exe scripts/aic_pack_submission.py $ranked --manifest $manifest `
+  --out-dir runs/subset --zip runs/subset/submission.zip --allow-partial
+.venv\Scripts\python.exe scripts/validate_submission.py runs/subset/submission.zip `
+  --format official_zip --query-manifest $manifest --allow-partial
+```
+
+🔴 **Không dùng `--allow-partial` cho bài nộp thật.** Nó tồn tại để debug.
+
+Cổng đếm file thủ công vẫn chạy **mọi lần** — nó độc lập với validator, nên nó bắt được
+cả trường hợp validator có bug:
+
+```powershell
+$expected = (Get-Content data/eval/query_manifest_btc.jsonl | Where-Object { $_.Trim() }).Count
+$entries  = @(& tar -tf $zip | Where-Object { $_ -match '^submission/query-\d+-(kis|qa|trake)\.csv$' })
+if ($entries.Count -ne $expected) { throw "STOP: $($entries.Count)/$expected query files" }
+```
+
+Đo trên gói tốt: `manifest=100 zip=100 → PASS`, và toàn bộ ánh xạ
+`query_id → filename` đều khớp (0 cái lệch).
+
+---
+
+## 6. Hash, rồi upload đúng file đó
+
+```powershell
+Get-FileHash -Algorithm SHA256 $zip
+```
+
+Đo trên gói diễn tập: `8db2da4526f5734b33d09af26b42ddfddc1466208397cebdda26a017b6a33ae3`,
+60.986 byte. Pack lại từ cùng đầu vào cho ra **đúng cùng hash** (kiểm lại 2026-08-10 sau
+fix pass: khớp), nên file ZIP là byte-reproducible và hash dùng làm bằng chứng được.
+
+Mỗi lần xuất từ UI giờ nhận **một thư mục riêng** dưới `runs/`; hai lần xuất trong cùng
+một giây không còn dùng chung thư mục. Trước fix pass chúng dùng chung, và `zip_sha256`
+trả về cho lần xuất đầu **không còn khớp** bytes tại `zip_path` của chính nó — đúng thứ
+mà quy trình "hash rồi upload đúng file đó" dựa vào.
+
+Không pack lại sau khi đã hash. Lưu trữ: ZIP, hash, argv chính xác, stdout, git HEAD,
+manifest, `export_manifest.json` trong thư mục xuất, và biên nhận từ portal.
+
+---
+
+## 7. "Giới hạn 600 s" — cái gì thật sự đã được xác lập
+
+`FinalTest.md` §2 và `tongketfinaltest.md` §5.2 hiểu `execution_time_limit` 600 s của
+Codabench là ngân sách của **đội** để tạo ra đáp án, rồi kết luận dịch 100 query
+(19,2 phút) "vượt giới hạn gần 2 lần". Plan32GB §5.1 và Plan4GB §1.2 đính chính chỗ này.
+**Đính chính đó đúng, nhưng hai chi tiết chống lưng cho nó thì không** — xem bảng drift
+trong [Plan32GB_Final_Report.md](Plan32GB_Final_Report.md) §13.
+
+Phần đứng vững, lấy từ chính nguồn được trích
+([aic2025_rules_research](aic2025_rules_research_2026-08-08.md) §1 và §6):
+
+* vòng sơ tuyển là cuộc thi **nộp file kết quả** — ZIP chứa CSV theo từng query, không nộp code;
+* giới hạn theo phase **tăng** dần qua các lượt (600 → 1.200 → 1.600 s) trong khi cửa sổ
+  nộp **co lại** (4 h → 3 h → 3 h). Ngân sách cho phần tìm kiếm của đội không thể biến
+  thiên như vậy; ngân sách cho container chấm điểm — tăng theo cỡ gói — thì hợp lý.
+
+Hệ quả thực dụng, đằng nào cũng vậy: toàn bộ chuỗi local đo ở đây mất
+**~2,8 phút cho 100 query** (167 s tìm kiếm + 5,9 s pack/validate) khi gõ sẵn tiếng Anh,
+hoặc ~20 phút nếu mọi query đều chạy NMT sống. Cả hai đều vừa.
+
+⚠️ Vẫn **chưa xác nhận cho 2026**. Kiểm lại ở phase nộp thử nghiệm.
+
+---
+
+## 8. Các chế độ suy giảm
+
+| Triệu chứng | Làm gì |
+|---|---|
+| `/api/aic/status` báo một arm có `load_error` | Chạy với các arm còn sống. Banner UI hiện **DEGRADED** và nêu tên arm thiếu. Không được báo kết quả đó là 0.5240. |
+| so400m không nạp được | Chỉ arm1: CLIP + objects, p50 134 ms, mốc tham chiếu **0.3920**. Gắn nhãn `FALLBACK_CLIP_ONLY`. |
+| Object index fail integrity | Bỏ `--use-objects`; **không bao giờ** dùng `--skip-objects-hash-check`. Mốc không objects ≈ 0.3860. |
+| Không có bản dịch và không ai gõ nổi tiếng Anh | arm3 (VI thuần) vẫn trả lời một mình, mốc **0.3420**. |
+| Không vào được UI | Đường CLI đầy đủ trong [tongketfinaltest.md](tongketfinaltest.md) §8 tái lập 0.5240 không cần giao diện. ⚠️ Đường CLI sinh lại **thứ tự máy** — công người duyệt mất. Trước khi chuyển sang CLI, chụp/chép `runs/ui_export_*/reviewed_ranked.csv` gần nhất: nó là `aic_ranked_csv`, `aic_pack_submission.py` nhận trực tiếp. |
+| **Mất mạng** | Ảnh keyframe BTC không có trong checkout này, nên khung duyệt sống bằng thumbnail + deep link YouTube — mất mạng là **mất khả năng nhìn khung hình**. Đường lùi: duyệt bằng metadata (`title`, `pts_time`, `shot_id`, arm consensus) và **giữ nguyên thứ tự máy** khi không đủ căn cứ. Chuẩn bị trước: stage một bộ keyframe/thumbnail local vào `data/keyframes/<video_id>/<n:03d>.jpg` thì UI tự dùng ảnh local (`keyframe_available`). Đây là **thiếu dữ liệu**, không phải lỗi code. |
+| Banner **STALE REVIEW**, nút xuất bị khoá | Danh sách trên màn hình thuộc query/type khác với ô đang chọn (§3.2). Sửa lại query id/type cho khớp, hoặc bấm Search lại. Không có cách ép xuất — server cũng từ chối. |
+| Xuất báo `empty answer` / nút xuất khoá ở query Q&A | Ô đáp án rỗng. Đáp án rỗng ăn 0 điểm dù frame đúng. Điền rồi bấm `a` lại. |
+| Xuất TRAKE báo `requires exactly N` | Số frame mỗi dòng khác `n_events` trong manifest. Search lại đúng số dòng event, hoặc sửa manifest nếu manifest sai. |
+| `missing_queries` còn tên khi Assemble all | Những query đó chưa bấm `a`. Quay lại duyệt, đừng upload. |
+| Máy chính chết | ZIP + hash + `export_manifest.json` là toàn bộ thứ cần để upload từ máy khác — chúng không phụ thuộc vào service đang chạy. Gói query, manifest và `runs/ui_export_*` nên nằm trên ổ được đồng bộ/sao lưu ngay từ đầu buổi. |
+| Artifact query-embedding báo `schema_version=1` | Pack cũ trước fix pass. Nâng metadata tại chỗ, **không** encode lại: `scripts/aic_precompute_queries.py --emit embeddings --out-dir <dir> --upgrade-schema` (kiểm `features_sha256`, rồi **tái dựng ánh xạ query id từ file nguồn**; ma trận không bị đụng). Nếu file query nguồn không còn trên máy, lệnh sẽ từ chối — thêm `--allow-unverified-mapping` để đóng dấu và ghi `bundle_mapping_verified: false` vào metadata. |
+| Banner **NOT SAVED TO THIS BROWSER** | `localStorage` từ chối ghi (cửa sổ ẩn danh, hoặc hết dung lượng). Gói và thứ tự đã duyệt **chỉ nằm trong tab này**; reload là mất. Xuất hoặc Assemble ngay, đừng đóng tab. |
+| Banner **ENGLISH IS FROM THE PREVIOUS QUERY** | Ô English là bản máy dịch của câu tiếng Việt cũ. Search lại là nó tự dịch lại; hoặc gõ tay tiếng Anh nếu muốn giữ quyền kiểm soát. |
+| Ô ảnh hiện `no image` | Ảnh keyframe chưa có trên máy (§3.3). Duyệt bằng link YouTube; hoặc tải phần ảnh của những video đang cần vào `data/keyframes/<video_id>/`. |
+| `/api/aic/status` không trả lời khi đang search | Không còn xảy ra từ 2026-08-10 (search chạy ở threadpool). Nếu vẫn thấy: đang chạy bản cũ — kiểm `git log -1`. |
+| Pipeline embed báo `was built with --model …` | Thư mục output đã có block của model khác. Dùng `--out` khác, hoặc `--overwrite` để encode lại từ đầu. **Đừng** ép chạy tiếp: trộn hai không gian embedding cho ra corpus mà vector và nhãn không khớp nhau. |
+| Xuất báo `not being judged against the official manifest` | Ô manifest không trỏ vào `data/eval/query_manifest_btc.jsonl`, hoặc file đó không còn đủ 100 dòng (bị ghi đè/cắt cụt). Sửa ô manifest; nếu file sai thì lấy lại bản BTC. Chỉ tick `debug export` khi **thật sự** đang debug — gói đó không nộp được. |
+| Verdict hiện `NOT UPLOAD-READY` mà không có lỗi validator nào | Đọc dòng `manifest: N/100 queries · official=…` ngay dưới. `official=false` nghĩa là đo sai thước; `debug_export=true` nghĩa là chính bạn đã tự loại gói này. |
+| BTC phát bộ query khác 100 câu | Đặt `$env:AIC_EXPECTED_QUERIES` (và `$env:AIC_OFFICIAL_MANIFEST` nếu đổi tên file) **trước** khi khởi động server, rồi kiểm lại `expected_queries` trong response. Không sửa code giữa đêm thi. |
+| Pipeline embed báo `no embed_run.json` | Thư mục có block từ trước khi có run stamp, không biết model nào sinh ra. `--overwrite` để chắc chắn, hoặc `--adopt-existing` nếu chắc chắn chúng đến từ đúng `--model` đang truyền. |
+
+---
+
+## 9. Checklist trước khi upload
+
+- [ ] `/api/aic/status`: 3/3 tower nóng, không `load_error`
+- [ ] Mọi query trong manifest đã được duyệt và đã bấm `a` — thanh pack đếm đủ N
+- [ ] Không banner **STALE REVIEW** ở query nào khi bấm `a`
+- [ ] Không banner **NOT SAVED TO THIS BROWSER** (nếu có: gói chỉ sống trong tab này)
+- [ ] Ô manifest là **đúng** `data/eval/query_manifest_btc.jsonl` (không phải bản copy,
+      không phải manifest debug), và `require complete coverage` đang bật
+- [ ] Ô **`debug export`** đang **tắt**
+- [ ] Response trả về `manifest_queries: 100` và `manifest_is_official: true`
+      — đọc thẳng từ response, không suy từ đường dẫn trong ô nhập
+      *(nếu BTC phát khác 100 câu: `expected_queries` phải bằng đúng số đó và bằng
+      `manifest_queries`)*
+- [ ] `manifest_sha256` trong response khớp hash của file manifest BTC phát:
+      `(Get-FileHash data/eval/query_manifest_btc.jsonl -Algorithm SHA256).Hash.ToLower()`
+- [ ] **Assemble all** trả `upload_ready: true`, `missing_queries: []`,
+      `validator_valid` + `ranked_valid` + `coverage_ok` + `manifest_is_official` cùng `true`
+      *(một query lẻ với manifest 100 query sẽ không bao giờ đạt — xem §4)*
+- [ ] Không dùng `--allow-partial` ở bất kỳ chặng nào
+- [ ] Cổng đếm file thủ công (§5): số file query trong zip == số query trong manifest
+- [ ] Ánh xạ `query_id → filename` đã đối chiếu với tên query BTC phát thật
+- [ ] Hàng Q&A: đáp án không rỗng, ≤100 ký tự
+- [ ] Hàng TRAKE: số frame mỗi dòng == `n_events`
+- [ ] Đã hash ZIP; file upload đúng là file có hash đó, và không pack lại sau khi hash
+- [ ] **Đây là lượt upload cuối cùng của vòng này** (`Force_Last`)
+
+Đường CLI tương đương cho hai dòng đầu về cổng: `--prequal --expect-slots 100
+--strict-slots` (validator nội bộ) rồi `--format official_zip --query-manifest …`
+(validator chính thức) — **cả hai phải exit 0**, và giờ cả hai đều fail-closed về
+coverage.

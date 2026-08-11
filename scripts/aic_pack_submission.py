@@ -103,6 +103,13 @@ def main() -> int:
         action="store_true",
         help="print the planned filenames and row counts, write nothing",
     )
+    parser.add_argument(
+        "--allow-partial",
+        action="store_true",
+        help="pack even though some manifest queries have no answers. Off by default: "
+        "an incomplete pack used to exit 0 with only a warning, and under Force_Last "
+        "uploading it overwrites a complete submission with a shorter one",
+    )
     args = parser.parse_args()
 
     grouped = load_answers_aic_ranked_csv(args.submission)
@@ -118,14 +125,22 @@ def main() -> int:
         return 2
     unanswered = sorted(set(query_types) - set(grouped))
     if unanswered:
-        # Not fatal: a pack may legitimately cover a subset. Loud, because an
-        # accidentally short pack scores zero on the missing queries.
+        label = "WARNING" if args.allow_partial else "ERROR"
         print(
-            f"WARNING: {len(unanswered)} manifest query id(s) have no answers and will "
+            f"{label}: {len(unanswered)} manifest query id(s) have no answers and will "
             f"produce no file: {', '.join(unanswered[:5])}"
             f"{' ...' if len(unanswered) > 5 else ''}",
             file=sys.stderr,
         )
+        if not args.allow_partial:
+            # R04: this used to warn and return 0, so a 90-of-100 pack looked
+            # like a success in every log and every exit code above it.
+            print(
+                "ERROR: refusing to pack an incomplete submission; pass --allow-partial "
+                "if a subset really is intended",
+                file=sys.stderr,
+            )
+            return 2
 
     query_answers = {
         query_id: rows_to_answers(rows, query_types[query_id].lower(), query_id)
@@ -139,12 +154,19 @@ def main() -> int:
         print(f"\n{len(query_answers)} file(s) would be written under {args.out_dir}/submission/")
         return 0
 
-    result = export_answers_aic_official(
-        query_answers,
-        query_types,
-        args.out_dir,
-        zip_path=args.zip_path,
-    )
+    try:
+        result = export_answers_aic_official(
+            query_answers,
+            query_types,
+            args.out_dir,
+            zip_path=args.zip_path,
+        )
+    except (ValueError, TypeError) as exc:
+        # Empty Q&A answer, a query_id with no official number, a filename
+        # collision: all real refusals, and an operator at 2 a.m. needs the
+        # reason on one line, not a traceback.
+        print(f"ERROR: refusing to pack: {exc}", file=sys.stderr)
+        return 2
     total = sum(len(v) for v in query_answers.values())
     print(f"wrote {len(query_answers)} file(s), {total} row(s) -> {result}")
     return 0

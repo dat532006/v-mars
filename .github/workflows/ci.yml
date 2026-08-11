@@ -40,8 +40,10 @@ jobs:
 
       - name: Install test dependencies
         # Light deps only — the AIC surface avoids torch/cv2/paddle. fastapi &
-        # pydantic are needed by the submission path-guard test (backend.api).
-        run: pip install pytest numpy fastapi pydantic pydantic-settings python-dotenv
+        # pydantic are needed by the submission path-guard test (backend.api);
+        # httpx backs starlette's TestClient, which tests/test_aic_service_api.py
+        # uses to exercise the operator API contract.
+        run: pip install pytest numpy fastapi pydantic pydantic-settings python-dotenv httpx
 
       - name: Run AIC + submission-guard tests
         run: pytest tests/test_aic_*.py tests/test_submission_path_guard.py -q

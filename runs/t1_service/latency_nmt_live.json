@@ -1,0 +1,114 @@
+{
+  "summary": {
+    "base_url": "http://127.0.0.1:8010",
+    "queries": 6,
+    "arms": [
+      "arm1",
+      "arm2",
+      "arm3"
+    ],
+    "k": 3,
+    "top": 100,
+    "allow_nmt": true,
+    "total_wall_s": 46.09,
+    "mean_ms": 7681.9,
+    "p50_ms": 7154.4,
+    "p95_ms": 10008.1,
+    "max_ms": 10008.1,
+    "by_translation_source": {
+      "nmt": {
+        "n": 6,
+        "p50_ms": 7154.4,
+        "p95_ms": 10008.1
+      }
+    },
+    "degraded_queries": [],
+    "output_csv": "runs\\t1_service\\service_nmt_live.csv"
+  },
+  "per_query": [
+    {
+      "query_id": "q101",
+      "client_ms": 10008.1,
+      "server_ms": 9987,
+      "translation_source": "nmt",
+      "degraded": false,
+      "slots": 100,
+      "arms": {
+        "arm1": 413,
+        "arm2": 471,
+        "arm3": 964
+      },
+      "arms_failed": []
+    },
+    {
+      "query_id": "q102",
+      "client_ms": 7913.8,
+      "server_ms": 7896,
+      "translation_source": "nmt",
+      "degraded": false,
+      "slots": 100,
+      "arms": {
+        "arm1": 101,
+        "arm2": 455,
+        "arm3": 847
+      },
+      "arms_failed": []
+    },
+    {
+      "query_id": "q103",
+      "client_ms": 7154.4,
+      "server_ms": 7140,
+      "translation_source": "nmt",
+      "degraded": false,
+      "slots": 100,
+      "arms": {
+        "arm1": 88,
+        "arm2": 467,
+        "arm3": 940
+      },
+      "arms_failed": []
+    },
+    {
+      "query_id": "q104",
+      "client_ms": 7650.7,
+      "server_ms": 7632,
+      "translation_source": "nmt",
+      "degraded": false,
+      "slots": 100,
+      "arms": {
+        "arm1": 123,
+        "arm2": 479,
+        "arm3": 748
+      },
+      "arms_failed": []
+    },
+    {
+      "query_id": "q105",
+      "client_ms": 6513.4,
+      "server_ms": 6498,
+      "translation_source": "nmt",
+      "degraded": false,
+      "slots": 100,
+      "arms": {
+        "arm1": 102,
+        "arm2": 486,
+        "arm3": 844
+      },
+      "arms_failed": []
+    },
+    {
+      "query_id": "q106",
+      "client_ms": 6850.8,
+      "server_ms": 6819,
+      "translation_source": "nmt",
+      "degraded": false,
+      "slots": 100,
+      "arms": {
+        "arm1": 80,
+        "arm2": 516,
+        "arm3": 892
+      },
+      "arms_failed": []
+    }
+  ]
+}

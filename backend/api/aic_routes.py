@@ -1,0 +1,763 @@
+"""HTTP surface for the AIC competition engine — the missing wire (T1).
+
+``grep -rn "aic" backend/api/`` used to return nothing: the pipeline that scores
+0.5240 was reachable only from the CLI, so no human could steer it. These routes
+close that gap. They are a **thin** layer: every retrieval decision lives in
+``backend/aic/service.py`` and every submission byte is produced by the existing
+``backend/aic/submission.py`` adapter, so the UI cannot invent a second format
+or a second ranking.
+
+Mounted by ``backend/aic_app.py`` under ``/api/aic``. That app deliberately does
+*not* start the generic W1–W4 stack — no SQLite, no FAISS, no OpenCLIP W1
+model — because the operator machine should hold the two AIC towers and nothing
+else.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import os
+import threading
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from uuid import uuid4
+
+from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import FileResponse
+
+from backend.aic.keyframes import (
+    VIDEO_ID_RE,
+    btc_keyframe_path,
+    keyframe_file,
+    keyframe_url,
+)
+from backend.aic.scoring import KISAnswer, QAAnswer, TrakeAnswer
+from backend.aic.service import AicSearchService
+from backend.aic.snapshot import matches_identity, snapshot_id
+from backend.aic.submission import (
+    export_answers_aic_official,
+    export_answers_aic_ranked_csv,
+    official_filename,
+)
+from backend.api.aic_models import (
+    AicArmStatus,
+    AicExportRequest,
+    AicExportResponse,
+    AicResultItem,
+    AicSearchRequest,
+    AicSearchResponse,
+)
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter()
+
+#: Every export lands in a fresh directory under this root. Never client-supplied.
+EXPORT_ROOT = Path("runs")
+
+_service: AicSearchService | None = None
+#: The heavy routes run in the threadpool (see below), so two first-requests can
+#: reach this at once and build two services — two copies of an 817 MB corpus.
+_service_lock = threading.Lock()
+
+
+def get_service() -> AicSearchService:
+    """Process-wide service holding the hot towers and corpora."""
+    global _service
+    if _service is None:
+        with _service_lock:
+            if _service is None:
+                _service = AicSearchService()
+    return _service
+
+
+def set_service(service: AicSearchService | None) -> None:
+    """Install a service instance (startup wiring and tests)."""
+    global _service
+    _service = service
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+@router.get("/health")
+async def aic_health() -> dict:
+    """Liveness only — does not touch models, so it stays fast during a load."""
+    return {"success": True, "service": "aic-operator", "version": "1.0"}
+
+
+@router.get("/status")
+async def aic_status() -> dict:
+    """What is loaded right now, plus any arm that failed to warm up."""
+    return {"success": True, "data": get_service().status()}
+
+
+@router.post("/warmup")
+def aic_warmup(arms: list[str] | None = None) -> dict:
+    """Force the towers/corpora to load now instead of on the first query.
+
+    Plain ``def``, so Starlette runs it in the threadpool. As ``async def`` this
+    held the event loop for the whole ~30 s so400m load, during which
+    ``/health`` and ``/status`` — the two things a UI polls to find out whether
+    the API is alive — could not be answered at all (R3-08).
+    """
+    started = time.perf_counter()
+    errors = get_service().warmup(arms)
+    return {
+        "success": not errors,
+        "data": {
+            "errors": errors,
+            "elapsed_ms": int((time.perf_counter() - started) * 1000),
+            "status": get_service().status(),
+        },
+    }
+
+
+def _result_item(
+    service: AicSearchService,
+    corpus_dir: str | None,
+    media,
+    *,
+    rank: int,
+    video_id: str,
+    frame_ids: list[int],
+    score: float,
+    arms: list[str],
+    arm_ranks: dict[str, int],
+) -> AicResultItem:
+    """One review row: the slot plus the metadata an operator needs to judge it.
+
+    ``frame_ids`` carries the whole answer — one frame for KIS/Q&A, the event
+    tuple for TRAKE — and the row/media lookup anchors on the first of them.
+    """
+    head = frame_ids[0]
+    row = service.frame_row(corpus_dir, video_id, head) if corpus_dir else None
+    info = media.get(video_id)
+    youtube_url = ""
+    if info and info.watch_url and row is not None:
+        sep = "&" if "?" in info.watch_url else "?"
+        youtube_url = f"{info.watch_url}{sep}t={int(row.pts_time)}s"
+    keyframe_path = btc_keyframe_path(video_id, row.n) if row else ""
+    # Availability is per *image*, not per video directory. The old check was
+    # `(data/keyframes/<video_id>).exists()`, which is true for a partial
+    # download and told the panel to promise a picture it could not show.
+    image_url = keyframe_url(video_id, row.n if row else None)
+    return AicResultItem(
+        rank=rank,
+        video_id=video_id,
+        frame_id=head,
+        frame_ids=list(frame_ids),
+        score=round(score, 6),
+        arms=arms,
+        arm_ranks=arm_ranks,
+        n=row.n if row else None,
+        pts_time=round(row.pts_time, 3) if row else None,
+        shot_id=row.shot_id if row else None,
+        title=info.title if info else "",
+        youtube_url=youtube_url,
+        thumbnail_url=info.thumbnail_url if info else "",
+        keyframe_path=keyframe_path,
+        keyframe_url=image_url,
+        keyframe_available=bool(image_url),
+    )
+
+
+def _trake_search(service: AicSearchService, request: AicSearchRequest) -> AicSearchResponse:
+    """TRAKE branch of ``/search``: ranked event tuples, same response shape."""
+    try:
+        outcome = service.trake_search(
+            events=request.events,
+            arm_name=request.arms[0] if request.arms else None,
+            query_id=request.query_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    media = service.media()
+    results = [
+        _result_item(
+            service,
+            outcome.corpus_dir,
+            media,
+            rank=rank,
+            video_id=answer.video_id,
+            frame_ids=list(answer.frame_ids),
+            score=0.0,
+            arms=[outcome.arm],
+            arm_ranks={outcome.arm: rank - 1},
+        )
+        for rank, answer in enumerate(outcome.answers[: request.top], start=1)
+    ]
+    arm = service.arms[outcome.arm]
+    return AicSearchResponse(
+        query_id=outcome.query_id,
+        query_type="trake",
+        snapshot_id=snapshot_id(
+            query_id=outcome.query_id,
+            query_type="trake",
+            query_vi="\n".join(outcome.events),
+            arms=[outcome.arm],
+            top=request.top,
+        ),
+        query_vi="\n".join(outcome.events),
+        query_en="",
+        translation_source="events",
+        k=request.k,
+        top=request.top,
+        # TRAKE runs on one arm by design (stage 1 picks a single video); it is
+        # not a two-of-three fusion, so it is not "degraded".
+        degraded=not results,
+        elapsed_ms=int(outcome.elapsed_s * 1000),
+        arms=[
+            AicArmStatus(
+                name=outcome.arm,
+                label=arm.label or outcome.arm,
+                ok=bool(results),
+                slots=len(outcome.answers),
+                elapsed_ms=int(outcome.elapsed_s * 1000),
+                vector_lang=arm.query_source,
+                chunking="off",
+            )
+        ],
+        results=results,
+        warnings=outcome.warnings,
+    )
+
+
+@router.post("/search", response_model=AicSearchResponse)
+def aic_search(request: AicSearchRequest) -> AicSearchResponse:
+    """Run the requested arms and return the fused top-``top`` with provenance.
+
+    Plain ``def`` on purpose: retrieval is seconds of synchronous NumPy and
+    torch, and on the event loop it blocked every other route for its whole
+    duration. ``AicSearchService`` is built for this — loads are serialized
+    behind its own lock and each tower has one around ``encode``.
+    """
+    service = get_service()
+    if request.query_type == "trake":
+        return _trake_search(service, request)
+    if not request.query_vi.strip() and not request.query_en.strip():
+        raise HTTPException(status_code=422, detail="give query_vi and/or query_en")
+
+    try:
+        outcome = service.search(
+            query_vi=request.query_vi,
+            query_en=request.query_en,
+            arm_names=request.arms or None,
+            k=request.k,
+            top=request.top,
+            query_id=request.query_id,
+            chunking_override=request.chunking,
+            allow_nmt=request.allow_nmt,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    # Decorate each fused slot with the review metadata the operator needs.
+    # Arm 1 searches the CLIP corpus and arms 2-3 the so400m corpus, but both
+    # are row-aligned to the same BTC keyframe table, so either resolves
+    # (video_id, frame_id) identically; prefer whichever arm actually ran.
+    corpus_dir = next(
+        (service.arms[a].corpus_dir for a in outcome.arms_ok if a in service.arms),
+        None,
+    )
+    media = service.media()
+    results: list[AicResultItem] = []
+    for rank, item in enumerate(outcome.fused, start=1):
+        # Fusion keys on the string frame id; KIS/Q&A always produce a single
+        # integer. A comma-joined tuple cannot reach here (TRAKE returns above),
+        # and coercing one would mangle it, so refuse instead.
+        frames = [part for part in str(item.frame_id).split(",") if part]
+        try:
+            frame_ids = [int(part) for part in frames]
+        except ValueError:
+            raise HTTPException(
+                status_code=500, detail=f"non-integer frame id {item.frame_id!r}"
+            ) from None
+        if len(frame_ids) != 1:
+            raise HTTPException(
+                status_code=500,
+                detail=f"{request.query_type} slot has {len(frame_ids)} frames: {item.frame_id!r}",
+            )
+        results.append(
+            _result_item(
+                service,
+                corpus_dir,
+                media,
+                rank=rank,
+                video_id=item.video_id,
+                frame_ids=frame_ids,
+                score=item.score,
+                arms=list(item.arms),
+                arm_ranks={name: rank0 for name, rank0 in item.arm_ranks},
+            )
+        )
+
+    return AicSearchResponse(
+        query_id=outcome.query_id,
+        query_type=request.query_type,
+        snapshot_id=snapshot_id(
+            query_id=outcome.query_id,
+            query_type=request.query_type,
+            query_vi=outcome.query_vi,
+            query_en=outcome.query_en,
+            arms=[arm.name for arm in outcome.arms],
+            k=outcome.k,
+            top=outcome.top,
+            chunking=request.chunking or "",
+        ),
+        query_vi=outcome.query_vi,
+        query_en=outcome.query_en,
+        translation_source=outcome.translation_source,
+        k=outcome.k,
+        top=outcome.top,
+        degraded=outcome.degraded,
+        elapsed_ms=int(outcome.elapsed_s * 1000),
+        arms=[
+            AicArmStatus(
+                name=arm.name,
+                label=arm.label,
+                ok=arm.ok,
+                slots=len(arm.slots),
+                elapsed_ms=int(arm.elapsed_s * 1000),
+                vector_lang=arm.vector_lang,
+                chunking=arm.chunking,
+                error=arm.error,
+                warnings=arm.warnings,
+            )
+            for arm in outcome.arms
+        ],
+        results=results,
+        warnings=outcome.warnings,
+    )
+
+
+@router.get("/frame/{video_id}/{frame_idx}")
+def aic_frame(
+    video_id: str,
+    frame_idx: int,
+    neighbors: int = Query(4, ge=0, le=25),
+    corpus_dir: str | None = None,
+) -> dict:
+    """Target frame + its temporal neighbours + the video's review metadata."""
+    service = get_service()
+    allowed = {arm.corpus_dir for arm in service.arms.values()}
+    if corpus_dir is not None and corpus_dir not in allowed:
+        # Only corpora this service is configured for. Without this the path is
+        # an arbitrary-directory read triggered by a URL parameter.
+        raise HTTPException(status_code=422, detail=f"corpus_dir must be one of {sorted(allowed)}")
+    try:
+        return {
+            "success": True,
+            "data": service.frame_context(
+                video_id, frame_idx, neighbors=neighbors, corpus_dir=corpus_dir
+            ),
+        }
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/keyframe/{video_id}/{n}")
+async def aic_keyframe(video_id: str, n: int) -> FileResponse:
+    """The keyframe JPEG itself — the picture the operator actually judges.
+
+    Plan32GB T1 asks for a screen of 100 image cells; until this route existed
+    the API returned only the *name* of an image and the UI reviewed on
+    metadata and a YouTube link. ``n`` is the map-keyframes ordinal, not the
+    frame index, because that is what the filename is built from.
+
+    ``video_id`` is a path segment taken from the URL, so it is checked against
+    ``VIDEO_ID_RE`` and the resolved file is confirmed to sit under the keyframe
+    root before anything is opened.
+    """
+    if not VIDEO_ID_RE.match(video_id):
+        raise HTTPException(status_code=422, detail=f"video_id {video_id!r} is not a video id")
+    if n < 1:
+        raise HTTPException(status_code=422, detail="keyframe ordinal n starts at 1")
+    path = keyframe_file(video_id, n)
+    if path is None:
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                f"no keyframe image for {video_id} n={n}: expected "
+                f"{btc_keyframe_path(video_id, n)} under data/keyframes"
+            ),
+        )
+    return FileResponse(
+        path,
+        media_type="image/jpeg",
+        # A keyframe never changes once extracted, and the review screen fetches
+        # a hundred of them per query.
+        headers={"Cache-Control": "public, max-age=604800, immutable"},
+    )
+
+
+#: Manifests must live inside the repo. ``manifest_path`` arrives from the
+#: client, and without this the endpoint is an arbitrary-file read: any JSONL on
+#: the machine could be parsed and its contents reflected back through the
+#: error/`missing_queries` fields. The operator UI only ever needs repo-relative
+#: manifests, so the restriction costs nothing.
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+#: The *one* manifest a pack may be judged against and still be called
+#: upload-ready, and the number of queries it must contain.
+#:
+#: R4-01: `manifest_path` is free text. Checking it is inside the repo, ends in
+#: .jsonl and exists says nothing about *which* question set it holds, so
+#: `coverage_ok` only ever proved "this pack covers the manifest you typed" — a
+#: one-query pack against a one-query debug manifest was upload-ready. Coverage
+#: needs a fixed ruler, not whichever ruler the caller brought.
+#:
+#: Both are read from the environment at import so a competition day that ships
+#: a different file or a different count is an operator action recorded in the
+#: export artifact, not a code edit. Neither is client-supplied.
+OFFICIAL_MANIFEST = Path(
+    os.environ.get("AIC_OFFICIAL_MANIFEST", "data/eval/query_manifest_btc.jsonl")
+)
+EXPECTED_QUERY_COUNT = int(os.environ.get("AIC_EXPECTED_QUERIES", "100"))
+
+
+def _official_manifest_path() -> Path:
+    """``OFFICIAL_MANIFEST`` resolved the same way a request's path is."""
+    path = OFFICIAL_MANIFEST
+    return (path if path.is_absolute() else REPO_ROOT / path).resolve()
+
+
+def _resolve_manifest(raw: str) -> Path:
+    path = Path(raw)
+    resolved = (path if path.is_absolute() else REPO_ROOT / path).resolve()
+    try:
+        resolved.relative_to(REPO_ROOT)
+    except ValueError:
+        raise HTTPException(
+            status_code=422, detail="manifest_path must be inside the repository"
+        ) from None
+    if resolved.suffix.lower() != ".jsonl":
+        raise HTTPException(status_code=422, detail="manifest_path must be a .jsonl file")
+    if not resolved.exists():
+        raise HTTPException(status_code=422, detail=f"manifest not found: {raw}")
+    return resolved
+
+
+def _load_manifest_types(path: Path) -> dict[str, dict]:
+    """``query_id -> {"type", "n_events"}``, with the line number on a bad row."""
+    specs: dict[str, dict] = {}
+    with path.open(encoding="utf-8") as handle:
+        for lineno, line in enumerate(handle, start=1):
+            line = line.strip()
+            if not line:
+                continue
+            record = json.loads(line)
+            try:
+                specs[record["query_id"]] = {
+                    "type": record["type"],
+                    "n_events": record.get("n_events"),
+                }
+            except KeyError as exc:
+                raise HTTPException(
+                    status_code=422, detail=f"{path}:{lineno}: missing key {exc}"
+                ) from exc
+    return specs
+
+
+def _new_export_dir(label: str) -> Path:
+    """A directory no earlier export is using.
+
+    The name used to be second-resolution with ``exist_ok=True``, so two exports
+    in the same second shared a directory: the second overwrote the first's
+    ``reviewed_ranked.csv`` and ``submission.zip``, and the ``zip_sha256``
+    already returned for the first no longer matched the bytes at its
+    ``zip_path`` (R10). Runbook §6 is "hash it, then upload *that* file" — a
+    path whose contents can change underneath the hash breaks exactly that.
+    """
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    suffix = "".join(c for c in label if c.isalnum() or c in "-_")[:32]
+    base = f"ui_export_{stamp}{('_' + suffix) if suffix else ''}"
+    for attempt in range(10):
+        candidate = EXPORT_ROOT / (base if attempt == 0 else f"{base}_{uuid4().hex[:8]}")
+        try:
+            candidate.mkdir(parents=True, exist_ok=False)
+            return candidate
+        except FileExistsError:
+            continue
+    raise HTTPException(status_code=500, detail=f"could not create a fresh export dir under {base}")
+
+
+@router.post("/export", response_model=AicExportResponse)
+def aic_export(request: AicExportRequest) -> AicExportResponse:
+    """Reviewed UI order → internal ranked CSV → official ZIP → validator.
+
+    The UI never builds submission bytes itself. It hands over an ordered list;
+    this route runs the same ``export_answers_aic_official`` + official
+    validator the CLI runs, then applies the coverage gate the validator lacks.
+    """
+    # Import here: validate_submission lives in scripts/ and pulls the corpus
+    # module, which is pointless work for every other route.
+    import sys
+
+    repo_root = Path(__file__).resolve().parents[2]
+    if str(repo_root) not in sys.path:
+        sys.path.insert(0, str(repo_root))
+    from scripts.validate_submission import (
+        load_query_manifest,
+        validate_aic_ranked_csv,
+        validate_official_submission,
+    )
+
+    # Everything that can reject the request runs *before* the first mkdir. An
+    # export that is going to 422 must leave no directory, no CSV and no zip
+    # behind: a half-written runs/ui_export_* is exactly the kind of artifact
+    # someone uploads at 2 a.m. because it looked like the newest one.
+    manifest_path = _resolve_manifest(request.manifest_path) if request.manifest_path else None
+    if request.require_complete and manifest_path is None:
+        # R3-01: the coverage gate is computed against the manifest, so with no
+        # manifest `missing` is empty for arithmetic reasons and `coverage_ok`
+        # comes out true for a one-query pack. Clearing the manifest box in the
+        # UI therefore *silently disabled the gate whose checkbox was still
+        # ticked* — a one-of-100 ZIP came back upload_ready. A coverage promise
+        # with nothing to check against is not a weaker promise, it is a false
+        # one, so it is refused instead.
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "require_complete=true needs a manifest_path: coverage is measured against "
+                "the manifest, and without one every pack trivially covers everything. "
+                "Give the official manifest, or set debug_export=true to export a "
+                "deliberate debug pack (which can never be upload-ready)."
+            ),
+        )
+    manifest_specs: dict[str, dict] = {}
+    manifest_sha = ""
+    if manifest_path is not None:
+        manifest_specs = _load_manifest_types(manifest_path)
+        manifest_sha = _sha256(manifest_path)
+
+    # R4-01: is this the ruler we are supposed to be measured by?
+    #
+    # `coverage_ok` answers "does the pack cover the manifest", which is a
+    # different question from "is that the competition's manifest". Case B of
+    # the round-4 review: a one-query pack against a one-query debug manifest
+    # satisfied the first question completely and came back upload_ready, and
+    # case D showed `require_complete` did not enter into it — the gate only
+    # ever asked whether anything was *missing*, and nothing was.
+    #
+    # Two independent signals, both required: the file must be the configured
+    # official manifest (a copy under another name is not it), and it must hold
+    # the expected number of queries (a truncated official file is not it
+    # either). An absent manifest fails both, which is correct — an unmeasured
+    # pack is not an official one.
+    manifest_is_official = (
+        manifest_path is not None
+        and manifest_path == _official_manifest_path()
+        and len(manifest_specs) == EXPECTED_QUERY_COUNT
+    )
+    if not manifest_is_official and not request.debug_export:
+        # Refused rather than exported-with-a-caveat. A ZIP on disk outlives the
+        # JSON that explained it, and "the one in the newest folder" is how a
+        # wrong file gets uploaded at 2 a.m.
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"this pack is not being judged against the official manifest "
+                f"({OFFICIAL_MANIFEST.as_posix()}, {EXPECTED_QUERY_COUNT} queries): "
+                f"got {manifest_path.as_posix() if manifest_path else '<none>'} with "
+                f"{len(manifest_specs)} queries. Coverage against a smaller manifest is "
+                f"not coverage — a one-query pack covers a one-query manifest completely. "
+                f"Point at the official manifest, or set debug_export=true to export a "
+                f"deliberate debug pack (which can never be upload-ready)."
+            ),
+        )
+
+    query_answers: dict[str, list] = {}
+    query_types: dict[str, str] = {}
+    for entry in request.queries:
+        if not entry.answers:
+            raise HTTPException(status_code=422, detail=f"{entry.query_id}: no answers to export")
+        if entry.query_id in query_answers:
+            # Two takes on one query. Keeping the last silently would drop a
+            # reviewed list without telling anyone which one survived.
+            raise HTTPException(
+                status_code=422,
+                detail=f"{entry.query_id} appears twice in this export — one entry per query",
+            )
+        # R01: the ranking must have been produced by a search for *this* query.
+        if not matches_identity(entry.snapshot_id, entry.query_id, entry.type):
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"{entry.query_id}: snapshot_id {entry.snapshot_id!r} was not issued for "
+                    f"({entry.query_id}, {entry.type}) — re-run Search for this query before "
+                    f"exporting. Exporting one query's reviewed order under another query's "
+                    f"id scores zero on both."
+                ),
+            )
+        spec = manifest_specs.get(entry.query_id)
+        declared = spec["type"] if spec else None
+        if declared is not None and declared.lower() != entry.type:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"{entry.query_id}: manifest says type {declared!r} but the export "
+                    f"declares {entry.type!r} — the filename and the scoring task would disagree"
+                ),
+            )
+        query_types[entry.query_id] = entry.type
+        if entry.type == "qa":
+            query_answers[entry.query_id] = [
+                QAAnswer(a.video_id, a.frame_id, a.answer_text) for a in entry.answers
+            ]
+        elif entry.type == "trake":
+            n_events = spec.get("n_events") if spec else None
+            widths = {len(a.frames) for a in entry.answers}
+            if n_events is not None and widths != {int(n_events)}:
+                raise HTTPException(
+                    status_code=422,
+                    detail=(
+                        f"{entry.query_id}: TRAKE rows have {sorted(widths)} frame(s) but the "
+                        f"manifest requires exactly {n_events} — a wrong-cardinality row is "
+                        f"scored 0 for the whole query"
+                    ),
+                )
+            query_answers[entry.query_id] = [
+                TrakeAnswer(a.video_id, tuple(a.frames)) for a in entry.answers
+            ]
+        else:
+            query_answers[entry.query_id] = [
+                KISAnswer(a.video_id, a.frame_id) for a in entry.answers
+            ]
+
+    out_dir = _new_export_dir(request.label)
+
+    ranked_csv = out_dir / "reviewed_ranked.csv"
+    zip_path = out_dir / "submission.zip"
+    try:
+        # Official first: it validates the whole payload before writing a byte,
+        # so a refusal leaves the fresh directory empty rather than holding a
+        # ranked CSV with no submission next to it.
+        export_answers_aic_official(query_answers, query_types, out_dir, zip_path=zip_path)
+        export_answers_aic_ranked_csv(query_answers, ranked_csv)
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail=f"export rejected: {exc}") from exc
+
+    manifest = load_query_manifest(str(manifest_path)) if manifest_path is not None else None
+    verdict = validate_official_submission(
+        str(zip_path), manifest=manifest, allow_partial=not request.require_complete
+    )
+
+    # The stricter internal profile, over the same reviewed rows. Its manifest is
+    # narrowed to the queries actually in this pack so coverage is judged once,
+    # by the gate below, and this run reports only content faults (empty Q&A,
+    # rank contiguity, per-type frame count). Before this the export path ran
+    # only the official profile, which is the weaker of the two the repo owns.
+    #
+    # It runs unconditionally. Guarding it with `if manifest is not None` left
+    # `ranked = {"valid": True}` standing as a *default* whenever the manifest
+    # box was empty, so the stricter validator was skipped in exactly the
+    # configuration that had already lost the coverage gate (R3-01). Its
+    # manifest-free checks — non-empty video_id, frame_id >= 0, contiguous
+    # ranks, the 100-row ceiling — are the ones that catch a malformed row.
+    subset = (
+        {qid: spec for qid, spec in manifest.items() if qid in query_answers}
+        if manifest is not None
+        else None
+    )
+    ranked = validate_aic_ranked_csv(str(ranked_csv), manifest=subset or None)
+
+    # Independent coverage gate, kept separate from the validators so the
+    # response can name exactly which queries are absent.
+    #
+    # `coverage_ok` means "coverage was *proven* complete", not "nobody
+    # objected". It used to be `not (require_complete and missing)`, which is
+    # true whenever the operator unticks the box or supplies no manifest — so a
+    # one-query debug pack reported coverage_ok and, with both validators
+    # happy, upload_ready. Under Force_Last an upload-ready one-query pack
+    # replaces a complete submission (R3-01).
+    missing = sorted(set(manifest_specs) - set(query_answers))
+    coverage_ok = bool(manifest_specs) and not missing and manifest_is_official
+
+    zip_sha = _sha256(zip_path)
+    (out_dir / "export_manifest.json").write_text(
+        json.dumps(
+            {
+                "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "out_dir": out_dir.name,
+                "zip_sha256": zip_sha,
+                "queries": {
+                    qid: {
+                        "type": query_types[qid],
+                        "rows": len(answers),
+                        "filename": official_filename(qid, query_types[qid]),
+                    }
+                    for qid, answers in query_answers.items()
+                },
+                "manifest_path": str(manifest_path) if manifest_path else "",
+                "manifest_sha256": manifest_sha,
+                "manifest_queries": len(manifest_specs),
+                "manifest_is_official": manifest_is_official,
+                "expected_queries": EXPECTED_QUERY_COUNT,
+                "official_manifest": OFFICIAL_MANIFEST.as_posix(),
+                "debug_export": request.debug_export,
+                "missing_queries": missing,
+                "require_complete": request.require_complete,
+                "validator": verdict,
+                "ranked_validator": ranked,
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
+    # `debug_export` is listed separately from `coverage_ok` even though a debug
+    # pack cannot currently satisfy the coverage gate: the flag means "nobody
+    # intended this to be submitted", and that must stay true if some later
+    # change makes the two gates less than perfectly correlated.
+    upload_ready = (
+        bool(verdict.get("valid"))
+        and bool(ranked.get("valid"))
+        and coverage_ok
+        and manifest_is_official
+        and not request.debug_export
+    )
+    if not upload_ready:
+        logger.warning(
+            "AIC export %s is NOT upload-ready (official=%s ranked=%s coverage_ok=%s "
+            "manifest_is_official=%s debug_export=%s missing=%d)",
+            out_dir,
+            verdict.get("valid"),
+            ranked.get("valid"),
+            coverage_ok,
+            manifest_is_official,
+            request.debug_export,
+            len(missing),
+        )
+
+    return AicExportResponse(
+        out_dir=str(out_dir),
+        ranked_csv=str(ranked_csv),
+        zip_path=str(zip_path),
+        zip_sha256=zip_sha,
+        files=int(verdict.get("files", 0)),
+        total_rows=int(verdict.get("total_rows", 0)),
+        manifest_queries=len(manifest_specs),
+        manifest_sha256=manifest_sha,
+        manifest_is_official=manifest_is_official,
+        expected_queries=EXPECTED_QUERY_COUNT,
+        debug_export=request.debug_export,
+        missing_queries=missing,
+        validator_valid=bool(verdict.get("valid")),
+        validator_errors=list(verdict.get("errors", [])),
+        validator_warnings=list(verdict.get("warnings", [])),
+        ranked_valid=bool(ranked.get("valid")),
+        ranked_errors=list(ranked.get("errors", [])),
+        coverage_ok=coverage_ok,
+        upload_ready=upload_ready,
+    )

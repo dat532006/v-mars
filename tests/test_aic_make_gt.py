@@ -84,6 +84,36 @@ class BuildEntryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_entry({"query_id": "q", "type": "kis", "video_id": "L21_V001"}, _kmap())
 
+    def test_null_timestamp_rejected_cleanly(self) -> None:
+        # A skeleton row awaiting human annotation ships "t": null -- this must
+        # raise ValueError (caught by the batch error-collector), not TypeError
+        # from float(None) escaping uncaught.
+        with self.assertRaises(ValueError):
+            build_entry(
+                {"query_id": "q", "type": "kis", "video_id": "L21_V001", "t": None}, _kmap()
+            )
+        with self.assertRaises(ValueError):
+            build_entry(
+                {
+                    "query_id": "q",
+                    "type": "qa",
+                    "video_id": "L21_V001",
+                    "t": None,
+                    "answers": ["x"],
+                },
+                _kmap(),
+            )
+
+    def test_trake_null_event_timestamp_rejected_cleanly(self) -> None:
+        row = {
+            "query_id": "t1",
+            "type": "trake",
+            "video_id": "L21_V001",
+            "events": [{"t": 1.0, "w": 0.5}, {"t": None, "w": 0.5}],
+        }
+        with self.assertRaises(ValueError):
+            build_entry(row, _kmap())
+
 
 if __name__ == "__main__":
     unittest.main()

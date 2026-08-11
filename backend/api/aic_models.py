@@ -1,0 +1,364 @@
+"""Pydantic models for the AIC operator API (``/api/aic/*``).
+
+Deliberately separate from ``backend/api/models.py``: that module describes the
+generic W1–W4 interactive stack (one selected answer per query, SQLite frame
+ids, hybrid channel filters). The AIC prequal path is a different shape — a
+ranked list of 100 ``(video_id, frame_id)`` slots per query, fused from named
+arms — and merging the two schemas would recreate exactly the ``generic_csv``
+vs ``aic_ranked_csv`` naming trap that ``backend/aic/submission.py`` warns about.
+"""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+from backend.aic.submission import QUERY_ID_RE
+
+QueryType = Literal["kis", "qa", "trake"]
+ChunkingMode = Literal["off", "mean", "max"]
+
+#: Ceiling on a TRAKE query's event count. ``depth_plan`` degenerates to depth 1
+#: per event past ~6 moments (2^7 > 100 tuples), so a larger N is a typo.
+MAX_TRAKE_EVENTS = 12
+
+#: Bounds on the free-text and list fields (R11). Not a security boundary — the
+#: API binds to localhost and the operator owns the machine — but a cost one: a
+#: measured 5,000-entry ``arms`` list ran 5,000 arms in one request, which on the
+#: real corpus is ~50 minutes holding the only worker while the UI hangs. The
+#: longest BTC query is a few hundred characters, so 4,000 is generous.
+MAX_QUERY_CHARS = 4000
+MAX_QUERY_ID_CHARS = 64
+MAX_ARMS = 16
+#: Rules 2.2 ceiling, enforced again in ``backend/aic/submission``.
+MAX_SLOTS = 100
+#: One pack cannot sanely exceed a few manifests' worth of queries.
+MAX_QUERIES_PER_EXPORT = 500
+
+
+class AicSearchRequest(BaseModel):
+    """POST /api/aic/search."""
+
+    query_vi: str = Field("", max_length=MAX_QUERY_CHARS)
+    #: Operator-typed English. When present the NMT is **never** loaded for this
+    #: request — the cheapest fix for the 11.5 s/query translation bottleneck
+    #: (Plan32GB §2.4 option 1).
+    query_en: str = Field("", max_length=MAX_QUERY_CHARS)
+    #: Free-form here on purpose: ``/search`` never turns this into a filename.
+    #: The canonical-id rule applies at ``/export``, which does.
+    query_id: str = Field("q_ui", max_length=MAX_QUERY_ID_CHARS)
+    #: Part of the search identity, not a retrieval knob: the reviewed ranking is
+    #: bound to ``(query_id, query_type)`` by ``snapshot_id`` so a Q&A list can
+    #: never be exported as KIS (R01).
+    query_type: QueryType = "kis"
+    arms: list[str] = Field(default_factory=list, max_length=MAX_ARMS)
+    k: int = 3
+    top: int = 100
+    chunking: ChunkingMode | None = None
+    #: Opt-in live translation. Off by default: on this CPU it costs ~11.5 s and
+    #: would silently turn a 1 s interactive search into a 13 s one.
+    allow_nmt: bool = False
+    #: TRAKE only: one description per event moment, in order. TRAKE does not
+    #: search for a frame, it searches for a *sequence*, so it takes a different
+    #: input from KIS/Q&A and runs the two-stage pipeline in
+    #: ``scripts/aic_trake.py`` rather than the three-arm fusion.
+    events: list[str] = Field(default_factory=list, max_length=MAX_TRAKE_EVENTS)
+    #: TRAKE only: the frame count each answer row must have (from the manifest).
+    n_events: int | None = Field(None, ge=1, le=MAX_TRAKE_EVENTS)
+
+    @field_validator("events")
+    @classmethod
+    def _events_are_bounded(cls, value: list[str]) -> list[str]:
+        for text in value:
+            if len(text) > MAX_QUERY_CHARS:
+                raise ValueError(f"an event description is {len(text)} chars, over the ceiling")
+        return value
+
+    @field_validator("arms")
+    @classmethod
+    def _dedupe_arms(cls, value: list[str]) -> list[str]:
+        """First occurrence wins. A repeated arm used to be *run* again."""
+        seen: dict[str, None] = {}
+        for name in value:
+            seen.setdefault(name, None)
+        return list(seen)
+
+    @model_validator(mode="after")
+    def _trake_needs_events(self) -> AicSearchRequest:
+        if self.query_type != "trake":
+            if self.events:
+                raise ValueError("events is only meaningful for query_type='trake'")
+            return self
+        events = [e for e in self.events if e.strip()]
+        if len(events) < 2:
+            raise ValueError("a TRAKE query needs at least 2 event descriptions, in order")
+        if len(events) > MAX_TRAKE_EVENTS:
+            raise ValueError(f"{len(events)} events exceeds the {MAX_TRAKE_EVENTS}-event ceiling")
+        if self.n_events is not None and self.n_events != len(events):
+            raise ValueError(
+                f"n_events={self.n_events} but {len(events)} event description(s) were given"
+            )
+        return self
+
+    @field_validator("k")
+    @classmethod
+    def _k_in_range(cls, value: int) -> int:
+        # Upper bound matches the UI's `max={60}` spinner: RRF with k above the
+        # list length is a no-op, and k=1_000_000_000 used to be accepted.
+        if not 1 <= value <= 60:
+            raise ValueError("k must be between 1 and 60")
+        return value
+
+    @field_validator("top")
+    @classmethod
+    def _top_range(cls, value: int) -> int:
+        if not 1 <= value <= 100:
+            raise ValueError("top must be between 1 and 100 (official ceiling)")
+        return value
+
+
+class AicArmStatus(BaseModel):
+    """What one arm did for this query — including how it failed."""
+
+    name: str
+    label: str
+    ok: bool
+    slots: int = 0
+    elapsed_ms: int = 0
+    vector_lang: str = ""
+    chunking: str = "off"
+    error: str = ""
+    warnings: list[str] = Field(default_factory=list)
+
+
+class AicResultItem(BaseModel):
+    """One fused slot, with the provenance an operator needs to trust it."""
+
+    rank: int
+    video_id: str
+    #: The slot's frame. For TRAKE this is the tuple's first event moment, kept
+    #: so the review panel has something to open; ``frame_ids`` is the answer.
+    frame_id: int
+    #: Every frame in this slot: one for KIS/Q&A, ``n_events`` for TRAKE.
+    frame_ids: list[int] = Field(default_factory=list)
+    score: float
+    #: Arms that returned this frame, in arm order.
+    arms: list[str] = Field(default_factory=list)
+    #: 0-based rank the frame held inside each contributing arm.
+    arm_ranks: dict[str, int] = Field(default_factory=dict)
+    n: int | None = None
+    pts_time: float | None = None
+    shot_id: int | None = None
+    title: str = ""
+    youtube_url: str = ""
+    thumbnail_url: str = ""
+    #: Where this image sits inside BTC's archive — shown to the operator when
+    #: the file is not on this machine, so it can be found in the download.
+    keyframe_path: str = ""
+    #: ``/api/aic/keyframe/...`` when the JPEG is really on disk, else empty.
+    #: Empty is the UI's signal to draw a placeholder instead of a broken image.
+    keyframe_url: str = ""
+    keyframe_available: bool = False
+
+
+class AicSearchResponse(BaseModel):
+    query_id: str
+    query_type: QueryType = "kis"
+    #: Identity token for this exact run — see ``backend/aic/snapshot.py``. The
+    #: UI carries it through review and hands it back at export time, which is
+    #: what stops one query's reviewed order becoming another query's answer.
+    snapshot_id: str = ""
+    query_vi: str
+    query_en: str
+    translation_source: str
+    k: int
+    top: int
+    #: True when any requested arm did not contribute. A degraded fusion is NOT
+    #: the measured 0.5240 configuration and the UI says so in red.
+    degraded: bool
+    elapsed_ms: int
+    arms: list[AicArmStatus] = Field(default_factory=list)
+    results: list[AicResultItem] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+
+
+class AicExportAnswer(BaseModel):
+    """One reviewed slot, in the operator's final order.
+
+    ``video_id`` and the frame ids are bounded here because this is the earliest
+    gate on the path to a submission byte. Without them a row of ``("", -1)``
+    travelled all the way to an ``upload_ready: true`` ZIP (R3-01): the official
+    validator's frame check was ``cell.lstrip("-").isdigit()``, which accepts
+    ``-1``, and it never looked at the video field at all.
+    """
+
+    video_id: str = Field(min_length=1, max_length=MAX_QUERY_ID_CHARS)
+    frame_id: int = Field(ge=0)
+    #: TRAKE only: the whole event tuple. Empty means ``[frame_id]``.
+    frame_ids: list[int] = Field(default_factory=list, max_length=MAX_TRAKE_EVENTS)
+    answer_text: str = ""
+
+    @field_validator("video_id")
+    @classmethod
+    def _video_id_is_real(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("video_id is blank — a row with no video scores 0")
+        if value.lower().endswith(".mp4"):
+            raise ValueError(f"video_id {value!r} must not carry the .mp4 extension")
+        return value
+
+    @field_validator("frame_ids")
+    @classmethod
+    def _frames_are_non_negative(cls, value: list[int]) -> list[int]:
+        negative = [f for f in value if f < 0]
+        if negative:
+            raise ValueError(f"frame id(s) {negative[:3]} are negative")
+        return value
+
+    @property
+    def frames(self) -> list[int]:
+        return self.frame_ids or [self.frame_id]
+
+
+class AicExportQuery(BaseModel):
+    query_id: str
+    type: QueryType = "kis"
+    #: The ``snapshot_id`` ``/search`` issued for this ranking. Required, and
+    #: checked against ``(query_id, type)`` before a single byte is written: a
+    #: ranking reviewed under one query id must not be exportable under another
+    #: (R01). A client that has no snapshot has not searched, and a list nobody
+    #: searched for has no business becoming a submission.
+    snapshot_id: str = Field(max_length=MAX_QUERY_ID_CHARS)
+    answers: list[AicExportAnswer] = Field(default_factory=list, max_length=MAX_SLOTS)
+
+    @field_validator("query_id")
+    @classmethod
+    def _canonical_query_id(cls, value: str) -> str:
+        """Reject anything that has no official ``query-<N>`` form (R07).
+
+        Same regex the exporter uses, applied at the edge so a malformed id
+        cannot reach the filesystem at all: ``"safe/../../pwned"`` used to write
+        a CSV outside the export root, and ``"q104 "`` used to produce
+        ``query-q104 -kis.csv``, which the old validator regex accepted.
+        """
+        if QUERY_ID_RE.match(value) is None:
+            raise ValueError(
+                f"query_id {value!r} is not a valid official query id "
+                f"(expected an optional letter prefix then 1-4 digits, e.g. 'q101')"
+            )
+        return value
+
+    @model_validator(mode="after")
+    def _answers_match_the_task_type(self) -> AicExportQuery:
+        """Per-type invariants, enforced before the route touches the disk.
+
+        Q&A: an empty answer scores 0 even on a perfect frame, so a blank one
+        cannot produce a directory or a ZIP at all (NEW-01). The same rule is
+        enforced again in ``backend/aic/submission._validate_official`` for the
+        CLI path and in ``validate_official_submission`` for a pack that arrives
+        from anywhere else.
+
+        TRAKE: every row is one candidate tuple for the same N-moment query, so
+        the rows must agree on N. The check against the manifest's ``n_events``
+        happens in the route, which is where the manifest is.
+        """
+        if self.type == "qa":
+            blank = [i for i, a in enumerate(self.answers, start=1) if not a.answer_text.strip()]
+            if blank:
+                raise ValueError(
+                    f"{self.query_id}: {len(blank)} Q&A row(s) have an empty answer "
+                    f"(first at rank {blank[0]}) — an empty answer scores 0"
+                )
+        if self.type == "trake":
+            widths = {len(a.frames) for a in self.answers}
+            if widths and min(widths) < 1:
+                raise ValueError(f"{self.query_id}: a TRAKE row has no frames")
+            if len(widths) > 1:
+                raise ValueError(
+                    f"{self.query_id}: TRAKE rows disagree on the event count "
+                    f"({sorted(widths)}) — every row answers the same N-moment query"
+                )
+        return self
+
+
+class AicExportRequest(BaseModel):
+    """POST /api/aic/export — reviewed UI order → official ZIP.
+
+    There is intentionally **no** client-supplied output path: the server mints
+    ``runs/ui_export_<UTC timestamp>/`` itself. An operator UI that could name
+    its own write target is a path-traversal surface for zero operational gain,
+    and a fresh directory per export also satisfies the never-overwrite-evidence
+    rule.
+    """
+
+    queries: list[AicExportQuery] = Field(max_length=MAX_QUERIES_PER_EXPORT)
+    #: Manifest the pack is checked against. To reach ``upload_ready`` it must be
+    #: *the* official manifest (``aic_routes.OFFICIAL_MANIFEST``) at the expected
+    #: query count; anything else needs ``debug_export`` (R4-01).
+    manifest_path: str = Field("data/eval/query_manifest_btc.jsonl", max_length=512)
+    #: Hard coverage gate. The official validator only *warns* about a missing
+    #: query file, so a subset ZIP passes it with exit 0 — combined with the
+    #: 2025 `Force_Last` rule that is a score-destroying trap
+    #: (docs/Reports/tongketfinaltest.md §11.1). Default on for the UI path.
+    require_complete: bool = True
+    #: "I know this pack is not being judged against the official manifest."
+    #:
+    #: R4-01: coverage used to be measured against whatever path was in the box,
+    #: so a one-query pack checked against a one-query *debug* manifest came back
+    #: ``upload_ready`` — with ``require_complete`` either way, because the gate
+    #: only ever asked "is anything missing from **this** manifest". Exporting
+    #: against a non-official manifest is a real need (debugging one query), so
+    #: it stays possible, but it must be *said out loud* and it can never produce
+    #: an upload-ready verdict. Without this flag such an export is refused
+    #: outright rather than emitted with a softer verdict, because the artifact
+    #: on disk outlives the response that explained it.
+    debug_export: bool = False
+    label: str = Field("", max_length=MAX_QUERY_ID_CHARS)
+
+    @field_validator("queries")
+    @classmethod
+    def _non_empty(cls, value: list[AicExportQuery]) -> list[AicExportQuery]:
+        if not value:
+            raise ValueError("export needs at least one query")
+        return value
+
+
+class AicExportResponse(BaseModel):
+    out_dir: str
+    ranked_csv: str
+    zip_path: str
+    zip_sha256: str
+    files: int
+    total_rows: int
+    manifest_queries: int
+    #: sha256 of the manifest bytes the verdict was computed against, "" when
+    #: there was none. Lets an acceptance step pin *which* manifest was used
+    #: instead of trusting a path string that any box could hold.
+    manifest_sha256: str = ""
+    #: The manifest was the configured official one **and** held exactly
+    #: ``expected_queries`` queries. Required for ``upload_ready`` (R4-01).
+    manifest_is_official: bool = False
+    #: How many queries the official manifest must contain for this competition.
+    expected_queries: int = 0
+    #: Echo of the request flag, so the artifact and the response agree about
+    #: whether anyone ever intended this pack to be submittable.
+    debug_export: bool = False
+    missing_queries: list[str] = Field(default_factory=list)
+    validator_valid: bool
+    validator_errors: list[dict] = Field(default_factory=list)
+    validator_warnings: list[str] = Field(default_factory=list)
+    #: ``validate_aic_ranked_csv`` over the reviewed rows — the stricter internal
+    #: profile. Run alongside the official one so the two can never disagree
+    #: about the same pack (the export path used to run only the weaker of them).
+    ranked_valid: bool = True
+    ranked_errors: list[dict] = Field(default_factory=list)
+    #: True only when a manifest was supplied **and** every one of its queries
+    #: has a file. "No manifest" is not coverage, it is an unmeasured pack, and
+    #: it reads false here for that reason. Note it says nothing about *which*
+    #: manifest — that is ``manifest_is_official``, and both are needed.
+    coverage_ok: bool
+    #: The single field an operator is allowed to act on: true only when the
+    #: official validator, the internal ranked validator, the coverage gate AND
+    #: the manifest-identity gate all passed, on an export nobody flagged debug.
+    upload_ready: bool

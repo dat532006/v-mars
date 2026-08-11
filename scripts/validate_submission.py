@@ -47,6 +47,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from backend.aic.console import ensure_utf8_console  # noqa: E402
+from backend.aic.submission import query_number  # noqa: E402
 
 # See console.ensure_utf8_console's docstring: error/warning messages here can
 # quote Vietnamese answer_text, which crashes a legacy-codepage console.
@@ -520,7 +521,9 @@ def _check_type_and_corpus(
                     break
 
 
-OFFICIAL_NAME_RE = re.compile(r"^query-(.+)-(kis|qa|trake)\.csv$")
+#: ``.+`` used to sit where ``\d{1,4}`` is now, so ``query-q104 -kis.csv`` — a
+#: filename no BTC reader can attribute to a query — validated clean (R07).
+OFFICIAL_NAME_RE = re.compile(r"^query-(\d{1,4})-(kis|qa|trake)\.csv$")
 OFFICIAL_MAX_ROWS = 100
 OFFICIAL_MAX_ANSWER_CHARS = 100
 #: First-field values that betray a header row. The official format has none —
@@ -583,19 +586,75 @@ def _official_members(path: Path) -> tuple[dict[str, bytes], list[dict]]:
                     }
                 )
                 continue
+            if parts[1] in members:
+                # A zip may legally hold two entries with the same name, and the
+                # last one silently won here — so a pack could validate on one
+                # payload and be extracted as another, depending on which entry
+                # BTC's unzip keeps. Whatever they keep, it is not what was
+                # checked (R3-06).
+                errors.append(
+                    {
+                        "row": 0,
+                        "field": "layout",
+                        "message": f"{info.filename!r} appears twice in the archive — "
+                        "which copy is scored depends on the unzip tool",
+                    }
+                )
+                continue
             members[parts[1]] = archive.read(info)
     return members, errors
+
+
+def _manifest_by_number(
+    manifest: dict[str, dict[str, Any]], errors: list[dict]
+) -> dict[str, tuple[str, dict[str, Any]]]:
+    """Index a manifest by its official ``<N>``, reporting ids that cannot map.
+
+    Replaces the substring heuristic this function used to rely on
+    (``q.endswith(s) or s.endswith(q)``), under which ``q91`` counted as covered
+    by ``query-1-kis.csv`` — a pack missing ten queries warned about one
+    (NEW-02). Query id -> filename is a total function
+    (``backend.aic.submission.official_filename``); the reverse direction has to
+    use exactly the same mapping or the gate is decoration.
+    """
+    by_number: dict[str, tuple[str, dict[str, Any]]] = {}
+    for query_id, spec in manifest.items():
+        try:
+            number = query_number(query_id)
+        except ValueError as exc:
+            errors.append({"row": 0, "field": "manifest", "message": str(exc)})
+            continue
+        if number in by_number:
+            errors.append(
+                {
+                    "row": 0,
+                    "field": "manifest",
+                    "message": f"manifest ids {by_number[number][0]!r} and {query_id!r} both "
+                    f"map to query-{number}-*.csv",
+                }
+            )
+            continue
+        by_number[number] = (query_id, spec)
+    return by_number
 
 
 def validate_official_submission(
     filepath: str,
     manifest: dict[str, dict[str, Any]] | None = None,
+    *,
+    allow_partial: bool = False,
 ) -> dict[str, Any]:
     """Validate the official upload layout (AIC 2025 Bảng A rules).
 
     Checks exactly the five failure modes BTC calls out — Excel instead of CSV,
     missing ``submission`` folder, wrong encoding, unquoted commas in answers,
-    wrong TRAKE frame count — plus the row/char ceilings and the no-header rule.
+    wrong TRAKE frame count — plus the row/char ceilings, the no-header rule,
+    non-empty Q&A answers, and (with a ``manifest``) exact query coverage.
+
+    Coverage is an **error** by default. It used to be a warning, so a 90-of-100
+    pack printed ``OK VALID`` and exited 0 (R04); under ``Force_Last`` that
+    silently replaces a complete submission with an incomplete one. Pass
+    ``allow_partial=True`` to go back to a warning for a deliberate subset pack.
     """
     errors: list[dict] = []
     warnings: list[str] = []
@@ -620,6 +679,8 @@ def validate_official_submission(
             "profile": "official",
         }
 
+    expected = _manifest_by_number(manifest, errors) if manifest is not None else {}
+    covered: set[str] = set()
     seen_types: dict[str, str] = {}
     total_rows = 0
     for name in sorted(members):
@@ -638,7 +699,18 @@ def validate_official_submission(
                 }
             )
             continue
-        stem, qtype = match.group(1), match.group(2)
+        # Normalized so query-007-kis.csv and query-7-kis.csv are recognized as
+        # the same query rather than as two.
+        stem, qtype = str(int(match.group(1))), match.group(2)
+        if stem in seen_types:
+            errors.append(
+                {
+                    "row": 0,
+                    "field": name,
+                    "message": f"two files for query {stem}: {name} and "
+                    f"query-{stem}-{seen_types[stem]}.csv",
+                }
+            )
         seen_types[stem] = qtype
 
         raw = members[name]
@@ -676,22 +748,45 @@ def validate_official_submission(
 
         expected_events = None
         if manifest is not None:
-            entry = next(
-                (v for k, v in manifest.items() if k.endswith(stem) or stem.endswith(k)), None
-            )
-            if entry is not None:
+            found = expected.get(stem)
+            if found is None:
+                errors.append(
+                    {
+                        "row": 0,
+                        "field": name,
+                        "message": f"{name} belongs to no manifest query (no manifest id maps "
+                        f"to query-{stem}-*.csv) — an unattributable file in the pack",
+                    }
+                )
+            else:
+                query_id, entry = found
+                # The file exists for this query either way; a wrong type is
+                # reported on its own rather than also as missing coverage.
+                covered.add(stem)
                 if entry["type"] != qtype:
                     errors.append(
                         {
                             "row": 0,
                             "field": name,
-                            "message": f"manifest says type {entry['type']!r}, filename says {qtype!r}",
+                            "message": f"manifest says type {entry['type']!r} for {query_id}, "
+                            f"filename says {qtype!r}",
                         }
                     )
                 expected_events = entry.get("n_events")
 
         for idx, row in enumerate(rows, start=1):
             video = row[0].strip() if row else ""
+            if not video:
+                # Well-formed CSV that names no video. The internal ranked
+                # profile has always rejected it; this one did not look at the
+                # first field at all (R3-01).
+                errors.append(
+                    {
+                        "row": idx,
+                        "field": name,
+                        "message": "empty video name — the row identifies nothing and scores 0",
+                    }
+                )
             if video.lower().endswith(".mp4"):
                 errors.append(
                     {"row": idx, "field": name, "message": "video name must not carry .mp4"}
@@ -713,6 +808,19 @@ def validate_official_submission(
                             "field": name,
                             "message": f"Q&A row needs 3 fields, got {len(row)}"
                             + (" — unquoted comma in the answer?" if len(row) > 3 else ""),
+                        }
+                    )
+                elif not row[2].strip():
+                    # NEW-01: an empty third field is well-formed CSV that
+                    # scores 0 on a question whose frames may be perfect.
+                    # validate_aic_ranked_csv has always caught this; the
+                    # official profile did not, and the UI export path only ran
+                    # the official profile.
+                    errors.append(
+                        {
+                            "row": idx,
+                            "field": name,
+                            "message": "empty Q&A answer — scores 0 even with the right frame",
                         }
                     )
                 elif len(row[2]) > OFFICIAL_MAX_ANSWER_CHARS:
@@ -740,7 +848,9 @@ def validate_official_submission(
             for field_idx, cell in enumerate(row[1:], start=1):
                 if qtype == "qa" and field_idx == 2:
                     continue
-                if not cell.strip().lstrip("-").isdigit():
+                try:
+                    frame_id = int(cell.strip())
+                except ValueError:
                     errors.append(
                         {
                             "row": idx,
@@ -748,15 +858,35 @@ def validate_official_submission(
                             "message": f"frame id {cell!r} is not an integer",
                         }
                     )
+                    continue
+                if frame_id < 0:
+                    # The old test was `cell.lstrip("-").isdigit()`, which reads
+                    # "-1" as the digit string "1" and passed it (R3-01). There
+                    # is no negative keyframe index; a negative id is a sentinel
+                    # or an arithmetic slip that reached the pack.
+                    errors.append(
+                        {
+                            "row": idx,
+                            "field": name,
+                            "message": f"frame id {frame_id} is negative — keyframe indices start at 0",
+                        }
+                    )
 
+    missing: list[str] = []
     if manifest is not None:
-        covered = set(seen_types)
-        missing = [q for q in manifest if not any(q.endswith(s) or s.endswith(q) for s in covered)]
+        missing = sorted(
+            (query_id for number, (query_id, _spec) in expected.items() if number not in covered),
+            key=lambda q: int(query_number(q)),
+        )
         if missing:
-            warnings.append(
+            message = (
                 f"{len(missing)} manifest query id(s) have no file: "
-                f"{', '.join(sorted(missing)[:5])}{' ...' if len(missing) > 5 else ''}"
+                f"{', '.join(missing[:5])}{' ...' if len(missing) > 5 else ''}"
             )
+            if allow_partial:
+                warnings.append(message)
+            else:
+                errors.append({"row": 0, "field": "coverage", "message": message})
 
     return {
         "valid": not errors,
@@ -765,6 +895,7 @@ def validate_official_submission(
         "profile": "official",
         "files": len(members),
         "total_rows": total_rows,
+        "missing_queries": missing,
     }
 
 
@@ -803,6 +934,13 @@ def main() -> None:
     )
     parser.add_argument("--strict-slots", action="store_true", help="make --expect-slots an error")
     parser.add_argument(
+        "--allow-partial",
+        action="store_true",
+        help="official_zip only: report manifest queries with no file as a warning "
+        "instead of an error. Off by default — a short pack that exits 0 is how an "
+        "incomplete submission gets uploaded under Force_Last",
+    )
+    parser.add_argument(
         "--prequal",
         action="store_true",
         help="fail-closed AIC prequal profile; requires --query-manifest and --corpus-dir",
@@ -815,6 +953,7 @@ def main() -> None:
         "--expect-slots": args.expect_slots is not None,
         "--strict-slots": args.strict_slots,
         "--prequal": args.prequal,
+        "--allow-partial": args.allow_partial,
     }
     if args.format == "generic_csv":
         used = [flag for flag, enabled in aic_only_flags.items() if enabled]
@@ -824,10 +963,12 @@ def main() -> None:
         used = [
             flag
             for flag, enabled in aic_only_flags.items()
-            if enabled and flag != "--query-manifest"
+            if enabled and flag not in {"--query-manifest", "--allow-partial"}
         ]
         if used:
             parser.error(f"{', '.join(used)} not valid with --format official_zip")
+    elif args.allow_partial:
+        parser.error("--allow-partial only valid with --format official_zip")
     if args.mapped_only and not args.corpus_dir:
         parser.error("--mapped-only requires --corpus-dir")
     if args.strict_slots and args.expect_slots is None:
@@ -842,7 +983,9 @@ def main() -> None:
     result: dict[str, Any]
     if args.format == "official_zip":
         manifest = load_query_manifest(args.query_manifest) if args.query_manifest else None
-        result = validate_official_submission(args.file, manifest=manifest)
+        result = validate_official_submission(
+            args.file, manifest=manifest, allow_partial=args.allow_partial
+        )
     elif args.format == "aic_ranked_csv":
         manifest = load_query_manifest(args.query_manifest) if args.query_manifest else None
         if args.prequal:
