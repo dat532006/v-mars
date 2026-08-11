@@ -166,6 +166,16 @@ def main() -> int:
     # one).
     config = official.load_official_config()
     official_path = _official_manifest_path(config)
+    # R6-08: print the ruler on *every* run, including the ones that pass. The
+    # packer reads these env vars per invocation (unlike /export, which reads
+    # them once at import), so a stray AIC_OFFICIAL_MANIFEST left in a shell
+    # profile silently redefines "official" for this run only. If the ruler is
+    # only printed on failure, the run where it matters most — the one that
+    # passes against the wrong ruler — is the one that says nothing.
+    print(
+        f"official ruler: {official_path.as_posix()} @ {config.expected_queries} queries "
+        f"(sha pin: {'on' if config.sha256_pin else 'off'})"
+    )
     manifest_sha = official.sha256_file(manifest_path)
     manifest_is_official = official.is_official_manifest(
         manifest_path,
@@ -256,13 +266,25 @@ def main() -> int:
     # verdict: coverage_ok means "proven complete", never "nobody objected".
     coverage_ok = bool(query_types) and not unanswered and manifest_is_official
     upload_ready = bool(verdict.get("valid")) and coverage_ok and not args.debug_pack
-    zip_sha = official.sha256_file(Path(args.zip_path)) if args.zip_path else ""
+
+    # R6-03: parity with /api/aic/export — a zip that did not earn the verdict
+    # does not keep the name the operator asked for. Only the refusing direction
+    # renames: a valid pack keeps whatever --zip named it, since an operator may
+    # have a legitimate reason to name a good pack something else.
+    zip_final = Path(args.zip_path) if args.zip_path else None
+    if zip_final is not None and not upload_ready:
+        renamed = zip_final.parent / official.submission_zip_name(
+            upload_ready=False, debug=args.debug_pack
+        )
+        zip_final = zip_final.rename(renamed)
+        print(f"renamed the zip to {zip_final.name}: this pack is not upload-ready")
+    zip_sha = official.sha256_file(zip_final) if zip_final is not None else ""
 
     out_dir = Path(args.out_dir)
     pack_verdict = {
         "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "out_dir": str(out_dir),
-        "zip_path": str(args.zip_path) if args.zip_path else "",
+        "zip_path": str(zip_final) if zip_final is not None else "",
         "zip_sha256": zip_sha,
         "manifest_path": str(manifest_path),
         "manifest_sha256": manifest_sha,
@@ -277,22 +299,45 @@ def main() -> int:
         "coverage_ok": coverage_ok,
         "upload_ready": upload_ready,
     }
-    verdict_path = out_dir / "pack_verdict.json"
+    # R6-05: beside the zip, which is what this module's own docstring and
+    # runbook §7/§12 already promise; the code wrote it to --out-dir instead, so
+    # a --zip pointing anywhere else left the verdict in a different directory
+    # from the artifact it judges. The docs described the better behaviour, so
+    # the code moved rather than the docs. With the usual invocation
+    # (--zip inside --out-dir) this is the same path it always was.
+    verdict_path = (zip_final.parent if zip_final is not None else out_dir) / "pack_verdict.json"
     verdict_path.write_text(
         json.dumps(pack_verdict, indent=2, ensure_ascii=False), encoding="utf-8"
     )
     print(f"verdict: upload_ready={upload_ready} -> {verdict_path}")
 
-    if args.debug_pack and args.zip_path:
-        # A DO_NOT_UPLOAD.txt sentinel next to the zip: `pack_verdict.json`
-        # tells a script the truth, but a person browsing runs/ at 2 a.m.
-        # looks at filenames, not JSON.
-        sentinel = Path(args.zip_path).parent / "DO_NOT_UPLOAD.txt"
-        sentinel.write_text(
-            "This pack was built with --debug-pack: it was not judged against "
-            f"the official manifest ({official_path.as_posix()}, "
-            f"{config.expected_queries} queries). pack_verdict.json.upload_ready "
-            "is forced false. Do not upload this zip.\n",
+    if not upload_ready:
+        # R6-02/R6-04: written for every non-ready pack, not only --debug-pack,
+        # and next to the out_dir when there is no --zip. The old condition was
+        # `args.debug_pack and args.zip_path`, so the two most likely real
+        # failures on the day — an incomplete pack, and a pack built without
+        # --zip — got no sentinel at all.
+        reasons = []
+        if args.debug_pack:
+            reasons.append("--debug-pack — this pack was never meant to be submitted")
+        if not manifest_is_official:
+            reasons.append(
+                f"manifest is not the official one (got {manifest_path.as_posix()} with "
+                f"{len(query_types)} queries)"
+            )
+        if unanswered:
+            reasons.append(
+                f"{len(unanswered)} manifest query(ies) have no answers: {unanswered[:5]}"
+            )
+        if not verdict.get("valid"):
+            reasons.append(f"official validator rejected the pack: {verdict.get('errors', [])[:3]}")
+        sentinel_dir = Path(args.zip_path).parent if args.zip_path else out_dir
+        (sentinel_dir / official.SENTINEL_NAME).write_text(
+            official.sentinel_text(
+                reasons,
+                official_path=official_path,
+                expected_queries=config.expected_queries,
+            ),
             encoding="utf-8",
         )
 

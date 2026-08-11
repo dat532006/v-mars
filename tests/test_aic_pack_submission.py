@@ -223,11 +223,65 @@ class PackOfficialManifestGateTests(unittest.TestCase):
         zip_path = self.out_dir / "submission.zip"
 
         self.assertEqual(self._run("--debug-pack", "--zip", str(zip_path)), 0)
-        self.assertTrue(zip_path.exists())
+
+        # R6-03: this used to assert `zip_path.exists()` — i.e. that a pack which
+        # can never be upload-ready still sat on disk under the name a hurried
+        # operator uploads. The sentinel was asserted; the filename was not, and
+        # the filename is what a person actually reads. Now the zip is renamed,
+        # so the submission name is gone and the refusing one is there instead.
+        self.assertFalse(zip_path.exists(), "a debug pack kept the submission name")
+        renamed = self.out_dir / "submission_DEBUG_DO_NOT_UPLOAD.zip"
+        self.assertTrue(renamed.exists())
+
         verdict = json.loads((self.out_dir / "pack_verdict.json").read_text(encoding="utf-8"))
         self.assertFalse(verdict["upload_ready"])
         self.assertFalse(verdict["manifest_is_official"])
         self.assertTrue(verdict["debug_pack"])
+        self.assertEqual(verdict["zip_path"], str(renamed), "verdict points at the pre-rename path")
+        self.assertTrue((self.out_dir / "DO_NOT_UPLOAD.txt").exists())
+
+    def test_an_incomplete_pack_loses_the_submission_name_too(self) -> None:
+        """R6-02/R6-03: the failure that is *not* --debug-pack.
+
+        ``--allow-partial`` is the documented way to pack a deliberate subset,
+        and it exits 0. But a subset is still not upload-ready, and before this
+        it produced a file called ``submission.zip`` with no sentinel anywhere —
+        the single most uploadable-looking wrong artifact the pipeline can make.
+        """
+        _write_manifest(self.manifest, ["q101", "q102", "q103"])
+        _write_ranked_csv(self.ranked, ["q101"])
+        # This class deliberately keeps self.manifest non-official; here the
+        # manifest must be the *right* one so the only failing gate is coverage.
+        os.environ["AIC_OFFICIAL_MANIFEST"] = str(self.manifest)
+        os.environ["AIC_EXPECTED_QUERIES"] = "3"
+        zip_path = self.out_dir / "submission.zip"
+
+        self.assertEqual(self._run("--allow-partial", "--zip", str(zip_path)), 0)
+
+        self.assertFalse(zip_path.exists(), "an incomplete pack kept the submission name")
+        self.assertTrue((self.out_dir / "submission_NOT_READY_DO_NOT_UPLOAD.zip").exists())
+
+        verdict = json.loads((self.out_dir / "pack_verdict.json").read_text(encoding="utf-8"))
+        self.assertFalse(verdict["upload_ready"])
+        self.assertTrue(verdict["manifest_is_official"], "the manifest itself was fine")
+        self.assertFalse(verdict["debug_pack"], "no debug flag was passed")
+        self.assertEqual(verdict["missing_queries"], ["q102", "q103"])
+
+        sentinel = self.out_dir / "DO_NOT_UPLOAD.txt"
+        self.assertTrue(sentinel.exists())
+        self.assertIn("q102", sentinel.read_text(encoding="utf-8"))
+
+    def test_a_pack_without_zip_still_gets_a_sentinel(self) -> None:
+        """R6-04: the sentinel used to require ``--zip`` as well as --debug-pack.
+
+        Without --zip the pack is a directory of CSVs, which is just as
+        uploadable (zip it yourself) and had nothing on disk saying not to.
+        """
+        _write_manifest(self.manifest, ["q101"])
+        _write_ranked_csv(self.ranked, ["q101"])
+
+        self.assertEqual(self._run("--debug-pack"), 0)
+
         self.assertTrue((self.out_dir / "DO_NOT_UPLOAD.txt").exists())
 
     def test_the_real_official_manifest_reaches_upload_ready(self) -> None:
@@ -240,6 +294,9 @@ class PackOfficialManifestGateTests(unittest.TestCase):
         verdict = json.loads((self.out_dir / "pack_verdict.json").read_text(encoding="utf-8"))
         self.assertTrue(verdict["upload_ready"])
         self.assertTrue(verdict["manifest_is_official"])
+        # The positive case: an upload-ready pack *keeps* the submission name.
+        self.assertTrue(zip_path.exists(), "a valid pack lost its name")
+        self.assertFalse((self.out_dir / "submission_NOT_READY_DO_NOT_UPLOAD.zip").exists())
         self.assertFalse((self.out_dir / "DO_NOT_UPLOAD.txt").exists())
 
 

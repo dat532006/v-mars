@@ -506,8 +506,10 @@ def _load_manifest_types(path: Path) -> dict[str, dict]:
 #: JSON that explained it") argues against — just not yet applied to its own
 #: debug path. This prefix/suffix make the directory and the zip say it too.
 _DEBUG_DIR_PREFIX = "ui_export_DEBUG_"
-_DEBUG_ZIP_NAME = "submission_DEBUG_DO_NOT_UPLOAD.zip"
-_REAL_ZIP_NAME = "submission.zip"
+#: The zip is written under this name and renamed once the verdict exists —
+#: see the rename in ``aic_export``. The names it can be renamed *to* live in
+#: ``backend/aic/official.py`` so the CLI packer uses the same set.
+_PENDING_ZIP_NAME = "submission_PENDING_VERDICT.zip"
 
 
 def _new_export_dir(label: str, *, debug: bool = False) -> Path:
@@ -573,8 +575,16 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
             detail=(
                 "require_complete=true needs a manifest_path: coverage is measured against "
                 "the manifest, and without one every pack trivially covers everything. "
-                "Give the official manifest, or set debug_export=true to export a "
-                "deliberate debug pack (which can never be upload-ready)."
+                # R6-06: this used to advise debug_export=true, which the guard
+                # above does not read — an operator who followed the instruction
+                # got the identical 422 back and had no way to tell that the
+                # advice, not their input, was wrong. The two remedies below are
+                # the ones that actually clear this guard. debug_export is
+                # deliberately not made a bypass: require_complete=true is a
+                # request to *prove* coverage, and no manifest means no proof is
+                # possible, so the honest answer is to give one or stop asking.
+                "Give the official manifest, or set require_complete=false (a pack "
+                "exported that way can never be upload-ready)."
             ),
         )
     manifest_specs: dict[str, dict] = {}
@@ -686,7 +696,12 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
     out_dir = _new_export_dir(request.label, debug=request.debug_export)
 
     ranked_csv = out_dir / "reviewed_ranked.csv"
-    zip_path = out_dir / (_DEBUG_ZIP_NAME if request.debug_export else _REAL_ZIP_NAME)
+    # R6-01..R6-05: the final name is a *verdict*, and the verdict needs the
+    # validators, which need the file. So write under a name nobody would
+    # upload, then rename in the same directory once upload_ready is known.
+    # Renaming within one directory is atomic on both NTFS and POSIX and does
+    # not touch the bytes, so zip_sha256 is unaffected.
+    zip_path = out_dir / _PENDING_ZIP_NAME
     try:
         # Official first: it validates the whole payload before writing a byte,
         # so a refusal leaves the fresh directory empty rather than holding a
@@ -695,16 +710,6 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
         export_answers_aic_ranked_csv(query_answers, ranked_csv)
     except (ValueError, TypeError) as exc:
         raise HTTPException(status_code=422, detail=f"export rejected: {exc}") from exc
-
-    if request.debug_export:
-        # R5-04: the filename change survives a copy out of runs/; this does
-        # not — but it is what a person browsing the directory sees first.
-        (out_dir / "DO_NOT_UPLOAD.txt").write_text(
-            "This export was made with debug_export=true: it was not judged "
-            "against the official manifest. upload_ready is forced false in "
-            "export_manifest.json. Do not upload this zip.\n",
-            encoding="utf-8",
-        )
 
     manifest = load_query_manifest(str(manifest_path)) if manifest_path is not None else None
     verdict = validate_official_submission(
@@ -742,6 +747,54 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
     missing = sorted(set(manifest_specs) - set(query_answers))
     coverage_ok = bool(manifest_specs) and not missing and manifest_is_official
 
+    # `debug_export` is listed separately from `coverage_ok` even though a debug
+    # pack cannot currently satisfy the coverage gate: the flag means "nobody
+    # intended this to be submitted", and that must stay true if some later
+    # change makes the two gates less than perfectly correlated.
+    upload_ready = (
+        bool(verdict.get("valid"))
+        and bool(ranked.get("valid"))
+        and coverage_ok
+        and manifest_is_official
+        and not request.debug_export
+    )
+
+    # R6-01..R6-05: name the artifact after the verdict, not after the request
+    # flag. Everything above is decided by now, so this is the first moment the
+    # name *can* be honest.
+    final_zip = out_dir / official.submission_zip_name(
+        upload_ready=upload_ready, debug=request.debug_export
+    )
+    zip_path = zip_path.rename(final_zip)
+
+    if not upload_ready:
+        # R6-02/R6-04: written for every non-ready pack, not just the debug one.
+        # A person browsing runs/ sees filenames; export_manifest.json does not
+        # travel with a zip someone copies out to upload.
+        reasons = []
+        if request.debug_export:
+            reasons.append("debug_export=true — this pack was never meant to be submitted")
+        if not manifest_is_official:
+            reasons.append(
+                f"manifest is not the official one (got {manifest_path or '(none)'} with "
+                f"{len(manifest_specs)} queries; expected {OFFICIAL_MANIFEST.as_posix()} "
+                f"with {EXPECTED_QUERY_COUNT})"
+            )
+        if missing:
+            reasons.append(f"{len(missing)} manifest query(ies) have no answers: {missing[:5]}")
+        if not verdict.get("valid"):
+            reasons.append(f"official validator rejected the pack: {verdict.get('errors', [])[:3]}")
+        if not ranked.get("valid"):
+            reasons.append(f"ranked validator rejected the rows: {ranked.get('errors', [])[:3]}")
+        (out_dir / official.SENTINEL_NAME).write_text(
+            official.sentinel_text(
+                reasons,
+                official_path=OFFICIAL_MANIFEST,
+                expected_queries=EXPECTED_QUERY_COUNT,
+            ),
+            encoding="utf-8",
+        )
+
     zip_sha = official.sha256_file(zip_path)
     (out_dir / "export_manifest.json").write_text(
         json.dumps(
@@ -775,17 +828,6 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
         encoding="utf-8",
     )
 
-    # `debug_export` is listed separately from `coverage_ok` even though a debug
-    # pack cannot currently satisfy the coverage gate: the flag means "nobody
-    # intended this to be submitted", and that must stay true if some later
-    # change makes the two gates less than perfectly correlated.
-    upload_ready = (
-        bool(verdict.get("valid"))
-        and bool(ranked.get("valid"))
-        and coverage_ok
-        and manifest_is_official
-        and not request.debug_export
-    )
     if not upload_ready:
         logger.warning(
             "AIC export %s is NOT upload-ready (official=%s ranked=%s coverage_ok=%s "

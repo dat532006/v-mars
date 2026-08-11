@@ -41,6 +41,61 @@ class OfficialConfig:
     sha256_pin: str | None
 
 
+#: Name a pack carries **only** when it is upload-ready.
+SUBMISSION_ZIP_NAME = "submission.zip"
+#: Name for a pack that failed the gate for any reason other than ``--debug-pack``.
+NOT_READY_ZIP_NAME = "submission_NOT_READY_DO_NOT_UPLOAD.zip"
+#: Name for a pack the operator explicitly asked to be a debug pack.
+DEBUG_ZIP_NAME = "submission_DEBUG_DO_NOT_UPLOAD.zip"
+#: Sentinel written beside *any* pack that is not upload-ready.
+SENTINEL_NAME = "DO_NOT_UPLOAD.txt"
+
+
+def submission_zip_name(*, upload_ready: bool, debug: bool = False) -> str:
+    """The filename a pack has earned (R6-01..R6-05).
+
+    The rule, in one place because round 5 already learned what happens when
+    ``/export`` and the CLI packer each keep their own copy: **a zip that is not
+    upload-ready does not get the submission name, whatever the reason.**
+
+    Before this, the name came from an *input flag* (``debug_export`` /
+    ``--debug-pack``) while ``upload_ready`` was a *verdict* computed from four
+    other things — validator, ranked validator, coverage, manifest identity. So
+    every way of failing that wasn't "the operator ticked debug" produced a file
+    called ``submission.zip`` that must not be submitted: a pack missing 10 of
+    100 queries, a pack judged against the wrong manifest, a pack whose rows
+    failed the validator. Round 4's own argument for the sentinel — a ZIP on
+    disk outlives the JSON that explained it — applies to exactly those cases,
+    and was only ever wired to the debug one.
+
+    ``debug`` only chooses *which* refusing name is used, so the operator can
+    still tell "I meant this to be a debug pack" from "this pack failed". It
+    cannot make an unready pack look ready: a debug pack is never upload-ready,
+    which the caller enforces and ``assert`` documents here.
+    """
+    if upload_ready:
+        assert not debug, "a debug pack must never be upload_ready"
+        return SUBMISSION_ZIP_NAME
+    return DEBUG_ZIP_NAME if debug else NOT_READY_ZIP_NAME
+
+
+def sentinel_text(reasons: list[str], *, official_path: Path, expected_queries: int) -> str:
+    """Body of the ``DO_NOT_UPLOAD.txt`` written next to a non-ready pack.
+
+    Names the failed gates. The previous text only ever described the debug
+    case, because that was the only case that wrote it.
+    """
+    listed = "\n".join(f"  - {reason}" for reason in reasons) or "  - (unspecified)"
+    return (
+        "This pack is NOT upload-ready. Do not upload the zip next to this file.\n\n"
+        "Failed gate(s):\n"
+        f"{listed}\n\n"
+        f"Official manifest: {official_path.as_posix()} ({expected_queries} queries)\n"
+        "The machine-readable verdict is upload_ready in export_manifest.json / "
+        "pack_verdict.json in this directory.\n"
+    )
+
+
 def sha256_file(path: Path) -> str:
     """sha256 of a file's bytes, chunked so multi-MB manifests don't load whole."""
     digest = hashlib.sha256()
@@ -72,9 +127,23 @@ def load_official_config(*, env: dict[str, str] | None = None) -> OfficialConfig
     """
     source = os.environ if env is None else env
 
-    manifest_path = Path(source.get("AIC_OFFICIAL_MANIFEST", "data/eval/query_manifest_btc.jsonl"))
+    # .strip() or default, not just a dict default: `AIC_OFFICIAL_MANIFEST=`
+    # in a shell profile, or a value that is all spaces, sets the variable to
+    # "" — and `Path("")` is `.`, the *repo root*, which then resolves to a
+    # directory. Every real pack's manifest_path is a file, so no pack can ever
+    # equal it: the gate stops calling one manifest official and starts calling
+    # none of them official, refusing valid submissions instead of admitting
+    # invalid ones (R6-07). The sha256 variable below already handled this
+    # exact case with .strip(); this line was the odd one out.
+    manifest_raw = source.get("AIC_OFFICIAL_MANIFEST", "").strip()
+    manifest_path = Path(manifest_raw or "data/eval/query_manifest_btc.jsonl")
 
-    count_raw = source.get("AIC_EXPECTED_QUERIES", "100")
+    # Same empty-value rule as the two variables around it: `AIC_EXPECTED_QUERIES=`
+    # means "not configured", not "configured to nothing". Without the `or`, an
+    # empty value took the int() path and aborted process start with a config
+    # error, so one stray line in a shell profile could stop the API answering
+    # /health mid-competition (R6-07, same root cause as the manifest above).
+    count_raw = source.get("AIC_EXPECTED_QUERIES", "").strip() or "100"
     try:
         expected_queries = int(count_raw)
     except ValueError:

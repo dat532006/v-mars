@@ -57,6 +57,33 @@ def test_a_custom_manifest_and_count_are_honoured() -> None:
     assert config.expected_queries == 42
 
 
+@pytest.mark.parametrize("blank", ["", "   ", "\t"])
+def test_a_blank_manifest_variable_falls_back_to_the_default(blank: str) -> None:
+    """R6-07: ``AIC_OFFICIAL_MANIFEST=`` used to become ``Path("")`` == ``.``.
+
+    A directory can never equal any pack's manifest *file*, so the gate did not
+    get laxer — it got absolute: no submission at all could be official, and the
+    packer would refuse a perfectly valid competition pack. One blank line in a
+    shell profile was enough. Fail-closed in the wrong direction is still a
+    failure on the day.
+    """
+    config = load_official_config(env={"AIC_OFFICIAL_MANIFEST": blank})
+
+    assert config.manifest_path == Path("data/eval/query_manifest_btc.jsonl")
+    assert config.manifest_path != Path("")
+
+
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_a_blank_expected_queries_falls_back_instead_of_aborting_start(blank: str) -> None:
+    """Same root cause: blank means "unset", not "configured to nothing".
+
+    Before this, a blank value reached ``int()`` and turned into a config
+    RuntimeError at import — i.e. the API refusing to start at all, which during
+    a round is the worst available outcome.
+    """
+    assert load_official_config(env={"AIC_EXPECTED_QUERIES": blank}).expected_queries == 100
+
+
 def test_sha_pin_unset_by_default() -> None:
     assert load_official_config(env={}).sha256_pin is None
 

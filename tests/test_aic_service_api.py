@@ -1052,6 +1052,52 @@ def test_debug_export_gets_a_distinguishable_directory_and_zip_name(
     assert not (real_out / "DO_NOT_UPLOAD.txt").exists()
 
 
+def test_an_incomplete_pack_is_not_called_submission_zip_even_without_debug(
+    client, tmp_path, monkeypatch
+) -> None:
+    """R6-01..R6-05: the missing half of the test above.
+
+    ``debug_export`` was the *only* thing that changed the filename, but it is
+    one of five inputs to ``upload_ready``. This pack sets no flag at all: it is
+    judged against the real official manifest and simply answers 2 of its 3
+    queries. Before the fix it came out as ``submission.zip`` with no sentinel —
+    indistinguishable on disk from a complete, valid, uploadable pack, and under
+    Force_Last uploading it *replaces* a good submission.
+    """
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    manifest = _manifest(tmp_path, ["q301", "q302", "q303"], monkeypatch, name="official_three")
+
+    body = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [
+                _export_query(q, [{"video_id": "L21_V001", "frame_id": 1000 + i}])
+                for i, q in enumerate(["q301", "q302"])  # q303 deliberately absent
+            ],
+            "manifest_path": str(manifest),
+            "require_complete": False,  # the operator unticked the box
+            # debug_export left at its default false
+        },
+    ).json()
+
+    assert body["upload_ready"] is False
+    assert body["debug_export"] is False
+    assert body["missing_queries"] == ["q303"]
+
+    out = Path(body["out_dir"])
+    zip_name = Path(body["zip_path"]).name
+    assert zip_name != "submission.zip", "an incomplete pack kept the submission name"
+    assert zip_name == "submission_NOT_READY_DO_NOT_UPLOAD.zip"
+    assert Path(body["zip_path"]).exists(), "the renamed zip must actually be on disk"
+    assert not (out / "submission.zip").exists()
+    assert not (out / "submission_PENDING_VERDICT.zip").exists(), "pending name left behind"
+
+    sentinel = out / "DO_NOT_UPLOAD.txt"
+    assert sentinel.exists(), "no sentinel beside a non-uploadable pack"
+    text = sentinel.read_text(encoding="utf-8")
+    assert "q303" in text, "the sentinel does not say which gate failed"
+
+
 def test_a_content_swapped_official_manifest_is_refused_when_a_sha_pin_is_set(
     client, tmp_path, monkeypatch
 ) -> None:
