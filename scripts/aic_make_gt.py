@@ -32,6 +32,17 @@ Input (JSONL, one object per line)::
     {"query_id": "t1", "type": "trake", "video_id": "L10_V010",
      "events": [{"t": 4.0, "w_frames": 4}, {"t": 6.2, "w_frames": 4}]}
 
+Rows may — and under ``--require-provenance`` must — also carry ``t_source``
+(how the timestamp was obtained, e.g. ``"youtube_seek, đọc trên thanh thời
+gian"``) and ``youtube_duration`` (seconds, from ``media-info``). Those two are
+what let a reviewer re-check the file months later, and their absence is why
+nobody could re-check the 50-query set.
+
+Three integrity gates run over the whole file: a warning when a query's
+timestamps all sit on a round 5 s grid, a warning when the corpus as a whole
+does, and a **hard failure** when two queries on different videos share a
+timestamp vector. See :data:`GRID_SECONDS`.
+
 ``w`` is a half-width in **seconds**; ``w_frames`` is a half-width in **frames**
 and takes priority where both appear. Use ``w`` for KIS/QA (BTC's own Q&A example
 spans 101 frames, which is what ``w = 2.0`` gives) and ``w_frames`` for TRAKE,
@@ -65,6 +76,116 @@ from backend.aic.groundtruth import (  # noqa: E402
 from backend.aic.keyframe_map import DEFAULT_MAP_KEYFRAMES_DIR, KeyframeMap  # noqa: E402
 
 DEFAULT_OUT = Path("data/eval/aic_ground_truth.jsonl")
+
+#: Integrity gates, added after ``data/eval/synthetic_gt_timestamps_qa_trake.jsonl``
+#: was found to be mostly *generated* rather than annotated: 48 of its 50 rows
+#: sit on a round multiple of 10 s, three different videos share the timestamp
+#: vector ``150, 350, 550, 750, 950``, and two more share ``100, 300, ..., 900``.
+#: Scrubbing a video by hand does not produce that. Both gates below would have
+#: caught it on the day it was written, which is the only reason to have them.
+GRID_SECONDS = 5.0
+
+#: Share of annotated moments landing exactly on the grid that stops looking
+#: like coincidence. Reading a timestamp off YouTube gives whole seconds at
+#: best, so a truthful file lands on a 5 s multiple about 20% of the time; half
+#: the file doing it is a pattern, not luck.
+GRID_ALERT_RATIO = 0.5
+
+
+def _on_grid(t: float, grid: float = GRID_SECONDS) -> bool:
+    return abs(t / grid - round(t / grid)) < 1e-9
+
+
+def moment_times(row: dict) -> list[float]:
+    """Every annotated ``t`` in one timestamps row, in order."""
+    if row.get("type") == "trake":
+        return [float(ev["t"]) for ev in (row.get("events") or []) if ev.get("t") is not None]
+    if row.get("t") is None:
+        return []
+    return [float(row["t"])]
+
+
+def check_timestamp_grid(annotated: list[tuple[str, str, list[float]]]) -> list[str]:
+    """Non-fatal warnings about timestamps that look generated, not annotated.
+
+    Per query: every moment of a multi-moment query on the same 5 s grid. One
+    lone timestamp on the grid means nothing (5:40 is a real place in a video),
+    so single-moment rows are only counted towards the corpus-wide ratio.
+    """
+    warnings: list[str] = []
+    on_grid = total = 0
+    for query_id, _video_id, times in annotated:
+        if not times:
+            continue
+        total += len(times)
+        on_grid += sum(1 for t in times if _on_grid(t))
+        if len(times) >= 2 and all(_on_grid(t) for t in times):
+            warnings.append(
+                f"{query_id}: all {len(times)} timestamps are exact multiples of "
+                f"{GRID_SECONDS:g}s ({', '.join(f'{t:g}' for t in times)}) -- "
+                "hand-scrubbed moments do not line up like that"
+            )
+    if total >= 10 and on_grid / total >= GRID_ALERT_RATIO:
+        warnings.append(
+            f"corpus: {on_grid}/{total} moments ({on_grid / total:.0%}) sit on the "
+            f"{GRID_SECONDS:g}s grid -- expected ~20% for timestamps read off a player"
+        )
+    return warnings
+
+
+def check_timestamp_collisions(annotated: list[tuple[str, str, list[float]]]) -> list[str]:
+    """Fatal: the same multi-moment timestamp vector on two different videos.
+
+    Two people scrubbing two unrelated videos do not land on the same five
+    moments. One vector shared across videos means the numbers were written
+    without opening the video, and everything measured on them is void.
+    """
+    by_vector: dict[tuple[float, ...], list[tuple[str, str]]] = {}
+    for query_id, video_id, times in annotated:
+        if len(times) >= 2:
+            by_vector.setdefault(tuple(times), []).append((query_id, video_id))
+
+    problems: list[str] = []
+    for vector, owners in sorted(by_vector.items()):
+        if len({video_id for _q, video_id in owners}) < 2:
+            continue
+        who = ", ".join(f"{q} ({v})" for q, v in owners)
+        problems.append(
+            f"timestamp vector {', '.join(f'{t:g}' for t in vector)} is shared by "
+            f"queries on different videos: {who}"
+        )
+    return problems
+
+
+def check_provenance(row: dict, times: list[float], *, required: bool) -> list[str]:
+    """``t_source`` / ``youtube_duration`` checks for one row.
+
+    ``youtube_duration`` is what makes a GT re-checkable months later: it pins
+    which cut of the video the annotator was looking at, and a ``t`` past the
+    end of it is proof the number was never read off that video. Presence is
+    only enforced under ``--require-provenance``; the range check runs whenever
+    a duration is there at all.
+    """
+    query_id = row.get("query_id", "?")
+    problems: list[str] = []
+    if required:
+        if not str(row.get("t_source") or "").strip():
+            problems.append(f"{query_id}: missing 't_source' (how the timestamp was obtained)")
+        if row.get("youtube_duration") is None:
+            problems.append(f"{query_id}: missing 'youtube_duration' (seconds, from media-info)")
+    duration = row.get("youtube_duration")
+    if duration is not None:
+        try:
+            duration = float(duration)
+        except (TypeError, ValueError):
+            return problems + [f"{query_id}: youtube_duration must be a number, got {duration!r}"]
+        for t in times:
+            if t > duration:
+                problems.append(
+                    f"{query_id}: t={t:g}s is past the end of the video "
+                    f"(youtube_duration={duration:g}s)"
+                )
+    return problems
 
 
 def time_to_range(t: float, w: float, fps: float) -> list[int]:
@@ -180,6 +301,13 @@ def main() -> None:
         "denominator. Filtering happens before validation: rows of other types are "
         "skipped entirely, not merely dropped from the output.",
     )
+    parser.add_argument(
+        "--require-provenance",
+        action="store_true",
+        help="fail unless every row carries 't_source' and 'youtube_duration'. On for "
+        "any GT that claims to be annotated from real video; leaving it off is how "
+        "gt_timestamps_btc_qa_trake.jsonl became un-recheckable.",
+    )
     args = parser.parse_args()
 
     print(f"[aic_make_gt] loading map-keyframes from {args.map_dir} ...")
@@ -188,6 +316,7 @@ def main() -> None:
 
     entries: dict[str, GroundTruthEntry] = {}
     problems: list[str] = []
+    annotated: list[tuple[str, str, list[float]]] = []
     with open(args.timestamps_file, encoding="utf-8") as handle:
         for line_no, line in enumerate(handle, start=1):
             line = line.strip()
@@ -205,6 +334,13 @@ def main() -> None:
                 problems.append(f"line {line_no}: duplicate query_id {entry.query_id!r}")
                 continue
             entries[entry.query_id] = entry
+            times = moment_times(row)
+            annotated.append((entry.query_id, row["video_id"], times))
+            problems.extend(check_provenance(row, times, required=args.require_provenance))
+
+    for w in check_timestamp_grid(annotated):
+        print(f"[aic_make_gt]   WARNING: {w}")
+    problems.extend(check_timestamp_collisions(annotated))
 
     for p in problems:
         print(f"[aic_make_gt]   PROBLEM: {p}")
