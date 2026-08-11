@@ -1,8 +1,8 @@
 # Independent Acceptance Review — `Plan50Query.md`
 
-> Review date: 2026-08-11 (Asia/Bangkok)  
-> Review mode: **REVIEW-ONLY** — không sửa source, data, tests hay docs hiện có.  
-> Verdict: **REQUIRES_FIX**
+> - Review date: 2026-08-11 (Asia/Bangkok)
+> - Review mode: **REVIEW-ONLY** — không sửa source, data, tests hay docs hiện có.
+> - Verdict: **REQUIRES_FIX**
 
 ## 1. Executive verdict
 
