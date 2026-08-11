@@ -201,7 +201,7 @@ describe("the export gate", () => {
   // parameter and fall back to the compiled-in constant unconditionally.
 
   it("blocks against the server-reported manifest, not the compiled default", () => {
-    const serverManifest = "data/eval/query_manifest_qa_trake.jsonl";
+    const serverManifest = "data/eval/synthetic_query_manifest_qa_trake.jsonl";
     // The box holds the server's current value — allowed.
     assert.equal(manifestBlockedReason(true, serverManifest, false, serverManifest), "");
     // The box still holds the compiled default, but the server has moved on —
@@ -222,7 +222,7 @@ describe("the export gate", () => {
   });
 
   it("exportBlockedReason threads officialManifest through to the manifest check", () => {
-    const serverManifest = "data/eval/query_manifest_qa_trake.jsonl";
+    const serverManifest = "data/eval/synthetic_query_manifest_qa_trake.jsonl";
     assert.equal(
       exportBlockedReason(gate({ manifestPath: serverManifest, officialManifest: serverManifest })),
       "",
@@ -234,7 +234,7 @@ describe("the export gate", () => {
   });
 
   it("normalises the officialManifest side too (./ and backslash spellings)", () => {
-    const serverManifest = "data/eval/query_manifest_qa_trake.jsonl";
+    const serverManifest = "data/eval/synthetic_query_manifest_qa_trake.jsonl";
     for (const spelling of [
       serverManifest,
       `./${serverManifest}`,
