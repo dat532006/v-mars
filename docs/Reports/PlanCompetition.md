@@ -14,9 +14,16 @@
 
 > ### ⚠️ Cập nhật 2026-08-08 — nghiên cứu luật AIC 2025 ([chi tiết](aic2025_rules_research_2026-08-08.md))
 >
-> **1. Giờ nộp có thể sai.** Cửa sổ nộp AIC 2025 là **02:00–06:00 UTC = 09:00–13:00
-> sáng giờ VN**, không phải 19g30 tối. Mốc "19g30" trong bảng trên cần truy lại
-> nguồn — nó chi phối toàn bộ runbook §2 (giờ spin-up, giờ đội ngồi sẵn).
+> **1. ~~Giờ nộp có thể sai.~~ → ĐÃ CHỐT (cập nhật 2026-08-10).** Group BTC **đã
+> công bố**: **19g30 các ngày 21/8, 28/8, 4/9**
+> ([btc_email_questions_2026-08-09.md](btc_email_questions_2026-08-09.md)). Mốc
+> trong bảng trên **đúng**, giữ nguyên; nghi ngờ dựa trên cửa sổ 02:00–06:00 UTC
+> của **2025** không còn áp dụng cho 2026. Runbook §2 tính theo 19g30.
+>
+> **1b. Cái vẫn CHƯA biết — đừng gộp vào mục 1.** Ngày/giờ đã chốt không có nghĩa
+> là thể thức từng đợt đã rõ. Câu 3 trong mail gửi BTC vẫn đang chờ trả lời:
+> **mỗi đợt kéo dài bao lâu**, **tối đa bao nhiêu lượt nộp**, và **tính lượt cuối
+> hay lượt tốt nhất**. Vế cuối đặc biệt nặng vì `Force_Last` của 2025 (mục 2).
 >
 > **2. "Điểm cộng dồn hay lấy tốt nhất" — 2025 là _không cái nào_.** Leaderboard
 > chạy rule `Force_Last`: **lượt nộp cuối cùng được tính**, kể cả khi nó tệ hơn
@@ -186,8 +193,10 @@ Lặp lại runbook. Sau đợt 3: nếu vào bán kết → chuyển sang kế 
 - [ ] **Lấy tài liệu BTC công bố 25/07/2026** (phương thức đánh giá + chỉ số chấm
       điểm + mô tả đề bài) — mốc đã qua, đây là việc gỡ block lớn nhất. Đối chiếu
       với [nghiên cứu luật 2025](aic2025_rules_research_2026-08-08.md).
-- [ ] **Xác minh giờ nộp thật** (sáng hay 19g30 tối) → sửa runbook §2. **Chưa có
-      xác nhận từ BTC** — đây là mục hỏi số 5 trong [Plan4GB.md §U3](Plan4GB.md).
+- [x] ~~**Xác minh giờ nộp thật** (sáng hay 19g30 tối)~~ → **xong 2026-08-10:
+      19g30, group BTC đã công bố** (21/8, 28/8, 4/9). Runbook §2 giữ nguyên.
+- [ ] **Hỏi tiếp thể thức từng đợt** (câu 3 của mail): độ dài mỗi đợt · số lượt
+      tối đa · tính **lượt cuối hay lượt tốt nhất**. Chưa có trả lời.
 - [ ] Đọc thể lệ → chốt **Nhánh A hay B**.
 - [ ] Hỏi team ai có **GPU 24GB tại chỗ**.
 - [ ] Mở tài khoản **RunPod + Vast**, nạp credit nhỏ.

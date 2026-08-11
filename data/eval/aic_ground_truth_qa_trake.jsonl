@@ -1,0 +1,50 @@
+{"query_id": "q301", "type": "qa", "video_id": "L21_V001", "ranges": [[22525, 22645]], "answers": ["06:44:26"]}
+{"query_id": "q302", "type": "qa", "video_id": "L21_V005", "ranges": [[26940, 27060]], "answers": ["47H-028.59", "47H 028.59", "47H 02859"]}
+{"query_id": "q303", "type": "qa", "video_id": "L22_V006", "ranges": [[10140, 10260]], "answers": ["TRẦN HÙNG CƯỜNG", "Trần Hùng Cường"]}
+{"query_id": "q304", "type": "qa", "video_id": "L23_V011", "ranges": [[950, 1050]], "answers": ["CHẶNG 11", "Chặng 11", "chặng 11"]}
+{"query_id": "q305", "type": "qa", "video_id": "L30_V035", "ranges": [[312, 412]], "answers": ["DỆT CHIẾU LONG ĐỊNH", "Dệt chiếu Long Định"]}
+{"query_id": "q306", "type": "qa", "video_id": "L30_V037", "ranges": [[450, 550]], "answers": ["NGÔ VĂN HIẾU", "Ngô Văn Hiếu"]}
+{"query_id": "q307", "type": "qa", "video_id": "L30_V058", "ranges": [[2700, 2800]], "answers": ["ĐỘI TÌNH NGUYỆN SV 07", "Đội tình nguyện SV 07"]}
+{"query_id": "q308", "type": "qa", "video_id": "L30_V092", "ranges": [[2450, 2550]], "answers": ["5.700.000 đồng", "5.700.000", "5700000"]}
+{"query_id": "q309", "type": "qa", "video_id": "L30_V015", "ranges": [[450, 550]], "answers": ["Hãy làm phong phú cuộc sống của bạn!", "Hãy làm phong phú cuộc sống của bạn"]}
+{"query_id": "q310", "type": "qa", "video_id": "L23_V008", "ranges": [[2450, 2550]], "answers": ["03:23:14"]}
+{"query_id": "q311", "type": "qa", "video_id": "L27_V014", "ranges": [[8700, 8800]], "answers": ["dê", "con dê", "dê sữa"]}
+{"query_id": "q312", "type": "qa", "video_id": "L27_V016", "ranges": [[950, 1050]], "answers": ["Vườn Quốc gia U Minh Hạ", "Vườn quốc gia U Minh Hạ"]}
+{"query_id": "q313", "type": "qa", "video_id": "L26_V036", "ranges": [[3200, 3300]], "answers": ["Eat Well, Live Well", "Eat Well Live Well"]}
+{"query_id": "q314", "type": "qa", "video_id": "L24_V038", "ranges": [[3540, 3660]], "answers": ["lân", "con lân", "múa lân"]}
+{"query_id": "q315", "type": "qa", "video_id": "L29_V008", "ranges": [[14950, 15050]], "answers": ["tôm", "con tôm"]}
+{"query_id": "q351", "type": "trake", "video_id": "L21_V005", "event_ranges": [[3596, 3604], [8996, 9004], [14396, 14404], [19196, 19204], [26996, 27004]]}
+{"query_id": "q352", "type": "trake", "video_id": "L22_V006", "event_ranges": [[2996, 3004], [10196, 10204], [16796, 16804], [23396, 23404], [29996, 30004]]}
+{"query_id": "q353", "type": "trake", "video_id": "L23_V011", "event_ranges": [[996, 1004], [2746, 2754], [4496, 4504], [7996, 8004], [9496, 9504]]}
+{"query_id": "q354", "type": "trake", "video_id": "L30_V013", "event_ranges": [[396, 404], [746, 754], [1096, 1104], [1446, 1454], [1796, 1804]]}
+{"query_id": "q355", "type": "trake", "video_id": "L30_V035", "event_ranges": [[646, 654], [946, 954], [1296, 1304], [1696, 1704]]}
+{"query_id": "q356", "type": "trake", "video_id": "L30_V037", "event_ranges": [[496, 504], [2496, 2504], [3496, 3504], [4496, 4504], [5246, 5254]]}
+{"query_id": "q357", "type": "trake", "video_id": "L30_V058", "event_ranges": [[296, 304], [1246, 1254], [1746, 1754], [2246, 2254], [2746, 2754]]}
+{"query_id": "q358", "type": "trake", "video_id": "L30_V092", "event_ranges": [[371, 379], [1746, 1754], [2496, 2504], [3246, 3254], [3996, 4004]]}
+{"query_id": "q359", "type": "trake", "video_id": "L30_V015", "event_ranges": [[496, 504], [1496, 1504], [3746, 3754], [4996, 5004], [6246, 6254]]}
+{"query_id": "q360", "type": "trake", "video_id": "L23_V008", "event_ranges": [[496, 504], [1496, 1504], [3496, 3504], [4496, 4504]]}
+{"query_id": "q361", "type": "trake", "video_id": "L27_V014", "event_ranges": [[996, 1004], [3496, 3504], [6246, 6254], [8746, 8754], [11246, 11254]]}
+{"query_id": "q362", "type": "trake", "video_id": "L27_V016", "event_ranges": [[996, 1004], [3496, 3504], [6246, 6254], [8746, 8754], [11246, 11254]]}
+{"query_id": "q363", "type": "trake", "video_id": "L26_V036", "event_ranges": [[496, 504], [1746, 1754], [3246, 3254], [4746, 4754], [6246, 6254]]}
+{"query_id": "q364", "type": "trake", "video_id": "L24_V038", "event_ranges": [[896, 904], [3596, 3604], [6596, 6604], [9596, 9604], [12596, 12604]]}
+{"query_id": "q365", "type": "trake", "video_id": "L29_V008", "event_ranges": [[1496, 1504], [4996, 5004], [9996, 10004], [14996, 15004], [19996, 20004]]}
+{"query_id": "q316", "type": "qa", "video_id": "L21_V012", "ranges": [[9540, 9660]], "answers": ["PHÙNG ĐỨC TIẾN", "Phùng Đức Tiến"]}
+{"query_id": "q317", "type": "qa", "video_id": "L21_V019", "ranges": [[10440, 10560]], "answers": ["164 triệu USD", "164 TRIỆU USD", "164"]}
+{"query_id": "q318", "type": "qa", "video_id": "L22_V030", "ranges": [[8700, 8800]], "answers": ["18:35:34"]}
+{"query_id": "q319", "type": "qa", "video_id": "L25_V013", "ranges": [[2937, 3057]], "answers": ["ÔN LẠI ANCOL - PHENOL", "ÔN LẠI ANCOL – PHENOL", "Ôn lại Ancol - Phenol"]}
+{"query_id": "q320", "type": "qa", "video_id": "L22_V009", "ranges": [[13700, 13800]], "answers": ["HANS-PETER GROSSART", "Hans-Peter Grossart"]}
+{"query_id": "q366", "type": "trake", "video_id": "L21_V012", "event_ranges": [[4496, 4504], [9596, 9604], [14996, 15004], [19796, 19804], [26996, 27004]]}
+{"query_id": "q367", "type": "trake", "video_id": "L21_V019", "event_ranges": [[4496, 4504], [10496, 10504], [16496, 16504], [22496, 22504], [28496, 28504]]}
+{"query_id": "q368", "type": "trake", "video_id": "L22_V030", "event_ranges": [[3746, 3754], [8746, 8754], [13746, 13754], [18746, 18754], [23746, 23754]]}
+{"query_id": "q369", "type": "trake", "video_id": "L25_V013", "event_ranges": [[2993, 3001], [8987, 8995], [14981, 14989], [20975, 20983], [26969, 26977]]}
+{"query_id": "q370", "type": "trake", "video_id": "L22_V009", "event_ranges": [[3746, 3754], [8746, 8754], [13746, 13754], [18746, 18754], [23746, 23754]]}
+{"query_id": "q321", "type": "qa", "video_id": "L23_V012", "ranges": [[2450, 2550]], "answers": ["02:26:05"]}
+{"query_id": "q322", "type": "qa", "video_id": "L21_V012", "ranges": [[4440, 4560]], "answers": ["06:32:56"]}
+{"query_id": "q323", "type": "qa", "video_id": "L23_V012", "ranges": [[6450, 6550]], "answers": ["0.8 Km", "0.8 km", "0,8 Km"]}
+{"query_id": "q324", "type": "qa", "video_id": "L26_V097", "ranges": [[4700, 4800]], "answers": ["NƯỚC MẮM 1/2M", "Nước mắm 1/2M"]}
+{"query_id": "q325", "type": "qa", "video_id": "L29_V014", "ranges": [[6200, 6300]], "answers": ["tre", "cây tre", "nan tre"]}
+{"query_id": "q371", "type": "trake", "video_id": "L21_V001", "event_ranges": [[2996, 3004], [8996, 9004], [14996, 15004], [20996, 21004], [26996, 27004]]}
+{"query_id": "q372", "type": "trake", "video_id": "L23_V012", "event_ranges": [[746, 754], [2496, 2504], [4496, 4504], [6496, 6504], [9996, 10004]]}
+{"query_id": "q373", "type": "trake", "video_id": "L24_V011", "event_ranges": [[996, 1004], [3746, 3754], [6996, 7004], [9996, 10004], [12996, 13004]]}
+{"query_id": "q374", "type": "trake", "video_id": "L26_V097", "event_ranges": [[496, 504], [1746, 1754], [3246, 3254], [4746, 4754], [6246, 6254]]}
+{"query_id": "q375", "type": "trake", "video_id": "L29_V014", "event_ranges": [[1496, 1504], [6246, 6254], [11246, 11254], [16246, 16254], [21246, 21254]]}
