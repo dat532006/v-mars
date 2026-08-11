@@ -453,6 +453,24 @@ DEFAULT_ARMS: tuple[ArmSpec, ...] = (
 )
 
 
+#: Arm that ``trake_search`` runs when the caller names none.
+#:
+#: TRAKE runs exactly one arm by design (no fusion), so this constant *is* the
+#: TRAKE tower. It used to be whichever arm came first — arm1, the English-only
+#: OpenAI CLIP tower — purely because ``next(iter(self.arms))`` returns insertion
+#: order. Measured on the 25 real TRAKE queries (Plan32 §1.3), moving to the
+#: SigLIP2-so400m corpus lifts mean Final 0.0448 -> 0.0656 with **no regression
+#: on any narrow-window GT variant**, which is the accept rule
+#: ``scripts/aic_eval_matrix.py`` enforces:
+#:
+#:     run       canonical   kf f4   mid f4   rnd f4
+#:     arm1         0.0448  0.0448   0.0000   0.0352
+#:     arm2         0.0656  0.0656   0.0000   0.0352   ACCEPT (wins narrow)
+#:
+#: Falls back to the first configured arm if this name is absent.
+DEFAULT_TRAKE_ARM = "arm2"
+
+
 @dataclass
 class ArmResult:
     """Outcome of running one arm — success or a named, non-fatal failure."""
@@ -931,7 +949,10 @@ class AicSearchService:
         if len(events) < 2:
             raise ValueError("a TRAKE query needs at least 2 event descriptions, in order")
 
-        name = arm_name or next(iter(self.arms), "")
+        default_arm = (
+            DEFAULT_TRAKE_ARM if DEFAULT_TRAKE_ARM in self.arms else next(iter(self.arms), "")
+        )
+        name = arm_name or default_arm
         arm = self.arms.get(name)
         if arm is None:
             raise ValueError(f"unknown arm(s): {name}")

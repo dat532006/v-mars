@@ -1352,6 +1352,38 @@ def test_trake_search_returns_event_tuples(client) -> None:
         assert item["frame_ids"] == sorted(item["frame_ids"])
 
 
+def test_trake_defaults_to_the_so400m_arm_not_whichever_arm_is_first(
+    tiny_corpus_dir, tiny_media_dir, monkeypatch
+) -> None:
+    """TRAKE runs one arm, so which arm is the default *is* the TRAKE tower.
+
+    It used to be ``next(iter(self.arms))`` — arm1, the English-only CLIP tower,
+    chosen by nothing but dict insertion order. On the 25 real TRAKE queries that
+    tower scores 0.0448 against arm2's 0.0656 with no narrow-window regression
+    (Plan32 §1.3), so first-in-the-dict was silently costing the whole task type.
+    """
+    monkeypatch.setattr("backend.aic.service.build_encoder", lambda kind, corpus: _StubEncoder())
+    arms = (
+        ArmSpec(name="arm1", label="stub EN", corpus_dir=tiny_corpus_dir, query_source="en"),
+        ArmSpec(name="arm2", label="stub so400m", corpus_dir=tiny_corpus_dir, query_source="en"),
+        ArmSpec(name="arm3", label="stub VI", corpus_dir=tiny_corpus_dir, query_source="vi"),
+    )
+    svc = AicSearchService(arms=arms, media_dir=tiny_media_dir)
+
+    outcome = svc.trake_search(events=["a runner starts", "a runner finishes"])
+
+    assert outcome.arm == "arm2", "TRAKE fell back to insertion order instead of the measured arm"
+    # An explicit request still wins over the default.
+    assert svc.trake_search(events=["a", "b"], arm_name="arm1").arm == "arm1"
+
+
+def test_trake_falls_back_to_the_first_arm_when_the_default_is_absent(service) -> None:
+    """A deployment without arm2 must still serve TRAKE, not raise."""
+    assert "arm2" not in service.arms
+
+    assert service.trake_search(events=["a runner starts", "a runner finishes"]).arm == "arm1"
+
+
 def test_trake_search_rejects_a_degenerate_event_list(client) -> None:
     for events in ([], ["only one moment"]):
         response = client.post(
