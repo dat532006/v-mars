@@ -207,11 +207,23 @@ OK  L30_V026  length= 182  last_pts= 177.08  diff=4.92  fps=25.0
 > hard-code fps khi đổi `t` → frame. `aic_make_gt.py` đã đọc fps thật từ
 > map-keyframes; cứ dùng nó, đừng tự tính tay.
 
-**Bước 1 — soạn ~20 query Q&A + ~20 query TRAKE.** Bám đúng văn phong BTC ở
-`queries_btc_kis.jsonl` (mô tả cảnh dày, có logo/đồng hồ/biển hiệu, song ngữ VI+EN).
+**Bước 1 — soạn ~20 query Q&A + ~20 query TRAKE.**
 
-- **Q&A**: câu hỏi có đáp án ngắn đọc được từ khung hình (số, tên, biển hiệu, giờ trên logo).
-  Đáp án ≤ 100 ký tự.
+> 🔴 **Sửa 2026-08-12.** Câu gốc ở đây là *"Bám đúng văn phong BTC ở
+> `queries_btc_kis.jsonl` (mô tả cảnh dày, có logo/đồng hồ/biển hiệu, song ngữ
+> VI+EN)"*. `queries_btc_kis.jsonl` là bộ **đội tự sinh** ("derived BTC-style",
+> commit `38f6414`), không phải đề BTC — nên câu đó dựng chuẩn văn phong từ
+> phỏng đoán của chính đội. Đo trên 88 câu đề thật: **0/88** câu nhắc logo nhà
+> đài hay đồng hồ cháy hình, và đề **chỉ có tiếng Việt** (bản EN luôn do NMT
+> sinh). Chuẩn văn phong đúng là `data/eval/queries_btc_real_2025.jsonl`; quy
+> tắc viết ở [HuongDanViet30Query.md](HuongDanViet30Query.md).
+
+Bám văn phong đề thật ở `data/eval/queries_btc_real_2025.jsonl` (bối cảnh → chủ
+thể kèm vị trí/màu sắc → nền; chữ **trong thế giới quay**, không phải đồ hoạ nhà
+đài; viết tiếng Việt, bản EN sinh bằng `scripts/aic_translate_queries.py`).
+
+- **Q&A**: câu hỏi có đáp án ngắn đọc được từ khung hình hoặc suy ra từ kiến
+  thức ngoài (tên riêng, địa danh, số đếm, chữ trên biển/bìa). Đáp án ≤ 100 ký tự.
 - **TRAKE**: chuỗi N khoảnh khắc **theo thứ tự thời gian** trong **cùng một video**.
   Nên lấy N = 3–5.
 

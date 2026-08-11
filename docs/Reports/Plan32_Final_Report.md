@@ -4,6 +4,15 @@
 > chỗ kế hoạch đoán sai. Ba giả thuyết lớn của Plan32 bị chính bộ công cụ mà Plan32
 > chỉ định **bác bỏ** — chi tiết ở §3.
 
+> 🔴 **CẢNH BÁO 2026-08-12.** Mọi con số **Q&A và TRAKE** trong báo cáo này
+> (0,3200 tầng truy xuất; TRAKE 0,0448 → 0,0656; 0,4320 ở cửa sổ 301 frame) là
+> `measured on synthetic GT` — bộ 50 câu tự viết, mà GT của nó phần lớn không
+> phải đo từ video (93% khoảnh khắc rơi trên lưới 5 s; 4 vector timestamp dùng
+> lại giữa các video khác nhau). Xem
+> [SYNTHETIC_QUARANTINE.md](../../data/eval/SYNTHETIC_QUARANTINE.md). Số **KIS
+> 0,5240** đo trên `aic_ground_truth_btc.jsonl` (100 câu, lineage khác) nên
+> không nằm trong cảnh báo này.
+
 ---
 
 ## 1. Base / HEAD / branch / PR

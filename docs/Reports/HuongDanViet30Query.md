@@ -1,110 +1,215 @@
-# Hướng dẫn viết 30 query còn lại (Q&A + TRAKE)
+# Hướng dẫn viết query Q&A + TRAKE — dựng lại từ 88 câu đề BTC thật
 
-> **Trạng thái 2026-08-11: đã viết đủ 50 câu** — 25 Q&A (`q301`–`q325`) và
-> 25 TRAKE (`q351`–`q375`), có GT thật ở
-> `data/eval/gt_timestamps_btc_qa_trake.jsonl`. File này giữ lại làm **quy tắc
-> viết** cho các đợt sau; xem [Plan4GB.md](Plan4GB.md) §U1 cho bối cảnh và
-> [Plan50Query_Final_Report.md](Plan50Query_Final_Report.md) cho kết quả.
+> **Trạng thái 2026-08-12 — bản viết lại.** Bản trước dựng công thức từ
+> `data/eval/queries_btc_kis.jsonl` (`q101`–`q200`), file mà commit `38f6414`
+> gọi đúng tên trong body của chính nó là *"derived BTC-style"* — tức **đội tự
+> sinh**, không phải đề BTC. Bản này đo trên **88 câu đề thật** của 3 đợt sơ
+> tuyển 2025 (`docs/Competition/btc_queries_2025/R{1,2,3}.txt` →
+> `data/eval/queries_btc_real_2025.jsonl`), và **nhiều chỉ tiêu cũ bị bác bỏ**.
+>
+> Đây là **bằng chứng thực nghiệm từ đề 2025**, không phải luật 2026. BTC nói
+> format 2026 giữ nguyên, chỉ thêm TRAKE và tăng độ khó/đa dạng — nên coi các
+> con số dưới đây là *mô tả*, không phải *chỉ tiêu cứng*.
 
-## 1. Khối ID — đừng đụng q101–q200 (BTC)
+## 0. Điều quan trọng nhất: BTC phát đề **chỉ tiếng Việt**
 
-> ⚠️ **Bài học giữ lại:** q301–q360 từng là **20 skeleton** viết từ nhãn object
-> detector — mà nhãn đó **sai**, không chỉ thiên vị (§4b). Cả 20 câu đã bị **viết
-> lại sau khi xem khung hình thật**. Đợt sau vẫn theo quy tắc đó: **xem hình
-> trước, viết sau**, không bao giờ viết từ `_hint`/nhãn detector.
+Không một câu nào trong 88 câu có tiếng Anh. Mọi chuỗi tiếng Anh mà hệ thống
+nhìn thấy lúc thi đấu đều là **đầu ra dịch máy**. Vì vậy:
 
-| Loại | Khối | Trạng thái |
+- **Không viết tay `query_en`/`events_en`.** Sinh bằng đúng đường ống production
+  (`scripts/aic_translate_queries.py`, model `vinai/vinai-translate-vi2en-v2`).
+  Tự viết tiếng Anh là **thiên vị lạc quan**: tiếng Anh người viết tốt hơn hẳn
+  đầu ra NMT, nên hai arm chạy trên vector EN sẽ đo cao hơn mức thi thật.
+- Bộ 88 câu đã có bản dịch máy sẵn:
+  `data/eval/queries_btc_real_2025_vi2en_vinai.jsonl` (TRAKE dịch **từng event
+  riêng**, vì `aic_trake.py` mã hoá mỗi khoảnh khắc thành một vector).
+
+## 1. Khối ID
+
+| Khối | Nguồn | Dùng làm gì |
 |---|---|---|
-| Q&A | `q301`–`q310` (10 câu) | đã viết lại từ hình thật |
-| Q&A | `q311`–`q325` (15 câu) | đã viết |
-| TRAKE | `q351`–`q360` (10 câu) | đã viết lại từ hình thật |
-| TRAKE | `q361`–`q375` (15 câu) | đã viết |
+| `r1q01`–`r3q35` | **đề BTC 2025 thật** | chuẩn văn phong, và là bộ eval khi có GT |
+| `q101`–`q200` | đội tự sinh ("derived BTC-style") | KIS dev set — **không** phải chuẩn văn phong |
+| `q301`–`q375` | đội tự viết, đã cách ly `synthetic_*` | smoke-test đường ống |
 
-Tổng đích: **25 Q&A + 25 TRAKE**.
+Câu mới tự viết: dùng khối ID riêng, **đừng đụng `r1q`–`r3q`**.
 
-Mỗi query cần đúng 4 trường (Q&A) hoặc `id/type/events_en/events_vi` (TRAKE) — xem mẫu.
+> ⚠️ **Bài học giữ lại:** `q301`–`q360` từng là 20 skeleton viết từ nhãn object
+> detector — mà nhãn đó **sai**, không chỉ thiên vị (§4b). Quy tắc không đổi:
+> **xem hình trước, viết sau.**
 
-## 2. Công thức câu — bám văn phong BTC thật
+## 2. Độ dài thật — trải rộng, không đều
 
-Nhìn 3 ví dụ đầu của `data/eval/queries_btc_kis.jsonl` (q101–q103) để cảm nhận
-đúng độ dày. Công thức: **3–5 câu, 60–80 từ**, theo thứ tự:
+Đo trên 88 câu (đếm từ tiếng Việt của `query_vi`):
 
-1. Bối cảnh/không gian cảnh quay
-2. Chủ thể — vị trí trong khung ("bên trái/phải", "giữa khung hình"), trang phục/màu sắc
-3. Nền phía sau
-4. **Đồ vật màn hình** — logo kênh, đồng hồ góc màn hình, biển hiệu/chữ OCR trong ngoặc kép, tên chú thích
+| | từ |
+|---|---|
+| ngắn nhất | **16** |
+| tứ phân vị 1 | 39 |
+| **trung vị** | **51** |
+| trung bình | 56,4 |
+| tứ phân vị 3 | 70 |
+| dài nhất | **132** |
 
-Với Q&A: thêm một câu hỏi rõ ràng ở cuối, đáp án phải **đọc được trực tiếp từ
-khung hình** (số, tên, chữ trên biển hiệu, giờ trên đồng hồ) — không phải suy
-luận. **Đáp án ≤ 100 ký tự** (`backend/aic/submission.py: MAX_ANSWER_CHARS`).
+- **36/88 (41%)** câu dài hơn 55 từ — không phải 77% như báo cáo cũ nói (con số
+  77% đo trên file đội tự sinh).
+- **24/88** câu dài **≤ 40 từ**. Câu ngắn là chuyện bình thường của đề thật:
+  R2-1 chỉ 16 từ (*"Nhiều người mặt áo cờ đỏ sao vàng đứng trước biểu tượng một
+  con cua khổng lồ…"*), R3-16 chỉ 17 từ.
 
-### 2b. Cơ cấu loại câu hỏi Q&A — chỉ tiêu cứng trên 25 câu
+⇒ **Kết luận cũ "không viết query ngắn lại" đã bị bác bỏ.** Viết theo phổ thật:
+phần lớn 40–70 từ, có cả câu 16 từ lẫn câu 130 từ.
 
-10 câu mẫu đầu tiên **10/10 đều hỏi nhận dạng vật thể**, trong khi spec ưu tiên
-chữ, tên, số, giờ. Trên trọn bộ 25 câu phải đạt:
+### 2a. Công thức 4 phần cũ — bỏ phần 4
 
-| Loại đáp án | Số câu | Ví dụ |
+Công thức cũ bắt buộc 4 phần, phần 4 là *"Đồ vật màn hình — logo kênh, đồng hồ
+góc màn hình"*. Đo trên đề thật:
+
+| Dấu hiệu | Số câu / 88 |
+|---|---|
+| Logo nhà đài / đồng hồ cháy hình góc màn hình | **0** |
+| Chữ **trong thế giới quay** (biển hiệu, bảng, bìa đĩa, cột mốc, bảng tên) | 14 |
+| Màu sắc trang phục/vật thể | 24 |
+| Vị trí trong khung (trái/phải/giữa, cận cảnh, từ trên cao) | 24 |
+
+Từ "logo" xuất hiện **đúng một lần** trong cả 88 câu, ở R1-17: *"túi quà lớn
+mang **logo y tế**"* — logo trên vật thể được quay, không phải logo nhà đài. Từ
+"đồng hồ" cũng xuất hiện đúng một lần, trong cụm *"chiều kim đồng hồ"*.
+
+⇒ **Bỏ "đồ vật màn hình" khỏi công thức bắt buộc.** BTC hỏi chữ **trong cảnh
+quay** (biển đá làng nghề, bìa đĩa CD, cột mốc QL60, bảng "Bánh Dân Gian Miền
+Tây"), không hỏi đồ hoạ của nhà đài.
+
+Ba phần còn lại vẫn đúng và nên giữ: **bối cảnh → chủ thể (vị trí + màu sắc) →
+nền/chi tiết phân biệt**.
+
+### 2b. Phân bố loại câu thật — thay chỉ tiêu cứng cũ
+
+BTC **không dán nhãn loại** trên đề; phân loại dưới đây suy ra từ dấu hiệu văn
+bản, và dấu hiệu đó được lưu vào trường `type_evidence` của từng dòng để kiểm
+lại được:
+
+| Loại | Số câu / 88 | Dấu hiệu |
 |---|---|---|
-| **Giờ trên đồng hồ cháy hình** | 5 | *"Đồng hồ góc phải trên hiển thị mấy giờ?"* → `06:44:26` |
-| **Chữ OCR** (biển hiệu, tiêu đề phóng sự, chú thích tên) | 7 | *"Dòng chữ trên biển hiệu là gì?"* |
-| **Số / đếm** | 4 | *"Có bao nhiêu người mặc áo đỏ trên bục?"* |
-| **Tên riêng** (người, địa danh, chương trình hiện trên hình) | 4 | *"Tên người được chú thích dưới màn hình là gì?"* |
-| Nhận dạng vật thể | **≤ 5** | loại đang chiếm 10/10 — kéo xuống tối đa 5 |
+| KIS | 71 | không có gì trong hai dòng dưới |
+| Q&A | 10 | có câu hỏi (`… là gì?`, `… là số mấy?`), `Hảy/hãy cho biết`, hoặc `Đếm số lượng` |
+| TRAKE | 7 | có nhãn `E1:`, `E2:`… |
 
-### 2c. 🚫 Không lộ đáp án trong mô tả cảnh
+**Không câu Q&A nào hỏi giờ trên đồng hồ cháy hình.** Chỉ tiêu cũ *"5/25 câu hỏi
+giờ"* là hư cấu. Đáp án Q&A thật gồm: tên xã (R1-15), hai câu thơ (R1-19), tên
+món ăn trên công thức (R1-22), địa danh trên bản đồ trưng bày (R2-3/R2-4), một
+chữ số trong đề toán (R2-21), địa điểm sự kiện (R3-13), tên nghệ sĩ trên bìa đĩa
+(R3-20), số lượng miếng trên vỉ nướng (R3-32), tên virus (R3-35).
 
-Câu mẫu `q305` tả *"kệ sách/tủ sách phía sau"* rồi hỏi *"phía sau giáo viên là
-vật dụng gì"* — mô tả đã trả lời hộ câu hỏi. Câu đó **không đo được gì**.
+### 2c. Hai loại câu đề thật dùng nhiều mà bộ tự viết có **0 câu**
+
+BTC 2026 nói sẽ **tăng độ khó và độ đa dạng** — đây chính là chỗ tăng.
+
+**(a) Suy luận gián tiếp qua kiến thức ngoài** — ít nhất 5/88:
+
+- R1-23: *"loài động vật biển nguy hiểm… nổi tiếng trong 1 bộ phim của đạo diễn
+  Steven Spielberg sản xuất năm 1975"* → phải biết *Jaws* → cá mập.
+- R3-9: *"cờ hải tặc Luffy trong anime One Piece"*, *"người Na'vi trong phim
+  Avatar"*.
+- R1-7: *"loài chim thường thấy ở vùng Nam Bộ Việt Nam"*.
+- R1-2 (*"giống hổ quý hiếm"*), R2-24 (*"loài cá trong tình trạng nguy cấp"*).
+
+**(b) Đếm / thứ tự / suy luận không gian nhiều bước** — 7/88:
+
+- R3-30: thứ tự lớp bánh `1 → 2 → 4 → 5 → 6 → 3 → 6 → ? → 2 → 1 → ?`, kèm quy
+  ước đánh số chén/dĩa theo chiều kim đồng hồ.
+- R3-32: *"Đếm số lượng các 'miếng' trên vỉ nướng."*
+- R2-14: icon xếp hình chữ nhật **5 × 10 dư 2**.
+- R2-21: số có 2 chữ số, chữ số hàng chục bằng hàng đơn vị.
+- R3-4: kích thước các con vật **nhỏ – lớn – nhỏ – lớn**, vị trí thứ 2 có 2 con
+  đi song song.
+
+Chỉ tiêu cũ *"4 câu số/đếm"* thực chất được lấp bằng **OCR con số**, không phải
+đếm. Viết câu đếm thật: bắt người trả lời **đếm vật thể trong khung**.
+
+### 2d. Không lộ đáp án trong mô tả cảnh
+
+(Giữ nguyên từ bản cũ — vẫn đúng.) Câu `q305` tả *"kệ sách phía sau"* rồi hỏi
+*"phía sau giáo viên là vật dụng gì"* — mô tả đã trả lời hộ câu hỏi.
 
 > **Tự kiểm bắt buộc:** che câu hỏi đi, đọc riêng phần mô tả. Nếu vẫn đoán ra
 > đáp án thì mô tả đang lộ — viết lại.
 
-Với TRAKE: N = **3–5 khoảnh khắc**, cùng một `video_id`, **đúng thứ tự thời
-gian**. Mỗi khoảnh khắc là một mô tả ngắn (1–2 câu, ~20–40 từ) — không cần dày
-như KIS, vì mỗi khoảnh khắc tự nó là một truy vấn tìm kiếm.
+## 3. TRAKE — viết lại hoàn toàn
 
-> ⚠️ **Mỗi event phải thuộc một `shot_id` khác nhau.** Hai event cùng shot thì
-> hệ thống gần như chắc chắn trả về **cùng một frame** cho cả hai → mất 1 điểm
-> event *do đề bài ra sai*, không phải do hệ thống yếu. `q353` và `q355` đang
-> dính lỗi này. Cổng kiểm chạy trước khi chốt mỗi query:
->
-> ```powershell
-> $env:PYTHONIOENCODING='utf-8'
-> .\.venv\Scripts\python.exe -c "import json
-> v,ts='L26_V001',[6.6,12.0,19.1,32.4]
-> rs=sorted([json.loads(l) for l in open('data/aic_corpus/rows.jsonl',encoding='utf-8') if json.loads(l)['video_id']==v],key=lambda r:r['pts_time'])
-> seen={}
-> for t in ts:
->     b=min(rs,key=lambda r:abs(r['pts_time']-t))
->     dup=' <-- TRUNG SHOT' if b['shot_id'] in seen else ''
->     seen[b['shot_id']]=t
->     print(f'{t:8.2f} -> n={b[\"n\"]:4d} shot={b[\"shot_id\"]}{dup}')"
-> ```
+Đây là chỗ bộ tự viết **sai bản chất bài toán**, không chỉ lệch format.
 
-## 3. Quy tắc song ngữ
+| | Đề BTC thật (7 câu) | Bộ tự viết (25 câu) |
+|---|---|---|
+| Số event | **2 – 4** (2:1 câu, 3:2 câu, 4:4 câu) | 4–5 (23/25 câu là 5) |
+| Câu dẫn ngữ cảnh trước `E1:` | **6/7 câu có** | không có |
+| Ngữ nghĩa mỗi event | **một thời điểm** — 18/24 event mở đầu bằng *"Khoảnh khắc…"* | một **cảnh** rời rạc |
+| Phạm vi | các event nằm trong **cùng một chuỗi hành động liên tục** | rải khắp bản tin |
+| Độ dài event | 6 – 43 từ, trung vị **14,5** | dài, mô tả cảnh |
 
-- `query_vi` / `events_vi`: giữ nguyên dấu tiếng Việt.
-- `query_en` / `events_en`: dịch tự nhiên. **Riêng chữ OCR trong ngoặc kép**
-  (biển hiệu, chú thích) → bản EN **bỏ dấu**, bản VI **giữ dấu** — xem ví dụ
-  q102 (`'DA HOA CUONG'` vs `'ĐÁ HOA CƯƠNG'`).
-- Tên phim/chương trình/nhân vật không có OCR quote → giữ nguyên hoặc bỏ dấu
-  tùy ngữ cảnh, không bắt buộc.
+Ví dụ đúng (R3-1, 2 event, có câu dẫn):
 
-## 4. Không bịa — quy tắc `<<...>>`
+```
+Đây là một cảnh nấu món cá.
+E1: Người đầu bếp khuấy một hỗn hợp nước sốt. Lấy khoảnh khắc người đầu bếp
+    lấy muỗng chạm vào nước sốt lần đầu tiên.
+E2: Người đầu bếp rưới nước sốt vào nồi… Lấy khoảnh khắc nước sốt được cho
+    hoàn toàn hết vào nồi.
+```
 
-Máy soạn 20 câu mẫu **không xem được YouTube** và **không có ảnh keyframe
-AIC**, nên chỗ nào không kiểm chứng được từ dữ liệu thật (giờ trên đồng hồ,
-chữ trên biển hiệu, màu áo cụ thể, hành động chi tiết) đều để `<<...>>`. Khi
-bạn tự viết câu mới **có xem YouTube trực tiếp**, bạn **không cần** dùng
-`<<...>>` — cứ mô tả thẳng những gì thấy, đúng độ dày BTC thật.
+Quy tắc viết TRAKE:
 
-Nhưng vẫn giữ nguyên tắc gốc: **chỉ viết những gì bạn thực sự nhìn thấy khi
-xem**, không suy đoán từ tiêu đề video.
+1. **N = 2–4**, không phải 5.
+2. **Có câu dẫn ngữ cảnh** đặt trước `E1:` nói rõ đây là cảnh gì.
+3. Mỗi event là **một thời điểm**, diễn đạt bằng *"Khoảnh khắc đầu tiên…"* /
+   *"Lấy khoảnh khắc…"* — không phải một cảnh.
+4. Các event **thuộc cùng một cảnh/chuỗi hành động**, theo đúng thứ tự thời gian.
 
-### 4b. 🔴 Nhãn object detector **SAI**, không chỉ thiên vị — đừng viết từ `_hint`
+### 3a. Hệ quả cứng: TRAKE không dùng được keyframe thưa
 
-Đây không phải lời khuyên thận trọng, đây là sự việc đã kiểm chứng. Xem trực
-tiếp `L21_V001` tại `t = 752.833` (đúng chỗ `_hint` chỉ tới, `n = 186`):
+Khoảng cách giữa hai keyframe BTC phát, đo lại trên **toàn bộ 176 448 khoảng của
+873 video** (`data/map-keyframes-aic25-b1`): **trung vị 2,16 s**, trung bình
+2,65 s, tứ phân vị **1,04 / 2,16 / 4,40 s**.
+
+> ⚠️ Con số **"4,0 s"** lưu hành trong `Plan32.md` và các tài liệu chép lại nó
+> là **sai** — 4,4 s là **tứ phân vị 3**, không phải trung vị. Ghi chú
+> `tongketfinaltest.md:478` ("56 frame ≈ 2,24 s") mới là con số khớp.
+
+Event thật cách nhau **vài giây** (bốn khoảnh khắc rán măng tây; hai khoảnh khắc
+rưới sốt). Với trung vị 2,16 s, hai event cách nhau 2–3 giây rất dễ **rơi vào
+cùng một keyframe** → nộp cùng một `frame_id` cho hai khoảnh khắc → mất điểm
+**do dữ liệu**, không do mô hình.
+
+Bản cũ chỉ cảnh báo *"mỗi event phải khác `shot_id`"* và coi đó là lỗi **người
+ra đề**. Với đề thật thì ngược lại: đó là **ràng buộc của đề**, và nó là lập
+luận mạnh nhất cho việc **giải mã video full-rate** thay vì dựa vào keyframe BTC
+phát. Đây cũng là lý do câu hỏi về độ rộng cửa sổ `[s_j, e_j]` trong thư gửi BTC
+vẫn còn giá trị.
+
+Cổng kiểm trùng shot (giữ nguyên, chạy trước khi chốt mỗi query TRAKE tự viết):
+
+```powershell
+$env:PYTHONIOENCODING='utf-8'
+.\.venv\Scripts\python.exe -c "import json
+v,ts='L26_V001',[6.6,12.0,19.1,32.4]
+rs=sorted([json.loads(l) for l in open('data/aic_corpus/rows.jsonl',encoding='utf-8') if json.loads(l)['video_id']==v],key=lambda r:r['pts_time'])
+seen={}
+for t in ts:
+    b=min(rs,key=lambda r:abs(r['pts_time']-t))
+    dup=' <-- TRUNG SHOT' if b['shot_id'] in seen else ''
+    seen[b['shot_id']]=t
+    print(f'{t:8.2f} -> n={b[\"n\"]:4d} shot={b[\"shot_id\"]}{dup}')"
+```
+
+## 4. Không bịa
+
+Chỉ viết những gì **thực sự nhìn thấy khi xem video** — không suy đoán từ tiêu
+đề, không từ nhãn detector, không từ `_hint`.
+
+### 4b. 🔴 Nhãn object detector **SAI**, không chỉ thiên vị
+
+Đây là sự việc đã kiểm chứng. Xem trực tiếp `L21_V001` tại `t = 752.833` (đúng
+chỗ `_hint` chỉ tới, `n = 186`):
 
 | | |
 |---|---|
@@ -113,21 +218,16 @@ tiếp `L21_V001` tại `t = 752.833` (đúng chỗ `_hint` chỉ tới, `n = 18
 | Chữ cháy trên hình | *"ITALIA: SỬ DỤNG CHÓ ĐÁNH HƠI TỔ TRỨNG RÙA BIỂN — ĐỂ BẢO VỆ"* |
 
 `q301` viết từ nhãn đó hỏi *"Loại **hải sản** chính… tên là gì?"* — cảnh đó
-**không có hải sản nào**. Câu hỏi vô nghĩa, không phải chỉ lệch loại.
+**không có hải sản nào**.
 
-⇒ **`_hint` chỉ dùng để chọn chỗ đáng tua tới. Xem xong thì vứt.** Mọi chi tiết
-trong query phải đến từ khung hình bạn đã nhìn thấy — không từ nhãn detector,
-không từ tiêu đề video, không từ `_label`.
+⇒ **`_hint` chỉ dùng để chọn chỗ đáng tua tới. Xem xong thì vứt.**
 
-## 5. Cách tự sinh gợi ý vùng thời gian (`_hint`) cho video bạn chọn
+## 5. Chọn video và tìm chỗ đáng xem
 
-Không bắt buộc dùng lại 10 video đã chọn trong 20 câu mẫu — bạn có thể chọn
-video khác trong số 873 video của batch 1. Lệnh dưới tìm những nhãn vật thể
-hiếm/đặc trưng trong một video, cùng thời điểm xuất hiện đầu tiên, để định
-hướng đoạn nào đáng xem kỹ trước khi mở YouTube tua:
+Lệnh dưới liệt kê nhãn vật thể hiếm trong một video kèm thời điểm xuất hiện đầu
+tiên, để biết đoạn nào đáng tua — **chỉ để định hướng**, xem §4b.
 
 ```powershell
-# PowerShell KHÔNG có cú pháp `VAR=x lệnh` của Bash — phải đặt biến trước rồi mới gọi
 $env:PYTHONIOENCODING='utf-8'
 .\.venv\Scripts\python.exe -c "
 import json,csv,collections
@@ -146,69 +246,82 @@ for n,l in sorted(((n,l) for l,n in first.items() if l not in common), key=lambd
 "
 ```
 
-Tra `watch_url` của video đó:
+Tra `watch_url` và độ dài của video đó:
 
 ```powershell
 $env:PYTHONIOENCODING='utf-8'
 .\.venv\Scripts\python.exe -c "
 import json
-print(json.load(open('data/media-info-aic25-b1/media-info/L26_V050.json',encoding='utf-8'))['watch_url'])
+d=json.load(open('data/media-info-aic25-b1/media-info/L26_V050.json',encoding='utf-8'))
+print(d['watch_url'], d['length'], 's')
 "
 ```
 
-**Trước khi chọn video:** chạy cổng căn thời gian — video nào lệch bản cắt thì
-loại khỏi danh sách, đừng cố.
+**Cổng căn thời gian trước khi chọn video** — video nào lệch bản cắt thì loại:
 
-- **Cổng mạnh (dùng khi mở được YouTube):** `|duration − media-info.length| < 1.0s`,
-  với `duration` đọc thẳng từ `document.querySelector('video').duration` của chính
-  bản YouTube ([Plan50Query.md §3.1](Plan50Query.md)). Đây là bằng chứng trực tiếp
-  hai bản là cùng một bản cắt.
-- **Fallback (khi YouTube chặn, đúng tình huống hiện tại):** cổng gián tiếp
-  `length − last_pts` với ngưỡng `−1 ≤ diff < 15` (xem mục U5 trong lịch sử sửa).
-  Yếu hơn — chỉ dùng khi không lấy được `duration` thật.
+- **Cổng mạnh:** `|duration − media-info.length| < 1.0s`, với `duration` đọc
+  thẳng từ `document.querySelector('video').duration` của chính bản YouTube.
+  (Đã kiểm trên `L21_V001`: YouTube `1261.761` vs media-info `1262` → cùng bản
+  cắt; `L26_V004`: `294.401` vs `294`.)
+- **Fallback khi không mở được YouTube:** cổng gián tiếp `length − last_pts`,
+  ngưỡng `−1 ≤ diff < 15`. Yếu hơn — chỉ dùng khi bí.
 
-> Dù dùng cổng nào, **hãy ghi lại con số đo được ngay trong dòng GT**. Đợt annotate
-> 2026-08-10 không lưu `youtube_duration`, nên cổng đó tới nay vẫn **không ai
-> nghiệm thu lại được** ([Verification](Plan50Query_Codex_Review_Verification.md) §5.2).
+> Dù dùng cổng nào, **ghi con số đo được vào trường `youtube_duration` ngay
+> trong dòng GT**. Đợt annotate 2026-08-10 không lưu nó, nên tới nay vẫn không
+> ai nghiệm thu lại được. Từ 2026-08-12 `aic_make_gt.py --require-provenance`
+> **fail** nếu dòng GT thiếu `youtube_duration` hoặc `t_source`.
 
 ## 6. Sau khi viết xong — điền GT
 
-Thêm dòng vào `data/eval/gt_timestamps_btc_qa_trake.jsonl` theo đúng shape:
+Bộ thật dùng `data/eval/gt_timestamps_btc_real.jsonl` (bộ 50 câu tự viết đã
+chuyển sang `data/eval/synthetic_gt_timestamps_qa_trake.jsonl`, xem
+[SYNTHETIC_QUARANTINE.md](../../data/eval/SYNTHETIC_QUARANTINE.md)).
 
 ```json
-{"query_id": "q311", "type": "qa", "video_id": "...", "t": 123.4, "w": 2.0, "answers": ["..."]}
-{"query_id": "q361", "type": "trake", "video_id": "...", "events": [{"t": 10.0, "w_frames": 4}, {"t": 25.0, "w_frames": 4}, {"t": 40.0, "w_frames": 4}]}
+{"query_id": "r1q20", "type": "qa", "video_id": "L26_V004", "t": 123.4, "w": 2.0,
+ "answers": ["..."], "t_source": "youtube seek, đọc trên thanh thời gian",
+ "youtube_duration": 294}
+{"query_id": "r3q01", "type": "trake", "video_id": "L26_V176",
+ "youtube_duration": 323, "t_source": "youtube seek",
+ "events": [{"t": 10.0, "w_frames": 4}, {"t": 25.0, "w_frames": 4}]}
 ```
 
 > **Q&A dùng `w` (giây), TRAKE dùng `w_frames` (frame) — không đổi chỗ.**
-> `w: 2.0` cho Q&A khớp đúng ví dụ `[800,900]` = 101 frame của BTC. Nhưng luật
-> TRAKE phát biểu bằng **frame** (*"thường dưới 10 frame"*), mà batch 1 có 4 fps
-> khác nhau (25.0 / 26.44 / 29.97 / 30.0) nên cùng một `w` giây ra số frame khác
-> nhau tuỳ video. `w_frames: 4` = **đúng 9 frame trên mọi fps**. `w_frames` ưu
-> tiên hơn `w` khi cả hai cùng có mặt.
-
-Và thêm dòng manifest vào `data/eval/query_manifest_qa_trake.jsonl`:
-
-```json
-{"query_id": "q311", "type": "qa"}
-{"query_id": "q361", "type": "trake", "n_events": 3}
-```
+> `w: 2.0` cho Q&A khớp đúng ví dụ `[800,900]` = 101 frame của BTC. Luật TRAKE
+> phát biểu bằng **frame** (*"thường dưới 10 frame"*), mà batch 1 có 4 fps khác
+> nhau (25.0 / 26.44 / 29.97 / 30.0) nên cùng một `w` giây ra số frame khác nhau
+> tuỳ video. `w_frames: 4` = **đúng 9 frame trên mọi fps**.
 
 `t` phải là **con số bạn tự tua và đọc trên YouTube** — không copy `pts_time`
-của keyframe BTC. Đây là điều gỡ thiên vị **lưới keyframe** (xem
-[Plan4GB.md §U1](Plan4GB.md)); thiên vị **chọn cảnh** thì phải tự gỡ bằng §4b.
+của keyframe BTC. Copy `pts_time` là tự làm GT trùng đúng cái mà hệ thống trả
+về, tức là tự chấm điểm cho mình.
 
-Chạy lại để sinh GT thật — **ba file, một nguồn**:
+### 6a. Ba cổng toàn vẹn sẽ chặn bạn nếu GT bị sinh máy
+
+`scripts/aic_make_gt.py` chạy 3 cổng trên toàn file:
+
+| Cổng | Mức | Bắt cái gì |
+|---|---|---|
+| Mọi `t` của một query nhiều khoảnh khắc đều là bội số 5 s | WARNING | vector timestamp sinh theo cấp số cộng |
+| Tỉ lệ toàn bộ khoảnh khắc rơi trên lưới 5 s ≥ 50% | WARNING | cả file được sinh, không phải annotate |
+| Hai query **khác `video_id`** dùng chung một vector `t` | **FAIL** | timestamp viết mà không mở video |
+| `t` vượt quá `youtube_duration` | **FAIL** | số không thể đọc được từ video đó |
+
+Bộ 50 câu cũ kích hoạt cả hai mức: 137/148 khoảnh khắc (93%) trên lưới 5 s, và
+4 va chạm vector giữa các video khác nhau.
+
+Sinh GT:
 
 ```powershell
-.\.venv\Scripts\python.exe scripts\aic_make_gt.py data\eval\gt_timestamps_btc_qa_trake.jsonl --map-dir data\map-keyframes-aic25-b1\map-keyframes -o data\eval\aic_ground_truth_qa_trake.jsonl
-.\.venv\Scripts\python.exe scripts\aic_make_gt.py data\eval\gt_timestamps_btc_qa_trake.jsonl --map-dir data\map-keyframes-aic25-b1\map-keyframes --only-type qa    -o data\eval\aic_ground_truth_qa.jsonl
-.\.venv\Scripts\python.exe scripts\aic_make_gt.py data\eval\gt_timestamps_btc_qa_trake.jsonl --map-dir data\map-keyframes-aic25-b1\map-keyframes --only-type trake -o data\eval\aic_ground_truth_trake.jsonl
+.\.venv\Scripts\python.exe scripts\aic_make_gt.py data\eval\gt_timestamps_btc_real.jsonl --require-provenance -o data\eval\aic_ground_truth_btc_real.jsonl
+.\.venv\Scripts\python.exe scripts\aic_make_gt.py data\eval\gt_timestamps_btc_real.jsonl --require-provenance --only-type qa    -o data\eval\aic_ground_truth_btc_real_qa.jsonl
+.\.venv\Scripts\python.exe scripts\aic_make_gt.py data\eval\gt_timestamps_btc_real.jsonl --require-provenance --only-type trake -o data\eval\aic_ground_truth_btc_real_trake.jsonl
 ```
 
 File tách loại là **bắt buộc khi chấm**: `aic_eval.py` lấy trung bình trên toàn
-bộ GT nó nhận, nên chấm `trake.csv` bằng GT gộp 50 câu sẽ chia sai mẫu số (và
+bộ GT nó nhận, nên chấm `trake.csv` bằng GT gộp sẽ chia sai mẫu số (và
 `--require-full-coverage` mặc định **on** cho exit 2 trước khi kịp sai).
 
 Dòng nào còn `"t": null` sẽ báo lỗi rõ ràng (`'t' is null -- still awaiting
-annotation`) và **không** ghi file cho tới khi mọi dòng có `t` thật.
+annotation`) — đó là trạng thái hiện tại của cả 9 dòng trong
+`gt_timestamps_btc_real.jsonl`.

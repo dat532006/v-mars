@@ -3,6 +3,15 @@
 > Thực hiện [Plan50Query.md](Plan50Query.md) theo đúng thứ tự §7, ngày 2026-08-10.
 > **Chưa push.** Mọi con số dưới đây là output thật đã chạy, không lấy từ mô tả.
 
+> 🔴 **CẢNH BÁO 2026-08-12 — mọi điểm số trong báo cáo này là `measured on
+> synthetic GT`.** Bộ 50 câu và GT của nó do đội tự viết, và GT phần lớn
+> **không phải đo từ video**: 137/148 khoảnh khắc (93%) rơi đúng bội số 5 giây,
+> và 4 vector timestamp bị dùng lại trên các `video_id` khác nhau. Các file đã
+> đổi tên sang tiền tố `synthetic_` — xem
+> [SYNTHETIC_QUARANTINE.md](../../data/eval/SYNTHETIC_QUARANTINE.md). Đừng so
+> các số ở đây với số đo trên đề BTC thật; xem
+> [BTC_Real_88_Eval_Final_Report.md](BTC_Real_88_Eval_Final_Report.md).
+
 ---
 
 ## 0. Kết quả một dòng
@@ -95,7 +104,24 @@ thắng **cả hai** arm query dài (A, C = 0/5).
 
 ### 2.2 Vì sao không "viết query ngắn lại cho đẹp điểm"
 
-Đo trên chính bộ query BTC thật (`queries_btc_kis.jsonl`, 100 câu):
+> 🔴 **ĐÃ BỊ BÁC BỎ — 2026-08-12.** Kết luận của mục này dựa trên một tiền đề
+> sai. `queries_btc_kis.jsonl` **không phải** đề BTC: commit `38f6414` mô tả
+> chính nó trong body là *"eval: aic_btc_eval_prep.py + **derived BTC-style**
+> VI/EN query sets and GT"*, tức bộ **đội tự sinh theo phỏng đoán văn phong**.
+> Dùng nó để xác nhận văn phong là hiệu chỉnh vòng tròn.
+>
+> Đo lại trên **88 câu đề BTC 2025 thật** (`data/eval/queries_btc_real_2025.jsonl`,
+> nguồn `docs/Competition/btc_queries_2025/`): độ dài `query_vi` **min 16, trung
+> vị 51, trung bình 56,4, max 132 từ**, và **36/88 (41%)** câu vượt 55 từ —
+> **không phải 77%**. 24/88 câu dài ≤ 40 từ. Đề thật ngắn hơn và trải rộng hơn
+> nhiều so với file tự sinh. Xem
+> [HuongDanViet30Query.md](HuongDanViet30Query.md) §2 và
+> [BTC_Real_88_Eval_Final_Report.md](BTC_Real_88_Eval_Final_Report.md).
+>
+> Đoạn dưới giữ nguyên làm hồ sơ điều tra, **không phải hướng dẫn còn hiệu lực**.
+
+Đo trên bộ query tự sinh theo phỏng đoán văn phong BTC
+(`queries_btc_kis.jsonl`, 100 câu — commit `38f6414`: "derived BTC-style"):
 
 ```
 do dai query_en (tu): min 46  p50 65  max 95
@@ -310,8 +336,12 @@ hỏi) mà không đoán ra đáp án.
 ## 8. Blocker / rủi ro còn lại
 
 1. **P1 Retrieval — query dài bị cắt âm thầm.** `MultilingualClipTextEncoder`
-   không hỗ trợ chunking; 77/100 query BTC thật vượt ngưỡng. Đây là lý do Q&A ra
-   0,0000. **Chưa sửa** (đổi encoder là quyết định của Leader, ảnh hưởng cả KIS).
+   không hỗ trợ chunking; 77/100 query trong bộ tự sinh `queries_btc_kis.jsonl`
+   vượt ngưỡng. Đây là lý do Q&A ra 0,0000. **Chưa sửa** (đổi encoder là quyết
+   định của Leader, ảnh hưởng cả KIS).
+   - 🔴 **Sửa 2026-08-12:** trên 88 câu đề BTC thật tỉ lệ vượt ngưỡng là
+     **36/88 (41%)**, không phải 77% — rủi ro cắt câu vẫn có thật nhưng nhỏ hơn
+     mức báo cáo này nêu.
 2. **Câu 1 gửi BTC chưa có trả lời.** Toàn bộ điểm TRAKE phụ thuộc độ rộng cửa
    sổ: 0,0448 (9 frame) → 0,4320 (301 frame).
 3. **Q&A exact vs provisional chưa đo được** vì retrieval không đưa được frame

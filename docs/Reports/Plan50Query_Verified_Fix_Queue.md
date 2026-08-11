@@ -1,5 +1,10 @@
 # Verified Fix Queue — Plan50Query
 
+> 🔴 **Cảnh báo 2026-08-12.** Chỗ nào trong file này nói "50 GT thật" thì đọc là
+> **GT tổng hợp chưa nghiệm thu**: 93% khoảnh khắc rơi trên lưới 5 giây và 4
+> vector timestamp dùng lại giữa các video khác nhau. Dữ liệu đã cách ly sang
+> `synthetic_*` ([SYNTHETIC_QUARANTINE.md](../../data/eval/SYNTHETIC_QUARANTINE.md)).
+
 > **File này là NGUỒN DUY NHẤT cho fix pass tiếp theo.**
 > Dựng từ [Plan50Query_Codex_Review_Verification.md](Plan50Query_Codex_Review_Verification.md)
 > (verdict `CODEX_REVIEW_MOSTLY_VALID`), trên HEAD `4aa1b7c`.
@@ -165,6 +170,10 @@ cảnh/bố cục/màu/vị trí trong khung).
 - ⛔ Đừng đổi `answers` hay `t` của 3 câu — chỉ đổi mô tả.
 - ⛔ Đừng viết mô tả ngắn lại để tránh lộ: sẽ vướng chính lý do ở Final Report §2.2
   (query BTC thật median 65 từ) và tạo phép đo lạc quan giả.
+  - 🔴 **Sửa 2026-08-12:** "median 65 từ" đo trên `queries_btc_kis.jsonl`, bộ
+    **đội tự sinh**, không phải đề BTC. Đề 2025 thật: median **51** từ. Lý do
+    "đừng viết ngắn" **không còn đứng vững**; lý do đúng để không sửa 3 câu này
+    vẫn là *đừng đổi GT/đáp án cho đẹp điểm*.
 
 ---
 
@@ -261,8 +270,10 @@ không arm nào tồn tại trong artifact mà vắng trong report.
   reproducible"* — thiếu là **văn bản query**, không phải kết luận.
 - ⛔ Đừng bịa lại query D/E rồi gọi là "input gốc". Chạy lại thì phải ghi là **arm
   mới**, số mới.
-- ⛔ Đừng rút ngắn 25 query Q&A thật để điểm đẹp — lý do ở Final Report §2.2
-  (77/100 query BTC thật vượt ngưỡng) vẫn đúng nguyên.
+- ⛔ Đừng rút ngắn 25 query Q&A để điểm đẹp — nhưng **lý do đã đổi**: Final
+  Report §2.2 (77/100 "query BTC thật" vượt ngưỡng) đo trên bộ tự sinh, và trên
+  88 câu đề thật con số là **36/88 (41%)**. Lý do còn lại là đừng sửa input cho
+  hợp kết quả, không phải "đề BTC vốn dài".
 
 ---
 

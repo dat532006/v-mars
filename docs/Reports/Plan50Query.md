@@ -1,5 +1,15 @@
 # Plan50Query.md — Viết đủ 50 query Q&A/TRAKE có GT thật (U1 + U2)
 
+> 🔴 **Tiêu đề này không còn đúng — 2026-08-12.** Bộ 50 câu **không có GT thật**:
+> 137/148 khoảnh khắc (93%) rơi đúng bội số 5 giây và 4 vector timestamp bị dùng
+> lại trên các `video_id` khác nhau, tức phần lớn được **sinh** chứ không
+> annotate. Toàn bộ file dữ liệu đã đổi sang tiền tố `synthetic_`
+> ([SYNTHETIC_QUARANTINE.md](../../data/eval/SYNTHETIC_QUARANTINE.md)), và
+> `scripts/aic_make_gt.py` nay **fail cứng** trên chúng. Ba quy tắc viết ở §4.3
+> cũng đã bị bác bỏ bởi đề BTC thật — xem khối sửa tại §4.3 và
+> [BTC_Real_88_Eval_Final_Report.md](BTC_Real_88_Eval_Final_Report.md).
+> File giữ nguyên làm hồ sơ.
+
 > **Bàn giao cho: teammate máy 32 GB (chạy Claude Opus 5).** Viết 2026-08-10.
 > Đây là plan để **quăng thẳng cho Claude tự chạy trong một phiên** — mỗi bước
 > có lệnh cụ thể, cổng kiểm, và định nghĩa "xong". Thay thế phần "Bước làm" của
@@ -358,6 +368,24 @@ thẳng từ khung hình**, không suy luận.
 5. **TRAKE**: N = 3–5 khoảnh khắc, **cùng video**, **đúng thứ tự thời gian**, và
    — mới — **mỗi event một `shot_id` khác nhau**. Kiểm bằng script §4.4 trước khi
    chốt.
+
+> 🔴 **Quy tắc 3, 4, 5 đã bị bác bỏ — 2026-08-12.** Cả ba dựng trên
+> `queries_btc_kis.jsonl`, bộ **đội tự sinh** ("derived BTC-style", commit
+> `38f6414`), không phải đề BTC. Đo trên 88 câu đề 2025 thật
+> (`data/eval/queries_btc_real_2025.jsonl`):
+>
+> - **(3)** độ dài trải rộng min 16 / trung vị **51** / max 132 từ, không phải
+>   60–80 đều; và **0/88** câu nhắc logo nhà đài hay đồng hồ cháy hình — "đồ vật
+>   màn hình" phải **bỏ** khỏi công thức bắt buộc;
+> - **(4)** đề BTC **chỉ có tiếng Việt**; `query_en` phải do NMT sinh, viết tay
+>   là thiên vị lạc quan;
+> - **(5)** TRAKE thật là **N = 2–4 thời điểm trong cùng một cảnh liên tục**, có
+>   câu dẫn ngữ cảnh — không phải 3–5 cảnh rời rạc; và vì event thật cách nhau
+>   vài giây trong khi keyframe cách nhau 4,0 s, "mỗi event một `shot_id`" là
+>   **ràng buộc của đề**, không phải lỗi người ra đề.
+>
+> Quy tắc còn hiệu lực: [HuongDanViet30Query.md](HuongDanViet30Query.md).
+> Bằng chứng: [BTC_Real_88_Eval_Final_Report.md](BTC_Real_88_Eval_Final_Report.md).
 
 ### 4.4 Cổng kiểm shot cho TRAKE (chạy trước khi chốt mỗi query)
 

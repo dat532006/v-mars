@@ -1,9 +1,21 @@
-# Email hỏi BTC AIC 2026 — bản nháp (v2)
+# Email hỏi BTC AIC 2026 — bản nháp (v3)
 
 > Soạn 2026-08-09, viết lại sau khi đọc trực tiếp
 > `docs/Competition/Thong tin vong So tuyen AIC2026.pdf` (tài liệu chính thức
 > BTC, 6 trang) — bản v1 dựa trên luật 2025 và đã lỗi thời. Đội tự điền chỗ
 > `[...]` và gửi.
+>
+> **Sửa 2026-08-12 (v3).** Câu 1 từng trích cặp số **0,0656 / 0,4320** làm bằng
+> chứng độ nhạy cửa sổ TRAKE. Hai số đó đo trên bộ 25 truy vấn TRAKE **tự dựng**,
+> và GT của bộ đó phần lớn không phải đo từ video (93% khoảnh khắc rơi đúng bội
+> số 5 giây; 4 vector timestamp bị dùng lại trên các video khác nhau — xem
+> [SYNTHETIC_QUARANTINE.md](../../data/eval/SYNTHETIC_QUARANTINE.md)). Đã **bỏ
+> khỏi thư**. Lập luận thay thế dùng hai dữ kiện truy được: cấu trúc khoảnh khắc
+> trong đề TRAKE thật 2025 (`docs/Competition/btc_queries_2025/`) và khoảng cách
+> trung vị **2,16 giây** giữa hai keyframe BTC phát, đo lại trên toàn bộ 176.448
+> khoảng của 873 video trong `data/map-keyframes-aic25-b1` (con số "4,0 giây"
+> lưu hành trước đó là **sai** — 4,40 giây là tứ phân vị 3, không phải trung vị).
+> **Chưa gửi thư.**
 
 ---
 
@@ -55,14 +67,22 @@ viên để nộp.
 
 Với **TRAKE**, tài liệu ghi khoảng `[s_j, e_j]` *"thường dưới 10 frame"*. Xin
 BTC cho biết thêm: đó là **giá trị điển hình** hay **cam kết trần**, và mỗi
-khoảnh khắc `j` có dùng chung một độ rộng không? Chúng tôi hỏi kỹ vì đây là
-biến nhạy nhất trong toàn bộ hệ thống — đo trên bộ 25 truy vấn TRAKE tự dựng,
-cùng một kết quả truy xuất cho điểm **0,0656** ở cửa sổ 9 khung hình nhưng
-**0,4320** ở cửa sổ 301 khung hình, tức chênh gần **7 lần** mà không đổi một
-dòng mã nào. Khoảng cách trung vị giữa hai khung hình mà BTC phát là **4,0 giây**
-(≈100 khung hình), nên nếu cửa sổ thật sự dưới 10 khung hình thì việc nộp
-khung hình BTC phát gần như không thể trúng, và đội cần biết điều đó **trước**
-đợt 1 chứ không phải sau.
+khoảnh khắc `j` có dùng chung một độ rộng không?
+
+Chúng tôi hỏi kỹ vì hai con số sau đặt cạnh nhau tạo ra một mâu thuẫn khó xử
+lý. Trong đề TRAKE các mùa trước, các khoảnh khắc của một truy vấn nằm trong
+**cùng một cảnh liên tục** và cách nhau chỉ **vài giây** — ví dụ bốn khoảnh
+khắc của một lần rán (bột vào tô, miếng đầu tiên chạm dầu, miếng đầu tiên rời
+chảo, miếng cuối cùng nằm trên đĩa), hay hai khoảnh khắc của một lần rưới sốt.
+Trong khi đó, khoảng cách **trung vị giữa hai khung hình liền nhau trong bộ
+keyframe BTC phát** là **2,16 giây** (đo trên toàn bộ 176.448 khoảng của 873
+video batch 1; trung bình 2,65 giây, tứ phân vị 1,04 / 2,16 / 4,40 giây).
+
+Nghĩa là hai khoảnh khắc liên tiếp của cùng một truy vấn rất dễ rơi vào **cùng
+một khung hình** trong bộ keyframe được phát. Nếu cửa sổ `[s_j, e_j]` thật sự
+dưới 10 khung hình, đội buộc phải giải mã video ở tốc độ khung hình gốc thay vì
+dùng bộ keyframe BTC phát — đó là khác biệt về hạ tầng, cần biết **trước** đợt 1
+chứ không phải sau.
 
 **2. Định dạng và nền tảng nộp bài**
 
