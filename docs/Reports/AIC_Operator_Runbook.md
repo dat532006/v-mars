@@ -27,6 +27,12 @@
    chính thức trả exit 1, `/api/aic/export` trả `upload_ready: false`. Trước fix pass,
    gói 90/100 in `OK VALID` exit 0 ở cả hai đường (§5). Cổng đếm file thủ công vẫn giữ
    như một kiểm tra **độc lập** — nó không dùng chung code với validator.
+4. 🔴 **Đừng tune theo điểm public.** Leaderboard trong lúc thi chỉ chấm **50% đáp
+   án** (nhắc nhở BTC 2025 §5), nên chênh lệch nhỏ giữa hai lần nộp phần lớn là
+   nhiễu lấy mẫu, không phải cải thiện thật. Nặng hơn: **Q&A không được chấm/hiển
+   thị điểm trong lúc thi** — nhánh Q&A im lặng **không** có nghĩa là nó hỏng, và
+   đuổi theo con số đó sẽ dẫn tới nộp thêm một lượt, tức đụng thẳng luật 1.
+   *(Luật 2025; chưa có xác nhận của BTC cho 2026 — xem §14 các câu còn treo.)*
 
 ---
 

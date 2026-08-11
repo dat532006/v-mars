@@ -53,6 +53,17 @@ Xin BTC xác nhận giúp: độ rộng `[s, e]` thực tế của **KIS** và *
 là thông tin quyết định trực tiếp cách đội sinh và chọn lọc khung hình ứng
 viên để nộp.
 
+Với **TRAKE**, tài liệu ghi khoảng `[s_j, e_j]` *"thường dưới 10 frame"*. Xin
+BTC cho biết thêm: đó là **giá trị điển hình** hay **cam kết trần**, và mỗi
+khoảnh khắc `j` có dùng chung một độ rộng không? Chúng tôi hỏi kỹ vì đây là
+biến nhạy nhất trong toàn bộ hệ thống — đo trên bộ 25 truy vấn TRAKE tự dựng,
+cùng một kết quả truy xuất cho điểm **0,0656** ở cửa sổ 9 khung hình nhưng
+**0,4320** ở cửa sổ 301 khung hình, tức chênh gần **7 lần** mà không đổi một
+dòng mã nào. Khoảng cách trung vị giữa hai khung hình mà BTC phát là **4,0 giây**
+(≈100 khung hình), nên nếu cửa sổ thật sự dưới 10 khung hình thì việc nộp
+khung hình BTC phát gần như không thể trúng, và đội cần biết điều đó **trước**
+đợt 1 chứ không phải sau.
+
 **2. Định dạng và nền tảng nộp bài**
 
 Tài liệu chưa đề cập nội dung này. Đội cần biết trước đợt nộp thử/đợt 1:
