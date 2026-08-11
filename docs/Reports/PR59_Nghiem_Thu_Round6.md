@@ -5,9 +5,11 @@
 
 > *Nghiệm thu: tự dựng một cấu hình `/export` **và** một lệnh CLI packer chưa ai thử (khuyến nghị của chính §20.9/§21.9 — đừng tin câu "P0 = 0")*
 
-**Verdict: BLOCKED.** 8 finding mới, trong đó 3 P1.
+**Verdict: BLOCKED.** 9 finding mới, trong đó 4 P1.
 
-Cổng danh tính manifest mà round 5 dựng (R5-01) **đứng vững**: không cấu hình nào tôi dựng ép được `upload_ready: true` lên một gói không xứng đáng, và đường nộp thật vẫn thông. Nhưng cả 8 finding đều nằm ở nửa còn lại của lập luận R5-04 — *"một ZIP trên đĩa sống lâu hơn cái JSON giải thích nó"*. Round 5 áp lập luận đó cho **duy nhất** nhánh `debug_export` của `/export`. Nhánh không-debug và toàn bộ đường CLI vẫn ghi ra file tên `submission.zip` không phân biệt được với bài nộp thật.
+Cổng danh tính manifest mà round 5 dựng (R5-01) **đứng vững**: không cấu hình nào tôi dựng ép được `upload_ready: true` lên một gói không xứng đáng, và đường nộp thật vẫn thông. Nhưng R6-01…R6-08 đều nằm ở nửa còn lại của lập luận R5-04 — *"một ZIP trên đĩa sống lâu hơn cái JSON giải thích nó"*. Round 5 áp lập luận đó cho **duy nhất** nhánh `debug_export` của `/export`. Nhánh không-debug và toàn bộ đường CLI vẫn ghi ra file tên `submission.zip` không phân biệt được với bài nộp thật.
+
+R6-09 đến từ một hướng khác: đi thật nửa `/search` của runbook trên một máy chưa có sẵn trọng số model — và `GET /api/aic/status` báo `3/3 encoder_loaded=true` trong khi cả ba tower nạp hỏng.
 
 Điểm khiến nó không phải là finding lý thuyết: **đường sinh ra tạo tác đó là luồng mặc định của UI, và là đúng lệnh mà runbook §8 tự viết cho người vận hành.**
 
@@ -250,6 +252,50 @@ Gói 1 query đạt `upload_ready=True`, tên `submission.zip`, không marker.
 
 ---
 
+### R6-09 · P1 · `encoder_loaded` báo `true` khi không tower nào nằm trong RAM
+
+Finding này tìm được nhờ **đi thật** nửa `/search` của runbook — việc mà bản đầu của chính báo cáo này ghi nhầm là "không chạy được" (xem §6.1).
+
+Chạy đúng lệnh §1 của runbook, sau đó gọi đúng cổng kiểm mà §1 chỉ định:
+
+```
+ERROR: arm arm1 unavailable: RuntimeError: Failed to download weights for tag 'openai' ...
+ERROR: arm arm2 unavailable: OSError: We couldn't connect to 'https://huggingface.co' ...
+ERROR: arm arm3 unavailable: OSError: We couldn't connect to 'https://huggingface.co' ...
+INFO:     Application startup complete.
+
+arm1   encoder_loaded=True   corpus_loaded=True   load_error=RuntimeError: Failed to download weights ...
+arm2   encoder_loaded=True   corpus_loaded=True   load_error=OSError: We couldn't connect ...
+arm3   encoder_loaded=True   corpus_loaded=True   load_error=OSError: We couldn't connect ...
+```
+
+**Ba tower chết, `encoder_loaded` báo `true` cả ba.** Nguyên nhân ở `backend/aic/service.py:691`:
+
+```python
+"encoder_loaded": (arm.encoder, arm.corpus_dir) in self._encoders,
+```
+
+Nó trả lời "đã có **đối tượng** encoder trong cache chưa", không phải "trọng số đã nằm trong RAM chưa". Vì `ClipTextEncoder`/`SiglipTextEncoder` nạp lười (`__init__` đặt `self._model = None`, trọng số chỉ nạp ở `_ensure_loaded`), cái wrapper vẫn vào `self._encoders` rồi mới nạp hỏng — nên cờ bật `true` còn `load_error` cũng có giá trị. Hai trường trong cùng một response nói ngược nhau.
+
+Hai chỗ tiêu thụ nó đều là chỗ nguy hiểm:
+
+1. **Cổng runbook §1** — dòng định nghĩa cổng ghi *"Xác nhận cả ba tower đã nằm sẵn trong RAM | `GET /api/aic/status` | 3/3 `encoder_loaded=true`"*. Trên máy này cổng đó **xanh** trong khi không arm nào chạy được. Câu sau đó ("có bất kỳ `load_error` nào → dừng") cứu được — nhưng chỉ khi người vận hành đọc **cả hai** trường, trong khi dòng định nghĩa cổng chỉ nêu một.
+2. **Màn hình UI** — `frontend/src/aic/AicOperatorApp.tsx:489` hiển thị đúng con số đó:
+   ```tsx
+   {status.arms.filter((a) => a.encoder_loaded).length}/{status.arms.length} towers hot
+   ```
+   Trên máy này UI sẽ ghi **"3/3 towers hot"**. `load_error` có khai trong `frontend/src/aic/types.ts:141` nhưng **không được render ở đâu cả** — đèn xanh trên một cỗ máy đã chết.
+
+Đây đúng họ lỗi mà dự án lặp lại nhiều vòng: một trường trạng thái trả lời **câu hỏi khác** với câu hỏi mà tên nó đặt ra. Và nó chỉ lộ ra khi có người thực sự đi runbook trên máy chưa có sẵn trọng số — tức đúng tình huống ngày thi ở phòng máy lạ.
+
+**Cách sửa:** `encoder_loaded` phải phản ánh trọng số đã nạp (`enc._model is not None`), hoặc `False` khi `load_error` khác rỗng. UI phải hiện `load_error` — một arm chết là thông tin quan trọng hơn mọi thứ khác trên thanh trạng thái.
+
+**Acceptance:** khởi động với `HF_HUB_OFFLINE=1` và cache trống → `/api/aic/status` báo `encoder_loaded=false` cho cả ba arm, UI ghi `0/3 towers hot` kèm lý do.
+
+**Bằng chứng:** [`runs/t8_acceptance_round6/runbook_search_half.txt`](../../runs/t8_acceptance_round6/runbook_search_half.txt).
+
+---
+
 ## 5. Tổng hợp
 
 | ID | Sev | Đường | Vấn đề |
@@ -262,6 +308,7 @@ Gói 1 query đạt `upload_ready=True`, tên `submission.zip`, không marker.
 | R6-06 | P2 | `/export` | 422 hướng dẫn `debug_export=true`, đặt vào vẫn 422 |
 | R6-07 | P3 | config | env rỗng → repo root thành "official manifest" |
 | R6-08 | P3 | CLI packer | không in ra manifest/count đã dùng |
+| R6-09 | **P1** | status/UI | `encoder_loaded=true` khi 3/3 tower nạp hỏng; UI ghi "3/3 towers hot", `load_error` không render ở đâu |
 
 **Chủ đề chung của R6-01…R6-05:** `upload_ready` là một **phán quyết**, nhưng tên tạo tác trên đĩa lại phái sinh từ một **cờ đầu vào**. Vá từng ca một sẽ còn round 7. Luật nên là:
 
@@ -273,9 +320,35 @@ Gói 1 query đạt `upload_ready=True`, tên `submission.zip`, không marker.
 
 ## 6. Chưa kiểm được
 
+### 6.1 Đính chính bản đầu của chính báo cáo này
+
+Bản đầu (commit `36cb573`) viết: *"Nửa `/search` của runbook — máy này 3,8 GB RAM, không tải nổi so400m — nợ máy 32 GB"*.
+
+**Câu đó sai, và sai theo đúng kiểu mà convention của dự án cấm.** Tôi bê con số "3,8 GB" từ comment của PR #59 vào báo cáo của mình mà không đo — trong khi phần §2 của chính báo cáo này tự hào là đã chạy lại từng con số PR khai thay vì tin. Đo thật:
+
+```
+TotalPhysicalMemory : 31.61 GB      (2 x 16 GB)
+FreePhysicalMemory  : 12.50 GB      (lúc bắt đầu)
+```
+
+Và corpus **đã nạp được** trên máy này: `data/aic_corpus` 177 321 hàng dim 512, `data/aic_corpus_so400m_reshot` 177 321 hàng dim 1152, 873 video. RAM chưa bao giờ là chặn.
+
+Chặn thật là **thiếu trọng số text tower trong cache cục bộ**:
+
+| Arm | Cần | Có trong cache? |
+|---|---|:--:|
+| arm1 | `timm/vit_base_patch32_clip_224.openai` | ❌ |
+| arm2, arm3 | `google/siglip2-so400m-patch14-384` | ❌ |
+
+`data/model_cache/hf/hub` chỉ có `models--laion--CLIP-ViT-L-14-laion2B-s32B-b82K`. Với `HF_HUB_OFFLINE=1` như runbook §1 chỉ định, cả ba arm nạp hỏng → **~2,3 GB phải tải về từ huggingface.co**, và đó là hành động cần người chủ máy đồng ý, không phải giới hạn phần cứng.
+
+Lượt đi runbook hụt đó **không vô ích**: nó là thứ tìm ra R6-09. Một máy chưa có sẵn trọng số đúng là tình huống ngày thi ở phòng máy lạ, và đó là tình huống làm `encoder_loaded` nói dối.
+
+### 6.2 Còn lại
+
 | Hạng mục | Vì sao |
 |---|---|
-| Nửa `/search` của runbook | máy này 3,8 GB RAM, không tải nổi so400m — nợ máy 32 GB (PR #59 cũng đã tự nêu ở §8) |
+| Nửa `/search` chạy **thật** (3 arm hot, query ra kết quả) | cần tải ~2,3 GB trọng số; chờ người chủ máy đồng ý. Không phải giới hạn RAM — xem §6.1 |
 | Upload thật lên portal BTC | chưa có uỷ quyền, và định dạng 2026 chưa được BTC xác nhận |
 | Benchmark ML | không finding nào đụng retrieval/scoring, nên **không** con số đo nào cần chạy lại — cố ý không chạy |
 
