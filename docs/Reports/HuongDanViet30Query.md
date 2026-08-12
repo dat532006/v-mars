@@ -167,13 +167,9 @@ Quy tắc viết TRAKE:
 
 ### 3a. Hệ quả cứng: TRAKE không dùng được keyframe thưa
 
-Khoảng cách giữa hai keyframe BTC phát, đo lại trên **toàn bộ 176 448 khoảng của
-873 video** (`data/map-keyframes-aic25-b1`): **trung vị 2,16 s**, trung bình
-2,65 s, tứ phân vị **1,04 / 2,16 / 4,40 s**.
-
-> ⚠️ Con số **"4,0 s"** lưu hành trong `Plan32.md` và các tài liệu chép lại nó
-> là **sai** — 4,4 s là **tứ phân vị 3**, không phải trung vị. Ghi chú
-> `tongketfinaltest.md:478` ("56 frame ≈ 2,24 s") mới là con số khớp.
+Khoảng cách giữa hai keyframe BTC phát: **trung vị 2,16 s** (đo trên toàn bộ
+176.448 khoảng của 873 video). Số đo đầy đủ + đính chính "4,0 s sai":
+[`BTC_Real_88_Eval_Final_Report.md` §6.1](BTC_Real_88_Eval_Final_Report.md#61-khoảng-cách-keyframe--con-số-canonical-mọi-file-khác-trích-từ-đây).
 
 Event thật cách nhau **vài giây** (bốn khoảnh khắc rán măng tây; hai khoảnh khắc
 rưới sốt). Với trung vị 2,16 s, hai event cách nhau 2–3 giây rất dễ **rơi vào

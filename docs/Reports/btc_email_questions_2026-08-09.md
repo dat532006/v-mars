@@ -1,4 +1,4 @@
-# Email hỏi BTC AIC 2026 — bản nháp (v3)
+# Email hỏi BTC AIC 2026 — bản nháp (v4)
 
 > Soạn 2026-08-09, viết lại sau khi đọc trực tiếp
 > `docs/Competition/Thong tin vong So tuyen AIC2026.pdf` (tài liệu chính thức
@@ -15,7 +15,18 @@
 > trung vị **2,16 giây** giữa hai keyframe BTC phát, đo lại trên toàn bộ 176.448
 > khoảng của 873 video trong `data/map-keyframes-aic25-b1` (con số "4,0 giây"
 > lưu hành trước đó là **sai** — 4,40 giây là tứ phân vị 3, không phải trung vị).
-> **Chưa gửi thư.**
+>
+> **Sửa 2026-08-12 (v4).** Đọc thêm nguồn Codabench 2025 (comp `10187`, public
+> API, không cần đăng nhập) — trang "Hướng dẫn nộp bài" trả lời gần hết Câu 2
+> cũ (định dạng CSV, thư mục `submission/`, cách đóng zip). Câu 2 **đổi khung**
+> từ "hỏi trắng" thành "xác nhận 2026 có giữ nguyên các quy tắc 2025 sau không"
+> — câu hỏi hẹp hơn, dễ trả lời hơn, và giữ lại đúng phần PDF 2026 chưa nói tới
+> (nền tảng nộp, mapping `query_id → N`, số lượt/độ dài cửa sổ). Câu 3 **thêm
+> hai ý**: số câu mỗi đợt 2025 Bảng A đo được là **25/30/35 tăng dần**, không
+> phải 25 cố định (đếm trực tiếp `docs/Competition/btc_queries_2025/`) — hỏi
+> 2026 có theo mẫu tăng dần này không; và tính đến 2026-08-12 **chưa có
+> competition AIC 2026 nào public trên Codabench** — hỏi thẳng thời điểm mở
+> đăng ký + có "lượt nộp thử nghiệm" miễn phí như 2025 không. **Chưa gửi thư.**
 
 ---
 
@@ -41,7 +52,18 @@ tương đương. Không rõ ví dụ nào tiêu biểu cho quy tắc thật.
 
 PDF 6 trang **chỉ nói về nội dung truy vấn + cách chấm điểm**. Nó **không nói
 một chữ nào** về định dạng file nộp, nền tảng nộp, hay chi tiết vận hành từng
-đợt — nên nhóm câu hỏi 2 và 3 vẫn giữ nguyên giá trị.
+đợt — nên nhóm câu hỏi 2 và 3 vẫn giữ nguyên giá trị **là câu hỏi**, nhưng
+(v4) nay có thể đóng khung hẹp hơn vì tìm được nguồn 2025:
+
+| Câu hỏi cũ | Codabench 2025 (comp `10187`) trả lời | Còn hở cho 2026 |
+|---|---|---|
+| Định dạng CSV | ✅ ≤100 dòng, không header, UTF-8, phân cách `,`, CRLF/LF đều được | Có giữ nguyên? |
+| Thư mục `submission/` + zip | ✅ bắt buộc có thư mục `submission/`, tên zip tự do | Có giữ nguyên? |
+| Tên video có đuôi `.mp4` không | ✅ **không** có đuôi | Có giữ nguyên? |
+| Số lượt nộp mỗi gói | ✅ 2025 = tối đa 3 lượt, lượt cuối tính (`Force_Last`) | 2026 có giữ 3 lượt/`Force_Last` không? |
+| Mapping `query_id → N` | ✅ đến từ tên file BTC phát (`query-<N>-<type>.txt`) | 2026 có giữ đúng quy ước đặt tên này không? |
+| Số câu mỗi đợt | ✅ 2025 Bảng A **tăng dần 25→30→35** (không phải 25 cố định) | 2026 có theo mẫu tăng dần này không? |
+| Nền tảng nộp | ❌ chưa biết có competition AIC 2026 nào trên Codabench | Đăng ký ở đâu, khi nào mở? |
 
 ---
 
@@ -86,24 +108,34 @@ chứ không phải sau.
 
 **2. Định dạng và nền tảng nộp bài**
 
-Tài liệu chưa đề cập nội dung này. Đội cần biết trước đợt nộp thử/đợt 1:
+Tài liệu PDF chưa đề cập nội dung này. Đội tìm được trang hướng dẫn nộp bài
+của Codabench mùa 2025 (comp "HCMC AI Challenge 2025") và đang giả định 2026
+giữ nguyên các quy tắc đó — xin BTC xác nhận giúp:
 
-- Nền tảng nộp bài (Codabench hay hệ thống khác của BTC)?
-- Định dạng file: mỗi truy vấn một file `.csv` không header như thông lệ các
-  mùa trước, hay định dạng khác? Quy cách đặt tên file theo mã truy vấn BTC
-  phát ra sao?
+- Nền tảng nộp bài 2026 có tiếp tục là **Codabench** không? Nếu có, competition
+  ID/link đăng ký là gì và khi nào mở?
+- Định dạng CSV (không header, ≤100 dòng, UTF-8, phân cách dấu phẩy), thư mục
+  `submission/` bắt buộc trong file zip, và **tên video không có đuôi `.mp4`**
+  — có giữ nguyên như 2025 không?
+- Quy ước đặt tên file nộp `query-<N>-<kis|qa|trake>.csv`, với `N` lấy từ tên
+  file BTC phát (`query-<N>-<type>.txt`) — có giữ nguyên như 2025 không?
 - Nếu một file TRAKE nộp sai số lượng `frame_id` so với số khoảnh khắc yêu
   cầu, lỗi đó khiến **toàn bộ lượt nộp bị từ chối**, hay chỉ riêng truy vấn đó
   nhận 0 điểm?
 - Nộp sai định dạng có bị tính là đã dùng một trong số lượt nộp giới hạn của
-  đợt đó không?
+  đợt đó không? (2025: có tính.)
 
 **3. Chi tiết vận hành ba đợt nộp và dữ liệu batch 2**
 
 - Mỗi đợt (21/8, 28/8, 4/9, 19g30) kéo dài bao lâu, và mỗi đợt được nộp tối đa
-  bao nhiêu lần?
+  bao nhiêu lần? (2025: tối đa 3 lượt/gói, cửa sổ co dần 4h→3h→3h.)
 - Kết quả tính điểm là **lượt nộp cuối cùng** trong mỗi đợt, hay lượt nộp
-  **tốt nhất**?
+  **tốt nhất**? (2025: `Force_Last` — lượt cuối được tính.)
+- Số câu mỗi đợt 2025 Bảng A đo được là **25 → 30 → 35, tăng dần** qua 3 đợt
+  (không phải 25 cố định). 2026 có theo đúng mẫu tăng dần này không, hay một
+  con số khác?
+- Có **lượt nộp thử nghiệm** riêng (2025: 10 lượt/ngày, ~1 tuần trước đợt 1,
+  miễn phí burn-in định dạng) không?
 - Dữ liệu batch 2 (tài liệu ghi "dự kiến thông báo trong thời gian tới") có
   kịp công bố trước đợt 1 ngày 21/8 không?
 

@@ -16,7 +16,12 @@
 
 ---
 
-## 0. Ba luật đứng trên mọi tối ưu
+## 0. Bốn luật đứng trên mọi tối ưu
+
+Nguồn đầy đủ + nhãn xác nhận cho từng luật:
+[`docs/Competition/aic2026_official_rules_digest.md`](../Competition/aic2026_official_rules_digest.md)
+§5. Bản rút gọn dưới đây là **bản sao có chủ đích duy nhất** trong repo — trang
+này phải đọc được lúc 19g25 không cần mạng, không cần mở file khác.
 
 1. 🔴 **Lượt nộp CUỐI được tính, không phải lượt tốt nhất** (`Force_Last`, luật
    leaderboard AIC 2025). Đã nộp một bài tốt rồi mà nộp thêm bài xấu là **mất điểm**.
@@ -32,7 +37,7 @@
    nhiễu lấy mẫu, không phải cải thiện thật. Nặng hơn: **Q&A không được chấm/hiển
    thị điểm trong lúc thi** — nhánh Q&A im lặng **không** có nghĩa là nó hỏng, và
    đuổi theo con số đó sẽ dẫn tới nộp thêm một lượt, tức đụng thẳng luật 1.
-   *(Luật 2025; chưa có xác nhận của BTC cho 2026 — xem §14 các câu còn treo.)*
+   *(Luật 2025 [Codabench]; chưa có xác nhận của BTC cho 2026 — xem digest §5.3.)*
 
 ---
 
@@ -121,9 +126,12 @@ official ruler: data/eval/query_manifest_btc.jsonl @ 100 queries (sha pin: off)
 > thầm định nghĩa lại "chính thức", và nếu chỉ in khi lỗi thì đúng lần nguy hiểm
 > nhất — lần **pass** với thước đo sai — lại là lần không nói gì.
 >
-> **Số 25:** luật 2025 ghi Bảng A **25 câu/đợt**. Đó là **sự thật lịch sử 2025, chưa
-> được BTC xác nhận cho 2026** — nên nó *không* được hard-code làm mặc định trong
-> code. Lấy số câu từ chính file manifest BTC phát, đừng lấy từ tài liệu này.
+> **Số câu mỗi đợt:** luật 2025 Bảng A **không phải 25 cố định — mà tăng dần
+> 25 → 30 → 35** qua 3 đợt (đếm trực tiếp trên `docs/Competition/btc_queries_2025/`,
+> xem digest §5.2). Đó là **sự thật lịch sử 2025, chưa được BTC xác nhận cho
+> 2026** — nên nó *không* được hard-code làm mặc định trong code, và đợt 3 có
+> thể cần xử lý **35 câu** chứ không phải 25. Lấy số câu từ chính file manifest
+> BTC phát, đừng lấy từ tài liệu này.
 >
 > `AIC_OFFICIAL_MANIFEST=` để trống (một dòng thừa trong profile) từng biến thư mục
 > gốc repo thành "manifest chính thức" và từ chối **mọi** gói hợp lệ; nay giá trị
@@ -467,8 +475,8 @@ Codabench là ngân sách của **đội** để tạo ra đáp án, rồi kết
 **Đính chính đó đúng, nhưng hai chi tiết chống lưng cho nó thì không** — xem bảng drift
 trong [Plan32GB_Final_Report.md](Plan32GB_Final_Report.md) §13.
 
-Phần đứng vững, lấy từ chính nguồn được trích
-([aic2025_rules_research](aic2025_rules_research_2026-08-08.md) §1 và §6):
+Phần đứng vững, nguồn đầy đủ và số liệu ở
+[digest §5.1](../Competition/aic2026_official_rules_digest.md#51-lịch):
 
 * vòng sơ tuyển là cuộc thi **nộp file kết quả** — ZIP chứa CSV theo từng query, không nộp code;
 * giới hạn theo phase **tăng** dần qua các lượt (600 → 1.200 → 1.600 s) trong khi cửa sổ
