@@ -3,6 +3,8 @@ import { AIC_API_BASE_URL, aicConfig, aicExport, aicSearch, aicStatus } from "./
 import type { ExportAnswer } from "./api";
 import FrameReviewPanel from "./components/FrameReviewPanel";
 import SlotRow from "./components/SlotRow";
+import { slotsToAnswers } from "./framePick";
+import { buildPack, mergePack, packFilename, parsePack } from "./packFile";
 import {
   OFFICIAL_MANIFEST,
   englishToSend,
@@ -28,6 +30,8 @@ import type {
 } from "./types";
 
 const ALL_ARMS = ["arm1", "arm2", "arm3"];
+/** Where this browser remembers which operator is sitting at it (C2). */
+const OPERATOR_NAME_KEY = "vmars.aic.operator";
 // One source of truth with the gate that checks it: a second copy of this
 // string is a second thing to forget to change.
 const DEFAULT_MANIFEST = OFFICIAL_MANIFEST;
@@ -143,6 +147,18 @@ export default function AicOperatorApp() {
   const [assembling, setAssembling] = useState(false);
   /** A pack write did not reach localStorage — see `ReviewedWrite.persisted`. */
   const [packUnsaved, setPackUnsaved] = useState(false);
+  /**
+   * Who is at this keyboard (C2). Remembered per browser and written into any
+   * pack this machine shares, so a merged pack can say where each query came
+   * from. Free text — it names a seat, it does not authenticate anyone.
+   */
+  const [operatorName, setOperatorName] = useState(
+    () => window.localStorage.getItem(OPERATOR_NAME_KEY) ?? "",
+  );
+  /** Result of the last pack import/share, shown next to the buttons. */
+  const [packImportNote, setPackImportNote] = useState("");
+  /** An imported file whose conflicts the operator has not resolved yet. */
+  const [pendingPack, setPendingPack] = useState<File | null>(null);
 
   const ranking = useOperatorRanking(queryId, queryType);
   const queryRef = useRef<HTMLTextAreaElement | null>(null);
@@ -331,18 +347,19 @@ export default function AicOperatorApp() {
     ],
   );
 
-  /** The reviewed order as export rows — shared by single export and the pack. */
-  const currentAnswers = useMemo<ExportAnswer[]>(() => {
-    const type = ranking.owner?.queryType ?? queryType;
-    return ranking.exportable.map((s) => ({
-      video_id: s.video_id,
-      frame_id: s.frame_id,
-      frame_ids: s.frame_ids,
-      // The owner's answer, never the live box: those differ exactly when the
-      // list on screen belongs to another query, which is when it matters.
-      answer_text: type === "qa" ? ownerAnswer : "",
-    }));
-  }, [ranking.exportable, ranking.owner, queryType, ownerAnswer]);
+  /**
+   * The reviewed order as export rows — shared by single export and the pack.
+   *
+   * The mapping itself lives in `framePick.ts` so a test can follow a frame the
+   * operator picked out of the video all the way into this payload without
+   * mounting the app (A4's export-parity gate).
+   */
+  const currentAnswers = useMemo<ExportAnswer[]>(
+    // The owner's answer, never the live box: those differ exactly when the
+    // list on screen belongs to another query, which is when it matters.
+    () => slotsToAnswers(ranking.exportable, ranking.owner?.queryType ?? queryType, ownerAnswer),
+    [ranking.exportable, ranking.owner, queryType, ownerAnswer],
+  );
 
   const runExport = useCallback(async () => {
     const owner = ranking.owner;
@@ -392,6 +409,60 @@ export default function AicOperatorApp() {
     // private window looked exactly like a successful one.
     setPackUnsaved(!written.persisted);
   }, [ranking.owner, exportBlocked, currentAnswers]);
+
+  /** Write the pack to a file the other operators can import (C2). */
+  const downloadPack = useCallback(() => {
+    if (pack.length === 0) return;
+    const exportedAt = new Date().toISOString();
+    const text = buildPack(pack, { exportedAt, operator: operatorName });
+    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = packFilename(exportedAt, operatorName);
+    anchor.click();
+    // Deferred: revoking in the same tick cancels the download in some browsers,
+    // and a share button that silently does nothing is worse than a leaked URL.
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+    setPackImportNote(`shared ${pack.length} quer${pack.length === 1 ? "y" : "ies"}`);
+  }, [pack, operatorName]);
+
+  /**
+   * Merge another operator's pack.
+   *
+   * Fail-closed on the file (one bad row imports nothing) and non-destructive
+   * on conflicts: a query both people reviewed is reported, not silently
+   * replaced. Replacing needs a second, deliberate click.
+   */
+  const importPack = useCallback(
+    async (file: File, overwrite = false) => {
+      const parsed = parsePack(await file.text());
+      if (!parsed.ok) {
+        setPackImportNote("");
+        setError(`pack rejected: ${parsed.error}`);
+        return;
+      }
+      const merged = mergePack(pack, parsed.pack.queries, { overwrite });
+      let persisted = true;
+      for (const query of [...merged.added, ...merged.replaced]) {
+        const entry = merged.queries.find((q) => q.queryId === query);
+        if (!entry) continue;
+        const written = putReviewed(window.localStorage, entry);
+        persisted = persisted && written.persisted;
+      }
+      setPack(readReviewed(window.localStorage));
+      setPackUnsaved(!persisted);
+      setError("");
+      setPendingPack(merged.conflicts.length > 0 ? file : null);
+      setPackImportNote(
+        `imported ${merged.added.length} from ${parsed.pack.operator || "(unnamed)"}` +
+          (merged.replaced.length > 0 ? ` · replaced ${merged.replaced.length}` : "") +
+          (merged.conflicts.length > 0
+            ? ` · ${merged.conflicts.length} already reviewed here, kept mine: ${merged.conflicts.join(", ")}`
+            : ""),
+      );
+    },
+    [pack],
+  );
 
   /**
    * One `/export` call for every reviewed query. This is the path that turns an
@@ -805,6 +876,7 @@ export default function AicOperatorApp() {
             </span>
             <span className="text-slate-500">
               {ranking.reorderedCount} reordered by hand
+              {ranking.pickedCount > 0 && ` · ${ranking.pickedCount} frame-exact`}
             </span>
             {response && (
               <span className="text-slate-500">
@@ -940,6 +1012,67 @@ export default function AicOperatorApp() {
             >
               {assembling ? "assembling…" : `Assemble all (${pack.length})`}
             </button>
+            {/*
+              C2: the pack lives in one browser. On competition night 2–3 people
+              review in parallel and exactly one may upload (Force_Last), so the
+              others need a way to hand their evening over.
+            */}
+            <button
+              type="button"
+              onClick={downloadPack}
+              disabled={pack.length === 0}
+              title="Write this pack to a JSON file another operator can import"
+              className="rounded border px-3 py-1 disabled:opacity-50"
+              style={{ borderColor: "var(--border-subtle)" }}
+            >
+              ↓ share pack
+            </button>
+            <label
+              className="cursor-pointer rounded border px-3 py-1"
+              style={{ borderColor: "var(--border-subtle)" }}
+              title="Merge another operator's pack. Queries you already reviewed are never overwritten silently."
+            >
+              ↑ import pack
+              <input
+                type="file"
+                accept="application/json,.json"
+                className="hidden"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (file) void importPack(file);
+                }}
+              />
+            </label>
+            <input
+              value={operatorName}
+              onChange={(e) => {
+                setOperatorName(e.target.value);
+                try {
+                  window.localStorage.setItem(OPERATOR_NAME_KEY, e.target.value);
+                } catch {
+                  /* private window: the name is a label, not state worth failing over */
+                }
+              }}
+              placeholder="operator"
+              title="Written into any pack this machine shares"
+              className="w-24 rounded border px-2 py-1 text-[11px]"
+              style={{ borderColor: "var(--border-subtle)" }}
+            />
+            {pendingPack !== null && (
+              <button
+                type="button"
+                onClick={() => void importPack(pendingPack, true)}
+                title="Take their version of every conflicting query. Yours is overwritten."
+                className="rounded border px-2 py-1 text-[11px] text-amber-800"
+                style={{ borderColor: "var(--border-subtle)" }}
+              >
+                take theirs for the conflicts
+              </button>
+            )}
+            {packImportNote && (
+              <span className="font-mono text-[11px] text-slate-600">{packImportNote}</span>
+            )}
             {exportBlocked !== "" && ranking.slots.length > 0 && (
               <span className="text-amber-700">export blocked: {exportBlocked}</span>
             )}
@@ -1025,6 +1158,12 @@ export default function AicOperatorApp() {
               );
               if (index >= 0) ranking.setFocus(index);
             }}
+            // The frame the human picked out of the video replaces the engine's
+            // keyframe in *this* slot; `currentAnswers` reads straight off the
+            // slots, so the export carries the picked index with no second path.
+            onPickFrame={(frameId, eventIndex) =>
+              ranking.setSlotFrame(ranking.focus, frameId, eventIndex)
+            }
           />
         </aside>
       </div>
