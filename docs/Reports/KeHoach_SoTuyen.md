@@ -47,6 +47,22 @@ leaderboard: *"pack 2 có 13 đội cùng 15.0 → 15 query; pack 3 có 7 đội
 > lượng hạng ~87/127 dựng trên số sai — **không dùng lại** cho tới khi có suy
 > luận mới từ cỡ pack đúng (25/30/35).
 
+### 3.1 Điểm tuyệt đối đòi hỏi chính xác điều gì (2026-08-12)
+
+`Final Score = 1,0 ⟺ R@1 = 1` cho **mọi** câu — đáp án đúng phải ở **hạng 1**,
+không phải "có trong 100 slot".
+
+| Loại | Điều kiện R@1 = 1 | Khả thi với hệ hiện tại? |
+|---|---|---|
+| KIS | đúng video **và** `frame_id ∈ [s,e]` | Có — **nếu** `[s,e]` rộng. Ví dụ KIS trong PDF BTC là `[500,510]` = 11 frame; nếu cửa sổ thật cũng hẹp thì KIS dính trần ~31% như TRAKE. Đây là **Q-01, vẫn hở** (`Problem.md`) |
+| Q&A | thêm điều kiện answer khớp ngữ nghĩa | **Chưa** — `build_answers` hard-code `answer_text=""` (`backend/aic/service.py:300`); đáp án phải do người đọc frame rồi gõ. UI có ô đó, nhưng chưa ai đọc được frame |
+| TRAKE | **cả N event** cùng nằm trong cửa sổ `<10 frame` | **Chưa** — 0,308^N nếu độc lập; N=4 là ~0,9% trên lưới keyframe |
+
+→ **Điểm tuyệt đối không đạt được nếu không có frame thật.** Vấn đề độ phân giải
+dữ liệu, không phải model — xem `Problem.md` "Cập nhật 2026-08-12 (đợt 6b)".
+Mục tiêu thực tế: **tối đa hoá KIS (81% số câu)**, đưa **Q&A từ 0,0000 lên có
+điểm**, coi **TRAKE là phần thưởng thêm**.
+
 Phần còn đứng vững từ phân tích cũ: ba lớp cảnh báo kéo điểm thật xuống dưới
 số đo nội bộ —
 1. GT nội bộ thiên vị theo lưới keyframe (86/100 tâm GT rơi đúng keyframe BTC
@@ -69,6 +85,11 @@ số đo nội bộ —
 | U8 (runbook đêm thi) | ✅ Done | `AIC_Operator_Runbook.md` |
 | U9 (mở rộng lexicon parser) | 🟢 Mở, ưu tiên thấp | `backend/search/query_parser_lexicon.py` tồn tại, mức mở rộng chưa kiểm |
 | F-04 (Plan50Query fix queue) | ✅ Đóng (do bối cảnh đổi, không phải do fix) | Mục tiêu gốc là cập nhật `HuongDanViet30Query.md` từ "20 skeleton chưa annotate" → "50 dòng có GT thật". Bản rewrite 2026-08-12 (từ 88 câu đề thật) đã vượt qua cả hai trạng thái đó — file hiện ghi đúng `q301`–`q375` là bộ tự viết **đã cách ly** `synthetic_*`. 9 mục còn lại của fix queue cũ chết theo báo cáo Plan50Query đã bị bác bỏ toàn bộ |
+| **A2** (lắp SSD + tải 77,3 GB video batch 1) | 🔴 **Mở, long pole** | Chưa có video nào trên máy 32 GB; SSD đã về tay nhưng chưa gắn (`TRANG_THAI_DOI.md` §2). Mọi việc frame-exact chờ đúng cái này |
+| **A3** (cổng parity `frame_id`) | 🔴 **UNVERIFIED**, chặn bởi A2 | `scripts\aic_frame_probe.py verify L21_V001 L25_V004 L24_V044 --keyframes 1,50,100` phải exit 0. Hiện exit **2 = BLOCKED**. Chạy trong 10 phút đầu sau khi có video — nếu FAIL thì mọi bài nộp từ trước tới nay lệch chỉ số |
+| **C1** (Codabench 2026) | 🔴 Mở | Tìm link + mở **một** tài khoản đội (luật 2025: 1 tài khoản/đội). Chưa ai upload lên portal thật lần nào; `Force_Last` + "nộp sai vẫn tiêu 1 lượt" làm lần đầu rất đắt |
+| **Diễn tập pack 2–3 máy** | 🟡 Mở, 18–19/8 | Code + test xong (`AIC_Operator_Runbook.md` §4.0), **chưa ai chạy thử với người thật** |
+| **Dọn ổ `C:`** | 🔴 Mở | Còn 3,7 GB, `runs/` ghi ZIP lên đó |
 | Checklist PlanCompetition §6 | Phần lớn còn mở | Đọc tài liệu BTC công bố (✅ đã có PDF 2026), xác minh giờ nộp (✅ xong), chốt Nhánh A/B (❌ mở), hỏi GPU team (❌ mở), mở tài khoản RunPod/Vast (chưa xác nhận), test script prep (chưa xác nhận), tạo volume RunPod (chưa xác nhận) |
 
 ## 5. Việc tiếp theo ưu tiên cao nhất

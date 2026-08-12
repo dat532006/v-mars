@@ -15,7 +15,8 @@
 |---|---|
 | Nhánh | `Cuong/aic-prelim-r1` (upstream `origin/Cuong/aic-prelim-r1`) |
 | HEAD lúc bắt đầu | `427020f` — *chore(aic): put the BTC-real run under the evidence checksum gate* |
-| Trạng thái cây | thay đổi của lượt này **chưa commit** (plan ghi "không push/merge nếu chưa được yêu cầu") |
+| Rebase lên | `74a1de8` (merge PR #62 — đồng đội sắp xếp lại `docs/Reports`, archive 21 file) trước khi push |
+| Commit | 8 commit, rebase lên `74a1de8`, đã push lên `origin/Cuong/aic-prelim-r1` (PR #61). **Không merge.** |
 | Python | 3.14.2 (`.venv`) · numpy 2.4.5 · **cv2 4.13.0** |
 | ruff | **0.15.13 cục bộ** ⚠️ CI ghim **0.16.1** — xem §10 |
 | Node / npm | v24.14.1 / 11.11.0 |
@@ -34,13 +35,21 @@
 🔴 **Ba đính chính với plan** — plan viết "`C:` còn 0,2 GB, `E:` còn 42,2 GB, máy này
 không có ổ `D:`". Trên máy đang chạy hôm nay: **có ổ `D:` với 469,3 GB trống**, và
 **không có ổ `E:`**. Nhưng `D:` là **phân vùng của chính ổ NVMe trong máy**, chứa tài
-liệu cá nhân — **không phải cái SSD 512 GB đã mua**. `Get-PhysicalDisk` chỉ thấy **1
-ổ**. Kết luận đúng: **SSD rời vẫn CHƯA lắp**; chỗ trống 469 GB trên `D:` *đủ* để chứa
-video batch 1 (77,3 GB) nếu team quyết dùng tạm. Và `C:` chỉ còn **3,7 GB** trong khi
-`runs/` (nơi ghi ZIP bài nộp) nằm trên `C:` — **phải dọn trước 21/8**.
+liệu cá nhân — **không phải cái SSD 512 GB**. `Get-PhysicalDisk` thấy **đúng 1 ổ**.
+Chỗ trống 469 GB trên `D:` *đủ* để chứa video batch 1 (77,3 GB) nếu team quyết dùng
+tạm. Và `C:` chỉ còn **3,7 GB** trong khi `runs/` (nơi ghi ZIP bài nộp) nằm trên `C:`
+— **phải dọn trước 21/8**.
 
-⚠️ Chưa xác nhận được máy này **có phải máy thi tối 21/8 hay không** →
-`PENDING_MANUAL`.
+⚠️ **Hai đính chính ngược lại, sau khi rebase lên `74a1de8`** (đồng đội push
+`TRANG_THAI_DOI.md` cùng ngày):
+
+1. **SSD 512 GB đã về tay** (đồng đội xác nhận 12/8). Bản nháp trước của mục này
+   viết "chưa mua/chưa lắp" — sai. Sự thật đo được hẹp hơn: **chưa gắn vào máy này**
+   tại thời điểm chạy `Get-PhysicalDisk`.
+2. **Máy này CHÍNH LÀ máy thi.** `TRANG_THAI_DOI.md` §2 ghi "Máy 32 GB (đồng đội) —
+   máy chủ lực đêm thi, ✅ xác nhận 12/8/2026", và cấu hình khớp từng dòng với những
+   gì đo được ở đây. Mục `PENDING_MANUAL` "chưa biết máy này có phải máy thi không"
+   đã **bỏ** — nó đã được trả lời ở file khác.
 
 ---
 
@@ -50,7 +59,7 @@ video batch 1 (77,3 GB) nếu team quyết dùng tạm. Và `C:` chỉ còn **3,
 
 | Thứ | Trạng thái | Bằng chứng |
 |---|---|---|
-| SSD 512 GB rời | **chưa lắp** | `Get-PhysicalDisk` → 1 ổ duy nhất |
+| SSD 512 GB rời | **đã về tay, chưa gắn vào máy này** | `Get-PhysicalDisk` → 1 ổ duy nhất; "đã về tay" theo [TRANG_THAI_DOI.md](TRANG_THAI_DOI.md) §2 |
 | Video batch 1 (77,3 GB) | **không có** | `find` toàn `D:` với `L2?_V*.mp4` → 0 kết quả; `data/raw/` chỉ có 30 video mẫu |
 | `data/keyframes` (~200 GB) | **không có** | thư mục không tồn tại |
 | `map-keyframes` | ✅ **873/873** | `ls data/map-keyframes-aic25-b1/map-keyframes/*.csv \| wc -l` → 873 |
@@ -364,8 +373,9 @@ Có test cho chính điều đó. `tests/test_aic_env_check.py`: **17 test**, pa
 | File | Sửa gì |
 |---|---|
 | [Problem.md](Problem.md) | Mục "đợt 6" mới: hoà giải `--density` (bị bác **đúng**, giữ default 1) với **frame-exact** (trần 30,8% vẫn còn nguyên, chỉ giải mã video mới phá được); **chốt một con số keyframe spacing = 2,16 s** kèm command tái lập; xoá claim `objects 7/873` (đúng là **873/873** từ 7/8 — file tự mâu thuẫn 5 ngày); P0-03 hạ phần *spec* xuống 🟢 nhưng **giữ burn-in portal là chặn**; Q-09 🟢 kèm nhãn "lịch 2025"; **Q-01 vẫn 🔴 hở** với bằng chứng KIS `[500,510]` vs Q&A `[800,900]` |
-| [PlanCompetition.md](PlanCompetition.md) | Đếm ngược **9 ngày**; cửa sổ thi **~3 giờ** (dán nhãn *lịch sử 2025*, 2026 mới có giờ bắt đầu); **512 GB đủ** + bảng layout ổ (107 GB batch 1, ~180 GB cả hai batch); đánh dấu adapter nộp chính thức **đã xong từ `51d9d99`** (dòng "repo chưa có" đã sai từ 8/8); §7 điều kiện của điểm tuyệt đối; §8 phân công 2–3 người |
-| [aic2026_official_rules_digest.md](../Competition/aic2026_official_rules_digest.md) | **§5 mới** "Đối chiếu lịch sử 2025": nhịp nộp Codabench 10187, `Force_Last`, 50% public, 1 tài khoản/đội; phân bố 88 câu đề thật (đã đo lại, khớp từng ô); và ⚠️ trạng thái dò thật 7/88 đặt ngay cạnh câu "23 câu Đợt 1 gần như chắc chắn dò được" để không ai đọc nhầm kỳ vọng thành kết quả |
+| [KeHoach_SoTuyen.md](KeHoach_SoTuyen.md) | ⚠️ Bản nháp đầu sửa `PlanCompetition.md`; file đó bị **archive** trong PR #62 cùng ngày, và luật `_archive/` là **không sửa nội dung bên trong**. Đã hoàn tác khỏi bản archive và chuyển nội dung về đúng chủ sở hữu mới: **§3.1 mới** (điều kiện của điểm tuyệt đối, bảng R@1 theo từng loại) + **5 dòng backlog** A2 / A3 / C1 / diễn tập pack / dọn ổ `C:` |
+| [TRANG_THAI_DOI.md](TRANG_THAI_DOI.md) | Số đo máy 32 GB đo lại hôm nay (`C:` còn **3,7 GB** 🔴, `D:` 652,1/469,3 GB, `Get-PhysicalDisk` = **1 ổ** → SSD rời chưa gắn), và **512 GB đủ cho sơ tuyển** + bảng layout ổ (107 GB batch 1, ~180 GB cả hai batch) |
+| [aic2026_official_rules_digest.md](../Competition/aic2026_official_rules_digest.md) | ⚠️ Bản nháp đầu thêm một §5 "Đối chiếu lịch sử 2025"; PR #62 đã có một §5 **tốt hơn** (gắn nhãn nguồn từng dòng, và cảnh báo đúng cái tôi suy sai — giờ thi 2026 là buổi tối, khác khung sáng 2025, nên **không được suy** độ dài cửa sổ). Đã **xoá hẳn §5 của tôi**; chỉ giữ lại dữ kiện họ chưa có, gộp vào **§5.2 của họ**: phân bố theo loại của 88 câu (71 KIS / 10 Q&A / 7 TRAKE, per-round) + cảnh báo 7/88 để không ai đọc kỳ vọng thành kết quả |
 | [AIC_Operator_Runbook.md](AIC_Operator_Runbook.md) | §1.0 cổng môi trường một lệnh · §1.0b HF_HOME hết hard-code · §2.0 dùng `aic_env_check.py` để đối chiếu manifest · **§3.4 frame-exact** (kèm cảnh báo `--prequal` + `--allow-decoded-frames`) · **§4.0 hai–ba người duyệt, một người nộp** · §9 thêm 2 dòng checklist |
 
 Mọi số 2025 chưa được BTC xác nhận cho 2026 đều mang nhãn **"lịch sử 2025"**.
@@ -414,7 +424,6 @@ trên máy có venv. Muốn CI thật sự gác đường frame-exact thì phả
 
 | # | Việc | Ai |
 |---|---|---|
-| 1 | Xác nhận máy này có phải máy thi 21/8 | team |
 | 2 | **Dọn ổ `C:`** — còn 3,7 GB, `runs/` nằm trên đó | ai giữ máy |
 | 3 | Điền `t`/`t_source` cho 7 dòng GT (giờ dùng được A3) | người annotate |
 | 4 | Diễn tập chia sẻ pack 2–3 máy (runbook §4.0) | 2–3 operator, 18–19/8 |
@@ -486,5 +495,5 @@ thật nào để biết mình đang ở đâu.
 
 ---
 
-*Không upload bài nộp. Không gửi thư BTC. Không push/merge — thay đổi của lượt này
-đang nằm trong working tree, chờ yêu cầu riêng.*
+*Không upload bài nộp. Không gửi thư BTC. Đã push lên nhánh làm việc theo yêu cầu
+riêng; **không merge** — đó là quyết định của Leader.*
