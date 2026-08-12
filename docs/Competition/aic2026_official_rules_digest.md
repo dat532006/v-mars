@@ -168,6 +168,25 @@ dài mỗi cửa sổ 2026 và có "lượt nộp thử nghiệm" hay không **�
 2026 `[chưa biết]` — **không hard-code** con số nào làm mặc định; đọc trực tiếp
 số dòng của gói BTC phát mỗi đợt (`docs/Reports/AIC_Operator_Runbook.md` §2.0).
 
+Phân bố **theo loại** của 88 câu đó, đo lại 2026-08-12 bằng
+`py scripts/aic_import_btc_real.py` → `data/eval/queries_btc_real_2025.jsonl`:
+
+| | Đợt 1 | Đợt 2 | Đợt 3 | Tổng |
+|---|---:|---:|---:|---:|
+| KIS | 17 | 25 | 29 | **71 (81%)** |
+| Q&A | 3 | 3 | 4 | **10 (11%)** |
+| TRAKE | 3 | 2 | 2 | **7 (8%)** |
+
+→ **KIS là 81% số câu** — đó là nơi có điểm. TRAKE **đã có trong sơ tuyển 2025**
+(Codabench liệt kê đủ 3 định dạng nộp), nên "2026 thêm TRAKE" nên hiểu là *được
+đặc tả rõ hơn*, không phải loại bài mới.
+
+⚠️ Thông báo BTC 2025 ghi *"đợt 1 chỉ dùng dữ liệu Batch 1 (L21–L30)"*. Đó là
+**kỳ vọng lịch sử, không phải kết quả đo**: truy 88 câu đó trên corpus hiện tại
+mới ra **7 câu** tới được một `video_id` (81 `unsure`, 0 `not_in_batch1`, **0
+ground truth thật**) — chủ sở hữu con số này là
+[`docs/Reports/BTC_Real_88_Eval_Final_Report.md`](../Reports/BTC_Real_88_Eval_Final_Report.md).
+
 ### 5.3 Số lượt nộp, Force_Last, leaderboard
 
 `[Codabench 2025]`:

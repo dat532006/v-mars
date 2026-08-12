@@ -50,14 +50,42 @@ này phải đọc được lúc 19g25 không cần mạng, không cần mở fi
 | Xác nhận cả ba tower đã nằm sẵn trong RAM | `GET /api/aic/status` | 3/3 `encoder_loaded=true` |
 | Khởi động UI vận hành | `npm run dev` (frontend) | ~5 s |
 
-### 1.0 — Làm đầy cache offline, **khi mạng còn chạy** (R6-10)
+### 1.0 — Cổng môi trường: **một lệnh, hỏi máy chứ không hỏi trí nhớ** (C3)
 
-`HF_HOME` chỉ có **một** giá trị đúng trong repo này: **`D:\hf-cache`**. Đây là bước
-đầu tiên, chạy **trước** khi rút mạng — mọi bước sau đều `HF_HUB_OFFLINE=1`, thiếu
+Chạy **đầu tiên**, và chạy lại ngay sau khi nhận gói query (§2.0):
+
+```powershell
+$env:PYTHONUTF8="1"; .venv\Scripts\python.exe scripts\aic_env_check.py
+```
+
+Nó kiểm 6 thứ và **đếm thật** thay vì tin biến môi trường: manifest chính thức +
+số câu (so số dòng của chính file), ghim sha256 nếu có, `HF_HOME` và cache model,
+ba cờ offline, corpus của từng arm, ổ đĩa còn trống, và video cho đường
+frame-exact. `FAIL` nào cũng chặn; `WARN` là thứ nên biết trước, không phải trong
+lúc thi. `--strict` biến WARN thành exit 1, `--json` cho bản máy đọc.
+
+> **Vì sao là script chứ không phải một đoạn văn.** Hai bẫy trong danh sách này đã
+> cắn thật: `AIC_EXPECTED_QUERIES` mặc định **100** (bộ query nội bộ) trong khi một
+> đợt BTC là 25–35 câu — không sửa thì cổng export **từ chối chính bài nộp thật**;
+> và `HF_HOME` từng được ghi vào sổ tay này dưới dạng một đường dẫn ổ đĩa cụ thể,
+> đúng trên đúng một máy. Cổng nay đọc tất cả từ env và từ chính file, không
+> hard-code máy nào.
+
+Ba WARN nhìn thấy trên máy viết sổ tay này (2026-08-12, đo thật) — không phải lỗi,
+nhưng phải xử trước 21/8: chưa đặt `AIC_OFFICIAL_MANIFEST` (chờ gói BTC), chưa bật
+ba cờ offline, **và ổ `C:` chỉ còn 3,7 GB** trong khi `runs/` nằm trên đó.
+
+### 1.0b — Làm đầy cache offline, **khi mạng còn chạy** (R6-10)
+
+`HF_HOME` phải trỏ tới **cache mà chính máy này đã warm**; giá trị dùng khi viết sổ
+tay là `D:\hf-cache` (16,10 GB, 4 repo model) nhưng đó là *máy đó*, không phải một
+hằng số. `aic_env_check.py` in ra giá trị đang có hiệu lực — lấy theo nó.
+
+Bước này chạy **trước** khi rút mạng: mọi bước sau đều `HF_HUB_OFFLINE=1`, thiếu
 trọng số lúc đó là hỏng hẳn, không cứu được nếu không có mạng.
 
 ```powershell
-$env:HF_HOME="D:\hf-cache"; $env:PYTHONUTF8="1"
+$env:HF_HOME="<cache của máy này>"; $env:PYTHONUTF8="1"
 .venv\Scripts\python.exe scripts\aic_warm_cache.py          # tải, nếu thiếu
 .venv\Scripts\python.exe scripts\aic_warm_cache.py --check  # xác nhận offline, exit 0
 ```
@@ -76,7 +104,7 @@ ngày thi: *rút mạng ra thì ba arm có khởi động được không?* **Ex
 ### 1.1 — Khởi động API
 
 ```powershell
-$env:HF_HOME="D:\hf-cache"; $env:HF_HUB_OFFLINE="1"; $env:TRANSFORMERS_OFFLINE="1"; $env:AIC_OFFLINE="1"; $env:PYTHONUTF8="1"
+$env:HF_HOME="<cache của máy này>"; $env:HF_HUB_OFFLINE="1"; $env:TRANSFORMERS_OFFLINE="1"; $env:AIC_OFFLINE="1"; $env:PYTHONUTF8="1"
 .venv\Scripts\python.exe -m uvicorn backend.aic_app:app --host 127.0.0.1 --port 8010
 ```
 
@@ -109,7 +137,14 @@ $env:AIC_EXPECTED_QUERIES="<đếm số dòng của chính file đó>"
 $env:AIC_OFFICIAL_MANIFEST_SHA256=(Get-FileHash $env:AIC_OFFICIAL_MANIFEST -Algorithm SHA256).Hash.ToLower()
 ```
 
-Đối chiếu **trước khi nộp** — đếm thật, không tin trí nhớ:
+Đối chiếu **trước khi nộp** — đếm thật, không tin trí nhớ. Một lệnh làm cả việc
+đếm lẫn năm cổng còn lại (§1.0), và nó **exit 1** nếu số dòng không khớp:
+
+```powershell
+.venv\Scripts\python.exe scripts\aic_env_check.py
+```
+
+Bản thủ công tương đương, nếu muốn nhìn tận mắt:
 
 ```powershell
 (Get-Content $env:AIC_OFFICIAL_MANIFEST | Measure-Object -Line).Lines   # phải == AIC_EXPECTED_QUERIES
@@ -258,6 +293,48 @@ Duyệt lúc đó chạy trên link YouTube trỏ thẳng tới `pts_time` của
 Có thể tải **một phần**: chỉ những video đã có ảnh mới hiện ảnh, phần còn lại vẫn duyệt
 được bằng link. Cổng kiểm là từng file, không phải thư mục video.
 
+### 3.4 Frame-exact — chọn frame thật từ video (A4)
+
+Mọi thứ ở §3.3 là **lưới keyframe của BTC**, trung vị 2,16 giây một ảnh. Cửa sổ đáp
+án TRAKE "thường dưới 10 frame" = 0,40 giây ở 25 fps → khoảnh khắc đúng thường nằm
+**giữa hai ảnh**, và không thao tác sắp xếp nào chạm tới được nó.
+
+Trong khung bên phải, nút **`load ±2s`** gọi
+`GET /api/aic/filmstrip/{video_id}?center=<frame_id>` — server mở **video gốc**, giải
+mã dải frame quanh đó và trả về từng frame kèm `frame_idx` nộp được. Bấm vào một
+thumbnail = ghi thẳng `frame_idx` đó vào ô đang chọn; header đổi thành
+`… · N frame-exact` và ô đó hiện nhãn "decoded frame". Với TRAKE, chọn `E1…En`
+trước để nói đang thay khoảnh khắc nào — **số frame trong bộ không đổi**.
+
+Không tự động chạy: mỗi lần giải mã là mở file trên ổ ngoài và seek, tính bằng giây,
+trong khi `j`/`k` được bấm liên tục. Đây là nút bấm.
+
+**Khi chưa có video** (tình trạng máy này), strip trả `available:false` kèm câu lý do
+và tên biến cần đặt — không phải lỗi đỏ, vì "chưa tải 77,3 GB" khác hẳn "đã kiểm và
+không có gì".
+
+```powershell
+$env:AIC_VIDEO_DIR="<ổ chứa video BTC>"     # layout: <vid>.mp4 · Videos_L21/video/<vid>.mp4 · …
+.venv\Scripts\python.exe scripts\aic_frame_probe.py verify L21_V001 L25_V004 L24_V044 --keyframes 1,50,100
+```
+
+🔴 **Cổng chưa chạy được:** lệnh `verify` trên là bằng chứng duy nhất rằng quy ước
+`frame_id` của đội **khớp** ảnh keyframe BTC phát. Chưa có video + chưa có
+`data/keyframes` → nó exit **2 = BLOCKED**, và trạng thái đúng để ghi là
+**UNVERIFIED**, không phải PASS. Chạy nó ngay khi SSD về.
+
+⚠️ **Frame-exact và cổng `--prequal`.** `--prequal` bật `mapped-only`, tức từ chối mọi
+`frame_id` không phải keyframe BTC — luật viết từ thời cách duy nhất tạo ra id lạ là
+`--density` (bịa). Một frame người đã giải mã và nhìn tận mắt thì khác. Từ nay:
+
+```powershell
+.venv\Scripts\python.exe scripts\validate_submission.py <ranked.csv> --format aic_ranked_csv `
+  --prequal --query-manifest <manifest> --corpus-dir data/aic_corpus --allow-decoded-frames
+```
+
+Cờ này **mặc định tắt**, chỉ chấp nhận id nằm **trong khoảng frame của chính video
+đó**, và ghi mỗi dòng như vậy thành một WARNING có tên — đếm được, không im lặng.
+
 ---
 
 ## 4. Gom gói và xuất bài — thứ tự người duyệt trở thành bài nộp
@@ -274,6 +351,32 @@ Có thể tải **một phần**: chỉ những video đã có ảnh mới hiệ
 `e` (xuất một query) vẫn còn, dùng để thử nhanh — nhưng với manifest 100 query nó
 **không bao giờ** đạt `upload_ready` vì cổng coverage sẽ thiếu 99 query. Đó là hành vi
 đúng, không phải lỗi.
+
+### 4.0 Hai–ba người duyệt, một người nộp (C2)
+
+Gói nằm trong `localStorage` của **một** trình duyệt. Luật `Force_Last` nói lượt nộp
+cuối là lượt được chấm, nên **chỉ một người giữ quyền nộp** — nhưng những người kia
+vẫn phải chuyển được buổi tối của họ về máy đó.
+
+1. Mỗi máy điền ô **`operator`** (cạnh nút xuất) — tên này đi kèm file chia sẻ.
+2. Người duyệt phụ bấm **`↓ share pack`** → file `aic-pack_<thời-điểm>_<tên>.json`.
+   Cùng một khối lượng công việc luôn cho **byte giống hệt nhau** bất kể duyệt theo
+   thứ tự nào, nên hai gói so sánh được bằng `diff`.
+3. Máy giữ quyền nộp bấm **`↑ import pack`** và chọn file đó.
+
+Ba luật của bước nhập, đều là cố ý:
+
+* **Hỏng một dòng thì không nhập gì cả.** Nhập một phần trông y hệt nhập đủ trên màn
+  hình, mà thứ đang nhập một phần là bài nộp.
+* **Không bao giờ ghi đè im lặng.** Query mà cả hai cùng duyệt được liệt kê ra
+  (`… already reviewed here, kept mine: q104, q117`) và **giữ bản của máy nhận**.
+  Muốn lấy bản của họ thì bấm thêm **`take theirs for the conflicts`** — một hành
+  động riêng, có chủ ý.
+* Nhập xong, gói hợp nhất vẫn đi qua đúng **Assemble all** và đúng bốn cổng ở §4.
+
+> Cái này **chưa được diễn tập với người thật**. Đã kiểm bằng test (round-trip,
+> deterministic bytes, 12 dạng file hỏng, hợp nhất 3 operator) nhưng chưa có buổi
+> chạy thử 2–3 máy — xếp vào PENDING_MANUAL, nên làm trong buổi diễn tập 18–19/8.
 
 UI **không bao giờ** tự dựng byte bài nộp: nó gửi thứ tự đã duyệt sang
 `/api/aic/export`, endpoint này gọi đúng
@@ -522,8 +625,11 @@ hoặc ~20 phút nếu mọi query đều chạy NMT sống. Cả hai đều v�
 
 ## 9. Checklist trước khi upload
 
+- [ ] `scripts\aic_env_check.py` **exit 0** (§1.0) — chạy lại sau khi đặt manifest BTC
 - [ ] `/api/aic/status`: 3/3 tower nóng, không `load_error`
 - [ ] Mọi query trong manifest đã được duyệt và đã bấm `a` — thanh pack đếm đủ N
+- [ ] Nếu có người duyệt phụ: pack của họ đã **import** và mọi conflict đã được quyết
+      (§4.0) — đọc dòng `imported N … kept mine: …`, đừng bỏ qua nó
 - [ ] Không banner **STALE REVIEW** ở query nào khi bấm `a`
 - [ ] Không banner **NOT SAVED TO THIS BROWSER** (nếu có: gói chỉ sống trong tab này)
 - [ ] Ô manifest là **đúng** `data/eval/query_manifest_btc.jsonl` (không phải bản copy,

@@ -161,6 +161,69 @@ liệu/quyết định người**.
 
 ---
 
+## Cập nhật 2026-08-12 (đợt 6b) — "densify" và "frame thật" là hai việc khác nhau
+
+Hai kết luận trong chính tài liệu này trông như mâu thuẫn:
+
+* §"🔴 Phát hiện lớn nhất" (2026-08-08) kết luận mapped-only **chặn cứng TRAKE ở
+  ~30,8%/event** và gọi "bật nội suy cho TRAKE" là **P0**.
+* [Plan32_Final_Report.md](_archive/Plan32_Final_Report.md) §145-151 đo xong và **bác bỏ**:
+  TRAKE density 1 → 0,0656 · 3 → 0,0624 · 5 → 0,0480; KIS 0,5240 → 0,5200.
+
+Chúng **không mâu thuẫn** — chúng nói về hai thứ bị đặt chung một cái tên:
+
+| | `--density` (cái đã bị bác) | Frame-exact (cái §"Phát hiện lớn nhất" thật sự cần) |
+|---|---|---|
+| Làm gì | Bịa thêm `frame_id` **quanh** một keyframe đã có | **Giải mã frame thật** từ video gốc |
+| Thông tin mới | **Không có** — không feature, không ảnh, không ai nhìn | Có: pixel thật, chỉ số thật, người xác nhận |
+| Hệ quả | Rải 100 slot ra loãng → **mất điểm** (đã đo) | Đưa xác suất trúng cửa sổ 10-frame từ 31% lên gần 100% |
+| Chi phí | 0 | Cần video trên đĩa (**77,3 GB**) |
+
+**Chốt:** `--density` bị bác **đúng**, default giữ **1**. Nhưng **trần ~30,8% vẫn còn
+nguyên** — nó là trần độ phân giải dữ liệu, không phải trần model — và đường duy nhất
+phá được là giải mã video tại chỗ. BTC cho phép tường minh: *"Dữ liệu thi chính thức
+là Video; các thành phần còn lại chỉ nhằm mục đích hỗ trợ"*.
+
+**Đã cắm 2026-08-12 (code, chưa có video để nghiệm thu):** `backend/aic/frames.py` +
+`scripts/aic_frame_probe.py` (probe + cổng parity) · `GET /api/aic/filmstrip/{video_id}`
++ `GET /api/aic/videoframe/{video_id}/{frame_idx}` · dải chọn frame trong
+`FrameReviewPanel` ghi thẳng `frame_idx` vào ô sẽ nộp · `--allow-decoded-frames` cho
+`--prequal` (mặc định tắt; mapped-only viết từ thời id lạ chỉ có thể do `--density` bịa
+ra, nên nó từ chối luôn cả frame người vừa nhìn tận mắt).
+
+🔴 **Chưa nghiệm thu được:** cổng quyết định là *ảnh giải mã tại `frame_idx` phải khớp
+ảnh keyframe BTC phát*, trên ≥3 video khác fps. Máy này **không có** video (77,3 GB)
+lẫn `data/keyframes` (~200 GB) → `aic_frame_probe.py verify` exit **2 = BLOCKED**.
+Trạng thái đúng là **UNVERIFIED**, không phải PASS. Cái đã chứng minh được tại chỗ là
+nửa còn lại của quy ước — *giải mã tại chỉ số N trả về đúng frame thứ N* — trên video
+tự dựng, kèm một negative control (`tests/test_aic_frame_probe.py`).
+
+### Khoảng cách keyframe — chốt **một** con số
+
+Tài liệu này (§"Phát hiện lớn nhất") ghi "median 56 frame ≈ 2,24 s"; một bản kế hoạch
+khác ghi "4,0 s". Đo lại 2026-08-12, lệnh tái lập được:
+
+```powershell
+$env:PYTHONUTF8="1"
+.venv\Scripts\python.exe -c "import statistics,sys; sys.path.insert(0,'.'); from backend.aic.keyframe_map import KeyframeMap; km=KeyframeMap.load(); g=[(b.frame_idx-a.frame_idx)/v.fps for v in km.iter_videos() for a,b in zip(v.keyframes, v.keyframes[1:])]; q=statistics.quantiles(g,n=4); print(len(g), round(statistics.median(g),3), round(statistics.mean(g),3), round(q[0],3), round(q[2],3))"
+```
+
+Output thật (2026-08-12, PowerShell):
+
+```
+176448 2.16 2.648 1.04 4.4
+```
+
+Tức **873 video · 177.321 keyframe · 176.448 cặp liền kề** (gồm 614 cặp cách nhau
+0 frame) → **trung vị 2,16 giây**, trung bình 2,65 s, tứ phân vị 1,04 / 2,16 / 4,40 s.
+Tính theo frame: trung vị **56 frame**, trung bình 69,3.
+
+→ Con số dùng từ nay là **2,16 giây**. "4,0 s" là **sai** (4,40 s là tứ phân vị 3, không
+phải trung vị). "2,24 s" là 56 frame chia cho 25 fps — đúng cho video 25 fps, nhưng
+batch 1 có 4 mức fps nên phải lấy trung vị của chính đại lượng giây.
+
+---
+
 ## Nhóm A — Chờ BTC trả lời (không thể tự quyết)
 
 > **Cập nhật 2026-08-08 — nghiên cứu luật AIC 2025 đã gỡ phần lớn nhóm này.**
@@ -192,9 +255,16 @@ liệu/quyết định người**.
   bằng `.venv/Scripts/python.exe -m pytest -q`. Con số "449 pass / 1 fail
   (`test_ocr.py` thiếu cv2)" ghi trước đó là do chạy nhầm **python hệ thống**
   (3.14, không có cv2); venv project có `cv2 4.13.0`, `test_ocr.py` pass.
-- **Chặn bởi:** còn lại là xác nhận spec 2026 không đổi so với 2025, và **tên
-  file**: mapping `query_id → <N>` (`q101` → `query-101-kis.csv`) là suy đoán,
-  phải đối chiếu tên query BTC phát thật.
+- **Cập nhật 2026-08-12 — phần "spec" hạ xuống 🟢:** Codabench comp. **10187**
+  (AIC 2025 Bảng A, API công khai) xác nhận nguyên văn spec 2025, và người dùng
+  xác nhận format 2026 giống 2025 (tăng độ khó/đa dạng, không đổi định dạng).
+  ⚠️ Đây là **sự thật lịch sử 2025 + xác nhận nội bộ**, *chưa* phải văn bản BTC
+  2026 về định dạng nộp — PDF 6 trang không nói một chữ nào về định dạng file.
+- **Chặn bởi:** không còn chặn về *spec*. Còn lại hai thứ: **burn-in thật trên
+  portal** (chưa ai upload lần nào — xem C1 trong
+  [Prequal_21Aug_Readiness_Final_Report.md](Prequal_21Aug_Readiness_Final_Report.md)),
+  và **tên file**: mapping `query_id → <N>` (`q101` → `query-101-kis.csv`) là suy
+  đoán, phải đối chiếu tên query BTC phát thật.
 - **Acceptance:** byte/schema parity với sample BTC; upload dry-run thành công; thêm versioned official adapter.
 
 ### P0-02 (phần còn lại) — Q&A matcher parity với BTC
@@ -232,12 +302,12 @@ liệu/quyết định người**.
 
 | Q | Nội dung | Trạng thái mới |
 |---|---|---|
-| Q-01 | Range width mỗi task | 🔴 **vẫn hở** — xác nhận **có** range `[s,e]`, không rõ rộng bao nhiêu. Đây là biến chặn P0-06/densify. |
+| Q-01 | Range width mỗi task | 🔴 **vẫn hở** (2026-08-12: không đổi) — xác nhận **có** range `[s,e]`, không rõ rộng bao nhiêu. Bằng chứng mới làm câu hỏi *cụ thể hơn* chứ không đóng nó: chính PDF BTC cho ví dụ **KIS `[500,510]` = 11 frame** nhưng **Q&A `[800,900]` = 101 frame** — lệch gần 10 lần, và chỉ TRAKE có phát biểu chung ("thường dưới 10 frame"). Nếu cửa sổ KIS thật cũng hẹp như ví dụ của nó thì **KIS cũng dính trần ~31%**, tức Track A không phải tuỳ chọn. Câu 1 trong [thư gửi BTC](btc_email_questions_2026-08-09.md) hỏi đúng chỗ này; **thư chưa gửi**. |
 | Q-02 | Duplicate answer policy | 🟡 luật không nêu phạt; Final Score lấy `max` trên top-k nên trùng chỉ **phí slot**, không trừ điểm. |
 | Q-04 | Duplicate frame policy | 🟡 như Q-02. |
 | Q-06 | Thuật toán khớp answer Q&A | 🔴 **vẫn hở** — luật 2025 tự mâu thuẫn: một chỗ "so sánh dưới dạng chuỗi chính xác", chỗ khác "chính xác về mặt ngữ nghĩa". Giữ `exact` mặc định + `provisional` sau cờ là đúng. |
 | Q-07 | Batch 2 schema/order/release | 🔴 không có thông tin 2026. 🟡 quy mô 2025 = **1.478 video / 324 giờ** → batch 2 ước ~600 video nữa (batch 1 = 873). |
-| Q-09 | Runtime/memory/file/deadline | 🟢 **phần lớn đã có** — xem mục "Nhịp nộp bài" dưới. |
+| Q-09 | Runtime/memory/file/deadline | 🟢 **có số chính xác từ API Codabench 10187** — bảng nhịp nộp dưới, cộng bảng đối chiếu ở [aic2026_official_rules_digest.md §5](../Competition/aic2026_official_rules_digest.md). Vẫn là **lịch 2025**; ngày/giờ 2026 (19g30 21/8, 28/8, 4/9) đến từ group BTC, còn *độ dài mỗi đợt* và *số lượt* thì chưa. |
 
 #### Q-09 — nhịp nộp bài và giới hạn (luật 2025) 🟡
 Sơ tuyển 2025 có **3 gói query**, mỗi gói **3 lượt nộp**, cộng một phase
@@ -256,7 +326,7 @@ Ba rủi ro vận hành, mức nghiêm trọng cao:
 
 ## Nhóm B — Chờ dữ liệu / model / artifact thật
 
-Artifact BTC batch 1 (`map-keyframes`, `clip-features-32`, `media-info`) đã có trong workspace. `data/aic_corpus` đã được rebuild sau B2 (exact command `py pipelines/build_aic_corpus.py`, exit 0, `meta.json` mới có `schema_version=2` + `features_sha256`/`rows_sha256`, số liệu `n_rows=177321 / n_videos=873 / n_shots=80760 / dim=512`). **Ngoại lệ `objects`:** bản `objects-aic25-b1` tải về chỉ có 7/873 video (xem `### P0-05 residual`), nên kênh object boost hiện gần như trơ — chưa được coi là "có đủ artifact". Các mục dưới đây chỉ còn block bởi dependency cụ thể được nêu trong từng finding; không còn được quy chung thành “thiếu raw batch 1”.
+Artifact BTC batch 1 (`map-keyframes`, `clip-features-32`, `media-info`) đã có trong workspace. `data/aic_corpus` đã được rebuild sau B2 (exact command `py pipelines/build_aic_corpus.py`, exit 0, `meta.json` mới có `schema_version=2` + `features_sha256`/`rows_sha256`, số liệu `n_rows=177321 / n_videos=873 / n_shots=80760 / dim=512`). ~~**Ngoại lệ `objects`:** bản `objects-aic25-b1` tải về chỉ có 7/873 video, nên kênh object boost hiện gần như trơ.~~ **Sai từ 2026-08-07, xoá 2026-08-12:** `objects-aic25-b1` đã tải lại **đủ 873/873 video** (177.321 file JSON, `objects.jsonl` = 168.470 row, coverage 100%, không còn WARNING) — chính file này đã ghi việc đó ở `### P0-05 residual` bên dưới trong khi đoạn mở đầu vẫn giữ con số cũ, tức tài liệu tự mâu thuẫn suốt 5 ngày. Ảnh hưởng thật của kênh object đo trên 100 query: **+0,002 (EN) / +0,006 (VI)**. Các mục dưới đây chỉ còn block bởi dependency cụ thể được nêu trong từng finding; không còn được quy chung thành "thiếu raw batch 1".
 
 ### P1-01 — TRAKE full-rate decode (Tier-3)
 - **Chặn bởi:** video gốc BTC có nhưng chưa đưa vào lượt test này vì dung lượng; đồng thời chưa có GT event thật để đánh giá.
