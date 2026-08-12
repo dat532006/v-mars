@@ -288,6 +288,72 @@ class RunTrakeQueryIntegrationTests(unittest.TestCase):
         self.assertEqual(len({a.video_id for a in no_reserve}), 1)
         self.assertEqual(len({a.video_id for a in with_reserve}), 2)
 
+    def test_density_without_a_reserve_warns_that_it_is_deleting_the_hedge(self) -> None:
+        """R7-04 (Codex F-TRK-001): two features that cancel must say so.
+
+        ``--density 3`` and the hedge silently annihilated each other — the
+        densified primary took all 100 slots, leaving one video per query on all
+        7 BTC TRAKE queries, and the only runtime warning talked about
+        interpolated frame ids. An operator reading the output had no way to know
+        the protection against a wrong stage-1 winner had just been removed.
+        """
+        import subprocess
+
+        repo_root = Path(__file__).resolve().parent.parent
+        queries = repo_root / "tests" / "_trake_warn_queries.jsonl"
+        try:
+            queries.write_text('{"id": "t1", "events": ["a", "b"]}\n', encoding="utf-8")
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(repo_root / "scripts" / "aic_trake.py"),
+                    "--event",
+                    "a",
+                    "--density",
+                    "3",
+                    "--corpus-dir",
+                    str(repo_root / "does_not_exist"),
+                ],
+                capture_output=True,
+                text=True,
+                cwd=repo_root,
+            )
+        finally:
+            queries.unlink(missing_ok=True)
+
+        # The corpus load fails right after the warnings print — which is the
+        # point: the warning has to reach the operator before any work happens,
+        # not after a 20-minute run.
+        self.assertIn("deletes the hedge", result.stdout)
+        self.assertIn("--min-slots-per-video 15", result.stdout)
+
+    def test_density_with_a_reserve_does_not_warn(self) -> None:
+        """The warning must be about the actual conflict, not about --density."""
+        import subprocess
+
+        repo_root = Path(__file__).resolve().parent.parent
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(repo_root / "scripts" / "aic_trake.py"),
+                "--event",
+                "a",
+                "--density",
+                "3",
+                "--min-slots-per-video",
+                "15",
+                "--corpus-dir",
+                str(repo_root / "does_not_exist"),
+            ],
+            capture_output=True,
+            text=True,
+            cwd=repo_root,
+        )
+
+        self.assertNotIn("deletes the hedge", result.stdout)
+        # The Q-05 provenance warning is unconditional and still fires.
+        self.assertIn("interpolates frame_ids", result.stdout)
+
     def test_slot_budget_never_oversubscribes(self) -> None:
         from scripts.aic_trake import slot_budget
 

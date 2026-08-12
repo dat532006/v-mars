@@ -381,6 +381,25 @@ def main() -> None:
             f"[aic_trake] WARNING: --density {args.density} interpolates frame_ids with no "
             "shipped keyframe; BTC may reject them (Q-05). Use --density 1 for mapped-only."
         )
+        # R7-04 (Codex F-TRK-001): the second warning nobody was getting. On all
+        # 7 BTC TRAKE queries, --density 3 inflated the top video's candidate
+        # pool enough to fill all 100 slots, leaving exactly ONE video per query
+        # — the hedge silently deleted (runs/trake_dense.csv, one distinct video
+        # per query, against two at --density 1). Adding a reserve brought it
+        # back (runs/trake_dense_reserve.csv). Two features that quietly cancel
+        # must say so; the operator is trading away the protection against
+        # stage 1 picking the wrong video, and until there is real TRAKE ground
+        # truth nobody knows whether the trade pays.
+        hedging = args.hedge_second_video and args.hedge_videos > 1
+        if hedging and args.min_slots_per_video == 0:
+            print(
+                f"[aic_trake] WARNING: --density {args.density} with "
+                f"--hedge-videos {args.hedge_videos} and --min-slots-per-video 0: the top "
+                f"video's densified candidates can take all {MAX_SLOTS} slots, which "
+                f"deletes the hedge (measured: 1 distinct video per query on all 7 BTC "
+                f"TRAKE queries). Pass --min-slots-per-video 15 to reserve slots for the "
+                f"other videos, or --density 1 to keep the hedge as-is."
+            )
 
     if not args.queries_file and not args.event:
         parser.error("provide a queries file or repeated --event flags")
@@ -458,6 +477,22 @@ def main() -> None:
         # so a Vietnamese-capable tower (auto/multilingual/siglip) passes and an
         # English-only one stops instead of silently scoring zero.
         require_vietnamese_capable(encoder, vi_query_ids)
+
+    # R7-04: how many videos each query actually hedges across, printed for every
+    # run. The hedge is the protection against stage 1 picking the wrong video,
+    # and "1" means there is none left — a fact that was previously only visible
+    # by post-processing the CSV, which is how --density deleted it unnoticed.
+    distinct = {qid: len({a.video_id for a in answers}) for qid, answers in query_answers.items()}
+    if distinct:
+        collapsed = sorted(qid for qid, n in distinct.items() if n < 2)
+        summary = ", ".join(f"{qid}={n}" for qid, n in sorted(distinct.items()))
+        print(f"[aic_trake] distinct videos per query: {summary}")
+        if collapsed:
+            print(
+                f"[aic_trake] WARNING: {len(collapsed)}/{len(distinct)} query(ies) ended up "
+                f"with ONE video and no hedge: {', '.join(collapsed[:8])}"
+                f"{' ...' if len(collapsed) > 8 else ''}"
+            )
 
     out_path = export_answers_aic_ranked_csv(query_answers, args.output)
     print(f"[aic_trake] wrote {out_path} ({len(query_answers)} queries)")
