@@ -198,6 +198,12 @@ class AicExportAnswer(BaseModel):
     #: TRAKE only: the whole event tuple. Empty means ``[frame_id]``.
     frame_ids: list[int] = Field(default_factory=list, max_length=MAX_TRAKE_EVENTS)
     answer_text: str = ""
+    #: A4: set by the UI when this row's frame came from a decode the operator
+    #: looked at (``framePick.pickFrame``), not just a re-ranked keyframe. The
+    #: only signal that lets ``--allow-decoded-frames`` tell a real decode
+    #: apart from a ``--density`` guess — both are a bare integer between two
+    #: keyframes, and nothing about the number itself carries that distinction.
+    picked_frame: bool = False
 
     @field_validator("video_id")
     @classmethod

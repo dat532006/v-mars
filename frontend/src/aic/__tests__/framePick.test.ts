@@ -103,7 +103,13 @@ describe("export parity", () => {
   it("carries the picked frame into the /export rows for KIS", () => {
     const answers = slotsToAnswers(pickFrame([slot()], 0, 3017), "kis", "");
     assert.deepEqual(answers, [
-      { video_id: "L21_V001", frame_id: 3017, frame_ids: [3017], answer_text: "" },
+      {
+        video_id: "L21_V001",
+        frame_id: 3017,
+        frame_ids: [3017],
+        answer_text: "",
+        picked_frame: true,
+      },
     ]);
   });
 
@@ -127,6 +133,7 @@ describe("export parity", () => {
   it("exports the engine's frame untouched when nothing was picked", () => {
     const answers = slotsToAnswers([slot()], "kis", "");
     assert.equal(answers[0].frame_id, 3000);
+    assert.equal(answers[0].picked_frame, false);
   });
 });
 

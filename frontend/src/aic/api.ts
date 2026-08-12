@@ -109,6 +109,14 @@ export interface ExportAnswer {
   /** TRAKE only: the whole event tuple. Omitted means `[frame_id]`. */
   frame_ids?: number[];
   answer_text: string;
+  /**
+   * A4: this row carries a frame the operator decoded from the source video
+   * and looked at, not just a re-ranked keyframe. Threaded into the export's
+   * decoded-frames provenance log — the only thing that lets
+   * `--allow-decoded-frames` tell a real decode apart from a `--density`
+   * guess, since both are a bare integer between two keyframes.
+   */
+  picked_frame?: boolean;
 }
 
 export interface ExportQuery {

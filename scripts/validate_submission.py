@@ -205,6 +205,21 @@ def _load_corpus_membership(
     return videos, mapped, ranges
 
 
+def _load_decoded_frames_log(path: str | Path) -> set[tuple[str, int]]:
+    """``{(video_id, frame_id)}`` an operator actually decoded and looked at.
+
+    Written by ``/api/aic/export`` next to the ranked CSV as
+    ``<ranked_csv>.decoded_frames.json`` — see ``picked_frame`` on
+    ``AicExportAnswer`` and ``framePick.pickFrame``. This is the provenance
+    ``--allow-decoded-frames`` checks: the video's keyframe span alone cannot
+    distinguish a real decode from a ``--density`` guess, because both are a
+    bare integer inside that same span.
+    """
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    pairs = data.get("decoded_frames", [])
+    return {(str(video_id), int(frame_id)) for video_id, frame_id in pairs}
+
+
 def validate_aic_ranked_csv(
     filepath: str,
     *,
@@ -212,6 +227,7 @@ def validate_aic_ranked_csv(
     corpus_dir: str | Path | None = None,
     mapped_only: bool = False,
     allow_decoded_frames: bool = False,
+    decoded_frames_log: str | Path | None = None,
     expect_slots: int | None = None,
     strict_slots: bool = False,
 ) -> dict[str, Any]:
@@ -241,13 +257,23 @@ def validate_aic_ranked_csv(
     - under ``mapped_only``, every ``(video_id, frame_id)`` is a real keyframe
       frame index (P0-06 — interpolated ids are rejected until BTC confirms Q-05).
     - under ``allow_decoded_frames`` (only meaningful with ``mapped_only``), an
-      id that is **not** a keyframe is accepted when it falls inside that
-      video's own span of keyframe indices, and is reported as a warning naming
-      the row. This is the A4 frame-exact path: a frame a human decoded from the
-      source video and looked at is not the same object as an interpolated
-      integer, and ``mapped_only`` — written when the only way to produce a
-      non-keyframe id was ``--density`` — cannot tell them apart. It stays off
-      by default, so nothing changes for a pack that did not use the filmstrip.
+      id that is **not** a keyframe is accepted when it (a) falls inside that
+      video's own span of keyframe indices, *and* (b) is listed in
+      ``decoded_frames_log`` as a frame the operator actually decoded and
+      looked at (A4, ``/api/aic/export``'s ``<ranked_csv>.decoded_frames.json``
+      sidecar). Accepted rows are reported as a warning naming the row.
+
+      The span check alone is not enough to gate this: ``--density`` fills
+      slots with an interpolated integer strictly between two keyframes of the
+      same video (``backend/aic/densify.py``), which is exactly the shape of
+      id the span check accepts. Without the log, ``--allow-decoded-frames``
+      would silently readmit every ``--density`` guess — the thing
+      ``mapped_only`` exists to hold back until BTC confirms Q-05 — under a
+      flag whose name and warning text claim it is only letting through real
+      decodes. The log is what actually tells the two apart: a ``--density``
+      id is pure arithmetic and never passes through ``framePick.pickFrame``,
+      so it never lands in the log. Off by default, so nothing changes for a
+      pack that did not use the filmstrip.
     """
     path = Path(filepath)
     if mapped_only and corpus_dir is None:
@@ -256,6 +282,11 @@ def validate_aic_ranked_csv(
         # Without mapped_only nothing rejects a non-keyframe id in the first
         # place, so the flag would be a no-op that reads like a safety decision.
         raise ValueError("allow_decoded_frames=True only applies with mapped_only=True")
+    if allow_decoded_frames and not decoded_frames_log:
+        # Without a log this degrades to "accept any id in the video's
+        # keyframe span", which is indistinguishable from a --density guess —
+        # see the docstring above. That is not what this flag is for.
+        raise ValueError("allow_decoded_frames=True requires decoded_frames_log")
     if strict_slots and expect_slots is None:
         raise ValueError("strict_slots=True requires expect_slots")
     errors: list[dict] = []
@@ -314,6 +345,15 @@ def validate_aic_ranked_csv(
             corpus_videos, corpus_mapped, corpus_ranges = _load_corpus_membership(corpus_dir)
         except Exception as e:  # noqa: BLE001 - surface any corpus load failure as an error
             errors.append({"row": 0, "field": "corpus", "message": f"corpus load failed: {e}"})
+
+    decoded_frames: set[tuple[str, int]] = set()
+    if allow_decoded_frames and decoded_frames_log is not None:
+        try:
+            decoded_frames = _load_decoded_frames_log(decoded_frames_log)
+        except Exception as e:  # noqa: BLE001 - surface any log load failure as an error
+            errors.append(
+                {"row": 0, "field": "decoded_frames_log", "message": f"decoded frames log load failed: {e}"}
+            )
 
     by_query: dict[str, list[tuple[int, dict]]] = {}
     for i, row in enumerate(rows):
@@ -380,6 +420,7 @@ def validate_aic_ranked_csv(
                     corpus_ranges,
                     mapped_only,
                     allow_decoded_frames,
+                    decoded_frames,
                 )
         else:
             errors.append({"row": i + 2, "field": "frame_id", "message": "Empty frame_id"})
@@ -472,6 +513,7 @@ def validate_aic_prequal_csv(
     manifest: dict[str, dict[str, Any]],
     corpus_dir: str | Path,
     allow_decoded_frames: bool = False,
+    decoded_frames_log: str | Path | None = None,
     expect_slots: int | None = None,
     strict_slots: bool = False,
 ) -> dict[str, Any]:
@@ -480,7 +522,9 @@ def validate_aic_prequal_csv(
     ``allow_decoded_frames`` is the one relaxation, and it is off by default:
     with the A4 filmstrip an operator can now submit a frame index that is real
     but is not one of BTC's keyframes, which the mapped-only rule was written
-    before and therefore reads as fabricated.
+    before and therefore reads as fabricated. ``decoded_frames_log`` is
+    required alongside it — see ``validate_aic_ranked_csv`` for why the video's
+    keyframe span alone cannot carry that distinction.
     """
     result = validate_aic_ranked_csv(
         filepath,
@@ -488,6 +532,7 @@ def validate_aic_prequal_csv(
         corpus_dir=corpus_dir,
         mapped_only=True,
         allow_decoded_frames=allow_decoded_frames,
+        decoded_frames_log=decoded_frames_log,
         expect_slots=expect_slots,
         strict_slots=strict_slots,
     )
@@ -510,6 +555,7 @@ def _check_type_and_corpus(
     corpus_ranges: dict[str, tuple[int, int]],
     mapped_only: bool,
     allow_decoded_frames: bool = False,
+    decoded_frames: set[tuple[str, int]] | None = None,
 ) -> None:
     """Per-row type/cardinality (manifest) and membership (corpus) checks."""
     if manifest is not None and qid in manifest:
@@ -550,21 +596,32 @@ def _check_type_and_corpus(
                 if (video_id, fid) in corpus_mapped:
                     continue
                 lo, hi = corpus_ranges.get(video_id, (0, -1))
-                if allow_decoded_frames and lo <= fid <= hi:
-                    # Inside the video's own span of keyframe indices, so this
-                    # is an index the video actually has. Never silent: an
-                    # operator reading the warning list can count how many rows
-                    # rest on a decode rather than on a shipped keyframe.
+                in_span = lo <= fid <= hi
+                # Both conditions matter, not just span: --density fills slots
+                # with an interpolated integer strictly between two keyframes
+                # of the same video (backend/aic/densify.py), which is exactly
+                # the shape of id the span check alone would accept. The log
+                # is what tells a --density guess apart from a real A4 decode
+                # — a guess is pure arithmetic and never passes through
+                # framePick.pickFrame, so it never appears there.
+                in_log = allow_decoded_frames and decoded_frames is not None and (
+                    (video_id, fid) in decoded_frames
+                )
+                if allow_decoded_frames and in_span and in_log:
+                    # Never silent: an operator reading the warning list can
+                    # count how many rows rest on a decode rather than on a
+                    # shipped keyframe.
                     warnings.append(
                         f"{qid}: {video_id}:{fid} is a decoded (non-keyframe) frame_id "
                         f"inside [{lo},{hi}] at row {row_no}"
                     )
                     continue
-                detail = (
-                    f" and is outside that video's frame span [{lo},{hi}]"
-                    if allow_decoded_frames
-                    else ""
-                )
+                if allow_decoded_frames and not in_span:
+                    detail = f" and is outside that video's frame span [{lo},{hi}]"
+                elif allow_decoded_frames:
+                    detail = " and is not in the decoded-frames log (never passed through A4)"
+                else:
+                    detail = ""
                 errors.append(
                     {
                         "row": row_no,
@@ -983,10 +1040,18 @@ def main() -> None:
     parser.add_argument(
         "--allow-decoded-frames",
         action="store_true",
-        help="aic_ranked_csv only (needs --mapped-only or --prequal): accept a frame_id "
-        "that is not a BTC keyframe when it lies inside that video's own frame span — "
-        "the A4 filmstrip path, where a human picked a real decoded frame. Each such "
-        "row is reported as a warning. Off by default",
+        help="aic_ranked_csv only (needs --mapped-only or --prequal, and "
+        "--decoded-frames-log): accept a frame_id that is not a BTC keyframe when it "
+        "lies inside that video's own frame span AND is listed in the decoded-frames "
+        "log — the A4 filmstrip path, where a human picked a real decoded frame. The "
+        "span alone cannot tell that apart from a --density guess, which is why the "
+        "log is required. Each accepted row is reported as a warning. Off by default",
+    )
+    parser.add_argument(
+        "--decoded-frames-log",
+        help="aic_ranked_csv only (required by --allow-decoded-frames): path to the "
+        "<ranked_csv>.decoded_frames.json sidecar /api/aic/export writes, listing the "
+        "(video_id, frame_id) pairs an operator actually decoded and picked via A4",
     )
     parser.add_argument(
         "--expect-slots",
@@ -1013,6 +1078,7 @@ def main() -> None:
         "--corpus-dir": args.corpus_dir is not None,
         "--mapped-only": args.mapped_only,
         "--allow-decoded-frames": args.allow_decoded_frames,
+        "--decoded-frames-log": args.decoded_frames_log is not None,
         "--expect-slots": args.expect_slots is not None,
         "--strict-slots": args.strict_slots,
         "--prequal": args.prequal,
@@ -1036,6 +1102,8 @@ def main() -> None:
         parser.error("--mapped-only requires --corpus-dir")
     if args.allow_decoded_frames and not (args.mapped_only or args.prequal):
         parser.error("--allow-decoded-frames requires --mapped-only or --prequal")
+    if args.allow_decoded_frames and not args.decoded_frames_log:
+        parser.error("--allow-decoded-frames requires --decoded-frames-log")
     if args.strict_slots and args.expect_slots is None:
         parser.error("--strict-slots requires --expect-slots")
     if args.prequal:
@@ -1059,6 +1127,7 @@ def main() -> None:
                 manifest=manifest,
                 corpus_dir=args.corpus_dir,
                 allow_decoded_frames=args.allow_decoded_frames,
+                decoded_frames_log=args.decoded_frames_log,
                 expect_slots=args.expect_slots,
                 strict_slots=args.strict_slots,
             )
@@ -1069,6 +1138,7 @@ def main() -> None:
                 corpus_dir=args.corpus_dir,
                 mapped_only=args.mapped_only,
                 allow_decoded_frames=args.allow_decoded_frames,
+                decoded_frames_log=args.decoded_frames_log,
                 expect_slots=args.expect_slots,
                 strict_slots=args.strict_slots,
             )

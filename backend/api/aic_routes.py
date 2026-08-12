@@ -758,6 +758,21 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
                 KISAnswer(a.video_id, a.frame_id) for a in entry.answers
             ]
 
+    # A4 provenance: every (video_id, frame_id) the operator actually decoded
+    # and picked, across all queries. This is the set --allow-decoded-frames
+    # checks against — a --density guess never passes through pickFrame, so it
+    # never lands here, which is what lets the validator tell the two apart
+    # even though both are a bare integer between two keyframes.
+    decoded_frames = sorted(
+        {
+            (a.video_id, frame_id)
+            for entry in request.queries
+            for a in entry.answers
+            if a.picked_frame
+            for frame_id in a.frames
+        }
+    )
+
     out_dir = _new_export_dir(request.label, debug=request.debug_export)
 
     ranked_csv = out_dir / "reviewed_ranked.csv"
@@ -775,6 +790,17 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
         export_answers_aic_ranked_csv(query_answers, ranked_csv)
     except (ValueError, TypeError) as exc:
         raise HTTPException(status_code=422, detail=f"export rejected: {exc}") from exc
+
+    # Sidecar, not a submission file: export_answers_aic_official builds the zip
+    # from the exact list of CSVs it just wrote (backend/aic/submission.py), so
+    # this never rides along into the BTC upload regardless of write order.
+    # Written unconditionally — an empty list is a legitimate answer ("nobody
+    # decoded anything this pack") and its absence should never read as that.
+    decoded_frames_log = ranked_csv.with_name(ranked_csv.stem + ".decoded_frames.json")
+    decoded_frames_log.write_text(
+        json.dumps({"decoded_frames": [[vid, fid] for vid, fid in decoded_frames]}, indent=2),
+        encoding="utf-8",
+    )
 
     manifest = load_query_manifest(str(manifest_path)) if manifest_path is not None else None
     verdict = validate_official_submission(
@@ -886,6 +912,13 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
                 "require_complete": request.require_complete,
                 "validator": verdict,
                 "ranked_validator": ranked,
+                # A4: pass this to validate_submission.py --decoded-frames-log
+                # alongside --allow-decoded-frames when running --prequal on
+                # ranked_csv. Named here, not just left as a file next to the
+                # CSV, so an operator reading the manifest sees the count
+                # rather than having to notice a second file exists.
+                "decoded_frames_log": decoded_frames_log.name,
+                "decoded_frames_count": len(decoded_frames),
             },
             ensure_ascii=False,
             indent=2,

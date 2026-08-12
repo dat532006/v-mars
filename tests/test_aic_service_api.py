@@ -526,6 +526,67 @@ def test_export_round_trip_is_upload_ready_when_complete(client, tmp_path, monke
     assert len(body["zip_sha256"]) == 64
 
 
+def test_export_writes_a_decoded_frames_log_for_picked_rows_only(
+    client, tmp_path, monkeypatch
+) -> None:
+    """A4 provenance: only rows the operator actually decode-picked land in the log.
+
+    ``--allow-decoded-frames`` (scripts/validate_submission.py) checks this
+    sidecar because the video's keyframe span alone cannot tell a real A4
+    decode apart from a --density guess — both are a bare integer between two
+    keyframes. If ``picked_frame`` stopped reaching this file, that gate would
+    silently degrade back to a span-only check.
+    """
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    manifest = _manifest(tmp_path, ["q101", "q102"], monkeypatch)
+
+    body = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [
+                _export_query(
+                    "q101",
+                    [{"video_id": "L21_V001", "frame_id": 1326, "picked_frame": True}],
+                ),
+                # Not picked: a keyframe id from the engine, same as any other row.
+                _export_query("q102", [{"video_id": "L21_V001", "frame_id": 1281}]),
+            ],
+            "manifest_path": str(manifest),
+        },
+    ).json()
+
+    ranked_csv = Path(body["ranked_csv"])
+    log_path = ranked_csv.with_name(ranked_csv.stem + ".decoded_frames.json")
+    assert log_path.is_file()
+    logged = json.loads(log_path.read_text(encoding="utf-8"))
+    assert logged["decoded_frames"] == [["L21_V001", 1326]]
+
+    manifest_json = json.loads((Path(body["out_dir"]) / "export_manifest.json").read_text())
+    assert manifest_json["decoded_frames_count"] == 1
+    assert manifest_json["decoded_frames_log"] == log_path.name
+
+
+def test_export_writes_an_empty_decoded_frames_log_when_nothing_was_picked(
+    client, tmp_path, monkeypatch
+) -> None:
+    """The sidecar always exists — its absence must never be mistaken for 'nothing decoded'."""
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    manifest = _manifest(tmp_path, ["q101"], monkeypatch)
+
+    body = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [_export_query("q101", [{"video_id": "L21_V001", "frame_id": 1000}])],
+            "manifest_path": str(manifest),
+        },
+    ).json()
+
+    ranked_csv = Path(body["ranked_csv"])
+    log_path = ranked_csv.with_name(ranked_csv.stem + ".decoded_frames.json")
+    assert log_path.is_file()
+    assert json.loads(log_path.read_text(encoding="utf-8"))["decoded_frames"] == []
+
+
 def test_export_refuses_upload_ready_on_a_short_pack(client, tmp_path, monkeypatch) -> None:
     """The coverage hole, closed at the UI boundary.
 

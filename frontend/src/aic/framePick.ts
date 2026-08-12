@@ -79,6 +79,10 @@ export function slotsToAnswers(
     frame_id: slot.frame_id,
     frame_ids: slot.frame_ids,
     answer_text: queryType === "qa" ? answerText : "",
+    // Carries the one signal that distinguishes this frame from a --density
+    // guess: a human decoded it and looked at it. Dropping it here is what
+    // made --allow-decoded-frames unable to tell the two apart.
+    picked_frame: slot.pickedFrame === true,
   }));
 }
 
