@@ -1,0 +1,18 @@
+{
+  "created_utc": "2026-08-12T11:35:27+00:00",
+  "out_dir": "runs\\pack_dryrun",
+  "zip_path": "runs\\pack_dryrun\\submission.zip",
+  "zip_sha256": "8db2da4526f5734b33d09af26b42ddfddc1466208397cebdda26a017b6a33ae3",
+  "manifest_path": "C:\\Users\\Admin\\Code\\AI Challenge\\data\\eval\\query_manifest_btc.jsonl",
+  "manifest_sha256": "4df89393049de93e2244856b291cabcadca332a7bf47544a574b37286a31d6c7",
+  "manifest_queries": 100,
+  "manifest_is_official": true,
+  "expected_queries": 100,
+  "official_manifest": "C:/Users/Admin/Code/AI Challenge/data/eval/query_manifest_btc.jsonl",
+  "debug_pack": false,
+  "missing_queries": [],
+  "validator_valid": true,
+  "validator_errors": [],
+  "coverage_ok": true,
+  "upload_ready": true
+}

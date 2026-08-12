@@ -1,0 +1,46 @@
+{
+  "queries": 100,
+  "note": "cold CLI wall time per invocation, model load included",
+  "stages": [
+    {
+      "stage": "arm1_clip_objects",
+      "rc": 0,
+      "wall_s": 30.4,
+      "ms_per_query": 304.0
+    },
+    {
+      "stage": "arm2_so400m_en",
+      "rc": 0,
+      "wall_s": 129.84,
+      "ms_per_query": 1298.4
+    },
+    {
+      "stage": "arm3_so400m_vi_mean",
+      "rc": 0,
+      "wall_s": 217.78,
+      "ms_per_query": 2177.8
+    },
+    {
+      "stage": "fuse_rrf_k3",
+      "rc": 0,
+      "wall_s": 0.35,
+      "ms_per_query": 3.5
+    },
+    {
+      "stage": "eval",
+      "rc": 0,
+      "wall_s": 0.24
+    },
+    {
+      "stage": "pack_zip",
+      "rc": 0,
+      "wall_s": 0.82
+    },
+    {
+      "stage": "validate_zip",
+      "rc": 0,
+      "wall_s": 0.23
+    }
+  ],
+  "total_wall_s": 379.66
+}
