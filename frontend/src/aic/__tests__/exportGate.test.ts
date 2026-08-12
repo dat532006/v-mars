@@ -193,6 +193,56 @@ describe("the export gate", () => {
       assert.equal(manifestBlockedReason(true, spelling), "", spelling);
     }
   });
+
+  // R5-02: before GET /api/aic/config existed, OFFICIAL_MANIFEST was the
+  // *only* value this file could compare against — a competition-day
+  // AIC_OFFICIAL_MANIFEST override had no way to reach the frontend. These
+  // pin the override path so a future change can't quietly drop the
+  // parameter and fall back to the compiled-in constant unconditionally.
+
+  it("blocks against the server-reported manifest, not the compiled default", () => {
+    const serverManifest = "data/eval/synthetic_query_manifest_qa_trake.jsonl";
+    // The box holds the server's current value — allowed.
+    assert.equal(manifestBlockedReason(true, serverManifest, false, serverManifest), "");
+    // The box still holds the compiled default, but the server has moved on —
+    // blocked, and against *that* value, not the stale compiled one.
+    assert.match(
+      manifestBlockedReason(true, OFFICIAL_MANIFEST, false, serverManifest),
+      /coverage must be measured against/,
+    );
+  });
+
+  it("falls back to OFFICIAL_MANIFEST when no server value is given", () => {
+    // The default-parameter contract every existing call site (and every
+    // test above) relies on.
+    assert.equal(
+      manifestBlockedReason(true, OFFICIAL_MANIFEST, false),
+      manifestBlockedReason(true, OFFICIAL_MANIFEST, false, OFFICIAL_MANIFEST),
+    );
+  });
+
+  it("exportBlockedReason threads officialManifest through to the manifest check", () => {
+    const serverManifest = "data/eval/synthetic_query_manifest_qa_trake.jsonl";
+    assert.equal(
+      exportBlockedReason(gate({ manifestPath: serverManifest, officialManifest: serverManifest })),
+      "",
+    );
+    assert.match(
+      exportBlockedReason(gate({ manifestPath: OFFICIAL_MANIFEST, officialManifest: serverManifest })),
+      /coverage must be measured against/,
+    );
+  });
+
+  it("normalises the officialManifest side too (./ and backslash spellings)", () => {
+    const serverManifest = "data/eval/synthetic_query_manifest_qa_trake.jsonl";
+    for (const spelling of [
+      serverManifest,
+      `./${serverManifest}`,
+      serverManifest.replace(/\//g, "\\"),
+    ]) {
+      assert.equal(manifestBlockedReason(true, serverManifest, false, spelling), "", spelling);
+    }
+  });
 });
 
 describe("English that the machine wrote", () => {

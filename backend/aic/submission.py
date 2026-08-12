@@ -22,11 +22,17 @@ wiring up a validator or CLI flag later.
 
 .. warning::
    The official layout below is **AIC 2025**'s, not AIC 2026's. BTC stated the
-   task is largely unchanged year over year, and the evaluation document
-   promised for 2026-07-25 has not been obtained yet. Re-verify the filename
-   convention in particular — ``query-<N>-<type>.csv`` is the 2025 naming and
-   the mapping from our internal ``query_id`` to ``<N>`` is a guess. See
-   ``docs/Reports/aic2025_rules_research_2026-08-08.md``.
+   task is largely unchanged year over year. Re-verify before the first
+   upload: 2026's evaluation platform is unconfirmed as of 2026-08-12 (no AIC
+   2026 competition is public on Codabench yet).
+
+   The filename convention ``query-<N>-<type>.csv`` and the mapping from our
+   internal ``query_id`` to ``<N>`` are **not a guess** — BTC hands out query
+   files named ``query-<N>-<kis|qa|trake>.txt`` and expects the answer file
+   back under the same ``<N>`` (confirmed on Codabench comp. 10187's
+   submission-guide page, 2025 season). What is unconfirmed is only whether
+   2026 keeps this exact convention. See
+   ``docs/Competition/aic2026_official_rules_digest.md`` §5.4.
 """
 
 from __future__ import annotations

@@ -227,8 +227,9 @@ def main() -> None:
         "its query_embeddings.npy) from scripts/aic_precompute_queries.py -- runs "
         "the whole arm with NO text tower loaded (the SigLIP2-so400m arms cannot "
         "load at all on a 4 GB machine). Batch mode only (--queries-file). "
-        "--encoder/--translate/--query-chunking are ignored: the vectors are "
-        "already pooled however the producer chose.",
+        "--encoder/--query-chunking are ignored (the vectors are already pooled "
+        "however the producer chose); --translate is rejected outright, because "
+        "unlike those two it would actually load a model.",
     )
     args = parser.parse_args()
 
@@ -238,6 +239,18 @@ def main() -> None:
         parser.error("--query-embedding-file requires --queries-file (no ad hoc single query)")
     if args.query_embedding_file and args.query:
         parser.error("--query-embedding-file is for batch mode only; drop the ad hoc query string")
+    if args.query_embedding_file and args.translate:
+        # --encoder and --query-chunking are cheap to ignore: they only pick how a
+        # vector would have been made, and the vector already exists. --translate is
+        # different in kind -- honouring it loads the NMT model, which is the exact
+        # cost this mode exists to avoid (a 4 GB machine cannot pay it). Silently
+        # ignoring it would be just as wrong: the operator asked for translation and
+        # would get English-channel text that was never translated. So: refuse.
+        parser.error(
+            "--query-embedding-file already carries pooled vectors; --translate would "
+            "load NMT for nothing (use --query-en-field to point at a precomputed "
+            "machine-translation column instead)"
+        )
 
     density_plan = parse_density_plan(args.density_plan)
     if any(d > 1 for d in density_plan):

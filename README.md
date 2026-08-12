@@ -6,9 +6,16 @@ Hệ thống truy vấn video đa phương thức sử dụng AI, cho phép tìm
 
 **AI Challenge HCM City 2026** — Hạng mục: Video Retrieval (Truy vấn Video)
 
-Hệ thống được thiết kế để tham gia vòng sơ tuyển và chung kết cuộc thi, hỗ trợ 2 dạng bài:
-- **KIS (Known Item Search):** Tìm 1 khung hình cụ thể từ mô tả
-- **AVS (Ad-hoc Video Search):** Tìm tập khung hình liên quan đến chủ đề
+Hệ thống được thiết kế để tham gia vòng sơ tuyển, hỗ trợ 3 dạng bài (**không có
+AVS** năm nay):
+- **Textual KIS (Known Item Search):** Tìm 1 khung hình cụ thể từ mô tả văn bản
+- **Q&A (Visual Question Answering):** Tìm sự kiện + trả lời câu hỏi cụ thể trong đó
+- **TRAKE (Temporal Retrieval and Alignment of Key Events):** Xác định một chuỗi
+  khoảnh khắc (semantic keyframe) theo đúng thứ tự thời gian trong video
+
+Luật đầy đủ, công thức chấm điểm và lịch thi:
+[`docs/Competition/aic2026_official_rules_digest.md`](docs/Competition/aic2026_official_rules_digest.md).
+Tài liệu vận hành/tiến độ của đội: [`docs/Reports/README.md`](docs/Reports/README.md).
 
 ## Nhóm phát triển
 
@@ -190,6 +197,13 @@ python scripts/validate_submission.py submissions/sub_001.csv
 ```
 
 ## Tech Stack
+
+> ⚠️ Bảng dưới mô tả stack **gốc/Phase 1** (`backend/search`, FAISS + OpenCLIP
+> ViT-L/14 + YOLOv8m). Đường AIC thi đấu (`backend/aic/`) dùng stack khác: CLIP
+> ViT-B/32 + SigLIP2-so400m làm encoder, không dùng FAISS (vector search thuần
+> numpy trên corpus BTC), object detection lấy từ Faster R-CNN pretrained sẵn
+> của BTC (không tự chạy YOLO), Python 3.14.2. Xem
+> [`docs/Reports/AIC_Operator_Runbook.md`](docs/Reports/AIC_Operator_Runbook.md).
 
 | Layer | Công nghệ |
 |-------|-----------|

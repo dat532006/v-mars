@@ -1,0 +1,117 @@
+=== PART 2: the same walkthrough after the weights were fetched ===
+# Same command, same offline flags (HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 AIC_OFFLINE=1),
+# same machine. Only difference: data/model_cache/hf now holds all three towers.
+
+--- uvicorn startup ---
+INFO: Final image preprocessing configuration set: {'size': (224, 224), 'mode': 'RGB', 'mean': (0.48145466, 0.4578275, 0.40821073), 'std': (0.26862954, 0.26130258, 0.27577711), 'interpolation': 'bicubic', 'resize_mode': 'shortest', 'fill_color': 0}
+INFO: Model ViT-B-32-quickgelu creation process complete.
+INFO: Parsing tokenizer identifier. Schema: None, Identifier: ViT-B-32-quickgelu
+INFO: Attempting to load config from built-in: ViT-B-32-quickgelu
+INFO: Using default SimpleTokenizer.
+[transformers] Model config: bos_token_id must be `None` or an integer within the vocabulary (between 0 and 31999), got 49406. This may result in unexpected behavior.
+[transformers] Model config: eos_token_id must be `None` or an integer within the vocabulary (between 0 and 31999), got 49407. This may result in unexpected behavior.
+INFO: all AIC arms hot
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8010 (Press CTRL+C to quit)
+INFO:     127.0.0.1:60473 - "GET /api/aic/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60474 - "POST /api/aic/search HTTP/1.1" 200 OK
+
+warmup to 'all AIC arms hot': 41 s   (runbook section 1 claims ~90 s)
+server peak RSS with all three arms hot + one search served: 4.27 GB
+  -> a 3.8 GB machine genuinely cannot hold this; a 31.6 GB one is never close to the limit
+
+--- GET /api/aic/status + a real search ---
+=== runbook section 1 gate: GET /api/aic/status ===
+arm1   encoder_loaded=True   corpus_loaded=True   load_error=(none)
+arm2   encoder_loaded=True   corpus_loaded=True   load_error=(none)
+arm3   encoder_loaded=True   corpus_loaded=True   load_error=(none)
+
+UI would render: 3/3 towers hot
+corpora:
+  data\aic_corpus                    rows=177321   dim=512   embed_space=openai-clip-vit-b32
+  data/aic_corpus_so400m_reshot      rows=177321   dim=1152  embed_space=siglip2-so400m-patch14-384
+media_videos=873  verify_hash=True
+
+=== runbook section 3: a real search, Vietnamese in, no NMT ===
+latency 1.22s · degraded=False 
+translation_source=typed · snapshot_id=3733c5dfe538-a6e1c5f1a7464e5657da
+arms reporting: ['arm1', 'arm2', 'arm3']
+
+rank  video_id      frame_id   arms                      score
+   1  L21_V024      17330     arm1,arm2,arm3            0.722222
+   2  L21_V030      20385     arm1,arm2,arm3            0.377027
+   3  L21_V002      11118     arm1,arm2,arm3            0.376623
+   4  L22_V002      29555     arm1                      0.333333
+   5  L22_V027      13692     arm2,arm3                 0.333333
+
+=== R6-09, both sides now measured ===
+# broken (Part 1, no weights):  3/3 encoder_loaded=true, 3 load_error, 0 arms usable
+# working (Part 2, weights in): 3/3 encoder_loaded=true, 0 load_error, 3 arms usable
+# The field reads true in both. It never distinguishes them -- it is a fail-open
+# indicator, and the runbook section 1 gate and the UI's "N/3 towers hot" both
+# read exactly it.
+
+=== R6-10: preparing the offline cache warms the WRONG tower for arm1 ===
+# make_text_encoder(corpus.embed_space) is what service.py:260 calls for
+# kind="auto", and for the CLIP corpus it returns MultilingualClipTextEncoder
+# (sentence-transformers/clip-ViT-B-32-multilingual-v1) by design -- see the
+# docstring in backend/aic/encoder.py:316.
+#
+# arm1 is declared encoder="clip", so it takes the service.py:262 branch and
+# uses ClipTextEncoder -> open_clip ViT-B-32-quickgelu / tag "openai" ->
+# timm/vit_base_patch32_clip_224.openai. A different repo entirely.
+#
+# Warming a portable cache "one encoder per corpus embed_space" therefore
+# fetches 0.55 GB of a tower arm1 never uses and misses the 0.61 GB it does.
+# Measured here: that mistake costs one full offline restart to discover, and
+# the only symptom is the arm1 line of the startup log -- which the status
+# gate reports as encoder_loaded=true (R6-09).
+#
+# The runbook has no single documented "fill the offline cache" command.
+
+=== what was downloaded, in the end ===
+#   0.61 GB  timm/vit_base_patch32_clip_224.openai            arm1        (needed)
+#   4.41 GB  google/siglip2-so400m-patch14-384                arm2, arm3  (needed)
+#   0.55 GB  sentence-transformers/clip-ViT-B-32-multilingual-v1          (not used by any default arm)
+#   ------
+#   5.57 GB total; data/model_cache/hf is 7.0 GB on disk afterwards.
+
+=== PART 3: the same walkthrough at the DOCUMENTED cache path ===
+# AIC_Operator_Runbook.md:43 prescribes HF_HOME="D:\hf-cache", and so do
+# Plan32GB.md:6, Plan32GB_Final_Report.md:69 and tongketfinaltest.md:43/254.
+# D:\hf-cache already existed on this machine, 8.1 GB, holding ALL of:
+#     models--timm--vit_base_patch32_clip_224.openai              (arm1)
+#     models--google--siglip2-so400m-patch14-384                  (arm2, arm3)
+#     models--sentence-transformers--clip-ViT-B-32-multilingual-v1
+#     models--vinai--vinai-translate-vi2en-v2
+#
+# So the 5.57 GB fetched in PART 2 was never needed. Part 1's "the weights are
+# missing" was wrong: they were present, at the path four documents name. What
+# was wrong was HF_HOME, which I had pointed at data/model_cache/hf -- a stale
+# W1-era cache (w1_retrieval_demo_runbook.md:223 uses that path) holding only
+# CLIP-ViT-L-14. See R6-10, rewritten.
+
+HF_HOME="D:\hf-cache" HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 AIC_OFFLINE=1
+
+warmup to "all AIC arms hot": 140 s   (cold OS file cache, weights on D:)
+                                       vs 41 s in PART 2 (files just touched on C:)
+                                       runbook section 1 says ~90 s -- between the two
+ERROR lines during warmup: 0
+peak RSS: 4.26 GB
+
+arm1   encoder_loaded=True   corpus_loaded=True   load_error=(none)
+arm2   encoder_loaded=True   corpus_loaded=True   load_error=(none)
+arm3   encoder_loaded=True   corpus_loaded=True   load_error=(none)
+
+/api/aic/search  latency 3.97s (first query, cold)  degraded=False  all 3 arms
+snapshot_id=3733c5dfe538-a6e1c5f1a7464e5657da        <- identical to PART 2
+
+rank  video_id   frame_id  arms              score
+   1  L21_V024   17330     arm1,arm2,arm3    0.722222
+   2  L21_V030   20385     arm1,arm2,arm3    0.377027
+   3  L21_V002   11118     arm1,arm2,arm3    0.376623
+   4  L22_V002   29555     arm1              0.333333
+   5  L22_V027   13692     arm2,arm3         0.333333
+
+# Byte-identical ranking and snapshot id from two different cache locations:
+# retrieval does not depend on where the weights were read from. Good.

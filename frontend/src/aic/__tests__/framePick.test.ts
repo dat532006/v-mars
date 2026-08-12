@@ -1,0 +1,146 @@
+/**
+ * A4 export parity: a frame the operator picked out of the video must arrive in
+ * the `/export` payload unchanged.
+ *
+ * The failure this guards against is silent by construction. A slot carries an
+ * engine keyframe id *and* the metadata describing it (`n`, `pts_time`,
+ * `keyframe_url`); replacing the id without replacing the rest leaves a row
+ * that looks reviewed and submits a frame nobody looked at. And for TRAKE the
+ * tuple's width is fixed by the manifest — a pick that grew or shrank it would
+ * score zero for the whole query, so width is asserted on every path here.
+ */
+
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { pickFrame, pickedFrameCount, slotsToAnswers } from "../framePick.ts";
+import type { OperatorSlot } from "../types.ts";
+
+function slot(overrides: Partial<OperatorSlot> = {}): OperatorSlot {
+  return {
+    rank: 1,
+    video_id: "L21_V001",
+    frame_id: 3000,
+    frame_ids: [3000],
+    score: 0.5,
+    arms: ["arm1"],
+    arm_ranks: { arm1: 0 },
+    n: 42,
+    pts_time: 100.0,
+    shot_id: 7,
+    title: "a video",
+    youtube_url: "https://youtu.be/x?t=100s",
+    thumbnail_url: "",
+    keyframe_path: "Keyframes/L21_V001/042.jpg",
+    keyframe_url: "/api/aic/keyframe/L21_V001/42",
+    keyframe_available: true,
+    originalRank: 1,
+    removed: false,
+    ...overrides,
+  };
+}
+
+describe("pickFrame", () => {
+  it("puts the decoded frame id in the slot that gets exported", () => {
+    const before = [slot(), slot({ rank: 2, frame_id: 9000, frame_ids: [9000] })];
+    const after = pickFrame(before, 0, 3017);
+
+    assert.equal(after[0].frame_id, 3017);
+    assert.deepEqual(after[0].frame_ids, [3017]);
+    assert.equal(after[0].pickedFrame, true);
+    // Untouched slots keep their identity, including the array reference rule
+    // that React re-render correctness leans on.
+    assert.equal(after[1].frame_id, 9000);
+    assert.notEqual(after, before);
+  });
+
+  it("drops the keyframe metadata that described the old frame", () => {
+    const after = pickFrame([slot()], 0, 3017);
+    assert.equal(after[0].n, null);
+    assert.equal(after[0].pts_time, null);
+    assert.equal(after[0].keyframe_url, "");
+    assert.equal(after[0].keyframe_available, false);
+  });
+
+  it("replaces only the named TRAKE moment and keeps the tuple width", () => {
+    const trake = slot({ frame_id: 100, frame_ids: [100, 200, 300, 400] });
+    const after = pickFrame([trake], 0, 217, 1);
+
+    assert.deepEqual(after[0].frame_ids, [100, 217, 300, 400]);
+    assert.equal(after[0].frame_ids.length, 4);
+    // The head of the tuple is what the row shows and what fusion keyed on.
+    assert.equal(after[0].frame_id, 100);
+  });
+
+  it("moves frame_id when the first TRAKE moment is the one replaced", () => {
+    const trake = slot({ frame_id: 100, frame_ids: [100, 200] });
+    const after = pickFrame([trake], 0, 111, 0);
+    assert.deepEqual(after[0].frame_ids, [111, 200]);
+    assert.equal(after[0].frame_id, 111);
+  });
+
+  it("refuses an event index outside the tuple rather than growing it", () => {
+    const trake = slot({ frame_ids: [100, 200] });
+    const before = [trake];
+    assert.equal(pickFrame(before, 0, 999, 2), before);
+    assert.equal(pickFrame(before, 0, 999, -1), before);
+  });
+
+  it("refuses a slot index that does not exist", () => {
+    const before = [slot()];
+    assert.equal(pickFrame(before, 5, 100), before);
+    assert.equal(pickFrame(before, -1, 100), before);
+  });
+
+  it("refuses a frame id that is not a non-negative integer", () => {
+    const before = [slot()];
+    assert.equal(pickFrame(before, 0, -1), before);
+    assert.equal(pickFrame(before, 0, 12.5), before);
+    assert.equal(pickFrame(before, 0, Number.NaN), before);
+  });
+});
+
+describe("export parity", () => {
+  it("carries the picked frame into the /export rows for KIS", () => {
+    const answers = slotsToAnswers(pickFrame([slot()], 0, 3017), "kis", "");
+    assert.deepEqual(answers, [
+      {
+        video_id: "L21_V001",
+        frame_id: 3017,
+        frame_ids: [3017],
+        answer_text: "",
+        picked_frame: true,
+      },
+    ]);
+  });
+
+  it("carries the picked frame and the answer text for Q&A", () => {
+    const answers = slotsToAnswers(pickFrame([slot()], 0, 3017), "qa", "5");
+    assert.equal(answers[0].frame_id, 3017);
+    assert.equal(answers[0].answer_text, "5");
+  });
+
+  it("carries the whole picked TRAKE tuple in order", () => {
+    let slots = [slot({ frame_id: 100, frame_ids: [100, 200, 300] })];
+    slots = pickFrame(slots, 0, 105, 0);
+    slots = pickFrame(slots, 0, 311, 2);
+    const answers = slotsToAnswers(slots, "trake", "ignored");
+
+    assert.deepEqual(answers[0].frame_ids, [105, 200, 311]);
+    // Only Q&A rows carry an answer; a stray one on TRAKE changes the CSV shape.
+    assert.equal(answers[0].answer_text, "");
+  });
+
+  it("exports the engine's frame untouched when nothing was picked", () => {
+    const answers = slotsToAnswers([slot()], "kis", "");
+    assert.equal(answers[0].frame_id, 3000);
+    assert.equal(answers[0].picked_frame, false);
+  });
+});
+
+describe("pickedFrameCount", () => {
+  it("counts only the slots holding a decoded frame", () => {
+    const slots = pickFrame([slot(), slot({ rank: 2 }), slot({ rank: 3 })], 1, 7000);
+    assert.equal(pickedFrameCount(slots), 1);
+    assert.equal(pickedFrameCount([slot()]), 0);
+  });
+});

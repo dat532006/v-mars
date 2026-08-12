@@ -39,14 +39,65 @@ jobs:
           cache: pip
 
       - name: Install test dependencies
-        # Light deps only — the AIC surface avoids torch/cv2/paddle. fastapi &
+        # Light deps only — the AIC surface avoids torch/paddle. fastapi &
         # pydantic are needed by the submission path-guard test (backend.api);
         # httpx backs starlette's TestClient, which tests/test_aic_service_api.py
-        # uses to exercise the operator API contract.
-        run: pip install pytest numpy fastapi pydantic pydantic-settings python-dotenv httpx
+        # uses to exercise the operator API contract. opencv-python-headless
+        # (not opencv-python: no libGL on this runner) backs the frame-exact
+        # gate — without it, test_aic_frame_probe.py and test_aic_filmstrip.py
+        # hit `pytest.importorskip("cv2")` and silently SKIP, leaving the
+        # decode/parity path with no CI coverage at all.
+        run: pip install pytest numpy opencv-python-headless fastapi pydantic pydantic-settings python-dotenv httpx
 
       - name: Run AIC + submission-guard tests
         run: pytest tests/test_aic_*.py tests/test_submission_path_guard.py -q
+
+  aic-frontend:
+    name: AIC Operator UI (tsc, eslint, tests)
+    runs-on: ubuntu-latest
+    # R5-06: the 38 export-gate/reviewedStore/rankingStorage tests under
+    # frontend/src/aic/__tests__ — the ones that pin cross-query isolation
+    # (R3-03), the R4-01/R5-01 manifest gate, and now the R5-02 officialManifest
+    # override — only ran on whichever machine happened to run `npm run test`
+    # by hand. Nothing in this workflow touched frontend/ before this job.
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npx tsc -b
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm run test
+
+  aic-evidence:
+    name: AIC Evidence Tree Integrity
+    runs-on: ubuntu-latest
+    # R5-06: 347+ files under runs/ and data/query_embeddings/ are committed
+    # as evidence for the 0.5240 fusion result (Plan32GB_Final_Report.md §20.8)
+    # — a byte anyone can re-derive, guarded by runs/EVIDENCE_SHA256.txt and
+    # `.gitattributes -text` so autocrlf can't touch it. Before this job,
+    # "347/347 OK" was only ever run by hand on the machine that produced it;
+    # nothing caught an accidental edit landing in a later commit.
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify evidence checksums
+        run: sha256sum -c runs/EVIDENCE_SHA256.txt
 
   test:
     name: Smoke Test

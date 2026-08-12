@@ -31,18 +31,28 @@ export interface ExportGateInput {
   manifestPath: string;
   /** "I know this is not the official manifest" — forces a not-upload-ready pack. */
   debugExport: boolean;
+  /**
+   * The manifest the server is currently gating on, from `GET /api/aic/config`
+   * (R5-02). Defaults to `OFFICIAL_MANIFEST` — the shipped value — when the
+   * caller hasn't fetched it yet or the fetch failed, so this stays optional
+   * for every existing call site and test.
+   */
+  officialManifest?: string;
 }
 
 /**
- * The manifest the competition is scored against. The server holds the real
- * copy of this rule (it can also count the queries inside the file, which the
- * browser cannot); this constant exists so the operator is told *before* an
- * export round-trip, not after.
+ * The manifest the competition is scored against **by default**
+ * (`AIC_OFFICIAL_MANIFEST` unset). The server is the source of truth — see
+ * `GET /api/aic/config` and `AicConfig` in `types.ts` — because it can also
+ * count the queries inside the file, which the browser cannot, and because an
+ * operator can repoint the server at a different manifest without a frontend
+ * rebuild (R5-02: before this the app had no way to learn that happened). This
+ * constant is the fallback shown before that fetch resolves, or if it fails.
  */
 export const OFFICIAL_MANIFEST = "data/eval/query_manifest_btc.jsonl";
 
 /** `./data/x.jsonl`, `data\\x.jsonl` and `data/x.jsonl` are the same path here. */
-function normalisePath(path: string): string {
+export function normalisePath(path: string): string {
   return path.trim().replace(/\\/g, "/").replace(/^\.\//, "");
 }
 
@@ -62,14 +72,16 @@ export function manifestBlockedReason(
   requireComplete: boolean,
   manifestPath: string,
   debugExport = false,
+  officialManifest: string = OFFICIAL_MANIFEST,
 ): string {
   const path = normalisePath(manifestPath);
+  const official = normalisePath(officialManifest);
   if (requireComplete && !path) {
     return "coverage needs a manifest — give a manifest path, or untick “require complete coverage”";
   }
-  if (!debugExport && path !== OFFICIAL_MANIFEST) {
+  if (!debugExport && path !== official) {
     return (
-      `coverage must be measured against ${OFFICIAL_MANIFEST}` +
+      `coverage must be measured against ${official}` +
       `${path ? ` — this is ${path}` : " — the manifest box is empty"}. ` +
       `A smaller manifest is covered by a smaller pack, which is how a one-query ` +
       `export passes a coverage gate. Point at the official manifest, or tick ` +
@@ -94,7 +106,12 @@ export function exportBlockedReason(input: ExportGateInput): string {
   if (input.owner.queryType === "qa" && !input.ownerAnswer.trim()) {
     return "Q&A needs a non-empty answer — an empty answer scores 0";
   }
-  return manifestBlockedReason(input.requireComplete, input.manifestPath, input.debugExport);
+  return manifestBlockedReason(
+    input.requireComplete,
+    input.manifestPath,
+    input.debugExport,
+    input.officialManifest ?? OFFICIAL_MANIFEST,
+  );
 }
 
 /**

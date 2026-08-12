@@ -48,18 +48,29 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from backend.aic.corpus import DEFAULT_CORPUS_DIR, Corpus, CorpusRow, load_corpus  # noqa: E402
 from backend.aic.densify import NeighborSpans, densify_candidates  # noqa: E402
-from backend.aic.encoder import ClipTextEncoder  # noqa: E402
+from backend.aic.encoder import (  # noqa: E402
+    ClipTextEncoder,
+    MultilingualClipTextEncoder,
+    SiglipTextEncoder,
+)
 from backend.aic.query_lang import (  # noqa: E402
     event_texts,
     summarize_query_languages,
 )
 from backend.aic.retrieval import Candidate  # noqa: E402
 from backend.aic.scoring import TrakeAnswer  # noqa: E402
+from backend.aic.service import build_encoder, require_vietnamese_capable  # noqa: E402
 from backend.aic.submission import export_answers_aic_ranked_csv  # noqa: E402
 from backend.aic.trake import RANKING_STRATEGIES, build_trake_answers, depth_plan  # noqa: E402
 
 DEFAULT_STAGE1_VIDEOS = 50
 MAX_SLOTS = 100
+
+#: Any tower ``build_encoder`` can hand back. This used to be spelled
+#: ``ClipTextEncoder`` because the script constructed that one class directly;
+#: since Plan32 §1.3 the tower follows --encoder/--corpus-dir, so the annotation
+#: has to admit the SigLIP2 and multilingual towers too.
+TextEncoder = ClipTextEncoder | MultilingualClipTextEncoder | SiglipTextEncoder
 
 
 def group_rows_by_video(corpus: Corpus) -> dict[str, list[CorpusRow]]:
@@ -191,7 +202,7 @@ def stage2_event_candidates(
 
 def run_trake_query(
     events: list[str],
-    encoder: ClipTextEncoder,
+    encoder: TextEncoder,
     corpus: Corpus,
     by_video: dict[str, list[CorpusRow]],
     stage1_videos: int = DEFAULT_STAGE1_VIDEOS,
@@ -254,6 +265,18 @@ def main() -> None:
     parser.add_argument("-o", "--output", default="submissions/aic_trake_output.csv")
     parser.add_argument("--stage1-videos", type=int, default=DEFAULT_STAGE1_VIDEOS)
     parser.add_argument(
+        "--encoder",
+        choices=["auto", "clip", "multilingual", "siglip"],
+        default="clip",
+        help="event text tower, same meaning as scripts/aic_search.py. Until "
+        "Plan32 §1.3 this script hard-coded the English-only OpenAI tower, so "
+        "TRAKE could never reach the SigLIP2-so400m corpus that lifted KIS to "
+        "0.5240 -- pair 'auto' with --corpus-dir data/aic_corpus_so400m_reshot "
+        "to run so400m. The default stays 'clip' so this flag alone changes no "
+        "existing result: on the legacy CLIP corpus 'auto' would resolve to the "
+        "multilingual tower, which is a different tower and a different score.",
+    )
+    parser.add_argument(
         "--hedge-second-video",
         action=argparse.BooleanOptionalAction,
         default=True,
@@ -291,7 +314,10 @@ def main() -> None:
     corpus = load_corpus(args.corpus_dir, verify_hash=not args.skip_corpus_hash_check)
     by_video = group_rows_by_video(corpus)
     spans = NeighborSpans.from_corpus(corpus) if args.density > 1 else None
-    encoder = ClipTextEncoder()
+    # build_encoder also rejects an encoder/corpus embed-space mismatch, which
+    # the old hard-coded ClipTextEncoder() could not: pointing --corpus-dir at
+    # the so400m corpus used to search a 1152-d space with 512-d query vectors.
+    encoder = build_encoder(args.encoder, corpus)
 
     query_answers: dict[str, list] = {}
 
@@ -346,12 +372,13 @@ def main() -> None:
             f"{count} {language}" for language, count in language_counts.items() if count
         )
         print(f"[aic_trake] CLIP event language: {language_summary or '0 queries'}")
-        if vi_query_ids:
-            print(
-                f"[aic_trake] WARNING: {len(vi_query_ids)}/{len(entries)} queries have events "
-                f"CLIP-encoded from Vietnamese (missing events_en): {', '.join(vi_query_ids[:10])}; "
-                "clip-ViT-B-32 is OpenAI CLIP and English-biased"
-            )
+        # Was a warning only, while the KIS path raised on the same condition
+        # (service.require_vietnamese_capable). A warning scrolls past in a
+        # 25-query batch and the run still writes a submission -- the 0.0000
+        # failure that guard exists to stop. Now both paths use the one guard,
+        # so a Vietnamese-capable tower (auto/multilingual/siglip) passes and an
+        # English-only one stops instead of silently scoring zero.
+        require_vietnamese_capable(encoder, vi_query_ids)
 
     out_path = export_answers_aic_ranked_csv(query_answers, args.output)
     print(f"[aic_trake] wrote {out_path} ({len(query_answers)} queries)")

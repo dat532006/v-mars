@@ -15,7 +15,7 @@ Two layers live here:
 * **:class:`AicSearchService`** — the long-lived, hot layer. One process loads
   the CLIP tower, the SigLIP2-so400m tower, both corpora, the object index and
   the media-info store *once* and serves many queries. A cold so400m load costs
-  ~29.7 s (docs/Reports/tongketfinaltest.md §4); reloading that per HTTP request
+  ~29.7 s (docs/Reports/_archive/tongketfinaltest.md §4); reloading that per HTTP request
   would make the operator UI unusable.
 """
 
@@ -68,7 +68,7 @@ LONG_QUERY_WORD_WARN = 55
 # --query-chunking: opt-in fix for the truncation warn_long_query only warns
 # about. Measured on the 100 BTC KIS queries with the real tokenizers: 80/100
 # exceed CLIP's 77-token context, 97/100 exceed SigLIP's 64, and the raw-VI arm
-# overflows 100/100 (docs/Reports/tongketfinaltest.md §11.2).
+# overflows 100/100 (docs/Reports/_archive/tongketfinaltest.md §11.2).
 #   "off"  (default) - encode whole text, let the tower truncate.
 #   "mean" - split into chunks, mean-pool their vectors into one query vector.
 #   "max"  - split into chunks, search each and max-pool the per-row cosine
@@ -141,7 +141,7 @@ def long_query_warning(qid: str, text: str, encoder=None) -> str | None:
     use* when one is given. The previous hard-coded "CLIP truncates at 77
     tokens" text was printed even on so400m runs, where the real context is 64
     — an operator reading the log would calibrate against the wrong number
-    (docs/Reports/tongketfinaltest.md §6.2).
+    (docs/Reports/_archive/tongketfinaltest.md §6.2).
     """
     words = len(text.split())
     if words <= LONG_QUERY_WORD_WARN:
@@ -376,7 +376,7 @@ QUERY_SOURCES = ("en", "vi")
 #: ``query_lang.query_texts`` fell back to English for the lexical channel too.
 #: Feeding those arms Vietnamese instead (the ``queries_btc_vinai_lexvi.jsonl``
 #: merged file) scores 0.4240 rather than 0.4260 on so400m
-#: (docs/Reports/tongketfinaltest.md §5.3), because the metadata boost only
+#: (docs/Reports/_archive/tongketfinaltest.md §5.3), because the metadata boost only
 #: really fires when the query tokens are in the same language as BTC's
 #: Vietnamese media-info — and the P2-05 ablation showed that boost is worth
 #: ~0.004 either way.
@@ -422,7 +422,7 @@ class ArmSpec:
 
 #: The measured best defensible configuration: arm1 `off` + arm2 `off` +
 #: arm3 `mean`, cos 0.883, gap 8 s, RRF k=3 → 0.5240 on the canonical GT and a
-#: win on all six anti-bias GT variants (docs/Reports/tongketfinaltest.md §11.2).
+#: win on all six anti-bias GT variants (docs/Reports/_archive/tongketfinaltest.md §11.2).
 DEFAULT_ARMS: tuple[ArmSpec, ...] = (
     ArmSpec(
         name="arm1",
@@ -451,6 +451,24 @@ DEFAULT_ARMS: tuple[ArmSpec, ...] = (
         query_chunking="mean",
     ),
 )
+
+
+#: Arm that ``trake_search`` runs when the caller names none.
+#:
+#: TRAKE runs exactly one arm by design (no fusion), so this constant *is* the
+#: TRAKE tower. It used to be whichever arm came first — arm1, the English-only
+#: OpenAI CLIP tower — purely because ``next(iter(self.arms))`` returns insertion
+#: order. Measured on the 25 real TRAKE queries (Plan32 §1.3), moving to the
+#: SigLIP2-so400m corpus lifts mean Final 0.0448 -> 0.0656 with **no regression
+#: on any narrow-window GT variant**, which is the accept rule
+#: ``scripts/aic_eval_matrix.py`` enforces:
+#:
+#:     run       canonical   kf f4   mid f4   rnd f4
+#:     arm1         0.0448  0.0448   0.0000   0.0352
+#:     arm2         0.0656  0.0656   0.0000   0.0352   ACCEPT (wins narrow)
+#:
+#: Falls back to the first configured arm if this name is absent.
+DEFAULT_TRAKE_ARM = "arm2"
 
 
 @dataclass
@@ -675,6 +693,37 @@ class AicSearchService:
         self.load_errors = errors
         return errors
 
+    def _encoder_weights_loaded(self, arm: ArmSpec) -> bool:
+        """Are this arm's text-tower weights actually in RAM? (R6-09)
+
+        This used to be ``(arm.encoder, arm.corpus_dir) in self._encoders`` —
+        "has a wrapper object been cached", which is not the same question. All
+        three towers construct lazily (``self._model = None`` in ``__init__``,
+        weights resolved in ``_ensure_loaded``), and ``self.encoder(arm)`` caches
+        the wrapper *before* anything tries to load it. So the flag read ``true``
+        from the moment the arm was first touched, whether or not the weights
+        existed.
+
+        Round 6 measured both sides on one machine: with the weights missing,
+        3/3 arms reported ``encoder_loaded: true`` and 0/3 could serve a query;
+        with the weights present, 3/3 true and 3/3 worked. A field with the same
+        value in both states carries no information — and it is the field
+        runbook §1's go/no-go gate and the UI's "N/3 towers hot" line both read,
+        so the light was green on a dead machine.
+
+        A recorded ``load_error`` also forces false: an arm that raised during
+        warmup is not ready no matter what the wrapper's internals say.
+        """
+        if self.load_errors.get(arm.name):
+            return False
+        encoder = self._encoders.get((arm.encoder, arm.corpus_dir))
+        if encoder is None:
+            return False
+        # Unknown/foreign encoder types (test stubs) have no _model attribute;
+        # treat "constructed and no error" as loaded for them rather than
+        # reporting a permanent false.
+        return getattr(encoder, "_model", "no-such-attr") is not None
+
     def status(self) -> dict:
         """Snapshot of what is hot right now — surfaced by ``GET /api/aic/status``."""
         return {
@@ -688,7 +737,7 @@ class AicSearchService:
                     "query_chunking": arm.query_chunking,
                     "use_objects": arm.use_objects,
                     "corpus_loaded": arm.corpus_dir in self._corpora,
-                    "encoder_loaded": (arm.encoder, arm.corpus_dir) in self._encoders,
+                    "encoder_loaded": self._encoder_weights_loaded(arm),
                     "load_error": self.load_errors.get(arm.name, ""),
                 }
                 for arm in self.arms.values()
@@ -931,7 +980,10 @@ class AicSearchService:
         if len(events) < 2:
             raise ValueError("a TRAKE query needs at least 2 event descriptions, in order")
 
-        name = arm_name or next(iter(self.arms), "")
+        default_arm = (
+            DEFAULT_TRAKE_ARM if DEFAULT_TRAKE_ARM in self.arms else next(iter(self.arms), "")
+        )
+        name = arm_name or default_arm
         arm = self.arms.get(name)
         if arm is None:
             raise ValueError(f"unknown arm(s): {name}")

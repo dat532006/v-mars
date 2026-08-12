@@ -1,0 +1,92 @@
+/**
+ * Turning "the operator looked at a real frame" into "the submission carries
+ * that frame id" (A4).
+ *
+ * Every slot on the review screen starts life as a BTC *keyframe*: one of the
+ * 177,321 pictures on a grid whose median spacing is 2.16 s. The scored answer
+ * is an original-video frame index inside a window that is "thường dưới 10
+ * frame" for TRAKE — 0.40 s at 25 fps. So for the two task types that are worth
+ * the most per query, the engine's slot is usually near the answer and almost
+ * never *is* the answer, and no amount of reordering fixes that.
+ *
+ * `/api/aic/filmstrip` decodes the real frames; these functions are what
+ * happens after the human clicks one. They are plain functions over plain
+ * arrays on purpose — the export path is the thing that must be provable, and
+ * `slotsToAnswers` is the exact mapping the app hands to `/export`, so a test
+ * can follow a picked frame all the way to the payload without a DOM.
+ */
+
+import type { ExportAnswer } from "./api";
+import type { AicQueryType, OperatorSlot } from "./types";
+
+/**
+ * Replace one slot's frame with a frame the operator decoded and chose.
+ *
+ * Returns the original array unchanged when the request cannot be honoured, so
+ * a stray keystroke cannot quietly corrupt a reviewed list. For TRAKE,
+ * `eventIndex` says which moment of the tuple is being replaced; the tuple's
+ * width is fixed by the manifest and is never changed here — a row with the
+ * wrong number of frames scores zero for the whole query.
+ */
+export function pickFrame(
+  slots: OperatorSlot[],
+  index: number,
+  frameId: number,
+  eventIndex = 0,
+): OperatorSlot[] {
+  if (index < 0 || index >= slots.length) return slots;
+  if (!Number.isInteger(frameId) || frameId < 0) return slots;
+  const slot = slots[index];
+  const isTrake = slot.frame_ids.length > 1;
+  if (isTrake && (eventIndex < 0 || eventIndex >= slot.frame_ids.length)) return slots;
+
+  const frameIds = isTrake
+    ? slot.frame_ids.map((f, i) => (i === eventIndex ? frameId : f))
+    : [frameId];
+  const next = slots.slice();
+  next[index] = {
+    ...slot,
+    // KIS/Q&A submit `frame_id`; TRAKE submits the tuple and shows its head.
+    frame_id: frameIds[0],
+    frame_ids: frameIds,
+    // The keyframe metadata described the *old* frame. Keeping `n`/`pts_time`
+    // would leave the panel showing a keyframe ordinal for a frame that has no
+    // keyframe, which is precisely the confusion this feature exists to end.
+    n: null,
+    pts_time: null,
+    keyframe_url: "",
+    keyframe_available: false,
+    pickedFrame: true,
+  };
+  return next;
+}
+
+/**
+ * The `/export` rows for a reviewed order — the single mapping from screen to
+ * submission.
+ *
+ * `answerText` is the answer recorded for the query that *owns* this list, not
+ * whatever is in the live box; the two differ exactly when the list on screen
+ * belongs to another query, which is when it matters.
+ */
+export function slotsToAnswers(
+  slots: OperatorSlot[],
+  queryType: AicQueryType,
+  answerText: string,
+): ExportAnswer[] {
+  return slots.map((slot) => ({
+    video_id: slot.video_id,
+    frame_id: slot.frame_id,
+    frame_ids: slot.frame_ids,
+    answer_text: queryType === "qa" ? answerText : "",
+    // Carries the one signal that distinguishes this frame from a --density
+    // guess: a human decoded it and looked at it. Dropping it here is what
+    // made --allow-decoded-frames unable to tell the two apart.
+    picked_frame: slot.pickedFrame === true,
+  }));
+}
+
+/** How many slots hold a human-picked, decoded frame rather than a keyframe. */
+export function pickedFrameCount(slots: OperatorSlot[]): number {
+  return slots.filter((slot) => slot.pickedFrame === true).length;
+}

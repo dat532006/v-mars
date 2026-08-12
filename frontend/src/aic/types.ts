@@ -127,6 +127,21 @@ export interface AicExportResponse {
   upload_ready: boolean;
 }
 
+/**
+ * What `/api/aic/export` currently treats as "official" (R5-02).
+ *
+ * Before this, `exportGate.ts`'s `OFFICIAL_MANIFEST` was a compiled-in copy of
+ * the server's env-driven value. Changing `AIC_OFFICIAL_MANIFEST` on
+ * competition day desynced the two silently — the UI kept marking the old
+ * path as correct. `GET /api/aic/config` is the one place both sides read.
+ */
+export interface AicConfig {
+  official_manifest: string;
+  expected_queries: number;
+  /** "" when no content pin is configured (the default). */
+  official_manifest_sha256_pin: string;
+}
+
 export interface AicStatus {
   arms: {
     name: string;
@@ -151,9 +166,48 @@ export interface AicStatus {
   verify_hash: boolean;
 }
 
+/** One decoded frame of `/api/aic/filmstrip` — a real frame, not a keyframe. */
+export interface AicFilmstripFrame {
+  /** The submittable original-video frame index. */
+  frame_idx: number;
+  /** Presentation time the decoder reported for this frame. */
+  pts_time: number;
+  /** `frame_idx / fps` with BTC's fps — derived, shown next to `pts_time`. */
+  nominal_time: number;
+  image_url: string;
+  is_center: boolean;
+}
+
+/**
+ * A window of frames decoded from the source video.
+ *
+ * `available: false` is the normal answer on a machine without the 77.3 GB
+ * video download; `reason` carries the sentence the panel shows, so "the videos
+ * are not here" never renders as "nothing matched".
+ */
+export interface AicFilmstrip {
+  video_id: string;
+  available: boolean;
+  reason: string;
+  fps?: number;
+  center_frame: number;
+  radius_frames?: number;
+  stride?: number;
+  /** False when the fast seek was refused and the file was read from frame 0. */
+  seek_exact?: boolean;
+  frames: AicFilmstripFrame[];
+}
+
 /** A slot in the operator's working order — the thing that actually gets exported. */
 export interface OperatorSlot extends AicResultItem {
   /** Rank the engine gave it, kept so the UI can show what the human changed. */
   originalRank: number;
   removed: boolean;
+  /**
+   * The frame id came from a human picking a decoded frame, not from the
+   * engine's keyframe. Shown in the list and counted in the header, because a
+   * reviewed order that looks identical but points at different frames is
+   * exactly the state worth being able to see.
+   */
+  pickedFrame?: boolean;
 }

@@ -1,6 +1,8 @@
 import axios from "axios";
 import type {
+  AicConfig,
   AicExportResponse,
+  AicFilmstrip,
   AicFrameContext,
   AicQueryType,
   AicSearchResponse,
@@ -68,9 +70,37 @@ export async function aicFrame(
   return data.data;
 }
 
+/**
+ * Real frames decoded around `centerFrame` (A4).
+ *
+ * Slow by nature — it opens the video and seeks — so the panel asks for it on
+ * demand rather than on every focus move. The server answers
+ * `{available:false, reason}` instead of erroring when the videos are not on
+ * this machine, so this resolves rather than throws in the common case.
+ */
+export async function aicFilmstrip(
+  videoId: string,
+  centerFrame: number,
+  radius = 2.0,
+  stride = 1,
+  limit = 25,
+): Promise<AicFilmstrip> {
+  const { data } = await aicApi.get<{ data: AicFilmstrip }>(
+    `/api/aic/filmstrip/${encodeURIComponent(videoId)}`,
+    { params: { center: centerFrame, radius, stride, limit } },
+  );
+  return data.data;
+}
+
 export async function aicStatus(): Promise<AicStatus> {
   const { data } = await aicApi.get<{ data: AicStatus }>("/api/aic/status");
   return data.data;
+}
+
+/** R5-02: the official-manifest identity the server currently gates on. */
+export async function aicConfig(): Promise<AicConfig> {
+  const { data } = await aicApi.get<AicConfig>("/api/aic/config");
+  return data;
 }
 
 export interface ExportAnswer {
@@ -79,6 +109,14 @@ export interface ExportAnswer {
   /** TRAKE only: the whole event tuple. Omitted means `[frame_id]`. */
   frame_ids?: number[];
   answer_text: string;
+  /**
+   * A4: this row carries a frame the operator decoded from the source video
+   * and looked at, not just a re-ranked keyframe. Threaded into the export's
+   * decoded-frames provenance log — the only thing that lets
+   * `--allow-decoded-frames` tell a real decode apart from a `--density`
+   * guess, since both are a bare integer between two keyframes.
+   */
+  picked_frame?: boolean;
 }
 
 export interface ExportQuery {

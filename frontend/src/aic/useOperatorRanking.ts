@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import { pickFrame, pickedFrameCount } from "./framePick";
 import {
   clearSavedRanking,
   ownerMatches,
@@ -139,6 +140,24 @@ export function useOperatorRanking(queryId: string, queryType: AicQueryType) {
     [slots, persist],
   );
 
+  /**
+   * Replace a slot's frame with one the operator decoded from the video (A4).
+   *
+   * Persisted like any other mutation: a picked frame is the most expensive
+   * thing on the screen to reproduce — it took opening the video and looking —
+   * so losing it to a refresh would be worse than losing a reorder.
+   */
+  const setSlotFrame = useCallback(
+    (index: number, frameId: number, eventIndex = 0) => {
+      const next = pickFrame(slots, index, frameId, eventIndex);
+      if (next === slots) return;
+      setSlots(next);
+      setDirty(true);
+      persist(next);
+    },
+    [slots, persist],
+  );
+
   const reset = useCallback(() => {
     setSlots((prev) =>
       prev
@@ -166,6 +185,9 @@ export function useOperatorRanking(queryId: string, queryType: AicQueryType) {
     [slots],
   );
 
+  /** How many slots now hold a frame decoded from the video, not a keyframe. */
+  const pickedCount = useMemo(() => pickedFrameCount(slots), [slots]);
+
   return {
     slots,
     owner,
@@ -180,9 +202,11 @@ export function useOperatorRanking(queryId: string, queryType: AicQueryType) {
     promoteToTop,
     nudge,
     toggleRemoved,
+    setSlotFrame,
     reset,
     moveFocus,
     exportable,
     reorderedCount,
+    pickedCount,
   };
 }

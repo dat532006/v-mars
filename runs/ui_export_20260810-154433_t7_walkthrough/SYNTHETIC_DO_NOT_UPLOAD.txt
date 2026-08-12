@@ -1,0 +1,11 @@
+This export was produced by runs/t7_runbook_walkthrough/walkthrough.py (R5-07).
+
+Every video_id/frame_id in this pack is fabricated (L21_V001, 1000+i) — it is
+NOT the output of a real search or a real human review pass. It exists to
+prove the runbook's §4/§6/§9 export pipe reaches upload_ready:true end to end
+through the real /api/aic/export route, not to be a submission candidate.
+
+Do not upload submission.zip from this directory.
+
+See runs/t7_runbook_walkthrough/transcript.txt for the full run, and
+docs/Reports/Plan32GB_Final_Report.md §21 for how this fits into review round 5.

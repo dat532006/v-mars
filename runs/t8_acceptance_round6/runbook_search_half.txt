@@ -1,0 +1,49 @@
+# Round-6 walkthrough of AIC_Operator_Runbook.md section 1 (the /search half).
+# Machine: Windows 11, 31.61 GB RAM (2x16 GB), free 12.50 GB at start.
+#
+# Command run, exactly as the runbook prescribes:
+#   HF_HOME=data/model_cache/hf HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 AIC_OFFLINE=1
+#   .venv/Scripts/python.exe -m uvicorn backend.aic_app:app --host 127.0.0.1 --port 8010
+
+=== uvicorn startup log ===
+INFO:     Started server process [4592]
+INFO:     Waiting for application startup.
+INFO: warming AIC arms (corpora + text towers) ...
+INFO: Parsing model identifier. Schema: None, Identifier: ViT-B-32-quickgelu
+INFO: Loaded built-in ViT-B-32-quickgelu model config.
+ERROR: Failed to download weights for tag 'openai': Failed to download file (open_clip_pytorch_model.bin) for timm/vit_base_patch32_clip_224.openai. Last error: An error happened while trying to locate the file on the Hub and we cannot find the requested files in the local cache. Please check your connection and try again or make sure your Internet connection is on.
+ERROR: arm arm1 unavailable: RuntimeError: Failed to download weights for tag 'openai': Failed to download file (open_clip_pytorch_model.bin) for timm/vit_base_patch32_clip_224.openai. Last error: An error happened while trying to locate the file on the Hub and we cannot find the requested files in the local cache. Please check your connection and try again or make sure your Internet connection is on.
+ERROR: arm arm2 unavailable: OSError: We couldn't connect to 'https://huggingface.co' to load the files, and couldn't find them in the cached files.
+Check your internet connection or see how to run the library in offline mode at 'https://huggingface.co/docs/transformers/installation#offline-mode'.
+ERROR: arm arm3 unavailable: OSError: We couldn't connect to 'https://huggingface.co' to load the files, and couldn't find them in the cached files.
+Check your internet connection or see how to run the library in offline mode at 'https://huggingface.co/docs/transformers/installation#offline-mode'.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8010 (Press CTRL+C to quit)
+INFO:     127.0.0.1:50390 - "GET /api/aic/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54464 - "GET /api/aic/status HTTP/1.1" 200 OK
+
+=== GET /api/aic/status, immediately after that startup ===
+# The runbook's own gate for this step reads:
+#   "Xác nhận cả ba tower đã nằm sẵn trong RAM | GET /api/aic/status | 3/3 encoder_loaded=true"
+
+arm1   encoder_loaded=True   corpus_loaded=True   load_error=RuntimeError: Failed to download weights for tag 'openai': ...
+arm2   encoder_loaded=True   corpus_loaded=True   load_error=OSError: We couldn't connect to 'https://huggingface.co' ...
+arm3   encoder_loaded=True   corpus_loaded=True   load_error=OSError: We couldn't connect to 'https://huggingface.co' ...
+
+# 3/3 encoder_loaded=true with ZERO towers in RAM. See R6-09.
+# frontend/src/aic/AicOperatorApp.tsx:489 renders exactly this number:
+#   {status.arms.filter((a) => a.encoder_loaded).length}/{status.arms.length} towers hot
+# -> the operator screen would read "3/3 towers hot" on this machine.
+# load_error is declared in frontend/src/aic/types.ts:141 and rendered nowhere.
+
+=== corpora, from the same response — this half DID load ===
+data/aic_corpus                  rows=177321  dim= 512  embed_space=openai-clip-vit-b32
+data/aic_corpus_so400m_reshot    rows=177321  dim=1152  embed_space=siglip2-so400m-patch14-384
+media_videos=873  objects_loaded=['data/aic_corpus/objects.jsonl']  verify_hash=True
+
+=== what is actually missing ===
+# Neither text tower's weights are in any local cache:
+#   arm1      timm/vit_base_patch32_clip_224.openai  (open_clip_pytorch_model.bin)
+#   arm2/arm3 google/siglip2-so400m-patch14-384
+# data/model_cache/hf/hub holds only models--laion--CLIP-ViT-L-14-laion2B-s32B-b82K.
+# Blocked on a ~2.3 GB download from huggingface.co, NOT on memory.

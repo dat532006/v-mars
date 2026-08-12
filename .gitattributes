@@ -21,3 +21,28 @@ runs/t3/**               -text -whitespace
 runs/t4_rehearsal/**     -text -whitespace
 runs/EVIDENCE_SHA256.txt -text -whitespace
 data/query_embeddings/** -text -whitespace
+
+# R5-07: the half-runbook walkthrough (docs/Reports/_archive/Plan32GB_Final_Report.md
+# §21) and the real /api/aic/export output it produced. Same reasoning as
+# above — transcript.txt and the packed CSVs are already CRLF/UTF-8 on disk,
+# and EVIDENCE_SHA256.txt was hashed against exactly those bytes.
+runs/t7_runbook_walkthrough/**                    -text -whitespace
+runs/ui_export_20260810-154433_t7_walkthrough/**  -text -whitespace
+
+# R6: the recorded run of the round-6 acceptance probe
+# (docs/Reports/_archive/PR59_Nghiem_Thu_Round6.md). CRLF because it was captured on
+# Windows, and EVIDENCE_SHA256.txt was hashed against exactly those bytes.
+# probe_submission_gate.py next to it is source, not evidence, so it keeps the
+# repo's normal handling and stays under ruff.
+runs/t8_acceptance_round6/transcript.txt             -text -whitespace
+runs/t8_acceptance_round6/runbook_search_half.txt       -text -whitespace
+runs/t8_acceptance_round6/runbook_search_half_part2.txt -text -whitespace
+
+# BTC's own 2025 prelim question sheets, and the retrieval run that was triaged
+# against them. The sheets are external evidence: BTC_Real_88_Eval_Final_Report.md
+# publishes their sha256 (R1 aa8fe36f, R2 0687d9a6, R3 f569b643) so a reviewer can
+# confirm the imported queries came from these exact bytes, and CRLF->LF
+# normalisation would break every one of those hashes on clone. The ranked CSVs
+# under runs/btc_real/ are recorded output the same way the runs above are.
+docs/Competition/btc_queries_2025/** -text -whitespace
+runs/btc_real/**                     -text -whitespace

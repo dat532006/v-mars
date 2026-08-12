@@ -4,7 +4,7 @@ Scope note: these are *contract* tests. They prove the wiring — one shared
 implementation, hot models, provenance, coverage gating, path allow-listing —
 on a synthetic 60-row corpus with a stub tower. They are deliberately **not**
 evidence that the pipeline scores 0.5240; that claim rests on the byte-identical
-CLI rerun recorded in docs/Reports/Plan32GB_Final_Report.md.
+CLI rerun recorded in docs/Reports/_archive/Plan32GB_Final_Report.md.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.aic import keyframes
+from backend.aic import keyframes, official
 from backend.aic.corpus import Corpus, CorpusRow, save_corpus
 from backend.aic.fusion import fuse_loaded, rrf, rrf_detailed
 from backend.aic.service import AicSearchService, ArmSpec, TranslationUnavailable
@@ -526,6 +526,67 @@ def test_export_round_trip_is_upload_ready_when_complete(client, tmp_path, monke
     assert len(body["zip_sha256"]) == 64
 
 
+def test_export_writes_a_decoded_frames_log_for_picked_rows_only(
+    client, tmp_path, monkeypatch
+) -> None:
+    """A4 provenance: only rows the operator actually decode-picked land in the log.
+
+    ``--allow-decoded-frames`` (scripts/validate_submission.py) checks this
+    sidecar because the video's keyframe span alone cannot tell a real A4
+    decode apart from a --density guess — both are a bare integer between two
+    keyframes. If ``picked_frame`` stopped reaching this file, that gate would
+    silently degrade back to a span-only check.
+    """
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    manifest = _manifest(tmp_path, ["q101", "q102"], monkeypatch)
+
+    body = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [
+                _export_query(
+                    "q101",
+                    [{"video_id": "L21_V001", "frame_id": 1326, "picked_frame": True}],
+                ),
+                # Not picked: a keyframe id from the engine, same as any other row.
+                _export_query("q102", [{"video_id": "L21_V001", "frame_id": 1281}]),
+            ],
+            "manifest_path": str(manifest),
+        },
+    ).json()
+
+    ranked_csv = Path(body["ranked_csv"])
+    log_path = ranked_csv.with_name(ranked_csv.stem + ".decoded_frames.json")
+    assert log_path.is_file()
+    logged = json.loads(log_path.read_text(encoding="utf-8"))
+    assert logged["decoded_frames"] == [["L21_V001", 1326]]
+
+    manifest_json = json.loads((Path(body["out_dir"]) / "export_manifest.json").read_text())
+    assert manifest_json["decoded_frames_count"] == 1
+    assert manifest_json["decoded_frames_log"] == log_path.name
+
+
+def test_export_writes_an_empty_decoded_frames_log_when_nothing_was_picked(
+    client, tmp_path, monkeypatch
+) -> None:
+    """The sidecar always exists — its absence must never be mistaken for 'nothing decoded'."""
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    manifest = _manifest(tmp_path, ["q101"], monkeypatch)
+
+    body = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [_export_query("q101", [{"video_id": "L21_V001", "frame_id": 1000}])],
+            "manifest_path": str(manifest),
+        },
+    ).json()
+
+    ranked_csv = Path(body["ranked_csv"])
+    log_path = ranked_csv.with_name(ranked_csv.stem + ".decoded_frames.json")
+    assert log_path.is_file()
+    assert json.loads(log_path.read_text(encoding="utf-8"))["decoded_frames"] == []
+
+
 def test_export_refuses_upload_ready_on_a_short_pack(client, tmp_path, monkeypatch) -> None:
     """The coverage hole, closed at the UI boundary.
 
@@ -1006,6 +1067,140 @@ def test_debug_export_forces_not_upload_ready_on_an_otherwise_perfect_pack(
     assert flagged["zip_sha256"] == ready["zip_sha256"]
 
 
+def test_debug_export_gets_a_distinguishable_directory_and_zip_name(
+    client, tmp_path, monkeypatch
+) -> None:
+    """R5-04: a debug pack used to be shaped exactly like a real one on disk —
+    same ``ui_export_<stamp>`` directory, same ``submission.zip`` — with only
+    ``export_manifest.json`` saying otherwise, a file that does not travel with
+    a zip copied out of ``runs/``. The directory and the zip name must say it
+    too, and a real (non-debug) export must be unaffected.
+    """
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    debug_manifest = _manifest(tmp_path, ["q101"], monkeypatch, official=False, name="debug_one")
+
+    debug_body = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [_export_query("q101", [{"video_id": "L21_V001", "frame_id": 1000}])],
+            "manifest_path": str(debug_manifest),
+            "require_complete": False,
+            "debug_export": True,
+        },
+    ).json()
+
+    debug_out = Path(debug_body["out_dir"])
+    assert debug_out.name.startswith("ui_export_DEBUG_")
+    assert Path(debug_body["zip_path"]).name == "submission_DEBUG_DO_NOT_UPLOAD.zip"
+    assert (debug_out / "DO_NOT_UPLOAD.txt").exists()
+
+    real_manifest = _manifest(tmp_path, ["q201", "q202"], monkeypatch, name="real")
+    real_body = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [
+                _export_query(q, [{"video_id": "L21_V001", "frame_id": 1000 + i}])
+                for i, q in enumerate(["q201", "q202"])
+            ],
+            "manifest_path": str(real_manifest),
+        },
+    ).json()
+
+    real_out = Path(real_body["out_dir"])
+    assert real_out.name.startswith("ui_export_")
+    assert not real_out.name.startswith("ui_export_DEBUG_")
+    assert Path(real_body["zip_path"]).name == "submission.zip"
+    assert not (real_out / "DO_NOT_UPLOAD.txt").exists()
+
+
+def test_an_incomplete_pack_is_not_called_submission_zip_even_without_debug(
+    client, tmp_path, monkeypatch
+) -> None:
+    """R6-01..R6-05: the missing half of the test above.
+
+    ``debug_export`` was the *only* thing that changed the filename, but it is
+    one of five inputs to ``upload_ready``. This pack sets no flag at all: it is
+    judged against the real official manifest and simply answers 2 of its 3
+    queries. Before the fix it came out as ``submission.zip`` with no sentinel —
+    indistinguishable on disk from a complete, valid, uploadable pack, and under
+    Force_Last uploading it *replaces* a good submission.
+    """
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    manifest = _manifest(tmp_path, ["q301", "q302", "q303"], monkeypatch, name="official_three")
+
+    body = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [
+                _export_query(q, [{"video_id": "L21_V001", "frame_id": 1000 + i}])
+                for i, q in enumerate(["q301", "q302"])  # q303 deliberately absent
+            ],
+            "manifest_path": str(manifest),
+            "require_complete": False,  # the operator unticked the box
+            # debug_export left at its default false
+        },
+    ).json()
+
+    assert body["upload_ready"] is False
+    assert body["debug_export"] is False
+    assert body["missing_queries"] == ["q303"]
+
+    out = Path(body["out_dir"])
+    zip_name = Path(body["zip_path"]).name
+    assert zip_name != "submission.zip", "an incomplete pack kept the submission name"
+    assert zip_name == "submission_NOT_READY_DO_NOT_UPLOAD.zip"
+    assert Path(body["zip_path"]).exists(), "the renamed zip must actually be on disk"
+    assert not (out / "submission.zip").exists()
+    assert not (out / "submission_PENDING_VERDICT.zip").exists(), "pending name left behind"
+
+    sentinel = out / "DO_NOT_UPLOAD.txt"
+    assert sentinel.exists(), "no sentinel beside a non-uploadable pack"
+    text = sentinel.read_text(encoding="utf-8")
+    assert "q303" in text, "the sentinel does not say which gate failed"
+
+
+def test_a_content_swapped_official_manifest_is_refused_when_a_sha_pin_is_set(
+    client, tmp_path, monkeypatch
+) -> None:
+    """R5-05: path and query count alone don't see *content*. An official-
+    looking manifest overwritten in place with different rows but the same
+    line count passes both of those checks — this is what
+    ``AIC_OFFICIAL_MANIFEST_SHA256`` closes, and only when it is configured
+    (the default stays path+count only, so this must not affect any test
+    above that never sets it).
+    """
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    manifest = _manifest(tmp_path, ["q101", "q102"], monkeypatch)
+    pinned_sha = official.sha256_file(manifest)
+    monkeypatch.setattr(aic_routes, "OFFICIAL_MANIFEST_SHA256_PIN", pinned_sha)
+
+    pack = [
+        _export_query(q, [{"video_id": "L21_V001", "frame_id": 1000 + i}])
+        for i, q in enumerate(["q101", "q102"])
+    ]
+    still_pinned = client.post(
+        "/api/aic/export", json={"queries": pack, "manifest_path": str(manifest)}
+    ).json()
+    assert still_pinned["upload_ready"] is True  # unedited file matches its own pin
+
+    # Overwrite in place: same path, same query count, different rows.
+    manifest.write_text(
+        "\n".join(json.dumps({"query_id": q, "type": "kis"}) for q in ["q999", "q998"]),
+        encoding="utf-8",
+    )
+    swapped = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [_export_query("q999", [{"video_id": "L21_V001", "frame_id": 1000}])],
+            "manifest_path": str(manifest),
+            "require_complete": False,
+            "debug_export": True,  # only to get past the 422 and inspect the verdict
+        },
+    ).json()
+    assert swapped["manifest_queries"] == 2  # count still matches
+    assert swapped["manifest_is_official"] is False  # but content doesn't
+
+
 def test_a_truncated_official_manifest_is_not_the_official_manifest(
     client, tmp_path, monkeypatch
 ) -> None:
@@ -1076,6 +1271,44 @@ def test_the_shipped_configuration_is_the_btc_manifest_at_one_hundred_queries() 
     shipped = aic_routes.REPO_ROOT / aic_routes.OFFICIAL_MANIFEST
     lines = [ln for ln in shipped.read_text(encoding="utf-8").splitlines() if ln.strip()]
     assert len(lines) == 100, f"{shipped} holds {len(lines)} queries, not 100"
+
+
+def test_config_endpoint_reports_the_shipped_manifest_identity(client) -> None:
+    """R5-02: the one place the frontend can learn the current official-manifest
+    identity, instead of carrying its own compiled-in copy (``exportGate.ts``
+    used to hardcode this path — see ``types.ts: AicConfig``).
+    """
+    response = client.get("/api/aic/config")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["official_manifest"] == "data/eval/query_manifest_btc.jsonl"
+    assert body["expected_queries"] == 100
+    assert body["official_manifest_sha256_pin"] == ""
+
+
+def test_config_endpoint_reflects_an_overridden_manifest(client, tmp_path, monkeypatch) -> None:
+    """A competition-day override (``AIC_OFFICIAL_MANIFEST`` et al) shows up
+    here — this is what a frontend fetch would actually see."""
+    override = tmp_path / "other_manifest.jsonl"
+    monkeypatch.setattr(aic_routes, "OFFICIAL_MANIFEST", override)
+    monkeypatch.setattr(aic_routes, "EXPECTED_QUERY_COUNT", 7)
+    monkeypatch.setattr(aic_routes, "OFFICIAL_MANIFEST_SHA256_PIN", "c" * 64)
+
+    body = client.get("/api/aic/config").json()
+    assert body["official_manifest"] == override.as_posix()
+    assert body["expected_queries"] == 7
+    assert body["official_manifest_sha256_pin"] == "c" * 64
+
+
+def test_config_endpoint_does_not_touch_the_service(client, monkeypatch) -> None:
+    """Async and cheap: it must answer even if ``get_service()`` would explode,
+    the same reasoning as ``/health`` (R3-08 territory, not just R5-02)."""
+
+    def _boom():
+        raise AssertionError("aic_config must not call get_service()")
+
+    monkeypatch.setattr(aic_routes, "get_service", _boom)
+    assert client.get("/api/aic/config").status_code == 200
 
 
 def test_the_export_artifact_records_which_ruler_produced_the_verdict(
@@ -1224,6 +1457,79 @@ def test_trake_search_returns_event_tuples(client) -> None:
     # Every tuple is inside one video and strictly ordered in time.
     for item in body["results"]:
         assert item["frame_ids"] == sorted(item["frame_ids"])
+
+
+def test_encoder_loaded_is_false_when_the_weights_never_loaded(
+    tiny_corpus_dir, tiny_media_dir, monkeypatch
+) -> None:
+    """R6-09: the field that read ``true`` on a machine with no model weights.
+
+    Towers load lazily, and ``service.encoder()`` caches the wrapper before
+    anything resolves weights — so "is the wrapper in the cache" was true from
+    first touch either way. Round 6 measured 3/3 ``encoder_loaded: true`` with
+    0/3 arms able to serve. Runbook §1's go/no-go gate and the UI's "N/3 towers
+    hot" both read this field.
+    """
+
+    class _LazyEncoder:
+        """Same shape as the real towers: weights arrive in _ensure_loaded."""
+
+        embed_space = "openai-clip-vit-b32"
+        handles_vietnamese = True
+
+        def __init__(self) -> None:
+            self._model = None
+
+        def encode_one(self, text):
+            raise RuntimeError("no local weights for openai-clip-vit-b32")
+
+    monkeypatch.setattr("backend.aic.service.build_encoder", lambda kind, corpus: _LazyEncoder())
+    arms = (ArmSpec(name="arm1", label="stub", corpus_dir=tiny_corpus_dir, query_source="en"),)
+    svc = AicSearchService(arms=arms, media_dir=tiny_media_dir)
+
+    errors = svc.warmup()
+    assert errors, "warmup should have recorded the failed load"
+
+    arm_status = svc.status()["arms"][0]
+    assert arm_status["encoder_loaded"] is False, "green light on a tower that never loaded"
+    assert arm_status["load_error"], "the reason must travel with the flag"
+
+    # And the other direction: weights present -> the flag goes true.
+    svc._encoders[("auto", tiny_corpus_dir)]._model = object()
+    svc.load_errors = {}
+    assert svc.status()["arms"][0]["encoder_loaded"] is True
+
+
+def test_trake_defaults_to_the_so400m_arm_not_whichever_arm_is_first(
+    tiny_corpus_dir, tiny_media_dir, monkeypatch
+) -> None:
+    """TRAKE runs one arm, so which arm is the default *is* the TRAKE tower.
+
+    It used to be ``next(iter(self.arms))`` — arm1, the English-only CLIP tower,
+    chosen by nothing but dict insertion order. On the 25 real TRAKE queries that
+    tower scores 0.0448 against arm2's 0.0656 with no narrow-window regression
+    (Plan32 §1.3), so first-in-the-dict was silently costing the whole task type.
+    """
+    monkeypatch.setattr("backend.aic.service.build_encoder", lambda kind, corpus: _StubEncoder())
+    arms = (
+        ArmSpec(name="arm1", label="stub EN", corpus_dir=tiny_corpus_dir, query_source="en"),
+        ArmSpec(name="arm2", label="stub so400m", corpus_dir=tiny_corpus_dir, query_source="en"),
+        ArmSpec(name="arm3", label="stub VI", corpus_dir=tiny_corpus_dir, query_source="vi"),
+    )
+    svc = AicSearchService(arms=arms, media_dir=tiny_media_dir)
+
+    outcome = svc.trake_search(events=["a runner starts", "a runner finishes"])
+
+    assert outcome.arm == "arm2", "TRAKE fell back to insertion order instead of the measured arm"
+    # An explicit request still wins over the default.
+    assert svc.trake_search(events=["a", "b"], arm_name="arm1").arm == "arm1"
+
+
+def test_trake_falls_back_to_the_first_arm_when_the_default_is_absent(service) -> None:
+    """A deployment without arm2 must still serve TRAKE, not raise."""
+    assert "arm2" not in service.arms
+
+    assert service.trake_search(events=["a runner starts", "a runner finishes"]).arm == "arm1"
 
 
 def test_trake_search_rejects_a_degenerate_event_list(client) -> None:

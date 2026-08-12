@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -167,6 +168,175 @@ def test_cli_flag_misuse_exits_two(tmp_path: Path, extra_args: list[str]) -> Non
 
     result = subprocess.run(
         [sys.executable, str(VALIDATOR), str(submission), *extra_args],
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 2, result.stdout + result.stderr
+
+
+def _build_corpus_span(path: Path) -> None:
+    """A video whose keyframes span frames 100..200 — two shipped pictures.
+
+    ``_build_corpus`` has a single keyframe, so every other index is outside the
+    span and the decoded-frame allowance has nothing to allow. The A4 case needs
+    a *gap* between keyframes, because that gap is exactly where the answer
+    usually is.
+    """
+    rows = [
+        CorpusRow(row=0, video_id="V1", n=1, frame_idx=100, pts_time=4.0, shot_id=0),
+        CorpusRow(row=1, video_id="V1", n=2, frame_idx=200, pts_time=8.0, shot_id=1),
+    ]
+    save_corpus(Corpus(features=np.zeros((2, 512), dtype=np.float32), rows=rows), path)
+
+
+def _write_decoded_frames_log(path: Path, pairs: list[tuple[str, int]]) -> None:
+    """The ``<ranked_csv>.decoded_frames.json`` sidecar ``/api/aic/export`` writes."""
+    path.write_text(
+        json.dumps({"decoded_frames": [[vid, fid] for vid, fid in pairs]}), encoding="utf-8"
+    )
+
+
+def _decoded_frame_result(tmp_path: Path, frame_id: str, **kwargs) -> dict:
+    corpus_dir = tmp_path / "corpus"
+    _build_corpus_span(corpus_dir)
+    submission = tmp_path / "submission.csv"
+    _write(submission, [{"query_id": "q1", "rank": 1, "video_id": "V1", "frame_id": frame_id}])
+    return validate_aic_prequal_csv(
+        str(submission),
+        manifest={"q1": {"type": "kis", "n_events": None}},
+        corpus_dir=corpus_dir,
+        **kwargs,
+    )
+
+
+def test_prequal_still_rejects_a_non_keyframe_id_by_default(tmp_path: Path) -> None:
+    """The A4 allowance must be opt-in — the default gate does not move."""
+    result = _decoded_frame_result(tmp_path, "150")
+
+    assert result["valid"] is False
+    assert result["allow_decoded_frames"] is False
+    assert any("not a mapped keyframe" in error["message"] for error in result["errors"])
+
+
+def test_prequal_accepts_a_decoded_frame_inside_the_video_span(tmp_path: Path) -> None:
+    """A4: a frame the operator decoded between two keyframes is submittable.
+
+    Under mapped-only this row was rejected as if it were an interpolated guess,
+    which would have made the whole filmstrip unusable for a real submission.
+    The row must be *both* inside the span *and* in the decoded-frames log —
+    this test proves the accept path when both hold.
+    """
+    log = tmp_path / "decoded.json"
+    _write_decoded_frames_log(log, [("V1", 150)])
+
+    result = _decoded_frame_result(
+        tmp_path, "150", allow_decoded_frames=True, decoded_frames_log=log
+    )
+
+    assert result["valid"] is True, result["errors"]
+    assert result["allow_decoded_frames"] is True
+    # Allowed, never silent: the operator can count the rows resting on a decode.
+    assert any("decoded (non-keyframe) frame_id" in w for w in result["warnings"])
+    assert any("V1:150" in w for w in result["warnings"])
+
+
+def test_prequal_rejects_a_span_id_missing_from_the_decoded_log(tmp_path: Path) -> None:
+    """The regression this whole mechanism exists for.
+
+    ``--density`` fills slots with an integer strictly between two keyframes
+    of the same video (backend/aic/densify.py) — exactly the shape of id the
+    span check alone would accept. Frame 150 sits in [100,200] just like the
+    accept-path test above, but with an empty log there is no evidence a
+    human ever looked at it, so it must still be rejected even though it is
+    "inside the span".
+    """
+    log = tmp_path / "decoded.json"
+    _write_decoded_frames_log(log, [])  # nothing was ever decoded and picked
+
+    result = _decoded_frame_result(
+        tmp_path, "150", allow_decoded_frames=True, decoded_frames_log=log
+    )
+
+    assert result["valid"] is False
+    assert any("not in the decoded-frames log" in error["message"] for error in result["errors"])
+
+
+def test_the_allowance_still_rejects_an_id_outside_the_video(tmp_path: Path) -> None:
+    """Past the last keyframe there is no evidence the frame exists at all.
+
+    Frame 5000 is put in the log too, so this isolates the span check: even a
+    logged decode cannot resurrect a frame the video doesn't have.
+    """
+    log = tmp_path / "decoded.json"
+    _write_decoded_frames_log(log, [("V1", 5000)])
+
+    result = _decoded_frame_result(
+        tmp_path, "5000", allow_decoded_frames=True, decoded_frames_log=log
+    )
+
+    assert result["valid"] is False
+    assert any("[100,200]" in error["message"] for error in result["errors"])
+
+
+def test_the_allowance_is_refused_without_mapped_only() -> None:
+    # Nothing rejects a non-keyframe id when mapped_only is off, so the flag
+    # would read like a safety decision while doing nothing.
+    with pytest.raises(ValueError, match="allow_decoded_frames"):
+        validate_aic_ranked_csv("missing.csv", allow_decoded_frames=True)
+
+
+def test_the_allowance_is_refused_without_a_decoded_frames_log(tmp_path: Path) -> None:
+    # Without the log this degrades to "accept anything in span", which is
+    # indistinguishable from a --density guess — the flag must refuse to run
+    # that way rather than silently reopening the hole mapped_only closed.
+    corpus_dir = tmp_path / "corpus"
+    _build_corpus_span(corpus_dir)
+    with pytest.raises(ValueError, match="decoded_frames_log"):
+        validate_aic_ranked_csv(
+            "missing.csv",
+            mapped_only=True,
+            corpus_dir=corpus_dir,
+            allow_decoded_frames=True,
+        )
+
+
+def test_cli_refuses_allow_decoded_frames_on_its_own(tmp_path: Path) -> None:
+    submission = tmp_path / "submission.csv"
+    _write(submission, [{"query_id": "q1", "rank": 1, "video_id": "V1", "frame_id": "0"}])
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(VALIDATOR),
+            str(submission),
+            "--format",
+            "aic_ranked_csv",
+            "--allow-decoded-frames",
+        ],
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 2, result.stdout + result.stderr
+
+
+def test_cli_refuses_allow_decoded_frames_without_a_decoded_frames_log(tmp_path: Path) -> None:
+    submission = tmp_path / "submission.csv"
+    _write(submission, [{"query_id": "q1", "rank": 1, "video_id": "V1", "frame_id": "0"}])
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(VALIDATOR),
+            str(submission),
+            "--format",
+            "aic_ranked_csv",
+            "--mapped-only",
+            "--corpus-dir",
+            str(tmp_path / "corpus"),
+            "--allow-decoded-frames",
+        ],
         capture_output=True,
         text=True,
     )

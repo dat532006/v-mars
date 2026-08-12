@@ -1,0 +1,89 @@
+### configuration in force (shipped defaults, not monkeypatched)
+{"official_manifest": "data/eval/query_manifest_btc.jsonl", "expected_queries": 100, "official_manifest_sha256_pin": ""}
+
+### A. /api/aic/export — the everyday UI sequence, every box at its default
+###    (export q101 alone, q102 alone, q103 alone, then the assembled pack)
+AIC export C:\Users\Admin\AppData\Local\Temp\aic_probe_r6_i7gy0oen\exports\ui_export_20260811-002201_q101 is NOT upload-ready (official=False ranked=True coverage_ok=False manifest_is_official=True debug_export=False missing=99)
+AIC export C:\Users\Admin\AppData\Local\Temp\aic_probe_r6_i7gy0oen\exports\ui_export_20260811-002201_q102 is NOT upload-ready (official=False ranked=True coverage_ok=False manifest_is_official=True debug_export=False missing=99)
+AIC export C:\Users\Admin\AppData\Local\Temp\aic_probe_r6_i7gy0oen\exports\ui_export_20260811-002202_q103 is NOT upload-ready (official=False ranked=True coverage_ok=False manifest_is_official=True debug_export=False missing=99)
+AIC export C:\Users\Admin\AppData\Local\Temp\aic_probe_r6_i7gy0oen\exports\ui_export_20260811-002202_partial-not-debug is NOT upload-ready (official=True ranked=True coverage_ok=False manifest_is_official=True debug_export=False missing=99)
+AIC export C:\Users\Admin\AppData\Local\Temp\aic_probe_r6_i7gy0oen\exports\ui_export_DEBUG_20260811-002202_partial-debug is NOT upload-ready (official=True ranked=True coverage_ok=False manifest_is_official=True debug_export=True missing=99)
+AIC export C:\Users\Admin\AppData\Local\Temp\aic_probe_r6_i7gy0oen\exports\ui_export_20260811-002202 is NOT upload-ready (official=True ranked=True coverage_ok=False manifest_is_official=True debug_export=False missing=99)
+AIC export C:\Users\Admin\AppData\Local\Temp\aic_probe_r6_i7gy0oen\exports\ui_export_20260811-002202_3369ae23 is NOT upload-ready (official=True ranked=True coverage_ok=False manifest_is_official=True debug_export=False missing=99)
+AIC export C:\Users\Admin\AppData\Local\Temp\aic_probe_r6_i7gy0oen\exports\ui_export_20260811-002202_cae82168 is NOT upload-ready (official=True ranked=True coverage_ok=False manifest_is_official=True debug_export=False missing=99)
+AIC export C:\Users\Admin\AppData\Local\Temp\aic_probe_r6_i7gy0oen\exports\ui_export_20260811-002202_2007e6fe is NOT upload-ready (official=True ranked=True coverage_ok=False manifest_is_official=True debug_export=False missing=99)
+UI1  HTTP 200  upload_ready=FALSE official=True  coverage_ok=False debug=False
+     dir=ui_export_20260811-002201_q101  zip=submission.zip  DO_NOT_UPLOAD.txt=False
+UI1  HTTP 200  upload_ready=FALSE official=True  coverage_ok=False debug=False
+     dir=ui_export_20260811-002201_q102  zip=submission.zip  DO_NOT_UPLOAD.txt=False
+UI1  HTTP 200  upload_ready=FALSE official=True  coverage_ok=False debug=False
+     dir=ui_export_20260811-002202_q103  zip=submission.zip  DO_NOT_UPLOAD.txt=False
+UI2  HTTP 200  upload_ready=TRUE  official=True  coverage_ok=True  debug=False
+     dir=ui_export_20260811-002202_pack100  zip=submission.zip  DO_NOT_UPLOAD.txt=False
+
+### what is on disk afterwards — R6-01
+  ui_export_20260811-002201_q101               submission.zip                         180B  queries=  1  marker=-                 uploadable=False
+  ui_export_20260811-002201_q102               submission.zip                         180B  queries=  1  marker=-                 uploadable=False
+  ui_export_20260811-002202_pack100            submission.zip                       15822B  queries=100  marker=-                 uploadable=True
+  ui_export_20260811-002202_q103               submission.zip                         180B  queries=  1  marker=-                 uploadable=False
+
+### B. /api/aic/export — configurations nobody had tried
+X1   HTTP 200  upload_ready=FALSE official=True  coverage_ok=False debug=False
+     dir=ui_export_20260811-002202_partial-not-debug  zip=submission.zip  DO_NOT_UPLOAD.txt=False
+X2   HTTP 200  upload_ready=FALSE official=True  coverage_ok=False debug=True 
+     dir=ui_export_DEBUG_20260811-002202_partial-debug  zip=submission_DEBUG_DO_NOT_UPLOAD.zip  DO_NOT_UPLOAD.txt=True
+X3   HTTP 422  dirs_created=0
+     detail: require_complete=true needs a manifest_path: coverage is measured against the manifest, and without one every pack trivially covers everything. Give the official manifest, or set debug_export=true to export a deliberate debug pack (which can never be upload-ready).
+
+### C. controls — legitimate operator input that must NOT be refused
+C1   HTTP 200  upload_ready=FALSE official=True  coverage_ok=False debug=False
+     dir=ui_export_20260811-002202  zip=submission.zip  DO_NOT_UPLOAD.txt=False
+     ^ manifest_path sent: C:\Users\Admin\AppData\Local\Temp\claude\C--Users-Admin-Code-AI-Challenge\3cc9da02-2519-4296-9e67-1414ec5f54fd\scratchpad\wt_r5\data\eval\query_manifest_btc.jsonl
+C2   HTTP 200  upload_ready=FALSE official=True  coverage_ok=False debug=False
+     dir=ui_export_20260811-002202_3369ae23  zip=submission.zip  DO_NOT_UPLOAD.txt=False
+     ^ manifest_path sent: data/eval/QUERY_MANIFEST_BTC.jsonl
+C3   HTTP 200  upload_ready=FALSE official=True  coverage_ok=False debug=False
+     dir=ui_export_20260811-002202_cae82168  zip=submission.zip  DO_NOT_UPLOAD.txt=False
+     ^ manifest_path sent: data\eval\query_manifest_btc.jsonl
+C4   HTTP 200  upload_ready=FALSE official=True  coverage_ok=False debug=False
+     dir=ui_export_20260811-002202_2007e6fe  zip=submission.zip  DO_NOT_UPLOAD.txt=False
+     ^ manifest_path sent: data/eval/../eval/query_manifest_btc.jsonl
+
+### D. scripts/aic_pack_submission.py — command lines nobody had tried
+P1   exit=0
+     wrote 100 file(s), 300 row(s) -> C:\Users\Admin\AppData\Local\Temp\aic_probe_r6_i7gy0oen\packs\p1\submission.zip
+     verdict: upload_ready=True -> C:\Users\Admin\AppData\Local\Temp\aic_probe_r6_i7gy0oen\packs\p1\pack_verdict.json
+     files in p1: ['pack_verdict.json', 'submission', 'submission.zip']
+P2   exit=0
+     wrote 1 file(s), 3 row(s) -> C:\Users\Admin\AppData\Local\Temp\aic_probe_r6_i7gy0oen\packs\p2\submission.zip
+     verdict: upload_ready=False -> C:\Users\Admin\AppData\Local\Temp\aic_probe_r6_i7gy0oen\packs\p2\pack_verdict.json
+     WARNING: 99 manifest query id(s) have no answers and will produce no file: q102, q103, q104, q105, q106 ...
+     WARNING: pack is NOT upload-ready (validator_valid=True coverage_ok=False manifest_is_official=True debug_pack=False)
+     files in p2: ['pack_verdict.json', 'submission', 'submission.zip']
+P3   exit=0
+     wrote 1 file(s), 3 row(s) -> C:\Users\Admin\AppData\Local\Temp\aic_probe_r6_i7gy0oen\packs\p3\submission.zip
+     verdict: upload_ready=False -> C:\Users\Admin\AppData\Local\Temp\aic_probe_r6_i7gy0oen\packs\p3\pack_verdict.json
+     WARNING: pack is NOT upload-ready (validator_valid=True coverage_ok=False manifest_is_official=False debug_pack=True)
+     files in p3: ['DO_NOT_UPLOAD.txt', 'pack_verdict.json', 'submission', 'submission.zip']
+P4   exit=0
+     wrote 1 file(s), 3 row(s) -> C:\Users\Admin\AppData\Local\Temp\aic_probe_r6_i7gy0oen\packs\p4\submission
+     verdict: upload_ready=False -> C:\Users\Admin\AppData\Local\Temp\aic_probe_r6_i7gy0oen\packs\p4\pack_verdict.json
+     WARNING: pack is NOT upload-ready (validator_valid=True coverage_ok=False manifest_is_official=False debug_pack=True)
+     files in p4: ['pack_verdict.json', 'submission']
+P5   exit=0
+     wrote 1 file(s), 3 row(s) -> C:\Users\Admin\AppData\Local\Temp\aic_probe_r6_i7gy0oen\packs\p5_zip\submission.zip
+     verdict: upload_ready=False -> C:\Users\Admin\AppData\Local\Temp\aic_probe_r6_i7gy0oen\packs\p5_dir\pack_verdict.json
+     WARNING: 99 manifest query id(s) have no answers and will produce no file: q102, q103, q104, q105, q106 ...
+     WARNING: pack is NOT upload-ready (validator_valid=True coverage_ok=False manifest_is_official=True debug_pack=False)
+     files in p5_dir: ['pack_verdict.json', 'submission']
+     files in p5_zip: ['submission.zip']
+P6   exit=0  env={'AIC_OFFICIAL_MANIFEST': 'C:\\Users\\Admin\\AppData\\Local\\Temp\\aic_probe_r6_i7gy0oen\\debug_manifest.jsonl', 'AIC_EXPECTED_QUERIES': '1'}
+     wrote 1 file(s), 3 row(s) -> C:\Users\Admin\AppData\Local\Temp\aic_probe_r6_i7gy0oen\packs\p6\submission.zip
+     verdict: upload_ready=True -> C:\Users\Admin\AppData\Local\Temp\aic_probe_r6_i7gy0oen\packs\p6\pack_verdict.json
+     files in p6: ['pack_verdict.json', 'submission', 'submission.zip']
+P7   exit=2
+     ERROR: this pack is not being judged against the official manifest (C:/Users/Admin/AppData/Local/Temp/claude/C--Users-Admin-Code-AI-Challenge/3cc9da02-2519-4296-9e67-1414ec5f54fd/scratchpad/wt_r5/data/eval/query_manifest_btc.jsonl, 100 queries): got C:/Users/Admin/AppData/Local/Temp/aic_probe_r6_i7gy0oen/debug_manifest.jsonl with 1 queries. Coverage against a smaller manifest is not coverage — a one-query pack covers a one-query manifest completely. Point --manifest at the official manifest, or pass --debug-pack to pack a deliberate debug pack (which can never be upload-ready).
+P8   exit=2  env={'AIC_OFFICIAL_MANIFEST': ''}
+     ERROR: this pack is not being judged against the official manifest (C:/Users/Admin/AppData/Local/Temp/claude/C--Users-Admin-Code-AI-Challenge/3cc9da02-2519-4296-9e67-1414ec5f54fd/scratchpad/wt_r5, 100 queries): got C:/Users/Admin/AppData/Local/Temp/claude/C--Users-Admin-Code-AI-Challenge/3cc9da02-2519-4296-9e67-1414ec5f54fd/scratchpad/wt_r5/data/eval/query_manifest_btc.jsonl with 100 queries. Coverage against a smaller manifest is not coverage — a one-query pack covers a one-query manifest completely. Point --manifest at the official manifest, or pass --debug-pack to pack a deliberate debug pack (which can never be upload-ready).
+
+### scratch tree kept for inspection: C:\Users\Admin\AppData\Local\Temp\aic_probe_r6_i7gy0oen

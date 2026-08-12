@@ -1,6 +1,6 @@
 """Generate anti-bias ground-truth variants to stress-test mapped-only scoring.
 
-Why this exists (docs/Reports/home_eval_2026-08-08.md, §2): the internal GT was
+Why this exists (docs/Reports/_archive/home_eval_2026-08-08.md, §2): the internal GT was
 annotated by *opening a shipped keyframe image and reading its timestamp*, so
 86/100 GT centers land exactly on a keyframe and 100/100 within one frame. BTC's
 real GT marks an arbitrary moment in the original video, with no such pull toward
@@ -25,6 +25,8 @@ Center modes (per KIS/QA moment; TRAKE events are shifted the same way):
 
 Width (``--width-seconds``) overrides every row's ``w`` so a single file can be
 regenerated across a window sweep (0.2s ~ the <10-frame TRAKE window, 2.0s, 4.0s).
+``--width-frames`` sweeps in frames instead -- the unit BTC states the TRAKE
+tolerance in, and the only one that means the same thing on 25.0 and 29.97 fps.
 
 Usage:
     py scripts/aic_gt_variants.py data/eval/gt_timestamps_btc.jsonl \\
@@ -98,26 +100,46 @@ def shift_center(t: float, kf_times: list[float], mode: str, rng: random.Random)
     raise ValueError(f"unknown center mode {mode!r} (use one of {CENTER_MODES})")
 
 
+def _set_width(spec: dict, width: float | None, width_frames: int | None) -> dict:
+    """Copy of a moment with the swept half-width applied (no-op if none given).
+
+    ``--width-seconds`` must also clear any ``w_frames`` the row carries, because
+    ``aic_make_gt`` lets ``w_frames`` win over ``w``. Every TRAKE row carries one,
+    so without this a seconds-sweep would leave the old frame-width in charge and
+    report the identical score at every width -- a flat curve that looks like a
+    finding and is actually a bug.
+    """
+    out = dict(spec)
+    if width_frames is not None:
+        out["w_frames"] = width_frames
+    elif width is not None:
+        out["w"] = width
+        out.pop("w_frames", None)
+    return out
+
+
 def _apply(
-    row: dict, kmap: KeyframeMap, mode: str, width: float | None, rng: random.Random
+    row: dict,
+    kmap: KeyframeMap,
+    mode: str,
+    width: float | None,
+    rng: random.Random,
+    width_frames: int | None = None,
 ) -> dict:
     """Return a copy of a timestamp row with its center(s) shifted / width set."""
     out = dict(row)
     kf_times = _keyframe_times(kmap, row["video_id"]) if row["video_id"] in kmap else []
     if row.get("type") == "trake":
         out["events"] = [
-            {
-                **ev,
-                "t": shift_center(float(ev["t"]), kf_times, mode, rng),
-                **({"w": width} if width is not None else {}),
-            }
+            _set_width(
+                {**ev, "t": shift_center(float(ev["t"]), kf_times, mode, rng)}, width, width_frames
+            )
             for ev in row.get("events", [])
         ]
     else:
         if "t" in row:
             out["t"] = shift_center(float(row["t"]), kf_times, mode, rng)
-        if width is not None:
-            out["w"] = width
+        out = _set_width(out, width, width_frames)
     return out
 
 
@@ -127,6 +149,7 @@ def build_variant(
     mode: str,
     width: float | None,
     seed: int,
+    width_frames: int | None = None,
 ) -> tuple[dict[str, GroundTruthEntry], list[str]]:
     """Build shifted GT entries; returns (entries, problems) without writing."""
     rng = random.Random(seed)
@@ -134,7 +157,7 @@ def build_variant(
     problems: list[str] = []
     for line_no, row in enumerate(rows, start=1):
         try:
-            entry = build_entry(_apply(row, kmap, mode, width, rng), kmap)
+            entry = build_entry(_apply(row, kmap, mode, width, rng, width_frames), kmap)
         except (KeyError, ValueError) as exc:
             problems.append(f"row {line_no} ({row.get('query_id', '?')}): {exc}")
             continue
@@ -147,15 +170,26 @@ def main() -> None:
     parser.add_argument("timestamps_file", help="JSONL of {query_id, type, video_id, t, w, ...}")
     parser.add_argument("-o", "--output", required=True)
     parser.add_argument("--center", choices=CENTER_MODES, default="midpoint")
-    parser.add_argument(
+    width = parser.add_mutually_exclusive_group()
+    width.add_argument(
         "--width-seconds",
         type=float,
         default=None,
         help="override every row's half-width w (seconds); omit to keep each row's own w",
     )
+    width.add_argument(
+        "--width-frames",
+        type=int,
+        default=None,
+        help="override every row's half-width in FRAMES (fps-independent), the unit "
+        "BTC states the TRAKE tolerance in; --width-frames 4 is 9 frames on every "
+        "video. Mutually exclusive with --width-seconds.",
+    )
     parser.add_argument("--seed", type=int, default=0, help="RNG seed for --center random")
     parser.add_argument("--map-dir", default=str(DEFAULT_MAP_KEYFRAMES_DIR))
     args = parser.parse_args()
+    if args.width_frames is not None and args.width_frames < 0:
+        parser.error("--width-frames must be >= 0")
 
     kmap = KeyframeMap.load(args.map_dir)
     rows = [
@@ -163,7 +197,9 @@ def main() -> None:
         for line in Path(args.timestamps_file).read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]
-    entries, problems = build_variant(rows, kmap, args.center, args.width_seconds, args.seed)
+    entries, problems = build_variant(
+        rows, kmap, args.center, args.width_seconds, args.seed, args.width_frames
+    )
     for p in problems:
         print(f"[aic_gt_variants]   PROBLEM: {p}")
     if problems:
@@ -171,7 +207,12 @@ def main() -> None:
         sys.exit(1)
 
     GroundTruthStore(entries).save(args.output)
-    width_note = f"w={args.width_seconds}s" if args.width_seconds is not None else "w=per-row"
+    if args.width_frames is not None:
+        width_note = f"w_frames={args.width_frames} ({2 * args.width_frames + 1} frames)"
+    elif args.width_seconds is not None:
+        width_note = f"w={args.width_seconds}s"
+    else:
+        width_note = "w=per-row"
     print(
         f"[aic_gt_variants] wrote {args.output}: {len(entries)} queries, "
         f"center={args.center}, {width_note}, seed={args.seed}"
