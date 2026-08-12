@@ -1,8 +1,16 @@
 # Bộ eval từ 88 câu đề BTC thật — báo cáo thực thi
 
-> Nguồn nhiệm vụ: [`e-downloads-r1-txt-e-downloads-r2-txt-e-cryptic-peach.md`](e-downloads-r1-txt-e-downloads-r2-txt-e-cryptic-peach.md)
-> ("Dựng bộ eval từ 88 câu đề BTC thật (R1/R2/R3)"), Bước 0 → Bước 8.
+> Nguồn nhiệm vụ: một file kế hoạch phiên làm việc ngoài repo
+> ("Dựng bộ eval từ 88 câu đề BTC thật (R1/R2/R3)"), Bước 0 → Bước 8 — không
+> commit vào repo, chỉ tồn tại trong phiên tạo ra báo cáo này.
 > Báo cáo ghi **cái đã chạy**, kể cả chỗ kế hoạch đoán sai và chỗ không làm được.
+>
+> 🔴 **Đính chính 2026-08-12 — mẫu số đúng là 88/90, không phải 88/88.**
+> Đánh số trong `docs/Competition/btc_queries_2025/`: R1 tối đa **25** (đội thu
+> được 23, thiếu số 3 và 21), R2 = 30/30, R3 = 35/35 → tổng phát ra **90 câu**,
+> đội có **88**. §2 dưới in "R1 = 23 ✅" — 23 đúng, nhưng là 23/**25**, không
+> phải đủ 100%. Thống kê tính trên mẫu 88 (36/88 > 55 từ, 0/88 nhắc logo…) vẫn
+> đúng như đã đo, chỉ cần đọc mẫu số là 88/90 phiếu thu được.
 >
 > **Kết quả một dòng:** 88 câu đề thật đã vào repo với provenance đầy đủ và đã
 > dịch máy đúng đường ống production; **7/88** câu truy được về một video batch-1
@@ -332,10 +340,11 @@ cổng, test đỏ ngay.
 | "mỗi event khác `shot_id` — lỗi người ra đề" | event thật cách nhau vài giây | đổi thành **ràng buộc của đề** ⇒ lập luận cho việc giải mã full-rate |
 | (không nêu) | BTC phát đề **chỉ tiếng Việt** | thêm §0: EN luôn do NMT sinh |
 
-### 6.1 Một con số sai được phát hiện thêm: khoảng cách keyframe
+### 6.1 Khoảng cách keyframe — con số canonical (mọi file khác trích từ đây)
 
 `Plan32.md:23` và các tài liệu chép lại nó ghi **"khoảng cách keyframe trung vị
-4,0 s"**. Đo lại trên **toàn bộ 176 448 khoảng của 873 video**:
+4,0 s"** — **sai**. Đo lại trên **toàn bộ 176 448 khoảng của 873 video**
+(mọi khoảng liên tiếp, kể cả khoảng 0 nếu hai keyframe trùng pts):
 
 ```
 videos: 873 gaps: 176448
@@ -343,10 +352,13 @@ median gap (s): 2.16      mean gap (s): 2.648
 quartiles: [1.04, 2.16, 4.4]
 ```
 
-4,4 s là **tứ phân vị 3**, không phải trung vị. Ghi chú độc lập
-`tongketfinaltest.md:478` ("56 frame ≈ 2,24 s") mới là con số khớp. Đã sửa ở
-`Plan32.md`, `HuongDanViet30Query.md` và thư gửi BTC; các báo cáo lịch sử khác
-để nguyên kèm ghi chú sửa tại `Plan32.md`.
+Ghi chú độc lập `tongketfinaltest.md:478` đo **175 834 khoảng dương** (loại
+khoảng bằng 0) ra **56 frame ≈ 2,24 s** — đây là **quần thể khác** (dương-only
+so với toàn bộ), không phải bản sao lỗi thời của số trên. Hai con số **2,16 s
+(176.448, toàn bộ)** và **2,24 s (175.834, chỉ khoảng dương)** đều đúng, đo
+khác quần thể; chỉ **4,0 s và 4,1 s là sai**, và **4,4 s là tứ phân vị 3,
+không phải trung vị**. Đã sửa ở `Plan32.md`, `HuongDanViet30Query.md` và thư
+gửi BTC; các báo cáo lịch sử khác để nguyên kèm ghi chú sửa tại `Plan32.md`.
 
 Lưu ý: con số đúng **làm lập luận mạnh hơn**, không yếu đi — keyframe dày hơn ta
 tưởng thì hai khoảnh khắc cách nhau 2–3 giây càng dễ rơi vào **cùng một
@@ -419,19 +431,23 @@ sẽ làm sai `scripts/aic_eval_matrix.py:52-57` mà không sửa đúng vấn �
 
 ---
 
-## 10. BTC-real evaluation
+## 10. BTC-real evaluation — bảng phả hệ canonical
+
+> **Mọi file trong repo trích một con số điểm (0.4880 / 0.5040 / 0.5240 / 0.3200
+> / 0.0448 / 0.0656 / 0.4320…) phải trỏ về bảng này.** Không nơi nào khác được
+> lặp lại giá trị mà không kèm phả hệ GT của nó.
 
 **Không đo được — `UNVERIFIED`.** `aic_eval.py` cần GT; GT thật có 0 dòng đã
 annotate. Cố tình **không** chạy `aic_eval` với GT tổng hợp rồi gắn nhãn
 "BTC-real": đó đúng là lỗi mà cả nhiệm vụ này đi sửa.
 
-Tách bạch hai bộ số:
+Ba phả hệ GT tách bạch, không được trộn lẫn:
 
 | | Bộ | Trạng thái |
 |---|---|---|
-| KIS 0,5240 | `aic_ground_truth_btc.jsonl` (100 câu tự sinh) | `measured on derived GT` — vẫn dùng làm dev set |
-| Q&A 0,3200 / TRAKE 0,0448 → 0,0656 / 0,4320 | bộ 50 câu tự viết | `measured on synthetic GT` — **không so sánh được** với bất kỳ số BTC-real nào |
-| BTC-real | 88 câu đề thật | **chưa có số** |
+| KIS 0,3860 → 0,4880 → 0,5040 → 0,5240 | `aic_ground_truth_btc.jsonl` (100 câu tự sinh, "derived BTC-style", commit `38f6414`) | `measured on derived GT` — **không phải đề BTC thật**, vẫn dùng làm dev set nội bộ |
+| Q&A 0,3200 / TRAKE 0,0448 → 0,0656 / 0,4320 | bộ 50 câu tự viết (`data/eval/synthetic_*`) | `measured on synthetic GT` — **đã cách ly, GT phần lớn không đo từ video** (`data/eval/SYNTHETIC_QUARANTINE.md`) — **không so sánh được** với bất kỳ số nào khác trong bảng này |
+| BTC-real | 88/90 câu đề thật (`queries_btc_real_2025.jsonl`) | **chưa có số** — 0/88 GT, xem §5.1 |
 
 Số duy nhất đo được trên đề thật, và **nó không phải điểm AIC**: trong 7 câu có
 metadata chỉ đúng video, engine xếp video đó ở **rank 1 cho 5 câu** và **trượt

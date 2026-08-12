@@ -16,8 +16,12 @@ Layout produced (rules of AIC 2025 Bảng A, Codabench comp. 10187):
     runs/pack_01/pack_verdict.json                <- upload_ready + why (R5-01)
 
 .. warning::
-   Filename convention and the query_id -> ``<N>`` mapping are the 2025 ones
-   and are NOT confirmed for 2026. Check the BTC document before uploading;
+   The layout below is the 2025 one and is NOT confirmed for 2026 (no AIC 2026
+   competition is public yet). The query_id -> ``<N>`` mapping itself is not a
+   guess, though — BTC hands out query files named
+   ``query-<N>-<kis|qa|trake>.txt`` and expects the answer back under the same
+   ``<N>`` (Codabench comp. 10187 submission guide, 2025 season). What needs
+   checking before uploading is whether 2026 keeps this exact convention.
    ``--dry-run`` prints every filename so the mapping can be eyeballed.
 
 R5-01: this used to be the only path to a full 100-query pack that had **no**

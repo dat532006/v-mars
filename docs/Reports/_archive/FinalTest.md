@@ -279,7 +279,7 @@ nó định đoạt giữa điểm ~0,3 và ~0,02.
    được tune để khớp *mật độ shot của CLIP*, **không phải** tune trực tiếp trên
    eval. Ngưỡng tối ưu thật có thể cao hơn; đáng sweep trên máy khoẻ.
 3. **Trọng số chưa ablation:** boost weight `.05/.03` và time-gap `8 s`
-   (P2-05 trong [Problem.md](Problem.md)).
+   (P2-05 trong [Problem.md](../Problem.md)).
 4. **`--query-chunking`** giữ lại dù đã bị bác trên CLIP — chỉ vì SigLIP còn cửa.
    Nếu §3.5 đo cũng thua thì **nên xoá hẳn** cho gọn.
 
@@ -290,6 +290,6 @@ nó định đoạt giữa điểm ~0,3 và ~0,02.
 - [home_eval_2026-08-08.md](home_eval_2026-08-08.md) — phiên máy nhà: tường RAM, GT bias, W2 bị bác
 - [h1_h2_results_2026-08-07.md](h1_h2_results_2026-08-07.md) — 0.4880 → 0.5040
 - [aic2025_rules_research_2026-08-08.md](aic2025_rules_research_2026-08-08.md) — luật 2025 (Codabench)
-- [Problem.md](Problem.md) — toàn bộ blocker + acceptance
+- [Problem.md](../Problem.md) — toàn bộ blocker + acceptance
 - [PlanCompetition.md](PlanCompetition.md) — lịch thi, ngân sách, thuê máy
 - [WorkFromHome.md](WorkFromHome.md) — backlog không cần GPU

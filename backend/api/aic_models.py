@@ -300,7 +300,7 @@ class AicExportRequest(BaseModel):
     #: Hard coverage gate. The official validator only *warns* about a missing
     #: query file, so a subset ZIP passes it with exit 0 — combined with the
     #: 2025 `Force_Last` rule that is a score-destroying trap
-    #: (docs/Reports/tongketfinaltest.md §11.1). Default on for the UI path.
+    #: (docs/Reports/_archive/tongketfinaltest.md §11.1). Default on for the UI path.
     require_complete: bool = True
     #: "I know this pack is not being judged against the official manifest."
     #:

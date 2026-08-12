@@ -143,6 +143,14 @@ def load_official_config(*, env: dict[str, str] | None = None) -> OfficialConfig
     # empty value took the int() path and aborted process start with a config
     # error, so one stray line in a shell profile could stop the API answering
     # /health mid-competition (R6-07, same root cause as the manifest above).
+    #
+    # The "100" fallback is the size of our internal dev query set
+    # (data/eval/query_manifest_btc.jsonl), never a contest figure. The 2025
+    # Bảng A pack size measured from the real query sheets is 25/30/35, rising
+    # per round (docs/Competition/aic2026_official_rules_digest.md §5.2); 2026
+    # is unconfirmed. Always set AIC_EXPECTED_QUERIES from the BTC-issued
+    # manifest before packing a real submission — see
+    # docs/Reports/AIC_Operator_Runbook.md §2.0.
     count_raw = source.get("AIC_EXPECTED_QUERIES", "").strip() or "100"
     try:
         expected_queries = int(count_raw)

@@ -3,7 +3,7 @@
 > 🔴 **Cảnh báo 2026-08-12.** Chỗ nào trong file này nói "50 GT thật" thì đọc là
 > **GT tổng hợp chưa nghiệm thu**: 93% khoảnh khắc rơi trên lưới 5 giây và 4
 > vector timestamp dùng lại giữa các video khác nhau. Dữ liệu đã cách ly sang
-> `synthetic_*` ([SYNTHETIC_QUARANTINE.md](../../data/eval/SYNTHETIC_QUARANTINE.md)).
+> `synthetic_*` ([SYNTHETIC_QUARANTINE.md](../../../data/eval/SYNTHETIC_QUARANTINE.md)).
 
 > **File này là NGUỒN DUY NHẤT cho fix pass tiếp theo.**
 > Dựng từ [Plan50Query_Codex_Review_Verification.md](Plan50Query_Codex_Review_Verification.md)
@@ -68,7 +68,7 @@ DoD 3, 5, 6, 8 giữ nguyên ✅ PASS — đã verify lại và **đúng**.
 
 ## 2. `F-01` — P2 — Hai số 0 của Q&A không phải phép so exact-vs-provisional
 
-**Root cause.** [scoring.py:225-235](../../backend/aic/scoring.py:225): `rscore_qa`
+**Root cause.** [scoring.py:225-235](../../../backend/aic/scoring.py:225): `rscore_qa`
 đòi **đúng video → đúng frame range → mới** gọi matcher. Đo trên chính run 50 câu:
 `co slot dung video = 0/25`. Không query nào qua nổi cửa đầu ⇒ matcher **không bao
 giờ được gọi** ⇒ `exact = provisional = 0` là tất yếu, **không đo được gì về
@@ -144,11 +144,11 @@ Ba câu trượt:
 
 | Query | Đáp án | Chỗ lộ |
 |---|---|---|
-| [q311](../../data/eval/queries_qa.jsonl:11) | `dê` | *"lông trắng, tai dài, có sừng ngắn"* + bú bình + dãy chuồng |
-| [q314](../../data/eval/queries_qa.jsonl:14) | `lân` | *"con thú **múa** … dựng đứng bằng hai chân sau trên đỉnh hai cột"* + giám khảo (`múa lân` nằm trong `answers`) |
-| [q325](../../data/eval/queries_qa.jsonl:25) | `tre` | *"rỗng ruột, chia thành từng đốt … nan đã chẻ sẵn để đan"* = định nghĩa cây tre |
+| [q311](../../../data/eval/queries_qa.jsonl:11) | `dê` | *"lông trắng, tai dài, có sừng ngắn"* + bú bình + dãy chuồng |
+| [q314](../../../data/eval/queries_qa.jsonl:14) | `lân` | *"con thú **múa** … dựng đứng bằng hai chân sau trên đỉnh hai cột"* + giám khảo (`múa lân` nằm trong `answers`) |
+| [q325](../../../data/eval/queries_qa.jsonl:25) | `tre` | *"rỗng ruột, chia thành từng đốt … nan đã chẻ sẵn để đan"* = định nghĩa cây tre |
 
-**Bằng chứng quy tắc này làm được:** [q315](../../data/eval/queries_qa.jsonl:15)
+**Bằng chứng quy tắc này làm được:** [q315](../../../data/eval/queries_qa.jsonl:15)
 (`tôm`) mô tả *"lột và phân loại hải sản"* — **không** lộ. Cùng loại `vat-the`,
 cùng người viết. Nên đây là lỗi 3 câu, **không** phải giới hạn cố hữu của câu hỏi
 nhận dạng vật thể.
@@ -185,9 +185,9 @@ không ai cập nhật lại sau khi `4aa1b7c` giao đủ 50 GT thật.
 | File:line | Đang ghi | Sự thật hiện tại |
 |---|---|---|
 | [Plan4GB.md:18](Plan4GB.md:18) | *"20 skeleton chờ annotate, 0 GT. Mọi `t` = `null`"* | 50 dòng có `t` thật, 0 null |
-| [HuongDanViet30Query.md:3,9,16,18](HuongDanViet30Query.md:9) | *"q301–q360 … 20 skeleton chưa annotate"* | q301–q325 + q351–q375 đã annotate |
+| [HuongDanViet30Query.md:3,9,16,18](../HuongDanViet30Query.md:9) | *"q301–q360 … 20 skeleton chưa annotate"* | q301–q325 + q351–q375 đã annotate |
 | [Plan4GB.md:298](Plan4GB.md:298) | *"plan đang giả định 19g30"* | F8 chốt 19g30 đã được BTC công bố |
-| [HuongDanViet30Query.md:157-160](HuongDanViet30Query.md:157) | cổng `−1 ≤ diff < 15` là *"ngưỡng đúng"* | Plan §3.1 dùng cổng mạnh `\|duration − length\| < 1.0s` |
+| [HuongDanViet30Query.md:157-160](../HuongDanViet30Query.md:157) | cổng `−1 ≤ diff < 15` là *"ngưỡng đúng"* | Plan §3.1 dùng cổng mạnh `\|duration − length\| < 1.0s` |
 
 **Exact fix scope.** Cập nhật 4 chỗ trên.
 

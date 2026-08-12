@@ -22,7 +22,7 @@ runs/t4_rehearsal/**     -text -whitespace
 runs/EVIDENCE_SHA256.txt -text -whitespace
 data/query_embeddings/** -text -whitespace
 
-# R5-07: the half-runbook walkthrough (docs/Reports/Plan32GB_Final_Report.md
+# R5-07: the half-runbook walkthrough (docs/Reports/_archive/Plan32GB_Final_Report.md
 # §21) and the real /api/aic/export output it produced. Same reasoning as
 # above — transcript.txt and the packed CSVs are already CRLF/UTF-8 on disk,
 # and EVIDENCE_SHA256.txt was hashed against exactly those bytes.
@@ -30,7 +30,7 @@ runs/t7_runbook_walkthrough/**                    -text -whitespace
 runs/ui_export_20260810-154433_t7_walkthrough/**  -text -whitespace
 
 # R6: the recorded run of the round-6 acceptance probe
-# (docs/Reports/PR59_Nghiem_Thu_Round6.md). CRLF because it was captured on
+# (docs/Reports/_archive/PR59_Nghiem_Thu_Round6.md). CRLF because it was captured on
 # Windows, and EVIDENCE_SHA256.txt was hashed against exactly those bytes.
 # probe_submission_gate.py next to it is source, not evidence, so it keeps the
 # repo's normal handling and stays under ruff.

@@ -16,7 +16,7 @@
 >
 > **1. ~~Giờ nộp có thể sai.~~ → ĐÃ CHỐT (cập nhật 2026-08-10).** Group BTC **đã
 > công bố**: **19g30 các ngày 21/8, 28/8, 4/9**
-> ([btc_email_questions_2026-08-09.md](btc_email_questions_2026-08-09.md)). Mốc
+> ([btc_email_questions_2026-08-09.md](../btc_email_questions_2026-08-09.md)). Mốc
 > trong bảng trên **đúng**, giữ nguyên; nghi ngờ dựa trên cửa sổ 02:00–06:00 UTC
 > của **2025** không còn áp dụng cho 2026. Runbook §2 tính theo 19g30.
 >
@@ -99,7 +99,7 @@ Nguyên tắc xuyên suốt: **tách bạch 2 chế độ thuê** — prep chị
 > ba nhánh (vinai→CLIP+objects, vinai→so400m, VI→so400m) đạt **0.5040** trên
 > 100 query VI verified — sau khi hiệu chỉnh lại ngưỡng shot cosine của so400m
 > (0.80 → 0.883, tune riêng cho CLIP bị kế thừa nhầm sang so400m; xem P2-05 ở
-> [Problem.md](Problem.md)). Từ mốc 0.4880 hôm trước lên **0.5040 = 122% trần
+> [Problem.md](../Problem.md)). Từ mốc 0.4880 hôm trước lên **0.5040 = 122% trần
 > tiếng Anh so400m (0.4140)**, ổn định qua k∈{1,2,3}. Latency (H5) vẫn chưa đo.
 | 16/8 | (Nếu Nhánh B) **Dry-run GPU on-demand**: spin up → mount volume → load VLM → 1 query full pipeline. Bấm giờ boot→sẵn sàng | RunPod on-demand (~1h, ~$0.5) |
 | 17/8 | Viết **checklist runbook tối thi** (in ra giấy): model load OK, index OK, dịch OK, submit endpoint OK, provider dự phòng | — |

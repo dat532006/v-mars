@@ -216,7 +216,7 @@ OK  L30_V026  length= 182  last_pts= 177.08  diff=4.92  fps=25.0
 > phỏng đoán của chính đội. Đo trên 88 câu đề thật: **0/88** câu nhắc logo nhà
 > đài hay đồng hồ cháy hình, và đề **chỉ có tiếng Việt** (bản EN luôn do NMT
 > sinh). Chuẩn văn phong đúng là `data/eval/queries_btc_real_2025.jsonl`; quy
-> tắc viết ở [HuongDanViet30Query.md](HuongDanViet30Query.md).
+> tắc viết ở [HuongDanViet30Query.md](../HuongDanViet30Query.md).
 
 Bám văn phong đề thật ở `data/eval/queries_btc_real_2025.jsonl` (bối cảnh → chủ
 thể kèm vị trí/màu sắc → nền; chữ **trong thế giới quay**, không phải đồ hoạ nhà
@@ -238,7 +238,7 @@ thể kèm vị trí/màu sắc → nền; chữ **trong thế giới quay**, kh
 > - **`answers` là bắt buộc với `qa`** — thiếu thì `aic_make_gt.py` fail cả file
 >   (`qa row needs a non-empty 'answers' list`), không phải cảnh báo.
 > - **Khối ID**: q301–q325 là Q&A, **TRAKE là q361–q375** (q311–q325 vẫn là Q&A —
->   xem [HuongDanViet30Query.md](HuongDanViet30Query.md)). Đừng gán `type: trake`
+>   xem [HuongDanViet30Query.md](../HuongDanViet30Query.md)). Đừng gán `type: trake`
 >   cho một id thuộc khối Q&A.
 > - **TRAKE dùng `w_frames`, không dùng `w`.** `w` tính bằng giây nên cùng một `w`
 >   ra số frame khác nhau trên 25.0 / 26.44 / 29.97 / 30.0 fps, trong khi luật BTC
@@ -454,4 +454,4 @@ Bổ sung từ vựng tin tức Việt hay gặp trong corpus HTV (tên chương
 - [tongketfinaltest.md](tongketfinaltest.md) — nghiệm thu PR #57
 - [FinalTest.md](FinalTest.md) — bản bàn giao gốc (⚠️ §2, §4, §7 có chỗ đã lỗi thời — xem U5)
 - [aic2025_rules_research_2026-08-08.md](aic2025_rules_research_2026-08-08.md) — luật 2025, nguồn Codabench
-- [Problem.md](Problem.md) — backlog blocker + acceptance
+- [Problem.md](../Problem.md) — backlog blocker + acceptance

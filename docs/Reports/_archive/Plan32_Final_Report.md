@@ -9,7 +9,7 @@
 > `measured on synthetic GT` — bộ 50 câu tự viết, mà GT của nó phần lớn không
 > phải đo từ video (93% khoảnh khắc rơi trên lưới 5 s; 4 vector timestamp dùng
 > lại giữa các video khác nhau). Xem
-> [SYNTHETIC_QUARANTINE.md](../../data/eval/SYNTHETIC_QUARANTINE.md). Số **KIS
+> [SYNTHETIC_QUARANTINE.md](../../../data/eval/SYNTHETIC_QUARANTINE.md). Số **KIS
 > 0,5240** đo trên `aic_ground_truth_btc.jsonl` (100 câu, lineage khác) nên
 > không nằm trong cảnh báo này.
 
@@ -78,7 +78,7 @@ Mean Final Score: 0.5240      (Plan32 gate: ≥ 0.5240)  ✅ GIỮ NGUYÊN
 
 Plan32 nói con số `0,0000` của #60 là "số đo của một arm bị suy giảm". **Đúng** — nhưng
 chỉ ở tầng truy xuất. Điểm Q&A chính thức **vẫn 0,0000 sau khi sửa**, vì `rscore_qa`
-([`scoring.py:225`](../../backend/aic/scoring.py:225)) đòi **đúng video → đúng frame →
+([`scoring.py:225`](../../../backend/aic/scoring.py:225)) đòi **đúng video → đúng frame →
 rồi mới khớp đáp án**, mà cột `answer_text` đang rỗng (phải có người điền).
 
 Tách hai tầng ra thì mới thấy chuyện thật sự xảy ra — cùng GT, retype `kis` để bỏ kênh đáp án:

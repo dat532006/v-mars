@@ -3,9 +3,9 @@
 Separate from ``backend/app.py`` on purpose. The generic app's lifespan calls
 ``init_database()`` and ``init_search_engine()``, which pull in SQLite, the W1
 FAISS index and the OpenCLIP ViT-L/14 model — none of which the competition path
-touches (see docs/Reports/CURRENT_SYSTEM_ARCHITECTURE.md §5: the two stacks have
-no call path between them). Loading them on the contest machine would burn RAM
-and startup time for a stack that contributes nothing to the score.
+touches (the legacy ``backend/search`` stack and the AIC ``backend/aic`` stack
+have no call path between them). Loading them on the contest machine would burn
+RAM and startup time for a stack that contributes nothing to the score.
 
 Consequences of the split, both deliberate:
 

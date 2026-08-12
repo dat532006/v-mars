@@ -26,7 +26,7 @@ Mỗi mục ghi: **Chặn bởi gì · Ai gỡ được · Acceptance khi gỡ x
 ## Cập nhật 2026-08-07 (đợt 4) — phiên máy có GPU + data đầy đủ
 
 Đo trên máy quán net (RTX 3060 12GB, toàn bộ artifact batch 1 nằm trên H:).
-Chi tiết số liệu và log: [netcafe_session_2026-08-07.md](netcafe_session_2026-08-07.md),
+Chi tiết số liệu và log: [netcafe_session_2026-08-07.md](_archive/netcafe_session_2026-08-07.md),
 raw evidence ở `H:\Datasets\v-mars-out\eval_2026-08-07\` (`results.json` ghi
 argv + exit code + thời gian cho từng lần chạy).
 
@@ -56,7 +56,7 @@ argv + exit code + thời gian cho từng lần chạy).
   hiệu chỉnh lại `shot_id` cho so400m (xem P2-05 bên dưới), fusion cùng công
   thức đạt **0.5040** (122% trần tiếng Anh so400m 0.4140) — ổn định qua
   k∈{1,2,3}, không phải overfit trên 100 query. Chi tiết:
-  [h1_h2_results_2026-08-07.md](h1_h2_results_2026-08-07.md).
+  [h1_h2_results_2026-08-07.md](_archive/h1_h2_results_2026-08-07.md).
 - **Diễn tập offline đạt:** 100 query full pipeline với `HF_HUB_OFFLINE=1`,
   `TRANSFORMERS_OFFLINE=1`, `AIC_OFFLINE=1` → exit 0, coverage 100/100.
 
@@ -128,6 +128,39 @@ nhắc tự trích keyframe dày hơn từ video gốc (tài liệu cho phép t�
 
 ---
 
+## Cập nhật 2026-08-12 (đợt 6) — đồng bộ tài liệu, luật chuyển chủ sở hữu
+
+Từ đợt này, **luật cuộc thi (lịch, số câu/đợt, định dạng nộp, Force_Last…)
+không còn sống trong `Problem.md` hay `aic2025_rules_research_2026-08-08.md`**
+(file thứ hai đã chuyển vào `_archive/`, nội dung nhập vào digest §5). Chủ sở
+hữu duy nhất từ nay:
+[`docs/Competition/aic2026_official_rules_digest.md`](../Competition/aic2026_official_rules_digest.md)
+§5. `Problem.md` chỉ giữ các mục vẫn đang **chờ BTC trả lời** hoặc **chờ dữ
+liệu/quyết định người**.
+
+- **Q-03 (định dạng nộp / mapping tên file) không còn hoàn toàn hở.** Nguồn
+  Codabench 2025 (comp `10187`) xác nhận: BTC **phát** đề theo tên file
+  `query-<N>-<kis|qa|trake>.txt`, đội **trả lời** bằng `query-<N>-<type>.csv`
+  cùng số N đó — mapping `query_id → N` **không phải suy đoán**, đến từ chính
+  tên file BTC phát. `backend/aic/submission.py:23-29` và
+  `scripts/aic_pack_submission.py:18-21` hiện còn ghi mapping này là "a guess"
+  — cần sửa code (tracked ở đây, thực hiện khi có PR chạm tới hai file đó).
+  Phần **còn hở thật sự cho 2026**: liệu 2026 có giữ đúng quy ước tên file này
+  không — nằm trong thư hỏi BTC v4.
+- **Q-09 làm mới:** lịch 2026 là **19g30 các ngày 21/8, 28/8, 4/9** (nguồn:
+  thông báo group BTC, KHÔNG phải Codabench — Codabench 2025 chạy buổi sáng
+  09:00–12h/13h GMT+7, khác hẳn khung giờ). Số câu mỗi đợt 2025 Bảng A đo được
+  là **25/30/35 tăng dần** (không phải 25 cố định) — xem digest §5.2. Cả độ
+  dài cửa sổ 2026 và số lượt tối đa vẫn **chưa xác nhận**.
+- **Chú thích 2 file ngoài repo được trích ở đầu tài liệu này:** `FIX_PLAN.md`
+  (dòng 7) và `FINAL_REPORT.md` (dòng 196) là tài liệu **người dùng cung cấp
+  trong phiên làm việc**, không nằm trong repo — tên đọc như đường dẫn nhưng
+  không phải link, không cần sửa.
+- Trạng thái team/máy (RAM, SSD, GPU) chuyển sang
+  [`TRANG_THAI_DOI.md`](TRANG_THAI_DOI.md) — không lặp lại ở đây nữa.
+
+---
+
 ## Nhóm A — Chờ BTC trả lời (không thể tự quyết)
 
 > **Cập nhật 2026-08-08 — nghiên cứu luật AIC 2025 đã gỡ phần lớn nhóm này.**
@@ -135,7 +168,7 @@ nhắc tự trích keyframe dày hơn từ video gốc (tài liệu cho phép t�
 > BTC 2026 đã nói bản chất bài toán "không có nhiều thay đổi so với các năm
 > trước", nên đây là nguồn tốt nhất đang có — nhưng **là luật 2025, chưa phải
 > 2026**. Chi tiết + mức tin cậy từng mục:
-> [aic2025_rules_research_2026-08-08.md](aic2025_rules_research_2026-08-08.md).
+> [aic2025_rules_research_2026-08-08.md](_archive/aic2025_rules_research_2026-08-08.md).
 >
 > **Việc chặn lớn nhất còn lại không phải kỹ thuật:** BTC cam kết công bố
 > phương thức đánh giá và chỉ số chấm điểm **chậm nhất 25/07/2026** (bảng tổng

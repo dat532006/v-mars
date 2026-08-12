@@ -7,8 +7,8 @@
 >
 > **Cập nhật 2026-08-10 sau fix pass Review Round 2.** Các cổng an toàn đã đổi hành vi:
 > §0, §3, §4, §5, §6, §8, §9 được viết lại theo code hiện tại. Chi tiết finding và bằng
-> chứng: [Plan32GB_Codex_Findings_Verification.md](Plan32GB_Codex_Findings_Verification.md)
-> và [Plan32GB_Verified_Fix_Queue.md](Plan32GB_Verified_Fix_Queue.md).
+> chứng: [Plan32GB_Codex_Findings_Verification.md](_archive/Plan32GB_Codex_Findings_Verification.md)
+> và [Plan32GB_Verified_Fix_Queue.md](_archive/Plan32GB_Verified_Fix_Queue.md).
 >
 > Phân chia phạm vi: file này là quy trình **máy** — lệnh, cổng kiểm, thời gian đo được.
 > Sổ tay **người** (ai gõ gì, thang sửa truy vấn, chia vai theo phút trong cửa sổ 3–4 giờ)
@@ -16,7 +16,12 @@
 
 ---
 
-## 0. Ba luật đứng trên mọi tối ưu
+## 0. Bốn luật đứng trên mọi tối ưu
+
+Nguồn đầy đủ + nhãn xác nhận cho từng luật:
+[`docs/Competition/aic2026_official_rules_digest.md`](../Competition/aic2026_official_rules_digest.md)
+§5. Bản rút gọn dưới đây là **bản sao có chủ đích duy nhất** trong repo — trang
+này phải đọc được lúc 19g25 không cần mạng, không cần mở file khác.
 
 1. 🔴 **Lượt nộp CUỐI được tính, không phải lượt tốt nhất** (`Force_Last`, luật
    leaderboard AIC 2025). Đã nộp một bài tốt rồi mà nộp thêm bài xấu là **mất điểm**.
@@ -32,7 +37,7 @@
    nhiễu lấy mẫu, không phải cải thiện thật. Nặng hơn: **Q&A không được chấm/hiển
    thị điểm trong lúc thi** — nhánh Q&A im lặng **không** có nghĩa là nó hỏng, và
    đuổi theo con số đó sẽ dẫn tới nộp thêm một lượt, tức đụng thẳng luật 1.
-   *(Luật 2025; chưa có xác nhận của BTC cho 2026 — xem §14 các câu còn treo.)*
+   *(Luật 2025 [Codabench]; chưa có xác nhận của BTC cho 2026 — xem digest §5.3.)*
 
 ---
 
@@ -121,9 +126,12 @@ official ruler: data/eval/query_manifest_btc.jsonl @ 100 queries (sha pin: off)
 > thầm định nghĩa lại "chính thức", và nếu chỉ in khi lỗi thì đúng lần nguy hiểm
 > nhất — lần **pass** với thước đo sai — lại là lần không nói gì.
 >
-> **Số 25:** luật 2025 ghi Bảng A **25 câu/đợt**. Đó là **sự thật lịch sử 2025, chưa
-> được BTC xác nhận cho 2026** — nên nó *không* được hard-code làm mặc định trong
-> code. Lấy số câu từ chính file manifest BTC phát, đừng lấy từ tài liệu này.
+> **Số câu mỗi đợt:** luật 2025 Bảng A **không phải 25 cố định — mà tăng dần
+> 25 → 30 → 35** qua 3 đợt (đếm trực tiếp trên `docs/Competition/btc_queries_2025/`,
+> xem digest §5.2). Đó là **sự thật lịch sử 2025, chưa được BTC xác nhận cho
+> 2026** — nên nó *không* được hard-code làm mặc định trong code, và đợt 3 có
+> thể cần xử lý **35 câu** chứ không phải 25. Lấy số câu từ chính file manifest
+> BTC phát, đừng lấy từ tài liệu này.
 >
 > `AIC_OFFICIAL_MANIFEST=` để trống (một dòng thừa trong profile) từng biến thư mục
 > gốc repo thành "manifest chính thức" và từ chối **mọi** gói hợp lệ; nay giá trị
@@ -465,10 +473,10 @@ manifest, `export_manifest.json` trong thư mục xuất, và biên nhận từ 
 Codabench là ngân sách của **đội** để tạo ra đáp án, rồi kết luận dịch 100 query
 (19,2 phút) "vượt giới hạn gần 2 lần". Plan32GB §5.1 và Plan4GB §1.2 đính chính chỗ này.
 **Đính chính đó đúng, nhưng hai chi tiết chống lưng cho nó thì không** — xem bảng drift
-trong [Plan32GB_Final_Report.md](Plan32GB_Final_Report.md) §13.
+trong [Plan32GB_Final_Report.md](_archive/Plan32GB_Final_Report.md) §13.
 
-Phần đứng vững, lấy từ chính nguồn được trích
-([aic2025_rules_research](aic2025_rules_research_2026-08-08.md) §1 và §6):
+Phần đứng vững, nguồn đầy đủ và số liệu ở
+[digest §5.1](../Competition/aic2026_official_rules_digest.md#51-lịch):
 
 * vòng sơ tuyển là cuộc thi **nộp file kết quả** — ZIP chứa CSV theo từng query, không nộp code;
 * giới hạn theo phase **tăng** dần qua các lượt (600 → 1.200 → 1.600 s) trong khi cửa sổ
@@ -491,7 +499,7 @@ hoặc ~20 phút nếu mọi query đều chạy NMT sống. Cả hai đều v�
 | so400m không nạp được | Chỉ arm1: CLIP + objects, p50 134 ms, mốc tham chiếu **0.3920**. Gắn nhãn `FALLBACK_CLIP_ONLY`. |
 | Object index fail integrity | Bỏ `--use-objects`; **không bao giờ** dùng `--skip-objects-hash-check`. Mốc không objects ≈ 0.3860. |
 | Không có bản dịch và không ai gõ nổi tiếng Anh | arm3 (VI thuần) vẫn trả lời một mình, mốc **0.3420**. |
-| Không vào được UI | Đường CLI đầy đủ trong [tongketfinaltest.md](tongketfinaltest.md) §8 tái lập 0.5240 không cần giao diện. ⚠️ Đường CLI sinh lại **thứ tự máy** — công người duyệt mất. Trước khi chuyển sang CLI, chụp/chép `runs/ui_export_*/reviewed_ranked.csv` gần nhất: nó là `aic_ranked_csv`, `aic_pack_submission.py` nhận trực tiếp. Từ review round 5, `aic_pack_submission.py` chạy **cùng cổng danh tính manifest** với `/api/aic/export` (§4) — không còn là đường lùi không kiểm; đọc `pack_verdict.json` cạnh ZIP đúng như đọc `export_manifest.json`. |
+| Không vào được UI | Đường CLI đầy đủ trong [tongketfinaltest.md](_archive/tongketfinaltest.md) §8 tái lập 0.5240 không cần giao diện. ⚠️ Đường CLI sinh lại **thứ tự máy** — công người duyệt mất. Trước khi chuyển sang CLI, chụp/chép `runs/ui_export_*/reviewed_ranked.csv` gần nhất: nó là `aic_ranked_csv`, `aic_pack_submission.py` nhận trực tiếp. Từ review round 5, `aic_pack_submission.py` chạy **cùng cổng danh tính manifest** với `/api/aic/export` (§4) — không còn là đường lùi không kiểm; đọc `pack_verdict.json` cạnh ZIP đúng như đọc `export_manifest.json`. |
 | CLI packer báo `not being judged against the official manifest`, exit 2 | Y hệt lỗi 422 của `/export` (§4), chỉ khác đường vào. `--manifest` không trỏ đúng `AIC_OFFICIAL_MANIFEST` ở đúng `AIC_EXPECTED_QUERIES` query. Sửa `--manifest`, hoặc thêm `--debug-pack` nếu **thật sự** đang debug — gói đó `pack_verdict.json` sẽ ép `upload_ready: false` vĩnh viễn. |
 | **Mất mạng** | Ảnh keyframe BTC không có trong checkout này, nên khung duyệt sống bằng thumbnail + deep link YouTube — mất mạng là **mất khả năng nhìn khung hình**. Đường lùi: duyệt bằng metadata (`title`, `pts_time`, `shot_id`, arm consensus) và **giữ nguyên thứ tự máy** khi không đủ căn cứ. Chuẩn bị trước: stage một bộ keyframe/thumbnail local vào `data/keyframes/<video_id>/<n:03d>.jpg` thì UI tự dùng ảnh local (`keyframe_available`). Đây là **thiếu dữ liệu**, không phải lỗi code. |
 | Banner **STALE REVIEW**, nút xuất bị khoá | Danh sách trên màn hình thuộc query/type khác với ô đang chọn (§3.2). Sửa lại query id/type cho khớp, hoặc bấm Search lại. Không có cách ép xuất — server cũng từ chối. |
