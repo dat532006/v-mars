@@ -8,7 +8,7 @@ Retrievers that live in *different* embedding spaces cannot be score-averaged �
 a CLIP cosine and a SigLIP2 cosine are not comparable numbers. Reciprocal Rank
 Fusion only needs the rank, so it merges them without any calibration.
 
-Measured on the 100-query BTC set (docs/Reports/netcafe_session_2026-08-07.md):
+Measured on the 100-query BTC set (docs/Reports/_archive/netcafe_session_2026-08-07.md):
 fusing vinai→CLIP+objects, vinai→so400m and raw-VI→so400m gives 0.4880 vs 0.3920
 for the best single retriever. Small ``k`` favours the very top of each list;
 k=1..5 all scored 0.480–0.488, k=8 dropped to 0.466.

@@ -4,7 +4,7 @@ Scope note: these are *contract* tests. They prove the wiring — one shared
 implementation, hot models, provenance, coverage gating, path allow-listing —
 on a synthetic 60-row corpus with a stub tower. They are deliberately **not**
 evidence that the pipeline scores 0.5240; that claim rests on the byte-identical
-CLI rerun recorded in docs/Reports/Plan32GB_Final_Report.md.
+CLI rerun recorded in docs/Reports/_archive/Plan32GB_Final_Report.md.
 """
 
 from __future__ import annotations
