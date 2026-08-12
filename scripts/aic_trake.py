@@ -24,7 +24,12 @@ Stage 2 — per-event candidates, windowed by the winning video's DP path
 Leftover slots (e.g. depth_plan(4) = 81 of 100) are filled by repeating stage
 2 for the second-ranked video (``--hedge-second-video``, default on) — a free
 bet on "we got the right general event but ranked the wrong video," which
-costs nothing since those slots would otherwise sit empty.
+costs nothing since those slots would otherwise sit empty. ``--hedge-videos``
+extends that bet past rank 2, and ``--min-slots-per-video`` reserves slots so
+the lower ranks are actually reached; both default to today's behaviour. They
+matter because stage 1 can find the right video and still lose it: on r1q04
+the DP re-rank puts ``L26_V194`` at rank 3, which no ``--stage1-videos`` value
+can rescue, since only the served videos ever produce a row.
 
 Usage (batch, one JSON object per line with "id"/"events" or
 "events_en"/"events_vi", each a list of N per-moment descriptions in order):
@@ -65,6 +70,10 @@ from backend.aic.trake import RANKING_STRATEGIES, build_trake_answers, depth_pla
 
 DEFAULT_STAGE1_VIDEOS = 50
 MAX_SLOTS = 100
+
+#: How many stage-1 videos may put answers in the 100 slots. 2 = the winner
+#: plus the long-standing second-video hedge; the default keeps that exactly.
+DEFAULT_HEDGE_VIDEOS = 2
 
 #: Any tower ``build_encoder`` can hand back. This used to be spelled
 #: ``ClipTextEncoder`` because the script constructed that one class directly;
@@ -200,6 +209,39 @@ def stage2_event_candidates(
     return event_candidates
 
 
+def slot_budget(
+    index: int,
+    n_videos: int,
+    used: int,
+    min_slots_per_video: int,
+    max_slots: int = MAX_SLOTS,
+) -> int:
+    """How many of the remaining slots the video at ``index`` may take.
+
+    Greedy with rollover — a video that cannot fill its share leaves the rest
+    to the next one — minus a reserve so the videos still to come cannot be
+    starved. With ``min_slots_per_video=0`` the reserve is nil and the top
+    video keeps taking everything it can, which is exactly the behaviour this
+    generalises: at the default ``--hedge-videos 2 --min-slots-per-video 0``
+    the output is byte-identical to the primary+hedge code it replaces
+    (verified: ``runs/trake_regress.csv`` == ``runs/trake_so400m.csv``, md5
+    ad3f2708).
+
+    A non-zero reserve is not free. ``build_trake_answers`` re-runs
+    ``depth_plan`` on whatever ``max_total`` it is given, so a smaller budget
+    changes the *order* the top video's tuples are emitted in, not just how
+    many survive.
+
+    The reserve exists because a starving hedge is not hypothetical:
+    ``--density 3`` inflates the primary's candidate pool enough to fill all
+    100 slots on every measured query, which silently deleted the second-video
+    hedge (``runs/trake_dense.csv``: one video per query, against two at
+    ``--density 1``).
+    """
+    reserve = min_slots_per_video * (n_videos - index - 1)
+    return max(0, max_slots - used - reserve)
+
+
 def run_trake_query(
     events: list[str],
     encoder: TextEncoder,
@@ -210,6 +252,8 @@ def run_trake_query(
     ranking: str = "hamming",
     spans: NeighborSpans | None = None,
     density: int = 1,
+    hedge_videos: int = DEFAULT_HEDGE_VIDEOS,
+    min_slots_per_video: int = 0,
 ) -> list[TrakeAnswer]:
     n_events = len(events)
     if n_events == 0:
@@ -222,28 +266,19 @@ def run_trake_query(
     if not ranked_videos:
         return []
 
-    primary_id, _, primary_path = ranked_videos[0]
-    primary_rows = by_video[primary_id]
-    primary_idx = [r.row for r in primary_rows]
-    primary_sub = scores_all[primary_idx, :]
-    primary_candidates = stage2_event_candidates(
-        primary_rows, primary_sub, primary_path, spans, density
-    )
-    answers = build_trake_answers(
-        primary_id, primary_candidates, max_total=MAX_SLOTS, strategy=ranking
-    )
+    n_videos = max(1, hedge_videos) if hedge_second_video else 1
+    chosen = ranked_videos[:n_videos]
 
-    remaining = MAX_SLOTS - len(answers)
-    if hedge_second_video and remaining > 0 and len(ranked_videos) > 1:
-        hedge_id, _, hedge_path = ranked_videos[1]
-        hedge_rows = by_video[hedge_id]
-        hedge_idx = [r.row for r in hedge_rows]
-        hedge_sub = scores_all[hedge_idx, :]
-        hedge_candidates = stage2_event_candidates(
-            hedge_rows, hedge_sub, hedge_path, spans, density
-        )
+    answers: list[TrakeAnswer] = []
+    for index, (video_id, _score, path) in enumerate(chosen):
+        budget = slot_budget(index, len(chosen), len(answers), min_slots_per_video)
+        if budget <= 0:
+            break
+        rows = by_video[video_id]
+        sub = scores_all[[r.row for r in rows], :]
+        candidates = stage2_event_candidates(rows, sub, path, spans, density)
         answers.extend(
-            build_trake_answers(hedge_id, hedge_candidates, max_total=remaining, strategy=ranking)
+            build_trake_answers(video_id, candidates, max_total=budget, strategy=ranking)
         )
 
     return answers[:MAX_SLOTS]
@@ -283,6 +318,35 @@ def main() -> None:
         help="fill leftover slots with the second-ranked video's alignment (default: on)",
     )
     parser.add_argument(
+        "--hedge-videos",
+        type=int,
+        default=DEFAULT_HEDGE_VIDEOS,
+        help="how many top stage-1 videos may put answers in the 100 slots "
+        "(default 2 = winner + the second-video hedge, i.e. unchanged). Raise "
+        "this only together with --min-slots-per-video: on its own it changes "
+        "nothing, because the first two videos already consume every slot. "
+        "--no-hedge-second-video wins over this and forces 1 video.",
+    )
+    parser.add_argument(
+        "--min-slots-per-video",
+        type=int,
+        default=0,
+        help="slots reserved for each video that has not been served yet "
+        "(default 0 = no reserve, the pre-existing greedy split). NOT free: the "
+        "reserve lowers the top video's max_total, and build_trake_answers "
+        "re-plans its depths from that number, so the winner's tuples come out "
+        "in a different ORDER and a smaller count. Measured on the 7 BTC TRAKE "
+        "queries at '--hedge-videos 4 --min-slots-per-video 15': the winner is "
+        "capped at 55, so queries whose winner used to take more lose the "
+        "surplus (81->55, 95->55, and r3q01 100->55). Slots 1-5 are unchanged "
+        "in all 7 (the k=1 and k=5 terms hold) but ranks from 6 on are "
+        "reshuffled, so k=20/50 can move either way. You are trading the "
+        "winner's tail for other videos' heads: worth it only when you believe "
+        "the winner may be the wrong video. Use it when stage 1 finds the right "
+        "video but ranks it 3rd or 4th -- it does NOT fix a video the DP "
+        "re-rank never surfaces.",
+    )
+    parser.add_argument(
         "--ranking",
         choices=RANKING_STRATEGIES,
         default="hamming",
@@ -300,6 +364,17 @@ def main() -> None:
         "keyframe and BTC may reject them (Q-05); see docs/Reports/Problem.md.",
     )
     args = parser.parse_args()
+
+    if args.hedge_videos < 1:
+        parser.error("--hedge-videos must be >= 1")
+    if args.min_slots_per_video < 0:
+        parser.error("--min-slots-per-video must be >= 0")
+    if args.min_slots_per_video * (args.hedge_videos - 1) >= MAX_SLOTS:
+        parser.error(
+            f"--min-slots-per-video {args.min_slots_per_video} x "
+            f"({args.hedge_videos} - 1) reserved videos leaves the top video "
+            f"nothing of the {MAX_SLOTS} slots"
+        )
 
     if args.density > 1:
         print(
@@ -333,6 +408,8 @@ def main() -> None:
             ranking=args.ranking,
             spans=spans,
             density=args.density,
+            hedge_videos=args.hedge_videos,
+            min_slots_per_video=args.min_slots_per_video,
         )
         dt = time.time() - t0
         print(f"[aic_trake] {args.query_id}: {len(answers)} slots in {dt:.2f}s")
@@ -364,6 +441,8 @@ def main() -> None:
                 ranking=args.ranking,
                 spans=spans,
                 density=args.density,
+                hedge_videos=args.hedge_videos,
+                min_slots_per_video=args.min_slots_per_video,
             )
             query_answers[qid] = answers
             print(f"[aic_trake] {qid}: {len(answers)} slots ({len(events)} events)")

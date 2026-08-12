@@ -217,6 +217,89 @@ class RunTrakeQueryIntegrationTests(unittest.TestCase):
         answers = run_trake_query([], FakeEncoder(), corpus, by_video)
         self.assertEqual(answers, [])
 
+    def _run(self, **kwargs) -> list:
+        """run_trake_query on the fixture corpus with a deterministic encoder."""
+        from scripts.aic_trake import run_trake_query
+
+        corpus, by_video = self._build_corpus()
+
+        class FakeEncoder:
+            def encode(self, texts: list[str]) -> np.ndarray:
+                rng = np.random.default_rng(7)
+                vecs = rng.normal(size=(len(texts), corpus.dim)).astype(np.float32)
+                return vecs / np.linalg.norm(vecs, axis=1, keepdims=True)
+
+        return run_trake_query(
+            events=["e1", "e2", "e3", "e4"],
+            encoder=FakeEncoder(),
+            corpus=corpus,
+            by_video=by_video,
+            stage1_videos=8,
+            hedge_second_video=True,
+            **kwargs,
+        )
+
+    def test_hedge_video_defaults_are_the_old_primary_plus_hedge(self) -> None:
+        """--hedge-videos/--min-slots-per-video must not move the default output.
+
+        The generalised slot loop replaced a hard-coded ``ranked_videos[0]``
+        plus ``ranked_videos[1]``. If the defaults are not exactly that, every
+        previously measured TRAKE number silently becomes a different run.
+        """
+        baseline = self._run()
+        explicit = self._run(hedge_videos=2, min_slots_per_video=0)
+        self.assertEqual(
+            [(a.video_id, tuple(a.frame_ids)) for a in baseline],
+            [(a.video_id, tuple(a.frame_ids)) for a in explicit],
+        )
+        self.assertLessEqual(len({a.video_id for a in baseline}), 2)
+
+    def test_reserve_reaches_videos_the_greedy_split_starves(self) -> None:
+        """The reason the flag exists: rank 3+ gets zero slots without a reserve.
+
+        On the real BTC set this is what keeps ``r1q04``'s correct video
+        (``L26_V194``, DP rank 3) out of the submission entirely — the first
+        two videos consume all 100 slots, so widening ``--stage1-videos``
+        cannot help.
+        """
+        greedy = self._run(hedge_videos=4, min_slots_per_video=0)
+        reserved = self._run(hedge_videos=4, min_slots_per_video=15)
+
+        self.assertLessEqual(len({a.video_id for a in greedy}), 2)
+        self.assertEqual(len({a.video_id for a in reserved}), 4)
+        for answers in (greedy, reserved):
+            self.assertLessEqual(len(answers), 100)
+        # Every reserved video really gets its floor, not a token row.
+        counts: dict[str, int] = {}
+        for a in reserved:
+            counts[a.video_id] = counts.get(a.video_id, 0) + 1
+        self.assertTrue(all(n >= 15 for n in counts.values()), counts)
+
+    def test_density_no_longer_silently_deletes_the_hedge(self) -> None:
+        """--density inflates the primary until it eats all 100 slots.
+
+        Measured on the BTC TRAKE set: ``--density 3`` collapsed every query
+        from two videos to one (``runs/trake_dense.csv``), deleting the hedge
+        that is the only defence against a wrong stage-1 winner. A reserve is
+        what makes density and hedging composable.
+        """
+        no_reserve = self._run(density=3)
+        with_reserve = self._run(density=3, hedge_videos=2, min_slots_per_video=20)
+        self.assertEqual(len({a.video_id for a in no_reserve}), 1)
+        self.assertEqual(len({a.video_id for a in with_reserve}), 2)
+
+    def test_slot_budget_never_oversubscribes(self) -> None:
+        from scripts.aic_trake import slot_budget
+
+        self.assertEqual(slot_budget(0, 1, 0, 0), 100)
+        self.assertEqual(slot_budget(0, 4, 0, 15), 55)
+        self.assertEqual(slot_budget(1, 4, 54, 15), 16)
+        self.assertEqual(slot_budget(3, 4, 85, 15), 15)
+        # A video that has already been over-served asks for nothing, never
+        # a negative budget that build_trake_answers would read as "no cap".
+        self.assertEqual(slot_budget(1, 2, 100, 0), 0)
+        self.assertEqual(slot_budget(1, 4, 100, 15), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
