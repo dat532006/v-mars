@@ -182,19 +182,27 @@ def load_query_manifest(path: str | Path) -> dict[str, dict[str, Any]]:
     return manifest
 
 
-def _load_corpus_membership(corpus_dir: str | Path) -> tuple[set[str], set[tuple[str, int]]]:
-    """Return ``(video_ids, {(video_id, frame_idx)})`` from a built corpus.
+def _load_corpus_membership(
+    corpus_dir: str | Path,
+) -> tuple[set[str], set[tuple[str, int]], dict[str, tuple[int, int]]]:
+    """``(video_ids, {(video_id, frame_idx)}, {video_id: (min, max) frame_idx})``.
 
-    Used to check submitted video_ids exist and (under --mapped-only) that every
-    frame_id is a real keyframe frame index rather than an interpolated integer.
-    Imported lazily so the basic validator path needs no numpy.
+    Used to check submitted video_ids exist, that (under --mapped-only) every
+    frame_id is a real keyframe frame index rather than an interpolated integer,
+    and — under --allow-decoded-frames — that a non-keyframe index at least
+    falls inside the span of frames that video actually has. Imported lazily so
+    the basic validator path needs no numpy.
     """
     from backend.aic.corpus import load_corpus
 
     corpus = load_corpus(corpus_dir, verify_hash=True)
     videos = {r.video_id for r in corpus.rows}
     mapped = {(r.video_id, r.frame_idx) for r in corpus.rows}
-    return videos, mapped
+    ranges: dict[str, tuple[int, int]] = {}
+    for row in corpus.rows:
+        lo, hi = ranges.get(row.video_id, (row.frame_idx, row.frame_idx))
+        ranges[row.video_id] = (min(lo, row.frame_idx), max(hi, row.frame_idx))
+    return videos, mapped, ranges
 
 
 def validate_aic_ranked_csv(
@@ -203,6 +211,7 @@ def validate_aic_ranked_csv(
     manifest: dict[str, dict[str, Any]] | None = None,
     corpus_dir: str | Path | None = None,
     mapped_only: bool = False,
+    allow_decoded_frames: bool = False,
     expect_slots: int | None = None,
     strict_slots: bool = False,
 ) -> dict[str, Any]:
@@ -231,10 +240,22 @@ def validate_aic_ranked_csv(
     - every ``video_id`` exists in the corpus.
     - under ``mapped_only``, every ``(video_id, frame_id)`` is a real keyframe
       frame index (P0-06 — interpolated ids are rejected until BTC confirms Q-05).
+    - under ``allow_decoded_frames`` (only meaningful with ``mapped_only``), an
+      id that is **not** a keyframe is accepted when it falls inside that
+      video's own span of keyframe indices, and is reported as a warning naming
+      the row. This is the A4 frame-exact path: a frame a human decoded from the
+      source video and looked at is not the same object as an interpolated
+      integer, and ``mapped_only`` — written when the only way to produce a
+      non-keyframe id was ``--density`` — cannot tell them apart. It stays off
+      by default, so nothing changes for a pack that did not use the filmstrip.
     """
     path = Path(filepath)
     if mapped_only and corpus_dir is None:
         raise ValueError("mapped_only=True requires corpus_dir")
+    if allow_decoded_frames and not mapped_only:
+        # Without mapped_only nothing rejects a non-keyframe id in the first
+        # place, so the flag would be a no-op that reads like a safety decision.
+        raise ValueError("allow_decoded_frames=True only applies with mapped_only=True")
     if strict_slots and expect_slots is None:
         raise ValueError("strict_slots=True requires expect_slots")
     errors: list[dict] = []
@@ -287,9 +308,10 @@ def validate_aic_ranked_csv(
 
     corpus_videos: set[str] | None = None
     corpus_mapped: set[tuple[str, int]] | None = None
+    corpus_ranges: dict[str, tuple[int, int]] = {}
     if corpus_dir is not None:
         try:
-            corpus_videos, corpus_mapped = _load_corpus_membership(corpus_dir)
+            corpus_videos, corpus_mapped, corpus_ranges = _load_corpus_membership(corpus_dir)
         except Exception as e:  # noqa: BLE001 - surface any corpus load failure as an error
             errors.append({"row": 0, "field": "corpus", "message": f"corpus load failed: {e}"})
 
@@ -346,6 +368,7 @@ def validate_aic_ranked_csv(
             if not bad_segment:
                 _check_type_and_corpus(
                     errors,
+                    warnings,
                     i + 2,
                     qid,
                     video_id,
@@ -354,7 +377,9 @@ def validate_aic_ranked_csv(
                     manifest,
                     corpus_videos,
                     corpus_mapped,
+                    corpus_ranges,
                     mapped_only,
+                    allow_decoded_frames,
                 )
         else:
             errors.append({"row": i + 2, "field": "frame_id", "message": "Empty frame_id"})
@@ -446,24 +471,34 @@ def validate_aic_prequal_csv(
     *,
     manifest: dict[str, dict[str, Any]],
     corpus_dir: str | Path,
+    allow_decoded_frames: bool = False,
     expect_slots: int | None = None,
     strict_slots: bool = False,
 ) -> dict[str, Any]:
-    """Validate the fail-closed AIC preliminary-round profile."""
+    """Validate the fail-closed AIC preliminary-round profile.
+
+    ``allow_decoded_frames`` is the one relaxation, and it is off by default:
+    with the A4 filmstrip an operator can now submit a frame index that is real
+    but is not one of BTC's keyframes, which the mapped-only rule was written
+    before and therefore reads as fabricated.
+    """
     result = validate_aic_ranked_csv(
         filepath,
         manifest=manifest,
         corpus_dir=corpus_dir,
         mapped_only=True,
+        allow_decoded_frames=allow_decoded_frames,
         expect_slots=expect_slots,
         strict_slots=strict_slots,
     )
     result["profile"] = "prequal"
+    result["allow_decoded_frames"] = allow_decoded_frames
     return result
 
 
 def _check_type_and_corpus(
     errors: list[dict],
+    warnings: list[str],
     row_no: int,
     qid: str,
     video_id: str,
@@ -472,7 +507,9 @@ def _check_type_and_corpus(
     manifest: dict[str, dict[str, Any]] | None,
     corpus_videos: set[str] | None,
     corpus_mapped: set[tuple[str, int]] | None,
+    corpus_ranges: dict[str, tuple[int, int]],
     mapped_only: bool,
+    allow_decoded_frames: bool = False,
 ) -> None:
     """Per-row type/cardinality (manifest) and membership (corpus) checks."""
     if manifest is not None and qid in manifest:
@@ -510,15 +547,32 @@ def _check_type_and_corpus(
             )
         elif mapped_only and corpus_mapped is not None:
             for fid in frame_ids:
-                if (video_id, fid) not in corpus_mapped:
-                    errors.append(
-                        {
-                            "row": row_no,
-                            "field": "frame_id",
-                            "message": f"{video_id}:{fid} is not a mapped keyframe frame_id",
-                        }
+                if (video_id, fid) in corpus_mapped:
+                    continue
+                lo, hi = corpus_ranges.get(video_id, (0, -1))
+                if allow_decoded_frames and lo <= fid <= hi:
+                    # Inside the video's own span of keyframe indices, so this
+                    # is an index the video actually has. Never silent: an
+                    # operator reading the warning list can count how many rows
+                    # rest on a decode rather than on a shipped keyframe.
+                    warnings.append(
+                        f"{qid}: {video_id}:{fid} is a decoded (non-keyframe) frame_id "
+                        f"inside [{lo},{hi}] at row {row_no}"
                     )
-                    break
+                    continue
+                detail = (
+                    f" and is outside that video's frame span [{lo},{hi}]"
+                    if allow_decoded_frames
+                    else ""
+                )
+                errors.append(
+                    {
+                        "row": row_no,
+                        "field": "frame_id",
+                        "message": f"{video_id}:{fid} is not a mapped keyframe frame_id{detail}",
+                    }
+                )
+                break
 
 
 #: ``.+`` used to sit where ``\d{1,4}`` is now, so ``query-q104 -kis.csv`` — a
@@ -927,6 +981,14 @@ def main() -> None:
         "not real keyframe frame indices (P0-06 / BTC Q-05)",
     )
     parser.add_argument(
+        "--allow-decoded-frames",
+        action="store_true",
+        help="aic_ranked_csv only (needs --mapped-only or --prequal): accept a frame_id "
+        "that is not a BTC keyframe when it lies inside that video's own frame span — "
+        "the A4 filmstrip path, where a human picked a real decoded frame. Each such "
+        "row is reported as a warning. Off by default",
+    )
+    parser.add_argument(
         "--expect-slots",
         type=int,
         help="aic_ranked_csv only: warn (or error with --strict-slots) when a "
@@ -950,6 +1012,7 @@ def main() -> None:
         "--query-manifest": args.query_manifest is not None,
         "--corpus-dir": args.corpus_dir is not None,
         "--mapped-only": args.mapped_only,
+        "--allow-decoded-frames": args.allow_decoded_frames,
         "--expect-slots": args.expect_slots is not None,
         "--strict-slots": args.strict_slots,
         "--prequal": args.prequal,
@@ -971,6 +1034,8 @@ def main() -> None:
         parser.error("--allow-partial only valid with --format official_zip")
     if args.mapped_only and not args.corpus_dir:
         parser.error("--mapped-only requires --corpus-dir")
+    if args.allow_decoded_frames and not (args.mapped_only or args.prequal):
+        parser.error("--allow-decoded-frames requires --mapped-only or --prequal")
     if args.strict_slots and args.expect_slots is None:
         parser.error("--strict-slots requires --expect-slots")
     if args.prequal:
@@ -993,6 +1058,7 @@ def main() -> None:
                 args.file,
                 manifest=manifest,
                 corpus_dir=args.corpus_dir,
+                allow_decoded_frames=args.allow_decoded_frames,
                 expect_slots=args.expect_slots,
                 strict_slots=args.strict_slots,
             )
@@ -1002,6 +1068,7 @@ def main() -> None:
                 manifest=manifest,
                 corpus_dir=args.corpus_dir,
                 mapped_only=args.mapped_only,
+                allow_decoded_frames=args.allow_decoded_frames,
                 expect_slots=args.expect_slots,
                 strict_slots=args.strict_slots,
             )
