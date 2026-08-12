@@ -46,3 +46,19 @@ runs/t8_acceptance_round6/runbook_search_half_part2.txt -text -whitespace
 # under runs/btc_real/ are recorded output the same way the runs above are.
 docs/Competition/btc_queries_2025/** -text -whitespace
 runs/btc_real/**                     -text -whitespace
+
+# Plan32GB "5 việc": ranked CSV do aic_search/aic_trake ghi trên Windows nên
+# CRLF, và EVIDENCE_SHA256.txt hash đúng những byte đó. Bỏ sót khối này chính là
+# thứ làm job "AIC Evidence Tree Integrity" đỏ lần đầu: git chuẩn hoá CRLF->LF khi
+# commit, nên blob trên CI khác hẳn file đã hash trên máy đo. Cả hai file .py
+# dưới runs/ cũng vào đây — không phải vì chúng CRLF (chúng LF), mà vì chúng nằm
+# trong EVIDENCE_SHA256.txt, và không đánh dấu thì một bản clone trên Windows sẽ
+# nhận CRLF rồi trượt đúng cái lệnh mà reviewer được yêu cầu chạy.
+runs/repro/**                          -text -whitespace
+runs/latency/**                        -text -whitespace
+runs/pack_dryrun/**                    -text -whitespace
+runs/trake_*.csv                       -text -whitespace
+runs/stage1_diag.py                    -text -whitespace
+runs/download_verify.json              -text -whitespace
+data/eval/gt_timestamps_btc_real.jsonl -text -whitespace
+data/eval/gt_btc_real_kis.jsonl        -text -whitespace

@@ -129,9 +129,33 @@ foreach ($line in (Get-Content -LiteralPath $manifest -Encoding UTF8)) {
     $actual = Get-Sha256 $path
     if ($actual -eq $expected) { $okCount++ } else { $badCount++; $bad += "MISMATCH $path" }
 }
-Add-Result 'D1' 'sha256 of every evidence file' (($badCount -eq 0) -and ($missCount -eq 0)) `
+Add-Result 'D1' 'sha256 of every evidence file (working tree)' (($badCount -eq 0) -and ($missCount -eq 0)) `
     ("{0} ok, {1} mismatched, {2} missing" -f $okCount, $badCount, $missCount)
 if ($bad.Count -gt 0) { $bad | ForEach-Object { Write-Host ("      {0}" -f $_) -ForegroundColor Red } }
+
+# D2 is not a duplicate of D1. D1 hashes what is on YOUR disk; D2 hashes what git
+# actually stored. They diverge when a path is missing from .gitattributes: git
+# normalises CRLF->LF into the blob, so the evidence a reviewer downloads is not
+# the evidence that was hashed. That is a real failure this PR hit on CI - see
+# the .gitattributes block for Plan32GB. D2 is the platform-independent check and
+# is exactly what the "AIC Evidence Tree Integrity" job runs.
+$blobOk = 0; $blobBad = 0; $blobMiss = 0; $blobErr = @()
+$sha = [System.Security.Cryptography.SHA256]::Create()
+foreach ($line in (Get-Content -LiteralPath $manifest -Encoding UTF8)) {
+    if ($line -notmatch '^[0-9a-f]{64} \*') { continue }
+    $expected = $line.Substring(0, 64)
+    $path = $line.Substring(66)
+    $tmp = [System.IO.Path]::GetTempFileName()
+    cmd /c "git cat-file blob HEAD:`"$path`" > `"$tmp`"" 2>$null
+    if ($LASTEXITCODE -ne 0) { $blobMiss++; $blobErr += "NOT IN HEAD $path"; Remove-Item $tmp -Force; continue }
+    $bytes = [System.IO.File]::ReadAllBytes($tmp)
+    Remove-Item $tmp -Force
+    $actual = ([BitConverter]::ToString($sha.ComputeHash($bytes)) -replace '-', '').ToLower()
+    if ($actual -eq $expected) { $blobOk++ } else { $blobBad++; $blobErr += "BLOB MISMATCH $path" }
+}
+Add-Result 'D2' 'sha256 of what git STORED (catches CRLF normalisation)' (($blobBad -eq 0) -and ($blobMiss -eq 0)) `
+    ("{0} ok, {1} mismatched, {2} not in HEAD" -f $blobOk, $blobBad, $blobMiss)
+if ($blobErr.Count -gt 0) { $blobErr | Select-Object -First 10 | ForEach-Object { Write-Host ("      {0}" -f $_) -ForegroundColor Red } }
 
 Write-Host ''
 Write-Host '=== E. TRAKE claims (Viec 3) ===' -ForegroundColor Cyan
