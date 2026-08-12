@@ -100,11 +100,21 @@ size-equality, ưu tiên nhóm L27/L30/L26 để mở khoá annotate sớm). Kh�
 
 ---
 
-## 3. Việc 1 — GT thật cho 7 câu `found`
+## 3. Việc 1 — GT thật cho các câu `found`
 
-**PARTIAL, và ranh giới rất rõ:** 7/7 câu KIS `found` đã có timestamp thật, verify bằng mắt
-trên frame decode thật. 2 câu TRAKE **không annotate được** và được ghi lại là không
-annotate được, chứ không đoán bừa.
+**PARTIAL, và ranh giới rất rõ.** Phân loại đúng (sửa ở R7 theo Codex F-REP-003 — cách viết
+"7 câu found" cũ trộn hai nhóm khác nhau vào một con số):
+
+| Nhóm | Số câu | Trạng thái |
+|---|---:|---|
+| KIS `found` trong triage (`btc_real_triage.jsonl`, có bằng chứng title độc lập) | 5 | ✅ có timestamp thật |
+| KIS thêm ở Việc 2b (bắt đầu từ ứng viên engine, xác minh bằng mắt) | 4 | ✅ có timestamp thật |
+| KIS thêm ở R7 (r1q02, r1q08, r1q14 — decode + xác minh bằng mắt) | 3 | ✅ có timestamp thật |
+| TRAKE `found` trong triage | 2 | 🔴 BLOCKED, `t=null`, có lý do viết ra |
+
+Tức **12 dòng KIS** có timestamp, **2 dòng TRAKE** không annotate được và được ghi lại là
+không annotate được, chứ không đoán bừa. `7/7 câu found` ở bản trước là 5 KIS + 2 TRAKE —
+và 2 TRAKE trong đó chưa bao giờ có timestamp.
 
 ### 3.1 Công cụ làm được việc này
 
@@ -114,10 +124,13 @@ annotate được, chứ không đoán bừa.
 mấy?" trở thành: đọc một tấm sheet → chọn ô → chạy lại trên khoảng hẹp → lặp tới bước nhảy
 1 frame. Không có tấm sheet này thì không có §3.2.
 
-### 3.2 9 dòng KIS đã annotate (7 câu `found` + 2 câu thêm ở Việc 2b)
+### 3.2 12 dòng KIS đã annotate (5 `found` + 4 ở Việc 2b + 3 ở R7)
 
 | query | video | frame | t (s) | nguồn bằng chứng |
 |---|---|---:|---:|---|
+| r1q02 † | L21_V029 | 10926 | 364,20 | caption HTV "ĐỒNG NAI: 2 HỔ MẸ BENGAL QUÝ HIẾM SINH 5 CON…" trên frame decode |
+| r1q08 † | L22_V030 | 18364 | 734,56 | frame decode: bé gái đeo con mực đỏ, cầm túi giấy, quầy IKAYAKI |
+| r1q14 † | L21_V027 | 26907 | 896,90 | frame decode: tượng cát 1 patin + 2 ván, vòm khắc "Арена" + caption St. Petersburg |
 | r1q05 | L27_V014 | 7340 | 293,60 | contact sheet + `runs/probe/goats` |
 | r1q06 | L26_V056 | 6372 | 254,88 | `L26_V056_all/_plate/_first.jpg` |
 | r1q09 | L27_V013 | 5084 | 203,36 | `runs/probe/khom` |
@@ -128,42 +141,64 @@ mấy?" trở thành: đọc một tấm sheet → chọn ô → chạy lại tr
 | r1q20 | L26_V004 | 6107 | 244,28 | `runs/probe/panna` |
 | r2q18 | L30_V040 | 1027 | 41,08 | `runs/probe/nani` |
 
-Ưu tiên bằng chứng video local thật, không dựa YouTube. Mọi `t_source` đều trỏ tới file có
-thật (đã quét regex đối chiếu: "referenced-but-missing: none").
+† ba dòng thêm ở R7. Ưu tiên bằng chứng video local thật, không dựa YouTube. Mọi `t_source`
+đều trỏ tới file có thật (đã quét regex đối chiếu: "referenced-but-missing: none").
 
 **GT sinh lại được, không phải chép tay:**
 
 ```
-python scripts/aic_make_gt.py data/eval/gt_timestamps_btc_real.jsonl --only-type kis --require-provenance -o runs/_gt_check.jsonl
+python scripts/aic_make_gt.py data/eval/gt_timestamps_btc_real.jsonl --only-type kis --require-provenance -o data/eval/gt_btc_real_kis.jsonl
 [aic_make_gt] 873 videos in map
-[aic_make_gt] wrote runs/_gt_check.jsonl (9 queries: kis=9)
-REGENERATED GT == committed GT (identical)
+[aic_make_gt] wrote data/eval/gt_btc_real_kis.jsonl (12 queries: kis=12)
 ```
+
+**GT kiểm lại được bằng máy, không chỉ bằng câu văn (R7, Codex F-GT-002).** Mỗi dòng KIS
+nay mang khối `t_repro` gồm `source` + `source_bytes` + `source_sha256` + `frame_idx` +
+`fps` + `command`, và `scripts/aic_gt_verify.py` giải mã lại đúng frame đó rồi so:
+
+```
+python scripts/aic_gt_verify.py --video-root D:/AIC_Videos/videos/video --decode --hash --out runs/gt_verify/report.json
+  [OK ] r1q02  L21_V029  t=364.2   VERIFIED_BY_DECODE
+  … (12 dòng)
+KIS rows            : 12
+verified by decode  : 12      ← t == frame_idx/fps, sha256 video khớp, pts decoder khớp t
+metadata-only       : 0
+failed              : 0
+TRAKE rows (t=null) : 2 — no timestamp to verify, see blocker B1/B2
+PASS: every KIS row re-derives from its own metadata
+```
+
+Không có video thì công cụ chỉ báo `CONSISTENT_METADATA_ONLY` — **không** báo VERIFIED.
 
 ### 3.3 Điểm trên GT thật
 
 ```
 python scripts/aic_eval.py runs/btc_real/fused_gt.csv --gt data/eval/gt_btc_real_kis.jsonl
-r1q05 R@1=0.00 R@5=1.00 ... Final=0.800     r1q13 R@1=1.00 ... Final=1.000
-r1q06 R@1=1.00 ... Final=1.000              r1q20 R@1=1.00 ... Final=1.000
-r1q09 R@1=1.00 ... Final=1.000              r2q18 R@1=0.00 R@5=0.00 R@20=0.00 R@50=0.00 R@100=1.00  Final=0.200
-r1q10 R@1=0.00 R@5=1.00 ... Final=0.800
-r1q11 R@1=0.00 R@5=1.00 ... Final=0.800
-r1q12 R@1=1.00 ... Final=1.000
+r1q02 Final=0.800   r1q09 Final=1.000   r1q12 Final=1.000   r1q20 Final=1.000
+r1q05 Final=0.800   r1q10 Final=0.800   r1q13 Final=1.000   r2q18 Final=0.200
+r1q06 Final=1.000   r1q11 Final=0.800   r1q14 Final=0.000
+r1q08 Final=1.000
 ------------------------------------------------------------
-Coverage: 9/9 GT queries have a submission
-Mean Final Score: 0.8444
+Coverage: 12/12 GT queries have a submission
+Mean Final Score: 0.7833
 ```
 
-5 dòng GT đầu cho 0,7600; thêm 4 dòng nữa thành 0,8444.
+5 dòng GT đầu cho 0,7600; thêm 4 dòng thành 0,8444; thêm 3 dòng R7 **xuống 0,7833** — vì
+r1q14 rơi về 0,000 (engine đúng video nhưng frame lệch 0,53 s ngoài cửa sổ ±2 s).
 
-> **Thiên lệch phải nói ra:** 4 dòng thêm ở Việc 2b bắt đầu từ chính top-1 của engine, nên
-> 0,8444 **không phải** ước lượng không thiên lệch của chất lượng hệ thống. Nó là "khi engine
-> tìm đúng thì nó đúng ở hạng mấy". Con số dùng để so sánh cấu hình, không dùng để báo cáo
-> năng lực.
+> 🔴 **Thiên lệch phải nói ra — bản sửa R7 (Codex F-GT-001).** Bản trước viết "4 dòng thêm
+> bắt đầu từ top-1 của engine". Kiểm lại `runs/btc_real/fused.csv`: **12/12** video GT đều
+> là video engine xếp **rank 1** — 5 dòng `found` gốc cũng vậy, chỉ khác là chúng có thêm
+> bằng chứng title độc lập. Nghĩa là tập GT này **là tập engine đã tìm ra**, không phải mẫu
+> ngẫu nhiên của 88 câu BTC.
 >
-> Đã **từ chối** một ứng viên (r3q12 / L24_V003: diễn viên mặc đồ đoàn màu đen-vàng, không
-> phải đồ bóng đá) — phương pháp có từ chối thật, không phải đóng dấu cho đủ số.
+> Vì vậy **0,7833 là số chẩn đoán có điều kiện** trên một tập con thuận lợi — đọc là "khi
+> engine tìm đúng video thì nó đúng frame ở hạng mấy". Nó **không** là năng lực hệ thống,
+> **không** so sánh được với 0,5240 của tập 100 câu synthetic, và **không** được trích ra
+> ngoài mà thiếu câu này. 76/88 câu BTC vẫn chưa có GT nào (blocker B6).
+>
+> Phương pháp có từ chối thật: 5 ứng viên đã bị loại sau khi decode và nhìn tận mắt
+> (r1q01, r1q23, r1q24, r2q01, r3q12) — xem `data/eval/gt_annotation_queue.jsonl`.
 
 ### 3.4 Hai câu TRAKE: BLOCKED, có lý do cụ thể
 
@@ -192,9 +227,23 @@ python scripts/aic_make_gt.py data/eval/gt_timestamps_btc_real.jsonl --only-type
 
 ### 4.1 Tái lập chính xác, không chỉnh số
 
-`scratchpad/repro.sh` chạy lại đủ 3 arm + fuse RRF k=3 vào `runs/repro/`, chấm trên
+Chạy lại đủ 3 arm + fuse RRF k=3 vào `runs/repro/`, chấm trên
 `data/eval/aic_ground_truth_btc.jsonl` (bộ 100 câu q101+ — **không phải** bộ BTC-real
-`r1qNN`):
+`r1qNN`).
+
+> **Sửa ở R7 (Codex F-REP-004):** bản trước ghi công cho `scratchpad/repro.sh`. File đó
+> **không tồn tại** — không có trên đĩa, không có trong `git log --all`. Các lệnh thật đã
+> chạy nằm trong log của chính thư mục artifact (`runs/repro/arm1.log`, `arm2.log`,
+> `arm3_mean.log`, `arm3_plain.log`, `fuse_mean.log`, `fuse_plain.log`), và bước chấm điểm
+> tái lập lại được **trong 1 giây** bằng đúng hai lệnh dưới đây (đã chạy lại ở R7):
+>
+> ```
+> python scripts/aic_eval.py runs/repro/fused_mean.csv  --gt data/eval/aic_ground_truth_btc.jsonl   → 0.5240
+> python scripts/aic_eval.py runs/repro/fused_plain.csv --gt data/eval/aic_ground_truth_btc.jsonl   → 0.5040
+> ```
+>
+> Hai lệnh này giờ là check F1/F2 trong `scripts/review_plan32gb_5tasks.ps1`, chạy thật chứ
+> không grep `scores.txt` nữa.
 
 | Cấu hình | Mean Final Score | Kỳ vọng của plan |
 |---|---:|---:|
@@ -210,9 +259,27 @@ Không sửa query, không nới GT, không chỉnh report để khớp.
 
 ### 4.2 Mở rộng GT BTC-real
 
-5 → **9** dòng KIS thật (chi tiết ở §3.2). Chỉ nhận dòng nào xác nhận được bằng frame
-decode thật; không bịa cho đủ quota 20–30. Số lượng thật thấp hơn khoảng plan mong đợi và
-báo cáo đúng như vậy.
+5 → 9 → **12** dòng KIS thật (chi tiết ở §3.2; 3 dòng cuối thêm ở R7). Chỉ nhận dòng nào
+xác nhận được bằng frame decode thật; không bịa cho đủ quota 20–30. Số lượng thật thấp hơn
+khoảng plan mong đợi và báo cáo đúng như vậy.
+
+**Thiếu bao nhiêu và vì sao — có sổ, không chỉ có câu văn (R7, Codex F-GT-003).**
+`data/eval/gt_annotation_queue.jsonl` ghi cả 88 câu BTC, mỗi câu một dòng:
+
+| Kết cục | Số câu | Nghĩa |
+|---|---:|---|
+| `accepted` | 12 | đã có timestamp trong GT |
+| `blocked` | 2 | đúng video, nhưng bản cắt đã ship thiếu event → không viết được `t` |
+| `rejected` | 5 | đã decode ứng viên và nhìn tận mắt, **không phải** câu đó (lý do ghi cụ thể) |
+| `open` | 69 | chưa review được bằng mắt |
+
+Vì sao 69 câu còn `open`: batch 1 phần lớn là bản tin "60 Giây", nên **metadata không giúp
+được nữa** — quét toàn bộ 873 file `media-info` cho các danh từ đặc trưng của query
+(`hổ con`, `cực quang`, `phi hành gia`, `SpaceX`) trả về **0 kết quả**, vì đoạn cần tìm nằm
+*bên trong* một bản tin có tiêu đề chung chung. Đường còn lại là decode ứng viên engine rồi
+nhìn từng cửa sổ — đúng cách R7 làm ra 3 dòng mới và loại 4 ứng viên. Nó chạy được nhưng
+tốn người, và nó **kéo theo thiên lệch của engine** (§3.3). Trạng thái giữ **PARTIAL**,
+blocker B6 vẫn mở.
 
 **Trở ngại cần biết:** `aic_eval` mặc định `--require-full-coverage` và **báo lỗi** khi
 submission có query_id không có GT:
@@ -345,8 +412,15 @@ runs/trake_dense_reserve.csv (--density 3 --min-slots-per-video 20):
 ERR: {'row': 3, 'field': 'frame_id', 'message': 'L26_V208:4692 is not a mapped keyframe frame_id'}
 ```
 
-Frame do `--density` nội suy **không thể** giả dạng frame operator decode thật. Không có
-regression, không phải STOP.
+Không có regression ở cổng `--mapped-only`, không phải STOP.
+
+> 🔴 **Sửa ở R7 (Codex F-PROV-002).** Bản trước viết "frame do `--density` nội suy **không
+> thể** giả dạng frame operator decode thật". Câu đó **sai**. Cả hai đều là số nguyên nằm
+> giữa hai keyframe của cùng một video: không phép tính nào phân biệt được. Cái phân biệt
+> được là **bằng chứng đã giải mã**, mà lúc đó bằng chứng ấy là một boolean do **client**
+> gửi, phủ cả dòng — bấm chọn 1 moment của tuple TRAKE 4 event thì cả 4 frame được ghi vào
+> log provenance, và một request viết tay hoặc một lần sửa file JSON không chữ ký cũng làm
+> được y hệt. Xem §11.C để biết cổng nay dựa vào cái gì.
 
 > **⚠ Cảnh báo cho plan Việc 3:** plan viết "phải xác nhận validator không loại: chạy
 > `validate_submission ... --format official_zip`". **Cổng đó không bắt được.** Đã thử thật:
@@ -416,8 +490,15 @@ submission/query-401-trake.csv   100 dòng, 5 cột
 | `--debug-pack` | zip **đổi tên** thành `submission_DEBUG_DO_NOT_UPLOAD.zip`, ghi `DO_NOT_UPLOAD.txt` liệt kê cổng trượt, `upload_ready: false` |
 
 **KHÔNG upload portal thật. Không gửi email/tin nhắn BTC.** ZIP tạo ra ở đây chỉ chứng minh
-định dạng đúng — `upload_ready: true` là phán quyết về **định dạng**, không phải quyết định
-nộp bài. Và như §5.4 đã chỉ ra, nó cũng không kiểm provenance frame.
+định dạng đúng — `upload_ready: true` không phải quyết định nộp bài.
+
+> **Cập nhật R7:** câu "và nó cũng không kiểm provenance frame" ở bản trước đã **hết đúng**
+> — vì đó chính là lỗ Codex F-PROV-001. Cổng provenance nay là một số hạng AND của
+> `upload_ready` ở **cả** `/api/aic/export` **lẫn** `aic_pack_submission.py`. Dry-run 100
+> câu đã chạy lại bằng code mới (§11.D):
+> `provenance: valid=True (0 row(s) rest on a server-attested decode, corpus data/aic_corpus_so400m_reshot)`,
+> `ranked_sha256: 27e5de72…`, `zip_sha256: 8db2da45…` (byte y hệt bản cũ — gói này vốn toàn
+> keyframe BTC nên cổng mới không đổi kết quả của nó, chỉ đổi việc kết quả đó **được kiểm**).
 
 ---
 
@@ -425,9 +506,12 @@ nộp bài. Và như §5.4 đã chỉ ra, nó cũng không kiểm provenance fra
 
 ### 7.0 Số cũ trong plan không dùng được — và vì sao
 
-`scratchpad/repro.sh` đo thời gian bằng `printf ... $(echo "$t1 - $t0" | bc)`. **Máy này không
-có `bc`**, nên mọi stage đều ghi `0.00 s`. Toàn bộ `runs/repro/timing.txt` là rác — nếu ai đó
-đọc file đó mà tin, họ sẽ tin rằng cả pipeline chạy tức thời. Thay bằng `time.perf_counter`
+`runs/repro/timing.txt` ghi `0.00 s` cho **cả 6 stage** — đọc file là thấy. Nguyên nhân:
+script tạo ra nó tính hiệu thời gian bằng `bc`, mà **máy này không có `bc`**. (Script đó
+không được commit và **không còn tồn tại** trong repo — sửa ở R7 theo Codex F-REP-004, bản
+trước gọi nó là `scratchpad/repro.sh` như thể đây là một artifact kiểm lại được.) Toàn bộ
+`timing.txt` là rác — ai đọc mà tin sẽ tin rằng cả pipeline chạy tức thời. Thay bằng
+`time.perf_counter`
 bọc quanh `subprocess.run` của **đúng các lệnh đó**: harness ở `runs/latency/latency_cli.py`
 (đặt cạnh output để chạy lại được), kết quả ở `runs/latency/cli_latency.json`.
 
@@ -576,7 +660,8 @@ câu sửa gấp giữa chừng, và khi dùng thì phải biết là đang tr�
 
 ```
 $env:PYTHONUTF8="1"; .\.venv\Scripts\python.exe -m pytest -q
-792 passed, 1 skipped, 1 warning, 18 subtests passed in 125.24s (0:02:05)
+816 passed, 1 skipped, 1 warning, 18 subtests passed in 136.46s (0:02:16)      ← R7
+792 passed, 1 skipped, 1 warning, 18 subtests passed in 125.24s (0:02:05)      ← bản trước R7
 ```
 `rc=0`. Cảnh báo duy nhất là `UserWarning: faster-whisper is not installed`
 (`pipelines/run_asr.py:25`) — pipeline ASR không nằm trong phạm vi phiên này và tự
@@ -586,17 +671,18 @@ xuống thang đúng cách. Câu skip là câu skip có điều kiện sẵn có
 
 ```
 .\.venv\Scripts\ruff.exe check backend/ scripts/ pipelines/ tests/    -> All checks passed!   (rc=0)
-.\.venv\Scripts\ruff.exe format --check backend/ scripts/ tests/      -> 153 files already formatted (rc=0)
+.\.venv\Scripts\ruff.exe format --check backend/ scripts/ tests/      -> 157 files already formatted (rc=0)
 ```
 `format --check` được chạy riêng chứ không chỉ `check`: đây đúng là cổng đã làm hỏng CI
 trong quá khứ, và lần này nó bắt thật — `scripts/aic_contact_sheet.py` và
 `scripts/aic_download_videos.py` (hai file mới của phiên này) lệch format, đã chạy
-`ruff format` trước khi báo xanh.
+`ruff format` trước khi báo xanh. Ở R7 nó bắt thêm 4 file nữa (`aic_gt_verify.py`,
+`aic_provenance_probe.py`, `test_aic_frame_provenance.py`, `test_aic_pack_submission.py`),
+cũng format lại trước khi báo xanh.
 
 ### 8.3 Test mới thêm trong phiên này
 
-4 test trong `tests/test_aic_trake_pipeline.py` (file này: 15 passed), khoá đúng những
-điều §5 khẳng định:
+`tests/test_aic_trake_pipeline.py` (17 passed sau R7) khoá đúng những điều §5 khẳng định:
 
 | Test | Khoá điều gì |
 |---|---|
@@ -604,16 +690,19 @@ trong quá khứ, và lần này nó bắt thật — `scripts/aic_contact_sheet
 | `test_reserve_reaches_videos_the_greedy_split_starves` | không có reserve thì video hạng 3+ **không có slot nào**; có reserve thì đủ 4 video, mỗi video ≥ sàn |
 | `test_density_no_longer_silently_deletes_the_hedge` | `--density 3` gộp về 1 video; thêm reserve thì hedge quay lại |
 | `test_slot_budget_never_oversubscribes` | ngân sách không bao giờ âm (âm sẽ bị `build_trake_answers` đọc là "không giới hạn") |
+| `test_density_without_a_reserve_warns_that_it_is_deleting_the_hedge` † | R7: hai cờ tự huỷ nhau thì **phải nói ra** |
+| `test_density_with_a_reserve_does_not_warn` † | cảnh báo đúng lúc xung đột, không phải mỗi lần dùng `--density` |
 
-### 8.4 Không chạy gate frontend — và vì sao
+† thêm ở R7. Danh sách test mới của R7 cho phần provenance nằm ở §11.H.
 
-Phiên này **không đụng** `frontend/`. File đã sửa (`git diff --stat`) đúng 4:
-`data/eval/gt_timestamps_btc_real.jsonl`, `docs/Reports/AIC_Operator_Runbook.md`,
-`scripts/aic_trake.py`, `tests/test_aic_trake_pipeline.py`. File **mới** (chưa track):
-`scripts/aic_contact_sheet.py`, `scripts/aic_download_videos.py`,
-`data/eval/gt_btc_real_kis.jsonl`, báo cáo này, và các artifact dưới `runs/` — cả hai
-script mới đều nằm trong phạm vi `ruff check` + `format --check` ở §8.2. Không có gì thuộc
-`frontend/`, nên lint/test frontend **không được chạy** — và không được ghi là PASS.
+### 8.4 Gate frontend
+
+**Trước R7:** phiên này không đụng `frontend/`, nên lint/test frontend không được chạy và
+không được ghi là PASS.
+
+**Từ R7 thì có đụng**, vì F-PROV-002 buộc UI phải khai provenance **theo từng frame** chứ
+không phải một boolean cho cả dòng (`frontend/src/aic/{types.ts,api.ts,framePick.ts}` và
+test của nó). Nên gate frontend **đã chạy thật** — số ở §11.H.
 
 ---
 
@@ -627,9 +716,9 @@ script mới đều nằm trong phạm vi `ruff check` + `format --check` ở §
 | B4 | Cổng parity keyframe (`aic_frame_probe verify`) | **BLOCKED_EXTERNAL** | Video đã về (§2) nên lý do cũ hết hiệu lực, nhưng **kho ảnh keyframe ~200 GB chưa có trong checkout** → exit 2, `parity UNVERIFIED`. Đã sửa runbook cho đúng lý do mới. |
 | B5 | Chênh lệch latency 1,9× so với runbook | **CHƯA GIẢI THÍCH ĐƯỢC** | §7.2b. Số mới đã vào runbook kèm cảnh báo; nguyên nhân chưa truy ra. Giả thuyết screensaver **không đủ**: cùng ngày, NMT chỉ chậm 1,25× (§7.3) — một nguồn nhiễu CPU dùng chung lẽ ra phải kéo cả hai xuống gần bằng nhau. |
 | B9 | Chi phí **dịch live** | **CHƯA ĐO ĐƯỢC** | `aic_service_bench --allow-nmt` trả `by_translation_source: cache` cho cả 20/20 câu → đo trúng đường cache, không phải đường NMT (§7.3). Số live duy nhất vẫn là n=6 cũ trong runbook. Muốn đo thật phải xoá cache dịch trước. Không ảnh hưởng quyết định precompute (NMT precompute đã đo thật và đắt gấp ~4,9 lần retrieval). |
-| B6 | GT BTC-real chỉ 9 dòng KIS | **PARTIAL, cố ý** | Plan mong 20–30 dòng. Chỉ nhận dòng nào xác nhận được bằng frame thật; đã từ chối ứng viên không đạt. Thiếu số lượng còn hơn bịa GT. |
-| B7 | Thiên lệch chọn mẫu của 0,8444 | **ĐÃ GHI, chưa khắc phục** | 4 dòng GT thêm bắt đầu từ top-1 của engine (§3.3). Muốn hết thiên lệch thì phải annotate mù, tốn nhiều giờ hơn. |
-| B8 | Công việc mới của phiên này chưa commit | **CỐ Ý** | Yêu cầu: "Không push/merge ngoài phần Phase 1 đã được giao nếu không có authorization rõ ràng." Phase 1 (#61) đã merge đúng phần được giao; mọi thứ khác nằm ở working tree, chờ lệnh. |
+| B6 | GT BTC-real chỉ **12** dòng KIS (9 trước R7) | **PARTIAL, cố ý** | Plan mong 20–30 dòng. R7 thêm 3 dòng bằng decode + nhìn tận mắt, loại 4 ứng viên. Metadata đã cạn (quét 873 file media-info cho danh từ đặc trưng → 0 kết quả), đường còn lại tốn người và kéo theo thiên lệch engine. Sổ đầy đủ 88 câu: `data/eval/gt_annotation_queue.jsonl` (12 accepted / 2 blocked / 5 rejected / 69 open). |
+| B7 | Thiên lệch chọn mẫu của điểm trên GT thật | **ĐÃ GHI, chưa khắc phục — số đã sửa ở R7** | Không phải "4 dòng thêm": **12/12** video GT đều là video engine rank 1 (§3.3). Điểm hiện tại **0,7833** (không phải 0,8444) và là **chẩn đoán có điều kiện** trên tập engine đã tìm ra. Muốn hết thiên lệch phải annotate mù trên tập không do engine chọn. |
+| B8 | Công việc của phiên trước chưa commit | **RESOLVED** | Đã commit và mở PR #63 (6 commit, HEAD `0310ba3` trước R7). Mục này đóng; công việc của R7 nằm trong commit mới của cùng PR. |
 
 **Không** upload portal thật. **Không** gửi email/tin nhắn BTC. Không có bước nào trong báo
 cáo này chạm tới hệ thống của BTC.
@@ -653,11 +742,11 @@ Long pole đã đóng. Cổng parity keyframe vẫn UNVERIFIED nhưng vì lý do
 
 | Việc | Verdict | Một câu |
 |---|---|---|
-| 1 — GT 7 câu `found` | **PARTIAL** | 7/7 KIS xong, verify bằng frame decode thật; 2 câu TRAKE **không annotate được** (B1) và được ghi đúng như vậy. |
-| 2a — tái lập baseline | **PASS** | 0,5240 và 0,5040 tái lập **chính xác**, không chỉnh gì. |
-| 2b — mở rộng GT | **PARTIAL** | 9 dòng thật thay vì 20–30. Thiếu số lượng, không thiếu tính trung thực. |
-| 3 — Stage-1 rồi density | **PARTIAL** | `r1q04` vào slot được nhờ cờ mới; `r1q18` **không** (lỗi retrieval thật). Không chấm được điểm TRAKE (B2). Density bị bác bỏ **và** phát hiện nó xoá hedge. |
-| 4 — dry-run nộp bài | **PASS** | `valid: true`, 0 `missing_queries`, 100 file đúng tên/đúng số dòng/không header/UTF-8, mọi cổng an toàn thử cả chiều hỏng. |
+| 1 — GT các câu `found` | **PARTIAL** | 5 KIS `found` + 4 (Việc 2b) + 3 (R7) = **12 dòng KIS** có timestamp, verify bằng frame decode thật; 2 câu TRAKE **không annotate được** (B1) và được ghi đúng như vậy. |
+| 2a — tái lập baseline | **PASS** | 0,5240 và 0,5040 tái lập **chính xác**, không chỉnh gì; R7 chấm lại live bằng chính scorer. |
+| 2b — mở rộng GT | **PARTIAL** | 12 dòng thật thay vì 20–30, kèm sổ audit 88 câu. Thiếu số lượng, không thiếu tính trung thực. |
+| 3 — Stage-1 rồi density | **PARTIAL** | `r1q04` vào slot được nhờ cờ mới; `r1q18` **không** (lỗi retrieval thật). Không chấm được điểm TRAKE (B2). Density bị bác bỏ **và** phát hiện nó xoá hedge — R7 thêm cảnh báo runtime cho đúng tổ hợp cờ đó. |
+| 4 — dry-run nộp bài | **PASS sau khi sửa P1 ở R7** | `valid: true`, 0 `missing_queries`, 100 file đúng tên/đúng số dòng/không header/UTF-8, mọi cổng an toàn thử cả chiều hỏng. Trước R7 `upload_ready` **không** kiểm frame provenance (F-PROV-001) — nay có, và có 6 gói thật chứng minh (§11.D). |
 | 5 — latency | **PASS, kèm hai cảnh báo** | Có số thật cho CLI nguội, service nóng và precompute NMT; chốt **precompute** có số đỡ lưng (NMT 13,43 s/câu vs retrieval 2,74 s/câu — đắt gấp ~4,9 lần). Cảnh báo: chậm hơn số cũ 1,9× **chưa giải thích được** (B5), và chi phí dịch **live** vẫn chưa đo được (B9). |
 
 ### Ba điều quan trọng nhất rút ra
@@ -674,8 +763,228 @@ Long pole đã đóng. Cổng parity keyframe vẫn UNVERIFIED nhưng vì lý do
 ### Điều KHÔNG được suy ra từ báo cáo này
 
 - Không có bằng chứng nào cho thấy điểm TRAKE tăng. Không có GT TRAKE.
-- 0,8444 **không phải** năng lực hệ thống — có thiên lệch chọn mẫu, đã ghi ở B7.
+- 0,7833 (và 0,8444 ở bản trước) **không phải** năng lực hệ thống — chẩn đoán có điều kiện
+  trên tập engine đã tìm ra, xem B7.
 - Mọi số latency ở §7 đo trên **máy 32 GB ở nhà**, không phải máy thi. Dùng để so tương đối
   giữa các stage và để chốt precompute-vs-live; **không** dùng làm ngân sách thời gian cam kết
   cho đêm thi.
 - ZIP tạo được **không** đồng nghĩa upload-ready về nội dung. **Không upload bài thật.**
+
+---
+
+## 11. Post-Codex Review — Verification & Fix Pass
+
+**Ngày:** 2026-08-13 · **Nguồn:** `docs/Reports/Plan32GB_5Tasks_Codex_Review.md` (Codex 5.6, review
+độc lập trên PR #63 @ `0310ba3`) · **Nhánh:** `Cuong/aic-prelim-r1`, không force-push, không
+rewrite history, không merge.
+
+Vòng này gọi tắt là **R7**. Nguyên tắc: **verify trước, sửa sau**. Một finding chỉ được
+sửa sau khi tự tái lập được; finding nào tái lập ra kết quả khác thì ghi đúng kết quả khác
+đó, kể cả khi nó làm điểm của chính báo cáo này **xấu đi**.
+
+`CODE_DRIFT_AFTER_CODEX_REVIEW`: **không có**. HEAD tại thời điểm bắt đầu R7 vẫn là
+`0310ba3` — đúng commit Codex đã review.
+
+### 11.A Từng finding — verification và trạng thái fix
+
+| ID | Codex | Verification | Severity cuối | Fix |
+|---|---|---|---|---|
+| **F-PROV-001** | P1 `SAFETY_GAP` | **CONFIRMED** — tái lập đầu-cuối: gói 2 dòng, 1 frame nội suy, `validator_valid=true`, `coverage_ok=true`, `manifest_is_official=true` mà **cũ** vẫn `upload_ready=true`. Xem `runs/provenance/probe.json` case `synthetic` | **P1** | **FIXED** — `provenance_valid` là số hạng AND của `upload_ready` ở **cả** CLI packer **và** `/api/aic/export`; fail-closed |
+| **F-PROV-002** | P1 `SAFETY_GAP` | **CONFIRMED_WITH_CORRECTION** — đúng là không per-frame, và **nặng hơn** Codex mô tả: sidecar cũ **không ký**, ai cũng ghi được; một `picked_frame=true` cho cả tuple TRAKE bless 3 event chưa ai mở. Báo cáo cũ (§5.4) từng viết "không thể giả dạng" — **câu đó sai**, đã đính chính tại chỗ | **P1** | **FIXED** — sidecar HMAC-SHA256 v2 + sổ attestation server (`DECODE_LEDGER`) ghi tại chỗ decode; grant = giao của claim client ∩ sổ server; `picked_frame_ids` bắt buộc khi dòng có > 1 frame |
+| **F-GT-001** | P2 `REPORT_MISMATCH` | **CONFIRMED** — 9/9 (nay 12/12) video GT đều là video engine đã xếp **hạng 1**. Điểm không phải năng lực hệ thống | **P2** | **FIXED (báo cáo)** — §3.3 viết lại: **0,7833** trên 12 dòng, gọi thẳng là **chẩn đoán có điều kiện**; thiên lệch giữ nguyên ở B7, **chưa khắc phục** |
+| **F-GT-002** | P2 `EVIDENCE_GAP` | **CONFIRMED** — `t_source` là văn xuôi tự khai, máy không kiểm được | **P2** | **FIXED** — mỗi dòng KIS có `t_repro` (source + bytes + sha256 + frame_idx + fps + command); `scripts/aic_gt_verify.py` kiểm 3 tầng → **12/12 `VERIFIED_BY_DECODE`, 0 fail** |
+| **F-GT-003** | P2 `EVIDENCE_GAP` | **CONFIRMED** — 9 dòng so với 20–30 mà plan mong đợi | **P2** | **PARTIAL, cố ý** — thêm 3 dòng thật (12), loại 4 ứng viên, mở sổ audit 88 câu. **Không bịa dòng nào**. Vẫn `PARTIAL` (B6) |
+| **F-TRK-001** | P2 `SAFETY_GAP` | **CONFIRMED** — `--density` + hedge triệt tiêu nhau **im lặng** | **P2** | **FIXED** — cảnh báo runtime khi `--density>1` mà không có reserve; hai test khoá cả hai chiều |
+| **F-HAR-001** | P2 `TEST_GAP` | **CONFIRMED** — harness bị mô tả như "tự tính lại" trong khi phần lớn chỉ đọc artifact; E4/E8/I3 là negative check nhưng hiện màu xanh như feature PASS | **P2** | **FIXED** — mỗi check có `-Class` RUNTIME/SOURCE/ARTIFACT/CONSIST/NEGATIVE; NEGATIVE in `CONFIRMED-BROKEN` (vàng), không phải PASS; thêm F1/F2 chạy lại `aic_eval` **thật**, C3/C4 chạy test thật, H2 chạy probe thật |
+| **F-REP-001** | P3 `REPORT_MISMATCH` | **CONFIRMED** — "5 commit" nhưng liệt kê 6; SHA pre-rewrite; CI ghi `ea72a3c` trong khi HEAD là `0310ba3`; B8 ghi "chưa commit" | **P3** | **FIXED** — §9 B8 = **RESOLVED**; §11.H ghi đúng số commit/SHA/CI theo HEAD mới. **Không** rewrite commit message cũ; đính chính ghi trong báo cáo |
+| **F-REP-002** | P3 `REPORT_MISMATCH` | **CONFIRMED_WITH_CORRECTION** — con số đúng khác cả hai bên: HEAD `0310ba3` có **24** `Add-Result` (23 chỉ khi `-SkipTests`); sau R7 là **31** | **P3** | **FIXED** — harness in `mode` + `total/executed/skipped` + `final result` |
+| **F-REP-003** | P3 `REPORT_MISMATCH` | **CONFIRMED** — "7/7 KIS found" là sai taxonomy: gốc là 5 KIS + 2 TRAKE | **P3** | **FIXED (chữ, không đụng data)** — §3 nay ghi 5 KIS gốc + 4 (Việc 2b) + 3 (R7) = 12 KIS; 2 TRAKE **blocked** |
+| **F-REP-004** | P3 `REPORT_MISMATCH` | **CONFIRMED** — `scratchpad/repro.sh` không có trong tree lẫn history | **P3** | **FIXED** — §4.1 và §7.0 trỏ về producer thật (`runs/latency/latency_cli.py`, log thật) + hai lệnh `aic_eval` chạy lại được |
+
+Không finding nào bị xếp `REJECTED_FALSE_POSITIVE`, `ALREADY_FIXED_AFTER_REVIEW` hay
+`UNVERIFIED`. 11/11 tái lập được.
+
+### 11.B Triệu chứng → nguyên nhân gốc (hai P1)
+
+**F-PROV-001.** Triệu chứng: một gói có frame không ai từng nhìn thấy vẫn được gắn nhãn
+"sẵn sàng nộp". Nguyên nhân gốc: `upload_ready` được lắp từ những cổng kiểm **hình dạng**
+(ZIP đúng layout, rank liên tục, coverage đủ, manifest đúng danh tính) và **không có cổng
+nào kiểm nội dung frame**. `--mapped-only` — thứ duy nhất biết phân biệt — là một lệnh
+*rời*, chạy tay, không nối vào quyết định. Cổng chặt nhất mà nằm ngoài đường ra quyết định
+thì bằng không.
+
+**F-PROV-002.** Triệu chứng: một frame nội suy có thể được "hợp thức hoá" bằng cách khai
+là đã decode. Nguyên nhân gốc gồm hai lớp:
+
+1. **Bằng chứng do bên bị kiểm tự phát hành.** Sidecar `<ranked>.decoded_frames.json` là
+   JSON thường, không chữ ký; client khai gì server tin nấy. Không tồn tại phép kiểm nào
+   phân biệt được sidecar do `/export` ghi với sidecar gõ tay — vì chúng **là cùng một thứ**.
+2. **Đơn vị khai sai.** `picked_frame` là **một** boolean cho **một dòng**, mà dòng TRAKE có
+   n frame. Nhìn một event rồi tick, cả tuple được bless.
+
+Và lớp nền cho cả hai: **số học không phân biệt được decoded với synthetic**. Frame 150 nằm
+giữa keyframe 100 và 200 có đúng một hình dạng, dù nó đến từ A4 decode thật hay từ
+`--density` nội suy. Nên bằng chứng **phải** là attestation, không thể là suy luận.
+
+### 11.C Thiết kế, bất biến, file
+
+**Bất biến 1 — grant là giao, không phải hợp.** Server chỉ cấp provenance `decoded` cho cặp
+`(video_id, frame_id)` mà **client khai** *và* **sổ server có**. Sổ (`DECODE_LEDGER`) được
+ghi **tại chỗ decode** (`backend/aic/frames.py`), không phải tại chỗ nhận request. Cặp client
+khai mà sổ không có → vào `decoded_frames_refused`, không được cấp.
+
+**Bất biến 2 — sidecar là bằng chứng có chữ ký, không phải lời khai.** v2 = payload + HMAC-SHA256,
+khoá từ `AIC_PROVENANCE_KEY` hoặc `runs/.aic_provenance_key`. v1 không chữ ký bị **từ chối**,
+không phải "đọc tạm". Chữ ký hỏng cũng **từ chối** — không tụt xuống "coi như không decode gì".
+
+**Bất biến 3 — provenance tính theo frame.** `picked_frame_ids` bắt buộc khi dòng có > 1
+frame; frame được nêu mà không nằm trong dòng → 422.
+
+**Bất biến 4 — fail-closed.** Không đọc được corpus, không mở được sidecar, không parse được
+→ `provenance_valid=false` → `upload_ready=false`.
+
+| File | Vai trò |
+|---|---|
+| `backend/aic/provenance.py` *(mới)* | phân loại mapped/decoded/synthetic, sổ attestation, ký/kiểm sidecar v2 |
+| `backend/aic/frames.py` | ghi sổ **tại chỗ** decode |
+| `backend/api/aic_models.py` | `picked_frame_ids`, validator per-frame, trường provenance trong response |
+| `backend/api/aic_routes.py` | giao claim ∩ sổ; provenance vào AND của `upload_ready`; ghi sidecar đã ký |
+| `scripts/aic_pack_submission.py` | cổng provenance trên **đúng byte sắp gói**; `--allow-decoded-frames` bắt buộc đi kèm `--decoded-frames-log` |
+| `scripts/aic_trake.py` | cảnh báo density-xoá-hedge (F-TRK-001) |
+| `scripts/aic_gt_verify.py` *(mới)* | kiểm GT 3 tầng: số học / danh tính file / decode lại |
+| `scripts/aic_provenance_probe.py` *(mới)* | 6 gói thật chứng minh cổng quyết định `upload_ready` |
+| `scripts/review_plan32gb_5tasks.ps1` | phân lớp check + thêm check chạy thật (F-HAR-001) |
+| `frontend/src/aic/{types,api,framePick}.ts` | khai provenance theo frame ở UI |
+
+### 11.D Bằng chứng regression **âm** — 6 gói thật
+
+`scripts/aic_provenance_probe.py` chạy **chính** `scripts/aic_pack_submission.py` trong
+subprocess, corpus thật trên đĩa, ZIP thật, `pack_verdict.json` thật. Không mock.
+
+```
+.\.venv\Scripts\python.exe scripts\aic_provenance_probe.py --out runs/provenance/probe.json
+```
+
+| # | Case | `upload_ready` | mong đợi | `validator_valid` | `coverage_ok` | Vì sao |
+|---|---|---|---|---|---|---|
+| 1 | `mapped` | **true** | true | true | true | mọi frame là keyframe BTC |
+| 2 | `synthetic` | **false** | false | **true** | **true** | `V1:150 is not a mapped keyframe frame_id` |
+| 3 | `forged` | **false** | false | **true** | **true** | sidecar `version None, expected 2` — không ký thì không đọc |
+| 4 | `edited` | **false** | false | **true** | **true** | `signature does not verify` |
+| 5 | `attested` | **true** | true | true | true | frame này server **đã** decode thật |
+| 6 | `mixed_trake` | **false** | false | **true** | **true** | `V1:175 … is not in the decoded-frames log` — một event được nhìn **không** bless tuple |
+
+**Điểm cần đọc kỹ:** cột `validator_valid` và `coverage_ok` **xanh ở cả 4 case bị từ chối**.
+Đó chính là F-PROV-001 dựng thành thí nghiệm: mọi thứ cổng cũ nhìn thấy đều hợp lệ, và cổng
+cũ đã nói `upload_ready=true`. Case 1 và 5 quan trọng ngang case 2–4 — một cổng từ chối tất
+cả thì không phải cổng.
+
+`6/6 passed`, exit 0. Kết quả lưu ở `runs/provenance/probe.json`.
+
+**Bài nộp 100 query thật vẫn qua cổng mới:** `runs/pack_dryrun/pack_verdict.json` —
+`provenance_checked=true`, `provenance_valid=true`, `decoded_frame_rows=0`,
+`upload_ready=true`, `zip_sha256=8db2da45…` **không đổi** so với trước R7. Cổng mới không
+làm hỏng đường đúng.
+
+### 11.E Test TRAKE targeted — kết quả thật
+
+Codex ghi mục này `UNVERIFIED` với lý do "chạy >15 phút trên máy review". Chạy lại tại đây:
+
+```
+.\.venv\Scripts\python.exe -m pytest -q tests\test_aic_trake_pipeline.py
+17 passed in 1.30s      ← lần 1
+17 passed in 1.19s      ← chạy lại, rc=0
+```
+
+**Khoảng 1,2–1,3 giây**, không phải >15 phút. Không đặt timeout, không cắt ngang. Suite này không đụng
+model, không đụng mạng, không đụng corpus thật — nó dựng ranking trong bộ nhớ. Nghi vấn
+"chậm" của Codex không tái lập được ở đây; ghi lại đúng như đo được, không suy đoán vì sao
+máy kia chậm.
+
+### 11.F Việc 1–5 sau R7
+
+| Việc | Trước R7 | Sau R7 | Đổi gì |
+|---|---|---|---|
+| 1 — GT `found` | PARTIAL (9 KIS) | **PARTIAL (12 KIS)** | +3 dòng verify bằng decode; taxonomy sửa (F-REP-003); mọi dòng có `t_repro` |
+| 2a — tái lập baseline | PASS | **PASS** | thêm 2 lệnh `aic_eval` chạy lại được thay cho `repro.sh` không tồn tại |
+| 2b — mở rộng GT | PARTIAL | **PARTIAL** | 12/20–30; sổ audit 88 câu công khai lý do 69 câu còn `open` |
+| 3 — Stage-1 vs density | PARTIAL | **PARTIAL** | thêm cảnh báo runtime density-xoá-hedge; `r1q18` vẫn hỏng (B3) |
+| 4 — dry-run nộp bài | PASS | **PASS sau khi sửa P1** | `upload_ready` nay gồm provenance; 6 gói âm chứng minh |
+| 5 — latency | PASS + 2 cảnh báo | **PASS + 2 cảnh báo** | không đổi; B5/B9 vẫn mở |
+
+### 11.G Blocker B1–B9
+
+| # | Trạng thái sau R7 | Ghi chú |
+|---|---|---|
+| B1 | **PENDING_MANUAL** | 2/4 event không có trong bản cắt đã ship. R7 không mở được. |
+| B2 | **BLOCKED bởi B1** | Vẫn không có Final Score TRAKE nào. |
+| B3 | **CHƯA XONG** | `r1q18 → L26_V012` hạng 150/873 ở prefilter. Lỗi retrieval thật. |
+| B4 | **BLOCKED_EXTERNAL** | Kho ảnh keyframe ~200 GB chưa có → exit 2, `parity UNVERIFIED`. |
+| B5 | **CHƯA GIẢI THÍCH ĐƯỢC** | Chênh 1,9×. R7 không điều tra thêm; không đóng. |
+| B6 | **PARTIAL, cố ý** | 12 dòng KIS + sổ audit 88 câu. |
+| B7 | **ĐÃ GHI, chưa khắc phục** | 12/12 rank-1; điểm sửa xuống **0,7833**. |
+| B8 | **RESOLVED** | Đã commit + PR #63. |
+| B9 | **CHƯA ĐO ĐƯỢC** | `by_translation_source: cache` 20/20. |
+
+**7/9 blocker vẫn mở.** R7 đóng đúng một cái (B8) và làm B6/B7 bớt sai chứ không hết.
+
+### 11.H Test, lint, CI
+
+| Cổng | Lệnh | Kết quả |
+|---|---|---|
+| pytest toàn bộ | `pytest -q` | **816 passed**, 1 skipped, 18 subtests, 136,46 s, rc=0 |
+| pytest targeted (provenance + submission + prequal + trake + service) | `pytest -q tests/test_aic_frame_provenance.py tests/test_aic_pack_submission.py tests/test_aic_validate_prequal.py tests/test_aic_trake_pipeline.py tests/test_aic_service_api.py` | **146 passed** in 12,39 s, rc=0 |
+| ruff check | `ruff check backend/ scripts/ pipelines/ tests/` | All checks passed, rc=0 |
+| ruff format | `ruff format --check backend/ scripts/ tests/` | 157 files already formatted, rc=0 |
+| frontend lint | `npm run lint` | rc=0 |
+| frontend test | `npm run test` | **80 passed / 0 fail**, 14 suites, rc=0 |
+| frontend build | `npx tsc -b --force` | rc=0 |
+| probe provenance | `python scripts/aic_provenance_probe.py` | **6/6**, rc=0 |
+| GT re-derive | `python scripts/aic_gt_verify.py --decode --hash` | **12/12 VERIFIED_BY_DECODE**, rc=0 |
+
+**Test mới của R7** (ngoài 2 test density ở §8.3):
+
+| File | Số | Khoá điều gì |
+|---|---|---|
+| `tests/test_aic_frame_provenance.py` *(mới)* | 16 | phân loại mapped/decoded/synthetic; sidecar ký/sửa/không ký/khoá khác/xoá chữ ký; sổ attestation và eviction; decode ghi sổ; 6 case packer end-to-end; corpus không đọc được → fail-closed |
+| `tests/test_aic_service_api.py` | +7 | `/export` chỉ ghi provenance cho dòng server đã attest; từ chối frame server chưa decode; **một event TRAKE không bless tuple**; dòng nhiều frame không được khai chung; frame không thuộc dòng → từ chối; `upload_ready=false` khi có frame synthetic |
+| `tests/test_aic_pack_submission.py` / `test_aic_validate_prequal.py` | fixture | corpus fixture nay **chứa thật** frame 10/20 → cổng provenance được **thoả mãn**, không phải **tắt đi** |
+
+**`prettier --check` của frontend: FAIL, và không phải do R7.** 55 file lệch format, gồm
+nhiều file R7 không đụng (`src/hooks/*`, `src/mocks/*`, `src/utils/*`). Kiểm chứng: bản
+`origin/develop` của `framePick.ts`, `types.ts`, `framePick.test.ts` đã lệch **từ trước**.
+Một file **có** lệch vì R7 (`src/aic/api.ts`) đã chạy `prettier --write` (10 dòng). CI chỉ
+chạy `npm run lint` + `npm run test` cho frontend, không chạy prettier — nên đây là **nợ có
+sẵn của repo**, ghi ra chứ không giấu, và không sửa 55 file trong PR này.
+
+**Chính tả metadata (F-REP-001/002):** PR #63 có **6** commit trên `develop` (không phải 5),
+HEAD trước R7 là `0310ba3`, CI xanh trên **chính** `0310ba3` (run 31616055994). CI của
+`0310ba3` **không** được dùng làm bằng chứng cho code R7 — số CI của HEAD mới ghi ở comment
+PR sau khi push. Commit message của `320a07f`/`fd60d52` nói `debug/upload_ready=false` trong
+khi artifact là `debug=false/upload_ready=true`; **không rewrite history**, đính chính nằm ở
+đây và ở handoff.
+
+**Harness sau R7:** 31 check, có phân lớp RUNTIME/SOURCE/ARTIFACT/CONSIST/NEGATIVE. Ba check
+NEGATIVE (E4/E8/I3) nay in `CONFIRMED-BROKEN` màu vàng — chúng xác nhận một đường **hỏng
+đúng như mong đợi**, và trước R7 chúng hiện xanh lẫn với feature PASS. Số executed/skipped/
+total và `final result` của lần chạy đầy đủ nằm ở handoff PR.
+
+### 11.I Verdict cuối R7
+
+**`PARTIAL`.**
+
+Không phải `PASS`, và không phải `REQUIRES_FURTHER_FIX`:
+
+- **Hai P1 đã đóng, có bằng chứng âm chạy được.** Không phải "đã sửa theo mô tả" — 6 gói
+  thật, mỗi gói một `pack_verdict.json`, 4 trong 6 bị từ chối **trong khi mọi cổng cũ vẫn
+  xanh**. Đó là bằng chứng cổng mới đang thực sự quyết định.
+- **P2/P3 đóng về mặt kỹ thuật và câu chữ, nhưng hai P2 vẫn để lại nợ thật:** GT còn 12/20–30
+  dòng (F-GT-003 → B6) và điểm 0,7833 vẫn là **chẩn đoán có điều kiện** trên tập engine tự
+  tìm ra (F-GT-001 → B7). Cả hai được ghi thẳng, không được trình bày như đã xong.
+- **7/9 blocker còn mở**, trong đó B1/B2 nhiều khả năng **không bao giờ** đóng được bằng
+  công sức nội bộ, B4/B9 là `BLOCKED_EXTERNAL`, B5 chưa truy ra nguyên nhân.
+
+Nên: **an toàn nộp bài đã tốt lên rõ rệt và kiểm được**; **năng lực đo lường thì chưa**.
+Không câu nào trong báo cáo này nên được đọc là "đã sửa hết".
+
+**Vẫn giữ nguyên:** không upload bài thật, không gửi gì cho BTC, không merge PR.

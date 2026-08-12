@@ -289,11 +289,29 @@ file giống hệt từng byte). Hai cờ mới:
   ăn trọn 100 slot ở **cả 7/7 câu**, còn đúng một video trong bài. Thêm
   `--min-slots-per-video 20` thì hedge quay lại (80/20).
 
+🔴 **Hai cờ này tự huỷ nhau, và từ R7 công cụ nói ra điều đó.** Bật `--density > 1` cùng
+`--hedge-second-video --hedge-videos > 1` mà để `--min-slots-per-video 0` thì densify ăn
+hết slot của video top và hedge biến mất **im lặng** — bạn tưởng đang chạy hai video, thực
+tế còn một. `aic_trake.py` nay in cảnh báo ngay trước khi chạy:
+
+```
+WARNING: --density 3 with --hedge-videos 4 and no reserve deletes the hedge:
+         the top video takes every slot. Add --min-slots-per-video 15.
+```
+
+và sau khi ghi file, in số **video phân biệt mỗi câu** kèm danh sách câu đã sụp về đúng
+một video. Cảnh báo chỉ nổ đúng lúc xung đột: có `--min-slots-per-video` thì im.
+
+⚠️ Chưa có TRAKE Final Score nào để nói `--density` "tốt hơn": không có GT TRAKE (blocker
+B1/B2). Những gì đo được là **hình dạng gói** (số video, số slot), không phải điểm.
+
 ⚠️ **`--format official_zip` KHÔNG kiểm provenance frame.** Đã thử thật: một gói toàn
 `frame_id` nội suy từ `--density 3` vẫn cho `valid: true`, 0 error, 0 warning. `official_zip`
 là cổng **định dạng**. Cổng provenance là `--mapped-only` trên `aic_ranked_csv` — chính nó
-loại đúng gói đó với 662 error `is not a mapped keyframe frame_id`. Đừng lấy `official_zip`
-xanh làm bằng chứng BTC sẽ nhận id nội suy.
+loại đúng gói đó với 662 error `is not a mapped keyframe frame_id`. Từ R7 cổng đó **đã nằm
+trong `upload_ready`** của cả `/api/aic/export` lẫn `aic_pack_submission.py` (§4), nên
+không còn phải nhớ chạy tay — nhưng vẫn đừng lấy `official_zip` xanh làm bằng chứng BTC
+sẽ nhận id nội suy.
 
 ### 3.2 🔴 Trạng thái duyệt thuộc về query nào
 
@@ -416,15 +434,42 @@ thái đúng để ghi vẫn là **UNVERIFIED**, không phải PASS. Chạy lạ
 
 ⚠️ **Frame-exact và cổng `--prequal`.** `--prequal` bật `mapped-only`, tức từ chối mọi
 `frame_id` không phải keyframe BTC — luật viết từ thời cách duy nhất tạo ra id lạ là
-`--density` (bịa). Một frame người đã giải mã và nhìn tận mắt thì khác. Từ nay:
+`--density` (bịa). Một frame người đã giải mã và nhìn tận mắt thì khác.
+
+**Ba loại `frame_id`, phải phân biệt được thì mới đọc được cổng này (R7).** Cả ba đều
+là số nguyên, nhìn trong CSV giống hệt nhau:
+
+| Loại | Nó là gì | Cổng xử lý sao |
+|---|---|---|
+| **mapped** | id của một keyframe BTC đã phát trong corpus | luôn hợp lệ |
+| **decoded** | frame server **thật sự đã giải mã** từ video gốc khi bạn mở filmstrip A4 rồi bấm chọn | hợp lệ **nếu** có trong sidecar đã ký |
+| **synthetic** | số nguyên nằm giữa hai keyframe do `--density` nội suy — **không ai từng nhìn thấy** | luôn bị từ chối |
+
+`decoded` và `synthetic` **cùng khoảng, cùng hình dạng**: không có phép tính nào tách được
+chúng. Thứ tách được là **bằng chứng server đã giải mã**: mỗi lần `/api/aic/filmstrip`
+hoặc `/api/aic/frame` giải mã thật một frame, backend ghi cặp `(video_id, frame_id)` vào
+sổ nội bộ; khi xuất, `/api/aic/export` chỉ ghi vào sidecar
+`<ranked>.decoded_frames.json` những cặp **vừa được client khai** **vừa có trong sổ** —
+và ký sidecar bằng HMAC. Sửa tay một dòng trong file đó là chữ ký hỏng, và **chữ ký hỏng
+bị từ chối chứ không bị coi là "không có frame nào decode"**.
+
+Vì vậy cờ `--allow-decoded-frames` **bắt buộc đi kèm sidecar**; thiếu nó thì CLI thoát
+`exit 2` chứ không chạy tiếp:
 
 ```powershell
+# id nào cũng phải là keyframe BTC — mặc định, dùng cho gói không có frame A4 nào
 .venv\Scripts\python.exe scripts\validate_submission.py <ranked.csv> --format aic_ranked_csv `
-  --prequal --query-manifest <manifest> --corpus-dir data/aic_corpus --allow-decoded-frames
+  --prequal --query-manifest <manifest> --corpus-dir data/aic_corpus_so400m_reshot
+
+# gói có frame operator đã decode qua A4: thêm sidecar do /api/aic/export ghi ra
+.venv\Scripts\python.exe scripts\validate_submission.py <ranked.csv> --format aic_ranked_csv `
+  --prequal --query-manifest <manifest> --corpus-dir data/aic_corpus_so400m_reshot `
+  --allow-decoded-frames --decoded-frames-log <ranked>.decoded_frames.json
 ```
 
-Cờ này **mặc định tắt**, chỉ chấp nhận id nằm **trong khoảng frame của chính video
-đó**, và ghi mỗi dòng như vậy thành một WARNING có tên — đếm được, không im lặng.
+Cờ này **mặc định tắt**. Khi bật, một id không phải keyframe chỉ qua được khi thoả **cả
+hai**: nằm trong khoảng frame của chính video đó **và** có tên trong sidecar đã ký. Mỗi
+dòng như vậy thành một WARNING có tên — đếm được, không im lặng.
 
 ---
 
@@ -473,7 +518,7 @@ UI **không bao giờ** tự dựng byte bài nộp: nó gửi thứ tự đã d
 `/api/aic/export`, endpoint này gọi đúng
 `backend/aic/submission.export_answers_aic_official` mà CLI vẫn dùng.
 
-Chỉ đọc đúng một trường: **`upload_ready`**. Nó là **AND của bốn cổng**:
+Chỉ đọc đúng một trường: **`upload_ready`**. Nó là **AND của năm cổng**:
 
 | Cổng | Trường | Bắt gì |
 |---|---|---|
@@ -481,11 +526,30 @@ Chỉ đọc đúng một trường: **`upload_ready`**. Nó là **AND của b�
 | validator nội bộ (ranked) | `ranked_valid` | rank liên tục, số frame theo type, Q&A rỗng, video rỗng, frame âm — bộ kiểm chặt hơn của repo. **Chạy mọi lần**, kể cả khi không có manifest |
 | cổng coverage | `coverage_ok` | không query nào của manifest thiếu file (tên nằm trong `missing_queries`) |
 | **cổng danh tính manifest** | `manifest_is_official` | manifest được đo **đúng là** `data/eval/query_manifest_btc.jsonl` **và** chứa đúng `expected_queries` (100) query |
+| **cổng provenance frame (R7)** | `provenance_valid` | mọi `frame_id` trong **đúng những dòng sắp gói** là keyframe BTC, hoặc là frame server đã thật sự giải mã. Một id `--density` bịa ra làm cổng này FAIL |
 
 Cộng thêm một điều kiện phủ định: `debug_export` phải là `false`. Bật cờ đó là tự nói
 "gói này không nhằm để nộp", và nó ép `upload_ready = false` vĩnh viễn.
 
 Không còn tình trạng validator nội bộ FAIL mà API vẫn `upload_ready: true`.
+
+> 🔴 **Đừng lấy validator ZIP chính thức làm lời cuối.** Nó chỉ kiểm **định dạng**: với nó
+> một `frame_id` "hợp lệ" nghĩa là "parse ra số nguyên ≥ 0". Trước R7, một gói 100 query
+> đủ coverage, manifest đúng, ZIP hợp lệ mà có **một** frame bịa vẫn trả `upload_ready:
+> true` — đúng những dòng đó `--mapped-only` từ chối. Cổng provenance nay chạy **trên
+> chính byte sắp gói** và là một số hạng AND, nên **gói có provenance không hợp lệ không
+> phải ứng viên nộp**, dù validator chính thức nói VALID.
+>
+> Không đọc được `provenance_valid` (thiếu corpus, sidecar hỏng, không đọc được file)
+> cũng là **fail-closed**: `upload_ready=false`, chứ không phải "bỏ qua cổng".
+
+Ba trường đi kèm để đọc khi cổng này FAIL:
+
+| Trường | Ý nghĩa |
+|---|---|
+| `provenance_counts` | `{mapped, decoded, synthetic}` — bao nhiêu frame mỗi loại trong gói |
+| `provenance_errors` | tối đa 20 lỗi đầu, mỗi lỗi nêu đúng `video_id:frame_id` |
+| `decoded_frames_refused` | cặp mà **client khai là đã decode nhưng server không có trong sổ** — nếu danh sách này khác rỗng thì có ai đó đang khai khống, xem lại quy trình duyệt |
 
 ### 🔴 Ô manifest phải là **đúng** manifest chính thức, không phải "một manifest nào đó"
 
@@ -573,6 +637,38 @@ Giờ packer chạy **cùng cổng** với `/api/aic/export`:
   **`pack_verdict.json`** cạnh ZIP — cùng tên trường với `export_manifest.json`
   (`manifest_sha256`, `manifest_is_official`, `expected_queries`, `debug_pack`,
   `coverage_ok`, `upload_ready`). Chỉ đọc đúng một trường: `upload_ready`, giống hệt UI.
+* **Cổng provenance chạy cả ở đường CLI (R7).** Packer tự chạy `--mapped-only` trên
+  **đúng file ranked vừa gói** (nó hash file trước và sau khi gói; byte đổi giữa chừng
+  thì phán quyết bị huỷ), và ghi thêm `ranked_path`, `ranked_sha256`,
+  `provenance_checked`, `provenance_valid`, `provenance_errors`, `provenance_corpus`,
+  `decoded_frame_rows` vào `pack_verdict.json`.
+
+  ```powershell
+  # gói toàn keyframe BTC (trường hợp thường gặp) — không cần cờ nào thêm
+  .venv\Scripts\python.exe scripts\aic_pack_submission.py <ranked.csv> `
+    --manifest data\eval\query_manifest_btc.jsonl --out-dir runs\pack --zip runs\pack\submission.zip
+
+  # gói có frame A4 người đã decode: đưa sidecar đã ký vào, nếu không cổng sẽ từ chối
+  .venv\Scripts\python.exe scripts\aic_pack_submission.py <ranked.csv> `
+    --manifest data\eval\query_manifest_btc.jsonl --out-dir runs\pack --zip runs\pack\submission.zip `
+    --allow-decoded-frames --decoded-frames-log <ranked>.decoded_frames.json
+  ```
+
+  Corpus mặc định là `data/aic_corpus_so400m_reshot` (đổi bằng `--corpus-dir` hoặc
+  `AIC_OFFICIAL_CORPUS`). Dòng in ra sau khi gói:
+  `provenance: valid=True (0 row(s) rest on a server-attested decode, corpus …)`.
+
+* **Tự kiểm cổng này trước buổi thi — 6 gói thật, ~5 giây:**
+
+  ```powershell
+  .venv\Scripts\python.exe scripts\aic_provenance_probe.py
+  ```
+
+  Chạy đúng packer trên sáu tình huống (toàn keyframe → READY; thêm một frame bịa →
+  NOT READY; sidecar giả không chữ ký → NOT READY; sidecar ký rồi sửa → NOT READY;
+  decode thật có chữ ký → READY; tuple TRAKE trộn một moment decode thật với một
+  moment chưa ai nhìn → NOT READY). Exit 0 nghĩa là cổng còn nguyên. Nó làm việc
+  trong thư mục tạm, không đụng bài nộp thật.
 
 Tương đương bên CLI, kèm thời gian đo trên gói đủ 100 query:
 

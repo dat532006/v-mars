@@ -1,0 +1,119 @@
+{
+  "cases": [
+    {
+      "case": "mapped",
+      "expect_upload_ready": true,
+      "upload_ready": true,
+      "ok": true,
+      "returncode": 0,
+      "validator_valid": true,
+      "coverage_ok": true,
+      "manifest_is_official": true,
+      "provenance_checked": true,
+      "provenance_valid": true,
+      "provenance_errors": [],
+      "zip_files": [
+        "submission.zip"
+      ],
+      "seconds": 0.36
+    },
+    {
+      "case": "synthetic",
+      "expect_upload_ready": false,
+      "upload_ready": false,
+      "ok": true,
+      "returncode": 0,
+      "validator_valid": true,
+      "coverage_ok": true,
+      "manifest_is_official": true,
+      "provenance_checked": true,
+      "provenance_valid": false,
+      "provenance_errors": [
+        "V1:150 is not a mapped keyframe frame_id"
+      ],
+      "zip_files": [
+        "submission_NOT_READY_DO_NOT_UPLOAD.zip"
+      ],
+      "seconds": 0.52
+    },
+    {
+      "case": "forged",
+      "expect_upload_ready": false,
+      "upload_ready": false,
+      "ok": true,
+      "returncode": 0,
+      "validator_valid": true,
+      "coverage_ok": true,
+      "manifest_is_official": true,
+      "provenance_checked": true,
+      "provenance_valid": false,
+      "provenance_errors": [
+        "decoded frames log load failed: decoded-frames log is version None, expected 2. An unsigned v1 log is not accepted \u2014 re-export from /api/aic/export to get a signed one.",
+        "V1:150 is not a mapped keyframe frame_id and is not in the decoded-frames log (never passed through A4)"
+      ],
+      "zip_files": [
+        "submission_NOT_READY_DO_NOT_UPLOAD.zip"
+      ],
+      "seconds": 0.62
+    },
+    {
+      "case": "edited",
+      "expect_upload_ready": false,
+      "upload_ready": false,
+      "ok": true,
+      "returncode": 0,
+      "validator_valid": true,
+      "coverage_ok": true,
+      "manifest_is_official": true,
+      "provenance_checked": true,
+      "provenance_valid": false,
+      "provenance_errors": [
+        "decoded frames log load failed: decoded-frames log signature does not verify \u2014 the file was edited after it was written",
+        "V1:175 is not a mapped keyframe frame_id and is not in the decoded-frames log (never passed through A4)"
+      ],
+      "zip_files": [
+        "submission_NOT_READY_DO_NOT_UPLOAD.zip"
+      ],
+      "seconds": 0.58
+    },
+    {
+      "case": "attested",
+      "expect_upload_ready": true,
+      "upload_ready": true,
+      "ok": true,
+      "returncode": 0,
+      "validator_valid": true,
+      "coverage_ok": true,
+      "manifest_is_official": true,
+      "provenance_checked": true,
+      "provenance_valid": true,
+      "provenance_errors": [],
+      "zip_files": [
+        "submission.zip"
+      ],
+      "seconds": 0.51
+    },
+    {
+      "case": "mixed_trake",
+      "expect_upload_ready": false,
+      "upload_ready": false,
+      "ok": true,
+      "returncode": 0,
+      "validator_valid": true,
+      "coverage_ok": true,
+      "manifest_is_official": true,
+      "provenance_checked": true,
+      "provenance_valid": false,
+      "provenance_errors": [
+        "V1:175 is not a mapped keyframe frame_id and is not in the decoded-frames log (never passed through A4)"
+      ],
+      "zip_files": [
+        "submission_NOT_READY_DO_NOT_UPLOAD.zip"
+      ],
+      "seconds": 0.65
+    }
+  ],
+  "passed": 6,
+  "total": 6,
+  "ok": true
+}
