@@ -1,12 +1,20 @@
-import { useEffect, useState } from "react";
-import { aicAssetUrl, aicFrame } from "../api";
-import type { AicFrameContext, OperatorSlot } from "../types";
+import { useCallback, useEffect, useState } from "react";
+import { aicAssetUrl, aicFilmstrip, aicFrame } from "../api";
+import type { AicFilmstrip, AicFrameContext, OperatorSlot } from "../types";
 
 interface FrameReviewPanelProps {
   slot: OperatorSlot | undefined;
   neighbors: number;
   onJumpFrame: (videoId: string, frameId: number) => void;
+  /**
+   * Commit a frame the operator decoded from the video into the focused slot
+   * (A4). `eventIndex` selects which TRAKE moment is being replaced.
+   */
+  onPickFrame?: (frameId: number, eventIndex: number) => void;
 }
+
+/** Seconds either side of the slot's frame that the filmstrip decodes. */
+const FILMSTRIP_RADIUS_S = 2.0;
 
 function formatTime(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -28,6 +36,7 @@ export default function FrameReviewPanel({
   slot,
   neighbors,
   onJumpFrame,
+  onPickFrame,
 }: FrameReviewPanelProps) {
   // Keyed cache of the last fetch. Storing the key with the payload means a
   // stale response for a previously focused slot can never be rendered against
@@ -38,6 +47,24 @@ export default function FrameReviewPanel({
     data: AicFrameContext | null;
     error: string;
   } | null>(null);
+
+  /**
+   * The decoded-frame strip, loaded on demand.
+   *
+   * Not automatic: decoding 25 frames means opening a file on the external
+   * drive and seeking, which is seconds, and the operator moves the focus with
+   * `j`/`k` many times per query. It is a button, and the strip is dropped the
+   * moment the focused slot changes so a strip from another video can never be
+   * clicked into this one.
+   */
+  const [strip, setStrip] = useState<{ key: string; data: AicFilmstrip | null; error: string }>({
+    key: "",
+    data: null,
+    error: "",
+  });
+  const [stripLoading, setStripLoading] = useState(false);
+  /** Which TRAKE moment a pick replaces. Always 0 for KIS/Q&A. */
+  const [eventIndex, setEventIndex] = useState(0);
 
   const slotKey = slot ? `${slot.video_id}:${slot.frame_id}:${neighbors}` : "";
 
@@ -63,6 +90,25 @@ export default function FrameReviewPanel({
   const context = current?.data ?? null;
   const error = current?.error ?? "";
   const loading = Boolean(slot) && current === null;
+
+  // Same keying rule as the frame context: a strip is only ever shown for the
+  // slot it was fetched for.
+  const currentStrip = strip.key === slotKey ? strip : null;
+  const eventCount = slot?.frame_ids.length ?? 1;
+
+  const loadStrip = useCallback(async () => {
+    if (!slot) return;
+    setStripLoading(true);
+    try {
+      const data = await aicFilmstrip(slot.video_id, slot.frame_id, FILMSTRIP_RADIUS_S);
+      setStrip({ key: slotKey, data, error: "" });
+    } catch (err) {
+      const message = (err as Error)?.message ?? "filmstrip failed";
+      setStrip({ key: slotKey, data: null, error: message });
+    } finally {
+      setStripLoading(false);
+    }
+  }, [slot, slotKey]);
 
   if (!slot) {
     return (
@@ -151,6 +197,105 @@ export default function FrameReviewPanel({
             >
               ▶ Open at {formatTime(context.target.pts_time)}
             </a>
+          )}
+
+          {/*
+            Frame-exact review. Everything above this line is BTC's keyframe
+            grid — median 2.16 s apart, so for a TRAKE window of "under 10
+            frames" the right moment is usually between two pictures. This
+            section decodes the video itself and writes the chosen index
+            straight into the slot that gets exported.
+          */}
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Frame-exact (decoded)
+            </span>
+            <button
+              type="button"
+              onClick={() => void loadStrip()}
+              disabled={stripLoading}
+              className="rounded border px-2 py-0.5 text-[11px]"
+              style={{ borderColor: "var(--border-subtle)" }}
+              title={`Decode ±${FILMSTRIP_RADIUS_S}s of real frames around ${slot.frame_id}`}
+            >
+              {stripLoading ? "decoding…" : `load ±${FILMSTRIP_RADIUS_S}s`}
+            </button>
+          </div>
+
+          {slot.pickedFrame && (
+            <div className="mb-2 rounded bg-emerald-50 p-1.5 text-[11px] text-emerald-900">
+              This slot carries a <strong>decoded frame</strong> ({slot.frame_ids.join(", ")}),
+              not a BTC keyframe.
+            </div>
+          )}
+
+          {currentStrip?.error && (
+            <div className="mb-2 rounded p-1.5 text-[11px]" style={{ background: "var(--danger-bg)", color: "var(--danger-text)" }}>
+              {currentStrip.error}
+            </div>
+          )}
+
+          {currentStrip?.data && !currentStrip.data.available && (
+            // Not an error: this is the normal answer without the 77.3 GB
+            // download. The reason names the env var that fixes it.
+            <div className="mb-2 rounded border border-amber-300 bg-amber-50 p-1.5 text-[11px] text-amber-900">
+              <strong>No decoded frames.</strong> {currentStrip.data.reason}
+            </div>
+          )}
+
+          {currentStrip?.data?.available && (
+            <div className="mb-3">
+              {eventCount > 1 && (
+                <div className="mb-1 flex items-center gap-1 text-[11px] text-slate-600">
+                  <span>replace moment:</span>
+                  {slot.frame_ids.map((f, i) => (
+                    <button
+                      key={`event-${i}`}
+                      type="button"
+                      onClick={() => setEventIndex(i)}
+                      className={`rounded border px-1.5 ${
+                        Math.min(eventIndex, eventCount - 1) === i ? "ring-2 ring-blue-500" : ""
+                      }`}
+                      style={{ borderColor: "var(--border-subtle)" }}
+                      title={`E${i + 1} is currently frame ${f}`}
+                    >
+                      E{i + 1}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="flex gap-1 overflow-x-auto pb-1">
+                {currentStrip.data.frames.map((f) => (
+                  <button
+                    key={`decoded-${f.frame_idx}`}
+                    type="button"
+                    onClick={() =>
+                      onPickFrame?.(f.frame_idx, Math.min(eventIndex, eventCount - 1))
+                    }
+                    disabled={!onPickFrame}
+                    title={`use frame ${f.frame_idx} · pts ${f.pts_time.toFixed(3)}s`}
+                    className={`shrink-0 rounded border ${
+                      f.is_center ? "ring-2 ring-blue-500" : ""
+                    }`}
+                    style={{ borderColor: "var(--border-subtle)" }}
+                  >
+                    <img
+                      src={aicAssetUrl(f.image_url)}
+                      alt={`frame ${f.frame_idx}`}
+                      className="h-12 w-20 rounded object-cover"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                    <div className="px-0.5 font-mono text-[10px] text-slate-500">{f.frame_idx}</div>
+                  </button>
+                ))}
+              </div>
+              <div className="text-[11px] text-slate-500">
+                fps {currentStrip.data.fps} from map-keyframes ·{" "}
+                {currentStrip.data.frames.length} frames
+                {currentStrip.data.seek_exact === false && " · slow path (seek was refused)"}
+              </div>
+            </div>
           )}
 
           <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">

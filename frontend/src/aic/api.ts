@@ -2,6 +2,7 @@ import axios from "axios";
 import type {
   AicConfig,
   AicExportResponse,
+  AicFilmstrip,
   AicFrameContext,
   AicQueryType,
   AicSearchResponse,
@@ -65,6 +66,28 @@ export async function aicFrame(
   const { data } = await aicApi.get<{ data: AicFrameContext }>(
     `/api/aic/frame/${encodeURIComponent(videoId)}/${frameIdx}`,
     { params: { neighbors } },
+  );
+  return data.data;
+}
+
+/**
+ * Real frames decoded around `centerFrame` (A4).
+ *
+ * Slow by nature — it opens the video and seeks — so the panel asks for it on
+ * demand rather than on every focus move. The server answers
+ * `{available:false, reason}` instead of erroring when the videos are not on
+ * this machine, so this resolves rather than throws in the common case.
+ */
+export async function aicFilmstrip(
+  videoId: string,
+  centerFrame: number,
+  radius = 2.0,
+  stride = 1,
+  limit = 25,
+): Promise<AicFilmstrip> {
+  const { data } = await aicApi.get<{ data: AicFilmstrip }>(
+    `/api/aic/filmstrip/${encodeURIComponent(videoId)}`,
+    { params: { center: centerFrame, radius, stride, limit } },
   );
   return data.data;
 }

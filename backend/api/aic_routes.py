@@ -24,8 +24,9 @@ from pathlib import Path
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
+from backend.aic import frames as frame_probe
 from backend.aic import official
 from backend.aic.keyframes import (
     VIDEO_ID_RE,
@@ -410,6 +411,65 @@ async def aic_keyframe(video_id: str, n: int) -> FileResponse:
         media_type="image/jpeg",
         # A keyframe never changes once extracted, and the review screen fetches
         # a hundred of them per query.
+        headers={"Cache-Control": "public, max-age=604800, immutable"},
+    )
+
+
+@router.get("/filmstrip/{video_id}")
+def aic_filmstrip(
+    video_id: str,
+    center: int = Query(..., ge=0, description="original-video frame index to centre on"),
+    radius: float = Query(2.0, ge=0.0, le=15.0, description="seconds either side"),
+    stride: int = Query(1, ge=1, le=50, description="frames between samples"),
+    limit: int = Query(25, ge=1, le=80, description="max thumbnails, nearest-first"),
+) -> dict:
+    """Real frames decoded from the source video around ``center`` (A4).
+
+    The panel above this one reviews *keyframes* — BTC's pre-extracted grid, a
+    median 2.16 s apart. TRAKE's answer window is under 10 frames (0.40 s at
+    25 fps), so on that grid the right moment is usually **between** two
+    pictures and there is no way for a human to point at it. This route opens
+    the video and hands back the frames themselves, each labelled with the
+    ``frame_idx`` that would be submitted.
+
+    Plain ``def``: decoding is seconds of blocking IO and CPU, and on the event
+    loop it would freeze ``/status`` for the whole strip (the R3-08 lesson).
+
+    Never raises for a missing video — ``available: false`` plus ``reason`` — so
+    the operator sees *why* there are no frames instead of a red box that could
+    equally mean the video was checked and had nothing.
+    """
+    if not VIDEO_ID_RE.match(video_id):
+        raise HTTPException(status_code=422, detail=f"video_id {video_id!r} is not a video id")
+    return {
+        "success": True,
+        "data": frame_probe.filmstrip(
+            video_id, center_frame=center, radius_seconds=radius, stride=stride, limit=limit
+        ),
+    }
+
+
+@router.get("/videoframe/{video_id}/{frame_idx}")
+def aic_videoframe(video_id: str, frame_idx: int) -> Response:
+    """The decoded JPEG for one exact ``frame_idx`` — the filmstrip's ``<img>``.
+
+    Served from the cache the filmstrip filled; a miss decodes that one frame.
+    Unlike ``/keyframe``, the bytes are produced on the fly, so this returns a
+    ``Response`` rather than a ``FileResponse`` — there is no file. The
+    ``immutable`` cache header still holds: frame N of a given video never
+    changes.
+    """
+    if not VIDEO_ID_RE.match(video_id):
+        raise HTTPException(status_code=422, detail=f"video_id {video_id!r} is not a video id")
+    if frame_idx < 0:
+        raise HTTPException(status_code=422, detail="frame_idx starts at 0")
+    try:
+        payload = frame_probe.frame_jpeg(video_id, frame_idx)
+    except frame_probe.FrameProbeError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return Response(
+        content=payload,
+        media_type="image/jpeg",
         headers={"Cache-Control": "public, max-age=604800, immutable"},
     )
 
