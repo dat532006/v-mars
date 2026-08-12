@@ -57,8 +57,14 @@ runs/btc_real/**                     -text -whitespace
 runs/repro/**                          -text -whitespace
 runs/latency/**                        -text -whitespace
 runs/pack_dryrun/**                    -text -whitespace
+runs/provenance/**                     -text -whitespace
 runs/trake_*.csv                       -text -whitespace
 runs/stage1_diag.py                    -text -whitespace
 runs/download_verify.json              -text -whitespace
 data/eval/gt_timestamps_btc_real.jsonl -text -whitespace
 data/eval/gt_btc_real_kis.jsonl        -text -whitespace
+
+# R7: the GT re-derivation report and the annotation audit trail. Same rule —
+# both are hashed in EVIDENCE_SHA256.txt.
+runs/gt_verify/**                      -text -whitespace
+data/eval/gt_annotation_queue.jsonl    -text -whitespace

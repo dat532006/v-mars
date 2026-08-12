@@ -1,0 +1,240 @@
+{
+  "gt": "C:/Users/Admin/Code/AI Challenge/data/eval/gt_timestamps_btc_real.jsonl",
+  "decode": true,
+  "hash": true,
+  "kis_rows": 12,
+  "verified_by_decode": 12,
+  "metadata_only": 0,
+  "failed": 0,
+  "trake_rows_without_timestamps": 2,
+  "rows": [
+    {
+      "query_id": "r1q02",
+      "video_id": "L21_V029",
+      "t": 364.2,
+      "problems": [],
+      "checks": {
+        "t_equals_frame_over_fps": true,
+        "source_bytes": true,
+        "source_sha256": true,
+        "decoded": true,
+        "pts_matches_t": true
+      },
+      "nominal_t": 364.2,
+      "source_present": true,
+      "decoded_pts_time": 364.2,
+      "seek_exact": true,
+      "decoded_jpeg_sha256": "69ea877c9a0757be1ddd6de41cda157401de2b5f6c7fd16e509ceea868a49048",
+      "status": "VERIFIED_BY_DECODE"
+    },
+    {
+      "query_id": "r1q05",
+      "video_id": "L27_V014",
+      "t": 293.6,
+      "problems": [],
+      "checks": {
+        "t_equals_frame_over_fps": true,
+        "source_bytes": true,
+        "source_sha256": true,
+        "decoded": true,
+        "pts_matches_t": true
+      },
+      "nominal_t": 293.6,
+      "source_present": true,
+      "decoded_pts_time": 293.6,
+      "seek_exact": true,
+      "decoded_jpeg_sha256": "c19d0d1a8265b1de4615b4ac4b4f4ea55419cc687fc633b1258da717b6c5c5a2",
+      "status": "VERIFIED_BY_DECODE"
+    },
+    {
+      "query_id": "r1q06",
+      "video_id": "L26_V056",
+      "t": 254.88,
+      "problems": [],
+      "checks": {
+        "t_equals_frame_over_fps": true,
+        "source_bytes": true,
+        "source_sha256": true,
+        "decoded": true,
+        "pts_matches_t": true
+      },
+      "nominal_t": 254.88,
+      "source_present": true,
+      "decoded_pts_time": 254.88,
+      "seek_exact": true,
+      "decoded_jpeg_sha256": "a3cd4be4c1743f307b229171d632373366a98de0a4aeff5b21a54a32c7162e3e",
+      "status": "VERIFIED_BY_DECODE"
+    },
+    {
+      "query_id": "r1q08",
+      "video_id": "L22_V030",
+      "t": 734.56,
+      "problems": [],
+      "checks": {
+        "t_equals_frame_over_fps": true,
+        "source_bytes": true,
+        "source_sha256": true,
+        "decoded": true,
+        "pts_matches_t": true
+      },
+      "nominal_t": 734.56,
+      "source_present": true,
+      "decoded_pts_time": 734.56,
+      "seek_exact": true,
+      "decoded_jpeg_sha256": "8b6e508019020f544af31063351c6dd391e0b3ec0af0fdf23d0ab404633c432d",
+      "status": "VERIFIED_BY_DECODE"
+    },
+    {
+      "query_id": "r1q09",
+      "video_id": "L27_V013",
+      "t": 203.36,
+      "problems": [],
+      "checks": {
+        "t_equals_frame_over_fps": true,
+        "source_bytes": true,
+        "source_sha256": true,
+        "decoded": true,
+        "pts_matches_t": true
+      },
+      "nominal_t": 203.36,
+      "source_present": true,
+      "decoded_pts_time": 203.36,
+      "seek_exact": true,
+      "decoded_jpeg_sha256": "6afe58dae664ec1cb77f39d1d72b6a74e04dd5ad72c172cb8d2768e0c617299d",
+      "status": "VERIFIED_BY_DECODE"
+    },
+    {
+      "query_id": "r1q10",
+      "video_id": "L30_V017",
+      "t": 121.56,
+      "problems": [],
+      "checks": {
+        "t_equals_frame_over_fps": true,
+        "source_bytes": true,
+        "source_sha256": true,
+        "decoded": true,
+        "pts_matches_t": true
+      },
+      "nominal_t": 121.56,
+      "source_present": true,
+      "decoded_pts_time": 121.56,
+      "seek_exact": true,
+      "decoded_jpeg_sha256": "6689a53d0fdd54d29e0dc73785475a883b3c65d04a6bd6df749a302b0ed206b3",
+      "status": "VERIFIED_BY_DECODE"
+    },
+    {
+      "query_id": "r1q11",
+      "video_id": "L30_V057",
+      "t": 122.44,
+      "problems": [],
+      "checks": {
+        "t_equals_frame_over_fps": true,
+        "source_bytes": true,
+        "source_sha256": true,
+        "decoded": true,
+        "pts_matches_t": true
+      },
+      "nominal_t": 122.44,
+      "source_present": true,
+      "decoded_pts_time": 122.44,
+      "seek_exact": true,
+      "decoded_jpeg_sha256": "9da25f65845b17bdf7f4b1eb87ea7722099858286811f6b3233a5596a975d34f",
+      "status": "VERIFIED_BY_DECODE"
+    },
+    {
+      "query_id": "r1q12",
+      "video_id": "L26_V200",
+      "t": 179.32,
+      "problems": [],
+      "checks": {
+        "t_equals_frame_over_fps": true,
+        "source_bytes": true,
+        "source_sha256": true,
+        "decoded": true,
+        "pts_matches_t": true
+      },
+      "nominal_t": 179.32,
+      "source_present": true,
+      "decoded_pts_time": 179.32,
+      "seek_exact": true,
+      "decoded_jpeg_sha256": "dc312094240e0cc91abef8aac5499b81126c397176f3f351a6bf45881d162410",
+      "status": "VERIFIED_BY_DECODE"
+    },
+    {
+      "query_id": "r1q13",
+      "video_id": "L30_V095",
+      "t": 114.4,
+      "problems": [],
+      "checks": {
+        "t_equals_frame_over_fps": true,
+        "source_bytes": true,
+        "source_sha256": true,
+        "decoded": true,
+        "pts_matches_t": true
+      },
+      "nominal_t": 114.4,
+      "source_present": true,
+      "decoded_pts_time": 114.4,
+      "seek_exact": true,
+      "decoded_jpeg_sha256": "b346a3fdb60f815e2968956072dd091fa9e166544c721fe5947c053840f6f3fd",
+      "status": "VERIFIED_BY_DECODE"
+    },
+    {
+      "query_id": "r1q14",
+      "video_id": "L21_V027",
+      "t": 896.9,
+      "problems": [],
+      "checks": {
+        "t_equals_frame_over_fps": true,
+        "source_bytes": true,
+        "source_sha256": true,
+        "decoded": true,
+        "pts_matches_t": true
+      },
+      "nominal_t": 896.9,
+      "source_present": true,
+      "decoded_pts_time": 896.9,
+      "seek_exact": true,
+      "decoded_jpeg_sha256": "1869815810bb90c0893c42a2d254865d7422ee6f559098facc1a634751277e5b",
+      "status": "VERIFIED_BY_DECODE"
+    },
+    {
+      "query_id": "r1q20",
+      "video_id": "L26_V004",
+      "t": 244.28,
+      "problems": [],
+      "checks": {
+        "t_equals_frame_over_fps": true,
+        "source_bytes": true,
+        "source_sha256": true,
+        "decoded": true,
+        "pts_matches_t": true
+      },
+      "nominal_t": 244.28,
+      "source_present": true,
+      "decoded_pts_time": 244.28,
+      "seek_exact": true,
+      "decoded_jpeg_sha256": "98d7fdcf85c95744502dc193ecb235c076f8012398a933ed861169655a4bedd5",
+      "status": "VERIFIED_BY_DECODE"
+    },
+    {
+      "query_id": "r2q18",
+      "video_id": "L30_V040",
+      "t": 41.08,
+      "problems": [],
+      "checks": {
+        "t_equals_frame_over_fps": true,
+        "source_bytes": true,
+        "source_sha256": true,
+        "decoded": true,
+        "pts_matches_t": true
+      },
+      "nominal_t": 41.08,
+      "source_present": true,
+      "decoded_pts_time": 41.08,
+      "seek_exact": true,
+      "decoded_jpeg_sha256": "dd51e97f125290da72e21d205806b798a7796859c7fded5920e0ce273ea00565",
+      "status": "VERIFIED_BY_DECODE"
+    }
+  ]
+}
