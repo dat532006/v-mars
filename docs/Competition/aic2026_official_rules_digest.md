@@ -132,6 +132,82 @@ docstring.
 
 ---
 
+## 5. Vận hành — lịch, số lượt, định dạng nộp
+
+> Nguồn hỗn hợp, mỗi dòng gắn nhãn: `[PDF 2026]` = tài liệu chính thức BTC 6
+> trang; `[Codabench 2025 comp 10187]` = API public `codabench.org/api/
+> competitions/10187/` (đọc trực tiếp 2026-08-12, không cần đăng nhập; comp
+> `10188` = Bảng B, trang luật giống hệt); `[thông báo group BTC 2026]` = group
+> chat BTC, không phải văn bản chính thức; `[chưa biết]` = chưa có nguồn nào
+> xác nhận cho 2026.
+
+### 5.1 Lịch
+
+| | 2025 (đã diễn ra) | 2026 |
+|---|---|---|
+| Lượt nộp thử nghiệm | 24–30/8, **10 lượt/ngày** `[Codabench 2025]` | `[chưa biết]` — chưa có competition 2026 nào public trên Codabench tính đến 2026-08-12 |
+| Lượt 1 | 31/8, **09:00–13:00 GMT+7 (4 giờ)** `[Codabench 2025]` | **21/8, 19g30** `[thông báo group BTC 2026]` |
+| Lượt 2 | 7/9, **09:00–12:00 GMT+7 (3 giờ)** `[Codabench 2025]` | **28/8, 19g30** `[thông báo group BTC 2026]` |
+| Lượt 3 | 14/9, **09:00–12:00 GMT+7 (3 giờ)** `[Codabench 2025]` | **4/9, 19g30** `[thông báo group BTC 2026]` |
+
+Cửa sổ nộp 2025 **co lại** qua các đợt (4h → 3h → 3h) trong khi giới hạn chấm
+điểm mỗi container (`execution_time_limit`) lại **tăng** (600 → 1.200 → 1.600 s)
+— hai con số đi ngược chiều nhau, nên `execution_time_limit` không thể là ngân
+sách của đội; nó là ngân sách của **container chấm điểm BTC** (xem
+`docs/Reports/AIC_Operator_Runbook.md` §7).
+
+⚠️ Giờ 2026 (tối) khác hẳn khung giờ 2025 (sáng) — **đừng suy ra** độ dài cửa sổ
+hay số lượt/ngày 2026 từ Codabench 2025 chỉ vì ngày tháng khớp mẫu 3 đợt. Độ
+dài mỗi cửa sổ 2026 và có "lượt nộp thử nghiệm" hay không **đều chưa biết**.
+
+### 5.2 Số câu mỗi đợt (Bảng A)
+
+`[Codabench 2025]`, đếm trực tiếp trên `docs/Competition/btc_queries_2025/`:
+**R1 tối đa 25 câu** (23 thu được, thiếu số 3 và 21) · **R2 = 30/30** ·
+**R3 = 35/35**. Không phải 25 câu cố định cho cả 3 đợt — **tăng dần 25→30→35**.
+2026 `[chưa biết]` — **không hard-code** con số nào làm mặc định; đọc trực tiếp
+số dòng của gói BTC phát mỗi đợt (`docs/Reports/AIC_Operator_Runbook.md` §2.0).
+
+### 5.3 Số lượt nộp, Force_Last, leaderboard
+
+`[Codabench 2025]`:
+- Tối đa **3 lượt nộp** mỗi gói truy vấn; **lượt nộp cuối cùng** được dùng để
+  xếp hạng (`Force_Last`) — kể cả khi nó tệ hơn lượt trước.
+- **Nộp sai định dạng vẫn tính là 1 lượt.**
+- Public leaderboard chỉ chấm **50%** đáp án; kết quả cuối/xếp hạng thật dùng
+  **100%** đáp án (Private Leaderboard).
+- Đúng **1 tài khoản Codabench** mỗi đội; đội tối đa **5 thành viên**.
+
+2026 `[chưa biết]` liệu các luật trên có giữ nguyên — đây là nội dung chính của
+thư hỏi BTC (`docs/Reports/btc_email_questions_2026-08-09.md`).
+
+### 5.4 Định dạng nộp bài
+
+`[Codabench 2025]`, khớp với `backend/aic/submission.py`:
+
+- Mỗi truy vấn nộp **một file `.csv`**, tối đa **100 dòng**, **không có header
+  row**, mã hoá **UTF-8**, phân cách bằng dấu phẩy, dòng kết thúc CRLF hoặc LF
+  đều được. **Khoảng trắng đầu/cuối được giữ nguyên, không tự trim.**
+- **Tên file video KHÔNG có đuôi `.mp4`**; `frame_id` so sánh dạng số nguyên;
+  answer Q&A tối đa **100 ký tự**, VN hoặc EN, so khớp về mặt ngữ nghĩa.
+- Đóng gói: tạo thư mục tên **`submission`**, đặt mọi CSV vào trong, **nén thư
+  mục đó** thành `.zip`. Zip phải chứa thư mục `submission/` bên trong, **không**
+  nén trực tiếp các file CSV. **Tên file zip tự do** (khuyến nghị chỉ chữ/số),
+  ví dụ `team_ABC_round1.zip`.
+
+🔴 **Mapping tên file `query_id → N` KHÔNG phải suy đoán** — BTC **phát** đề
+theo tên `query-<N>-<kis|qa|trake>.txt`, đội **trả lời** bằng
+`query-<N>-<type>.csv` cùng số N đó. `backend/aic/submission.py:23-29` và
+`scripts/aic_pack_submission.py:18-21` hiện ghi mapping này là "a guess" — cần
+sửa (theo dõi ở `docs/Reports/Problem.md`).
+
+### 5.5 Ba dạng truy vấn — không có AVS
+
+Xem §1. Xác nhận thêm `[Codabench 2025]`: file BTC phát có hậu tố tên file
+theo loại — `kis` / `qa` / `trake`.
+
+---
+
 *Cập nhật tài liệu này khi BTC công bố thêm thông tin (định dạng nộp chính thức,
 batch 2, câu hỏi ở §4.3 của file chiến lược). Không hand-edit
 `corpus_batch1_report.md` — chạy lại `scripts/aic_corpus_report.py`.*
