@@ -46,10 +46,3 @@ runs/t8_acceptance_round6/runbook_search_half_part2.txt -text -whitespace
 # under runs/btc_real/ are recorded output the same way the runs above are.
 docs/Competition/btc_queries_2025/** -text -whitespace
 runs/btc_real/**                     -text -whitespace
-
-# 85e5fb2 added the same three BTC sheets a second time, as data/eval/Dot{1,2,3}-2025.txt
-# (content-identical to the R{1,2,3}.txt above, verified ignoring line endings).
-# They trip the same "new blank line at EOF" check for the same reason, and their
-# content must not be touched either. `-whitespace` only -- no `-text`, so the
-# blobs and checkout behaviour of that commit are left exactly as they are.
-data/eval/*-2025.txt -whitespace
