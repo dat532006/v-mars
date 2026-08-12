@@ -352,7 +352,11 @@ def validate_aic_ranked_csv(
             decoded_frames = _load_decoded_frames_log(decoded_frames_log)
         except Exception as e:  # noqa: BLE001 - surface any log load failure as an error
             errors.append(
-                {"row": 0, "field": "decoded_frames_log", "message": f"decoded frames log load failed: {e}"}
+                {
+                    "row": 0,
+                    "field": "decoded_frames_log",
+                    "message": f"decoded frames log load failed: {e}",
+                }
             )
 
     by_query: dict[str, list[tuple[int, dict]]] = {}
@@ -604,8 +608,10 @@ def _check_type_and_corpus(
                 # is what tells a --density guess apart from a real A4 decode
                 # — a guess is pure arithmetic and never passes through
                 # framePick.pickFrame, so it never appears there.
-                in_log = allow_decoded_frames and decoded_frames is not None and (
-                    (video_id, fid) in decoded_frames
+                in_log = (
+                    allow_decoded_frames
+                    and decoded_frames is not None
+                    and ((video_id, fid) in decoded_frames)
                 )
                 if allow_decoded_frames and in_span and in_log:
                     # Never silent: an operator reading the warning list can
