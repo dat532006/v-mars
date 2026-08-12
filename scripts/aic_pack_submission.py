@@ -42,6 +42,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -64,8 +65,25 @@ from backend.aic.submission import (  # noqa: E402
 )
 from scripts.validate_submission import (  # noqa: E402
     load_query_manifest,
+    validate_aic_ranked_csv,
     validate_official_submission,
 )
+
+#: Default corpus whose keyframes decide "this frame_id is a real BTC keyframe".
+#: Overridable per run with --corpus-dir or AIC_OFFICIAL_CORPUS, because the
+#: production config packs against the so400m reshot corpus.
+DEFAULT_PROVENANCE_CORPUS = "data/aic_corpus_so400m_reshot"
+
+
+def _default_decoded_log(submission: Path) -> Path | None:
+    """``<ranked>.decoded_frames.json`` beside the input, when /export wrote one.
+
+    Found rather than demanded: an operator packing a UI export should not have
+    to know the sidecar's name to keep their decoded frames, and one who never
+    used the filmstrip has no sidecar and needs none.
+    """
+    candidate = submission.with_name(submission.stem + ".decoded_frames.json")
+    return candidate if candidate.is_file() else None
 
 
 def load_manifest(path: Path) -> dict[str, str]:
@@ -155,7 +173,34 @@ def main() -> int:
         "With it, the pack is written but pack_verdict.json's upload_ready is forced "
         "false, and a DO_NOT_UPLOAD.txt lands next to the zip.",
     )
+    parser.add_argument(
+        "--corpus-dir",
+        default=os.environ.get("AIC_OFFICIAL_CORPUS", "").strip() or DEFAULT_PROVENANCE_CORPUS,
+        help="corpus whose keyframes decide which frame_ids are real (R7-01). The "
+        "provenance gate below runs against this; it is not optional, because "
+        "upload_ready now depends on it.",
+    )
+    parser.add_argument(
+        "--allow-decoded-frames",
+        action="store_true",
+        help="accept a non-keyframe frame_id when it lies inside that video's frame "
+        "span AND appears in the signed decoded-frames sidecar /api/aic/export "
+        "wrote — the A4 filmstrip path, where the server itself attested the "
+        "decode. Off by default: without it, only BTC keyframes pack.",
+    )
+    parser.add_argument(
+        "--decoded-frames-log",
+        help="path to the signed <ranked>.decoded_frames.json sidecar. Defaults to "
+        "the one sitting next to the input file, if there is one.",
+    )
     args = parser.parse_args()
+
+    submission_path = Path(args.submission)
+    # R7-01: hash the ranked bytes *before* anything reads them, so the
+    # provenance verdict below and the rows that get packed are provably the same
+    # input. Validating one file and packing another is the shape of bug this
+    # whole gate exists to prevent.
+    ranked_sha = official.sha256_file(submission_path) if submission_path.is_file() else ""
 
     grouped = load_answers_aic_ranked_csv(args.submission)
     manifest_path = Path(args.manifest).resolve()
@@ -266,10 +311,80 @@ def main() -> int:
     verdict = validate_official_submission(
         str(result), manifest=manifest_spec, allow_partial=args.allow_partial
     )
+
+    # R7-01 (Codex F-PROV-001): the gate that asks what the frame ids *are*.
+    #
+    # Before this, upload_ready was `official validator valid AND coverage AND
+    # not debug`. The official validator's whole frame check is "parses as a
+    # non-negative integer" (validate_submission._check_official_row), so a
+    # 100-query pack whose rows the repo's own --mapped-only gate rejected came
+    # back upload_ready=true. Reproduced: one row of runs/repro/fused_mean.csv
+    # moved from mapped frame 14219 to in-span synthetic 14220 — mapped-only
+    # exit 1, pack exit 0, upload_ready true. The gate existed; nothing on the
+    # path to a green light ran it. It runs here, on the same bytes that were
+    # just packed, and it is an AND term below.
+    #
+    # Skipped only for --debug-pack, which already forces upload_ready false —
+    # loading 177,321 corpus rows to refine a verdict that is fixed at false
+    # would just make debug packs slow.
+    provenance: dict = {"valid": False, "errors": [], "warnings": [], "checked": False}
+    if not args.debug_pack:
+        decoded_log = args.decoded_frames_log or (
+            _default_decoded_log(submission_path) if args.allow_decoded_frames else None
+        )
+        if args.allow_decoded_frames and not decoded_log:
+            print(
+                f"ERROR: --allow-decoded-frames needs the signed sidecar; none given and "
+                f"none found at "
+                f"{submission_path.with_name(submission_path.stem + '.decoded_frames.json')}",
+                file=sys.stderr,
+            )
+            return 2
+        try:
+            provenance = validate_aic_ranked_csv(
+                args.submission,
+                corpus_dir=args.corpus_dir,
+                mapped_only=True,
+                allow_decoded_frames=args.allow_decoded_frames,
+                decoded_frames_log=decoded_log,
+            )
+        except Exception as exc:  # noqa: BLE001 - unverifiable is not verified
+            provenance = {
+                "valid": False,
+                "errors": [{"row": 0, "field": "corpus", "message": str(exc)}],
+                "warnings": [],
+            }
+        provenance["checked"] = True
+        # The bytes must not have moved between the hash, the pack and this.
+        if ranked_sha and official.sha256_file(submission_path) != ranked_sha:
+            provenance = {
+                "valid": False,
+                "errors": [
+                    {
+                        "row": 0,
+                        "field": "submission",
+                        "message": "the ranked CSV changed while it was being packed; "
+                        "the provenance verdict does not describe these bytes",
+                    }
+                ],
+                "warnings": [],
+                "checked": True,
+            }
+    provenance_valid = bool(provenance.get("valid"))
+    decoded_rows = len(provenance.get("warnings", []))
+    if provenance.get("checked"):
+        print(
+            f"provenance: valid={provenance_valid} "
+            f"({decoded_rows} row(s) rest on a server-attested decode, corpus "
+            f"{args.corpus_dir})"
+        )
+
     # Independent of the validator's own (possibly allow_partial-softened)
     # verdict: coverage_ok means "proven complete", never "nobody objected".
     coverage_ok = bool(query_types) and not unanswered and manifest_is_official
-    upload_ready = bool(verdict.get("valid")) and coverage_ok and not args.debug_pack
+    upload_ready = (
+        bool(verdict.get("valid")) and coverage_ok and provenance_valid and not args.debug_pack
+    )
 
     # R6-03: parity with /api/aic/export — a zip that did not earn the verdict
     # does not keep the name the operator asked for. Only the refusing direction
@@ -290,6 +405,10 @@ def main() -> int:
         "out_dir": str(out_dir),
         "zip_path": str(zip_final) if zip_final is not None else "",
         "zip_sha256": zip_sha,
+        "ranked_path": str(submission_path),
+        # Binds this verdict to the exact ranked bytes that were validated and
+        # packed — a verdict that cannot name its input proves nothing.
+        "ranked_sha256": ranked_sha,
         "manifest_path": str(manifest_path),
         "manifest_sha256": manifest_sha,
         "manifest_queries": len(query_types),
@@ -300,6 +419,12 @@ def main() -> int:
         "missing_queries": unanswered,
         "validator_valid": bool(verdict.get("valid")),
         "validator_errors": verdict.get("errors", []),
+        "provenance_checked": bool(provenance.get("checked")),
+        "provenance_valid": provenance_valid,
+        "provenance_errors": provenance.get("errors", [])[:20],
+        "provenance_corpus": args.corpus_dir,
+        "allow_decoded_frames": args.allow_decoded_frames,
+        "decoded_frame_rows": decoded_rows,
         "coverage_ok": coverage_ok,
         "upload_ready": upload_ready,
     }
@@ -335,6 +460,12 @@ def main() -> int:
             )
         if not verdict.get("valid"):
             reasons.append(f"official validator rejected the pack: {verdict.get('errors', [])[:3]}")
+        if not provenance_valid and not args.debug_pack:
+            reasons.append(
+                f"frame provenance gate rejected the rows "
+                f"({len(provenance.get('errors', []))} error(s)): "
+                f"{provenance.get('errors', [])[:3]}"
+            )
         sentinel_dir = zip_final.parent if zip_final is not None else out_dir
         (sentinel_dir / official.SENTINEL_NAME).write_text(
             official.sentinel_text(
@@ -346,8 +477,8 @@ def main() -> int:
         )
         print(
             f"WARNING: pack is NOT upload-ready (validator_valid={pack_verdict['validator_valid']} "
-            f"coverage_ok={coverage_ok} manifest_is_official={manifest_is_official} "
-            f"debug_pack={args.debug_pack})",
+            f"provenance_valid={provenance_valid} coverage_ok={coverage_ok} "
+            f"manifest_is_official={manifest_is_official} debug_pack={args.debug_pack})",
             file=sys.stderr,
         )
     return 0

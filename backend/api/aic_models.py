@@ -199,11 +199,20 @@ class AicExportAnswer(BaseModel):
     frame_ids: list[int] = Field(default_factory=list, max_length=MAX_TRAKE_EVENTS)
     answer_text: str = ""
     #: A4: set by the UI when this row's frame came from a decode the operator
-    #: looked at (``framePick.pickFrame``), not just a re-ranked keyframe. The
-    #: only signal that lets ``--allow-decoded-frames`` tell a real decode
-    #: apart from a ``--density`` guess — both are a bare integer between two
-    #: keyframes, and nothing about the number itself carries that distinction.
+    #: looked at (``framePick.pickFrame``), not just a re-ranked keyframe.
+    #:
+    #: This is a **request** for decoded provenance, not a grant of it. The
+    #: server intersects it with ``provenance.DECODE_LEDGER`` — what this process
+    #: actually decoded out of a video file — so a client that sets it on a frame
+    #: nobody decoded gets nothing (F-PROV-002).
     picked_frame: bool = False
+    #: Which frames of this row were decode-picked, for a TRAKE tuple where only
+    #: some moments were. Empty means "all of ``frames``", which is unambiguous
+    #: for the single-frame KIS/Q&A row and **refused** for a multi-frame one:
+    #: picking event 2 of 4 used to set one boolean covering the whole tuple, and
+    #: ``/export`` wrote all four frames into the provenance log, blessing three
+    #: frames nobody had looked at (F-PROV-002).
+    picked_frame_ids: list[int] = Field(default_factory=list, max_length=MAX_TRAKE_EVENTS)
 
     @field_validator("video_id")
     @classmethod
@@ -222,9 +231,40 @@ class AicExportAnswer(BaseModel):
             raise ValueError(f"frame id(s) {negative[:3]} are negative")
         return value
 
+    @model_validator(mode="after")
+    def _picked_frames_are_named_and_real(self) -> AicExportAnswer:
+        """A pick must name the frame it applies to, and that frame must be here.
+
+        Fail-closed on both halves. A ``picked_frame`` with no ``picked_frame_ids``
+        on a tuple is ambiguous, and the old code resolved the ambiguity the
+        generous way — every frame in the row. There is no safe default for "which
+        of these four moments did you look at", so the request is refused instead
+        of guessed.
+        """
+        stray = [f for f in self.picked_frame_ids if f not in self.frames]
+        if stray:
+            raise ValueError(
+                f"picked_frame_ids {stray[:3]} are not frames of this row "
+                f"({self.frames[:5]}) — provenance is per frame, not per row"
+            )
+        if self.picked_frame and not self.picked_frame_ids and len(self.frames) > 1:
+            raise ValueError(
+                "picked_frame=true on a multi-frame row must say which frames were "
+                "decoded: set picked_frame_ids. One boolean for a whole TRAKE tuple "
+                "would grant provenance to events nobody looked at"
+            )
+        return self
+
     @property
     def frames(self) -> list[int]:
         return self.frame_ids or [self.frame_id]
+
+    @property
+    def claimed_decoded_frames(self) -> list[int]:
+        """Frames this row *claims* were decode-picked. Still has to be attested."""
+        if self.picked_frame_ids:
+            return list(self.picked_frame_ids)
+        return list(self.frames) if self.picked_frame else []
 
 
 class AicExportQuery(BaseModel):
@@ -359,14 +399,28 @@ class AicExportResponse(BaseModel):
     #: about the same pack (the export path used to run only the weaker of them).
     ranked_valid: bool = True
     ranked_errors: list[dict] = Field(default_factory=list)
+    #: Every submitted frame is either a BTC keyframe or a frame this server
+    #: attested it decoded (F-PROV-001). The other two validators check *shape*;
+    #: this one checks what the numbers refer to, which is why a 100-query pack
+    #: full of interpolated ``--density`` ids used to come back upload-ready.
+    provenance_valid: bool = True
+    provenance_errors: list[dict] = Field(default_factory=list)
+    #: ``{"mapped": n, "decoded": n, "synthetic": n}`` over every packed frame.
+    provenance_counts: dict[str, int] = Field(default_factory=dict)
+    #: How many frames carry server-attested decoded provenance in this pack.
+    decoded_frames_count: int = 0
+    #: Frames the client claimed were decode-picked that this server never
+    #: decoded — they get no provenance. Non-empty means a pick did not count.
+    decoded_frames_refused: list[list] = Field(default_factory=list)
     #: True only when a manifest was supplied **and** every one of its queries
     #: has a file. "No manifest" is not coverage, it is an unmeasured pack, and
     #: it reads false here for that reason. Note it says nothing about *which*
     #: manifest — that is ``manifest_is_official``, and both are needed.
     coverage_ok: bool
     #: The single field an operator is allowed to act on: true only when the
-    #: official validator, the internal ranked validator, the coverage gate AND
-    #: the manifest-identity gate all passed, on an export nobody flagged debug.
+    #: official validator, the internal ranked validator, the **frame-provenance
+    #: gate**, the coverage gate AND the manifest-identity gate all passed, on an
+    #: export nobody flagged debug.
     upload_ready: bool
 
 

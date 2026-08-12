@@ -210,4 +210,12 @@ export interface OperatorSlot extends AicResultItem {
    * exactly the state worth being able to see.
    */
   pickedFrame?: boolean;
+  /**
+   * Which frames of this row the operator actually decoded and picked.
+   *
+   * Per frame, not per row. `pickedFrame` alone used to travel to the server as
+   * one boolean covering a whole TRAKE tuple, so picking moment 2 of 4 granted
+   * decoded provenance to the three moments nobody had looked at (F-PROV-002).
+   */
+  pickedFrameIds?: number[];
 }

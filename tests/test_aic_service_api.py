@@ -17,9 +17,10 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.aic import keyframes, official
+from backend.aic import keyframes, official, provenance
 from backend.aic.corpus import Corpus, CorpusRow, save_corpus
 from backend.aic.fusion import fuse_loaded, rrf, rrf_detailed
+from backend.aic.provenance import DECODE_LEDGER
 from backend.aic.service import AicSearchService, ArmSpec, TranslationUnavailable
 from backend.aic.snapshot import matches_identity, snapshot_id
 from backend.api import aic_routes
@@ -509,7 +510,7 @@ def test_export_round_trip_is_upload_ready_when_complete(client, tmp_path, monke
         "/api/aic/export",
         json={
             "queries": [
-                _export_query(q, [{"video_id": "L21_V001", "frame_id": 1000 + i}])
+                _export_query(q, [{"video_id": "L21_V001", "frame_id": 1000 + i * 25}])
                 for i, q in enumerate(["q101", "q102"])
             ],
             "manifest_path": str(manifest),
@@ -526,19 +527,26 @@ def test_export_round_trip_is_upload_ready_when_complete(client, tmp_path, monke
     assert len(body["zip_sha256"]) == 64
 
 
-def test_export_writes_a_decoded_frames_log_for_picked_rows_only(
+def test_export_writes_a_decoded_frames_log_for_server_attested_rows_only(
     client, tmp_path, monkeypatch
 ) -> None:
-    """A4 provenance: only rows the operator actually decode-picked land in the log.
+    """A4 provenance: only frames this server really decoded land in the log.
 
     ``--allow-decoded-frames`` (scripts/validate_submission.py) checks this
     sidecar because the video's keyframe span alone cannot tell a real A4
     decode apart from a --density guess — both are a bare integer between two
-    keyframes. If ``picked_frame`` stopped reaching this file, that gate would
-    silently degrade back to a span-only check.
+    keyframes.
+
+    F-PROV-002 changed what fills it. ``picked_frame`` used to be believed on
+    its own; now it is a *request*, and the grant comes from
+    ``provenance.DECODE_LEDGER`` — written by backend/aic/frames at the moment
+    it turned this video's bytes into pixels. So this test attests the decode
+    first, exactly as opening the filmstrip would.
     """
     monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
     manifest = _manifest(tmp_path, ["q101", "q102"], monkeypatch)
+    DECODE_LEDGER.clear()
+    DECODE_LEDGER.attest("L21_V001", 1326)
 
     body = client.post(
         "/api/aic/export",
@@ -549,7 +557,7 @@ def test_export_writes_a_decoded_frames_log_for_picked_rows_only(
                     [{"video_id": "L21_V001", "frame_id": 1326, "picked_frame": True}],
                 ),
                 # Not picked: a keyframe id from the engine, same as any other row.
-                _export_query("q102", [{"video_id": "L21_V001", "frame_id": 1281}]),
+                _export_query("q102", [{"video_id": "L21_V001", "frame_id": 1025}]),
             ],
             "manifest_path": str(manifest),
         },
@@ -560,10 +568,15 @@ def test_export_writes_a_decoded_frames_log_for_picked_rows_only(
     assert log_path.is_file()
     logged = json.loads(log_path.read_text(encoding="utf-8"))
     assert logged["decoded_frames"] == [["L21_V001", 1326]]
+    # Signed, so the file that decides a safety gate is not one anyone can author.
+    assert logged["signature"]["alg"] == "HMAC-SHA256"
+    assert provenance.load_signed_log(logged) == {("L21_V001", 1326)}
 
     manifest_json = json.loads((Path(body["out_dir"]) / "export_manifest.json").read_text())
     assert manifest_json["decoded_frames_count"] == 1
     assert manifest_json["decoded_frames_log"] == log_path.name
+    assert manifest_json["decoded_frames_refused"] == []
+    DECODE_LEDGER.clear()
 
 
 def test_export_writes_an_empty_decoded_frames_log_when_nothing_was_picked(
@@ -585,6 +598,241 @@ def test_export_writes_an_empty_decoded_frames_log_when_nothing_was_picked(
     log_path = ranked_csv.with_name(ranked_csv.stem + ".decoded_frames.json")
     assert log_path.is_file()
     assert json.loads(log_path.read_text(encoding="utf-8"))["decoded_frames"] == []
+
+
+def test_export_refuses_provenance_for_a_frame_the_server_never_decoded(
+    client, tmp_path, monkeypatch
+) -> None:
+    """F-PROV-002: a forged request cannot mint provenance.
+
+    ``picked_frame`` arrives from a client. Before this, that was the whole
+    mechanism — anything that could POST could name any in-span integer and have
+    it written into the decoded-frames log as though a human had looked at it.
+    Now the ledger has to agree, and here it does not.
+    """
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    manifest = _manifest(tmp_path, ["q101"], monkeypatch)
+    DECODE_LEDGER.clear()  # nothing was ever decoded by this process
+
+    body = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [
+                _export_query(
+                    "q101",
+                    [{"video_id": "L21_V001", "frame_id": 1326, "picked_frame": True}],
+                )
+            ],
+            "manifest_path": str(manifest),
+        },
+    ).json()
+
+    ranked_csv = Path(body["ranked_csv"])
+    log_path = ranked_csv.with_name(ranked_csv.stem + ".decoded_frames.json")
+    assert json.loads(log_path.read_text(encoding="utf-8"))["decoded_frames"] == []
+    assert body["decoded_frames_refused"] == [["L21_V001", 1326]]
+    # And the pack it produced is not submittable: 1326 is not a keyframe and
+    # has no attestation, so it is synthetic as far as the gate is concerned.
+    assert body["provenance_valid"] is False
+    assert body["upload_ready"] is False
+    assert body["validator_valid"] is True, "the format gate still passes — that was the problem"
+
+
+def test_picking_one_trake_event_does_not_bless_the_rest_of_the_tuple(
+    client, tmp_path, monkeypatch
+) -> None:
+    """F-PROV-002, the mixed-tuple case that made the old design unsound.
+
+    An operator opens the filmstrip for moment 2 of a 4-moment tuple and picks a
+    real decoded frame. The other three are untouched engine keyframes. The old
+    code set one boolean for the row and wrote **all four** frames into the
+    provenance log — three of them blessed by a decode that never happened.
+    """
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    path = tmp_path / "trake_manifest.jsonl"
+    path.write_text(
+        json.dumps({"query_id": "q101", "type": "trake", "n_events": 4}), encoding="utf-8"
+    )
+    monkeypatch.setattr(aic_routes, "REPO_ROOT", tmp_path.resolve())
+    _make_official(monkeypatch, path, 1)
+
+    DECODE_LEDGER.clear()
+    DECODE_LEDGER.attest("L21_V001", 1326)  # only moment 2 was ever decoded
+
+    body = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [
+                _export_query(
+                    "q101",
+                    [
+                        {
+                            "video_id": "L21_V001",
+                            "frame_id": 1000,
+                            "frame_ids": [1000, 1326, 1050, 1075],
+                            "picked_frame": True,
+                            "picked_frame_ids": [1326],
+                        }
+                    ],
+                    query_type="trake",
+                )
+            ],
+            "manifest_path": str(path),
+        },
+    ).json()
+
+    ranked_csv = Path(body["ranked_csv"])
+    logged = json.loads(
+        ranked_csv.with_name(ranked_csv.stem + ".decoded_frames.json").read_text(encoding="utf-8")
+    )
+    assert logged["decoded_frames"] == [["L21_V001", 1326]], "only the picked moment"
+    # 1000/1050/1075 are real keyframes, so the tuple is still packable — the
+    # point is that they are mapped, not that they were laundered as decoded.
+    assert body["provenance_valid"] is True
+    assert body["provenance_counts"] == {"mapped": 3, "decoded": 1, "synthetic": 0}
+    DECODE_LEDGER.clear()
+
+
+def test_a_mixed_trake_tuple_with_an_untouched_synthetic_event_is_not_ready(
+    client, tmp_path, monkeypatch
+) -> None:
+    """One operator-decoded moment does not carry a synthetic one along with it."""
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    path = tmp_path / "trake_manifest.jsonl"
+    path.write_text(
+        json.dumps({"query_id": "q101", "type": "trake", "n_events": 2}), encoding="utf-8"
+    )
+    monkeypatch.setattr(aic_routes, "REPO_ROOT", tmp_path.resolve())
+    _make_official(monkeypatch, path, 1)
+
+    DECODE_LEDGER.clear()
+    DECODE_LEDGER.attest("L21_V001", 1326)
+
+    body = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [
+                _export_query(
+                    "q101",
+                    [
+                        {
+                            "video_id": "L21_V001",
+                            "frame_id": 1326,
+                            # 1327: in-span, not a keyframe, never decoded — the
+                            # shape --density produces.
+                            "frame_ids": [1326, 1327],
+                            "picked_frame_ids": [1326],
+                        }
+                    ],
+                    query_type="trake",
+                )
+            ],
+            "manifest_path": str(path),
+        },
+    ).json()
+
+    assert body["provenance_valid"] is False
+    assert body["upload_ready"] is False
+    assert any("1327" in e["message"] for e in body["provenance_errors"])
+    DECODE_LEDGER.clear()
+
+
+def test_a_multi_frame_row_may_not_claim_provenance_without_naming_frames(
+    client, tmp_path, monkeypatch
+) -> None:
+    """The ambiguity is refused rather than resolved generously.
+
+    ``picked_frame=true`` on a four-frame row does not say which moment was
+    looked at. The old code answered "all of them". There is no safe default, so
+    the request is rejected at the edge.
+    """
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    manifest = _manifest(tmp_path, ["q101"], monkeypatch)
+
+    response = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [
+                _export_query(
+                    "q101",
+                    [
+                        {
+                            "video_id": "L21_V001",
+                            "frame_id": 1000,
+                            "frame_ids": [1000, 1025, 1050, 1075],
+                            "picked_frame": True,
+                        }
+                    ],
+                    query_type="trake",
+                )
+            ],
+            "manifest_path": str(manifest),
+        },
+    )
+
+    assert response.status_code == 422
+    assert "picked_frame_ids" in response.text
+
+
+def test_a_pick_naming_a_frame_that_is_not_in_the_row_is_refused(
+    client, tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    manifest = _manifest(tmp_path, ["q101"], monkeypatch)
+
+    response = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [
+                _export_query(
+                    "q101",
+                    [
+                        {
+                            "video_id": "L21_V001",
+                            "frame_id": 1000,
+                            "picked_frame_ids": [9999],
+                        }
+                    ],
+                )
+            ],
+            "manifest_path": str(manifest),
+        },
+    )
+
+    assert response.status_code == 422
+    assert "not frames of this row" in response.text
+
+
+def test_export_refuses_upload_ready_on_a_synthetic_frame(client, tmp_path, monkeypatch) -> None:
+    """F-PROV-001 on the API path: the ranked validator never asked this question.
+
+    ``/export`` did run ``validate_aic_ranked_csv``, but with no ``corpus_dir``,
+    no ``mapped_only`` and no decoded log — so ``ranked_valid`` proved the rows
+    were *well-formed*, not that the frames exist. A complete, format-valid,
+    officially-measured pack of interpolated ids came back upload_ready.
+    """
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    manifest = _manifest(tmp_path, ["q101"], monkeypatch)
+    DECODE_LEDGER.clear()
+
+    body = client.post(
+        "/api/aic/export",
+        json={
+            # 1012: strictly between keyframes 1000 and 1025 of the same video —
+            # what backend/aic/densify.py produces.
+            "queries": [_export_query("q101", [{"video_id": "L21_V001", "frame_id": 1012}])],
+            "manifest_path": str(manifest),
+        },
+    ).json()
+
+    assert body["validator_valid"] is True
+    assert body["ranked_valid"] is True
+    assert body["coverage_ok"] is True
+    assert body["manifest_is_official"] is True
+    assert body["provenance_valid"] is False
+    assert body["upload_ready"] is False
+    assert body["provenance_counts"]["synthetic"] == 1
+    assert Path(body["zip_path"]).name == "submission_NOT_READY_DO_NOT_UPLOAD.zip"
 
 
 def test_export_refuses_upload_ready_on_a_short_pack(client, tmp_path, monkeypatch) -> None:
@@ -1046,7 +1294,7 @@ def test_debug_export_forces_not_upload_ready_on_an_otherwise_perfect_pack(
     monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
     manifest = _manifest(tmp_path, ["q101", "q102"], monkeypatch)
     pack = [
-        _export_query(q, [{"video_id": "L21_V001", "frame_id": 1000 + i}])
+        _export_query(q, [{"video_id": "L21_V001", "frame_id": 1000 + i * 25}])
         for i, q in enumerate(["q101", "q102"])
     ]
 
@@ -1099,7 +1347,7 @@ def test_debug_export_gets_a_distinguishable_directory_and_zip_name(
         "/api/aic/export",
         json={
             "queries": [
-                _export_query(q, [{"video_id": "L21_V001", "frame_id": 1000 + i}])
+                _export_query(q, [{"video_id": "L21_V001", "frame_id": 1000 + i * 25}])
                 for i, q in enumerate(["q201", "q202"])
             ],
             "manifest_path": str(real_manifest),
@@ -1132,7 +1380,7 @@ def test_an_incomplete_pack_is_not_called_submission_zip_even_without_debug(
         "/api/aic/export",
         json={
             "queries": [
-                _export_query(q, [{"video_id": "L21_V001", "frame_id": 1000 + i}])
+                _export_query(q, [{"video_id": "L21_V001", "frame_id": 1000 + i * 25}])
                 for i, q in enumerate(["q301", "q302"])  # q303 deliberately absent
             ],
             "manifest_path": str(manifest),
@@ -1175,7 +1423,7 @@ def test_a_content_swapped_official_manifest_is_refused_when_a_sha_pin_is_set(
     monkeypatch.setattr(aic_routes, "OFFICIAL_MANIFEST_SHA256_PIN", pinned_sha)
 
     pack = [
-        _export_query(q, [{"video_id": "L21_V001", "frame_id": 1000 + i}])
+        _export_query(q, [{"video_id": "L21_V001", "frame_id": 1000 + i * 25}])
         for i, q in enumerate(["q101", "q102"])
     ]
     still_pinned = client.post(
@@ -1326,7 +1574,7 @@ def test_the_export_artifact_records_which_ruler_produced_the_verdict(
         "/api/aic/export",
         json={
             "queries": [
-                _export_query(q, [{"video_id": "L21_V001", "frame_id": 1000 + i}])
+                _export_query(q, [{"video_id": "L21_V001", "frame_id": 1000 + i * 25}])
                 for i, q in enumerate(["q101", "q102"])
             ],
             "manifest_path": str(manifest),

@@ -111,12 +111,18 @@ export interface ExportAnswer {
   answer_text: string;
   /**
    * A4: this row carries a frame the operator decoded from the source video
-   * and looked at, not just a re-ranked keyframe. Threaded into the export's
-   * decoded-frames provenance log — the only thing that lets
-   * `--allow-decoded-frames` tell a real decode apart from a `--density`
-   * guess, since both are a bare integer between two keyframes.
+   * and looked at, not just a re-ranked keyframe.
+   *
+   * A *request* for decoded provenance, not a grant of it: the server keeps it
+   * only where its own decode ledger agrees it really produced that frame.
    */
   picked_frame?: boolean;
+  /**
+   * Exactly which frames of this row were decode-picked. Required by the server
+   * whenever the row has more than one frame — one boolean for a whole TRAKE
+   * tuple is what blessed three untouched moments before (F-PROV-002).
+   */
+  picked_frame_ids?: number[];
 }
 
 export interface ExportQuery {

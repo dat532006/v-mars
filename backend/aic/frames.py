@@ -36,6 +36,7 @@ from pathlib import Path
 
 from backend.aic.keyframe_map import DEFAULT_MAP_KEYFRAMES_DIR, parse_map_keyframes_csv
 from backend.aic.keyframes import VIDEO_ID_RE, keyframe_file
+from backend.aic.provenance import DECODE_LEDGER
 
 #: Where the batch-1 videos live once the SSD is attached. Deliberately an env
 #: var: the drive letter differs on every machine in the team, and a hard-coded
@@ -400,6 +401,11 @@ def filmstrip(
         if frame.image is None:
             continue
         store.put(video_id, frame.frame_idx, encode_jpeg(frame.image, quality))
+        # F-PROV-002: the only place a frame earns "decoded" provenance is the
+        # line that just turned this video's bytes into pixels. Recorded here,
+        # not at /export, because /export sees a request and a request can say
+        # anything.
+        DECODE_LEDGER.attest(video_id, frame.frame_idx)
         rows.append(
             {
                 "frame_idx": frame.frame_idx,
@@ -450,6 +456,8 @@ def frame_jpeg(
         if frame.frame_idx == frame_idx and frame.image is not None:
             payload = encode_jpeg(frame.image, quality)
             store.put(video_id, frame_idx, payload)
+            # See filmstrip(): provenance is attested at the decode, nowhere else.
+            DECODE_LEDGER.attest(video_id, frame_idx)
             return payload
     raise FrameProbeError(f"{video_id}: could not decode frame {frame_idx}")
 

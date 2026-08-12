@@ -40,12 +40,39 @@ def _write_manifest(path: Path, query_ids: list[str], qtype: str = "kis") -> Non
     )
 
 
+#: The two frames ``_write_ranked_csv`` emits. They must be real keyframes in
+#: ``_build_fixture_corpus`` — since R7-01 the packer's provenance gate is an
+#: AND term of ``upload_ready``, so a fixture full of invented frame ids would
+#: make every coverage test here fail for an unrelated reason.
+_FIXTURE_FRAMES = (10, 20)
+
+
 def _write_ranked_csv(path: Path, query_ids: list[str], answer_text: str = "") -> None:
     lines = ["query_id,rank,video_id,frame_id,answer_text"]
     for query_id in query_ids:
         for rank in (1, 2):
             lines.append(f"{query_id},{rank},L01_V001,{rank * 10},{answer_text}")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _build_fixture_corpus(corpus_dir: Path) -> None:
+    """A corpus that really contains L01_V001's frames 10 and 20.
+
+    The provenance gate (R7-01) is satisfied here rather than switched off: a
+    test that packs with the safety gate disabled proves nothing about the path
+    an operator actually runs.
+    """
+    import numpy as np
+
+    from backend.aic.corpus import Corpus, CorpusRow, save_corpus
+
+    rows = [
+        CorpusRow(row=i, video_id="L01_V001", n=i + 1, frame_idx=f, pts_time=f / 25.0, shot_id=i)
+        for i, f in enumerate(_FIXTURE_FRAMES)
+    ]
+    save_corpus(
+        Corpus(features=np.zeros((len(rows), 512), dtype=np.float32), rows=rows), corpus_dir
+    )
 
 
 class PackCoverageTests(unittest.TestCase):
@@ -56,6 +83,8 @@ class PackCoverageTests(unittest.TestCase):
         self.manifest = self.tmp / "manifest.jsonl"
         self.ranked = self.tmp / "fused.csv"
         self.out_dir = self.tmp / "pack"
+        self.corpus_dir = self.tmp / "corpus"
+        _build_fixture_corpus(self.corpus_dir)
         # Isolate AIC_OFFICIAL_MANIFEST / AIC_EXPECTED_QUERIES per test rather
         # than leaking whatever a previous test (or the real shell) set.
         self._env_patch = mock.patch.dict(os.environ, {}, clear=False)
@@ -82,6 +111,8 @@ class PackCoverageTests(unittest.TestCase):
             str(self.manifest),
             "--out-dir",
             str(self.out_dir),
+            "--corpus-dir",
+            str(self.corpus_dir),
             *extra,
         ]
         original, sys.argv = sys.argv, argv
@@ -181,6 +212,8 @@ class PackOfficialManifestGateTests(unittest.TestCase):
         self.manifest = self.tmp / "manifest.jsonl"
         self.ranked = self.tmp / "fused.csv"
         self.out_dir = self.tmp / "pack"
+        self.corpus_dir = self.tmp / "corpus"
+        _build_fixture_corpus(self.corpus_dir)
         self._env_patch = mock.patch.dict(os.environ, {}, clear=False)
         self._env_patch.start()
         self.addCleanup(self._env_patch.stop)
@@ -202,6 +235,8 @@ class PackOfficialManifestGateTests(unittest.TestCase):
             str(self.manifest),
             "--out-dir",
             str(self.out_dir),
+            "--corpus-dir",
+            str(self.corpus_dir),
             *extra,
         ]
         original, sys.argv = sys.argv, argv

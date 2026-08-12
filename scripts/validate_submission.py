@@ -47,6 +47,11 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from backend.aic.console import ensure_utf8_console  # noqa: E402
+from backend.aic.provenance import (  # noqa: E402
+    FRAME_DECODED,
+    FRAME_MAPPED,
+    classify_frame,
+)
 from backend.aic.submission import query_number  # noqa: E402
 
 # See console.ensure_utf8_console's docstring: error/warning messages here can
@@ -194,30 +199,33 @@ def _load_corpus_membership(
     the basic validator path needs no numpy.
     """
     from backend.aic.corpus import load_corpus
+    from backend.aic.provenance import corpus_membership
 
     corpus = load_corpus(corpus_dir, verify_hash=True)
     videos = {r.video_id for r in corpus.rows}
-    mapped = {(r.video_id, r.frame_idx) for r in corpus.rows}
-    ranges: dict[str, tuple[int, int]] = {}
-    for row in corpus.rows:
-        lo, hi = ranges.get(row.video_id, (row.frame_idx, row.frame_idx))
-        ranges[row.video_id] = (min(lo, row.frame_idx), max(hi, row.frame_idx))
+    mapped, ranges = corpus_membership(corpus)
     return videos, mapped, ranges
 
 
 def _load_decoded_frames_log(path: str | Path) -> set[tuple[str, int]]:
-    """``{(video_id, frame_id)}`` an operator actually decoded and looked at.
+    """``{(video_id, frame_id)}`` the **server** attested it decoded.
 
     Written by ``/api/aic/export`` next to the ranked CSV as
-    ``<ranked_csv>.decoded_frames.json`` — see ``picked_frame`` on
-    ``AicExportAnswer`` and ``framePick.pickFrame``. This is the provenance
+    ``<ranked_csv>.decoded_frames.json``. This is the provenance
     ``--allow-decoded-frames`` checks: the video's keyframe span alone cannot
     distinguish a real decode from a ``--density`` guess, because both are a
     bare integer inside that same span.
+
+    F-PROV-002: the sidecar is verified, not read. It used to be a plain JSON
+    list, so "make this synthetic frame legitimate" was a text edit — the file
+    that decides a safety gate must not be the file anyone can author. The
+    signature is checked against this installation's key
+    (``backend/aic/provenance``); any failure raises, and the caller turns that
+    into a validation **error**, never an empty set.
     """
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
-    pairs = data.get("decoded_frames", [])
-    return {(str(video_id), int(frame_id)) for video_id, frame_id in pairs}
+    from backend.aic.provenance import load_signed_log
+
+    return load_signed_log(json.loads(Path(path).read_text(encoding="utf-8")))
 
 
 def validate_aic_ranked_csv(
@@ -596,38 +604,32 @@ def _check_type_and_corpus(
                 {"row": row_no, "field": "video_id", "message": f"unknown video_id: {video_id}"}
             )
         elif mapped_only and corpus_mapped is not None:
+            # One rule, shared with /api/aic/export: backend/aic/provenance.
+            # Both conditions matter, not just span — --density fills slots with
+            # an interpolated integer strictly between two keyframes of the same
+            # video (backend/aic/densify.py), which is exactly the shape of id
+            # the span check alone would accept. The attested log is what tells
+            # a --density guess apart from a real A4 decode.
             for fid in frame_ids:
-                if (video_id, fid) in corpus_mapped:
-                    continue
-                lo, hi = corpus_ranges.get(video_id, (0, -1))
-                in_span = lo <= fid <= hi
-                # Both conditions matter, not just span: --density fills slots
-                # with an interpolated integer strictly between two keyframes
-                # of the same video (backend/aic/densify.py), which is exactly
-                # the shape of id the span check alone would accept. The log
-                # is what tells a --density guess apart from a real A4 decode
-                # — a guess is pure arithmetic and never passes through
-                # framePick.pickFrame, so it never appears there.
-                in_log = (
-                    allow_decoded_frames
-                    and decoded_frames is not None
-                    and ((video_id, fid) in decoded_frames)
+                kind, detail = classify_frame(
+                    video_id,
+                    fid,
+                    mapped=corpus_mapped,
+                    ranges=corpus_ranges,
+                    decoded=decoded_frames if allow_decoded_frames else None,
                 )
-                if allow_decoded_frames and in_span and in_log:
+                if kind == FRAME_MAPPED:
+                    continue
+                if kind == FRAME_DECODED:
                     # Never silent: an operator reading the warning list can
                     # count how many rows rest on a decode rather than on a
                     # shipped keyframe.
+                    lo, hi = corpus_ranges.get(video_id, (0, -1))
                     warnings.append(
                         f"{qid}: {video_id}:{fid} is a decoded (non-keyframe) frame_id "
                         f"inside [{lo},{hi}] at row {row_no}"
                     )
                     continue
-                if allow_decoded_frames and not in_span:
-                    detail = f" and is outside that video's frame span [{lo},{hi}]"
-                elif allow_decoded_frames:
-                    detail = " and is not in the decoded-frames log (never passed through A4)"
-                else:
-                    detail = ""
                 errors.append(
                     {
                         "row": row_no,

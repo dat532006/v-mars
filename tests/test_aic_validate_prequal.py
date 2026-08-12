@@ -191,10 +191,16 @@ def _build_corpus_span(path: Path) -> None:
 
 
 def _write_decoded_frames_log(path: Path, pairs: list[tuple[str, int]]) -> None:
-    """The ``<ranked_csv>.decoded_frames.json`` sidecar ``/api/aic/export`` writes."""
-    path.write_text(
-        json.dumps({"decoded_frames": [[vid, fid] for vid, fid in pairs]}), encoding="utf-8"
-    )
+    """The ``<ranked_csv>.decoded_frames.json`` sidecar ``/api/aic/export`` writes.
+
+    Signed since F-PROV-002: the validator verifies this file rather than
+    believing it, so a fixture that writes the old unsigned shape is testing a
+    format the product no longer accepts. The unsigned and edited cases have
+    their own tests in ``tests/test_aic_frame_provenance.py``.
+    """
+    from backend.aic.provenance import build_signed_log
+
+    path.write_text(json.dumps(build_signed_log(pairs)), encoding="utf-8")
 
 
 def _decoded_frame_result(tmp_path: Path, frame_id: str, **kwargs) -> dict:

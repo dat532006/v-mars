@@ -43,12 +43,21 @@ export function pickFrame(
   const frameIds = isTrake
     ? slot.frame_ids.map((f, i) => (i === eventIndex ? frameId : f))
     : [frameId];
+  // Provenance follows the frame that was replaced, and only that one. Any
+  // previously picked frame of this tuple keeps its claim as long as it is still
+  // in the row — replacing moment 2 does not un-pick moment 1, and it does not
+  // pick moments 3 and 4 either (F-PROV-002).
+  const pickedFrameIds = [
+    ...(slot.pickedFrameIds ?? []).filter((f) => frameIds.includes(f) && f !== frameId),
+    frameId,
+  ];
   const next = slots.slice();
   next[index] = {
     ...slot,
     // KIS/Q&A submit `frame_id`; TRAKE submits the tuple and shows its head.
     frame_id: frameIds[0],
     frame_ids: frameIds,
+    pickedFrameIds,
     // The keyframe metadata described the *old* frame. Keeping `n`/`pts_time`
     // would leave the panel showing a keyframe ordinal for a frame that has no
     // keyframe, which is precisely the confusion this feature exists to end.
@@ -83,6 +92,9 @@ export function slotsToAnswers(
     // guess: a human decoded it and looked at it. Dropping it here is what
     // made --allow-decoded-frames unable to tell the two apart.
     picked_frame: slot.pickedFrame === true,
+    // Per frame. The server rejects a multi-frame row that sets the boolean
+    // without naming frames, so sending the list is not optional for TRAKE.
+    picked_frame_ids: slot.pickedFrameIds ?? [],
   }));
 }
 

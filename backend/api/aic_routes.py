@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import threading
 import time
 from datetime import datetime, timezone
@@ -27,13 +28,14 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse, Response
 
 from backend.aic import frames as frame_probe
-from backend.aic import official
+from backend.aic import official, provenance
 from backend.aic.keyframes import (
     VIDEO_ID_RE,
     btc_keyframe_path,
     keyframe_file,
     keyframe_url,
 )
+from backend.aic.provenance import DECODE_LEDGER, FRAME_DECODED, FRAME_MAPPED
 from backend.aic.scoring import KISAnswer, QAAnswer, TrakeAnswer
 from backend.aic.service import AicSearchService
 from backend.aic.snapshot import matches_identity, snapshot_id
@@ -601,6 +603,92 @@ def _new_export_dir(label: str, *, debug: bool = False) -> Path:
     raise HTTPException(status_code=500, detail=f"could not create a fresh export dir under {base}")
 
 
+#: The corpus whose keyframes decide "mapped", same idea as OFFICIAL_MANIFEST.
+#: Empty means "whichever corpus this service is already holding" — correct for
+#: a single-corpus deployment and for tests, pinnable in production where two
+#: arms could disagree about which keyframes exist.
+OFFICIAL_CORPUS_DIR = os.environ.get("AIC_OFFICIAL_CORPUS", "").strip()
+
+
+def _frame_provenance_verdict(
+    service: AicSearchService,
+    query_answers: dict[str, list],
+    attested: set[tuple[str, int]],
+) -> dict:
+    """Classify every frame about to be packed: mapped / decoded / synthetic.
+
+    F-PROV-001. ``upload_ready`` used to be the AND of a *format* validator, a
+    coverage count and a manifest identity — none of which look at what a
+    ``frame_id`` refers to. The official ZIP validator's entire frame check is
+    "parses as a non-negative integer", so a 100-query pack carrying an
+    interpolated ``--density`` id came back ``upload_ready: true`` while the
+    repo's own ``--mapped-only`` gate rejected the very same rows. The gate
+    existed; nothing on the path to a green light ran it.
+
+    Runs over ``query_answers`` — the exact typed rows
+    ``export_answers_aic_official`` is about to write — rather than re-reading
+    the CSV, so the verdict cannot be about a different input than the pack.
+    Membership comes from the corpus the service already holds in memory, so
+    this costs no disk read.
+    """
+    corpus_dir = OFFICIAL_CORPUS_DIR or service.default_corpus_dir()
+    errors: list[dict] = []
+    counts = {"mapped": 0, "decoded": 0, "synthetic": 0}
+    try:
+        corpus = service.corpus(corpus_dir)
+        mapped, ranges = provenance.corpus_membership(corpus)
+        videos = {video_id for video_id, _ in mapped}
+    except Exception as exc:  # noqa: BLE001 - any corpus failure is fail-closed
+        # Not "skip the check": an unverifiable pack is not a verified one.
+        return {
+            "valid": False,
+            "corpus_dir": corpus_dir,
+            "counts": counts,
+            "errors": [{"field": "corpus", "message": f"provenance corpus unavailable: {exc}"}],
+        }
+
+    for query_id, answers in query_answers.items():
+        for rank, answer in enumerate(answers, start=1):
+            frame_ids = list(getattr(answer, "frame_ids", ()) or [answer.frame_id])
+            if answer.video_id not in videos:
+                errors.append(
+                    {
+                        "field": "video_id",
+                        "message": f"{query_id} rank {rank}: unknown video_id {answer.video_id}",
+                    }
+                )
+                continue
+            for frame_id in frame_ids:
+                kind, detail = provenance.classify_frame(
+                    answer.video_id,
+                    frame_id,
+                    mapped=mapped,
+                    ranges=ranges,
+                    decoded=attested,
+                )
+                counts[kind] += 1
+                if kind in (FRAME_MAPPED, FRAME_DECODED):
+                    continue
+                errors.append(
+                    {
+                        "field": "frame_id",
+                        "message": (
+                            f"{query_id} rank {rank}: {answer.video_id}:{frame_id} is not a "
+                            f"mapped keyframe frame_id{detail}"
+                        ),
+                    }
+                )
+    return {
+        "valid": not errors,
+        "corpus_dir": corpus_dir,
+        "counts": counts,
+        # Bounded: a density pack fails on all 10,000 rows and the operator only
+        # needs to see that it failed and on what.
+        "errors": errors[:20],
+        "error_count": len(errors),
+    }
+
+
 @router.post("/export", response_model=AicExportResponse)
 def aic_export(request: AicExportRequest) -> AicExportResponse:
     """Reviewed UI order → internal ranked CSV → official ZIP → validator.
@@ -758,20 +846,38 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
                 KISAnswer(a.video_id, a.frame_id) for a in entry.answers
             ]
 
-    # A4 provenance: every (video_id, frame_id) the operator actually decoded
-    # and picked, across all queries. This is the set --allow-decoded-frames
-    # checks against — a --density guess never passes through pickFrame, so it
-    # never lands here, which is what lets the validator tell the two apart
-    # even though both are a bare integer between two keyframes.
-    decoded_frames = sorted(
-        {
-            (a.video_id, frame_id)
-            for entry in request.queries
-            for a in entry.answers
-            if a.picked_frame
-            for frame_id in a.frames
-        }
-    )
+    # A4 provenance, per frame and server-attested (F-PROV-002).
+    #
+    # The client names frames it says were decode-picked; this route grants
+    # provenance only where `provenance.DECODE_LEDGER` — written by
+    # backend/aic/frames at the moment it turned video bytes into pixels — agrees
+    # that this process really decoded that exact frame. The intersection is the
+    # whole mechanism:
+    #
+    #   * a forged request naming a --density frame intersects to nothing;
+    #   * picking event 2 of a 4-event TRAKE tuple claims one frame, not four
+    #     (the model refuses an unnamed multi-frame claim outright);
+    #   * a frame the operator really did open in the filmstrip is in the ledger
+    #     and passes.
+    #
+    # `refused` is reported back rather than dropped: an operator whose pick
+    # silently failed to count would learn about it from a rejected submission.
+    claimed = {
+        (a.video_id, frame_id)
+        for entry in request.queries
+        for a in entry.answers
+        for frame_id in a.claimed_decoded_frames
+    }
+    attested = {pair for pair in claimed if DECODE_LEDGER.was_decoded(*pair)}
+    refused = sorted(claimed - attested)
+    decoded_frames = sorted(attested)
+    if refused:
+        logger.warning(
+            "AIC export: %d claimed decoded frame(s) are not in this server's decode "
+            "ledger and get no provenance: %s",
+            len(refused),
+            refused[:5],
+        )
 
     out_dir = _new_export_dir(request.label, debug=request.debug_export)
 
@@ -796,9 +902,14 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
     # this never rides along into the BTC upload regardless of write order.
     # Written unconditionally — an empty list is a legitimate answer ("nobody
     # decoded anything this pack") and its absence should never read as that.
+    #
+    # Signed (F-PROV-002): the validator that later reads this file must not be
+    # trusting a blob anyone can author with a text editor. The signature makes
+    # an edit fail verification; the ledger above is what makes the contents true
+    # in the first place.
     decoded_frames_log = ranked_csv.with_name(ranked_csv.stem + ".decoded_frames.json")
     decoded_frames_log.write_text(
-        json.dumps({"decoded_frames": [[vid, fid] for vid, fid in decoded_frames]}, indent=2),
+        json.dumps(provenance.build_signed_log(decoded_frames), indent=2),
         encoding="utf-8",
     )
 
@@ -826,6 +937,13 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
     )
     ranked = validate_aic_ranked_csv(str(ranked_csv), manifest=subset or None)
 
+    # F-PROV-001: the gate that asks what the frame ids actually *are*. Kept
+    # separate from `ranked` so the response can say "the rows are well-formed
+    # but three of them point at frames that do not exist", which is a different
+    # sentence and a different fix.
+    prov = _frame_provenance_verdict(get_service(), query_answers, attested)
+    provenance_ok = bool(prov.get("valid"))
+
     # Independent coverage gate, kept separate from the validators so the
     # response can name exactly which queries are absent.
     #
@@ -845,6 +963,8 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
     upload_ready = (
         bool(verdict.get("valid"))
         and bool(ranked.get("valid"))
+        # F-PROV-001: format-valid + complete is not the same as submittable.
+        and provenance_ok
         and coverage_ok
         and manifest_is_official
         and not request.debug_export
@@ -877,6 +997,11 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
             reasons.append(f"official validator rejected the pack: {verdict.get('errors', [])[:3]}")
         if not ranked.get("valid"):
             reasons.append(f"ranked validator rejected the rows: {ranked.get('errors', [])[:3]}")
+        if not provenance_ok:
+            reasons.append(
+                f"{prov.get('error_count', 0)} frame(s) have no provenance (not a BTC "
+                f"keyframe and not server-decoded): {prov.get('errors', [])[:3]}"
+            )
         (out_dir / official.SENTINEL_NAME).write_text(
             official.sentinel_text(
                 reasons,
@@ -919,6 +1044,11 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
                 # rather than having to notice a second file exists.
                 "decoded_frames_log": decoded_frames_log.name,
                 "decoded_frames_count": len(decoded_frames),
+                # F-PROV-002: claimed-but-not-attested picks. An operator whose
+                # pick did not count needs to read that here, not infer it from
+                # a rejected submission.
+                "decoded_frames_refused": [[vid, fid] for vid, fid in refused],
+                "provenance": prov,
             },
             ensure_ascii=False,
             indent=2,
@@ -957,6 +1087,11 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
         validator_warnings=list(verdict.get("warnings", [])),
         ranked_valid=bool(ranked.get("valid")),
         ranked_errors=list(ranked.get("errors", [])),
+        provenance_valid=provenance_ok,
+        provenance_errors=list(prov.get("errors", [])),
+        provenance_counts=dict(prov.get("counts", {})),
+        decoded_frames_count=len(decoded_frames),
+        decoded_frames_refused=[[vid, fid] for vid, fid in refused],
         coverage_ok=coverage_ok,
         upload_ready=upload_ready,
     )
