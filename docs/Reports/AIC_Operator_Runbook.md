@@ -73,7 +73,18 @@ lúc thi. `--strict` biến WARN thành exit 1, `--json` cho bản máy đọc.
 
 Ba WARN nhìn thấy trên máy viết sổ tay này (2026-08-12, đo thật) — không phải lỗi,
 nhưng phải xử trước 21/8: chưa đặt `AIC_OFFICIAL_MANIFEST` (chờ gói BTC), chưa bật
-ba cờ offline, **và ổ `C:` chỉ còn 3,7 GB** trong khi `runs/` nằm trên đó.
+ba cờ offline, **và ổ `C:` chỉ còn 2,0 GB** trong khi `runs/` nằm trên đó.
+
+> 🔴 **`C:` đang tụt, không đứng yên:** 3,7 GB → **2,0 GB** trong cùng ngày (đo lại
+> 2026-08-12 sau khi chạy đủ 5 việc). `runs/` sinh artifact mỗi lần chạy. Dọn `runs/`
+> hoặc chuyển nó sang `D:` (còn 310,1 GB) **trước** đêm thi — hết đĩa giữa lúc pack là
+> mất lượt, không phải mất thời gian. Video Batch 1 đã nằm trên `D:` nên không phải
+> thủ phạm.
+
+> 🔴 **Tắt screensaver + app nền trước mọi phép đo và trước khi chạy thật.** Kiểm ngày
+> 2026-08-12: `ssText3d.scr` đã ăn **491 s CPU**, Zalo **1067 s**. Số đo hôm nay chậm hơn
+> số cũ (service 1,9×, NMT 1,25× — xem §3.2). Đây là **nghi vấn chưa chứng minh**, và độ
+> lệch không đồng đều nên chưa giải thích hết; dù sao vẫn phải tắt trước khi đo.
 
 ### 1.0b — Làm đầy cache offline, **khi mạng còn chạy** (R6-10)
 
@@ -185,6 +196,11 @@ official ruler: data/eval/query_manifest_btc.jsonl @ 100 queries (sha pin: off)
 *(n=100 cho đường gõ tay, n=6 cho cache/NMT; p95 của NMT đã gồm lần nạp model 1,7 GB
 một lần duy nhất ở request đầu.)*
 
+> ⚠ **Dòng "NMT chạy sống" vẫn là n=6 và chưa đo lại được.** Thử đo lại 2026-08-12 với
+> `aic_service_bench --allow-nmt` trên 20 câu: cả 20 trả `translation_source: cache`, tức
+> đo trúng đường cache chứ không phải đường NMT. Muốn đo thật phải xoá cache dịch trước.
+> Đừng lấy `runs/latency/bench_livenmt/*` làm chi phí dịch live.
+
 Dịch sẵn cả 100 query nếu muốn chờ một lần thay vì chờ nhiều lần:
 
 ```powershell
@@ -192,8 +208,19 @@ Dịch sẵn cả 100 query nếu muốn chờ một lần thay vì chờ nhiề
   --queries-file <pack>.jsonl -o runs/<dem-thi>/queries_vi2en.jsonl
 ```
 
-Đo được: **1.071,7 s (10,72 s/query)** cho 100 query. Con số đó nằm gọn trong mọi cửa
-sổ nộp bài hợp lý — xem §7 về chuyện "600 s".
+Đo được **2026-08-12**: **1.342,9 s (13,43 s/query)** cho 100 query (`rc=0`, artifact
+`runs/latency/precompute_translate.json`). Vẫn nằm gọn trong mọi cửa sổ nộp bài hợp lý —
+xem §7 về chuyện "600 s".
+
+> ⚠ Số cũ ở dòng này là **1.071,7 s (10,72 s/query)**. Cùng lệnh, cùng 100 query, đo lại
+> hôm nay chậm **1,25×**. Chưa truy ra nguyên nhân (xem cảnh báo latency §3.2 — nhưng ở đó
+> lệch tới 1,9×, tức hai con số **không cùng một nguyên nhân**). Lập kế hoạch theo số mới.
+
+**Vì sao vẫn precompute chứ không dịch live.** Dịch tốn **13,43 s/câu**, retrieval 3 arm +
+fusion trên service nóng chỉ tốn **2,74 s/câu** → NMT đắt gấp ~4,9 lần toàn bộ retrieval.
+Precompute đẩy chi phí đó ra **ngoài** cửa sổ nộp: mỗi lượt chạy lại 100 câu còn 4 ph 34
+thay vì ~27 phút. Dịch live chỉ dùng cho câu sửa gấp giữa chừng, và khi dùng thì biết là
+đang trả ~13 s cho riêng câu đó.
 
 ---
 
@@ -237,6 +264,37 @@ TRAKE chạy đường hai chặng (chọn video → chọn frame cho từng eve
 dạng `frame·frame·frame`; số frame mỗi dòng phải bằng `n_events` trong manifest, và
 `/api/aic/export` trả 422 nếu lệch.
 
+**Khi video đúng không vào được 100 slot** (2026-08-12): mặc định chỉ **2** video được cấp
+slot — video thắng và hedge hạng 2. Nếu stage-1 xếp video đúng ở hạng 3–4 thì nó **không bao
+giờ** có một dòng nào, và tăng `--stage1-videos` **không cứu được** (đo thật: 50 → 200 cho ra
+file giống hệt từng byte). Hai cờ mới:
+
+```powershell
+.venv\Scripts\python.exe scripts\aic_trake.py <queries.jsonl> --corpus-dir data\aic_corpus_so400m_reshot `
+  --encoder auto --hedge-videos 4 --min-slots-per-video 15 -o runs\trake.csv
+```
+
+* `--hedge-videos N` (mặc định 2) — bao nhiêu video top được cấp slot.
+* `--min-slots-per-video M` (mặc định 0) — slot giữ sẵn cho các video chưa tới lượt. **Bắt
+  buộc phải đặt cùng lúc**: chỉ tăng `--hedge-videos` thì hai video đầu vẫn ăn hết 100 slot.
+* Mặc định `2 / 0` cho ra output **giống hệt từng byte** bản cũ — đổi cờ mới đổi kết quả.
+* **Không miễn phí — đây là đánh đổi, không phải nâng cấp.** Ngân sách nhỏ hơn làm
+  `build_trake_answers` tính lại `depth_plan`, nên **cả số lượng lẫn thứ tự** tuple của video
+  top đều đổi. Đo trên 7 câu TRAKE BTC ở `4 / 15`: video top bị chặn ở **55 slot**, câu nào
+  trước đây lấy nhiều hơn thì mất phần dôi (81→55, 90→55, 95→55, và `r3q01` **100→55**).
+  Slot 1–5 không đổi ở cả 7 câu (k=1, k=5 an toàn), nhưng hạng từ #6 trở đi bị xáo →
+  k=20/k=50 xê dịch cả hai chiều. Bạn đang đổi **đuôi** của video top lấy **đầu** của các
+  video khác — chỉ đáng khi thật sự nghi video top là sai.
+* Cũng là cách duy nhất để `--density>1` không **xoá mất hedge**: ở `--density 3` video top
+  ăn trọn 100 slot ở **cả 7/7 câu**, còn đúng một video trong bài. Thêm
+  `--min-slots-per-video 20` thì hedge quay lại (80/20).
+
+⚠️ **`--format official_zip` KHÔNG kiểm provenance frame.** Đã thử thật: một gói toàn
+`frame_id` nội suy từ `--density 3` vẫn cho `valid: true`, 0 error, 0 warning. `official_zip`
+là cổng **định dạng**. Cổng provenance là `--mapped-only` trên `aic_ranked_csv` — chính nó
+loại đúng gói đó với 662 error `is not a mapped keyframe frame_id`. Đừng lấy `official_zip`
+xanh làm bằng chứng BTC sẽ nhận id nội suy.
+
 ### 3.2 🔴 Trạng thái duyệt thuộc về query nào
 
 Mỗi lần Search, server cấp một `snapshot_id` gắn với `(query_id, type)` và danh sách
@@ -253,9 +311,31 @@ Mỗi lần Search, server cấp một `snapshot_id` gắn với `(query_id, typ
 Trước fix pass: duyệt `q104`, gõ `q105`, bấm xuất → ZIP `query-105-kis.csv` chứa đáp án
 của q104 và API trả `upload_ready: true`.
 
-Độ trễ end-to-end đo được (ba nhánh, đã fuse, 100 slot, tiếng Anh gõ tay):
-**p50 1.551 ms · p95 2.158 ms · max 2.555 ms** trên toàn bộ 100 query BTC.
-Riêng arm 1 (CLIP, đường lùi khi hỏng) là **p50 134 ms**.
+Độ trễ end-to-end đo được (ba nhánh, đã fuse, 100 slot, tiếng Anh gõ tay), **đo lại
+2026-08-12 trên máy 32 GB, service đã báo `all AIC arms hot`, 100/100 query, 0 degraded**:
+
+**p50 2.918 ms · p95 4.385 ms · max 6.231 ms · tổng 273,92 s**
+(`runs/latency/bench_precomputed/`, `scripts/aic_service_bench.py`)
+
+> ⚠️ Bản trước của dòng này ghi **p50 1.551 ms · p95 2.158 ms · max 2.555 ms**. Lần đo mới
+> chậm hơn khoảng **1,9 lần** với cùng đường (3 arm, k=3, top 100, tiếng Anh có sẵn nên
+> `by_translation_source` = `typed` 100/100). **Chưa xác định được nguyên nhân.** Không có
+> job nào của dự án chạy song song, nhưng lúc kiểm process thì **screensaver `ssText3d.scr`
+> đã ăn 491 s CPU** và Zalo 1067 s — các phép đo chạy không người trông. Chưa chứng minh
+> được, nhưng hai phép đo độc lập cùng ngày đều chậm hơn số cũ, nên nghi máy chứ không nghi
+> code. **Lưu ý ngược lại:** độ lệch không đồng đều (service 1,9× nhưng NMT chỉ 1,25×), mà
+> một nguồn nhiễu CPU dùng chung lẽ ra phải kéo cả hai xuống gần bằng nhau → giả thuyết này
+> **chưa đủ**. Đừng lập kế hoạch theo số cũ; số ở trên là số hiện hành.
+>
+> 🔴 **Trước khi đo hoặc chạy thật: tắt screensaver và app nền (Zalo, Chrome).** Đưa vào
+> checklist môi trường — không phải mẹo vặt, nó ăn mất gần một nửa thông lượng.
+
+Riêng arm 1 (CLIP, đường lùi khi hỏng) là **p50 134 ms** (chưa đo lại lần này).
+
+Chi phí **nguội** khi chạy bằng script rời, cùng 100 câu (`runs/latency/cli_latency.json`):
+arm1 30,40 s · arm2 129,84 s · arm3 217,78 s · fuse 0,35 s · eval 0,24 s · pack+zip 0,82 s ·
+validate 0,23 s → **tổng 379,66 s**. Service nóng chỉ nhanh hơn ~28 %, vì nạp model chỉ
+chiếm ~27 % chi phí nguội; phần còn lại là compute per-query thật.
 
 Người lái để làm gì, nói bằng số của chính cấu hình hiện tại:
 
@@ -309,19 +389,30 @@ trước để nói đang thay khoảnh khắc nào — **số frame trong bộ 
 Không tự động chạy: mỗi lần giải mã là mở file trên ổ ngoài và seek, tính bằng giây,
 trong khi `j`/`k` được bấm liên tục. Đây là nút bấm.
 
-**Khi chưa có video** (tình trạng máy này), strip trả `available:false` kèm câu lý do
-và tên biến cần đặt — không phải lỗi đỏ, vì "chưa tải 77,3 GB" khác hẳn "đã kiểm và
-không có gì".
+**Khi chưa có video**, strip trả `available:false` kèm câu lý do và tên biến cần đặt —
+không phải lỗi đỏ, vì "chưa tải 77,3 GB" khác hẳn "đã kiểm và không có gì".
+
+✅ **Video Batch 1 đã có trên máy này từ 2026-08-12**: 873 file `.mp4`, 77,3 GiB, ở
+`D:/AIC_Videos/videos`, đã verify từng entry của cả 15 zip (0 thiếu, 0 lệch kích thước —
+`runs/download_verify.json`) và khớp 1:1 với corpus. Đặt `AIC_VIDEO_DIR="D:/AIC_Videos/videos"`.
 
 ```powershell
-$env:AIC_VIDEO_DIR="<ổ chứa video BTC>"     # layout: <vid>.mp4 · Videos_L21/video/<vid>.mp4 · …
+$env:AIC_VIDEO_DIR="D:/AIC_Videos/videos"   # layout: <vid>.mp4 · Videos_L21/video/<vid>.mp4 · …
 .venv\Scripts\python.exe scripts\aic_frame_probe.py verify L21_V001 L25_V004 L24_V044 --keyframes 1,50,100
 ```
 
-🔴 **Cổng chưa chạy được:** lệnh `verify` trên là bằng chứng duy nhất rằng quy ước
-`frame_id` của đội **khớp** ảnh keyframe BTC phát. Chưa có video + chưa có
-`data/keyframes` → nó exit **2 = BLOCKED**, và trạng thái đúng để ghi là
-**UNVERIFIED**, không phải PASS. Chạy nó ngay khi SSD về.
+🔴 **Cổng vẫn chưa chạy được — nhưng đã đổi lý do.** Lệnh `verify` trên là bằng chứng duy
+nhất rằng quy ước `frame_id` của đội **khớp** ảnh keyframe BTC phát. Chạy thật ngày
+2026-08-12, sau khi video đã về:
+
+```
+[frame_probe] BLOCKED: L21_V001 n=1: no BTC keyframe image for L21_V001 n=1 —
+              the ~200 GB keyframe archive is not in this checkout, so parity cannot be measured
+[frame_probe] nothing could be measured — parity UNVERIFIED          (exit 2)
+```
+
+Thiếu **video** không còn là lý do; thiếu **kho ảnh keyframe ~200 GB** mới là lý do. Trạng
+thái đúng để ghi vẫn là **UNVERIFIED**, không phải PASS. Chạy lại ngay khi có kho keyframe.
 
 ⚠️ **Frame-exact và cổng `--prequal`.** `--prequal` bật `mapped-only`, tức từ chối mọi
 `frame_id` không phải keyframe BTC — luật viết từ thời cách duy nhất tạo ra id lạ là
