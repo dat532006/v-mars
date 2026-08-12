@@ -39,11 +39,15 @@ jobs:
           cache: pip
 
       - name: Install test dependencies
-        # Light deps only — the AIC surface avoids torch/cv2/paddle. fastapi &
+        # Light deps only — the AIC surface avoids torch/paddle. fastapi &
         # pydantic are needed by the submission path-guard test (backend.api);
         # httpx backs starlette's TestClient, which tests/test_aic_service_api.py
-        # uses to exercise the operator API contract.
-        run: pip install pytest numpy fastapi pydantic pydantic-settings python-dotenv httpx
+        # uses to exercise the operator API contract. opencv-python-headless
+        # (not opencv-python: no libGL on this runner) backs the frame-exact
+        # gate — without it, test_aic_frame_probe.py and test_aic_filmstrip.py
+        # hit `pytest.importorskip("cv2")` and silently SKIP, leaving the
+        # decode/parity path with no CI coverage at all.
+        run: pip install pytest numpy opencv-python-headless fastapi pydantic pydantic-settings python-dotenv httpx
 
       - name: Run AIC + submission-guard tests
         run: pytest tests/test_aic_*.py tests/test_submission_path_guard.py -q
