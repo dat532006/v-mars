@@ -1,0 +1,114 @@
+{
+  "zips": 15,
+  "mp4_on_disk": 873,
+  "zip_entries": 912,
+  "missing": 0,
+  "size_mismatch": 0,
+  "per_zip": [
+    {
+      "zip": "Videos_L21_a.zip",
+      "status": "ok",
+      "entries": 29,
+      "missing": 0,
+      "size_mismatch": 0
+    },
+    {
+      "zip": "Videos_L22_a.zip",
+      "status": "ok",
+      "entries": 31,
+      "missing": 0,
+      "size_mismatch": 0
+    },
+    {
+      "zip": "Videos_L23_a.zip",
+      "status": "ok",
+      "entries": 25,
+      "missing": 0,
+      "size_mismatch": 0
+    },
+    {
+      "zip": "Videos_L24_a.zip",
+      "status": "ok",
+      "entries": 43,
+      "missing": 0,
+      "size_mismatch": 0
+    },
+    {
+      "zip": "Videos_L25_a.zip",
+      "status": "ok",
+      "entries": 88,
+      "missing": 0,
+      "size_mismatch": 0
+    },
+    {
+      "zip": "Videos_L25_b.zip",
+      "status": "ok",
+      "entries": 39,
+      "missing": 0,
+      "size_mismatch": 0
+    },
+    {
+      "zip": "Videos_L26_a.zip",
+      "status": "ok",
+      "entries": 99,
+      "missing": 0,
+      "size_mismatch": 0
+    },
+    {
+      "zip": "Videos_L26_b.zip",
+      "status": "ok",
+      "entries": 100,
+      "missing": 0,
+      "size_mismatch": 0
+    },
+    {
+      "zip": "Videos_L26_c.zip",
+      "status": "ok",
+      "entries": 100,
+      "missing": 0,
+      "size_mismatch": 0
+    },
+    {
+      "zip": "Videos_L26_d.zip",
+      "status": "ok",
+      "entries": 100,
+      "missing": 0,
+      "size_mismatch": 0
+    },
+    {
+      "zip": "Videos_L26_e.zip",
+      "status": "ok",
+      "entries": 99,
+      "missing": 0,
+      "size_mismatch": 0
+    },
+    {
+      "zip": "Videos_L27_a.zip",
+      "status": "ok",
+      "entries": 16,
+      "missing": 0,
+      "size_mismatch": 0
+    },
+    {
+      "zip": "Videos_L28_a.zip",
+      "status": "ok",
+      "entries": 24,
+      "missing": 0,
+      "size_mismatch": 0
+    },
+    {
+      "zip": "Videos_L29_a.zip",
+      "status": "ok",
+      "entries": 23,
+      "missing": 0,
+      "size_mismatch": 0
+    },
+    {
+      "zip": "Videos_L30_a.zip",
+      "status": "ok",
+      "entries": 96,
+      "missing": 0,
+      "size_mismatch": 0
+    }
+  ]
+}
