@@ -52,7 +52,7 @@ Done while data was local. `query_lang.query_texts(en_field=...)` +
 `aic_search.py --query-en-field`; merged file `queries_btc_vinai_lexvi.jsonl`.
 Reproduces **0.3860 with no NMT loaded**; VI lexical channel restored (design
 -correct) but **score-neutral** on this 100-set. Full write-up:
-[h1_h2_results_2026-08-07.md](docs/Reports/h1_h2_results_2026-08-07.md).
+[h1_h2_results_2026-08-07.md](h1_h2_results_2026-08-07.md).
 Original task description kept below for reference.
 
 <details><summary>original H1 spec</summary>
@@ -76,7 +76,7 @@ Done: `scripts/aic_reshot_corpus.py` + `corpus.SHOT_COS_BY_EMBED_SPACE` /
 Re-shot so400m 0.80→**0.883** (51 642→**80 776** shots, CLIP parity); Track C′
 (so400m, VI) **0.2540 → 0.2860 (+12.6%)**. Re-shotted corpus at
 `data/aic_corpus_so400m_reshot/` — regenerable, **not** for Drive. Write-up:
-[h1_h2_results_2026-08-07.md](docs/Reports/h1_h2_results_2026-08-07.md).
+[h1_h2_results_2026-08-07.md](h1_h2_results_2026-08-07.md).
 **Fusion re-run done (see session log below): 0.4880 → 0.5040.**
 
 <details><summary>original H2 spec</summary>
@@ -170,7 +170,7 @@ commits pushed to `origin/Cuong/vi-query-reembed-netcafe`.
    k∈{1,2,3} (k=5 → 0.4980, k=8 → 0.4880). Evidence CSVs in
    `H:\Datasets\v-mars-out\eval_2026-08-07\h1_h2\`.
 6. **Folded results into the canonical docs** (`e468737`):
-   [Problem.md](Problem.md) P2-05 (shot-cosine ablation now has real GT numbers;
+   [Problem.md](../Problem.md) P2-05 (shot-cosine ablation now has real GT numbers;
    boost-weight + time-gap still open) and Risk #1 (0.5040); [PlanCompetition.md](PlanCompetition.md)
    B6 marked done 3 days early at $0, and the 0.5040 top-k number recorded against
    the 13–15/8 milestone.

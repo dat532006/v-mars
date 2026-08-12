@@ -4,10 +4,10 @@
 > 137/148 khoảnh khắc (93%) rơi đúng bội số 5 giây và 4 vector timestamp bị dùng
 > lại trên các `video_id` khác nhau, tức phần lớn được **sinh** chứ không
 > annotate. Toàn bộ file dữ liệu đã đổi sang tiền tố `synthetic_`
-> ([SYNTHETIC_QUARANTINE.md](../../data/eval/SYNTHETIC_QUARANTINE.md)), và
+> ([SYNTHETIC_QUARANTINE.md](../../../data/eval/SYNTHETIC_QUARANTINE.md)), và
 > `scripts/aic_make_gt.py` nay **fail cứng** trên chúng. Ba quy tắc viết ở §4.3
 > cũng đã bị bác bỏ bởi đề BTC thật — xem khối sửa tại §4.3 và
-> [BTC_Real_88_Eval_Final_Report.md](BTC_Real_88_Eval_Final_Report.md).
+> [BTC_Real_88_Eval_Final_Report.md](../BTC_Real_88_Eval_Final_Report.md).
 > File giữ nguyên làm hồ sơ.
 
 > **Bàn giao cho: teammate máy 32 GB (chạy Claude Opus 5).** Viết 2026-08-10.
@@ -48,13 +48,13 @@ xanh + `ruff` sạch, rồi mới mở video đầu tiên.
 
 `data/eval/gt_timestamps_btc_qa_trake.jsonl` gán `w: 2.0` cho **mọi** dòng, cả
 Q&A lẫn TRAKE. `w` là nửa-độ-rộng tính bằng **giây**
-([aic_make_gt.py:64](../../scripts/aic_make_gt.py:64)), nên khoảng ra là
+([aic_make_gt.py:64](../../../scripts/aic_make_gt.py:64)), nên khoảng ra là
 `2·w·fps + 1` frame:
 
 | `w` | fps 25 | fps 30 | BTC nói gì |
 |---|---|---|---|
 | **2.0 (hiện tại)** | **101 frame** | **121 frame** | — |
-| BTC, TRAKE | | | *"thường dưới 10 frame"* ([btc_email:19](btc_email_questions_2026-08-09.md:19)) |
+| BTC, TRAKE | | | *"thường dưới 10 frame"* ([btc_email:19](../btc_email_questions_2026-08-09.md:19)) |
 | BTC, ví dụ Q&A `[800,900]` | | | 101 frame |
 | BTC, ví dụ KIS `[500,510]` | | | 11 frame |
 
@@ -74,7 +74,7 @@ if "w_frames" in row:            # nửa-độ-rộng tính bằng FRAME, độc
 
 `w_frames: 4` → đúng **9 frame** trên mọi fps. Đặt cho toàn bộ 25 dòng TRAKE.
 Thêm `--width-frames` tương ứng cho
-[aic_gt_variants.py](../../scripts/aic_gt_variants.py) (đã có `--width-seconds`,
+[aic_gt_variants.py](../../../scripts/aic_gt_variants.py) (đã có `--width-seconds`,
 dùng lại kiểu đó, đừng viết mới).
 
 **DoD:** `w_frames` có test trong `tests/test_aic_make_gt.py` cho cả 25.0 và
@@ -84,13 +84,13 @@ dùng lại kiểu đó, đừng viết mới).
 
 | Chỗ | Sai | Đúng |
 |---|---|---|
-| [Plan4GB:241](Plan4GB.md:241) | truyền JSONL như positional | `aic_search.py` bắt buộc `--queries-file` ([aic_search.py:113](../../scripts/aic_search.py:113)); chỉ `aic_trake.py` nhận positional |
-| [Plan4GB:245](Plan4GB.md:245) | chấm riêng `trake.csv` bằng GT gộp | `aic_eval.py --require-full-coverage` mặc định **on** → **exit 2** ([aic_eval.py:141](../../scripts/aic_eval.py:141)) |
+| [Plan4GB:241](Plan4GB.md:241) | truyền JSONL như positional | `aic_search.py` bắt buộc `--queries-file` ([aic_search.py:113](../../../scripts/aic_search.py:113)); chỉ `aic_trake.py` nhận positional |
+| [Plan4GB:245](Plan4GB.md:245) | chấm riêng `trake.csv` bằng GT gộp | `aic_eval.py --require-full-coverage` mặc định **on** → **exit 2** ([aic_eval.py:141](../../../scripts/aic_eval.py:141)) |
 | [Plan4GB:222](Plan4GB.md:222) | `query_manifest_btc.jsonl` | `query_manifest_qa_trake.jsonl` |
-| [Plan4GB:212](Plan4GB.md:212) | ví dụ Q&A thiếu `answers` | thiếu `answers` là `aic_make_gt` **fail** ([aic_make_gt.py:99](../../scripts/aic_make_gt.py:99)) |
-| [Plan4GB:213](Plan4GB.md:213) | `q321` gán `type: trake` | q311–q325 là **khối Q&A** ([HuongDanViet30Query.md:11](HuongDanViet30Query.md:11)); TRAKE là q361–q375 |
+| [Plan4GB:212](Plan4GB.md:212) | ví dụ Q&A thiếu `answers` | thiếu `answers` là `aic_make_gt` **fail** ([aic_make_gt.py:99](../../../scripts/aic_make_gt.py:99)) |
+| [Plan4GB:213](Plan4GB.md:213) | `q321` gán `type: trake` | q311–q325 là **khối Q&A** ([HuongDanViet30Query.md:11](../HuongDanViet30Query.md:11)); TRAKE là q361–q375 |
 | [Plan4GB:224](Plan4GB.md:224) | "≥20 Q&A + ≥20 TRAKE" | **25 + 25** |
-| [HuongDanViet30Query.md:62,82](HuongDanViet30Query.md:62) | `PYTHONIOENCODING=utf-8 ...` | cú pháp Bash. PowerShell: `$env:PYTHONIOENCODING='utf-8'` rồi mới gọi |
+| [HuongDanViet30Query.md:62,82](../HuongDanViet30Query.md:62) | `PYTHONIOENCODING=utf-8 ...` | cú pháp Bash. PowerShell: `$env:PYTHONIOENCODING='utf-8'` rồi mới gọi |
 
 Lệnh Q&A đúng:
 
@@ -100,15 +100,15 @@ Lệnh Q&A đúng:
 
 **Lưu ý — hai script dùng hai cờ khác nhau, cả hai đều đúng, đừng "sửa" nhầm:**
 `aic_apply_answers.py --require-complete` mặc định **on**
-([aic_apply_answers.py:164](../../scripts/aic_apply_answers.py:164)); packer/
+([aic_apply_answers.py:164](../../../scripts/aic_apply_answers.py:164)); packer/
 validator dùng `--allow-partial` (mặc định off = fail-closed) —
-[aic_pack_submission.py:107](../../scripts/aic_pack_submission.py:107),
-[validate_submission.py:937](../../scripts/validate_submission.py:937).
+[aic_pack_submission.py:107](../../../scripts/aic_pack_submission.py:107),
+[validate_submission.py:937](../../../scripts/validate_submission.py:937).
 
 ### 1.3 F3 — Chấm được từng loại riêng
 
 `aic_eval.py` không có cờ lọc theo `type`, và trung bình luôn lấy trên **toàn
-bộ** GT ([aic_eval.py:113](../../scripts/aic_eval.py:113)). Chấm `trake.csv` bằng
+bộ** GT ([aic_eval.py:113](../../../scripts/aic_eval.py:113)). Chấm `trake.csv` bằng
 GT gộp 50 câu thì dù `--no-require-full-coverage` cũng ra điểm bị chia sai.
 
 **Việc:** thêm `--only-type {qa,trake,kis}` vào `aic_make_gt.py`, sinh 3 file từ
@@ -124,7 +124,7 @@ Một nguồn sự thật duy nhất, không copy-paste file timestamp.
 
 ### 1.4 F4 — `--translate` vẫn nạp NMT khi đã có vector sẵn
 
-[aic_search.py:313](../../scripts/aic_search.py:313) kiểm `args.translate` độc
+[aic_search.py:313](../../../scripts/aic_search.py:313) kiểm `args.translate` độc
 lập với `--query-embedding-file`, nên chạy precomputed mà lỡ để `--translate` vẫn
 nạp vinai — đúng cái chế độ này sinh ra để tránh. Tài liệu ghi "ignored"; code
 thì không.
@@ -142,9 +142,9 @@ Ba vấn đề, nặng dần:
 tên, số, đồng hồ, biển hiệu. → ít nhất **6/10** phải đổi sang OCR / tên riêng /
 số đếm / giờ.
 
-**(b) Lộ đáp án.** [q305](../../data/eval/queries_qa.jsonl:5) tả cảnh *"kệ
+**(b) Lộ đáp án.** [q305](../../../data/eval/queries_qa.jsonl:5) tả cảnh *"kệ
 sách/tủ sách phía sau"* rồi hỏi *"phía sau giáo viên là vật dụng gì"*.
-[q307](../../data/eval/queries_qa.jsonl:7) nếu điền tên món vào `<<...>>` thì câu
+[q307](../../../data/eval/queries_qa.jsonl:7) nếu điền tên món vào `<<...>>` thì câu
 hỏi "thuộc loại món gì" cũng lộ.
 → **Quy tắc mới, ghi vào guide:** mô tả cảnh **không được nêu/ám chỉ** đáp án.
 Tự kiểm: *che câu hỏi, đọc mô tả — có đoán ra đáp án không?*
@@ -169,9 +169,9 @@ Kiểm trên `data/aic_corpus/rows.jsonl` với chính các mốc trong `_hint`:
 
 | Query | Event | t | shot_id |
 |---|---|---|---|
-| [q353](../../data/eval/queries_trake.jsonl:3) `L26_V001` | 2 | 12.0 s | **8** |
+| [q353](../../../data/eval/queries_trake.jsonl:3) `L26_V001` | 2 | 12.0 s | **8** |
 | | 3 | 19.1 s | **8** ← trùng |
-| [q355](../../data/eval/queries_trake.jsonl:5) `L26_V100` | 2 | 16.8 s | **10** |
+| [q355](../../../data/eval/queries_trake.jsonl:5) `L26_V100` | 2 | 16.8 s | **10** |
 | | 3 | 20.5 s | **10** ← trùng |
 
 8 TRAKE còn lại: mỗi event một shot riêng, không sao. Hai event cùng shot thì hệ
@@ -188,7 +188,7 @@ rồi thay ít nhất một event bằng khoảnh khắc thuộc cảnh khác h�
 
 ### 1.8 F8 — Gỡ mâu thuẫn 19g30
 
-- [btc_email:22](btc_email_questions_2026-08-09.md:22): group BTC **đã công bố**
+- [btc_email:22](../btc_email_questions_2026-08-09.md:22): group BTC **đã công bố**
   19g30 các ngày 21/8, 28/8, 4/9 → **ngày/giờ coi như chốt**.
 - `PlanCompetition.md` ghi "chưa xác nhận" → **sai vế này**, sửa lại.
 - **Vẫn chưa biết** (câu 3 của mail): mỗi đợt kéo dài bao lâu, tối đa bao nhiêu
@@ -384,8 +384,8 @@ thẳng từ khung hình**, không suy luận.
 >   vài giây trong khi keyframe cách nhau 4,0 s, "mỗi event một `shot_id`" là
 >   **ràng buộc của đề**, không phải lỗi người ra đề.
 >
-> Quy tắc còn hiệu lực: [HuongDanViet30Query.md](HuongDanViet30Query.md).
-> Bằng chứng: [BTC_Real_88_Eval_Final_Report.md](BTC_Real_88_Eval_Final_Report.md).
+> Quy tắc còn hiệu lực: [HuongDanViet30Query.md](../HuongDanViet30Query.md).
+> Bằng chứng: [BTC_Real_88_Eval_Final_Report.md](../BTC_Real_88_Eval_Final_Report.md).
 
 ### 4.4 Cổng kiểm shot cho TRAKE (chạy trước khi chốt mỗi query)
 
@@ -428,7 +428,7 @@ for t in ts:
 ```
 
 Chấm **cả `exact` lẫn `provisional`**: BTC nói khớp *"về mặt ngữ nghĩa"*
-([btc_email:18](btc_email_questions_2026-08-09.md:18)) nhưng ta chỉ có matcher
+([btc_email:18](../btc_email_questions_2026-08-09.md:18)) nhưng ta chỉ có matcher
 exact là chính thức. Khoảng cách giữa hai con số **chính là** phần điểm đang phụ
 thuộc câu trả lời Q-06 của BTC — một output của pilot, không phải chi tiết vụn.
 
@@ -448,13 +448,13 @@ Báo cáo **bảng**, không phải một số.
 **TRAKE sẽ ra gần 0, và đó là kết quả đúng.** `L21_V001` có 307 keyframe / 1262 s
 → **một keyframe mỗi 4,1 s**. Cửa sổ 9 frame ở 30 fps = **0,3 s**. Xác suất một
 keyframe rơi trúng ≈ `0.3 / 4.1` ≈ **7 %**. `rscore_trake` lại yêu cầu **đúng
-video** trước ([scoring.py:246](../../backend/aic/scoring.py:246)), rồi mới tính
+video** trước ([scoring.py:246](../../../backend/aic/scoring.py:246)), rồi mới tính
 tỉ lệ event trúng.
 
 → Nếu cửa sổ TRAKE thật sự **dưới 10 frame** thì **nộp keyframe thưa của BTC là
 vô vọng**, phải giải mã video full-rate hoặc densify mạnh. Đây đúng là điều câu 1
 mail hỏi BTC đang chờ trả lời
-([btc_email:44](btc_email_questions_2026-08-09.md:44)). **Pilot biến câu hỏi đó
+([btc_email:44](../btc_email_questions_2026-08-09.md:44)). **Pilot biến câu hỏi đó
 từ "nguyên tắc" thành một con số.** Nếu R@100 TRAKE ở cửa sổ 9 frame < 0,1 →
 **đẩy câu 1 lên ưu tiên cao nhất, hỏi lại BTC ngay.**
 
@@ -506,6 +506,6 @@ query GT tốt hơn 50 query đoán mò, và còn hai đợt nữa (28/8, 4/9). 
 ## 8. Tài liệu liên quan
 
 - [Plan4GB.md](Plan4GB.md) — §U1/§U2 bị file này thay thế; §U3–§U9 vẫn còn giá trị
-- [HuongDanViet30Query.md](HuongDanViet30Query.md) — quy tắc viết câu (cần vá theo §1.2, §4.2, §4.3)
-- [btc_email_questions_2026-08-09.md](btc_email_questions_2026-08-09.md) — câu 1 là câu mà §5.3 đang đo
+- [HuongDanViet30Query.md](../HuongDanViet30Query.md) — quy tắc viết câu (cần vá theo §1.2, §4.2, §4.3)
+- [btc_email_questions_2026-08-09.md](../btc_email_questions_2026-08-09.md) — câu 1 là câu mà §5.3 đang đo
 - [tongketfinaltest.md](tongketfinaltest.md) — nghiệm thu PR #57

@@ -8,9 +8,9 @@
 > **không phải đo từ video**: 137/148 khoảnh khắc (93%) rơi đúng bội số 5 giây,
 > và 4 vector timestamp bị dùng lại trên các `video_id` khác nhau. Các file đã
 > đổi tên sang tiền tố `synthetic_` — xem
-> [SYNTHETIC_QUARANTINE.md](../../data/eval/SYNTHETIC_QUARANTINE.md). Đừng so
+> [SYNTHETIC_QUARANTINE.md](../../../data/eval/SYNTHETIC_QUARANTINE.md). Đừng so
 > các số ở đây với số đo trên đề BTC thật; xem
-> [BTC_Real_88_Eval_Final_Report.md](BTC_Real_88_Eval_Final_Report.md).
+> [BTC_Real_88_Eval_Final_Report.md](../BTC_Real_88_Eval_Final_Report.md).
 
 ---
 
@@ -115,8 +115,8 @@ thắng **cả hai** arm query dài (A, C = 0/5).
 > vị 51, trung bình 56,4, max 132 từ**, và **36/88 (41%)** câu vượt 55 từ —
 > **không phải 77%**. 24/88 câu dài ≤ 40 từ. Đề thật ngắn hơn và trải rộng hơn
 > nhiều so với file tự sinh. Xem
-> [HuongDanViet30Query.md](HuongDanViet30Query.md) §2 và
-> [BTC_Real_88_Eval_Final_Report.md](BTC_Real_88_Eval_Final_Report.md).
+> [HuongDanViet30Query.md](../HuongDanViet30Query.md) §2 và
+> [BTC_Real_88_Eval_Final_Report.md](../BTC_Real_88_Eval_Final_Report.md).
 >
 > Đoạn dưới giữ nguyên làm hồ sơ điều tra, **không phải hướng dẫn còn hiệu lực**.
 
@@ -161,7 +161,7 @@ câu giữ đúng văn phong BTC như §4.3 yêu cầu, và con số thấp đư
 Coverage: 25/25 ở cả hai nhánh.
 
 **Hai số 0 này KHÔNG phải một phép so exact-vs-provisional.** `rscore_qa`
-([scoring.py:225-235](../../backend/aic/scoring.py:225)) đòi **đúng video → đúng
+([scoring.py:225-235](../../../backend/aic/scoring.py:225)) đòi **đúng video → đúng
 frame range → rồi mới** gọi matcher. Trên run 50 câu, **0/25 query có nổi một
 slot đúng video**, nên matcher **không bao giờ được gọi**. Cả hai con số 0 là hệ
 quả tất yếu của khâu retrieval, không đo được gì về matcher.
@@ -299,7 +299,7 @@ ruff format --check ...                     -> 165 files already formatted, exit
 ```
 
 Trước fix pass là `651 passed` / `164 files`; chênh lệch đúng bằng 6 test và 1
-file mới của [tests/test_aic_cli_gates.py](../../tests/test_aic_cli_gates.py) —
+file mới của [tests/test_aic_cli_gates.py](../../../tests/test_aic_cli_gates.py) —
 xem §10.4.
 
 ---
@@ -419,7 +419,7 @@ nhưng **không cấp finding ID**, nên được nâng thành `NEW-01` (P1).
 | `F-05` | P2 | §3.2 ghi rõ `--center keyframe` + lệnh đầy đủ + lý do identity đúng cho bộ GT này (8% vs 86% trùng lưới keyframe) |
 | `F-06` | P3 | §2 thêm lệnh tái lập điểm pilot `0.0960` từ GT trong commit `f093823` |
 | `F-07` | P3→P2 | §2.1 sửa arm A `57–83` → **67–85** (kèm ghi chú đây là số tại thời điểm chạy), thêm **arm E** (5/5 video, 3/5 GT), hạ "bằng chứng quyết định" của cặp q351/q302, ghi rõ input D/E không lưu |
-| `F-08` | P3 | Thêm [tests/test_aic_cli_gates.py](../../tests/test_aic_cli_gates.py) — 6 test CLI cho `--only-type` và cặp cờ F4 |
+| `F-08` | P3 | Thêm [tests/test_aic_cli_gates.py](../../../tests/test_aic_cli_gates.py) — 6 test CLI cho `--only-type` và cặp cờ F4 |
 | `F-09` | P3 | 8 chỗ độ dài về 60–80 từ; gộp cùng lượt sửa với `F-03` |
 
 **`ALREADY_FIXED_AFTER_VERIFICATION`: 0 hạng mục.** Cả 10 đều còn nguyên trên

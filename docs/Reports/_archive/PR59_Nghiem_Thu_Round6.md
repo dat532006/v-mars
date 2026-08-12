@@ -25,7 +25,7 @@ Harness được commit kèm, chạy được từ gốc repo, không đụng `r
 $env:PYTHONUTF8="1"; .venv\Scripts\python.exe runs\t8_acceptance_round6\probe_submission_gate.py
 ```
 
-Bản ghi lần chạy dùng cho báo cáo này: [`runs/t8_acceptance_round6/transcript.txt`](../../runs/t8_acceptance_round6/transcript.txt).
+Bản ghi lần chạy dùng cho báo cáo này: [`runs/t8_acceptance_round6/transcript.txt`](../../../runs/t8_acceptance_round6/transcript.txt).
 
 Cấu hình official **để nguyên mặc định shipped**, không monkeypatch — đây là điểm khác biệt so với test suite, vốn phải tự cài manifest của mình qua `_make_official()`:
 
@@ -303,7 +303,7 @@ Hai chỗ tiêu thụ nó đều là chỗ nguy hiểm:
 
 Trường này **đọc `true` ở cả hai** — nó không phân biệt được hai trạng thái đối lập nhau. Đó là định nghĩa của một chỉ báo fail-open, và nó chính là thứ mà cổng runbook §1 lẫn dòng "N/3 towers hot" của UI đang đọc.
 
-**Bằng chứng:** [`runbook_search_half.txt`](../../runs/t8_acceptance_round6/runbook_search_half.txt) (phía hỏng) và [`runbook_search_half_part2.txt`](../../runs/t8_acceptance_round6/runbook_search_half_part2.txt) (phía chạy được).
+**Bằng chứng:** [`runbook_search_half.txt`](../../../runs/t8_acceptance_round6/runbook_search_half.txt) (phía hỏng) và [`runbook_search_half_part2.txt`](../../../runs/t8_acceptance_round6/runbook_search_half_part2.txt) (phía chạy được).
 
 ---
 
@@ -429,7 +429,7 @@ rank  video_id      frame_id   arms                score
 
 Món nợ "nửa `/search` chưa ai đi" — treo từ round 4 — **đóng** ở mặt kỹ thuật. Toàn bộ chạy offline, đúng cấu hình ngày thi, và kết quả truy xuất **không phụ thuộc vị trí cache**.
 
-Bằng chứng: [`runs/t8_acceptance_round6/runbook_search_half_part2.txt`](../../runs/t8_acceptance_round6/runbook_search_half_part2.txt).
+Bằng chứng: [`runs/t8_acceptance_round6/runbook_search_half_part2.txt`](../../../runs/t8_acceptance_round6/runbook_search_half_part2.txt).
 
 ### 6.3 Còn lại
 

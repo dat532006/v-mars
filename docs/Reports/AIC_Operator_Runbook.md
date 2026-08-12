@@ -7,8 +7,8 @@
 >
 > **Cập nhật 2026-08-10 sau fix pass Review Round 2.** Các cổng an toàn đã đổi hành vi:
 > §0, §3, §4, §5, §6, §8, §9 được viết lại theo code hiện tại. Chi tiết finding và bằng
-> chứng: [Plan32GB_Codex_Findings_Verification.md](Plan32GB_Codex_Findings_Verification.md)
-> và [Plan32GB_Verified_Fix_Queue.md](Plan32GB_Verified_Fix_Queue.md).
+> chứng: [Plan32GB_Codex_Findings_Verification.md](_archive/Plan32GB_Codex_Findings_Verification.md)
+> và [Plan32GB_Verified_Fix_Queue.md](_archive/Plan32GB_Verified_Fix_Queue.md).
 >
 > Phân chia phạm vi: file này là quy trình **máy** — lệnh, cổng kiểm, thời gian đo được.
 > Sổ tay **người** (ai gõ gì, thang sửa truy vấn, chia vai theo phút trong cửa sổ 3–4 giờ)
@@ -473,7 +473,7 @@ manifest, `export_manifest.json` trong thư mục xuất, và biên nhận từ 
 Codabench là ngân sách của **đội** để tạo ra đáp án, rồi kết luận dịch 100 query
 (19,2 phút) "vượt giới hạn gần 2 lần". Plan32GB §5.1 và Plan4GB §1.2 đính chính chỗ này.
 **Đính chính đó đúng, nhưng hai chi tiết chống lưng cho nó thì không** — xem bảng drift
-trong [Plan32GB_Final_Report.md](Plan32GB_Final_Report.md) §13.
+trong [Plan32GB_Final_Report.md](_archive/Plan32GB_Final_Report.md) §13.
 
 Phần đứng vững, nguồn đầy đủ và số liệu ở
 [digest §5.1](../Competition/aic2026_official_rules_digest.md#51-lịch):
@@ -499,7 +499,7 @@ hoặc ~20 phút nếu mọi query đều chạy NMT sống. Cả hai đều v�
 | so400m không nạp được | Chỉ arm1: CLIP + objects, p50 134 ms, mốc tham chiếu **0.3920**. Gắn nhãn `FALLBACK_CLIP_ONLY`. |
 | Object index fail integrity | Bỏ `--use-objects`; **không bao giờ** dùng `--skip-objects-hash-check`. Mốc không objects ≈ 0.3860. |
 | Không có bản dịch và không ai gõ nổi tiếng Anh | arm3 (VI thuần) vẫn trả lời một mình, mốc **0.3420**. |
-| Không vào được UI | Đường CLI đầy đủ trong [tongketfinaltest.md](tongketfinaltest.md) §8 tái lập 0.5240 không cần giao diện. ⚠️ Đường CLI sinh lại **thứ tự máy** — công người duyệt mất. Trước khi chuyển sang CLI, chụp/chép `runs/ui_export_*/reviewed_ranked.csv` gần nhất: nó là `aic_ranked_csv`, `aic_pack_submission.py` nhận trực tiếp. Từ review round 5, `aic_pack_submission.py` chạy **cùng cổng danh tính manifest** với `/api/aic/export` (§4) — không còn là đường lùi không kiểm; đọc `pack_verdict.json` cạnh ZIP đúng như đọc `export_manifest.json`. |
+| Không vào được UI | Đường CLI đầy đủ trong [tongketfinaltest.md](_archive/tongketfinaltest.md) §8 tái lập 0.5240 không cần giao diện. ⚠️ Đường CLI sinh lại **thứ tự máy** — công người duyệt mất. Trước khi chuyển sang CLI, chụp/chép `runs/ui_export_*/reviewed_ranked.csv` gần nhất: nó là `aic_ranked_csv`, `aic_pack_submission.py` nhận trực tiếp. Từ review round 5, `aic_pack_submission.py` chạy **cùng cổng danh tính manifest** với `/api/aic/export` (§4) — không còn là đường lùi không kiểm; đọc `pack_verdict.json` cạnh ZIP đúng như đọc `export_manifest.json`. |
 | CLI packer báo `not being judged against the official manifest`, exit 2 | Y hệt lỗi 422 của `/export` (§4), chỉ khác đường vào. `--manifest` không trỏ đúng `AIC_OFFICIAL_MANIFEST` ở đúng `AIC_EXPECTED_QUERIES` query. Sửa `--manifest`, hoặc thêm `--debug-pack` nếu **thật sự** đang debug — gói đó `pack_verdict.json` sẽ ép `upload_ready: false` vĩnh viễn. |
 | **Mất mạng** | Ảnh keyframe BTC không có trong checkout này, nên khung duyệt sống bằng thumbnail + deep link YouTube — mất mạng là **mất khả năng nhìn khung hình**. Đường lùi: duyệt bằng metadata (`title`, `pts_time`, `shot_id`, arm consensus) và **giữ nguyên thứ tự máy** khi không đủ căn cứ. Chuẩn bị trước: stage một bộ keyframe/thumbnail local vào `data/keyframes/<video_id>/<n:03d>.jpg` thì UI tự dùng ảnh local (`keyframe_available`). Đây là **thiếu dữ liệu**, không phải lỗi code. |
 | Banner **STALE REVIEW**, nút xuất bị khoá | Danh sách trên màn hình thuộc query/type khác với ô đang chọn (§3.2). Sửa lại query id/type cho khớp, hoặc bấm Search lại. Không có cách ép xuất — server cũng từ chối. |

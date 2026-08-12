@@ -95,7 +95,7 @@ Codex **không đo đường nền**. Tôi đo:
 ```
 
 Đối chiếu đường nền ghi trong chính docstring của
-[aic_gt_variants.py:3-9](../../scripts/aic_gt_variants.py:3): GT nội bộ cũ — bộ
+[aic_gt_variants.py:3-9](../../../scripts/aic_gt_variants.py:3): GT nội bộ cũ — bộ
 **thật sự** được tạo bằng cách mở ảnh keyframe rồi chép timestamp — có
 **86/100 trùng chính xác keyframe và 100/100 trong vòng 1 frame**.
 
@@ -189,7 +189,7 @@ chấm**. Xem §6.3 — phần chứng minh được lớn hơn Codex kết lu�
 
 Codex xếp P1. Hạ vì:
 
-- **Không có lỗi code.** `rscore_qa` ([scoring.py:225-235](../../backend/aic/scoring.py:225))
+- **Không có lỗi code.** `rscore_qa` ([scoring.py:225-235](../../../backend/aic/scoring.py:225))
   đòi đúng video → đúng frame range → mới gọi matcher. Tôi đo trên chính run 50 câu:
   `co slot dung video=0/25`. Không query nào qua nổi cửa đầu tiên ⇒ matcher **không
   bao giờ được gọi** ⇒ `exact = provisional = 0` là tất yếu toán học, không phải

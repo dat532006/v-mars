@@ -26,7 +26,7 @@ Mỗi mục ghi: **Chặn bởi gì · Ai gỡ được · Acceptance khi gỡ x
 ## Cập nhật 2026-08-07 (đợt 4) — phiên máy có GPU + data đầy đủ
 
 Đo trên máy quán net (RTX 3060 12GB, toàn bộ artifact batch 1 nằm trên H:).
-Chi tiết số liệu và log: [netcafe_session_2026-08-07.md](netcafe_session_2026-08-07.md),
+Chi tiết số liệu và log: [netcafe_session_2026-08-07.md](_archive/netcafe_session_2026-08-07.md),
 raw evidence ở `H:\Datasets\v-mars-out\eval_2026-08-07\` (`results.json` ghi
 argv + exit code + thời gian cho từng lần chạy).
 
@@ -56,7 +56,7 @@ argv + exit code + thời gian cho từng lần chạy).
   hiệu chỉnh lại `shot_id` cho so400m (xem P2-05 bên dưới), fusion cùng công
   thức đạt **0.5040** (122% trần tiếng Anh so400m 0.4140) — ổn định qua
   k∈{1,2,3}, không phải overfit trên 100 query. Chi tiết:
-  [h1_h2_results_2026-08-07.md](h1_h2_results_2026-08-07.md).
+  [h1_h2_results_2026-08-07.md](_archive/h1_h2_results_2026-08-07.md).
 - **Diễn tập offline đạt:** 100 query full pipeline với `HF_HUB_OFFLINE=1`,
   `TRANSFORMERS_OFFLINE=1`, `AIC_OFFLINE=1` → exit 0, coverage 100/100.
 
@@ -168,7 +168,7 @@ liệu/quyết định người**.
 > BTC 2026 đã nói bản chất bài toán "không có nhiều thay đổi so với các năm
 > trước", nên đây là nguồn tốt nhất đang có — nhưng **là luật 2025, chưa phải
 > 2026**. Chi tiết + mức tin cậy từng mục:
-> [aic2025_rules_research_2026-08-08.md](aic2025_rules_research_2026-08-08.md).
+> [aic2025_rules_research_2026-08-08.md](_archive/aic2025_rules_research_2026-08-08.md).
 >
 > **Việc chặn lớn nhất còn lại không phải kỹ thuật:** BTC cam kết công bố
 > phương thức đánh giá và chỉ số chấm điểm **chậm nhất 25/07/2026** (bảng tổng

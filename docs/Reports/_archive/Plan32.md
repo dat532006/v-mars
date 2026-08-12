@@ -27,7 +27,7 @@ Corpus đang có **khớp đúng phạm vi đợt 1 năm ngoái**: 873 video L21
 > của 873 video: **trung vị 2,16 s**, trung bình 2,65 s, tứ phân vị 1,04 / 2,16 /
 > **4,40** s — 4,4 s là tứ phân vị 3, không phải trung vị. Khớp với ghi chú độc
 > lập `tongketfinaltest.md:478` ("56 frame ≈ 2,24 s"). Lệnh kiểm ở
-> [BTC_Real_88_Eval_Final_Report.md](BTC_Real_88_Eval_Final_Report.md).
+> [BTC_Real_88_Eval_Final_Report.md](../BTC_Real_88_Eval_Final_Report.md).
 
 Kết quả mong muốn: **một nhánh duy nhất** nhắm `develop`, có CI chạy thật, và hệ thống
 được chỉnh theo đúng format — trong đó việc bật densify là đòn bẩy điểm lớn nhất còn

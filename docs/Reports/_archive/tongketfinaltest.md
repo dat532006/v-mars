@@ -337,7 +337,7 @@ Ca thiếu bài — bỏ 10 query (q191–q200), manifest vẫn khai 100:
 
 Gộp với luật 2025 — lượt **cuối** được tính (`Force_Last`), và nộp sai định dạng vẫn tiêu 1 trong 3 lượt — một lượt chạy rớt query giữa chừng sẽ **qua cổng kiểm** rồi phá điểm. Đây là rủi ro vận hành nặng hơn mọi con số điểm trong tài liệu này.
 
-**Chưa vá.** Đổi warning thành error là đổi ngữ nghĩa cổng trên nhánh PR đang review, trùng đúng mục "Quyền sở hữu query manifest cho profile `--prequal`" mà [Problem.md](Problem.md) đã xếp Nhóm C (cần người quyết). Ba lựa chọn: (a) hard-error khi thiếu file · (b) thêm cờ `--require-complete` như `aic_apply_answers` đã có · (c) giữ nguyên + checklist đếm file thủ công. Đề xuất **(b)** — không phá test cũ, đêm thi vẫn có gate cứng.
+**Chưa vá.** Đổi warning thành error là đổi ngữ nghĩa cổng trên nhánh PR đang review, trùng đúng mục "Quyền sở hữu query manifest cho profile `--prequal`" mà [Problem.md](../Problem.md) đã xếp Nhóm C (cần người quyết). Ba lựa chọn: (a) hard-error khi thiếu file · (b) thêm cờ `--require-complete` như `aic_apply_answers` đã có · (c) giữ nguyên + checklist đếm file thủ công. Đề xuất **(b)** — không phá test cũ, đêm thi vẫn có gate cứng.
 
 ### 11.2 §3.5 — Chunking trên so400m: CÓ ĂN, và nó lật §8.4
 
@@ -418,7 +418,7 @@ Bằng chứng bổ trợ: **đỉnh k dịch** từ 3 sang 5 (`k=5 → 0.5600`)
 
 > ⚠️ **Đính chính trong phiên:** ban đầu tôi kết luận mức tăng của time-gap là "ảo/khai thác GT", căn cứ vào ô `midpoint w2.0 = 0.0000`. Kết luận đó **quá nặng**: time-gap có tăng thật ở `random w2.0` (+0.018), thậm chí nhiều hơn cosine. Cách đọc đúng nằm ở §11.5.
 
-**Phát hiện phụ cho [Problem.md](Problem.md) P2-05:** ở mức 8 s tham số time-gap **gần như trơ** — `gap=12` cho *đúng* 80.776 shot y hệt `gap=8`; ngưỡng cosine mới là thứ chi phối. Nó chỉ bắt đầu tác động dưới ~8 s, và vùng đó đã chứng minh là vùng bẫy.
+**Phát hiện phụ cho [Problem.md](../Problem.md) P2-05:** ở mức 8 s tham số time-gap **gần như trơ** — `gap=12` cho *đúng* 80.776 shot y hệt `gap=8`; ngưỡng cosine mới là thứ chi phối. Nó chỉ bắt đầu tác động dưới ~8 s, và vùng đó đã chứng minh là vùng bẫy.
 
 ### 11.4 §8.2 `SHOT_COS` — đường cong đầy đủ và cách đọc đúng
 
@@ -497,7 +497,7 @@ Bài nộp thiếu query vẫn VALID exit 0. Gộp với `Force_Last` + "sai đ�
 | **b** | **Thêm cờ `--require-complete`** (mirror `aic_apply_answers --require-complete` đã có) | ✅ **Đề xuất** — không phá test cũ, đêm thi vẫn có gate cứng |
 | c | Giữ nguyên code + checklist thủ công đếm file trước upload | Rẻ nhất, nhưng phụ thuộc con người lúc 2 giờ sáng |
 
-Trùng mục "Quyền sở hữu query manifest cho profile `--prequal`" mà [Problem.md](Problem.md) đã xếp **Nhóm C**.
+Trùng mục "Quyền sở hữu query manifest cho profile `--prequal`" mà [Problem.md](../Problem.md) đã xếp **Nhóm C**.
 
 ### 12.2 🟡 Đổi mặc định `--query-chunking` cho nhánh raw-VI (từ §11.2)
 
@@ -526,7 +526,7 @@ Phiên này chỉ ghi vào file này, **không sửa file của người khác**
 | File | Cần sửa gì |
 |---|---|
 | [FinalTest.md](FinalTest.md) | §0 rủi ro #1 · §2 tường RAM · §3.1 thiếu CLIP text tower · §3.3 đánh dấu đã xác nhận |
-| [Problem.md](Problem.md) | Thêm `## Cập nhật 2026-08-09 (đợt 6)`: rủi ro #1 đóng · **P0-05 residual đóng hẳn** (`objects.meta.json` có, coverage 873/873) · P2-05 nay có số ablation thật · phân loại lại chặn H3 |
+| [Problem.md](../Problem.md) | Thêm `## Cập nhật 2026-08-09 (đợt 6)`: rủi ro #1 đóng · **P0-05 residual đóng hẳn** (`objects.meta.json` có, coverage 873/873) · P2-05 nay có số ablation thật · phân loại lại chặn H3 |
 | `docs/Evaluation/experiment_log.md` | Entry `## 2026-08-09` theo VibeCode Bước 6 |
 
 Đề xuất với `FinalTest.md`: **chỉ chèn con trỏ** "đã xác nhận 2026-08-09, xem `tongketfinaltest.md`" thay vì viết lại nội dung của tác giả — giữ bản gốc để đối chiếu, nhưng không để người đọc sau tin nhầm rủi ro #1.
@@ -535,7 +535,7 @@ Phiên này chỉ ghi vào file này, **không sửa file của người khác**
 
 - `runs/` **không nằm trong `.gitignore`** → toàn bộ CSV output đang hiện thành untracked.
 - Phiên này **chưa commit gì**. File mới trong `data/`: `aic_corpus_so400m_reshot/`, `aic_corpus/objects.meta.json`, `eval/variants/` (6 file GT).
-- [build_aic_objects.py](../../pipelines/build_aic_objects.py) ghi đè **không atomic** (truncate rồi ghi dần 66 phút) trong khi `backend/aic/atomic_io.py` có sẵn helper — đáng mở finding riêng.
+- [build_aic_objects.py](../../../pipelines/build_aic_objects.py) ghi đè **không atomic** (truncate rồi ghi dần 66 phút) trong khi `backend/aic/atomic_io.py` có sẵn helper — đáng mở finding riêng.
 
 ### 12.8 ⛔ Không thuộc phạm vi kỹ thuật
 
@@ -555,4 +555,4 @@ Phiên này chỉ ghi vào file này, **không sửa file của người khác**
 - [h1_h2_results_2026-08-07.md](h1_h2_results_2026-08-07.md) — nguồn của 0.4880 → 0.5040
 - [netcafe_session_2026-08-07.md](netcafe_session_2026-08-07.md) — phiên GPU, nguồn của các trần EN
 - [aic2025_rules_research_2026-08-08.md](aic2025_rules_research_2026-08-08.md) — luật 2025 (Codabench)
-- [Problem.md](Problem.md) — blocker + acceptance; P0-05 residual nay đóng được (§3.2)
+- [Problem.md](../Problem.md) — blocker + acceptance; P0-05 residual nay đóng được (§3.2)

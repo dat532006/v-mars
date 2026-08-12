@@ -450,7 +450,7 @@ sống toàn bộ). Cả hai đều vừa 3 hay 4 tiếng.
 
 ## 7.4 Sản phẩm bàn giao
 
-[`AIC_Operator_Runbook.md`](AIC_Operator_Runbook.md) — quy trình máy kèm số đo, trình tự
+[`AIC_Operator_Runbook.md`](../AIC_Operator_Runbook.md) — quy trình máy kèm số đo, trình tự
 cổng kiểm, các chế độ suy giảm và checklist trước upload. Sổ tay người (vai trò, ngân
 sách phút, thang sửa truy vấn) vẫn thuộc Plan4GB U8.
 
