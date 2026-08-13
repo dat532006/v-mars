@@ -45,6 +45,7 @@ import argparse
 import json
 import sys
 import time
+from collections.abc import Iterable
 from pathlib import Path
 
 import numpy as np
@@ -58,11 +59,19 @@ from backend.aic.encoder import (  # noqa: E402
     MultilingualClipTextEncoder,
     SiglipTextEncoder,
 )
+from backend.aic.lexical import tokenize  # noqa: E402
+from backend.aic.media_info import DEFAULT_MEDIA_INFO_DIR, MediaInfoStore  # noqa: E402
 from backend.aic.query_lang import (  # noqa: E402
     event_texts,
+    query_texts,
     summarize_query_languages,
 )
-from backend.aic.retrieval import Candidate  # noqa: E402
+from backend.aic.retrieval import (  # noqa: E402
+    DEFAULT_LEXICAL_MODE,
+    METADATA_BOOST_WEIGHT,
+    Candidate,
+    metadata_boost,
+)
 from backend.aic.scoring import TrakeAnswer  # noqa: E402
 from backend.aic.service import build_encoder, require_vietnamese_capable  # noqa: E402
 from backend.aic.submission import export_answers_aic_ranked_csv  # noqa: E402
@@ -133,25 +142,80 @@ def dp_align(event_scores: np.ndarray) -> tuple[float, list[int]]:
     return best_score, path
 
 
+def metadata_prior(
+    media: MediaInfoStore,
+    video_ids: Iterable[str],
+    lexical_text: str,
+    mode: str = DEFAULT_LEXICAL_MODE,
+) -> dict[str, float]:
+    """BM25 of the query's **Vietnamese** text against each video's BTC metadata.
+
+    Same channel ``retrieval.search_candidates`` already gives KIS, exposed
+    per-video so TRAKE stage 1 can use it too. Values are in ``[0, 1]``.
+
+    The text must be Vietnamese. BTC's ``media-info`` titles/descriptions are
+    Vietnamese, so scoring the machine-translated ``events_en`` against them
+    does not merely fail to help, it actively misleads: measured on the two
+    BTC TRAKE queries whose video is known, ``events_en`` ranks the target
+    328/873 (r1q18) and 794/873 (r1q04) — worse than chance — because the only
+    tokens that survive translation are ones like "the"/"moment" that match
+    the L21 news boilerplate. The same queries' Vietnamese text ranks them
+    4/873 and 29/873. This is why ``run_trake_query`` takes ``lexical_text``
+    separately from ``events`` instead of reusing the event strings.
+    """
+    tokens = set(tokenize(lexical_text))
+    if not tokens:
+        return {}
+    return {vid: metadata_boost(tokens, media, vid, mode=mode) for vid in video_ids}
+
+
 def rank_candidate_videos(
     scores_all: np.ndarray,
     by_video: dict[str, list[CorpusRow]],
     n_events: int,
     stage1_videos: int,
+    prior: dict[str, float] | None = None,
+    prior_weight: float = 0.0,
 ) -> list[tuple[str, float, list[int]]]:
     """Stage-1 prefilter + stage-1b exact DP re-rank.
 
     Returns ``(video_id, dp_score, dp_path)`` sorted best-first, limited to
     videos with a valid path (dp_score finite). ``dp_path`` indexes into that
     video's own row list from ``by_video`` (already sorted by ``n``).
+
+    ``prior`` is an optional per-video score in ``[0, 1]`` (see
+    ``metadata_prior``) folded into *both* the cheap prefilter and the DP
+    re-rank as ``n_events * prior_weight * prior[video]``. Three properties
+    matter:
+
+    * **Both stages, or neither.** Boosting only the prefilter would surface
+      the video into the top-``stage1_videos`` window and then let the DP drop
+      it again — no net effect on what gets served.
+    * **Scaled by ``n_events``.** Both stage-1 scores are a *sum over events*
+      of a cosine, while KIS boosts a *single* cosine by
+      ``METADATA_BOOST_WEIGHT``. Multiplying by ``n_events`` keeps
+      ``prior_weight`` on the same per-event scale as the KIS knob, so the two
+      channels stay comparable across query types.
+    * **Constant per video**, so it shifts videos against each other without
+      changing which frame path the DP picks inside any one video.
+
+    ``prior_weight=0.0`` (the default) is a no-op and leaves every existing
+    result byte-identical.
     """
+    prior = prior or {}
+    offset = (
+        {vid: n_events * prior_weight * value for vid, value in prior.items()}
+        if prior_weight
+        else {}
+    )
+
     quick_scores: list[tuple[str, float]] = []
     for video_id, rows in by_video.items():
         if len(rows) < n_events:
             continue  # cannot possibly host a strictly-increasing N-path
         idx = [r.row for r in rows]
         sub = scores_all[idx, :]
-        quick_scores.append((video_id, float(sub.max(axis=0).sum())))
+        quick_scores.append((video_id, float(sub.max(axis=0).sum()) + offset.get(video_id, 0.0)))
 
     quick_scores.sort(key=lambda t: t[1], reverse=True)
     top_videos = quick_scores[:stage1_videos]
@@ -164,7 +228,7 @@ def rank_candidate_videos(
         dp_score, path = dp_align(sub)
         if dp_score == float("-inf"):
             continue
-        ranked.append((video_id, dp_score, path))
+        ranked.append((video_id, dp_score + offset.get(video_id, 0.0), path))
 
     ranked.sort(key=lambda t: t[1], reverse=True)
     return ranked
@@ -254,6 +318,9 @@ def run_trake_query(
     density: int = 1,
     hedge_videos: int = DEFAULT_HEDGE_VIDEOS,
     min_slots_per_video: int = 0,
+    media: MediaInfoStore | None = None,
+    lexical_text: str = "",
+    prior_weight: float = 0.0,
 ) -> list[TrakeAnswer]:
     n_events = len(events)
     if n_events == 0:
@@ -262,7 +329,13 @@ def run_trake_query(
     event_vecs = encoder.encode(events)  # (N, 512), L2-normalized
     scores_all = corpus.features @ event_vecs.T  # (rows, N)
 
-    ranked_videos = rank_candidate_videos(scores_all, by_video, n_events, stage1_videos)
+    prior: dict[str, float] | None = None
+    if media is not None and prior_weight and lexical_text.strip():
+        prior = metadata_prior(media, by_video.keys(), lexical_text)
+
+    ranked_videos = rank_candidate_videos(
+        scores_all, by_video, n_events, stage1_videos, prior=prior, prior_weight=prior_weight
+    )
     if not ranked_videos:
         return []
 
@@ -291,6 +364,14 @@ def main() -> None:
         "--event", action="append", help="ad hoc: repeat --event '...' per moment, in order"
     )
     parser.add_argument("--query-id", default="t_adhoc")
+    parser.add_argument(
+        "--lexical-text",
+        default="",
+        help="ad hoc: Vietnamese text scored against BTC media-info when "
+        "--stage1-metadata-weight is on. The batch path takes this from each "
+        "entry's query_vi automatically; there is no sane default here because "
+        "--event strings are usually the translated English ones.",
+    )
     parser.add_argument("--corpus-dir", default=str(DEFAULT_CORPUS_DIR))
     parser.add_argument(
         "--skip-corpus-hash-check",
@@ -347,6 +428,25 @@ def main() -> None:
         "re-rank never surfaces.",
     )
     parser.add_argument(
+        "--stage1-metadata-weight",
+        type=float,
+        default=0.0,
+        help="fold BTC media-info BM25 into stage-1 video selection, per event "
+        f"(0.0 = off, the default and byte-identical to today; KIS uses "
+        f"{METADATA_BOOST_WEIGHT} on a single cosine). TRAKE stage 1 is currently "
+        "pure vision, which is why it misses both BTC TRAKE queries whose video "
+        "metadata identifies uniquely: on r1q18 the title 'CỦ NĂNG OM NẤM CHAY' "
+        "is the only one of 873 containing 'củ năng', yet the vision prefilter "
+        "ranks it 150/873. Scored against the Vietnamese query text only — see "
+        "metadata_prior. UNVALIDATED: no weight has been measured against real "
+        "TRAKE ground truth, and there is none yet (B1/B2).",
+    )
+    parser.add_argument(
+        "--media-info-dir",
+        default=str(DEFAULT_MEDIA_INFO_DIR),
+        help="BTC media-info directory feeding --stage1-metadata-weight",
+    )
+    parser.add_argument(
         "--ranking",
         choices=RANKING_STRATEGIES,
         default="hamming",
@@ -374,6 +474,18 @@ def main() -> None:
             f"--min-slots-per-video {args.min_slots_per_video} x "
             f"({args.hedge_videos} - 1) reserved videos leaves the top video "
             f"nothing of the {MAX_SLOTS} slots"
+        )
+
+    if args.stage1_metadata_weight < 0:
+        parser.error("--stage1-metadata-weight must be >= 0")
+    # Same class of silent no-op as the --density/--hedge pair below: the flag is
+    # accepted, the run succeeds, and the prior is never applied because there is
+    # no Vietnamese text to score. Say so instead.
+    if args.stage1_metadata_weight and args.event and not args.lexical_text.strip():
+        parser.error(
+            "--stage1-metadata-weight needs --lexical-text on the ad-hoc --event path: "
+            "the metadata prior scores Vietnamese query text against BTC media-info, "
+            "and --event strings carry none. Without it the prior would silently be a no-op."
         )
 
     if args.density > 1:
@@ -413,6 +525,14 @@ def main() -> None:
     # the so400m corpus used to search a 1152-d space with 512-d query vectors.
     encoder = build_encoder(args.encoder, corpus)
 
+    media: MediaInfoStore | None = None
+    if args.stage1_metadata_weight:
+        media = MediaInfoStore.load(args.media_info_dir)
+        print(
+            f"[aic_trake] stage-1 metadata prior ON: weight {args.stage1_metadata_weight} "
+            f"per event over {len(media)} media-info docs (UNVALIDATED, no TRAKE GT)"
+        )
+
     query_answers: dict[str, list] = {}
 
     if args.event:
@@ -429,6 +549,9 @@ def main() -> None:
             density=args.density,
             hedge_videos=args.hedge_videos,
             min_slots_per_video=args.min_slots_per_video,
+            media=media,
+            lexical_text=args.lexical_text or "",
+            prior_weight=args.stage1_metadata_weight,
         )
         dt = time.time() - t0
         print(f"[aic_trake] {args.query_id}: {len(answers)} slots in {dt:.2f}s")
@@ -462,6 +585,12 @@ def main() -> None:
                 density=args.density,
                 hedge_videos=args.hedge_videos,
                 min_slots_per_video=args.min_slots_per_video,
+                media=media,
+                # Vietnamese only, by the same rule the KIS path uses: BTC's
+                # media-info is Vietnamese, and metadata_prior documents how
+                # badly the translated events score against it.
+                lexical_text=query_texts(entry).lexical_text,
+                prior_weight=args.stage1_metadata_weight,
             )
             query_answers[qid] = answers
             print(f"[aic_trake] {qid}: {len(answers)} slots ({len(events)} events)")

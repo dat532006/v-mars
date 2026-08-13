@@ -116,6 +116,117 @@ class RankCandidateVideosTests(unittest.TestCase):
         self.assertEqual(ranked, [])
 
 
+class Stage1MetadataPriorTests(unittest.TestCase):
+    """B3: the metadata prior on stage-1 video selection.
+
+    TRAKE stage 1 is pure vision, which is why it misses both BTC TRAKE queries
+    whose media-info title identifies the video uniquely (r1q18's 'CỦ NĂNG OM
+    NẤM CHAY' is 1/873, and the vision prefilter still ranks it 150/873).
+    """
+
+    def _fixture(self):
+        rng = np.random.default_rng(11)
+        by_video: dict[str, list[CorpusRow]] = {}
+        scores_all = rng.normal(size=(30, 3)).astype(np.float32) * 0.01
+        cursor = 0
+        for video_id in ("v1", "v2", "v3"):
+            video_rows = []
+            for i in range(10):
+                r = _row(cursor, video_id, i + 1, i * 10)
+                video_rows.append(r)
+                cursor += 1
+            by_video[video_id] = video_rows
+        # v1 wins on vision by a clear margin.
+        for j, local_i in enumerate([1, 5, 8]):
+            scores_all[by_video["v1"][local_i].row, j] = 1.0
+        for j, local_i in enumerate([0, 4, 7]):
+            scores_all[by_video["v3"][local_i].row, j] = 0.5
+        return scores_all, by_video
+
+    def test_zero_weight_is_byte_identical_to_no_prior(self) -> None:
+        """The default must leave every existing TRAKE result untouched."""
+        scores_all, by_video = self._fixture()
+        baseline = rank_candidate_videos(scores_all, by_video, 3, stage1_videos=5)
+        with_prior = rank_candidate_videos(
+            scores_all,
+            by_video,
+            3,
+            stage1_videos=5,
+            prior={"v3": 1.0, "v2": 1.0},
+            prior_weight=0.0,
+        )
+        self.assertEqual(baseline, with_prior)
+
+    def test_prior_can_overturn_the_vision_winner(self) -> None:
+        """A large enough prior promotes the metadata-identified video."""
+        scores_all, by_video = self._fixture()
+        self.assertEqual(rank_candidate_videos(scores_all, by_video, 3, 5)[0][0], "v1")
+        ranked = rank_candidate_videos(
+            scores_all, by_video, 3, stage1_videos=5, prior={"v3": 1.0}, prior_weight=1.0
+        )
+        self.assertEqual(ranked[0][0], "v3")
+
+    def test_prior_reaches_the_prefilter_not_only_the_dp(self) -> None:
+        """With a narrow stage-1 window the prior must still surface the video.
+
+        Boosting only the DP would be useless: a video the prefilter cuts never
+        reaches the DP at all. ``stage1_videos=1`` is the sharpest form of that
+        test — only the single best *prefilter* score survives.
+        """
+        scores_all, by_video = self._fixture()
+        ranked = rank_candidate_videos(
+            scores_all, by_video, 3, stage1_videos=1, prior={"v3": 1.0}, prior_weight=1.0
+        )
+        self.assertEqual([v for v, _s, _p in ranked], ["v3"])
+
+    def test_prior_does_not_change_the_chosen_frame_path(self) -> None:
+        """The prior is constant per video, so it reorders videos, not frames."""
+        scores_all, by_video = self._fixture()
+        base = {v: p for v, _s, p in rank_candidate_videos(scores_all, by_video, 3, 5)}
+        boosted = {
+            v: p
+            for v, _s, p in rank_candidate_videos(
+                scores_all, by_video, 3, 5, prior={"v3": 1.0}, prior_weight=1.0
+            )
+        }
+        self.assertEqual(base, boosted)
+
+    def test_metadata_prior_rejects_nothing_and_scores_vietnamese(self) -> None:
+        from scripts.aic_trake import metadata_prior
+
+        class _Info:
+            def __init__(self, text: str) -> None:
+                self.search_text = text
+                self.title = text
+
+        class _Store:
+            def __init__(self, docs: dict[str, str]) -> None:
+                self.infos = {k: _Info(v) for k, v in docs.items()}
+                from backend.aic.lexical import BM25Index
+
+                self.bm25 = BM25Index(docs)
+
+            def get(self, video_id: str):
+                return self.infos.get(video_id)
+
+        store = _Store(
+            {
+                "v1": "CỦ NĂNG OM NẤM CHAY MÓN NGON MỖI NGÀY",
+                "v2": "TIM HEO XÀO MĂNG TÂY MÓN NGON MỖI NGÀY",
+                "v3": "BÁNH RÁN TRÁI CÂY MÓN NGON MỖI NGÀY",
+            }
+        )
+        prior = metadata_prior(store, ["v1", "v2", "v3"], "cắt củ năng và nấm")
+        self.assertEqual(set(prior), {"v1", "v2", "v3"})
+        self.assertGreater(prior["v1"], prior["v2"])
+        self.assertGreater(prior["v1"], prior["v3"])
+
+    def test_metadata_prior_is_empty_for_blank_text(self) -> None:
+        from scripts.aic_trake import metadata_prior
+
+        self.assertEqual(metadata_prior(object(), ["v1"], "   "), {})
+
+
 class Stage2EventCandidatesTests(unittest.TestCase):
     def test_windows_respect_dp_path_boundaries(self) -> None:
         rows = [_row(i, "v1", i + 1, i * 10) for i in range(10)]
