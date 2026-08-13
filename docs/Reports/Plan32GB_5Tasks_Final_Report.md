@@ -714,7 +714,7 @@ test của nó). Nên gate frontend **đã chạy thật** — số ở §11.H.
 | B2 | Chấm điểm TRAKE | **BLOCKED bởi B1** | Không có GT TRAKE → không có Final Score TRAKE nào trong báo cáo này. "L26_V194 vào slot 71" là sự thật về slot, không phải điểm. |
 | B3 | `r1q18 → L26_V012` vào slot | **CHƯA XONG** | Hạng 150/873 ở prefilter. Đây là lỗi retrieval thật, không phải lỗi chia slot. Cờ mới không cứu được và tôi không giả vờ là cứu được. |
 | B4 | Cổng parity keyframe (`aic_frame_probe verify`) | **BLOCKED_EXTERNAL** | Video đã về (§2) nên lý do cũ hết hiệu lực, nhưng **kho ảnh keyframe ~200 GB chưa có trong checkout** → exit 2, `parity UNVERIFIED`. Đã sửa runbook cho đúng lý do mới. |
-| B5 | Chênh lệch latency 1,9× so với runbook | **CHƯA GIẢI THÍCH ĐƯỢC** | §7.2b. Số mới đã vào runbook kèm cảnh báo; nguyên nhân chưa truy ra. Giả thuyết screensaver **không đủ**: cùng ngày, NMT chỉ chậm 1,25× (§7.3) — một nguồn nhiễu CPU dùng chung lẽ ra phải kéo cả hai xuống gần bằng nhau. |
+| B5 | Chênh lệch latency 1,9× so với runbook | **ĐÃ GIẢI THÍCH (2026-08-13); thủ phạm chưa chỉ đích danh** | `docs/Reports/B5_latency_1p9x_diagnosis.md`. Không phải hệ thống chậm đi — **trung vị bị nhiễm**: 18/100 câu chạy sạch đạt **0,64×** số cũ (nhanh hơn), 82 câu dính đợt tranh CPU đạt 1,96×; tốc độ nền hai lần đo bằng nhau (**0,98×**). Lập luận "1,9× vs 1,25× nên không cùng nguyên nhân" **sai tiền đề**: nó giả định nhiễu chạy liên tục; với nhiễu theo đợt, lần chạy dài gấp 4,9 lần pha loãng thành tỉ lệ nhỏ hơn — hai tỉ lệ khác nhau là *dự đoán* của giả thuyết. Còn mở: tiến trình nào. Đã vá lỗ hổng đo (`started_at` per-query + `aic_cpu_sentinel.ps1` + `b5_join.py`). |
 | B9 | Chi phí **dịch live** | **CHƯA ĐO ĐƯỢC** | `aic_service_bench --allow-nmt` trả `by_translation_source: cache` cho cả 20/20 câu → đo trúng đường cache, không phải đường NMT (§7.3). Số live duy nhất vẫn là n=6 cũ trong runbook. Muốn đo thật phải xoá cache dịch trước. Không ảnh hưởng quyết định precompute (NMT precompute đã đo thật và đắt gấp ~4,9 lần retrieval). |
 | B6 | GT BTC-real chỉ **12** dòng KIS (9 trước R7) | **PARTIAL, cố ý** | Plan mong 20–30 dòng. R7 thêm 3 dòng bằng decode + nhìn tận mắt, loại 4 ứng viên. Metadata đã cạn (quét 873 file media-info cho danh từ đặc trưng → 0 kết quả), đường còn lại tốn người và kéo theo thiên lệch engine. Sổ đầy đủ 88 câu: `data/eval/gt_annotation_queue.jsonl` (12 accepted / 2 blocked / 5 rejected / 69 open). |
 | B7 | Thiên lệch chọn mẫu của điểm trên GT thật | **VẪN MỞ — R8 đã đo và dựng xong giao thức, chưa có phán quyết mù nào** | **12/12** video GT đều là video engine rank 1 (§3.3), nên 0,7833 là **chẩn đoán có điều kiện**. R8 (`docs/Reports/B7_Blind_GT_Protocol.md`) tách ba thiên lệch và đo từng cái: **chọn mẫu** là phần đắt (cùng run, đổi mẫu số 12→81 câu thì fused rơi 0,7833 → **0,1160**; khoảng thật `[0,116–0,968]`); **neo** đo ra không quyết định (6/12 câu frame rank-1 nằm ngoài cửa sổ GT, r1q14 trượt cả top-100); **pool** đã bẻ luôn phép so arm (arm1 chấm 0,3000 trên GT do fused sinh ra). Công cụ `scripts/aic_gt_blind.py` + vòng r1 pre-register (`runs/blind_r1/`, seed 20260813, 25 câu, 321 điểm vào). Còn lại: chấm 321 điểm vào — **cần máy có `D:/AIC_Videos`**. |
@@ -747,7 +747,7 @@ Long pole đã đóng. Cổng parity keyframe vẫn UNVERIFIED nhưng vì lý do
 | 2b — mở rộng GT | **PARTIAL** | 12 dòng thật thay vì 20–30, kèm sổ audit 88 câu. Thiếu số lượng, không thiếu tính trung thực. |
 | 3 — Stage-1 rồi density | **PARTIAL** | `r1q04` vào slot được nhờ cờ mới; `r1q18` **không** (lỗi retrieval thật). Không chấm được điểm TRAKE (B2). Density bị bác bỏ **và** phát hiện nó xoá hedge — R7 thêm cảnh báo runtime cho đúng tổ hợp cờ đó. |
 | 4 — dry-run nộp bài | **PASS sau khi sửa P1 ở R7** | `valid: true`, 0 `missing_queries`, 100 file đúng tên/đúng số dòng/không header/UTF-8, mọi cổng an toàn thử cả chiều hỏng. Trước R7 `upload_ready` **không** kiểm frame provenance (F-PROV-001) — nay có, và có 6 gói thật chứng minh (§11.D). |
-| 5 — latency | **PASS, kèm hai cảnh báo** | Có số thật cho CLI nguội, service nóng và precompute NMT; chốt **precompute** có số đỡ lưng (NMT 13,43 s/câu vs retrieval 2,74 s/câu — đắt gấp ~4,9 lần). Cảnh báo: chậm hơn số cũ 1,9× **chưa giải thích được** (B5), và chi phí dịch **live** vẫn chưa đo được (B9). |
+| 5 — latency | **PASS, kèm một cảnh báo** | Có số thật cho CLI nguội, service nóng và precompute NMT; chốt **precompute** có số đỡ lưng (NMT 13,43 s/câu vs retrieval 2,74 s/câu — đắt gấp ~4,9 lần). Cảnh báo cũ "chậm 1,9× chưa giải thích được" (B5) **đã đóng ở R9**: là trung vị bị nhiễm, không phải hồi quy — nền hai lần đo bằng nhau (0,98×). Còn lại một cảnh báo: chi phí dịch **live** vẫn chưa đo được (B9). |
 
 ### Ba điều quan trọng nhất rút ra
 
@@ -910,7 +910,7 @@ máy kia chậm.
 | 2b — mở rộng GT | PARTIAL | **PARTIAL** | 12/20–30; sổ audit 88 câu công khai lý do 69 câu còn `open` |
 | 3 — Stage-1 vs density | PARTIAL | **PARTIAL** | thêm cảnh báo runtime density-xoá-hedge; `r1q18` vẫn hỏng (B3) |
 | 4 — dry-run nộp bài | PASS | **PASS sau khi sửa P1** | `upload_ready` nay gồm provenance; 6 gói âm chứng minh |
-| 5 — latency | PASS + 2 cảnh báo | **PASS + 2 cảnh báo** | không đổi; B5/B9 vẫn mở |
+| 5 — latency | PASS + 2 cảnh báo | **PASS + 1 cảnh báo (R9)** | B5 đóng ở R9 (nhiễu, không phải hồi quy); B9 vẫn mở |
 
 ### 11.G Blocker B1–B9
 
@@ -920,7 +920,7 @@ máy kia chậm.
 | B2 | **BLOCKED bởi B1** | Vẫn không có Final Score TRAKE nào. |
 | B3 | **CHƯA XONG** | `r1q18 → L26_V012` hạng 150/873 ở prefilter. Lỗi retrieval thật. |
 | B4 | **BLOCKED_EXTERNAL** | Kho ảnh keyframe ~200 GB chưa có → exit 2, `parity UNVERIFIED`. |
-| B5 | **CHƯA GIẢI THÍCH ĐƯỢC** | Chênh 1,9×. R7 không điều tra thêm; không đóng. |
+| B5 | **ĐÃ GIẢI THÍCH; thủ phạm chưa chỉ đích danh** | R9 (13/8) phân rã lại từ artifact có sẵn: 1,9× là trung vị bị nhiễm, không phải hồi quy. Nền 0,98×, nhóm sạch 0,64×. Chi tiết + giới hạn: `B5_latency_1p9x_diagnosis.md`. |
 | B6 | **PARTIAL, cố ý** | 12 dòng KIS + sổ audit 88 câu. |
 | B7 | **VẪN MỞ — R8 đo xong, chưa chấm mù** | 12/12 rank-1. Đổi mẫu số 12→81: **0,7833 → 0,1160**. Giao thức + vòng r1 đã pre-register: `B7_Blind_GT_Protocol.md`. |
 | B8 | **RESOLVED** | Đã commit + PR #63. |
@@ -1039,8 +1039,12 @@ Không phải `PASS`, và không phải `REQUIRES_FURTHER_FIX`:
 - **P2/P3 đóng về mặt kỹ thuật và câu chữ, nhưng hai P2 vẫn để lại nợ thật:** GT còn 12/20–30
   dòng (F-GT-003 → B6) và điểm 0,7833 vẫn là **chẩn đoán có điều kiện** trên tập engine tự
   tìm ra (F-GT-001 → B7). Cả hai được ghi thẳng, không được trình bày như đã xong.
-- **7/9 blocker còn mở**, trong đó B1/B2 nhiều khả năng **không bao giờ** đóng được bằng
-  công sức nội bộ, B4/B9 là `BLOCKED_EXTERNAL`, B5 chưa truy ra nguyên nhân.
+- **7/9 blocker còn mở tại R8**, trong đó B1/B2 nhiều khả năng **không bao giờ** đóng được
+  bằng công sức nội bộ, B4/B9 là `BLOCKED_EXTERNAL`, B5 chưa truy ra nguyên nhân.
+  **Cập nhật R9 (2026-08-13): B5 đóng → còn 6/9.** Đóng được **không phải** bằng phép đo
+  mới mà bằng cách đọc lại artifact đã có: cả hai lần đo đều ghi per-query per-arm, đủ để
+  tách "máy bị quấy" khỏi "hệ thống chậm đi" mà không cần chạm vào máy 32 GB. Bài học ghi
+  lại vì nó lặp được: **trước khi xin phép đo mới, kiểm xem dữ liệu đã có trả lời được chưa.**
 - **Máy đo từng hết sạch dung lượng giữa chừng** (0 GB / 300 GB), làm 2 test env-check đỏ và
   làm `git commit` chết. Đã dọn 6,21 GB rác bộ cài và chạy lại: `816 passed, rc=0`. Ghi ra
   vì nó là một sự thật về **máy đang dùng để đo mọi số trong báo cáo này**, không phải một

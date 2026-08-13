@@ -511,3 +511,14 @@ f079d9a959b9141b36f75c0fa7969dca7fe81a000c9ce98e8d657604bc241e61 *runs/blind_r1/
 5f3a651494fe1817eb2a63011ddd375254d2c06ee8c4d9293de0ba41a07c7878 *runs/blind_r1/worksheet.jsonl
 86d1a8f5cdb28debc077c4bfedaf63ea3560ea81adfeef6862c4fd4dff100a36 *runs/blind_r1/key.jsonl
 364f7fef8ad9fb39f5b4187aef54d1074f54153a4f5701acc2c70a16a23657a3 *runs/blind_r1/probe_commands.txt
+# --- R9 / B5: phân rã độ chậm 1,9× (docs/Reports/B5_latency_1p9x_diagnosis.md).
+# Hai file .txt là output thật của hai script ngay cạnh, chạy trên artifact đã có
+# — không đo lại gì. Hash cả script lẫn output vì kết luận "1,9× là nhiễu chứ
+# không phải hồi quy" đứng hoàn toàn trên phép chia đó: đổi script mà không đổi
+# kết luận là chuyện phải nhìn thấy được. b5_join.py chưa có output để hash (cần
+# sentinel chạy trên máy 32 GB, xem §5 của báo cáo).
+a039828dbfe491b76799a6ec2a48fba0312efe167a006ddfba013904bfe0bf6a *runs/latency/b5_decompose.py
+4ce254614e2e645dac35eb2939fb41f5d390d2876a29d1c19c3ca24e1a200c30 *runs/latency/b5_isolate.py
+7fa61446fdf205729fdc536a93a6cc52e74924c7c898f0b9f5d47095ffbbd5e7 *runs/latency/b5_join.py
+baac7b207a62d0a77a63b20fb1263e120e1d665b88ed5943c7e18f2f2c70305b *runs/latency/b5_decompose.txt
+b9025ce057ed62b81abaabecca4b188bc98bb6ddc7c0a007fdc90779074471cb *runs/latency/b5_isolate.txt

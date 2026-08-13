@@ -1,0 +1,39 @@
+== T1. Ti le tung arm, tach nhom SACH va nhom NHIEM ==
+nen toc do tot nhat cua lan MOI: 1353 ms; moc sach <= 1691 ms
+nhom SACH 18 cau | nhom NHIEM 82 cau
+
+arm        CU p50   SACH p50   ti le   |  NHIEM p50   ti le
+arm1          105         75    0.71   |        132    1.26
+arm2          434        309    0.71   |        874    2.01
+arm3          952        598    0.63   |       1971    2.07
+server       1539        983    0.64   |       3015    1.96
+
+doi chung — nen toc do tot nhat cua lan CU: 1382 ms (MOI: 1353 ms, ti le nen 0.98)
+  -> nen la toc do khi may ranh. Hai nen bang nhau = may van con kha nang chay nhanh nhu cu.
+
+== T2. Trong cung mot cau, ba arm co cham dong thoi khong? ==
+  cau NHIEM co CA BA arm cham (>1,3x nen):        63/82
+  cau NHIEM chi hai arm so400m cham, arm1 binh thuong: 19/82
+  ca ba cung cham = nguon ngoai chiem CPU; chi so400m cham = loi model.
+
+== T3. Duong client->server (HTTP + json, gan nhu khong compute) ==
+  CU        p50   16.4 ms
+  MOI SACH  p50  107.0 ms  (6.52x)
+  MOI NHIEM p50   73.4 ms  (4.48x)
+  duong nay khong chay model. No cham theo = CPU bi giat o muc he dieu hanh,
+  khong phai retrieval cham.
+
+== Quy trach 106,4 s cham them ==
+  nhom SACH  (18 cau):    -8.1 s
+  nhom NHIEM (82 cau):  +114.5 s
+
+== T4. 1,9x (service) va 1,25x (NMT) co mau thuan nhau khong? ==
+  he so cham trong dot, do tu chinh lan chay MOI: c = 2.98
+  service:   160.8s ->   273.9s = 1.70x  => phan bi phu f = 35.6%  (~   97 s bi nhieu)
+  NMT    :  1071.7s ->  1342.9s = 1.25x  => phan bi phu f = 12.8%  (~  172 s bi nhieu)
+  Hai lan chay chiu luong nhieu tuyet doi cung bac do lon (97 s vs 172 s,
+  lech 1,8 lan), nhung lan NMT dai gap 4.9 lan nen pha loang cung
+  luong nhieu do thanh ti le nho hon. Vay 1,90x va 1,25x KHONG mau thuan:
+  chung la dieu PHAI xay ra neu nguon nhieu chay theo dot chu khong lien tuc.
+  Day la kiem tra tinh nhat quan, khong phai bang chung ve thu pham — muon
+  chi dich danh tien trinh thi phai co sentinel (xem b5_join.py).

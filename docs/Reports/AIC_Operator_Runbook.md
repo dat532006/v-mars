@@ -81,10 +81,12 @@ ba cờ offline, **và ổ `C:` chỉ còn 2,0 GB** trong khi `runs/` nằm trê
 > mất lượt, không phải mất thời gian. Video Batch 1 đã nằm trên `D:` nên không phải
 > thủ phạm.
 
-> 🔴 **Tắt screensaver + app nền trước mọi phép đo và trước khi chạy thật.** Kiểm ngày
-> 2026-08-12: `ssText3d.scr` đã ăn **491 s CPU**, Zalo **1067 s**. Số đo hôm nay chậm hơn
-> số cũ (service 1,9×, NMT 1,25× — xem §3.2). Đây là **nghi vấn chưa chứng minh**, và độ
-> lệch không đồng đều nên chưa giải thích hết; dù sao vẫn phải tắt trước khi đo.
+> 🔴 **Tắt screensaver + app nền trước mọi phép đo và trước khi chạy thật, và bật sentinel.**
+> Kiểm ngày 2026-08-12: `ssText3d.scr` đã ăn **491 s CPU**, Zalo **1067 s**. B5 (§3.2) đã
+> chứng minh độ chậm 1,9× là **nhiễu theo đợt chứ không phải hệ thống chậm đi** — máy vẫn
+> đạt đúng tốc độ nền cũ (0,98×). Giá của việc không dọn máy: **~1 s/câu**, tức một lượt
+> chạy lại. *Tiến trình nào* thì vẫn chưa chỉ được đích danh; chạy
+> `scripts\aic_cpu_sentinel.ps1` song song với bench để lần sau trả lời được.
 
 ### 1.0b — Làm đầy cache offline, **khi mạng còn chạy** (R6-10)
 
@@ -213,8 +215,12 @@ Dịch sẵn cả 100 query nếu muốn chờ một lần thay vì chờ nhiề
 xem §7 về chuyện "600 s".
 
 > ⚠ Số cũ ở dòng này là **1.071,7 s (10,72 s/query)**. Cùng lệnh, cùng 100 query, đo lại
-> hôm nay chậm **1,25×**. Chưa truy ra nguyên nhân (xem cảnh báo latency §3.2 — nhưng ở đó
-> lệch tới 1,9×, tức hai con số **không cùng một nguyên nhân**). Lập kế hoạch theo số mới.
+> hôm nay chậm **1,25×**. Trước đây ghi là "không cùng nguyên nhân với 1,9× ở §3.2" —
+> **đính chính**: B5 cho thấy hai con số **nhất quán** với **một** nguồn nhiễu theo đợt, vì
+> lần chạy NMT dài gấp 4,9 lần nên pha loãng cùng lượng nhiễu thành tỉ lệ nhỏ hơn
+> (`docs/Reports/B5_latency_1p9x_diagnosis.md` §T4). Đây là kiểm tra tính nhất quán, chưa
+> phải bằng chứng — lần đo NMT không có dữ liệu per-query nên không tách sạch/nhiễm được.
+> Vẫn lập kế hoạch theo số mới (số này là **trần**, đã gồm một lần nạp model VinAI).
 
 **Vì sao vẫn precompute chứ không dịch live.** Dịch tốn **13,43 s/câu**, retrieval 3 arm +
 fusion trên service nóng chỉ tốn **2,74 s/câu** → NMT đắt gấp ~4,9 lần toàn bộ retrieval.
@@ -335,18 +341,40 @@ của q104 và API trả `upload_ready: true`.
 **p50 2.918 ms · p95 4.385 ms · max 6.231 ms · tổng 273,92 s**
 (`runs/latency/bench_precomputed/`, `scripts/aic_service_bench.py`)
 
-> ⚠️ Bản trước của dòng này ghi **p50 1.551 ms · p95 2.158 ms · max 2.555 ms**. Lần đo mới
-> chậm hơn khoảng **1,9 lần** với cùng đường (3 arm, k=3, top 100, tiếng Anh có sẵn nên
-> `by_translation_source` = `typed` 100/100). **Chưa xác định được nguyên nhân.** Không có
-> job nào của dự án chạy song song, nhưng lúc kiểm process thì **screensaver `ssText3d.scr`
-> đã ăn 491 s CPU** và Zalo 1067 s — các phép đo chạy không người trông. Chưa chứng minh
-> được, nhưng hai phép đo độc lập cùng ngày đều chậm hơn số cũ, nên nghi máy chứ không nghi
-> code. **Lưu ý ngược lại:** độ lệch không đồng đều (service 1,9× nhưng NMT chỉ 1,25×), mà
-> một nguồn nhiễu CPU dùng chung lẽ ra phải kéo cả hai xuống gần bằng nhau → giả thuyết này
-> **chưa đủ**. Đừng lập kế hoạch theo số cũ; số ở trên là số hiện hành.
+> ⚠️ Bản trước ghi **p50 1.551 ms · p95 2.158 ms · max 2.555 ms**; lần đo mới chậm ~**1,9×**
+> với cùng đường. **Đã truy ra (2026-08-13, B5 — `docs/Reports/B5_latency_1p9x_diagnosis.md`):
+> đây không phải hệ thống chậm đi, mà là trung vị bị nhiễm.** Tách 100 câu theo chính lần
+> chạy đó: 18 câu chạy sạch đạt **0,64×** số cũ (tức *nhanh hơn*), 82 câu rơi vào đợt tranh
+> CPU đạt 1,96×. Tốc độ **nền** hai lần đo bằng nhau — 1.382 ms so với 1.353 ms (**0,98×**).
 >
-> 🔴 **Trước khi đo hoặc chạy thật: tắt screensaver và app nền (Zalo, Chrome).** Đưa vào
-> checklist môi trường — không phải mẹo vặt, nó ăn mất gần một nửa thông lượng.
+> Nghĩa là **số cũ p50 1.551 ms vẫn là năng lực thật của máy**; 2.918 ms là số của một máy
+> đang bị quấy. Đừng lập ngân sách theo p50 nào cả — đuôi (max 6.231 ms) do nhiễu chứ không
+> do câu khó, nên nó **kiểm soát được bằng cách dọn máy**: ~106 s trên 100 câu ≈ 1 s/câu ≈
+> thêm được một lượt chạy lại trong cửa sổ nộp.
+>
+> Mâu thuẫn "service 1,9× nhưng NMT chỉ 1,25×" **đã được hoá giải**: lập luận cũ ngầm giả
+> định nhiễu chạy *liên tục*. Với nhiễu *theo đợt*, lần chạy dài hơn pha loãng cùng một đợt
+> thành tỉ lệ nhỏ hơn — NMT dài gấp 4,9 lần. Hai tỉ lệ khác nhau là **dự đoán** của giả
+> thuyết, không phải bằng chứng chống lại nó.
+>
+> **Còn mở:** *tiến trình nào* gây ra đợt nhiễu. Screensaver/Zalo vẫn chỉ là ứng viên —
+> chưa tên nào bị buộc tội, và throttling nhiệt/điện năng chưa loại trừ được.
+>
+> 🔴 **Trước khi đo hoặc chạy thật: tắt screensaver và app nền (Zalo, Chrome), và bật
+> sentinel.** Việc dọn máy nay có số đỡ lưng (~1 s/câu), không còn là mẹo vặt.
+>
+> ```
+> powershell -File scripts\aic_cpu_sentinel.ps1 -OutFile runs\latency\sentinel_<dem-thi>.jsonl
+> ```
+>
+> Chạy ở cửa sổ riêng **trước** bench. Xong thì ghép để biết đêm nay ai ăn CPU:
+>
+> ```
+> python runs\latency\b5_join.py --latency <latency_*.json> --sentinel runs\latency\sentinel_<dem-thi>.jsonl
+> ```
+>
+> Sentinel rẻ (2 s/mẫu) và biến "tối nay thấy chậm" thành một câu trả lời được. `bench` nay
+> ghi `started_at` cho từng câu — không có nó thì không ghép được với bất kỳ mẫu nào.
 
 Riêng arm 1 (CLIP, đường lùi khi hỏng) là **p50 134 ms** (chưa đo lại lần này).
 
