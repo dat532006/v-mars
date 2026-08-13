@@ -717,7 +717,7 @@ test của nó). Nên gate frontend **đã chạy thật** — số ở §11.H.
 | B5 | Chênh lệch latency 1,9× so với runbook | **CHƯA GIẢI THÍCH ĐƯỢC** | §7.2b. Số mới đã vào runbook kèm cảnh báo; nguyên nhân chưa truy ra. Giả thuyết screensaver **không đủ**: cùng ngày, NMT chỉ chậm 1,25× (§7.3) — một nguồn nhiễu CPU dùng chung lẽ ra phải kéo cả hai xuống gần bằng nhau. |
 | B9 | Chi phí **dịch live** | **CHƯA ĐO ĐƯỢC** | `aic_service_bench --allow-nmt` trả `by_translation_source: cache` cho cả 20/20 câu → đo trúng đường cache, không phải đường NMT (§7.3). Số live duy nhất vẫn là n=6 cũ trong runbook. Muốn đo thật phải xoá cache dịch trước. Không ảnh hưởng quyết định precompute (NMT precompute đã đo thật và đắt gấp ~4,9 lần retrieval). |
 | B6 | GT BTC-real chỉ **12** dòng KIS (9 trước R7) | **PARTIAL, cố ý** | Plan mong 20–30 dòng. R7 thêm 3 dòng bằng decode + nhìn tận mắt, loại 4 ứng viên. Metadata đã cạn (quét 873 file media-info cho danh từ đặc trưng → 0 kết quả), đường còn lại tốn người và kéo theo thiên lệch engine. Sổ đầy đủ 88 câu: `data/eval/gt_annotation_queue.jsonl` (12 accepted / 2 blocked / 5 rejected / 69 open). |
-| B7 | Thiên lệch chọn mẫu của điểm trên GT thật | **ĐÃ GHI, chưa khắc phục — số đã sửa ở R7** | Không phải "4 dòng thêm": **12/12** video GT đều là video engine rank 1 (§3.3). Điểm hiện tại **0,7833** (không phải 0,8444) và là **chẩn đoán có điều kiện** trên tập engine đã tìm ra. Muốn hết thiên lệch phải annotate mù trên tập không do engine chọn. |
+| B7 | Thiên lệch chọn mẫu của điểm trên GT thật | **VẪN MỞ — R8 đã đo và dựng xong giao thức, chưa có phán quyết mù nào** | **12/12** video GT đều là video engine rank 1 (§3.3), nên 0,7833 là **chẩn đoán có điều kiện**. R8 (`docs/Reports/B7_Blind_GT_Protocol.md`) tách ba thiên lệch và đo từng cái: **chọn mẫu** là phần đắt (cùng run, đổi mẫu số 12→81 câu thì fused rơi 0,7833 → **0,1160**; khoảng thật `[0,116–0,968]`); **neo** đo ra không quyết định (6/12 câu frame rank-1 nằm ngoài cửa sổ GT, r1q14 trượt cả top-100); **pool** đã bẻ luôn phép so arm (arm1 chấm 0,3000 trên GT do fused sinh ra). Công cụ `scripts/aic_gt_blind.py` + vòng r1 pre-register (`runs/blind_r1/`, seed 20260813, 25 câu, 321 điểm vào). Còn lại: chấm 321 điểm vào — **cần máy có `D:/AIC_Videos`**. |
 | B8 | Công việc của phiên trước chưa commit | **RESOLVED** | Đã commit và mở PR #63 (6 commit, HEAD `0310ba3` trước R7). Mục này đóng; công việc của R7 nằm trong commit mới của cùng PR. |
 
 **Không** upload portal thật. **Không** gửi email/tin nhắn BTC. Không có bước nào trong báo
@@ -922,7 +922,7 @@ máy kia chậm.
 | B4 | **BLOCKED_EXTERNAL** | Kho ảnh keyframe ~200 GB chưa có → exit 2, `parity UNVERIFIED`. |
 | B5 | **CHƯA GIẢI THÍCH ĐƯỢC** | Chênh 1,9×. R7 không điều tra thêm; không đóng. |
 | B6 | **PARTIAL, cố ý** | 12 dòng KIS + sổ audit 88 câu. |
-| B7 | **ĐÃ GHI, chưa khắc phục** | 12/12 rank-1; điểm sửa xuống **0,7833**. |
+| B7 | **VẪN MỞ — R8 đo xong, chưa chấm mù** | 12/12 rank-1. Đổi mẫu số 12→81: **0,7833 → 0,1160**. Giao thức + vòng r1 đã pre-register: `B7_Blind_GT_Protocol.md`. |
 | B8 | **RESOLVED** | Đã commit + PR #63. |
 | B9 | **CHƯA ĐO ĐƯỢC** | `by_translation_source: cache` 20/20. |
 

@@ -502,3 +502,12 @@ a355ff1513755342b7e1e0f56682ae30560ddf5829a6e2754fd69030545d7b36 *runs/trake_hed
 16b572d5a91c11de35ed171b07fdff47c213ca87325185bf57fc45182b3ca5b2 *runs/gt_verify/report.json
 db648cc534b1013a844933ebc0325bc06278120ca74d00b8f162059483d5becb *runs/provenance/probe.json
 a4948b2dc29066cb92b320b9a5d679c48acf30e3d47a719883ddcd4fc2ad499c *runs/btc_real/fused_gt.csv
+# --- R8 / B7: vòng annotate mù đã pre-register (docs/Reports/B7_Blind_GT_Protocol.md).
+# Bốn file này là chính cái niêm phong: manifest.json chốt seed, mẫu 25 câu và
+# sha256 của key.jsonl TRƯỚC khi có phán quyết nào; worksheet.jsonl là thứ người
+# annotate được xem (không arm, không rank). Hash ở đây để một bản key sửa sau
+# khi đã chấm là chuyện nhìn thấy được, không phải chuyện phải tin.
+f079d9a959b9141b36f75c0fa7969dca7fe81a000c9ce98e8d657604bc241e61 *runs/blind_r1/manifest.json
+5f3a651494fe1817eb2a63011ddd375254d2c06ee8c4d9293de0ba41a07c7878 *runs/blind_r1/worksheet.jsonl
+86d1a8f5cdb28debc077c4bfedaf63ea3560ea81adfeef6862c4fd4dff100a36 *runs/blind_r1/key.jsonl
+364f7fef8ad9fb39f5b4187aef54d1074f54153a4f5701acc2c70a16a23657a3 *runs/blind_r1/probe_commands.txt

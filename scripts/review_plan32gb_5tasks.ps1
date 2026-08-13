@@ -439,6 +439,52 @@ $onlyCache = (($sources.Count -eq 1) -and ($sources[0] -eq 'cache'))
 Add-Result 'I3' 'the "live NMT" bench provably did NOT measure live NMT (blocker B9)' $onlyCache `
     ("translation sources seen: {0} - so its p50 is a CACHE number, do not quote it as NMT cost" -f ($sources -join ',')) 'NEGATIVE'
 
+Write-Host ''
+Write-Host '=== J. B7 blind-annotation round (R8) ===' -ForegroundColor Cyan
+
+# J1: the pre-registration is only worth something if anyone can rebuild the
+# exact pool from the seed. Rebuild it into a temp dir and compare the sealed
+# key byte for byte against the committed one.
+$blindTmp = Join-Path ([System.IO.Path]::GetTempPath()) ("blind_repro_" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+$t0 = Get-Date
+$null = (& $py scripts/aic_gt_blind.py pool --run-dir runs/btc_real `
+    --queries runs/btc_real/queries_kisqa.jsonl --sample 25 --seed 20260813 `
+    --depth 5 -o $blindTmp 2>&1 | Out-String)
+$poolRc = $LASTEXITCODE
+$keyCommitted = Get-Sha256 'runs/blind_r1/key.jsonl'
+$keyRebuilt = Get-Sha256 (Join-Path $blindTmp 'key.jsonl')
+Add-Result 'J1' 'seed 20260813 rebuilds the sealed pool byte-for-byte' `
+    (($poolRc -eq 0) -and ($null -ne $keyRebuilt) -and ($keyCommitted -eq $keyRebuilt)) `
+    ("key.jsonl committed={0} rebuilt={1} in {2}s" -f $keyCommitted.Substring(0, 12), `
+        $(if ($keyRebuilt) { $keyRebuilt.Substring(0, 12) } else { 'none' }), `
+        [math]::Round(((Get-Date) - $t0).TotalSeconds, 1)) 'RUNTIME'
+if (Test-Path -LiteralPath $blindTmp) { Remove-Item -LiteralPath $blindTmp -Recurse -Force }
+
+# J2: the manifest pins the key hash. If they disagree, the key was edited after
+# pre-registration and every "blind" judgement downstream is unverifiable.
+$blindManifest = Get-Content -LiteralPath 'runs/blind_r1/manifest.json' -Encoding UTF8 -Raw | ConvertFrom-Json
+Add-Result 'J2' 'manifest sha256 still matches the sealed key' `
+    ($blindManifest.key_sha256 -eq $keyCommitted) `
+    ("manifest={0} file={1}, denominator={2} queries" -f $blindManifest.key_sha256.Substring(0, 12), `
+        $keyCommitted.Substring(0, 12), $blindManifest.denominator_size) 'ARTIFACT'
+
+# J3: the worksheet must not carry the ranking in any form. A plain substring
+# check is the right shape here - it catches an arm name or a rank field
+# reappearing through a future edit, which is exactly how this leaks back.
+$wsRaw = Get-Content -LiteralPath 'runs/blind_r1/worksheet.jsonl' -Encoding UTF8 -Raw
+$leaks = @('"rank"', 'arm1', 'arm2', 'arm3', 'fused', 'metadata') | Where-Object { $wsRaw.Contains($_) }
+Add-Result 'J3' 'worksheet leaks no arm name and no rank' (@($leaks).Count -eq 0) `
+    ("forbidden tokens found: {0}" -f $(if ($leaks) { $leaks -join ',' } else { 'none' })) 'SOURCE'
+
+# J4 is NEGATIVE on purpose: B7 is NOT closed. Nobody has judged anything yet,
+# and a run where this check "passes" is confirming that, not celebrating it.
+$wsRows = @(Get-Content -LiteralPath 'runs/blind_r1/worksheet.jsonl' -Encoding UTF8 | ForEach-Object { $_ | ConvertFrom-Json })
+$judged = @($wsRows | Where-Object { $null -ne $_.verdict }).Count
+Add-Result 'J4' 'B7 still open: no blind judgement exists, so no debiased score exists' `
+    ($judged -eq 0) `
+    ("{0}/{1} worksheet rows judged - 0.7833 remains a conditional diagnostic (12 of 81 queries)" -f `
+        $judged, $wsRows.Count) 'NEGATIVE'
+
 # ------------------------------------------------------------------- summary
 $elapsed = [math]::Round(((Get-Date) - $started).TotalMinutes, 1)
 Write-Host ''
@@ -478,7 +524,9 @@ if ($failed.Count -eq 0) {
     Write-Host '  - B5: today numbers are 1.9x slower than the old runbook numbers, cause unknown.' -ForegroundColor Yellow
     Write-Host '  - B6: 12 KIS GT rows against a plan that asked for 20-30 (G4 audits the gap).' -ForegroundColor Yellow
     Write-Host '  - B7: all 12 GT rows started from the engine top-1, so 0.7833 is a diagnostic on' -ForegroundColor Yellow
-    Write-Host '        a subset the engine already found, not a capability number.' -ForegroundColor Yellow
+    Write-Host '        a subset the engine already found, not a capability number. Same run, same' -ForegroundColor Yellow
+    Write-Host '        GT, denominator 12 -> 81 queries: 0.7833 -> 0.1160. J1-J4 check the blind' -ForegroundColor Yellow
+    Write-Host '        round is pre-registered and unjudged; judging it needs D:/AIC_Videos.' -ForegroundColor Yellow
     Write-Host '  - B9: I3 confirms the live-NMT bench measured cache.' -ForegroundColor Yellow
     exit 0
 } else {

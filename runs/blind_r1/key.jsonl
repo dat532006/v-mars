@@ -1,0 +1,321 @@
+{"query_id": "r1q05", "item_id": "e79b6fcc27c6", "video_id": "L27_V015", "frame_id": 13900, "contributors": [{"arm": "arm3", "rank": 1}, {"arm": "fused", "rank": 3}]}
+{"query_id": "r1q05", "item_id": "51d1d7894e3c", "video_id": "L27_V011", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 1, "score": 17.138, "terms": ["soc", "trai rong", "vai"]}]}
+{"query_id": "r1q05", "item_id": "c7a09ec79fb1", "video_id": "L27_V014", "frame_id": 7940, "contributors": [{"arm": "arm1", "rank": 2}, {"arm": "arm2", "rank": 1}, {"arm": "fused", "rank": 1}]}
+{"query_id": "r1q05", "item_id": "996b17db39a0", "video_id": "L30_V013", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 2, "score": 16.157, "terms": ["ao", "nuoi", "trai rong"]}]}
+{"query_id": "r1q05", "item_id": "594853e95be9", "video_id": "L27_V015", "frame_id": 14175, "contributors": [{"arm": "arm1", "rank": 5}]}
+{"query_id": "r1q05", "item_id": "ae4729c57cd3", "video_id": "L27_V014", "frame_id": 8108, "contributors": [{"arm": "arm1", "rank": 1}, {"arm": "arm2", "rank": 4}, {"arm": "fused", "rank": 2}]}
+{"query_id": "r1q06", "item_id": "52adaae32684", "video_id": "L27_V001", "frame_id": 11571, "contributors": [{"arm": "arm1", "rank": 1}, {"arm": "fused", "rank": 3}]}
+{"query_id": "r1q06", "item_id": "129e6b7f4a3c", "video_id": "L26_V009", "frame_id": 6152, "contributors": [{"arm": "arm3", "rank": 5}]}
+{"query_id": "r1q06", "item_id": "ced1e5ece034", "video_id": "L26_V265", "frame_id": 7423, "contributors": [{"arm": "arm1", "rank": 5}]}
+{"query_id": "r1q06", "item_id": "7248892191b7", "video_id": "L26_V032", "frame_id": 6345, "contributors": [{"arm": "arm3", "rank": 2}]}
+{"query_id": "r1q06", "item_id": "f9da4b49161f", "video_id": "L27_V003", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 2, "score": 12.158, "terms": ["gom", "nhan gom"]}]}
+{"query_id": "r1q06", "item_id": "ac40efc26c0a", "video_id": "L26_V385", "frame_id": 6734, "contributors": [{"arm": "arm3", "rank": 4}, {"arm": "fused", "rank": 4}]}
+{"query_id": "r1q06", "item_id": "e668d12ea746", "video_id": "L26_V385", "frame_id": 5776, "contributors": [{"arm": "arm2", "rank": 2}, {"arm": "fused", "rank": 5}]}
+{"query_id": "r1q06", "item_id": "e058a163899b", "video_id": "L26_V319", "frame_id": 5760, "contributors": [{"arm": "arm1", "rank": 4}]}
+{"query_id": "r1q06", "item_id": "9b8f24472c27", "video_id": "L26_V032", "frame_id": 6615, "contributors": [{"arm": "arm3", "rank": 3}]}
+{"query_id": "r1q06", "item_id": "bee5ba13fe2f", "video_id": "L26_V056", "frame_id": 6528, "contributors": [{"arm": "arm1", "rank": 3}]}
+{"query_id": "r1q06", "item_id": "c3d4070786aa", "video_id": "L26_V089", "frame_id": 6114, "contributors": [{"arm": "arm3", "rank": 1}, {"arm": "fused", "rank": 2}]}
+{"query_id": "r1q06", "item_id": "aab551a7ab8a", "video_id": "L26_V056", "frame_id": 7237, "contributors": [{"arm": "arm1", "rank": 2}]}
+{"query_id": "r1q09", "item_id": "2b9617fa55ad", "video_id": "L28_V014", "frame_id": 2808, "contributors": [{"arm": "arm1", "rank": 4}]}
+{"query_id": "r1q09", "item_id": "89cf74243fbe", "video_id": "L28_V022", "frame_id": 9990, "contributors": [{"arm": "arm3", "rank": 5}]}
+{"query_id": "r1q09", "item_id": "6dc43661bf23", "video_id": "L28_V022", "frame_id": 14807, "contributors": [{"arm": "arm3", "rank": 2}]}
+{"query_id": "r1q09", "item_id": "ece0fed64f19", "video_id": "L27_V013", "frame_id": 4533, "contributors": [{"arm": "arm1", "rank": 3}]}
+{"query_id": "r1q09", "item_id": "8ba0af18fcf0", "video_id": "L27_V015", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 1, "score": 23.504, "terms": ["ghe", "mien tay", "quanh", "thon"]}]}
+{"query_id": "r1q09", "item_id": "4c30e78d2d61", "video_id": "L28_V024", "frame_id": 10530, "contributors": [{"arm": "arm1", "rank": 1}, {"arm": "fused", "rank": 4}]}
+{"query_id": "r1q09", "item_id": "2bb28f0070bc", "video_id": "L27_V013", "frame_id": 6152, "contributors": [{"arm": "arm1", "rank": 2}, {"arm": "arm2", "rank": 4}, {"arm": "fused", "rank": 2}]}
+{"query_id": "r1q17", "item_id": "fd1a0efe8326", "video_id": "L30_V032", "frame_id": 4039, "contributors": [{"arm": "arm2", "rank": 5}]}
+{"query_id": "r1q17", "item_id": "ab48e62c0185", "video_id": "L30_V034", "frame_id": 3747, "contributors": [{"arm": "arm1", "rank": 4}, {"arm": "arm3", "rank": 4}, {"arm": "fused", "rank": 4}]}
+{"query_id": "r1q17", "item_id": "cb67c6fc6471", "video_id": "L30_V092", "frame_id": 3815, "contributors": [{"arm": "arm2", "rank": 1}, {"arm": "fused", "rank": 2}]}
+{"query_id": "r1q17", "item_id": "296f72192d56", "video_id": "L30_V021", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 1, "score": 30.458, "terms": ["coi", "mo coi", "trao", "trao qua", "tre mo"]}]}
+{"query_id": "r1q17", "item_id": "ac1c80d60c80", "video_id": "L30_V059", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 2, "score": 18.236, "terms": ["covid", "covid 19", "dich covid"]}]}
+{"query_id": "r1q17", "item_id": "677154dc38c0", "video_id": "L21_V026", "frame_id": 2181, "contributors": [{"arm": "arm1", "rank": 2}]}
+{"query_id": "r1q17", "item_id": "8b7c799191b3", "video_id": "L30_V072", "frame_id": 1561, "contributors": [{"arm": "arm1", "rank": 5}]}
+{"query_id": "r1q17", "item_id": "f7a2cd6e4ad8", "video_id": "L21_V026", "frame_id": 2511, "contributors": [{"arm": "arm1", "rank": 1}, {"arm": "fused", "rank": 1}]}
+{"query_id": "r1q17", "item_id": "9d59e55e9a34", "video_id": "L30_V092", "frame_id": 417, "contributors": [{"arm": "arm2", "rank": 2}]}
+{"query_id": "r1q17", "item_id": "46727031445b", "video_id": "L30_V034", "frame_id": 4154, "contributors": [{"arm": "arm3", "rank": 5}]}
+{"query_id": "r1q17", "item_id": "87fbbdb6c420", "video_id": "L22_V012", "frame_id": 564, "contributors": [{"arm": "arm1", "rank": 3}]}
+{"query_id": "r1q19", "item_id": "8f2d75c1975d", "video_id": "L28_V009", "frame_id": 476, "contributors": [{"arm": "arm3", "rank": 5}]}
+{"query_id": "r1q19", "item_id": "d66620bacb2d", "video_id": "L28_V016", "frame_id": 23760, "contributors": [{"arm": "arm2", "rank": 4}]}
+{"query_id": "r1q19", "item_id": "a94b70fcef7b", "video_id": "L28_V008", "frame_id": 7695, "contributors": [{"arm": "arm3", "rank": 2}, {"arm": "fused", "rank": 2}]}
+{"query_id": "r1q19", "item_id": "dd1972086502", "video_id": "L22_V031", "frame_id": 11713, "contributors": [{"arm": "arm1", "rank": 4}]}
+{"query_id": "r1q19", "item_id": "3e1c1552b090", "video_id": "L27_V010", "frame_id": 3540, "contributors": [{"arm": "arm1", "rank": 5}]}
+{"query_id": "r1q19", "item_id": "bd0dd3695519", "video_id": "L28_V012", "frame_id": 20790, "contributors": [{"arm": "arm2", "rank": 1}, {"arm": "fused", "rank": 1}]}
+{"query_id": "r1q19", "item_id": "f136aa572383", "video_id": "L28_V011", "frame_id": 17685, "contributors": [{"arm": "arm3", "rank": 1}, {"arm": "fused", "rank": 3}]}
+{"query_id": "r1q19", "item_id": "fc7c82166e1a", "video_id": "L27_V007", "frame_id": 4611, "contributors": [{"arm": "arm2", "rank": 3}]}
+{"query_id": "r1q19", "item_id": "19eaa35239ed", "video_id": "L22_V001", "frame_id": 2010, "contributors": [{"arm": "arm1", "rank": 3}]}
+{"query_id": "r1q19", "item_id": "d72ad5db93b3", "video_id": "L28_V013", "frame_id": 9908, "contributors": [{"arm": "arm1", "rank": 2}]}
+{"query_id": "r1q19", "item_id": "5e639d0dcd9a", "video_id": "L24_V011", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 1, "score": 43.938, "terms": ["hung nguyen", "kien giang", "nguyen trung", "truc", "truc dinh", "truc kien", "trung truc"]}]}
+{"query_id": "r1q19", "item_id": "aa908c8de4a2", "video_id": "L30_V090", "frame_id": 2593, "contributors": [{"arm": "arm3", "rank": 3}]}
+{"query_id": "r1q19", "item_id": "9c1272e438b1", "video_id": "L28_V007", "frame_id": 11880, "contributors": [{"arm": "arm2", "rank": 2}, {"arm": "fused", "rank": 5}]}
+{"query_id": "r1q19", "item_id": "999c2976e13a", "video_id": "L28_V012", "frame_id": 22681, "contributors": [{"arm": "arm2", "rank": 5}]}
+{"query_id": "r1q19", "item_id": "060536e0b661", "video_id": "L22_V019", "frame_id": 11915, "contributors": [{"arm": "arm1", "rank": 1}, {"arm": "fused", "rank": 4}]}
+{"query_id": "r1q19", "item_id": "a88b4255c9b1", "video_id": "L27_V005", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 2, "score": 9.96, "terms": ["kien giang", "tho"]}]}
+{"query_id": "r1q19", "item_id": "be880b22a52a", "video_id": "L28_V013", "frame_id": 476, "contributors": [{"arm": "arm3", "rank": 4}]}
+{"query_id": "r1q20", "item_id": "88a060a1428f", "video_id": "L26_V004", "frame_id": 476, "contributors": [{"arm": "arm1", "rank": 3}]}
+{"query_id": "r1q20", "item_id": "a784daf85e7f", "video_id": "L26_V032", "frame_id": 6329, "contributors": [{"arm": "arm1", "rank": 5}]}
+{"query_id": "r1q20", "item_id": "209b15ac5359", "video_id": "L26_V004", "frame_id": 5400, "contributors": [{"arm": "arm1", "rank": 1}, {"arm": "arm3", "rank": 1}, {"arm": "fused", "rank": 2}]}
+{"query_id": "r1q20", "item_id": "b790919e6a6a", "video_id": "L26_V102", "frame_id": 6659, "contributors": [{"arm": "arm2", "rank": 5}, {"arm": "fused", "rank": 5}]}
+{"query_id": "r1q20", "item_id": "242631b32b4f", "video_id": "L27_V011", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 2, "score": 17.831, "terms": ["ban tay", "nga", "vai"]}]}
+{"query_id": "r1q20", "item_id": "e164c706135c", "video_id": "L26_V264", "frame_id": 6581, "contributors": [{"arm": "arm1", "rank": 2}]}
+{"query_id": "r1q23", "item_id": "a94a735ef49a", "video_id": "L22_V022", "frame_id": 10268, "contributors": [{"arm": "arm3", "rank": 4}]}
+{"query_id": "r1q23", "item_id": "1b05acbc1619", "video_id": "L22_V008", "frame_id": 10246, "contributors": [{"arm": "arm2", "rank": 4}]}
+{"query_id": "r1q23", "item_id": "56d9fd44f29d", "video_id": "L22_V001", "frame_id": 9471, "contributors": [{"arm": "arm3", "rank": 1}, {"arm": "fused", "rank": 3}]}
+{"query_id": "r1q23", "item_id": "cb811c9c0905", "video_id": "L21_V013", "frame_id": 10224, "contributors": [{"arm": "arm1", "rank": 5}]}
+{"query_id": "r1q23", "item_id": "c5466a6e7d84", "video_id": "L29_V002", "frame_id": 25820, "contributors": [{"arm": "arm2", "rank": 2}, {"arm": "fused", "rank": 5}]}
+{"query_id": "r1q23", "item_id": "926af5ba2661", "video_id": "L28_V001", "frame_id": 19980, "contributors": [{"arm": "arm1", "rank": 1}, {"arm": "fused", "rank": 2}]}
+{"query_id": "r1q23", "item_id": "01af37f364c6", "video_id": "L28_V002", "frame_id": 8505, "contributors": [{"arm": "arm2", "rank": 3}]}
+{"query_id": "r1q23", "item_id": "5b93d2438f57", "video_id": "L27_V013", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 2, "score": 20.865, "terms": ["du khach", "hut", "khach", "thu hut"]}]}
+{"query_id": "r1q23", "item_id": "da685cb40439", "video_id": "L21_V001", "frame_id": 32978, "contributors": [{"arm": "arm2", "rank": 1}, {"arm": "fused", "rank": 1}]}
+{"query_id": "r1q23", "item_id": "7844b77b739a", "video_id": "L27_V012", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 1, "score": 30.854, "terms": ["du khach", "hut", "khach", "noi tieng", "san xuat", "thu hut"]}]}
+{"query_id": "r1q23", "item_id": "32134bf09b57", "video_id": "L22_V024", "frame_id": 9078, "contributors": [{"arm": "arm1", "rank": 4}]}
+{"query_id": "r1q23", "item_id": "57b27b0989aa", "video_id": "L27_V005", "frame_id": 2490, "contributors": [{"arm": "arm3", "rank": 2}, {"arm": "fused", "rank": 4}]}
+{"query_id": "r1q23", "item_id": "9921be9641fc", "video_id": "L27_V005", "frame_id": 10665, "contributors": [{"arm": "arm1", "rank": 2}]}
+{"query_id": "r1q23", "item_id": "e52544a00a43", "video_id": "L27_V006", "frame_id": 5593, "contributors": [{"arm": "arm2", "rank": 5}]}
+{"query_id": "r1q23", "item_id": "aa0ed4f8ba14", "video_id": "L21_V001", "frame_id": 32622, "contributors": [{"arm": "arm3", "rank": 3}]}
+{"query_id": "r1q23", "item_id": "4eb7bcf3d278", "video_id": "L21_V019", "frame_id": 6408, "contributors": [{"arm": "arm1", "rank": 3}]}
+{"query_id": "r1q25", "item_id": "46d3c90ffbae", "video_id": "L23_V007", "frame_id": 9119, "contributors": [{"arm": "arm2", "rank": 3}, {"arm": "arm3", "rank": 1}, {"arm": "fused", "rank": 2}]}
+{"query_id": "r1q25", "item_id": "34deef23fc2d", "video_id": "L23_V025", "frame_id": 12375, "contributors": [{"arm": "arm1", "rank": 1}, {"arm": "fused", "rank": 4}]}
+{"query_id": "r1q25", "item_id": "a151e86bb84c", "video_id": "L23_V005", "frame_id": 5750, "contributors": [{"arm": "fused", "rank": 5}]}
+{"query_id": "r1q25", "item_id": "7e9570b64a23", "video_id": "L23_V007", "frame_id": 5720, "contributors": [{"arm": "arm3", "rank": 2}, {"arm": "fused", "rank": 3}]}
+{"query_id": "r1q25", "item_id": "6c8f062b9256", "video_id": "L23_V021", "frame_id": 5396, "contributors": [{"arm": "arm1", "rank": 4}]}
+{"query_id": "r1q25", "item_id": "c902ed472f05", "video_id": "L30_V058", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 1, "score": 12.445, "terms": ["dong vien", "van dong"]}]}
+{"query_id": "r1q25", "item_id": "88a51588da4c", "video_id": "L23_V013", "frame_id": 6479, "contributors": [{"arm": "arm2", "rank": 4}]}
+{"query_id": "r1q25", "item_id": "cae1192b4522", "video_id": "L23_V018", "frame_id": 7545, "contributors": [{"arm": "arm1", "rank": 2}]}
+{"query_id": "r1q25", "item_id": "4a095039258c", "video_id": "L23_V017", "frame_id": 3911, "contributors": [{"arm": "arm2", "rank": 5}]}
+{"query_id": "r1q25", "item_id": "b208c2ae65e1", "video_id": "L23_V003", "frame_id": 2198, "contributors": [{"arm": "arm3", "rank": 5}]}
+{"query_id": "r1q25", "item_id": "df0c339f9998", "video_id": "L23_V015", "frame_id": 6679, "contributors": [{"arm": "arm1", "rank": 5}, {"arm": "arm2", "rank": 1}, {"arm": "arm3", "rank": 3}, {"arm": "fused", "rank": 1}]}
+{"query_id": "r1q25", "item_id": "8fff70edd733", "video_id": "L23_V008", "frame_id": 4250, "contributors": [{"arm": "arm2", "rank": 2}]}
+{"query_id": "r1q25", "item_id": "d4bd1e30213f", "video_id": "L23_V025", "frame_id": 20375, "contributors": [{"arm": "arm1", "rank": 3}]}
+{"query_id": "r1q25", "item_id": "63dd63370720", "video_id": "L27_V001", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 2, "score": 6.772, "terms": ["cao van"]}]}
+{"query_id": "r1q25", "item_id": "a80aed800122", "video_id": "L23_V017", "frame_id": 5358, "contributors": [{"arm": "arm3", "rank": 4}]}
+{"query_id": "r2q04", "item_id": "225da569da78", "video_id": "L27_V001", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 1, "score": 22.0, "terms": ["gioi thieu", "thieu", "treo", "truyen thong"]}]}
+{"query_id": "r2q04", "item_id": "2c025aad2184", "video_id": "L21_V030", "frame_id": 5802, "contributors": [{"arm": "arm2", "rank": 1}, {"arm": "fused", "rank": 3}]}
+{"query_id": "r2q04", "item_id": "8e86117de66d", "video_id": "L21_V030", "frame_id": 5886, "contributors": [{"arm": "arm2", "rank": 2}]}
+{"query_id": "r2q04", "item_id": "17cf4d60d9fb", "video_id": "L30_V007", "frame_id": 1221, "contributors": [{"arm": "arm1", "rank": 4}]}
+{"query_id": "r2q04", "item_id": "e178a9542d44", "video_id": "L30_V048", "frame_id": 1362, "contributors": [{"arm": "arm3", "rank": 5}]}
+{"query_id": "r2q04", "item_id": "e34bd09388db", "video_id": "L30_V092", "frame_id": 4183, "contributors": [{"arm": "arm1", "rank": 2}]}
+{"query_id": "r2q04", "item_id": "5dc9a35766f4", "video_id": "L30_V036", "frame_id": 470, "contributors": [{"arm": "arm3", "rank": 4}]}
+{"query_id": "r2q04", "item_id": "2c5aaba3279e", "video_id": "L27_V007", "frame_id": 5203, "contributors": [{"arm": "arm2", "rank": 4}, {"arm": "arm3", "rank": 2}, {"arm": "fused", "rank": 2}]}
+{"query_id": "r2q04", "item_id": "569bc654e033", "video_id": "L21_V018", "frame_id": 5758, "contributors": [{"arm": "arm1", "rank": 5}]}
+{"query_id": "r2q04", "item_id": "6d2fbb20dd0b", "video_id": "L21_V025", "frame_id": 8343, "contributors": [{"arm": "arm1", "rank": 3}]}
+{"query_id": "r2q04", "item_id": "d6cf66d03fbd", "video_id": "L27_V011", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 2, "score": 17.32, "terms": ["dia diem", "that", "trai cay"]}]}
+{"query_id": "r2q04", "item_id": "6a7a2a203465", "video_id": "L29_V007", "frame_id": 16605, "contributors": [{"arm": "arm1", "rank": 1}, {"arm": "fused", "rank": 4}]}
+{"query_id": "r2q04", "item_id": "26b65cb5f9f1", "video_id": "L27_V013", "frame_id": 12023, "contributors": [{"arm": "arm3", "rank": 3}, {"arm": "fused", "rank": 5}]}
+{"query_id": "r2q04", "item_id": "68d32247beba", "video_id": "L22_V026", "frame_id": 8075, "contributors": [{"arm": "arm2", "rank": 3}, {"arm": "arm3", "rank": 1}, {"arm": "fused", "rank": 1}]}
+{"query_id": "r2q06", "item_id": "9ed86e040174", "video_id": "L28_V020", "frame_id": 10922, "contributors": [{"arm": "arm3", "rank": 5}]}
+{"query_id": "r2q06", "item_id": "61bf0362bc5e", "video_id": "L27_V005", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 1, "score": 40.642, "terms": ["bao quanh", "boi", "khung", "nen khung", "quanh", "quanh boi", "tao nen"]}]}
+{"query_id": "r2q06", "item_id": "f06b921be282", "video_id": "L27_V001", "frame_id": 4084, "contributors": [{"arm": "arm3", "rank": 4}]}
+{"query_id": "r2q06", "item_id": "5ee8c40e6769", "video_id": "L30_V041", "frame_id": 1379, "contributors": [{"arm": "arm1", "rank": 1}, {"arm": "fused", "rank": 3}]}
+{"query_id": "r2q06", "item_id": "5a4a86268f0b", "video_id": "L30_V025", "frame_id": 1814, "contributors": [{"arm": "arm1", "rank": 3}]}
+{"query_id": "r2q06", "item_id": "bb76eeaf5cd9", "video_id": "L30_V025", "frame_id": 2242, "contributors": [{"arm": "arm1", "rank": 4}]}
+{"query_id": "r2q06", "item_id": "cdf03e3ab4a4", "video_id": "L21_V010", "frame_id": 22050, "contributors": [{"arm": "arm1", "rank": 5}]}
+{"query_id": "r2q06", "item_id": "cf7c39051115", "video_id": "L21_V010", "frame_id": 21720, "contributors": [{"arm": "arm1", "rank": 2}]}
+{"query_id": "r2q06", "item_id": "93ba42e1e279", "video_id": "L21_V016", "frame_id": 27741, "contributors": [{"arm": "arm2", "rank": 2}, {"arm": "fused", "rank": 5}]}
+{"query_id": "r2q06", "item_id": "3857df345660", "video_id": "L27_V008", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 2, "score": 28.091, "terms": ["ngan", "ngoi", "phia", "tao nen", "thuy"]}]}
+{"query_id": "r2q06", "item_id": "c40d0ed17ddc", "video_id": "L21_V016", "frame_id": 28275, "contributors": [{"arm": "arm2", "rank": 1}, {"arm": "fused", "rank": 4}]}
+{"query_id": "r2q06", "item_id": "0b3ba8e585ee", "video_id": "L28_V020", "frame_id": 8080, "contributors": [{"arm": "arm3", "rank": 1}, {"arm": "fused", "rank": 1}]}
+{"query_id": "r2q06", "item_id": "7d2d28b42d3d", "video_id": "L28_V011", "frame_id": 11103, "contributors": [{"arm": "arm3", "rank": 3}]}
+{"query_id": "r2q06", "item_id": "f07ed5a903ca", "video_id": "L21_V019", "frame_id": 24986, "contributors": [{"arm": "arm2", "rank": 4}]}
+{"query_id": "r2q13", "item_id": "2367979e2e03", "video_id": "L28_V019", "frame_id": 14310, "contributors": [{"arm": "arm1", "rank": 4}]}
+{"query_id": "r2q13", "item_id": "b8c042e0f7b5", "video_id": "L26_V460", "frame_id": 4480, "contributors": [{"arm": "arm1", "rank": 5}]}
+{"query_id": "r2q13", "item_id": "9cbee418ccf4", "video_id": "L26_V494", "frame_id": 5466, "contributors": [{"arm": "arm1", "rank": 3}]}
+{"query_id": "r2q13", "item_id": "0a22a45d4ffc", "video_id": "L30_V061", "frame_id": 5442, "contributors": [{"arm": "arm3", "rank": 1}, {"arm": "fused", "rank": 2}]}
+{"query_id": "r2q13", "item_id": "03dd1f93681b", "video_id": "L30_V074", "frame_id": 567, "contributors": [{"arm": "arm1", "rank": 1}, {"arm": "fused", "rank": 4}]}
+{"query_id": "r2q13", "item_id": "b5cb98f7aff4", "video_id": "L30_V003", "frame_id": 6997, "contributors": [{"arm": "arm2", "rank": 4}]}
+{"query_id": "r2q13", "item_id": "9a4c43ef1981", "video_id": "L30_V086", "frame_id": 655, "contributors": [{"arm": "arm2", "rank": 3}]}
+{"query_id": "r2q13", "item_id": "e0f67a435f01", "video_id": "L26_V102", "frame_id": 5472, "contributors": [{"arm": "arm3", "rank": 2}]}
+{"query_id": "r2q13", "item_id": "b9aee285969a", "video_id": "L27_V013", "frame_id": 11940, "contributors": [{"arm": "arm1", "rank": 2}]}
+{"query_id": "r2q13", "item_id": "4ba0efb56162", "video_id": "L30_V086", "frame_id": 1982, "contributors": [{"arm": "arm2", "rank": 2}, {"arm": "fused", "rank": 5}]}
+{"query_id": "r2q13", "item_id": "570dec9ec1c2", "video_id": "L30_V024", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 1, "score": 11.059, "terms": ["chiec", "chiec banh"]}]}
+{"query_id": "r2q13", "item_id": "35155ade87af", "video_id": "L22_V029", "frame_id": 18243, "contributors": [{"arm": "arm2", "rank": 1}, {"arm": "fused", "rank": 1}]}
+{"query_id": "r2q13", "item_id": "a0cd674e529f", "video_id": "L29_V016", "frame_id": 21060, "contributors": [{"arm": "arm3", "rank": 5}]}
+{"query_id": "r2q17", "item_id": "4198d97ab1a6", "video_id": "L22_V001", "frame_id": 3309, "contributors": [{"arm": "arm3", "rank": 4}]}
+{"query_id": "r2q17", "item_id": "9bdb3662505e", "video_id": "L22_V005", "frame_id": 4872, "contributors": [{"arm": "arm3", "rank": 3}]}
+{"query_id": "r2q17", "item_id": "a85b9eee5b64", "video_id": "L30_V044", "frame_id": 2624, "contributors": [{"arm": "arm1", "rank": 2}]}
+{"query_id": "r2q17", "item_id": "ea79835ab9db", "video_id": "L22_V010", "frame_id": 10767, "contributors": [{"arm": "arm1", "rank": 5}]}
+{"query_id": "r2q17", "item_id": "a3b37c63e50d", "video_id": "L23_V016", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 1, "score": 6.772, "terms": ["new"]}]}
+{"query_id": "r2q17", "item_id": "2ec37eb3c46f", "video_id": "L21_V029", "frame_id": 26969, "contributors": [{"arm": "arm2", "rank": 2}, {"arm": "fused", "rank": 5}]}
+{"query_id": "r2q17", "item_id": "95a88f48fcf2", "video_id": "L30_V066", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 2, "score": 6.772, "terms": ["phong van"]}]}
+{"query_id": "r2q17", "item_id": "c53cea7dce7a", "video_id": "L29_V001", "frame_id": 10744, "contributors": [{"arm": "arm2", "rank": 5}]}
+{"query_id": "r2q17", "item_id": "939a8bdb9b0f", "video_id": "L21_V030", "frame_id": 714, "contributors": [{"arm": "arm1", "rank": 4}]}
+{"query_id": "r2q17", "item_id": "6e5ef0e4de6c", "video_id": "L22_V018", "frame_id": 13199, "contributors": [{"arm": "arm3", "rank": 1}, {"arm": "fused", "rank": 3}]}
+{"query_id": "r2q17", "item_id": "9a18bae50f37", "video_id": "L22_V014", "frame_id": 31220, "contributors": [{"arm": "arm2", "rank": 3}]}
+{"query_id": "r2q17", "item_id": "80b978534522", "video_id": "L21_V023", "frame_id": 2979, "contributors": [{"arm": "arm1", "rank": 1}, {"arm": "fused", "rank": 1}]}
+{"query_id": "r2q17", "item_id": "92dfab80ab3e", "video_id": "L21_V006", "frame_id": 11058, "contributors": [{"arm": "arm2", "rank": 1}, {"arm": "fused", "rank": 2}]}
+{"query_id": "r2q17", "item_id": "f92c07fd7a9e", "video_id": "L21_V025", "frame_id": 26370, "contributors": [{"arm": "arm1", "rank": 3}]}
+{"query_id": "r2q17", "item_id": "a6e0aad3bfd4", "video_id": "L27_V013", "frame_id": 11746, "contributors": [{"arm": "arm2", "rank": 4}]}
+{"query_id": "r2q17", "item_id": "d9c98fc0370f", "video_id": "L22_V004", "frame_id": 5003, "contributors": [{"arm": "arm3", "rank": 2}, {"arm": "fused", "rank": 4}]}
+{"query_id": "r2q17", "item_id": "612395098d88", "video_id": "L22_V005", "frame_id": 5181, "contributors": [{"arm": "arm3", "rank": 5}]}
+{"query_id": "r2q21", "item_id": "900b780b646c", "video_id": "L25_V040", "frame_id": 10199, "contributors": [{"arm": "arm3", "rank": 5}]}
+{"query_id": "r2q21", "item_id": "347ac2e74ade", "video_id": "L25_V085", "frame_id": 37119, "contributors": [{"arm": "arm1", "rank": 5}]}
+{"query_id": "r2q21", "item_id": "407ca68f3d88", "video_id": "L25_V048", "frame_id": 28949, "contributors": [{"arm": "arm1", "rank": 2}, {"arm": "fused", "rank": 4}]}
+{"query_id": "r2q21", "item_id": "09c1a79a27cb", "video_id": "L25_V067", "frame_id": 10780, "contributors": [{"arm": "arm1", "rank": 3}]}
+{"query_id": "r2q21", "item_id": "e78834c57b5d", "video_id": "L25_V084", "frame_id": 53916, "contributors": [{"arm": "arm1", "rank": 4}]}
+{"query_id": "r2q21", "item_id": "20d626dd7f7f", "video_id": "L27_V003", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 2, "score": 12.158, "terms": ["bao gom", "gom"]}]}
+{"query_id": "r2q21", "item_id": "009afb31b763", "video_id": "L25_V002", "frame_id": 900, "contributors": [{"arm": "arm3", "rank": 1}, {"arm": "fused", "rank": 3}]}
+{"query_id": "r2q21", "item_id": "3477ab1777a8", "video_id": "L25_V039", "frame_id": 40068, "contributors": [{"arm": "arm3", "rank": 3}]}
+{"query_id": "r2q21", "item_id": "55612667f875", "video_id": "L25_V014", "frame_id": 40050, "contributors": [{"arm": "arm2", "rank": 4}]}
+{"query_id": "r2q21", "item_id": "7344be9f2306", "video_id": "L25_V084", "frame_id": 27363, "contributors": [{"arm": "arm3", "rank": 2}]}
+{"query_id": "r2q21", "item_id": "3e54600bcc02", "video_id": "L25_V049", "frame_id": 26511, "contributors": [{"arm": "arm2", "rank": 5}]}
+{"query_id": "r2q21", "item_id": "a4add20a92bf", "video_id": "L25_V008", "frame_id": 5099, "contributors": [{"arm": "arm2", "rank": 3}]}
+{"query_id": "r2q21", "item_id": "74f19b9a086b", "video_id": "L25_V074", "frame_id": 54104, "contributors": [{"arm": "arm2", "rank": 1}, {"arm": "fused", "rank": 2}]}
+{"query_id": "r2q21", "item_id": "244de8013ecd", "video_id": "L25_V008", "frame_id": 17099, "contributors": [{"arm": "arm2", "rank": 2}, {"arm": "fused", "rank": 5}]}
+{"query_id": "r2q21", "item_id": "24be7863d896", "video_id": "L30_V028", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 1, "score": 17.02, "terms": ["dieu kien", "kien de", "may"]}]}
+{"query_id": "r2q21", "item_id": "48958c17b9f2", "video_id": "L25_V048", "frame_id": 47910, "contributors": [{"arm": "arm1", "rank": 1}, {"arm": "fused", "rank": 1}]}
+{"query_id": "r2q25", "item_id": "2f656176714a", "video_id": "L22_V009", "frame_id": 17241, "contributors": [{"arm": "arm2", "rank": 1}, {"arm": "fused", "rank": 3}]}
+{"query_id": "r2q25", "item_id": "a4029c58e2db", "video_id": "L30_V043", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 1, "score": 17.097, "terms": ["hoat", "hoat dong", "thuc hoat"]}]}
+{"query_id": "r2q25", "item_id": "9edb0fb1b4ac", "video_id": "L27_V008", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 2, "score": 11.464, "terms": ["ke", "ke ben"]}]}
+{"query_id": "r2q25", "item_id": "c1bd30d4a9de", "video_id": "L21_V002", "frame_id": 25596, "contributors": [{"arm": "arm2", "rank": 2}, {"arm": "arm3", "rank": 5}, {"arm": "fused", "rank": 5}]}
+{"query_id": "r2q25", "item_id": "6ed10ba35276", "video_id": "L21_V002", "frame_id": 26511, "contributors": [{"arm": "arm1", "rank": 2}, {"arm": "fused", "rank": 2}]}
+{"query_id": "r2q25", "item_id": "efb27672c0bb", "video_id": "L28_V018", "frame_id": 9784, "contributors": [{"arm": "arm1", "rank": 3}]}
+{"query_id": "r2q25", "item_id": "2f85bcafc57f", "video_id": "L22_V009", "frame_id": 18609, "contributors": [{"arm": "arm1", "rank": 4}]}
+{"query_id": "r2q25", "item_id": "e56b24c1461b", "video_id": "L30_V069", "frame_id": 2145, "contributors": [{"arm": "arm1", "rank": 5}]}
+{"query_id": "r2q25", "item_id": "a348a27ad8a2", "video_id": "L30_V069", "frame_id": 694, "contributors": [{"arm": "arm1", "rank": 1}]}
+{"query_id": "r2q30", "item_id": "a5f0d4332cef", "video_id": "L27_V005", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 2, "score": 15.074, "terms": ["khu vuc", "quanh", "vuc"]}]}
+{"query_id": "r2q30", "item_id": "6e5adf08e542", "video_id": "L23_V015", "frame_id": 7925, "contributors": [{"arm": "arm3", "rank": 4}]}
+{"query_id": "r2q30", "item_id": "18288714d9bf", "video_id": "L22_V007", "frame_id": 15719, "contributors": [{"arm": "arm2", "rank": 1}, {"arm": "fused", "rank": 2}]}
+{"query_id": "r2q30", "item_id": "2ef59dc029cb", "video_id": "L23_V014", "frame_id": 6813, "contributors": [{"arm": "arm3", "rank": 3}]}
+{"query_id": "r2q30", "item_id": "1e95564c0013", "video_id": "L22_V020", "frame_id": 22197, "contributors": [{"arm": "arm1", "rank": 5}]}
+{"query_id": "r2q30", "item_id": "8fe9364d82b8", "video_id": "L21_V019", "frame_id": 28698, "contributors": [{"arm": "arm1", "rank": 3}]}
+{"query_id": "r2q30", "item_id": "e25ff27396b2", "video_id": "L21_V019", "frame_id": 29226, "contributors": [{"arm": "arm1", "rank": 1}, {"arm": "fused", "rank": 4}]}
+{"query_id": "r2q30", "item_id": "ad45ae20a860", "video_id": "L23_V010", "frame_id": 750, "contributors": [{"arm": "arm2", "rank": 2}, {"arm": "arm3", "rank": 1}, {"arm": "fused", "rank": 1}]}
+{"query_id": "r2q30", "item_id": "8f524d991af3", "video_id": "L23_V023", "frame_id": 8070, "contributors": [{"arm": "arm1", "rank": 4}]}
+{"query_id": "r2q30", "item_id": "26fc4e226038", "video_id": "L28_V008", "frame_id": 24799, "contributors": [{"arm": "arm2", "rank": 4}, {"arm": "arm3", "rank": 2}, {"arm": "fused", "rank": 3}]}
+{"query_id": "r2q30", "item_id": "5c3b233174b0", "video_id": "L22_V013", "frame_id": 10218, "contributors": [{"arm": "arm1", "rank": 2}]}
+{"query_id": "r2q30", "item_id": "7eaededd7db9", "video_id": "L23_V003", "frame_id": 1047, "contributors": [{"arm": "arm3", "rank": 5}]}
+{"query_id": "r2q30", "item_id": "1b0e3f326577", "video_id": "L21_V008", "frame_id": 22430, "contributors": [{"arm": "arm2", "rank": 5}]}
+{"query_id": "r2q30", "item_id": "7256d1a6510a", "video_id": "L30_V062", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 1, "score": 18.119, "terms": ["quanh", "xung", "xung quanh"]}]}
+{"query_id": "r3q05", "item_id": "b53eb417b60b", "video_id": "L28_V020", "frame_id": 4860, "contributors": [{"arm": "arm2", "rank": 2}, {"arm": "arm3", "rank": 1}, {"arm": "fused", "rank": 1}]}
+{"query_id": "r3q05", "item_id": "5d9172086c00", "video_id": "L21_V012", "frame_id": 13266, "contributors": [{"arm": "arm1", "rank": 5}]}
+{"query_id": "r3q05", "item_id": "f0743e26dced", "video_id": "L30_V091", "frame_id": 3874, "contributors": [{"arm": "arm2", "rank": 1}, {"arm": "fused", "rank": 2}]}
+{"query_id": "r3q05", "item_id": "e7369d30aa52", "video_id": "L28_V004", "frame_id": 2700, "contributors": [{"arm": "arm2", "rank": 5}]}
+{"query_id": "r3q05", "item_id": "40a4a248679f", "video_id": "L30_V038", "frame_id": 877, "contributors": [{"arm": "arm1", "rank": 3}]}
+{"query_id": "r3q05", "item_id": "a6f243b14e6a", "video_id": "L28_V020", "frame_id": 9180, "contributors": [{"arm": "arm2", "rank": 3}, {"arm": "fused", "rank": 4}]}
+{"query_id": "r3q05", "item_id": "0e721be6e22a", "video_id": "L28_V004", "frame_id": 2672, "contributors": [{"arm": "arm3", "rank": 2}]}
+{"query_id": "r3q05", "item_id": "b42281b75e4c", "video_id": "L30_V044", "frame_id": 835, "contributors": [{"arm": "arm1", "rank": 1}, {"arm": "fused", "rank": 3}]}
+{"query_id": "r3q05", "item_id": "903fa44dbbf6", "video_id": "L21_V025", "frame_id": 9150, "contributors": [{"arm": "arm1", "rank": 2}]}
+{"query_id": "r3q05", "item_id": "6e35022f4596", "video_id": "L30_V010", "frame_id": 290, "contributors": [{"arm": "arm2", "rank": 4}]}
+{"query_id": "r3q05", "item_id": "308c41f3f5ea", "video_id": "L30_V028", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 2, "score": 11.347, "terms": ["may", "xe may"]}]}
+{"query_id": "r3q05", "item_id": "51337d8e6ffe", "video_id": "L30_V038", "frame_id": 878, "contributors": [{"arm": "arm3", "rank": 4}]}
+{"query_id": "r3q05", "item_id": "94c4a05e6537", "video_id": "L27_V008", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 1, "score": 11.752, "terms": ["chup", "phia"]}]}
+{"query_id": "r3q05", "item_id": "7c4307cb601b", "video_id": "L30_V044", "frame_id": 527, "contributors": [{"arm": "arm3", "rank": 5}, {"arm": "fused", "rank": 5}]}
+{"query_id": "r3q05", "item_id": "596f950437d5", "video_id": "L22_V028", "frame_id": 23678, "contributors": [{"arm": "arm3", "rank": 3}]}
+{"query_id": "r3q05", "item_id": "b421c38601f8", "video_id": "L21_V003", "frame_id": 11899, "contributors": [{"arm": "arm1", "rank": 4}]}
+{"query_id": "r3q09", "item_id": "236d7c11fa52", "video_id": "L21_V025", "frame_id": 25260, "contributors": [{"arm": "arm3", "rank": 5}]}
+{"query_id": "r3q09", "item_id": "85c82ab40d37", "video_id": "L22_V019", "frame_id": 21815, "contributors": [{"arm": "arm2", "rank": 1}, {"arm": "arm3", "rank": 3}, {"arm": "fused", "rank": 1}]}
+{"query_id": "r3q09", "item_id": "35a4af181ab5", "video_id": "L25_V064", "frame_id": 15150, "contributors": [{"arm": "arm1", "rank": 2}, {"arm": "fused", "rank": 4}]}
+{"query_id": "r3q09", "item_id": "42ebac327bba", "video_id": "L22_V003", "frame_id": 22101, "contributors": [{"arm": "arm1", "rank": 3}]}
+{"query_id": "r3q09", "item_id": "ca7605f255f3", "video_id": "L21_V010", "frame_id": 21300, "contributors": [{"arm": "arm3", "rank": 2}]}
+{"query_id": "r3q09", "item_id": "3c7ed6f18091", "video_id": "L21_V030", "frame_id": 3845, "contributors": [{"arm": "arm3", "rank": 1}, {"arm": "fused", "rank": 3}]}
+{"query_id": "r3q09", "item_id": "8042e13621fc", "video_id": "L30_V050", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 1, "score": 6.772, "terms": ["na"]}]}
+{"query_id": "r3q09", "item_id": "aab9d9664bb8", "video_id": "L24_V044", "frame_id": 81, "contributors": [{"arm": "arm1", "rank": 4}]}
+{"query_id": "r3q09", "item_id": "d4b1e7f5c24e", "video_id": "L21_V026", "frame_id": 2511, "contributors": [{"arm": "arm2", "rank": 2}, {"arm": "fused", "rank": 5}]}
+{"query_id": "r3q09", "item_id": "325384fc0567", "video_id": "L30_V093", "frame_id": 1307, "contributors": [{"arm": "arm2", "rank": 5}]}
+{"query_id": "r3q09", "item_id": "a0fab1ddaa9d", "video_id": "L22_V026", "frame_id": 21405, "contributors": [{"arm": "arm2", "rank": 3}]}
+{"query_id": "r3q09", "item_id": "5d73dd813744", "video_id": "L27_V008", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 2, "score": 6.079, "terms": ["rat nhieu"]}]}
+{"query_id": "r3q09", "item_id": "bff65d419050", "video_id": "L21_V010", "frame_id": 18780, "contributors": [{"arm": "arm3", "rank": 4}]}
+{"query_id": "r3q09", "item_id": "195b7f9924dd", "video_id": "L24_V004", "frame_id": 6850, "contributors": [{"arm": "arm1", "rank": 5}]}
+{"query_id": "r3q09", "item_id": "6438053648f9", "video_id": "L25_V045", "frame_id": 17400, "contributors": [{"arm": "arm1", "rank": 1}, {"arm": "fused", "rank": 2}]}
+{"query_id": "r3q09", "item_id": "ab2aef99460c", "video_id": "L21_V007", "frame_id": 23307, "contributors": [{"arm": "arm2", "rank": 4}]}
+{"query_id": "r3q10", "item_id": "f16b3d1cc708", "video_id": "L21_V008", "frame_id": 31097, "contributors": [{"arm": "arm1", "rank": 5}]}
+{"query_id": "r3q10", "item_id": "831c248db446", "video_id": "L22_V021", "frame_id": 20229, "contributors": [{"arm": "arm1", "rank": 3}]}
+{"query_id": "r3q10", "item_id": "26f2eb64c415", "video_id": "L22_V019", "frame_id": 21987, "contributors": [{"arm": "arm2", "rank": 5}]}
+{"query_id": "r3q10", "item_id": "9d59709e78b8", "video_id": "L27_V002", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 2, "score": 9.149, "terms": ["boi", "loi"]}]}
+{"query_id": "r3q10", "item_id": "56b183110dec", "video_id": "L22_V030", "frame_id": 17512, "contributors": [{"arm": "arm1", "rank": 4}]}
+{"query_id": "r3q10", "item_id": "4155598023a0", "video_id": "L21_V006", "frame_id": 29484, "contributors": [{"arm": "arm1", "rank": 1}, {"arm": "fused", "rank": 2}]}
+{"query_id": "r3q10", "item_id": "160fb43cccaf", "video_id": "L30_V047", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 1, "score": 9.737, "terms": ["boi", "to chuc"]}]}
+{"query_id": "r3q10", "item_id": "96a7c4ae4ce6", "video_id": "L21_V006", "frame_id": 29832, "contributors": [{"arm": "arm2", "rank": 1}, {"arm": "arm3", "rank": 1}, {"arm": "fused", "rank": 1}]}
+{"query_id": "r3q10", "item_id": "28c1a72a1877", "video_id": "L22_V019", "frame_id": 2760, "contributors": [{"arm": "arm1", "rank": 2}]}
+{"query_id": "r3q11", "item_id": "490ae86f9f2b", "video_id": "L22_V023", "frame_id": 21660, "contributors": [{"arm": "arm1", "rank": 1}, {"arm": "arm2", "rank": 3}, {"arm": "fused", "rank": 2}]}
+{"query_id": "r3q11", "item_id": "f7516fcbca7d", "video_id": "L21_V010", "frame_id": 16680, "contributors": [{"arm": "arm1", "rank": 3}, {"arm": "fused", "rank": 4}]}
+{"query_id": "r3q11", "item_id": "ac03288bcf1a", "video_id": "L21_V030", "frame_id": 13809, "contributors": [{"arm": "arm3", "rank": 3}]}
+{"query_id": "r3q11", "item_id": "8f9cf8147224", "video_id": "L21_V008", "frame_id": 1619, "contributors": [{"arm": "arm1", "rank": 4}]}
+{"query_id": "r3q11", "item_id": "6c4153502cfd", "video_id": "L30_V013", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 1, "score": 6.772, "terms": ["de dap"]}]}
+{"query_id": "r3q11", "item_id": "0df339e281ca", "video_id": "L21_V009", "frame_id": 13050, "contributors": [{"arm": "arm2", "rank": 5}]}
+{"query_id": "r3q11", "item_id": "186047d255f9", "video_id": "L21_V003", "frame_id": 12489, "contributors": [{"arm": "arm3", "rank": 2}, {"arm": "fused", "rank": 5}]}
+{"query_id": "r3q11", "item_id": "71ce641b7b19", "video_id": "L22_V002", "frame_id": 22944, "contributors": [{"arm": "arm1", "rank": 5}]}
+{"query_id": "r3q11", "item_id": "2e71ea1226e0", "video_id": "L22_V001", "frame_id": 20343, "contributors": [{"arm": "arm2", "rank": 2}]}
+{"query_id": "r3q11", "item_id": "dce60fdefb25", "video_id": "L21_V003", "frame_id": 12950, "contributors": [{"arm": "arm2", "rank": 1}, {"arm": "arm3", "rank": 1}, {"arm": "fused", "rank": 1}]}
+{"query_id": "r3q11", "item_id": "aa776bfa6c74", "video_id": "L21_V022", "frame_id": 13412, "contributors": [{"arm": "arm3", "rank": 5}]}
+{"query_id": "r3q11", "item_id": "85a9a8dbd0d5", "video_id": "L21_V010", "frame_id": 16932, "contributors": [{"arm": "arm1", "rank": 2}]}
+{"query_id": "r3q11", "item_id": "bdad227b35bf", "video_id": "L30_V081", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 2, "score": 6.772, "terms": ["giao thong"]}]}
+{"query_id": "r3q12", "item_id": "bcc7c2c42520", "video_id": "L30_V058", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 1, "score": 12.445, "terms": ["dong vien", "van dong"]}]}
+{"query_id": "r3q12", "item_id": "c34f7d1a177e", "video_id": "L24_V003", "frame_id": 15232, "contributors": [{"arm": "arm1", "rank": 5}]}
+{"query_id": "r3q12", "item_id": "6d5078e4e2ea", "video_id": "L24_V011", "frame_id": 15747, "contributors": [{"arm": "arm1", "rank": 4}]}
+{"query_id": "r3q12", "item_id": "0878dc329f14", "video_id": "L30_V015", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 2, "score": 6.772, "terms": ["trang phuc"]}]}
+{"query_id": "r3q12", "item_id": "f5cbce451fb0", "video_id": "L24_V002", "frame_id": 10139, "contributors": [{"arm": "arm1", "rank": 3}]}
+{"query_id": "r3q12", "item_id": "a0d79be7137e", "video_id": "L24_V003", "frame_id": 12928, "contributors": [{"arm": "arm1", "rank": 2}]}
+{"query_id": "r3q12", "item_id": "fecae67de3e1", "video_id": "L24_V004", "frame_id": 14406, "contributors": [{"arm": "arm1", "rank": 1}, {"arm": "fused", "rank": 4}]}
+{"query_id": "r3q12", "item_id": "b3ca3f03584b", "video_id": "L24_V002", "frame_id": 5504, "contributors": [{"arm": "arm2", "rank": 4}, {"arm": "arm3", "rank": 2}, {"arm": "fused", "rank": 3}]}
+{"query_id": "r3q22", "item_id": "da642a4a0d77", "video_id": "L26_V416", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 2, "score": 6.079, "terms": ["khoai tay"]}]}
+{"query_id": "r3q22", "item_id": "a41e99bab72a", "video_id": "L26_V321", "frame_id": 4577, "contributors": [{"arm": "arm2", "rank": 5}, {"arm": "arm3", "rank": 5}, {"arm": "fused", "rank": 4}]}
+{"query_id": "r3q22", "item_id": "adce64757811", "video_id": "L26_V102", "frame_id": 5472, "contributors": [{"arm": "arm3", "rank": 2}]}
+{"query_id": "r3q22", "item_id": "2251110801c0", "video_id": "L26_V092", "frame_id": 4559, "contributors": [{"arm": "arm1", "rank": 5}]}
+{"query_id": "r3q22", "item_id": "09235ad43307", "video_id": "L26_V330", "frame_id": 3442, "contributors": [{"arm": "arm1", "rank": 3}]}
+{"query_id": "r3q22", "item_id": "b291d2918be7", "video_id": "L22_V021", "frame_id": 17835, "contributors": [{"arm": "arm1", "rank": 2}, {"arm": "fused", "rank": 5}]}
+{"query_id": "r3q22", "item_id": "492a4c4811fc", "video_id": "L26_V425", "frame_id": 4608, "contributors": [{"arm": "arm1", "rank": 4}]}
+{"query_id": "r3q22", "item_id": "fe9664719e6a", "video_id": "L26_V276", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 1, "score": 6.079, "terms": ["khoai tay"]}]}
+{"query_id": "r3q22", "item_id": "53e6f27410be", "video_id": "L26_V207", "frame_id": 2986, "contributors": [{"arm": "arm2", "rank": 1}, {"arm": "fused", "rank": 1}]}
+{"query_id": "r3q22", "item_id": "01223d890df6", "video_id": "L26_V347", "frame_id": 4305, "contributors": [{"arm": "arm3", "rank": 4}]}
+{"query_id": "r3q22", "item_id": "4ad17ae9bcbd", "video_id": "L26_V099", "frame_id": 3829, "contributors": [{"arm": "arm2", "rank": 4}]}
+{"query_id": "r3q22", "item_id": "4a5c6853ca3f", "video_id": "L22_V021", "frame_id": 8181, "contributors": [{"arm": "arm3", "rank": 3}]}
+{"query_id": "r3q22", "item_id": "9036382054a9", "video_id": "L26_V295", "frame_id": 3315, "contributors": [{"arm": "arm2", "rank": 3}]}
+{"query_id": "r3q22", "item_id": "c5f4982d55f9", "video_id": "L26_V208", "frame_id": 3584, "contributors": [{"arm": "arm2", "rank": 2}]}
+{"query_id": "r3q22", "item_id": "858f3d113a3a", "video_id": "L26_V228", "frame_id": 3281, "contributors": [{"arm": "arm1", "rank": 1}, {"arm": "fused", "rank": 3}]}
+{"query_id": "r3q22", "item_id": "97bdde7ef8f8", "video_id": "L21_V024", "frame_id": 4680, "contributors": [{"arm": "arm3", "rank": 1}, {"arm": "fused", "rank": 2}]}
+{"query_id": "r3q23", "item_id": "20adfc65f0e5", "video_id": "L30_V096", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 1, "score": 10.499, "terms": ["quay", "trai tim"]}]}
+{"query_id": "r3q23", "item_id": "24b9d145255c", "video_id": "L22_V013", "frame_id": 2973, "contributors": [{"arm": "arm2", "rank": 4}]}
+{"query_id": "r3q23", "item_id": "261089ff45db", "video_id": "L22_V028", "frame_id": 9176, "contributors": [{"arm": "arm2", "rank": 3}]}
+{"query_id": "r3q23", "item_id": "0375a22b64b0", "video_id": "L22_V025", "frame_id": 5300, "contributors": [{"arm": "arm2", "rank": 5}]}
+{"query_id": "r3q23", "item_id": "9754b15b64d9", "video_id": "L29_V001", "frame_id": 10650, "contributors": [{"arm": "arm1", "rank": 4}]}
+{"query_id": "r3q23", "item_id": "bb741420826e", "video_id": "L25_V036", "frame_id": 24600, "contributors": [{"arm": "arm1", "rank": 3}]}
+{"query_id": "r3q23", "item_id": "90ef8a27fa58", "video_id": "L25_V084", "frame_id": 23331, "contributors": [{"arm": "arm1", "rank": 1}, {"arm": "fused", "rank": 2}]}
+{"query_id": "r3q23", "item_id": "805d6e234d78", "video_id": "L28_V019", "frame_id": 24497, "contributors": [{"arm": "arm1", "rank": 5}]}
+{"query_id": "r3q23", "item_id": "8eea4b0e3d26", "video_id": "L27_V011", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 2, "score": 6.079, "terms": ["ban tay"]}]}
+{"query_id": "r3q23", "item_id": "f96212b7f774", "video_id": "L22_V014", "frame_id": 16959, "contributors": [{"arm": "arm2", "rank": 1}, {"arm": "fused", "rank": 3}]}
+{"query_id": "r3q23", "item_id": "4e5780b37da9", "video_id": "L22_V014", "frame_id": 16751, "contributors": [{"arm": "arm3", "rank": 1}, {"arm": "fused", "rank": 4}]}
+{"query_id": "r3q23", "item_id": "05e1265d8e44", "video_id": "L22_V005", "frame_id": 19100, "contributors": [{"arm": "arm3", "rank": 4}]}
+{"query_id": "r3q23", "item_id": "ce2c27601fd9", "video_id": "L30_V053", "frame_id": 5123, "contributors": [{"arm": "arm1", "rank": 2}]}
+{"query_id": "r3q23", "item_id": "3f6e0eeb69c8", "video_id": "L22_V005", "frame_id": 19389, "contributors": [{"arm": "arm3", "rank": 3}, {"arm": "fused", "rank": 5}]}
+{"query_id": "r3q23", "item_id": "f8aa795c149e", "video_id": "L30_V005", "frame_id": 682, "contributors": [{"arm": "arm3", "rank": 5}]}
+{"query_id": "r3q23", "item_id": "b6dead47ff6f", "video_id": "L30_V004", "frame_id": 5381, "contributors": [{"arm": "arm2", "rank": 2}, {"arm": "fused", "rank": 1}]}
+{"query_id": "r3q23", "item_id": "80eb59e0a31f", "video_id": "L21_V025", "frame_id": 23580, "contributors": [{"arm": "arm3", "rank": 2}]}
+{"query_id": "r3q28", "item_id": "ccf97d0f51af", "video_id": "L21_V022", "frame_id": 25197, "contributors": [{"arm": "arm2", "rank": 1}, {"arm": "arm3", "rank": 2}, {"arm": "fused", "rank": 2}]}
+{"query_id": "r3q28", "item_id": "86a54fe77b94", "video_id": "L21_V022", "frame_id": 25116, "contributors": [{"arm": "arm1", "rank": 2}, {"arm": "arm3", "rank": 4}, {"arm": "fused", "rank": 3}]}
+{"query_id": "r3q28", "item_id": "48ac1abdb740", "video_id": "L21_V007", "frame_id": 17196, "contributors": [{"arm": "arm1", "rank": 1}, {"arm": "arm2", "rank": 2}, {"arm": "arm3", "rank": 1}, {"arm": "fused", "rank": 1}]}
+{"query_id": "r3q28", "item_id": "1218335c82c5", "video_id": "L30_V094", "frame_id": 3932, "contributors": [{"arm": "arm1", "rank": 5}]}
+{"query_id": "r3q28", "item_id": "24f7a3401df5", "video_id": "L22_V025", "frame_id": 8391, "contributors": [{"arm": "arm1", "rank": 4}]}
+{"query_id": "r3q28", "item_id": "ef3ec6fe3ad2", "video_id": "L22_V029", "frame_id": 13451, "contributors": [{"arm": "arm2", "rank": 4}, {"arm": "arm3", "rank": 3}, {"arm": "fused", "rank": 4}]}
+{"query_id": "r3q28", "item_id": "27e23e88911a", "video_id": "L21_V003", "frame_id": 21014, "contributors": [{"arm": "arm3", "rank": 5}, {"arm": "fused", "rank": 5}]}
+{"query_id": "r3q28", "item_id": "1fcfbde02f30", "video_id": "L30_V024", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 1, "score": 6.772, "terms": ["mo phong"]}]}
+{"query_id": "r3q28", "item_id": "6e214f6dd74b", "video_id": "L25_V039", "frame_id": 2706, "contributors": [{"arm": "arm2", "rank": 3}]}
+{"query_id": "r3q28", "item_id": "68ad38f49170", "video_id": "L30_V075", "frame_id": 2036, "contributors": [{"arm": "arm1", "rank": 3}]}
+{"query_id": "r3q29", "item_id": "c6a46cb88b91", "video_id": "L25_V052", "frame_id": 19799, "contributors": [{"arm": "arm3", "rank": 3}]}
+{"query_id": "r3q29", "item_id": "384b9847c3c5", "video_id": "L27_V013", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 2, "score": 5.386, "terms": ["san pham"]}]}
+{"query_id": "r3q29", "item_id": "06f25541c03f", "video_id": "L22_V029", "frame_id": 4467, "contributors": [{"arm": "arm2", "rank": 2}, {"arm": "fused", "rank": 5}]}
+{"query_id": "r3q29", "item_id": "b4458ebbe5dd", "video_id": "L25_V008", "frame_id": 23999, "contributors": [{"arm": "arm3", "rank": 2}]}
+{"query_id": "r3q29", "item_id": "8d6527f6bda1", "video_id": "L30_V003", "frame_id": 811, "contributors": [{"arm": "arm1", "rank": 2}, {"arm": "fused", "rank": 4}]}
+{"query_id": "r3q29", "item_id": "1628bff3f46f", "video_id": "L30_V037", "frame_id": 4688, "contributors": [{"arm": "arm1", "rank": 5}]}
+{"query_id": "r3q29", "item_id": "f927851d05e4", "video_id": "L22_V006", "frame_id": 2168, "contributors": [{"arm": "arm2", "rank": 5}]}
+{"query_id": "r3q29", "item_id": "238f7f130820", "video_id": "L25_V070", "frame_id": 16649, "contributors": [{"arm": "arm3", "rank": 1}, {"arm": "fused", "rank": 3}]}
+{"query_id": "r3q29", "item_id": "5aa25b0fed0a", "video_id": "L25_V008", "frame_id": 29999, "contributors": [{"arm": "arm3", "rank": 4}]}
+{"query_id": "r3q29", "item_id": "88bdb0c20613", "video_id": "L30_V055", "frame_id": 4064, "contributors": [{"arm": "arm1", "rank": 4}]}
+{"query_id": "r3q29", "item_id": "f2ddebf0cba9", "video_id": "L30_V042", "frame_id": 1421, "contributors": [{"arm": "arm2", "rank": 4}]}
+{"query_id": "r3q29", "item_id": "c87c96ac5366", "video_id": "L30_V092", "frame_id": 2171, "contributors": [{"arm": "arm1", "rank": 1}, {"arm": "fused", "rank": 2}]}
+{"query_id": "r3q29", "item_id": "560c7160bbef", "video_id": "L21_V021", "frame_id": 465, "contributors": [{"arm": "arm1", "rank": 3}, {"arm": "arm2", "rank": 1}, {"arm": "fused", "rank": 1}]}
+{"query_id": "r3q29", "item_id": "4335dd5ed0ad", "video_id": "L30_V037", "frame_id": 4810, "contributors": [{"arm": "arm2", "rank": 3}]}
+{"query_id": "r3q29", "item_id": "4935ff0d3f32", "video_id": "L30_V066", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 1, "score": 6.772, "terms": ["phong van"]}]}
+{"query_id": "r3q35", "item_id": "2482448f3af9", "video_id": "L21_V025", "frame_id": 1260, "contributors": [{"arm": "arm2", "rank": 2}]}
+{"query_id": "r3q35", "item_id": "19bc7f868024", "video_id": "L22_V010", "frame_id": 13347, "contributors": [{"arm": "arm3", "rank": 3}]}
+{"query_id": "r3q35", "item_id": "b93ad3daf210", "video_id": "L21_V017", "frame_id": 15275, "contributors": [{"arm": "arm1", "rank": 4}]}
+{"query_id": "r3q35", "item_id": "5271526b6c5a", "video_id": "L24_V027", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 1, "score": 6.772, "terms": ["88"]}]}
+{"query_id": "r3q35", "item_id": "114c8deb4f3f", "video_id": "L21_V017", "frame_id": 15419, "contributors": [{"arm": "arm1", "rank": 1}, {"arm": "fused", "rank": 3}]}
+{"query_id": "r3q35", "item_id": "eafa6dbffbb3", "video_id": "L25_V040", "frame_id": 28199, "contributors": [{"arm": "arm2", "rank": 3}]}
+{"query_id": "r3q35", "item_id": "4c263a07033d", "video_id": "L22_V021", "frame_id": 15125, "contributors": [{"arm": "arm1", "rank": 3}]}
+{"query_id": "r3q35", "item_id": "b9ffa31297ab", "video_id": "L22_V021", "frame_id": 14691, "contributors": [{"arm": "arm3", "rank": 2}]}
+{"query_id": "r3q35", "item_id": "4d026590f701", "video_id": "L21_V027", "frame_id": 5214, "contributors": [{"arm": "arm2", "rank": 5}]}
+{"query_id": "r3q35", "item_id": "73e70fc16795", "video_id": "L30_V029", "frame_id": null, "contributors": [{"arm": "metadata", "rank": 2, "score": 6.079, "terms": ["che tao"]}]}
+{"query_id": "r3q35", "item_id": "b7ade3aa7cc2", "video_id": "L22_V022", "frame_id": 22193, "contributors": [{"arm": "arm1", "rank": 5}, {"arm": "arm2", "rank": 4}, {"arm": "fused", "rank": 5}]}
+{"query_id": "r3q35", "item_id": "3d4d4e7be661", "video_id": "L22_V028", "frame_id": 4455, "contributors": [{"arm": "arm2", "rank": 1}, {"arm": "fused", "rank": 1}]}
+{"query_id": "r3q35", "item_id": "1a4ffe7364ac", "video_id": "L21_V031", "frame_id": 17899, "contributors": [{"arm": "arm1", "rank": 2}, {"arm": "arm3", "rank": 5}, {"arm": "fused", "rank": 2}]}
+{"query_id": "r3q35", "item_id": "d5d42f0204f1", "video_id": "L21_V031", "frame_id": 17790, "contributors": [{"arm": "arm3", "rank": 1}, {"arm": "fused", "rank": 4}]}

@@ -68,3 +68,9 @@ data/eval/gt_btc_real_kis.jsonl        -text -whitespace
 # both are hashed in EVIDENCE_SHA256.txt.
 runs/gt_verify/**                      -text -whitespace
 data/eval/gt_annotation_queue.jsonl    -text -whitespace
+
+# R8/B7: vòng annotate mù. Bốn file đều LF (aic_gt_blind.py ghi LF trên mọi nền,
+# vì manifest chốt sha256 của key và một cái seal đổi theo hệ điều hành thì
+# không seal cái gì cả). -text để autocrlf trên bản clone Windows không sửa byte
+# rồi làm trượt đúng lệnh sha256sum -c mà reviewer được yêu cầu chạy.
+runs/blind_r1/** -text -whitespace
