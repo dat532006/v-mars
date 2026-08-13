@@ -179,7 +179,10 @@ if ($SkipTests) {
 if ($frontendTouched -gt 0) {
     if (Test-Path 'frontend/node_modules') {
         Push-Location 'frontend'
-        & npm run typecheck | Out-Null
+        # `tsc -b` is the typecheck; package.json has no `typecheck` script and
+        # `npm run build` would additionally run vite for a bundle nobody reads
+        # here. --force because -b caches, and a cached "ok" is not a check.
+        & npx tsc -b --force | Out-Null
         $rcTs = $LASTEXITCODE
         & npm run lint | Out-Null
         $rcLint = $LASTEXITCODE

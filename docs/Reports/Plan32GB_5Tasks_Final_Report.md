@@ -932,7 +932,7 @@ máy kia chậm.
 
 | Cổng | Lệnh | Kết quả |
 |---|---|---|
-| pytest toàn bộ | `pytest -q` | **816 passed**, 1 skipped, 18 subtests, 136,46 s, rc=0 |
+| pytest toàn bộ | `pytest -q` | **816 passed**, 1 skipped, 18 subtests, 75,12 s, rc=0 — đỏ 2 câu ở lần chạy trước vì **ổ đĩa đầy**, xem ngay dưới |
 | pytest targeted (provenance + submission + prequal + trake + service) | `pytest -q tests/test_aic_frame_provenance.py tests/test_aic_pack_submission.py tests/test_aic_validate_prequal.py tests/test_aic_trake_pipeline.py tests/test_aic_service_api.py` | **146 passed** in 12,39 s, rc=0 |
 | ruff check | `ruff check backend/ scripts/ pipelines/ tests/` | All checks passed, rc=0 |
 | ruff format | `ruff format --check backend/ scripts/ tests/` | 157 files already formatted, rc=0 |
@@ -941,6 +941,44 @@ máy kia chậm.
 | frontend build | `npx tsc -b --force` | rc=0 |
 | probe provenance | `python scripts/aic_provenance_probe.py` | **6/6**, rc=0 |
 | GT re-derive | `python scripts/aic_gt_verify.py --decode --hash` | **12/12 VERIFIED_BY_DECODE**, rc=0 |
+
+**Ghi lại nguyên trình tự, vì suite này đã đỏ một lần và lý do đáng ghi.**
+
+Lần chạy đầu trên HEAD mới:
+
+```
+FAILED tests/test_aic_env_check.py::test_warnings_alone_exit_zero_but_strict_makes_them_fatal
+FAILED tests/test_aic_env_check.py::test_json_output_is_machine_readable
+2 failed, 814 passed, 1 skipped, 1 warning, 18 subtests passed in 85.46s
+```
+
+Cả hai gọi `aic_env_check.main()` **thật** và nhận:
+
+```
+[FAIL] disk: exports (runs/)   C:\Users\Admin\Code\AI Challenge\runs · 0.0 GB free
+```
+
+`Get-PSDrive` xác nhận: **ổ C: còn 0 GB / 300 GB**. Không phải regression của R7 — bỏ đúng
+2 câu đó ra thì `814 passed, 2 deselected, rc=0`. Hai test này tồn tại đúng để bắt tình
+trạng "không còn chỗ ghi ZIP bài nộp", nên chúng **đang đúng**: máy này lúc đó thật sự
+không nộp được bài. Ngay sau đó `git commit` cũng chết
+(`fatal: unable to write loose object file: No space left on device`).
+
+Sau khi chủ máy đồng ý dọn — xoá 3 thư mục giải nén còn sót của bộ cài Visual Studio/.NET
+ngày 10/8 trong `%LOCALAPPDATA%\Temp` (`ozjynodd`, `u1tmirrq`, `v3hozeem`, 6,21 GB), không
+đụng dữ liệu dự án:
+
+```
+816 passed, 1 skipped, 1 warning, 18 subtests passed in 75.12s   rc=0
+```
+
+Không "sửa" test nào để làm xanh con số: điều kiện môi trường được sửa, test giữ nguyên.
+
+**Harness `C4` thì đỏ vì lỗi thật của chính tôi:** nó gọi `npm run typecheck`, một script
+**không tồn tại** trong `frontend/package.json` (`npm error Missing script: "typecheck"`) —
+nghĩa là cái gate frontend mà §8.4 nói "đã chạy thật" thực ra **chưa từng chạy typecheck**.
+Đã sửa thành `npx tsc -b --force`. Đây đúng là loại lỗi harness sinh ra để bắt, và lần này
+nó bắt chính nó.
 
 **Test mới của R7** (ngoài 2 test density ở §8.3):
 
@@ -964,10 +1002,30 @@ PR sau khi push. Commit message của `320a07f`/`fd60d52` nói `debug/upload_rea
 khi artifact là `debug=false/upload_ready=true`; **không rewrite history**, đính chính nằm ở
 đây và ở handoff.
 
-**Harness sau R7:** 31 check, có phân lớp RUNTIME/SOURCE/ARTIFACT/CONSIST/NEGATIVE. Ba check
-NEGATIVE (E4/E8/I3) nay in `CONFIRMED-BROKEN` màu vàng — chúng xác nhận một đường **hỏng
-đúng như mong đợi**, và trước R7 chúng hiện xanh lẫn với feature PASS. Số executed/skipped/
-total và `final result` của lần chạy đầy đủ nằm ở handoff PR.
+**Harness sau R7 — chạy đầy đủ, KHÔNG `-SkipTests`:**
+
+```
+mode              : full
+total checks      : 31
+executed          : 31
+skipped           : 0
+passed            : 27
+confirmed-broken  : 4 (E4,E5,E8,I3) - defects/trade-offs the PR admits, NOT features
+failed            : 0
+live RUNTIME evid.: 10 of 31 checks
+duration          : 2.6 min
+final result: PASS - every executed check matches the repo.
+```
+
+Đường đi tới con số đó, ghi đủ vì nó là bằng chứng harness có tác dụng: lần chạy **đầu**
+đỏ 2 check (C2, C4). C4 là lỗi script của chính harness, đã sửa. C2 là ổ đĩa đầy thật, đã
+dọn. Không check nào được nới lỏng để chuyển màu.
+
+Bốn check `CONFIRMED-BROKEN` in **màu vàng, không phải PASS** — chúng xác nhận một đường
+**hỏng đúng như mong đợi** (E4 `r1q18` vẫn miss, E5 density xoá hedge, E8 winner bị cắt,
+I3 bench "live NMT" đo trúng cache). Trước R7 chúng hiện xanh lẫn với feature PASS, và đó
+chính là F-HAR-001. `D2` (sha256 của **blob git**, bắt chuẩn hoá CRLF) nay **495 ok, 0 lệch,
+0 thiếu** — trước khi commit nó đỏ, đúng như mong đợi, vì file mới chưa có trong HEAD.
 
 ### 11.I Verdict cuối R7
 
@@ -983,6 +1041,10 @@ Không phải `PASS`, và không phải `REQUIRES_FURTHER_FIX`:
   tìm ra (F-GT-001 → B7). Cả hai được ghi thẳng, không được trình bày như đã xong.
 - **7/9 blocker còn mở**, trong đó B1/B2 nhiều khả năng **không bao giờ** đóng được bằng
   công sức nội bộ, B4/B9 là `BLOCKED_EXTERNAL`, B5 chưa truy ra nguyên nhân.
+- **Máy đo từng hết sạch dung lượng giữa chừng** (0 GB / 300 GB), làm 2 test env-check đỏ và
+  làm `git commit` chết. Đã dọn 6,21 GB rác bộ cài và chạy lại: `816 passed, rc=0`. Ghi ra
+  vì nó là một sự thật về **máy đang dùng để đo mọi số trong báo cáo này**, không phải một
+  chi tiết vận hành bỏ qua được.
 
 Nên: **an toàn nộp bài đã tốt lên rõ rệt và kiểm được**; **năng lực đo lường thì chưa**.
 Không câu nào trong báo cáo này nên được đọc là "đã sửa hết".
