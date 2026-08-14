@@ -9,12 +9,22 @@ import datetime
 import json
 import shutil
 import subprocess
+import sys
 import traceback
 from pathlib import Path
 
-import cv2
-from scenedetect import ContentDetector, detect
-from tqdm import tqdm
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from backend.aic.console import ensure_utf8_console  # noqa: E402
+
+# See console.ensure_utf8_console's docstring: Windows console streams default
+# to a legacy codepage that crashes on Vietnamese text — and this module's own
+# --help is Vietnamese, so the crash lands before any work at all.
+ensure_utf8_console()
+
+import cv2  # noqa: E402
+from scenedetect import ContentDetector, detect  # noqa: E402
+from tqdm import tqdm  # noqa: E402
 
 
 def parse_args():
