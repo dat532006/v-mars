@@ -1,0 +1,43 @@
+{
+  "summary": {
+    "base_url": "http://127.0.0.1:8011",
+    "queries": 1,
+    "arms": [
+      "arm1"
+    ],
+    "k": 3,
+    "top": 1,
+    "allow_nmt": true,
+    "started_at": "2026-08-14T11:06:06.151+00:00",
+    "finished_at": "2026-08-14T11:06:10.034+00:00",
+    "total_wall_s": 3.88,
+    "mean_ms": 3883.0,
+    "p50_ms": 3883.0,
+    "p95_ms": 3883.0,
+    "max_ms": 3883.0,
+    "by_translation_source": {
+      "nmt": {
+        "n": 1,
+        "p50_ms": 3883.0,
+        "p95_ms": 3883.0
+      }
+    },
+    "degraded_queries": [],
+    "output_csv": "runs\\latency\\b9_live_probe\\service_live_nmt.csv"
+  },
+  "per_query": [
+    {
+      "query_id": "b9_probe_20260814_001",
+      "started_at": "2026-08-14T11:06:06.151+00:00",
+      "client_ms": 3883.0,
+      "server_ms": 3863,
+      "translation_source": "nmt",
+      "degraded": false,
+      "slots": 1,
+      "arms": {
+        "arm1": 221
+      },
+      "arms_failed": []
+    }
+  ]
+}

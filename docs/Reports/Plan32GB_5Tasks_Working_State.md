@@ -9,14 +9,21 @@
 | | |
 |---|---|
 | branch | `Cuong/aic-prelim-r1` |
-| **HEAD nền trước commit R10** | **`5b4f79df3bed5fec676ea2b7be66e08e9157028d`** |
-| upstream | `origin/Cuong/aic-prelim-r1`, divergence `0/0` tại đầu phiên |
-| push | **BLOCKED_LOCAL** — sandbox không cho ghi `.git/index`; yêu cầu quyền bổ sung bị từ chối do quota phiên |
-| CI trên HEAD nền | **success, 5/5 job** — run `31772280127` (phải kiểm lại trên HEAD R10 sau push) |
-| PR #63 tại checkpoint | **OPEN, chưa merge**, head `5b4f79d`, title không đổi |
-| files modified trong checkpoint | `runs/blind_r1/{judgements.jsonl,blind_gt.jsonl,clean_sensitivity_manifest.json,score_summary.json}`, `runs/latency/b9_live_probe/*`, `scripts/aic_gt_blind.py`, `tests/test_aic_gt_blind.py`, Final Report và Working State |
-| attribution check | **PASS** trên diff additions và toàn bộ artifact intended; phải kiểm lại commit message khi có quyền commit |
+| HEAD nền trước R10 | `5b4f79df3bed5fec676ea2b7be66e08e9157028d` |
+| **commit R10 #1** | **`53329cc35b20a7a02462932e3cfabbbcda2ee7a6`** — 8 file: hai report, 4 artifact `runs/blind_r1/`, `scripts/aic_gt_blind.py`, `tests/test_aic_gt_blind.py` |
+| **commit R10 #2** | **evidence + delivery state** — `runs/EVIDENCE_SHA256.txt`, `runs/latency/b9_live_probe/*`, Working State |
+| push | **PASS** — `5b4f79d..53329cc`, không force, không rewrite |
+| **CI trên `53329cc`** | **FAILURE** — run [31807114935](https://github.com/dat532006/v-mars/actions/runs/31807114935): 4/5 job xanh, **`AIC Evidence Tree Integrity` đỏ** |
+| nguyên nhân CI đỏ | `judgements.jsonl` **có** trong `EVIDENCE_SHA256.txt`, tôi commit bản 35 dòng mà không cập nhật hash → `sha256sum -c` báo `FAILED`. Bốn file seal vẫn `OK`. Đã sửa ở commit #2. |
+| PR #63 | **OPEN, chưa merge**, base `develop`, head theo commit cuối |
+| attribution check | **PASS** — author/committer `dat532006`; scan dòng thêm mới + commit message + PR comment: không có attribution AI dưới bất kỳ dạng nào |
 | merge / upload / gửi BTC | **KHÔNG làm cái nào** |
+
+**Bài học ghi lại, không giấu:** cổng `AIC Evidence Tree Integrity` tồn tại đúng để bắt
+trường hợp này, và nó đã bắt được. Lỗi không nằm ở cổng mà ở chỗ tôi sửa một file đã được
+hash mà quên hash lại. Quy tắc rút ra: **mọi file nằm trong `EVIDENCE_SHA256.txt` mà bị sửa
+thì phải cập nhật hash trong cùng commit**, và chạy `sha256sum -c runs/EVIDENCE_SHA256.txt`
+tại chỗ trước khi push chứ không đợi CI.
 
 ## 1. Máy này có gì (quyết định việc nào chạy được)
 
@@ -373,6 +380,18 @@ Nhất quán số: mốc liền trước là 858 passed trên `ac1c346`; diff R1
 
 ## 6. NEXT EXACT ACTION
 
-1. Cấp quyền ghi `.git` cho đúng workspace hoặc tiếp tục trong phiên có quota quyền.
-2. Stage đúng whitelist 10 file đã ghi ở §0; kiểm cached diff/attribution; commit, push
-   current branch, verify PR #63 + CI HEAD mới, rồi đăng comment mới.
+Delivery R10 đã chạy: commit `53329cc` → push PASS → CI đỏ ở đúng một job → sửa evidence
+hash → commit #2. Việc còn lại theo thứ tự:
+
+1. Chờ CI của HEAD cuối; **`AIC Evidence Tree Integrity` phải xanh** thì mới coi là xong.
+2. Đăng comment mới lên PR #63 theo HEAD cuối, ghi cả lần CI đỏ chứ không chỉ lần xanh.
+3. Không merge, không upload submission, không liên hệ BTC.
+
+Việc kỹ thuật còn nợ (ngoài delivery, không chặn PR):
+
+- **B4** — hỏi BTC/Leader: chấm theo cột `frame_idx` hay theo thời gian. Đây là thứ duy
+  nhất quyết định 16,8% dòng lệch có mất điểm không. Chưa đổi quy ước `frame_id`.
+- **B3** — `context_vi` được hai importer ghi mà không nơi nào đọc, một mình nó xếp target
+  4/873. Chưa wire vào ranking.
+- **B6** — coverage GT BTC-real vẫn thiếu; 18 `negative_verified` của B7 **không** được
+  chuyển thành GT giả.
