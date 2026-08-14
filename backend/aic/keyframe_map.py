@@ -17,9 +17,21 @@ BTC provides the bridge in ``map-keyframes/<video>.csv`` with columns::
 Row ``i`` (0-based) of ``clip-features-32/<video>.npy`` corresponds to CSV row
 ``n = i + 1``. We therefore map ``npy_row -> frame_idx`` straight from the CSV.
 
-Rule: **never recompute ``frame_idx`` from ``pts_time * fps``.** For NTSC
-(29.97) and the odd 26.44 video that rounds wrong; the CSV value is ground
-truth and is always used verbatim.
+Rule: **never recompute ``frame_idx`` from ``pts_time * fps``.** The CSV value
+is ground truth and is used verbatim by default (``frame_index_mode="btc"``).
+
+That default is a policy choice, not a mathematical one, and the policy is
+unresolved: measured over the full batch-1 map-keyframes (177 321 rows),
+22 922 rows (12.93%, 861/873 videos) have ``frame_idx == round(pts_time * fps)
+- 1`` — the shipped column is systematically one frame earlier than the
+keyframe image BTC serves for the same ``n``. Whether that costs points
+depends on whether BTC's ground truth was authored against this column or
+against decode time (see docs/Reports/btc_questions_2026-08-16.md P1-1) — an
+open question for the organizers, not something this repo should guess at by
+changing the default. ``frame_index_mode="decoded"`` recomputes via
+``round(pts_time * fps)`` using exact decimal arithmetic (float reproduces the
+same truncation bug this mode exists to correct) and is opt-in only, so the
+answer can be applied by flipping one flag instead of rewriting output.
 """
 
 from __future__ import annotations
@@ -27,9 +39,27 @@ from __future__ import annotations
 import csv
 from collections.abc import Iterator
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
+from typing import Literal
 
 DEFAULT_MAP_KEYFRAMES_DIR = Path("data/map-keyframes-aic25-b1/map-keyframes")
+
+FrameIndexMode = Literal["btc", "decoded"]
+
+
+def decoded_frame_idx(pts_time_str: str, fps_str: str) -> int:
+    """Derive ``frame_idx`` as ``round(pts_time * fps)`` with exact decimal math.
+
+    Takes the raw CSV strings, not already-parsed floats: multiplying the
+    float-rounded ``pts_time``/``fps`` back together can reintroduce binary
+    representation error (e.g. ``19.56 * 25`` as float truncated via ``int()``
+    gives 488 instead of 489) — the exact bug this function exists to correct
+    for the ``decoded`` frame-index mode.
+    """
+    pts = Decimal(pts_time_str)
+    fps = Decimal(fps_str)
+    return int((pts * fps).to_integral_value(rounding=ROUND_HALF_UP))
 
 
 @dataclass(frozen=True)
@@ -71,7 +101,9 @@ class VideoKeyframes:
         return self.keyframes[row]
 
 
-def parse_map_keyframes_csv(path: Path, video_id: str) -> VideoKeyframes:
+def parse_map_keyframes_csv(
+    path: Path, video_id: str, *, frame_index_mode: FrameIndexMode = "btc"
+) -> VideoKeyframes:
     """Parse one ``map-keyframes/<video>.csv`` into a VideoKeyframes.
 
     The map is the ordinal<->official-frame_id bridge; a corrupt CSV here
@@ -90,18 +122,31 @@ def parse_map_keyframes_csv(path: Path, video_id: str) -> VideoKeyframes:
     it is the *decrease* that signals corruption, and that still raises. The
     number of duplicate pairs is surfaced on ``VideoKeyframes.duplicate_frames``
     for observability rather than silently swallowed (P2-01/P3-02).
+
+    ``frame_index_mode``: ``"btc"`` (default) reads ``frame_idx`` verbatim from
+    the CSV, unchanged behavior. ``"decoded"`` overrides it with
+    ``decoded_frame_idx(pts_time, fps)`` — see module docstring for why this is
+    opt-in.
     """
+    if frame_index_mode not in ("btc", "decoded"):
+        raise ValueError(f"unknown frame_index_mode: {frame_index_mode!r}")
+
     keyframes: list[Keyframe] = []
     with path.open(encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle)
         for line_no, row in enumerate(reader, start=2):  # +1 header, +1 to 1-index
             try:
+                frame_idx = (
+                    decoded_frame_idx(row["pts_time"], row["fps"])
+                    if frame_index_mode == "decoded"
+                    else int(row["frame_idx"])
+                )
                 kf = Keyframe(
                     video_id=video_id,
                     n=int(row["n"]),
                     pts_time=float(row["pts_time"]),
                     fps=float(row["fps"]),
-                    frame_idx=int(row["frame_idx"]),
+                    frame_idx=frame_idx,
                 )
             except (KeyError, TypeError, ValueError) as exc:
                 raise ValueError(f"{path}:{line_no}: invalid keyframe row: {exc}") from exc
@@ -150,14 +195,21 @@ class KeyframeMap:
         self.videos = videos
 
     @classmethod
-    def load(cls, map_dir: Path | str = DEFAULT_MAP_KEYFRAMES_DIR) -> KeyframeMap:
+    def load(
+        cls,
+        map_dir: Path | str = DEFAULT_MAP_KEYFRAMES_DIR,
+        *,
+        frame_index_mode: FrameIndexMode = "btc",
+    ) -> KeyframeMap:
         map_dir = Path(map_dir)
         if not map_dir.exists():
             raise FileNotFoundError(f"map-keyframes dir not found: {map_dir}")
         videos: dict[str, VideoKeyframes] = {}
         for csv_path in sorted(map_dir.glob("*.csv")):
             video_id = csv_path.stem
-            videos[video_id] = parse_map_keyframes_csv(csv_path, video_id)
+            videos[video_id] = parse_map_keyframes_csv(
+                csv_path, video_id, frame_index_mode=frame_index_mode
+            )
         if not videos:
             raise FileNotFoundError(f"no map-keyframes CSVs under {map_dir}")
         return cls(videos)

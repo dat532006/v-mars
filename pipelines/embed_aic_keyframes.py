@@ -420,6 +420,15 @@ def main() -> None:
         default=True,
         help="write embed_manifest_shard<i>of<N>.json with a sha256 per .npy (default: on)",
     )
+    parser.add_argument(
+        "--frame-index-mode",
+        choices=["btc", "decoded"],
+        default="btc",
+        help="'btc' (default) uses frame_idx verbatim from map-keyframes CSVs, unchanged "
+        "behavior. 'decoded' recomputes it as round(pts_time * fps) — see "
+        "backend/aic/keyframe_map.py module docstring and "
+        "docs/Reports/btc_questions_2026-08-16.md P1-1 before flipping this.",
+    )
     args = parser.parse_args()
 
     try:
@@ -431,7 +440,7 @@ def main() -> None:
     out_dir = Path(args.out)
 
     print(f"[embed] loading keyframe map from {args.map_dir} ...", flush=True)
-    kmap = KeyframeMap.load(args.map_dir)
+    kmap = KeyframeMap.load(args.map_dir, frame_index_mode=args.frame_index_mode)
     print(f"[embed] {len(kmap)} videos, {kmap.total_keyframes()} keyframes total", flush=True)
 
     owned = shard_videos(kmap, args.limit_videos, shard)
