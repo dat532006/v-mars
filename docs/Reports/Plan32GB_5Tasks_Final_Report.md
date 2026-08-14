@@ -715,9 +715,9 @@ test của nó). Nên gate frontend **đã chạy thật** — số ở §11.H.
 | B3 | `r1q18 → L26_V012` vào slot | **PARTIAL — nguyên nhân đã đo xong, hai chiến lược đã đo, vẫn KHÔNG phục vụ được** | R9 chạy được trên máy 32GB (§12). Additive prior: 129 → **14** ở weight 2.0, mà weight đó làm r1q04 gãy 3 → 6. RRF: r1q04 → **1**, r1q18 tốt nhất → **6**. Không cấu hình nào đưa `L26_V012` vào 2 video được phục vụ. Hai giả thuyết chuẩn hoá của R8 **bị bác bỏ bằng số**. Phát hiện mới: `context_vi` được hai importer ghi và **không nơi nào đọc** — một mình nó xếp target 4/873. |
 | B4 | Cổng parity keyframe (`aic_frame_probe verify`) | **FAIL — đo được rồi, và nó đỏ** (§13) | Kho keyframe **có sẵn trên máy** (13+1 zip, 28,66 GB) — báo cáo cũ ghi BLOCKED_EXTERNAL là **sai**, xem §13.1. Giải nén xong: 873/873 video, **177 321 ảnh = đúng số dòng corpus**. Chạy thật trên 25 video / 4 mức fps: **72/122 khớp offset 0, 50 lệch**. Lệch tập trung ở fps ≠ 25: 29,97 chỉ **20,0%** khớp, 30,0 được 62,5%, còn 25,0 được 92,5%. Nguyên nhân nằm trong `map-keyframes` **BTC ship**: `frame_idx = floor(pts_time × fps)` (§13.2). |
 | B5 | Chênh lệch latency 1,9× so với runbook | **CLOSED (2026-08-13); tooling đã verify runtime ở R9 (§12.4)** | `docs/Reports/B5_latency_1p9x_diagnosis.md`. Không phải hệ thống chậm đi — **trung vị bị nhiễm**: 18/100 câu chạy sạch đạt **0,64×** số cũ (nhanh hơn), 82 câu dính đợt tranh CPU đạt 1,96×; tốc độ nền hai lần đo bằng nhau (**0,98×**). Lập luận "1,9× vs 1,25× nên không cùng nguyên nhân" **sai tiền đề**: nó giả định nhiễu chạy liên tục; với nhiễu theo đợt, lần chạy dài gấp 4,9 lần pha loãng thành tỉ lệ nhỏ hơn — hai tỉ lệ khác nhau là *dự đoán* của giả thuyết. Còn mở: tiến trình nào. Đã vá lỗ hổng đo (`started_at` per-query + `aic_cpu_sentinel.ps1` + `b5_join.py`). |
-| B9 | Chi phí **dịch live** | **CHƯA ĐO ĐƯỢC** | `aic_service_bench --allow-nmt` trả `by_translation_source: cache` cho cả 20/20 câu → đo trúng đường cache, không phải đường NMT (§7.3). Số live duy nhất vẫn là n=6 cũ trong runbook. Muốn đo thật phải xoá cache dịch trước. Không ảnh hưởng quyết định precompute (NMT precompute đã đo thật và đắt gấp ~4,9 lần retrieval). |
+| B9 | Chi phí **dịch live** | **CLOSED ở R10 (§14.7)** | Controlled miss trên service cô lập 8011 trả `translation_source=nmt`, n=1 cold end-to-end **3883 ms**; cache chỉ tồn tại trong RAM process probe và biến mất khi dừng. Đây không phải steady-state p50. |
 | B6 | GT BTC-real chỉ **12** dòng KIS (9 trước R7) | **PARTIAL, cố ý** | Plan mong 20–30 dòng. R7 thêm 3 dòng bằng decode + nhìn tận mắt, loại 4 ứng viên. Metadata đã cạn (quét 873 file media-info cho danh từ đặc trưng → 0 kết quả), đường còn lại tốn người và kéo theo thiên lệch engine. Sổ đầy đủ 88 câu: `data/eval/gt_annotation_queue.jsonl` (12 accepted / 2 blocked / 5 rejected / 69 open). |
-| B7 | Thiên lệch chọn mẫu của điểm trên GT thật | **VẪN MỞ — R9 đã render đủ 321 sheet và bắt đầu chấm: 4/25 câu resolved, 23/321 điểm vào đã xem, CHƯA có điểm mù (§12.3)** | **12/12** video GT đều là video engine rank 1 (§3.3), nên 0,7833 là **chẩn đoán có điều kiện**. R8 (`docs/Reports/B7_Blind_GT_Protocol.md`) tách ba thiên lệch và đo từng cái: **chọn mẫu** là phần đắt (cùng run, đổi mẫu số 12→81 câu thì fused rơi 0,7833 → **0,1160**; khoảng thật `[0,116–0,968]`); **neo** đo ra không quyết định (6/12 câu frame rank-1 nằm ngoài cửa sổ GT, r1q14 trượt cả top-100); **pool** đã bẻ luôn phép so arm (arm1 chấm 0,3000 trên GT do fused sinh ra). Công cụ `scripts/aic_gt_blind.py` + vòng r1 pre-register (`runs/blind_r1/`, seed 20260813, 25 câu, 321 điểm vào). Còn lại: chấm 321 điểm vào — **cần máy có `D:/AIC_Videos`**. |
+| B7 | Thiên lệch chọn mẫu của điểm trên GT thật | **CLOSED ở R10 (§14)** | Vòng r1 giữ seed `20260813`, xem đủ 321/321 point và chốt 25/25 verdict trước reveal. Fused blind = **0,1760** trên denominator 25, clean sensitivity = **0,1636** trên 22 query sau khi loại công khai 3 contamination. `0,7833` cũ chỉ còn là chẩn đoán có điều kiện. |
 | B8 | Công việc của phiên trước chưa commit | **RESOLVED** | Đã commit và mở PR #63 (6 commit, HEAD `0310ba3` trước R7). Mục này đóng; công việc của R7 nằm trong commit mới của cùng PR. |
 
 **Không** upload portal thật. **Không** gửi email/tin nhắn BTC. Không có bước nào trong báo
@@ -736,7 +736,8 @@ success**. Không có `BLOCKED_EXTERNAL` nào ở phần này.
 ### VIDEO BATCH 1 — **DONE, VERIFIED**
 
 873 mp4 / 77,3 GiB, 15/15 zip, **0 thiếu, 0 lệch kích thước**, khớp corpus 1:1 hai chiều.
-Long pole đã đóng. Cổng parity keyframe vẫn UNVERIFIED nhưng vì lý do khác (B4).
+Long pole đã đóng. Cổng parity keyframe đã đo và **FAIL**: 72/122 khớp offset 0, 50 lệch;
+chi tiết và rủi ro contract nằm ở §13.
 
 ### PHASE 2 — **PARTIAL**, chi tiết từng việc:
 
@@ -1039,9 +1040,10 @@ Không phải `PASS`, và không phải `REQUIRES_FURTHER_FIX`:
 - **P2/P3 đóng về mặt kỹ thuật và câu chữ, nhưng hai P2 vẫn để lại nợ thật:** GT còn 12/20–30
   dòng (F-GT-003 → B6) và điểm 0,7833 vẫn là **chẩn đoán có điều kiện** trên tập engine tự
   tìm ra (F-GT-001 → B7). Cả hai được ghi thẳng, không được trình bày như đã xong.
-- **7/9 blocker còn mở tại R8**, trong đó B1/B2 nhiều khả năng **không bao giờ** đóng được
-  bằng công sức nội bộ, B4/B9 là `BLOCKED_EXTERNAL`, B5 chưa truy ra nguyên nhân.
-  **Cập nhật R9 (2026-08-13): B5 đóng → còn 6/9.** Đóng được **không phải** bằng phép đo
+- Snapshot R8 cũ ghi **7/9 blocker mở** và gọi B4/B9 là `BLOCKED_EXTERNAL`. Cách gọi B4
+  đã bị phép đo ở §13 bác bỏ: B4 là **FAIL**, không phải external block. B9 vẫn OPEN.
+  Dòng đếm `6/9` ở bản R9 trung gian cũng stale; bảng §12.6 chốt đúng **7/9** trước R10.
+  B5 đóng được **không phải** bằng phép đo
   mới mà bằng cách đọc lại artifact đã có: cả hai lần đo đều ghi per-query per-arm, đủ để
   tách "máy bị quấy" khỏi "hệ thống chậm đi" mà không cần chạm vào máy 32 GB. Bài học ghi
   lại vì nó lặp được: **trước khi xin phép đo mới, kiểm xem dữ liệu đã có trả lời được chưa.**
@@ -1387,3 +1389,246 @@ phải việc một phiên sửa code tự quyết. Ghi vào đây để nó kh�
 
 Blocker vẫn **7/9 mở** — B4 đổi *lý do* chứ không đổi *số*: từ "không đo được" sang "đo
 được và đỏ". Verdict tổng vẫn **`PARTIAL`**.
+
+---
+
+## 14. R10 — Hoàn tất blind evaluation B7
+
+**Ngày:** 2026-08-14 · **Nhánh:** `Cuong/aic-prelim-r1` · **HEAD trước commit R10:**
+`5b4f79df3bed5fec676ea2b7be66e08e9157028d`.
+
+### 14.1 B7 protocol integrity
+
+Không restart vòng r1. Audit filesystem không tìm thấy điều kiện integrity nào buộc phải
+restart: sample/manifest/worksheet/key/probe seal không bị regenerate; seed vẫn
+`20260813`; denominator vẫn 25; worksheet vẫn 321 item và đúng thứ tự manifest; 321/321
+contact sheet có thật, không zero-byte, 321/321 decode được bằng OpenCV trong venv. Ba
+sheet r1q25 từng lỗi đã render lại và decode thành công.
+
+Trước reveal, hard gate được kiểm bằng máy trên **LAST row per query**:
+
+| kiểm | kết quả |
+|---|---|
+| unique query có verdict | **25/25** |
+| candidate point reviewed | **321/321** |
+| `resolved` | 6 |
+| `negative_verified` | 18 |
+| `unresolved_after_review` | 1 (`r1q25`, 15/15 exhausted) |
+| `unseen` / `in_progress` / thiếu status | **0 / 0 / 0** |
+| contaminated | **3**: `r1q05`, `r2q25`, `r3q35` |
+| worksheet order so với manifest | **khớp** |
+| seal diff so với commit `3a23cb5` | **0** |
+
+`key.jsonl` **không được mở trước hard gate**. Nó chỉ được băm để kiểm seal. SHA256 ghi
+trước reveal:
+
+| artifact | SHA256 |
+|---|---|
+| sealed key | `86d1a8f5cdb28debc077c4bfedaf63ea3560ea81adfeef6862c4fd4dff100a36` |
+| manifest | `f079d9a959b9141b36f75c0fa7969dca7fe81a000c9ce98e8d657604bc241e61` |
+| worksheet | `5f3a651494fe1817eb2a63011ddd375254d2c06ee8c4d9293de0ba41a07c7878` |
+| probe commands | `364f7fef8ad9fb39f5b4187aef54d1074f54153a4f5701acc2c70a16a23657a3` |
+| blind GT | `75ce30987e0c1260380cf500f24c4183826edfd76e8e3c14b276f90c004dabcd` |
+
+Arm1/arm2/arm3/fused và query-file cũng khớp exact SHA đã ghim trong manifest. Không có
+query nào được âm thầm loại khỏi primary denominator vì contamination hay vì khó.
+
+### 14.2 Annotation progress và các case quan trọng
+
+Phán quyết cuối: **25/25**; tất cả 321 pooled point đã xem. Sáu positive tạo sáu dòng GT
+mù: `r1q05`, `r1q06`, `r1q09`, `r1q19`, `r1q20`, `r3q05`. Mười tám query đã exhaust pool
+nhưng không có target được ghi rõ `negative_verified`; chúng khác hoàn toàn với chưa xem.
+`r1q25` là query duy nhất `unresolved_after_review` vì có near-match mạnh nhưng thiếu action
+sequence bắt buộc.
+
+- **r1q05 — resolved nhưng contaminated.** Match `L27_V014`, canonical
+  `f7296–f7383`; sweep đủ 6/6 không tìm thấy competing video. Cờ contamination giữ nguyên
+  vì old same-query GT đã bị nhìn thấy trước annotation; không cố gọi nó blind lại.
+- **r1q17 — negative_verified, 11/11.** Tất cả candidate và full expansion
+  `L30_V092` đều thiếu tổ hợp hai người đàn ông, bốn trẻ, bảng hỗ trợ, túi logo y tế và
+  backdrop mùa xuân. Đây là negative có evidence, không phải unseen.
+- **r1q19 — resolved Q&A ngoài segment pool.** Xem đủ 17/17; đúng video `L27_V010`
+  xuất hiện trong pool ở cổng đền, nhưng target ở `f5474–f5596`, ngoài candidate segment.
+  Full-resolution `f5570/f5595` đọc trực tiếp câu đối vàng:
+  “Hỏa hồng Nhật Tảo oanh thiên địa / Kiếm bạt Kiên Giang khấp quỷ thần”. Không suy từ
+  kiến thức ngoài.
+- **r1q23 — negative_verified, 16/16.** Không candidate nào có shark; expansion cảnh biển
+  `L21_V001` chỉ có grouper/octopus và tin chó bảo vệ ổ rùa. Verdict đã chuyển rõ từ
+  incomplete 3/16 sang negative có evidence.
+- **r1q25 — unresolved_after_review, 15/15.** Full decode `L23_V018` cho thấy navy/white
+  đã dẫn ở đầu các shot; cyan chỉ vượt royal-blue lên thứ hai và không vượt leader.
+  Replay/finish chỉ chứng minh aftermath, không chứng minh cùng rider vượt đúng ba người
+  để lên dẫn đầu. Không nhận từ title, bốn tay đua chung frame hay leader sau cut.
+- **r2q25 và r3q35 — contaminated nhưng vẫn review đủ.** Cả hai là
+  `negative_verified`; contamination được giữ trong primary denominator và được loại chỉ
+  ở sensitivity công khai.
+
+Trong sweep cuối, bốn positive cũ cũng được mở đủ pool thay vì dừng ở first hit:
+`r1q05 6/6`, `r1q06 12/12`, `r1q09 7/7`, `r1q20 6/6`. Audit này sửa canonical r1q09 sang
+shot `L27_V013 f5050–f5135`, nơi bà cụ, cô gái áo hồng/khăn rằn, đống dứa, người đội nón
+cầm dứa và ghe xanh cùng hiện trong một shot có biên cut thật.
+
+### 14.3 Scorer correctness trước reveal
+
+Một lỗi được bắt ở hard gate: `load_arm()` đọc CSV nhưng bỏ `answer_text`, rồi đường score
+Q&A dựng row chỉ có video/frame, khiến mọi Q&A bị chấm như đáp án rỗng. Sửa giữ
+`answer_text` xuyên suốt CSV → `ArmRow` → `_rscore`; công thức `rscore_qa`, exact matcher,
+denominator, pool và seal không đổi. Thêm regression end-to-end Unicode.
+
+Với bốn run cụ thể đang chấm, cả 100 row của `r1q19` ở từng system đều có answer rỗng, nên
+fix contract này **không đổi số hiện tại**: r1q19 vẫn hợp lệ ở 0. Ruff targeted PASS. Lần
+targeted pytest đầu có 15 test không dùng temp PASS, còn bốn test `tmp_path` không chạy
+được do ACL của thư mục pytest trên Windows; đây được giữ là environment failure và sẽ
+được kiểm lại trong full-suite gate, không ghi thành PASS giả.
+
+### 14.4 Blind scoring — metric chính
+
+Chỉ sau hard gate mới chạy:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\aic_gt_blind.py score `
+  --manifest runs\blind_r1\manifest.json `
+  --gt runs\blind_r1\blind_gt.jsonl `
+  --run-dir runs\btc_real `
+  --reveal
+```
+
+Scorer giữ registered denominator 25: 6 resolved có GT; **19 query còn lại ăn 0**.
+
+| system | Final registered | 95% bootstrap CI | Final resolved-only |
+|---|---:|---:|---:|
+| arm1 | 0,1120 | [0,016; 0,232] | 0,4667 |
+| arm2 | 0,1680 | [0,040; 0,312] | 0,7000 |
+| arm3 | 0,1360 | [0,024; 0,272] | 0,5667 |
+| **fused** | **0,1760** | **[0,040; 0,328]** | **0,7333** |
+
+Contributor reveal trên sáu resolved: arm1 26 item/18 unique; arm2 15/5; arm3 19/11;
+fused 21/**0 unique**; metadata 9/9. Đây là bằng chứng pool vẫn phụ thuộc các contributor
+khác nhau; nó không chứng minh pool bias đã biến mất.
+
+Metric protocol chính là **fused 0,1760, n=25**. Cột resolved-only 0,7333 không được dùng
+như năng lực hệ thống vì nó bỏ 19 câu khó ra khỏi mẫu số — đúng lỗi B7 sinh ra để chặn.
+
+### 14.5 Clean-blind sensitivity
+
+Sensitivity dẫn xuất loại công khai cả ba contaminated query; manifest seal gốc không bị
+sửa và vẫn là primary. Không reveal lần hai:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\aic_gt_blind.py score `
+  --manifest runs\blind_r1\clean_sensitivity_manifest.json `
+  --gt runs\blind_r1\blind_gt.jsonl `
+  --run-dir runs\btc_real
+```
+
+Denominator clean = 22; resolved = 5; 17 ăn 0.
+
+| system | Final clean registered | 95% bootstrap CI | resolved-only |
+|---|---:|---:|---:|
+| arm1 | 0,1091 | [0,000; 0,236] | 0,4800 |
+| arm2 | 0,1545 | [0,027; 0,309] | 0,6800 |
+| arm3 | 0,1545 | [0,027; 0,309] | 0,6800 |
+| **fused** | **0,1636** | **[0,036; 0,327]** | **0,7200** |
+
+Sensitivity thấp hơn primary một chút vì contaminated `r1q05` là positive; hai query
+contaminated còn lại đã là negative. Nó không thay metric protocol chính.
+
+### 14.6 Interpretation và impact
+
+`0,7833` cũ giữ đúng nhãn **chẩn đoán có điều kiện** trên 12 query mà engine đã tìm đúng
+video rank 1. Nó không còn được dùng làm estimate năng lực. Kết quả đáng dùng hơn là blind
+fused **0,1760** trên n=25; clean sensitivity **0,1636** trên n=22.
+
+Không overclaim: n=25 nhỏ, các CI chồng lấn rộng, nên vòng này không chứng minh fused hơn
+arm2 hay bất kỳ ordering chắc chắn nào. Nó chỉ bác bỏ cách đọc lạc quan của 0,7833 và cho
+thấy phần lớn mẫu ngẫu nhiên không tạo được positive GT sau exhaustive pooled review.
+
+- **B7: CLOSED.** Hai dòng cuối của protocol — annotation và score/CI — đã hoàn tất.
+- **B6: vẫn PARTIAL.** Blind round tạo 6 positive GT độc lập và 19 phán quyết không-positive
+  trong sample, nhưng không biến chúng thành timestamp GT giả và không phủ toàn bộ 81 câu.
+- **B3: vẫn PARTIAL.** Không retune riêng r1q18; B7 không cung cấp TRAKE GT để phân xử
+  churn/hedge.
+- **B4: vẫn FAIL.** Không đổi `frame_id`; unresolved contract vẫn là BTC chấm cột
+  `frame_idx` ship hay quy từ timestamp.
+- **B9: CLOSED.** Controlled miss trên process cô lập đo được source `nmt`; không xóa hay
+  chạm production translation cache. Kết quả n=1 cold không được overclaim thành p50.
+
+### 14.7 B9 — controlled live-NMT cache miss
+
+Không xóa production cache. Service production 8010 không chạy; một process cô lập được
+khởi động ở 8011 với HF offline cache, `AIC_WARMUP=0`, rồi warm riêng arm1. Trước query:
+`translations_cached=0`, `nmt_loaded=false`.
+
+```powershell
+.\.venv\Scripts\python.exe scripts\aic_service_bench.py `
+  --base http://127.0.0.1:8011 `
+  --queries .review\b9_live_probe_queries.jsonl `
+  --out-dir runs\latency\b9_live_probe `
+  --arms arm1 --k 3 --top 1 --limit 1 --allow-nmt --tag live_nmt
+```
+
+Query probe là câu mới về một người làm diều cá voi trên bãi biển lúc hoàng hôn. Artifact
+chứng minh trực tiếp:
+
+| trường | giá trị |
+|---|---:|
+| `translation_source` | **`nmt`** |
+| `by_translation_source.nmt.n` | **1** |
+| client / server | **3883 / 3863 ms** |
+| degraded / slots | false / 1 |
+| trạng thái sau query | translations_cached=1, nmt_loaded=true |
+
+Sau khi ghi artifact, process 8011 được dừng sạch; kiểm listener cho cả 8010/8011 trả none.
+Cache probe chỉ nằm trong RAM process cô lập và không còn tồn tại. SHA256:
+
+- `latency_live_nmt.json`:
+  `699fb35d1e20887ce2b73c2a194c0d27630ad7e616b337d2bfeb8e0f866e69c0`
+- `service_live_nmt.csv`:
+  `8775908d4e7efd83f285c3f4cc40c030ffe0800cc25ea3ac9b4ee00e585dd0c8`
+
+Giới hạn bắt buộc: đây là **n=1 cold end-to-end**, gồm lần nạp model NMT đầu tiên, dịch
+và retrieval arm1 sau khi arm đã warm. Không gọi nó là steady-state p50 và không dùng nó
+thay phép đo precompute n=100. Tiêu chí B9 là chứng minh một live miss thật thay vì cache;
+tiêu chí đó đã đạt → **B9 CLOSED**.
+
+### 14.8 B1–B9 sau R10
+
+| # | trạng thái | evidence / việc còn lại |
+|---|---|---|
+| B1 | **OPEN / PENDING_MANUAL** | Hai TRAKE thiếu event trong bản cắt ship; cần rule/nguồn ngoài nội bộ. |
+| B2 | **BLOCKED bởi B1** | Chưa có GT TRAKE nên chưa có Final Score TRAKE. |
+| B3 | **PARTIAL** | Additive không đủ; RRF tốt nhất r1q18=6, hedge serve depth=2; không retune sau B7. |
+| B4 | **FAIL** | 72/122 parity offset-0, 50 mismatch; BTC scoring convention chưa được xác nhận. |
+| B5 | **CLOSED** | Chênh 1,9× đã phân rã là median bị nhiễm; tooling đo đã verify. |
+| B6 | **PARTIAL** | Coverage GT BTC-real vẫn chưa đủ; blind result không hợp thức hoá negative thành GT giả. |
+| B7 | **CLOSED** | 321/321, 25/25; fused 0,1760 n=25; 3 contaminated; clean 0,1636 n=22. |
+| B8 | **RESOLVED** | Công việc đã commit/PR; R10 sẽ nối vào cùng PR #63. |
+| B9 | **CLOSED** | Controlled miss source=`nmt`, n=1 cold 3883 ms; process/cache probe đã dừng. |
+
+**Còn mở: 5/9. Overall verdict: `PARTIAL`.** Không merge, không upload, không liên hệ BTC.
+
+### 14.9 Acceptance gate local của R10
+
+| cổng | kết quả |
+|---|---|
+| `ruff check backend scripts pipelines tests` | **PASS** — All checks passed |
+| `ruff format --check backend scripts pipelines tests` | **PASS** — 188 files formatted |
+| targeted B7 (`pytest -q tests/test_aic_gt_blind.py`) | **PASS** — 19 passed, 0,52 s, rc=0 |
+| full `pytest -q` | **PASS** — 859 passed, 1 skipped, 339 subtests, 144,91 s, rc=0 |
+| frontend | không đổi → không chạy, không ghi PASS |
+
+**Đính chính so với lần ghi đầu của §14.9.** Bảng này ban đầu ghi targeted B7 là "15 PASS + 4
+setup error do ACL `tmp_path`" và full `pytest -q` là `BLOCKED_LOCAL`. Ở phiên delivery, cả
+hai lệnh được chạy lại **trên đúng máy đó, cùng interpreter `.venv`**, và không tái hiện:
+targeted ra 19/19 pass trong 0,52 s, full suite chạy trọn 144,91 s và thoát 0. Nghĩa là
+WinError 5 trên thư mục temp của pytest là **sự cố nhất thời của môi trường**, không phải
+thuộc tính của repo — nên giữ nhãn `BLOCKED_LOCAL` lúc này sẽ là báo cáo sai theo hướng bi
+quan, đúng như ghi PASS khi chưa chạy là báo cáo sai theo hướng lạc quan. Nhãn cũ được nêu
+lại ở đây thay vì xoá đi, để lịch sử đo không bị viết lại.
+
+Kiểm tra tính nhất quán của con số: mốc đo liền trước là **858 passed** trên `ac1c346`
+(§13.6), và diff R10 thêm đúng **một** test — `tests/test_aic_gt_blind.py` đi từ 18 lên 19
+case (`test_qa_score_uses_answer_text_from_ranked_csv`), không file test nào khác bị đụng.
+858 + 1 = **859**, khớp. (Con số 850 ở §12.5 là mốc cũ hơn, không phải mốc liền trước.)
+CI của HEAD mới sau push vẫn là gate độc lập trên môi trường sạch; kết quả ghi ở PR comment,
+không ghi trước.

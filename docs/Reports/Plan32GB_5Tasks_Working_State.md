@@ -4,25 +4,19 @@
 > cũng không thay plan. Mục đích duy nhất: sau `/compact` vẫn biết đang ở đâu và làm gì tiếp.
 > Cập nhật sau **mỗi** mốc vật chất.
 
-## 0. Git — trạng thái CUỐI phiên
+## 0. Git — checkpoint hiện tại
 
 | | |
 |---|---|
 | branch | `Cuong/aic-prelim-r1` |
-| HEAD lúc bắt đầu phiên | `b9390fe` (local) — **đi sau remote 3 commit** |
-| HEAD sau fast-forward | `4cae981` |
-| **HEAD cuối phiên** | **`ac1c346`** |
-| push | **PASS** (`4cae981..ac1c346`, không force) |
-| CI trên `ac1c346` | **success, 5/5 job** — run [31772137713](https://github.com/dat532006/v-mars/actions/runs/31772137713) |
-| PR #63 | **OPEN, chưa merge**, head `ac1c346`, title không đổi |
-| comment PR | **POSTED** — [R9](https://github.com/dat532006/v-mars/pull/63#issuecomment-5287897245) + [đính chính B4](https://github.com/dat532006/v-mars/pull/63#issuecomment-5289741064) |
-| attribution check | **PASS** — author/committer là `dat532006`, không có Claude/Anthropic/AI ở commit lẫn comment |
+| **HEAD nền trước commit R10** | **`5b4f79df3bed5fec676ea2b7be66e08e9157028d`** |
+| upstream | `origin/Cuong/aic-prelim-r1`, divergence `0/0` tại đầu phiên |
+| push | **BLOCKED_LOCAL** — sandbox không cho ghi `.git/index`; yêu cầu quyền bổ sung bị từ chối do quota phiên |
+| CI trên HEAD nền | **success, 5/5 job** — run `31772280127` (phải kiểm lại trên HEAD R10 sau push) |
+| PR #63 tại checkpoint | **OPEN, chưa merge**, head `5b4f79d`, title không đổi |
+| files modified trong checkpoint | `runs/blind_r1/{judgements.jsonl,blind_gt.jsonl,clean_sensitivity_manifest.json,score_summary.json}`, `runs/latency/b9_live_probe/*`, `scripts/aic_gt_blind.py`, `tests/test_aic_gt_blind.py`, Final Report và Working State |
+| attribution check | **PASS** trên diff additions và toàn bộ artifact intended; phải kiểm lại commit message khi có quyền commit |
 | merge / upload / gửi BTC | **KHÔNG làm cái nào** |
-
-**Đính chính so với prompt phiên này:** prompt nói "nếu HEAD drift thì đối chiếu".
-Thực tế không phải drift — local **thiếu** 3 commit (`3a23cb5`, `a9d3671`, `4cae981`) vì
-chúng được đẩy từ máy khác. `git merge --ff-only` sạch (local là ancestor thật sự), không
-mất commit nào, không rewrite.
 
 ## 1. Máy này có gì (quyết định việc nào chạy được)
 
@@ -43,17 +37,17 @@ máy nay **không còn bị chặn vì lý do đó**.
 
 | | trạng thái đầu phiên | trạng thái hiện tại |
 |---|---|---|
-| B1 | OPEN | OPEN (không có GT TRAKE — ngoài phạm vi phiên) |
-| B2 | OPEN | OPEN (bị chặn bởi B1) |
+| B1 | OPEN | **OPEN / PENDING_MANUAL** — không có GT TRAKE; cần BTC/Leader làm rõ |
+| B2 | OPEN | **BLOCKED bởi B1** — không có GT TRAKE để chấm |
 | B3 | OPEN (vá xong, chưa đo) | **PARTIAL** — đo xong, hạng tốt nhất 6 ≠ 2 (§3) |
 | B4 | BLOCKED_EXTERNAL | **FAIL** — kho có sẵn, đo được, và đỏ (§4b) |
 | B5 | CLOSED (4cae981) | CLOSED — **không mở lại**, tooling verify PASS |
 | B6 | PARTIAL | PARTIAL |
-| B7 | OPEN (r1 đã niêm phong, chưa chấm) | **OPEN** — 321/321 sheet, 4/25 câu, chưa có điểm mù (§4) |
+| B7 | OPEN (r1 đã niêm phong, chưa chấm) | **CLOSED** — 321/321 sheet + điểm pool, 25/25 verdict, hard gate PASS, reveal/score hoàn tất; fused blind `0,1760`, clean sensitivity `0,1636` (§4) |
 | B8 | RESOLVED | RESOLVED |
-| B9 | OPEN | OPEN |
+| B9 | OPEN | **CLOSED** — controlled cache miss trên service cô lập trả source `nmt`, n=1 cold end-to-end 3883 ms (§5b) |
 
-**Tổng: 7/9 mở.** Verdict tổng **`PARTIAL`**.
+**Tổng: 5/9 mở.** Verdict tổng **`PARTIAL`**.
 
 ## 3. B3 — thí nghiệm đã chạy
 
@@ -153,33 +147,117 @@ parser đó (321 subtests) — đúng loại kiểm mà không ai làm.
 
 Niêm phong **KHÔNG ĐỔI**: seed `20260813`, 25 câu, 321 điểm vào, `key_sha256`
 `86d1a8f5cdb28deb…`. `key.jsonl` / `worksheet.jsonl` / `manifest.json` không bị ghi lại
-lần nào. `key.jsonl` **chưa từng được mở**.
+lần nào. `key.jsonl` **không được mở trước hard gate**; scorer chỉ reveal sau khi gate PASS.
 
 Contact sheet ghi sang `D:\aic_sheets\` (C: chỉ còn 1,4 GB), `AIC_VIDEO_DIR=D:\AIC_Videos`.
 Sheet đã render: **321/321** (xong).
 
-**Đã chấm: 4/25 câu resolved, 2/25 xem dở, 19/25 chưa động. Điểm vào đã xem: 23/321.**
+**Đã có verdict thực: 25/25 query. Điểm vào đã xem: 321/321.** Breakdown: 5 resolved clean,
+1 resolved nhưng contaminated (`r1q05`), 18 `negative_verified` (trong đó `r2q25` và
+`r3q35` contaminated), 1 `unresolved_after_review`; không còn query `unseen`. Tổng
+contamination hiện tại: **3 query**. Không còn candidate point chưa xem; annotation hard
+gate đã đạt. LAST-row state, seal/hash và candidate order đều đã được kiểm trước reveal.
+
+**Hard gate trước reveal: PASS.** LAST-row state = 6 `resolved` + 18
+`negative_verified` + 1 `unresolved_after_review`; 25 unique query, 321/321 reviewed,
+không thiếu status, không incomplete. Worksheet order khớp manifest. `git diff` bốn file
+seal so với commit `3a23cb5` trả exit 0. SHA256 trước reveal:
+
+- key: `86d1a8f5cdb28debc077c4bfedaf63ea3560ea81adfeef6862c4fd4dff100a36`
+- manifest: `f079d9a959b9141b36f75c0fa7969dca7fe81a000c9ce98e8d657604bc241e61`
+- worksheet: `5f3a651494fe1817eb2a63011ddd375254d2c06ee8c4d9293de0ba41a07c7878`
+- probe commands: `364f7fef8ad9fb39f5b4187aef54d1074f54153a4f5701acc2c70a16a23657a3`
+
+Arm1/arm2/arm3/fused và query-file hash đều khớp exact giá trị trong manifest.
+
+### 4.1 Reveal + blind score — XONG
+
+GT mù gồm đúng 6 LAST row `resolved`; 18 `negative_verified` và 1
+`unresolved_after_review` không được biến thành GT giả, nhưng vẫn nằm trong denominator và
+ăn 0. `blind_gt.jsonl` SHA256:
+`75ce30987e0c1260380cf500f24c4183826edfd76e8e3c14b276f90c004dabcd`.
+
+Lệnh protocol chính:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\aic_gt_blind.py score `
+  --manifest runs\blind_r1\manifest.json `
+  --gt runs\blind_r1\blind_gt.jsonl `
+  --run-dir runs\btc_real `
+  --reveal
+```
+
+| system | Final registered n=25 | 95% CI | resolved-only |
+|---|---:|---:|---:|
+| arm1 | 0,1120 | [0,016; 0,232] | 0,4667 |
+| arm2 | 0,1680 | [0,040; 0,312] | 0,7000 |
+| arm3 | 0,1360 | [0,024; 0,272] | 0,5667 |
+| **fused** | **0,1760** | **[0,040; 0,328]** | **0,7333** |
+
+Primary accounting: 6 resolved, **19 unresolved/negative ăn 0**, denominator 25. Key chỉ
+được reveal sau hard gate. Pool provenance trên 6 resolved: arm1 26 item (18 unique), arm2
+15 (5), arm3 19 (11), fused 21 (**0 unique**), metadata 9 (9).
+
+Sensitivity clean-blind loại công khai cả ba contaminated query (`r1q05`, `r2q25`,
+`r3q35`) bằng manifest **dẫn xuất**, không sửa manifest seal gốc: n=22, 5 resolved,
+17 ăn 0; fused **0,1636**, CI [0,036; 0,327], resolved-only 0,7200. Đây là sensitivity
+phụ; metric protocol chính vẫn là 0,1760/n=25.
+
+Trong lúc chuẩn bị score, phát hiện scorer làm rơi `answer_text` của Q&A giữa CSV và
+`rscore_qa`; đã nối lại field và thêm regression end-to-end, không đổi công thức scorer,
+pool hay seal. Bốn run hiện tại đều có answer rỗng cho các QA trong mẫu, nên fix đúng về
+contract nhưng không đổi số hiện tại. Targeted pytest: 15 test không dùng tmp PASS; bốn
+test `tmp_path` bị ACL môi trường chặn trước khi chạy (sẽ chạy lại với full suite nếu môi
+trường cho phép). Ruff targeted PASS sau format.
+
+**Kết luận B7: CLOSED.** `0,7833` cũ chỉ còn là chẩn đoán có điều kiện trên 12 query được
+engine tìm ra; metric blind đáng dùng hơn là fused **0,1760** (n=25), nhưng CI rộng và
+chồng lấn nên không xếp hạng chắc chắn các system.
 
 | câu | verdict | video | ranges | điểm vào đã xem |
 |---|---|---|---|---|
-| r1q05 | resolved (**nhiễm**) | L27_V014 | [[7296, 7383]] | 5/6 |
-| r1q06 | resolved | L26_V056 | [[6296, 6620]] | 7/12 |
-| r1q09 | resolved | L27_V013 | [[6152,6188],[6220,6278]] | 4/7 |
-| r1q20 | resolved | L26_V004 | [[5393, 5520]] | 1/6 |
-| r1q23 | **xem dở** | — | — | 3/16 |
-| r2q25 | **xem dở** | — | — | 3/9 |
+| r1q05 | resolved (**nhiễm**) | L27_V014 | [[7296, 7383]] | 6/6 |
+| r1q06 | resolved | L26_V056 | [[6300, 6629]] | 12/12 |
+| r1q09 | resolved | L27_V013 | [[5050,5135]] | 7/7 |
+| r1q17 | **negative_verified** | — | — | 11/11 |
+| r1q19 | resolved (Q&A, full-resolution) | L27_V010 | [[5474,5596]] | 17/17 |
+| r1q20 | resolved | L26_V004 | [[5393, 5520]] | 6/6 |
+| r1q23 | **negative_verified** | — | — | 16/16 |
+| r1q25 | **unresolved_after_review** | — (reject near-match L23_V018) | — | 15/15 |
+| r2q04 | **negative_verified** (Q&A, không suy answer) | — | — | 14/14 |
+| r2q06 | **negative_verified** | — | — | 14/14 |
+| r2q13 | **negative_verified** | — | — | 13/13 |
+| r2q17 | **negative_verified** | — | — | 17/17 |
+| r2q21 | **negative_verified** (Q&A, không suy chữ số) | — | — | 16/16 |
+| r2q25 | **negative_verified, contaminated** | — | — | 9/9 |
+| r2q30 | **negative_verified** | — | — | 14/14 |
+| r3q05 | resolved | L30_V044 | [[480,526],[527,607]] | 16/16 |
+| r3q09 | **negative_verified** | — | — | 16/16 |
+| r3q10 | **negative_verified** | — | — | 9/9 |
+| r3q11 | **negative_verified** | — | — | 13/13 |
+| r3q12 | **negative_verified** | — | — | 8/8 |
+| r3q22 | **negative_verified** | — | — | 16/16 |
+| r3q23 | **negative_verified** | — | — | 17/17 |
+| r3q28 | **negative_verified** | — | — | 10/10 |
+| r3q29 | **negative_verified** | — (reject near-match L30_V037) | — | 15/15 |
+| r3q35 | **negative_verified, contaminated** (Q&A, không suy answer) | — | — | 14/14 |
 
 Chi tiết từng phán quyết: `runs/blind_r1/judgements.jsonl`.
 
-**Hai điều phải nói ra, không được bỏ:**
+**Bốn điều phải nói ra, không được bỏ:**
 
 1. **r1q05 bị nhiễm.** Đầu phiên tôi chạy `head -2` lên file GT cũ và nhìn thấy dòng
    `r1q05 -> L27_V014 [7290,7390]`. Khảo sát độc lập của tôi rơi đúng vào shot đó, nhưng
    câu này **không được tính là mù**.
-2. **KHÔNG được tính điểm mù từ trạng thái này.** Giao thức cho phép câu không giải được
-   ăn 0 *và vẫn nằm trong mẫu số* — nhưng luật đó giả định người chấm **đã cố và thất
-   bại**. 19 câu chưa ai nhìn thì cho 0 là tính lỗi của người chấm thành lỗi của engine.
-   Vì vậy phiên này **không xuất ra Final Score mù nào**, và B7 giữ **OPEN**.
+2. **r2q25 cũng bị nhiễm cục bộ.** Trong lúc reconcile checkpoint 3/9, một lệnh tìm kiếm
+   provenance quá rộng đã in các dòng của `runs/btc_real/fused.csv` cho đúng query này.
+   Sealed key/old GT không bị mở; vẫn phải đánh dấu query contaminated và kiểm lại đủ 9/9.
+3. **r3q35 bị nhiễm cục bộ.** Lệnh tìm metadata quá rộng đã in hai dòng triage/annotation
+   lịch sử của đúng query, gồm tên ba candidate và engine rank; không có đáp án/GT và key
+   vẫn chưa mở. Query vẫn phải mang cờ contaminated dù verdict được dựng lại từ video/audio.
+4. **Annotation hard gate đạt trước reveal.** 25/25 query có verdict, 321/321 candidate
+   point đã xem, không còn `unseen`; `unresolved_after_review` chỉ có r1q25 và đã exhaust
+   15/15. Seal/hash/order được ghi ở trên; sau gate scorer mới reveal key và chạy score.
 
 ## 4b. B4 và B5 — đã kiểm runtime
 
@@ -230,11 +308,71 @@ trong 12 s; `aic_service_bench.py` có `started_at` per-query (dòng 146) + cả
 | `ruff format --check` (cùng scope) | 187 files already formatted, exit 0 |
 | frontend | **không đụng** `frontend/` → không chạy, không ghi PASS |
 
+## 5b. B9 — controlled live-NMT cache miss
+
+Production service 8010 không chạy trước phép đo. Khởi động một service cô lập trên 8011
+với `AIC_WARMUP=0`, offline HF cache tại `D:\hf-cache`; warm riêng arm1 trong 40,227 s.
+Trạng thái ngay trước probe: `translations_cached=0`, `nmt_loaded=false`.
+
+Query duy nhất, mới hoàn toàn:
+
+```json
+{"id":"b9_probe_20260814_001","query_vi":"Một người thợ làm chiếc diều hình cá voi trên bãi biển lúc hoàng hôn."}
+```
+
+Lệnh:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\aic_service_bench.py `
+  --base http://127.0.0.1:8011 `
+  --queries .review\b9_live_probe_queries.jsonl `
+  --out-dir runs\latency\b9_live_probe `
+  --arms arm1 --k 3 --top 1 --limit 1 --allow-nmt --tag live_nmt
+```
+
+Hard proof trong artifact: `translation_source="nmt"`,
+`by_translation_source.nmt.n=1`, client **3883 ms**, server **3863 ms**, degraded=false,
+slots=1. Ngay sau probe: `translations_cached=1`, `nmt_loaded=true`. Service 8011 được
+dừng sạch; kiểm listener sau cùng trả **không có 8010 hoặc 8011**, nên translation probe
+chỉ từng tồn tại trong RAM của process cô lập, không xóa/chạm production cache.
+
+Artifact/hash:
+
+- `runs/latency/b9_live_probe/latency_live_nmt.json` —
+  `699fb35d1e20887ce2b73c2a194c0d27630ad7e616b337d2bfeb8e0f866e69c0`
+- `runs/latency/b9_live_probe/service_live_nmt.csv` —
+  `8775908d4e7efd83f285c3f4cc40c030ffe0800cc25ea3ac9b4ee00e585dd0c8`
+
+Đây là **n=1 cold live-NMT end-to-end**, gồm lần nạp NMT đầu tiên + dịch + retrieval arm1;
+không được gọi là p50 steady-state và không dùng để thay số precompute n=100. Tiêu chí B9
+“chứng minh source live thay vì cache bằng controlled miss” đã đạt → **B9 CLOSED**.
+
+## 5c. Acceptance gate R10 hiện tại
+
+- `ruff check backend scripts pipelines tests`: **PASS**, `All checks passed!`.
+- `ruff format --check backend scripts pipelines tests`: **PASS**, 188 files formatted.
+- Targeted B7 (`pytest -q tests/test_aic_gt_blind.py`): **PASS** — 19 passed, 0,52 s, rc=0.
+- Full `pytest -q`: **PASS** — 859 passed, 1 skipped, 339 subtests, 144,91 s, rc=0.
+- Frontend không đổi: **không chạy, không ghi PASS**.
+
+**Đính chính hai nhãn `BLOCKED_LOCAL` ở trên.** Bản trước của mục này ghi targeted B7 là
+"15 PASS + 4 `PermissionError [WinError 5]` tại `%TEMP%\pytest-of-Admin`" và full suite là
+`NOT PASS / BLOCKED_LOCAL` (kẹt ~47%, ngắt sau hơn 8 phút). Ở phiên delivery, chạy lại đúng
+hai lệnh đó trên cùng máy, cùng `.venv`: **không tái hiện** — targeted 19/19 trong 0,52 s,
+full suite chạy trọn và thoát 0. Vậy ACL trên thư mục temp của pytest là sự cố nhất thời
+của môi trường, không phải thuộc tính của repo. Giữ nguyên nhãn cũ lúc này sẽ là báo cáo
+sai theo hướng bi quan; nhãn cũ được nêu lại chứ không xoá, để lịch sử đo còn nguyên.
+
+Nhất quán số: mốc liền trước là 858 passed trên `ac1c346`; diff R10 thêm đúng một test
+(`tests/test_aic_gt_blind.py` 18 → 19 case), 858 + 1 = 859, khớp.
+
+- Git staging/commit/push: quyền ghi `.git` đã có lại ở phiên delivery. Whitelist thực tế
+  là **8 file** (không phải 10 như bản ghi trước): hai report, bốn artifact
+  `runs/blind_r1/`, `scripts/aic_gt_blind.py`, `tests/test_aic_gt_blind.py`. Seal
+  `key.jsonl` / `manifest.json` / `worksheet.jsonl` / `probe_commands.txt` **không đụng**.
+
 ## 6. NEXT EXACT ACTION
 
-1. Chấm tiếp từ `r1q17` (sheet đã có đủ 321 tấm ở `D:\aic_sheets\`), theo thứ tự
-   `worksheet.jsonl`, ghi từng câu vào `runs/blind_r1/judgements.jsonl` ngay sau khi quyết.
-2. Khi **đủ 25/25** câu có verdict → dựng file GT mù rồi chạy
-   `python scripts/aic_gt_blind.py score --manifest runs/blind_r1/manifest.json --gt <gt mù> --run-dir runs/btc_real --reveal`.
-3. **Trước đó KHÔNG chạy `score`.** 19 câu chưa nhìn mà tính 0 là quy lỗi người chấm thành
-   lỗi engine; con số in ra sẽ bị trích như thể nó đo được gì đó.
+1. Cấp quyền ghi `.git` cho đúng workspace hoặc tiếp tục trong phiên có quota quyền.
+2. Stage đúng whitelist 10 file đã ghi ở §0; kiểm cached diff/attribution; commit, push
+   current branch, verify PR #63 + CI HEAD mới, rồi đăng comment mới.

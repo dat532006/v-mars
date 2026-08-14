@@ -175,6 +175,7 @@ class ArmRow:
     rank: int
     video_id: str
     frame_id: int
+    answer_text: str = ""
 
 
 def load_arm(path: Path) -> dict[str, list[ArmRow]]:
@@ -183,7 +184,12 @@ def load_arm(path: Path) -> dict[str, list[ArmRow]]:
     with path.open(encoding="utf-8", newline="") as handle:
         for row in csv.DictReader(handle):
             by_query[row["query_id"]].append(
-                ArmRow(int(row["rank"]), row["video_id"], int(row["frame_id"]))
+                ArmRow(
+                    int(row["rank"]),
+                    row["video_id"],
+                    int(row["frame_id"]),
+                    row.get("answer_text", ""),
+                )
             )
     for rows in by_query.values():
         rows.sort(key=lambda r: r.rank)
@@ -594,7 +600,12 @@ def cmd_score(args: argparse.Namespace) -> int:
                 finals[query_id] = 0.0
                 continue
             rows = [
-                {"video_id": r.video_id, "frame_id": r.frame_id} for r in runs.get(query_id, [])
+                {
+                    "video_id": r.video_id,
+                    "frame_id": r.frame_id,
+                    "answer_text": r.answer_text,
+                }
+                for r in runs.get(query_id, [])
             ]
             rscores = [_rscore(row, entry) for row in rows]
             finals[query_id] = score_query(query_id, entry.query_type, rscores).final

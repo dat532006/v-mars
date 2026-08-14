@@ -256,3 +256,67 @@ class TestEndToEnd:
         assert "unresolved -> score 0 : 3" in printed
         # q1 is a perfect hit; over the registered 4 it must land at 1/4 of that.
         assert "0.2500" in printed and "1.0000" in printed
+
+    def test_qa_score_uses_answer_text_from_ranked_csv(self, tmp_path: Path, capsys):
+        queries = tmp_path / "queries.jsonl"
+        queries.write_text(
+            json.dumps({"id": "q1", "type": "qa", "query_vi": "câu hỏi"}) + "\n",
+            encoding="utf-8",
+        )
+        arm = tmp_path / "arm1.csv"
+        arm.write_text(
+            "query_id,rank,video_id,frame_id,answer_text\n"
+            "q1,1,V1,100,Hỏa hồng Nhật Tảo oanh thiên địa\n",
+            encoding="utf-8",
+        )
+        out = tmp_path / "out"
+        assert (
+            main(
+                [
+                    "pool",
+                    "--queries",
+                    str(queries),
+                    "--arm",
+                    f"arm1={arm}",
+                    "--seed",
+                    "1",
+                    "--metadata-depth",
+                    "0",
+                    "-o",
+                    str(out),
+                ]
+            )
+            == 0
+        )
+        gt = tmp_path / "gt.jsonl"
+        gt.write_text(
+            json.dumps(
+                {
+                    "query_id": "q1",
+                    "type": "qa",
+                    "video_id": "V1",
+                    "ranges": [[90, 110]],
+                    "answers": ["Hỏa hồng Nhật Tảo oanh thiên địa"],
+                },
+                ensure_ascii=False,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        assert (
+            main(
+                [
+                    "score",
+                    "--manifest",
+                    str(out / "manifest.json"),
+                    "--gt",
+                    str(gt),
+                    "--system",
+                    f"arm1={arm}",
+                ]
+            )
+            == 0
+        )
+        printed = capsys.readouterr().out
+        assert "resolved by annotation: 1" in printed
+        assert "1.0000" in printed

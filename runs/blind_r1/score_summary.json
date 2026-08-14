@@ -1,0 +1,62 @@
+{
+  "protocol": "B7 blind r1 registered-denominator scoring",
+  "seed": 20260813,
+  "annotation": {
+    "sheets": "321/321",
+    "candidate_points_reviewed": "321/321",
+    "query_verdicts": "25/25",
+    "resolved": 6,
+    "negative_verified": 18,
+    "unresolved_after_review": 1,
+    "contaminated": [
+      "r1q05",
+      "r2q25",
+      "r3q35"
+    ]
+  },
+  "pre_reveal_integrity": {
+    "hard_gate": "PASS",
+    "key_opened_before_gate": false,
+    "sealed_files_diff_from_commit_3a23cb5": false,
+    "candidate_order_matches_manifest": true,
+    "key_sha256": "86d1a8f5cdb28debc077c4bfedaf63ea3560ea81adfeef6862c4fd4dff100a36",
+    "manifest_sha256": "f079d9a959b9141b36f75c0fa7969dca7fe81a000c9ce98e8d657604bc241e61",
+    "worksheet_sha256": "5f3a651494fe1817eb2a63011ddd375254d2c06ee8c4d9293de0ba41a07c7878",
+    "probe_commands_sha256": "364f7fef8ad9fb39f5b4187aef54d1074f54153a4f5701acc2c70a16a23657a3",
+    "blind_gt_sha256": "75ce30987e0c1260380cf500f24c4183826edfd76e8e3c14b276f90c004dabcd"
+  },
+  "primary": {
+    "command": ".\\.venv\\Scripts\\python.exe scripts\\aic_gt_blind.py score --manifest runs\\blind_r1\\manifest.json --gt runs\\blind_r1\\blind_gt.jsonl --run-dir runs\\btc_real --reveal",
+    "denominator": 25,
+    "resolved_by_annotation": 6,
+    "unresolved_scored_zero": 19,
+    "scores": {
+      "arm1": {"registered": 0.1120, "ci95": [0.016, 0.232], "resolved_only": 0.4667},
+      "arm2": {"registered": 0.1680, "ci95": [0.040, 0.312], "resolved_only": 0.7000},
+      "arm3": {"registered": 0.1360, "ci95": [0.024, 0.272], "resolved_only": 0.5667},
+      "fused": {"registered": 0.1760, "ci95": [0.040, 0.328], "resolved_only": 0.7333}
+    },
+    "pool_provenance_over_resolved": {
+      "arm1": {"contributed": 26, "unique": 18},
+      "arm2": {"contributed": 15, "unique": 5},
+      "arm3": {"contributed": 19, "unique": 11},
+      "fused": {"contributed": 21, "unique": 0},
+      "metadata": {"contributed": 9, "unique": 9}
+    }
+  },
+  "clean_sensitivity": {
+    "description": "Supplementary sensitivity excluding all three contaminated queries; the original sealed manifest is unchanged and remains the primary protocol.",
+    "command": ".\\.venv\\Scripts\\python.exe scripts\\aic_gt_blind.py score --manifest runs\\blind_r1\\clean_sensitivity_manifest.json --gt runs\\blind_r1\\blind_gt.jsonl --run-dir runs\\btc_real",
+    "manifest_sha256": "437759d2a518a70960e91ad72ce5ac838eb846df29519e34245888edc907da35",
+    "denominator": 22,
+    "resolved_by_annotation": 5,
+    "unresolved_scored_zero": 17,
+    "scores": {
+      "arm1": {"registered": 0.1091, "ci95": [0.000, 0.236], "resolved_only": 0.4800},
+      "arm2": {"registered": 0.1545, "ci95": [0.027, 0.309], "resolved_only": 0.6800},
+      "arm3": {"registered": 0.1545, "ci95": [0.027, 0.309], "resolved_only": 0.6800},
+      "fused": {"registered": 0.1636, "ci95": [0.036, 0.327], "resolved_only": 0.7200}
+    }
+  },
+  "interpretation": "The primary fused blind score is 0.1760 on n=25, not the old selection-conditioned 0.7833. Confidence intervals overlap across systems and the sample is small, so this result does not establish a system ordering."
+}
