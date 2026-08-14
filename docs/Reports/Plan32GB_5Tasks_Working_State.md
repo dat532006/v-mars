@@ -181,12 +181,38 @@ Chi tiết từng phán quyết: `runs/blind_r1/judgements.jsonl`.
 
 ## 4b. B4 và B5 — đã kiểm runtime
 
-**B4 = `BLOCKED_EXTERNAL`, có bằng chứng chạy thật:**
-`python scripts/aic_frame_probe.py verify L27_V014 L26_V056 L26_V004` (với
-`AIC_VIDEO_DIR=D:\AIC_Videos`) → **exit 2**, 9/9 dòng
-`BLOCKED: no BTC keyframe image … the ~200 GB keyframe archive is not in this checkout`,
-kết `nothing could be measured — parity UNVERIFIED`. Exit 2 = BLOCKED, **không phải FAIL**.
-Không tải 200 GB.
+**B4 = `FAIL`. Kết luận `BLOCKED_EXTERNAL` ở trên là SAI — đính chính:**
+
+Kho keyframe **có sẵn trên máy**: `D:\aic_videos\Key_Frame`, 14 zip, 28,01 GB. Hai lỗi
+chồng nhau: (1) chưa giải nén; (2) `KEYFRAMES_ROOT` **hardcode** `data/keyframes`, không
+env var, không cờ CLI — nên trên bất kỳ máy thật nào cổng chỉ có thể trả BLOCKED. Nó đo
+một hằng số, không đo parity.
+
+Đã sửa: `AIC_KEYFRAME_DIR` + `keyframes_root()` + cờ `--keyframes-root` + thông báo lỗi nói
+ra chỗ vừa tìm. 8 test mới (`tests/test_aic_keyframes_root.py`).
+
+Giải nén: `testzip()` sạch cả 14 zip → **873/873 video, 177 321 ảnh** (đúng bằng số dòng
+corpus), 0 video thiếu keyframe dir.
+
+Chạy thật 25 video / 4 mức fps, `--keyframes 1,25,50,100,150`:
+
+| fps | kiểm | khớp | lệch | % |
+|---:|---:|---:|---:|---:|
+| 25,0 | 40 | 37 | 3 | 92,5 % |
+| 26,44 | 2 | 2 | 0 | 100 % |
+| **29,97** | 40 | **8** | **32** | **20,0 %** |
+| 30,0 | 40 | 25 | 15 | 62,5 % |
+
+`72/122 matched, FAIL: 50`, offset `0×72, +1×47, +2×2, +3×1` — **toàn dương**, không đối xứng.
+
+**Nguyên nhân nằm ở dữ liệu BTC ship**, không phải pipeline ta: `frame_idx` trong
+`map-keyframes` là `floor(pts_time × fps)`. Ở 25 fps tích ra số nguyên nên không lộ; ở
+29,97 nó rơi `x,99…` và floor cắt mất 1 frame. Toàn kho: **29 845/177 321 dòng (16,8 %)**
+có `frame_idx ≠ pts_time × fps` (29,97: 99,8 %; 30,0: 63,0 %; 25,0: 4,9 %).
+
+**KHÔNG đổi quy ước `frame_id`.** Có mất điểm hay không phụ thuộc BTC chấm theo cột
+`frame_idx` hay theo thời gian — chưa biết, không đoán. Đây là quyết định cấp Leader + cần
+hỏi BTC. Log: `runs/b4_parity.txt`, `runs/b4_parity_wide.txt`.
 
 **B5 = giữ `CLOSED`**, không mở lại. Chỉ verify tooling `4cae981`: sentinel ghi 5 mẫu thật
 trong 12 s; `aic_service_bench.py` có `started_at` per-query (dòng 146) + cả run (178/181);

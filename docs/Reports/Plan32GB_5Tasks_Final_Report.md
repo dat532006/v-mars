@@ -713,7 +713,7 @@ test của nó). Nên gate frontend **đã chạy thật** — số ở §11.H.
 | B1 | GT TRAKE cho r1q04 + r1q18 | **PENDING_MANUAL, có thể là không bao giờ** | 2/4 event BTC mô tả **không có trong bản cắt đã ship** (§3.4). Không phải làm chưa xong — nhiều khả năng là không annotate được. Cần BTC làm rõ, hoặc bỏ 2 câu này khỏi tập TRAKE nội bộ. |
 | B2 | Chấm điểm TRAKE | **BLOCKED bởi B1** | Không có GT TRAKE → không có Final Score TRAKE nào trong báo cáo này. "L26_V194 vào slot 71" là sự thật về slot, không phải điểm. |
 | B3 | `r1q18 → L26_V012` vào slot | **PARTIAL — nguyên nhân đã đo xong, hai chiến lược đã đo, vẫn KHÔNG phục vụ được** | R9 chạy được trên máy 32GB (§12). Additive prior: 129 → **14** ở weight 2.0, mà weight đó làm r1q04 gãy 3 → 6. RRF: r1q04 → **1**, r1q18 tốt nhất → **6**. Không cấu hình nào đưa `L26_V012` vào 2 video được phục vụ. Hai giả thuyết chuẩn hoá của R8 **bị bác bỏ bằng số**. Phát hiện mới: `context_vi` được hai importer ghi và **không nơi nào đọc** — một mình nó xếp target 4/873. |
-| B4 | Cổng parity keyframe (`aic_frame_probe verify`) | **BLOCKED_EXTERNAL (đã chạy lại trên máy có video)** | `aic_frame_probe.py verify L27_V014 L26_V056 L26_V004` trên máy 32GB: **exit 2**, 9/9 `BLOCKED: no BTC keyframe image … the ~200 GB keyframe archive is not in this checkout`, `nothing could be measured — parity UNVERIFIED`. Exit 2 là BLOCKED, **không phải FAIL**. Không tải 200 GB. |
+| B4 | Cổng parity keyframe (`aic_frame_probe verify`) | **FAIL — đo được rồi, và nó đỏ** (§13) | Kho keyframe **có sẵn trên máy** (13+1 zip, 28,66 GB) — báo cáo cũ ghi BLOCKED_EXTERNAL là **sai**, xem §13.1. Giải nén xong: 873/873 video, **177 321 ảnh = đúng số dòng corpus**. Chạy thật trên 25 video / 4 mức fps: **72/122 khớp offset 0, 50 lệch**. Lệch tập trung ở fps ≠ 25: 29,97 chỉ **20,0%** khớp, 30,0 được 62,5%, còn 25,0 được 92,5%. Nguyên nhân nằm trong `map-keyframes` **BTC ship**: `frame_idx = floor(pts_time × fps)` (§13.2). |
 | B5 | Chênh lệch latency 1,9× so với runbook | **CLOSED (2026-08-13); tooling đã verify runtime ở R9 (§12.4)** | `docs/Reports/B5_latency_1p9x_diagnosis.md`. Không phải hệ thống chậm đi — **trung vị bị nhiễm**: 18/100 câu chạy sạch đạt **0,64×** số cũ (nhanh hơn), 82 câu dính đợt tranh CPU đạt 1,96×; tốc độ nền hai lần đo bằng nhau (**0,98×**). Lập luận "1,9× vs 1,25× nên không cùng nguyên nhân" **sai tiền đề**: nó giả định nhiễu chạy liên tục; với nhiễu theo đợt, lần chạy dài gấp 4,9 lần pha loãng thành tỉ lệ nhỏ hơn — hai tỉ lệ khác nhau là *dự đoán* của giả thuyết. Còn mở: tiến trình nào. Đã vá lỗ hổng đo (`started_at` per-query + `aic_cpu_sentinel.ps1` + `b5_join.py`). |
 | B9 | Chi phí **dịch live** | **CHƯA ĐO ĐƯỢC** | `aic_service_bench --allow-nmt` trả `by_translation_source: cache` cho cả 20/20 câu → đo trúng đường cache, không phải đường NMT (§7.3). Số live duy nhất vẫn là n=6 cũ trong runbook. Muốn đo thật phải xoá cache dịch trước. Không ảnh hưởng quyết định precompute (NMT precompute đã đo thật và đắt gấp ~4,9 lần retrieval). |
 | B6 | GT BTC-real chỉ **12** dòng KIS (9 trước R7) | **PARTIAL, cố ý** | Plan mong 20–30 dòng. R7 thêm 3 dòng bằng decode + nhìn tận mắt, loại 4 ứng viên. Metadata đã cạn (quét 873 file media-info cho danh từ đặc trưng → 0 kết quả), đường còn lại tốn người và kéo theo thiên lệch engine. Sổ đầy đủ 88 câu: `data/eval/gt_annotation_queue.jsonl` (12 accepted / 2 blocked / 5 rejected / 69 open). |
@@ -919,7 +919,7 @@ máy kia chậm.
 | B1 | **PENDING_MANUAL** | 2/4 event không có trong bản cắt đã ship. R7 không mở được. |
 | B2 | **BLOCKED bởi B1** | Vẫn không có Final Score TRAKE nào. |
 | B3 | **CHƯA XONG** | `r1q18 → L26_V012` hạng 150/873 ở prefilter. Lỗi retrieval thật. |
-| B4 | **BLOCKED_EXTERNAL** | Kho ảnh keyframe ~200 GB chưa có → exit 2, `parity UNVERIFIED`. |
+| B4 | **FAIL** (đính chính ở §13) | Kho keyframe **có sẵn trên máy**, chỉ là chưa giải nén. Giải nén rồi chạy thật: 72/122 khớp, **50 lệch**, dồn ở fps ≠ 25. |
 | B5 | **ĐÃ GIẢI THÍCH; thủ phạm chưa chỉ đích danh** | R9 (13/8) phân rã lại từ artifact có sẵn: 1,9× là trung vị bị nhiễm, không phải hồi quy. Nền 0,98×, nhóm sạch 0,64×. Chi tiết + giới hạn: `B5_latency_1p9x_diagnosis.md`. |
 | B6 | **PARTIAL, cố ý** | 12 dòng KIS + sổ audit 88 câu. |
 | B7 | **VẪN MỞ — R8 đo xong, chưa chấm mù** | 12/12 rank-1. Đổi mẫu số 12→81: **0,7833 → 0,1160**. Giao thức + vòng r1 đã pre-register: `B7_Blind_GT_Protocol.md`. |
@@ -1242,7 +1242,7 @@ benchmark giả để lấp chỗ đó.
 | targeted TRAKE + blind GT + contact sheet | **33 passed + 321 subtests**, 2,8 s, exit 0 |
 | `ruff check backend/ scripts/ pipelines/ tests/` | **All checks passed**, exit 0 |
 | `ruff format --check backend/ scripts/ pipelines/ tests/` | **187 files already formatted**, exit 0 |
-| `aic_frame_probe verify` (B4) | **exit 2**, `parity UNVERIFIED` — BLOCKED_EXTERNAL |
+| `aic_frame_probe verify` (B4) | **exit 2**, `parity UNVERIFIED` — **kết luận này bị lật ở §13**, kho keyframe có sẵn trên máy |
 | frontend | **không đụng `frontend/` phiên này** → không chạy, không ghi PASS |
 
 ### 12.6 Blocker sau R9 — **7/9 mở**
@@ -1252,7 +1252,7 @@ benchmark giả để lấp chỗ đó.
 | B1 | OPEN | OPEN (không có GT TRAKE) |
 | B2 | BLOCKED bởi B1 | BLOCKED bởi B1 |
 | B3 | OPEN | **PARTIAL** — nguyên nhân đóng, 2 chiến lược đã đo, hạng tốt nhất 6 ≠ 2 |
-| B4 | BLOCKED_EXTERNAL | **BLOCKED_EXTERNAL** (chạy lại, exit 2) |
+| B4 | BLOCKED_EXTERNAL | **FAIL** — xem §13, kết luận BLOCKED_EXTERNAL ở §12 là sai |
 | B5 | CLOSED | **CLOSED** (tooling verify PASS) |
 | B6 | PARTIAL | PARTIAL |
 | B7 | OPEN | **OPEN** — 321/321 sheet, 4/25 câu, chưa có điểm mù |
@@ -1262,3 +1262,128 @@ benchmark giả để lấp chỗ đó.
 **Verdict tổng: vẫn `PARTIAL`.** B5 đóng, B3 nhích từ OPEN sang PARTIAL, B7 lần đầu có phán
 quyết thật trên đĩa — nhưng chưa cái nào cho phép nói engine mạnh hay yếu. Không upload bài,
 không gửi BTC, không merge.
+
+---
+
+## 13. B4 — đính chính §12: kho keyframe **có sẵn**, và cổng parity **đỏ thật**
+
+### 13.1 Đính chính: `BLOCKED_EXTERNAL` ở §12 là sai
+
+§12 ghi B4 = `BLOCKED_EXTERNAL` với lý do "kho ảnh keyframe ~200 GB chưa có trong
+checkout". **Sai.** Kho ảnh nằm ngay trên máy đang chạy cổng đó:
+`D:\aic_videos\Key_Frame`, 14 file zip, 28,01 GB.
+
+Không phải một lỗi đọc nhầm — nó là hai lỗi chồng lên nhau, và cả hai đều thật:
+
+1. **Kho chưa giải nén.** 13 zip (sau đó là 14, xem dưới) nằm nguyên dạng nén.
+2. **Kể cả giải nén rồi, công cụ vẫn không thể trỏ tới.** `KEYFRAMES_ROOT` là
+   `Path("data/keyframes")` **hardcode**, không env var, không cờ CLI — trong khi
+   `AIC_VIDEO_DIR` đã tồn tại cho video từ lâu. Nghĩa là trên **bất kỳ** máy thật nào
+   (kho 200 GB không bao giờ nằm trong git checkout) cổng này **chỉ có thể** trả về
+   BLOCKED. Nó không đo parity; nó đo một hằng số.
+
+Và thông báo lỗi tự khoá chặt chuyện đó lại: *"the ~200 GB keyframe archive is not in this
+checkout"* — đúng, nhưng vô dụng, vì nó nêu đúng **một** chỗ mà kho chắc chắn KHÔNG nằm ở
+đó, rồi dừng. Tôi đọc câu ấy và chép thẳng vào báo cáo thành `BLOCKED_EXTERNAL` mà không
+hỏi "thế nó nằm ở đâu". Đây là lỗi của tôi: tin thông báo của công cụ thay vì kiểm cái ổ đĩa.
+
+**Đã sửa cả ba:** thêm `AIC_KEYFRAME_DIR` + `keyframes_root()` (giải theo từng lần gọi:
+tham số > env > mặc định, đúng khuôn `video_root()` đã có), thêm cờ `--keyframes-root` cho
+`aic_frame_probe verify`, và viết lại thông báo lỗi để nó **nói ra chỗ vừa tìm** và cách
+trỏ đi chỗ khác. 8 test mới trong `tests/test_aic_keyframes_root.py`, gồm test giữ lại
+chốt chặn path-traversal (root nay đổi được nên chốt đó càng phải chắc).
+
+### 13.2 Giải nén: 873/873 video, 177 321 ảnh — khớp corpus tuyệt đối
+
+`Keyframes_L26_d.zip` ban đầu **thiếu** (chỉ có `a/b/c/e`, cộng một
+`Unconfirmed 16955.crdownload` 1,62 GB — bản tải dở). Sau khi tải lại, đủ 14 zip.
+
+`zipfile.testzip()` sạch trên **cả 14**. Giải nén 210,5 s + 23,5 s:
+
+| | |
+|---|---|
+| video dir | **873** |
+| ảnh jpg | **177 321** |
+| dung lượng | 28,66 GB |
+| video có video nhưng **không** có keyframe dir | **0** |
+
+177 321 đúng bằng số dòng corpus (`corpus rows: 177321` ở §12.1). Ánh xạ 1:1, không thừa
+không thiếu — bản thân nó đã là một phép kiểm.
+
+### 13.3 Cổng chạy thật, và nó ĐỎ
+
+```
+python scripts/aic_frame_probe.py verify <25 video> --keyframes 1,25,50,100,150
+AIC_KEYFRAME_DIR=D:\aic_keyframes\keyframes   AIC_VIDEO_DIR=D:\AIC_Videos
+```
+
+```
+[frame_probe] 72/122 keyframes matched at offset 0 across fps [25.0, 26.44, 29.97, 30.0]
+[frame_probe] FAIL: 50 keyframe(s) matched a neighbouring frame
+exit 1
+```
+
+| fps | đã kiểm | khớp offset 0 | lệch | % khớp |
+|---:|---:|---:|---:|---:|
+| 25,0 | 40 | 37 | 3 | 92,5 % |
+| 26,44 | 2 | 2 | 0 | 100 % |
+| **29,97** | 40 | **8** | **32** | **20,0 %** |
+| 30,0 | 40 | 25 | 15 | 62,5 % |
+
+Phân bố offset: `0×72, +1×47, +2×2, +3×1`. **Mọi sai lệch đều dương** — frame decode ra
+luôn *sớm hơn* ảnh BTC, không bao giờ muộn hơn. Đó không phải nhiễu; nhiễu thì đối xứng.
+
+### 13.4 Nguyên nhân: `frame_idx` trong `map-keyframes` của **BTC** là `floor(pts_time × fps)`
+
+Đọc thẳng CSV BTC ship:
+
+| video | n | `pts_time` | fps | `frame_idx` BTC ship | `pts_time × fps` | round |
+|---|---:|---:|---:|---:|---:|---:|
+| L25_V004 | 50 | 80,0800 | 29,97 | **2399** | 2399,9976 | 2400 |
+| L25_V004 | 100 | 320,3200 | 29,97 | **9599** | 9599,9904 | 9600 |
+| L21_V001 | 50 | 192,0330 | 30,00 | **5760** | 5760,9900 | 5761 |
+| L27_V014 | 50 | 43,2000 | 25,00 | 1080 | 1080,0000 | 1080 ✓ |
+
+Ở 25 fps tích số ra **đúng số nguyên**, nên lỗi không bao giờ lộ. Ở 29,97 nó rơi xuống
+`x,99…` và `floor` cắt mất 1 frame. Quét toàn bộ 177 321 dòng:
+
+| fps | dòng | `frame_idx ≠ pts_time × fps` | % |
+|---:|---:|---:|---:|
+| 25,0 | 149 599 | 7 277 | 4,9 % |
+| 26,44 | 42 | 41 | 97,6 % |
+| **29,97** | 13 852 | **13 820** | **99,8 %** |
+| 30,0 | 13 828 | 8 707 | 63,0 % |
+| **tổng** | **177 321** | **29 845** | **16,8 %** |
+
+Tỉ lệ lệch theo fps ở §13.3 bám sát tỉ lệ này (29,97: 80 % lệch ↔ 99,8 % dòng không khớp;
+25,0: 7,5 % ↔ 4,9 %). Cùng một nguyên nhân.
+
+### 13.5 Cái này có làm mất điểm không — **CHƯA BIẾT, và tôi không đoán**
+
+Công cụ in ra *"every submission built so far points at the wrong frame"*. Câu đó **nói
+quá**, và tôi không chép lại nó làm kết luận. Sự thật đo được hẹp hơn:
+
+- Bài nộp của ta dùng **chính cột `frame_idx` BTC ship**.
+- Ảnh JPEG BTC ship cho cùng `n` ứng với frame **muộn hơn ~1**.
+- Tức đây là **BTC tự mâu thuẫn với chính mình**, không phải pipeline của ta tính sai.
+
+Có mất điểm hay không phụ thuộc **BTC chấm theo quy ước nào**: nếu ground truth của BTC
+cũng viết bằng cột `frame_idx` đó thì nộp `frame_idx` là **đúng** và chênh lệch ảnh chỉ là
+chuyện hiển thị. Nếu GT được người ta ghi bằng **thời gian** rồi quy ra frame bằng `round`,
+thì ta lệch 1 frame trên ~17 % số dòng — vô hại với KIS (có cửa sổ ±) nhưng có thể chí tử
+với TRAKE (khớp frame chính xác).
+
+**Không đổi quy ước `frame_id` trong phiên này.** Đổi nó sẽ viết lại mọi bài nộp dựa trên
+một phỏng đoán về luật chấm của BTC. Đây là quyết định cấp Leader và cần hỏi BTC, không
+phải việc một phiên sửa code tự quyết. Ghi vào đây để nó không biến mất.
+
+### 13.6 Trạng thái
+
+| | |
+|---|---|
+| B4 | `BLOCKED_EXTERNAL` → **FAIL** (đo được, và đỏ thật) |
+| việc cần Leader/BTC | hỏi rõ BTC chấm theo `frame_idx` hay theo thời gian |
+| đã đổi quy ước frame_id? | **KHÔNG** |
+
+Blocker vẫn **7/9 mở** — B4 đổi *lý do* chứ không đổi *số*: từ "không đo được" sang "đo
+được và đỏ". Verdict tổng vẫn **`PARTIAL`**.

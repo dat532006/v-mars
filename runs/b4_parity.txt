@@ -1,0 +1,472 @@
+﻿=== B4 keyframe parity gate ===
+cmd     : aic_frame_probe.py verify L27_V014 L26_V056 L26_V004 L24_V044 L25_V004 L21_V001 L21_V002 L25_V005
+kf root : D:\aic_keyframes\keyframes
+started : 2026-08-14T05:01:37.9166544Z
+.\.venv\Scripts\python.exe : [frame_probe] BLOCKED: L24_V044 n=50: no BTC keyframe image for L24_V044 n=50 under 
+D:\aic_keyframes\keyframes — point $AIC_KEYFRAME_DIR (or --keyframes-root) at the extracted BTC keyframe archive. 
+Parity is UNVERIFIED, not passed.
+At line:8 char:1
++ .\.venv\Scripts\python.exe scripts\aic_frame_probe.py verify L27_V014 ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([frame_probe] B...ED, not passed.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[frame_probe] BLOCKED: L24_V044 n=100: no BTC keyframe image for L24_V044 n=100 under D:\aic_keyframes\keyframes — 
+point $AIC_KEYFRAME_DIR (or --keyframes-root) at the extracted BTC keyframe archive. Parity is UNVERIFIED, not passed.
+[frame_probe] 17/22 keyframes matched at offset 0 across fps [25.0, 26.44, 29.97, 30.0]
+[frame_probe] FAIL: 5 keyframe(s) matched a neighbouring frame — the frame_id convention is off, and every submission 
+built so far points at the wrong frame
+{
+  "comparisons": [
+    {
+      "video_id": "L27_V014",
+      "n": 1,
+      "frame_idx": 0,
+      "fps": 25.0,
+      "best_offset": 0,
+      "distance_at_0": 1.5091,
+      "matched": true,
+      "distances": {
+        "0": 1.5091,
+        "1": 5.3911,
+        "2": 12.2291,
+        "3": 18.4993,
+        "4": 25.3308,
+        "5": 32.0569
+      }
+    },
+    {
+      "video_id": "L27_V014",
+      "n": 50,
+      "frame_idx": 1080,
+      "fps": 25.0,
+      "best_offset": 0,
+      "distance_at_0": 1.3479,
+      "matched": true,
+      "distances": {
+        "-5": 6.8471,
+        "-4": 6.1326,
+        "-3": 5.6037,
+        "-2": 4.8565,
+        "-1": 4.0057,
+        "0": 1.3479,
+        "1": 1.9415,
+        "2": 3.7397,
+        "3": 4.7524,
+        "4": 66.9106,
+        "5": 66.9386
+      }
+    },
+    {
+      "video_id": "L27_V014",
+      "n": 100,
+      "frame_idx": 4618,
+      "fps": 25.0,
+      "best_offset": 0,
+      "distance_at_0": 1.3991,
+      "matched": true,
+      "distances": {
+        "-5": 84.0692,
+        "-4": 83.9556,
+        "-3": 83.7977,
+        "-2": 83.6301,
+        "-1": 83.503,
+        "0": 1.3991,
+        "1": 26.0923,
+        "2": 29.6016,
+        "3": 30.5698,
+        "4": 32.1452,
+        "5": 32.6578
+      }
+    },
+    {
+      "video_id": "L26_V056",
+      "n": 1,
+      "frame_idx": 0,
+      "fps": 25.0,
+      "best_offset": 0,
+      "distance_at_0": 0.7752,
+      "matched": true,
+      "distances": {
+        "0": 0.7752,
+        "1": 13.18,
+        "2": 13.1832,
+        "3": 13.1881,
+        "4": 15.7772,
+        "5": 15.7944
+      }
+    },
+    {
+      "video_id": "L26_V056",
+      "n": 50,
+      "frame_idx": 2770,
+      "fps": 25.0,
+      "best_offset": 0,
+      "distance_at_0": 1.4439,
+      "matched": true,
+      "distances": {
+        "-5": 89.4023,
+        "-4": 89.0615,
+        "-3": 89.1986,
+        "-2": 89.5505,
+        "-1": 88.6005,
+        "0": 1.4439,
+        "1": 8.1885,
+        "2": 12.7355,
+        "3": 16.1257,
+        "4": 18.829,
+        "5": 20.8447
+      }
+    },
+    {
+      "video_id": "L26_V056",
+      "n": 100,
+      "frame_idx": 4992,
+      "fps": 25.0,
+      "best_offset": 0,
+      "distance_at_0": 1.4119,
+      "matched": true,
+      "distances": {
+        "-5": 17.8815,
+        "-4": 16.283,
+        "-3": 14.963,
+        "-2": 13.0224,
+        "-1": 8.7189,
+        "0": 1.4119,
+        "1": 7.6438,
+        "2": 10.2885,
+        "3": 11.5796,
+        "4": 12.3766,
+        "5": 13.3888
+      }
+    },
+    {
+      "video_id": "L26_V004",
+      "n": 1,
+      "frame_idx": 0,
+      "fps": 25.0,
+      "best_offset": 0,
+      "distance_at_0": 0.7751,
+      "matched": true,
+      "distances": {
+        "0": 0.7751,
+        "1": 13.1868,
+        "2": 13.1874,
+        "3": 13.1885,
+        "4": 15.7838,
+        "5": 15.8069
+      }
+    },
+    {
+      "video_id": "L26_V004",
+      "n": 50,
+      "frame_idx": 2742,
+      "fps": 25.0,
+      "best_offset": 0,
+      "distance_at_0": 1.3123,
+      "matched": true,
+      "distances": {
+        "-5": 64.8199,
+        "-4": 64.8516,
+        "-3": 64.8591,
+        "-2": 64.8454,
+        "-1": 64.8223,
+        "0": 1.3123,
+        "1": 5.4759,
+        "2": 8.2085,
+        "3": 10.5067,
+        "4": 11.442,
+        "5": 11.4725
+      }
+    },
+    {
+      "video_id": "L26_V004",
+      "n": 100,
+      "frame_idx": 5535,
+      "fps": 25.0,
+      "best_offset": 0,
+      "distance_at_0": 1.4058,
+      "matched": true,
+      "distances": {
+        "-5": 6.3297,
+        "-4": 5.7167,
+        "-3": 5.0236,
+        "-2": 4.2188,
+        "-1": 3.4161,
+        "0": 1.4058,
+        "1": 2.3822,
+        "2": 3.226,
+        "3": 3.9382,
+        "4": 4.7112,
+        "5": 5.7925
+      }
+    },
+    {
+      "video_id": "L24_V044",
+      "n": 1,
+      "frame_idx": 0,
+      "fps": 26.44,
+      "best_offset": 0,
+      "distance_at_0": 1.411,
+      "matched": true,
+      "distances": {
+        "0": 1.411,
+        "1": 1.411,
+        "2": 76.75,
+        "3": 76.7208,
+        "4": 75.9558,
+        "5": 83.9346
+      }
+    },
+    {
+      "video_id": "L25_V004",
+      "n": 1,
+      "frame_idx": 0,
+      "fps": 29.97,
+      "best_offset": 0,
+      "distance_at_0": 0.5908,
+      "matched": true,
+      "distances": {
+        "0": 0.5908,
+        "1": 0.626,
+        "2": 0.6261,
+        "3": 0.6554,
+        "4": 0.6971,
+        "5": 0.6966
+      }
+    },
+    {
+      "video_id": "L25_V004",
+      "n": 50,
+      "frame_idx": 2399,
+      "fps": 29.97,
+      "best_offset": 1,
+      "distance_at_0": 5.9567,
+      "matched": false,
+      "distances": {
+        "-5": 20.4915,
+        "-4": 16.5609,
+        "-3": 15.7607,
+        "-2": 11.0927,
+        "-1": 8.0394,
+        "0": 5.9567,
+        "1": 1.2341,
+        "2": 4.3105,
+        "3": 4.8629,
+        "4": 8.1961,
+        "5": 12.0401
+      }
+    },
+    {
+      "video_id": "L25_V004",
+      "n": 100,
+      "frame_idx": 9599,
+      "fps": 29.97,
+      "best_offset": 2,
+      "distance_at_0": 2.5754,
+      "matched": false,
+      "distances": {
+        "-5": 2.5829,
+        "-4": 2.6029,
+        "-3": 2.5829,
+        "-2": 2.583,
+        "-1": 2.5824,
+        "0": 2.5754,
+        "1": 1.1079,
+        "2": 1.1077,
+        "3": 1.1086,
+        "4": 1.1254,
+        "5": 1.1287
+      }
+    },
+    {
+      "video_id": "L21_V001",
+      "n": 1,
+      "frame_idx": 0,
+      "fps": 30.0,
+      "best_offset": 0,
+      "distance_at_0": 1.4117,
+      "matched": true,
+      "distances": {
+        "0": 1.4117,
+        "1": 1.9145,
+        "2": 3.7467,
+        "3": 5.284,
+        "4": 5.32,
+        "5": 11.2292
+      }
+    },
+    {
+      "video_id": "L21_V001",
+      "n": 50,
+      "frame_idx": 5760,
+      "fps": 30.0,
+      "best_offset": 1,
+      "distance_at_0": 3.4677,
+      "matched": false,
+      "distances": {
+        "-5": 4.4215,
+        "-4": 4.1082,
+        "-3": 3.6142,
+        "-2": 3.6161,
+        "-1": 3.7784,
+        "0": 3.4677,
+        "1": 0.6034,
+        "2": 3.4325,
+        "3": 3.9867,
+        "4": 4.0794,
+        "5": 3.8788
+      }
+    },
+    {
+      "video_id": "L21_V001",
+      "n": 100,
+      "frame_idx": 12450,
+      "fps": 30.0,
+      "best_offset": 0,
+      "distance_at_0": 1.2255,
+      "matched": true,
+      "distances": {
+        "-5": 91.0946,
+        "-4": 90.6953,
+        "-3": 90.3807,
+        "-2": 90.3914,
+        "-1": 89.8307,
+        "0": 1.2255,
+        "1": 9.5022,
+        "2": 12.7379,
+        "3": 15.7509,
+        "4": 15.7662,
+        "5": 18.0715
+      }
+    },
+    {
+      "video_id": "L21_V002",
+      "n": 1,
+      "frame_idx": 0,
+      "fps": 30.0,
+      "best_offset": 0,
+      "distance_at_0": 1.4229,
+      "matched": true,
+      "distances": {
+        "0": 1.4229,
+        "1": 1.4295,
+        "2": 2.3069,
+        "3": 2.8694,
+        "4": 5.0768,
+        "5": 6.2467
+      }
+    },
+    {
+      "video_id": "L21_V002",
+      "n": 50,
+      "frame_idx": 5582,
+      "fps": 30.0,
+      "best_offset": 0,
+      "distance_at_0": 1.4578,
+      "matched": true,
+      "distances": {
+        "-5": 67.6353,
+        "-4": 67.2939,
+        "-3": 67.7014,
+        "-2": 67.5672,
+        "-1": 67.5679,
+        "0": 1.4578,
+        "1": 5.249,
+        "2": 7.5042,
+        "3": 8.2903,
+        "4": 10.4552,
+        "5": 10.4931
+      }
+    },
+    {
+      "video_id": "L21_V002",
+      "n": 100,
+      "frame_idx": 10998,
+      "fps": 30.0,
+      "best_offset": 0,
+      "distance_at_0": 1.254,
+      "matched": true,
+      "distances": {
+        "-5": 69.9439,
+        "-4": 69.8053,
+        "-3": 69.335,
+        "-2": 69.7172,
+        "-1": 69.366,
+        "0": 1.254,
+        "1": 1.2541,
+        "2": 5.2518,
+        "3": 6.6729,
+        "4": 7.3972,
+        "5": 9.2177
+      }
+    },
+    {
+      "video_id": "L25_V005",
+      "n": 1,
+      "frame_idx": 0,
+      "fps": 29.97,
+      "best_offset": 0,
+      "distance_at_0": 0.5906,
+      "matched": true,
+      "distances": {
+        "0": 0.5906,
+        "1": 0.628,
+        "2": 0.626,
+        "3": 0.6589,
+        "4": 0.7008,
+        "5": 0.7003
+      }
+    },
+    {
+      "video_id": "L25_V005",
+      "n": 50,
+      "frame_idx": 2235,
+      "fps": 29.97,
+      "best_offset": 1,
+      "distance_at_0": 24.1205,
+      "matched": false,
+      "distances": {
+        "-5": 43.9769,
+        "-4": 43.5132,
+        "-3": 42.89,
+        "-2": 42.3524,
+        "-1": 34.924,
+        "0": 24.1205,
+        "1": 1.4298,
+        "2": 26.3624,
+        "3": 47.8787,
+        "4": 59.9204,
+        "5": 66.27
+      }
+    },
+    {
+      "video_id": "L25_V005",
+      "n": 100,
+      "frame_idx": 8249,
+      "fps": 29.97,
+      "best_offset": 1,
+      "distance_at_0": 0.473,
+      "matched": false,
+      "distances": {
+        "-5": 0.4728,
+        "-4": 0.4728,
+        "-3": 0.4728,
+        "-2": 0.4728,
+        "-1": 0.473,
+        "0": 0.473,
+        "1": 0.3245,
+        "2": 0.3286,
+        "3": 0.3289,
+        "4": 0.3291,
+        "5": 0.3297
+      }
+    }
+  ],
+  "blocked": [
+    "L24_V044 n=50: no BTC keyframe image for L24_V044 n=50 under D:\\aic_keyframes\\keyframes — point $AIC_KEYFRAME_DIR (or --keyframes-root) at the extracted BTC keyframe archive. Parity is UNVERIFIED, not passed.",
+    "L24_V044 n=100: no BTC keyframe image for L24_V044 n=100 under D:\\aic_keyframes\\keyframes — point $AIC_KEYFRAME_DIR (or --keyframes-root) at the extracted BTC keyframe archive. Parity is UNVERIFIED, not passed."
+  ]
+}
+wall_s  : 6.5
+exit    : 1

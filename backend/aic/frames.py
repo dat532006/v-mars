@@ -511,9 +511,19 @@ def keyframe_parity(
 
     image_path = keyframe_file(video_id, n, keyframes_root)
     if image_path is None:
+        # Say where it looked, not just that it failed. The old wording —
+        # "not in this checkout" — was true and useless: it named the one place
+        # the archive is guaranteed NOT to be, so a machine that had the images
+        # on another drive still read as permanently blocked. That is exactly
+        # how B4 came to be recorded BLOCKED_EXTERNAL while 26 GB of keyframe
+        # zips sat unextracted on D: of the machine running the gate.
+        from backend.aic.keyframes import KEYFRAME_DIR_ENV
+        from backend.aic.keyframes import keyframes_root as _kf_root
+
         raise FrameProbeError(
-            f"no BTC keyframe image for {video_id} n={n} — the ~200 GB keyframe "
-            f"archive is not in this checkout, so parity cannot be measured"
+            f"no BTC keyframe image for {video_id} n={n} under {_kf_root(keyframes_root)} "
+            f"— point ${KEYFRAME_DIR_ENV} (or --keyframes-root) at the extracted BTC "
+            f"keyframe archive. Parity is UNVERIFIED, not passed."
         )
     reference = cv2.imread(str(image_path))
     if reference is None:

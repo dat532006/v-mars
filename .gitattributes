@@ -80,6 +80,7 @@ runs/blind_r1/** -text -whitespace
 # là LF — đúng lý do phải khai -text ở đây: sha256 chốt trên byte, và một dòng
 # EVIDENCE trượt vì autocrlf thì cả `sha256sum -c` trượt theo.
 runs/b3_*.txt        -text -whitespace
+runs/b4_parity*.txt  -text -whitespace
 runs/b3_*.json       -text -whitespace
 runs/stage1_*_b3.py  -text -whitespace
 runs/blind_r1_sheets.py -text -whitespace
