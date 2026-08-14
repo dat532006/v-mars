@@ -25,6 +25,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from backend.aic.console import ensure_utf8_console  # noqa: E402
+
+# See console.ensure_utf8_console's docstring: Windows console streams default
+# to a legacy codepage that crashes on Vietnamese text — call before any print().
+ensure_utf8_console()
+
 from backend.aic.fusion import (  # noqa: E402
     DEFAULT_RRF_K,
     DEFAULT_TOP,

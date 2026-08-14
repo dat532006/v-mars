@@ -33,6 +33,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from backend.aic.console import ensure_utf8_console  # noqa: E402
+
+# See console.ensure_utf8_console's docstring: Windows console streams default
+# to a legacy codepage that crashes on Vietnamese answer text — call before any
+# print(), which here happens after the submission CSV is already written.
+ensure_utf8_console()
+
 from backend.aic.atomic_io import atomic_write_text  # noqa: E402
 from backend.aic.submission import load_answers_aic_ranked_csv  # noqa: E402
 

@@ -52,6 +52,14 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from backend.aic.console import ensure_utf8_console  # noqa: E402
+
+# See console.ensure_utf8_console's docstring: Windows console streams default
+# to a legacy codepage that crashes on Vietnamese query/CLIP text, *after* the
+# submission CSV has already been written — call this before any print(). This
+# module's --help is Vietnamese too, so the crash lands before any work at all.
+ensure_utf8_console()
+
 from backend.aic.corpus import DEFAULT_CORPUS_DIR, Corpus, CorpusRow, load_corpus  # noqa: E402
 from backend.aic.densify import NeighborSpans, densify_candidates  # noqa: E402
 from backend.aic.encoder import (  # noqa: E402

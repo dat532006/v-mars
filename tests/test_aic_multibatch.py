@@ -143,6 +143,60 @@ class BuildObjectsFromManifestTests(unittest.TestCase):
             self.assertEqual(video_ids, {"v1", "v2"})
 
 
+class ManifestEmbedSpaceTests(unittest.TestCase):
+    """--embed-space/--model-name must survive the multi-batch path.
+
+    concat_corpora reads these off its *inputs*, so if the manifest builder
+    drops them a so400m batch-2 build is stamped legacy CLIP in meta.json and
+    the query tower silently mismatches.
+    """
+
+    def _write_batch(self, root: Path, batch_id: str, video_ids: list[str], dim: int = 4) -> dict:
+        map_dir = root / batch_id / "map"
+        feat_dir = root / batch_id / "features"
+        map_dir.mkdir(parents=True)
+        feat_dir.mkdir(parents=True)
+        for vid in video_ids:
+            (map_dir / f"{vid}.csv").write_text(
+                "n,pts_time,fps,frame_idx\n1,0.0,25.0,0\n2,0.4,25.0,10\n", encoding="utf-8"
+            )
+            np.save(feat_dir / f"{vid}.npy", np.eye(2, dim, dtype=np.float32))
+        return {
+            "batch_id": batch_id,
+            "map_keyframes_dir": str(map_dir),
+            "features_dir": str(feat_dir),
+        }
+
+    def test_embed_space_and_model_name_reach_the_merged_corpus(self) -> None:
+        from pipelines.build_aic_corpus import build_corpus_from_manifest
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            rows = [
+                self._write_batch(root, "b1", ["L21_V001"]),
+                self._write_batch(root, "b2", ["L31_V001"]),
+            ]
+            corpus = build_corpus_from_manifest(
+                rows,
+                model_name="google/siglip2-so400m-patch14-384",
+                embed_space="siglip2-so400m-patch14-384",
+            )
+
+        self.assertEqual(corpus.embed_space, "siglip2-so400m-patch14-384")
+        self.assertEqual(corpus.model_name, "google/siglip2-so400m-patch14-384")
+        self.assertEqual([r.batch_id for r in corpus.rows], ["b1", "b1", "b2", "b2"])
+
+    def test_defaults_still_produce_a_legacy_clip_corpus(self) -> None:
+        from pipelines.build_aic_corpus import build_corpus_from_manifest
+
+        with tempfile.TemporaryDirectory() as tmp:
+            rows = [self._write_batch(Path(tmp), "b1", ["L21_V001"])]
+            corpus = build_corpus_from_manifest(rows)
+
+        self.assertEqual(corpus.embed_space, "")
+        self.assertEqual(corpus.model_name, "")
+
+
 class RealManifestFileTests(unittest.TestCase):
     """The manifest checked into the repo must parse and match KeyframeMap's own constant."""
 

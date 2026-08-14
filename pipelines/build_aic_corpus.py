@@ -48,7 +48,20 @@ def load_manifest(path: Path | str) -> list[dict[str, str]]:
         return list(csv.DictReader(handle))
 
 
-def build_corpus_from_manifest(manifest_rows: list[dict[str, str]]) -> Corpus:
+def build_corpus_from_manifest(
+    manifest_rows: list[dict[str, str]],
+    *,
+    model_name: str = "",
+    embed_space: str = "",
+) -> Corpus:
+    """Build and concatenate one corpus per manifest row.
+
+    ``model_name``/``embed_space`` must reach every ``build_corpus`` call:
+    ``concat_corpora`` copies them off the *inputs*, so dropping them here
+    stamps a so400m multi-batch corpus as legacy CLIP in meta.json (and picks
+    the wrong calibrated shot threshold), which the query tower then silently
+    mismatches.
+    """
     corpora: list[Corpus] = []
     for row in manifest_rows:
         batch_id = row["batch_id"]
@@ -56,7 +69,15 @@ def build_corpus_from_manifest(manifest_rows: list[dict[str, str]]) -> Corpus:
         kmap = KeyframeMap.load(row["map_keyframes_dir"])
         print(f"[build] batch {batch_id}: {len(kmap)} videos, {kmap.total_keyframes()} keyframes")
         print(f"[build] batch {batch_id}: assembling features from {row['features_dir']} ...")
-        corpora.append(build_corpus(kmap, features_dir=row["features_dir"], batch_id=batch_id))
+        corpora.append(
+            build_corpus(
+                kmap,
+                features_dir=row["features_dir"],
+                batch_id=batch_id,
+                model_name=model_name,
+                embed_space=embed_space,
+            )
+        )
     return concat_corpora(corpora)
 
 
@@ -86,7 +107,11 @@ def main() -> None:
     if args.manifest:
         manifest_rows = load_manifest(args.manifest)
         print(f"[build] {len(manifest_rows)} batch(es) from {args.manifest}")
-        corpus = build_corpus_from_manifest(manifest_rows)
+        corpus = build_corpus_from_manifest(
+            manifest_rows,
+            model_name=args.model_name,
+            embed_space=args.embed_space,
+        )
     else:
         print(f"[build] loading keyframe map from {args.map_dir} ...")
         kmap = KeyframeMap.load(args.map_dir)
