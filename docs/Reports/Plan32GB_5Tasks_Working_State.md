@@ -11,7 +11,9 @@
 | branch | `Cuong/aic-prelim-r1` |
 | HEAD nền trước R10 | `5b4f79df3bed5fec676ea2b7be66e08e9157028d` |
 | **commit R10 #1** | **`53329cc35b20a7a02462932e3cfabbbcda2ee7a6`** — 8 file: hai report, 4 artifact `runs/blind_r1/`, `scripts/aic_gt_blind.py`, `tests/test_aic_gt_blind.py` |
-| **commit R10 #2** | **evidence + delivery state** — `runs/EVIDENCE_SHA256.txt`, `runs/latency/b9_live_probe/*`, Working State |
+| **commit R10 #2** | **`b9630ead0522af63bbd88d1714c957265c3a5dea`** — vá hash evidence, đăng ký 3 artifact R10, thêm `runs/latency/b9_live_probe/*` |
+| **CI trên `b9630ea`** | **success, 5/5 job** — run [31807446025](https://github.com/dat532006/v-mars/actions/runs/31807446025), gồm cả `AIC Evidence Tree Integrity` |
+| comment PR #63 | **POSTED** — [issuecomment-5294193958](https://github.com/dat532006/v-mars/pull/63#issuecomment-5294193958), mô tả HEAD `b9630ea` |
 | push | **PASS** — `5b4f79d..53329cc`, không force, không rewrite |
 | **CI trên `53329cc`** | **FAILURE** — run [31807114935](https://github.com/dat532006/v-mars/actions/runs/31807114935): 4/5 job xanh, **`AIC Evidence Tree Integrity` đỏ** |
 | nguyên nhân CI đỏ | `judgements.jsonl` **có** trong `EVIDENCE_SHA256.txt`, tôi commit bản 35 dòng mà không cập nhật hash → `sha256sum -c` báo `FAILED`. Bốn file seal vẫn `OK`. Đã sửa ở commit #2. |
@@ -380,12 +382,15 @@ Nhất quán số: mốc liền trước là 858 passed trên `ac1c346`; diff R1
 
 ## 6. NEXT EXACT ACTION
 
-Delivery R10 đã chạy: commit `53329cc` → push PASS → CI đỏ ở đúng một job → sửa evidence
-hash → commit #2. Việc còn lại theo thứ tự:
+**Delivery R10 đã xong.** `53329cc` (push PASS, CI đỏ đúng một job) → `b9630ea` (vá evidence,
+CI **success 5/5 job**) → comment PR `issuecomment-5294193958`. PR #63 vẫn OPEN, base
+`develop`, chưa merge.
 
-1. Chờ CI của HEAD cuối; **`AIC Evidence Tree Integrity` phải xanh** thì mới coi là xong.
-2. Đăng comment mới lên PR #63 theo HEAD cuối, ghi cả lần CI đỏ chứ không chỉ lần xanh.
-3. Không merge, không upload submission, không liên hệ BTC.
+Một điểm lệch cần biết khi đọc lại: comment PR mô tả HEAD `b9630ea`, còn commit đóng sổ
+delivery này nằm **sau** nó. Đây là bài toán điểm bất động — hoặc doc không kịp nêu link
+comment, hoặc comment không kịp nêu commit cuối. Chọn cách để doc chạy sau, vì mọi số kỹ
+thuật trong comment (điểm, cổng, run ID) đều thuộc `b9630ea` và không đổi. Commit này
+chỉ sửa doc.
 
 Việc kỹ thuật còn nợ (ngoài delivery, không chặn PR):
 
