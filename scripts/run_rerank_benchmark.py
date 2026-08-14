@@ -9,12 +9,25 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from backend.search.rerank import rerank_results
-from scripts.benchmark import hit_at_k, load_ground_truth, load_queries, mrr, precision_at_k
+# Both imports below are repo-root-absolute (``backend.``/``scripts.``), which
+# only resolve when the repo root is on sys.path — running this file directly
+# put ``scripts/`` there instead, so ``py scripts/run_rerank_benchmark.py``
+# died on ModuleNotFoundError before argparse ever ran.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from backend.search.rerank import rerank_results  # noqa: E402
+from scripts.benchmark import (  # noqa: E402
+    hit_at_k,
+    load_ground_truth,
+    load_queries,
+    mrr,
+    precision_at_k,
+)
 
 
 def _query_id(query: dict[str, Any], index: int) -> str:

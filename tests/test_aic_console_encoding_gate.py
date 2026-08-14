@@ -28,17 +28,31 @@ argparse requirement is a safety rail as much as a filter — it is what makes
 ``--help`` a no-op that parses and exits. Scripts without it (e.g.
 ``download_samples.py``) would run their actual workload on an unknown flag, so
 they are deliberately excluded rather than probed.
+
+``--help`` is only the cheapest instance of the fault, and covering it alone
+would leave the more damaging one untested: text printed at *runtime* from
+Vietnamese **data**, which no amount of source inspection can predict.
+``TrakeRuntimeVietnamesePrintTests`` covers that separately, on the line the
+original diagnosis flagged as the next casualty.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
+import numpy as np
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT))
+
+from backend.aic.corpus import Corpus, CorpusRow, save_corpus  # noqa: E402
+
 CLI_DIRS = ("scripts", "pipelines")
 
 # A CLI whose --help cannot even import its dependencies is an environment gap
@@ -118,6 +132,80 @@ class ConsoleEncodingGateTests(unittest.TestCase):
                 if any(marker in stderr for marker in _ENV_GAP_MARKERS):
                     self.skipTest(f"{rel}: missing optional dependency, not an encoding fault")
                 self.fail(f"{rel} --help exited {result.returncode}:\n{stderr[-600:]}")
+
+
+class TrakeRuntimeVietnamesePrintTests(unittest.TestCase):
+    """The runtime half: Vietnamese from *data*, not from a help string.
+
+    ``aic_trake.py``'s "skipping malformed entry" line echoes the offending JSON
+    entry back to the console, so a Vietnamese ``query_vi`` in a batch file put
+    the same UnicodeEncodeError on the batch path that ``--help`` hit — and a
+    batch run is where it costs most, since the crash lands mid-run after real
+    work. This drives the actual CLI over a real (synthetic) corpus.
+
+    It stays cheap because the malformed branch ``continue``s before any
+    encoding happens, and ClipTextEncoder loads no weights at construction: no
+    model, no network, no GPU — which is what makes it safe to keep in the
+    default suite rather than behind a marker.
+    """
+
+    VIETNAMESE = "Người đàn ông cầm ô đỏ ở ngã tư"
+
+    def _corpus_dir(self, tmp: Path) -> Path:
+        """A 4-row single-video corpus in the legacy CLIP space."""
+        rows = [
+            CorpusRow(
+                row=i, video_id="L21_V001", n=i + 1, frame_idx=i * 10, pts_time=i * 0.4, shot_id=0
+            )
+            for i in range(4)
+        ]
+        corpus = Corpus(features=np.eye(4, 512, dtype=np.float32), rows=rows)
+        out = tmp / "corpus"
+        save_corpus(corpus, out_dir=out)
+        return out
+
+    def test_malformed_vietnamese_entry_does_not_kill_a_cp1252_run(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            corpus_dir = self._corpus_dir(tmp_path)
+            queries = tmp_path / "queries.jsonl"
+            # No events -> the malformed branch; query_vi carries the Vietnamese
+            # that gets echoed into the skip message.
+            queries.write_text(
+                json.dumps(
+                    {"id": "t01", "query_vi": self.VIETNAMESE, "events": []}, ensure_ascii=False
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+            env = dict(os.environ)
+            env["PYTHONIOENCODING"] = "cp1252"
+            env["PYTHONUTF8"] = "0"
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(REPO_ROOT / "scripts" / "aic_trake.py"),
+                    str(queries),
+                    "--corpus-dir",
+                    str(corpus_dir),
+                    "-o",
+                    str(tmp_path / "out.csv"),
+                ],
+                env=env,
+                capture_output=True,
+                timeout=_HELP_TIMEOUT_S,
+                cwd=REPO_ROOT,
+            )
+
+        stdout = result.stdout.decode("utf-8", "replace")
+        stderr = result.stderr.decode("utf-8", "replace")
+        self.assertNotIn("UnicodeEncodeError", stderr, stderr[-600:])
+        self.assertEqual(result.returncode, 0, stderr[-600:])
+        # Reached the branch under test, and the text survived the round trip
+        # intact rather than being silently mangled into replacement chars.
+        self.assertIn("skipping malformed entry", stdout)
+        self.assertIn(self.VIETNAMESE, stdout)
 
 
 if __name__ == "__main__":
