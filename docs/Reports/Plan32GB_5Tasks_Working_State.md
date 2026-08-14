@@ -4,14 +4,20 @@
 > cũng không thay plan. Mục đích duy nhất: sau `/compact` vẫn biết đang ở đâu và làm gì tiếp.
 > Cập nhật sau **mỗi** mốc vật chất.
 
-## 0. Git
+## 0. Git — trạng thái CUỐI phiên
 
 | | |
 |---|---|
 | branch | `Cuong/aic-prelim-r1` |
 | HEAD lúc bắt đầu phiên | `b9390fe` (local) — **đi sau remote 3 commit** |
 | HEAD sau fast-forward | `4cae981` |
-| PR | #63, OPEN, head `4cae981` |
+| **HEAD cuối phiên** | **`34c4a0b`** |
+| push | **PASS** (`4cae981..34c4a0b`, không force) |
+| CI trên `34c4a0b` | **success, 5/5 job** — run [31756908205](https://github.com/dat532006/v-mars/actions/runs/31756908205) |
+| PR #63 | **OPEN, chưa merge**, head `34c4a0b`, title không đổi |
+| comment PR | **POSTED** — [#issuecomment-5287897245](https://github.com/dat532006/v-mars/pull/63#issuecomment-5287897245) |
+| attribution check | **PASS** — author/committer là `dat532006`, không có Claude/Anthropic/AI ở commit lẫn comment |
+| merge / upload / gửi BTC | **KHÔNG làm cái nào** |
 
 **Đính chính so với prompt phiên này:** prompt nói "nếu HEAD drift thì đối chiếu".
 Thực tế không phải drift — local **thiếu** 3 commit (`3a23cb5`, `a9d3671`, `4cae981`) vì
