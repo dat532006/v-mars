@@ -7,11 +7,21 @@ import argparse
 import json
 import math
 import os
+import sys
 import time
 import unicodedata
 import warnings
 from datetime import datetime, timezone
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from backend.aic.console import ensure_utf8_console  # noqa: E402
+
+# See console.ensure_utf8_console's docstring: Windows console streams default
+# to a legacy codepage that crashes on Vietnamese text — and this module's own
+# --help is Vietnamese, so the crash lands before any work at all.
+ensure_utf8_console()
 
 try:
     import cv2

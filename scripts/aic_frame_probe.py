@@ -44,6 +44,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from backend.aic.console import ensure_utf8_console  # noqa: E402
+
+# See console.ensure_utf8_console's docstring: Windows console streams default
+# to a legacy codepage that crashes on non-ASCII text — this module's own
+# subcommand help carries U+2194, so the crash lands before any work at all.
+ensure_utf8_console()
+
 from backend.aic.frames import (  # noqa: E402
     VIDEO_DIR_ENV,
     FrameProbeError,
