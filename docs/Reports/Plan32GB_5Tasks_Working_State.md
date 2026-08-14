@@ -11,11 +11,11 @@
 | branch | `Cuong/aic-prelim-r1` |
 | HEAD lúc bắt đầu phiên | `b9390fe` (local) — **đi sau remote 3 commit** |
 | HEAD sau fast-forward | `4cae981` |
-| **HEAD cuối phiên** | **`34c4a0b`** |
-| push | **PASS** (`4cae981..34c4a0b`, không force) |
-| CI trên `34c4a0b` | **success, 5/5 job** — run [31756908205](https://github.com/dat532006/v-mars/actions/runs/31756908205) |
-| PR #63 | **OPEN, chưa merge**, head `34c4a0b`, title không đổi |
-| comment PR | **POSTED** — [#issuecomment-5287897245](https://github.com/dat532006/v-mars/pull/63#issuecomment-5287897245) |
+| **HEAD cuối phiên** | **`ac1c346`** |
+| push | **PASS** (`4cae981..ac1c346`, không force) |
+| CI trên `ac1c346` | **success, 5/5 job** — run [31772137713](https://github.com/dat532006/v-mars/actions/runs/31772137713) |
+| PR #63 | **OPEN, chưa merge**, head `ac1c346`, title không đổi |
+| comment PR | **POSTED** — [R9](https://github.com/dat532006/v-mars/pull/63#issuecomment-5287897245) + [đính chính B4](https://github.com/dat532006/v-mars/pull/63#issuecomment-5289741064) |
 | attribution check | **PASS** — author/committer là `dat532006`, không có Claude/Anthropic/AI ở commit lẫn comment |
 | merge / upload / gửi BTC | **KHÔNG làm cái nào** |
 
@@ -44,14 +44,16 @@ máy nay **không còn bị chặn vì lý do đó**.
 | | trạng thái đầu phiên | trạng thái hiện tại |
 |---|---|---|
 | B1 | OPEN | OPEN (không có GT TRAKE — ngoài phạm vi phiên) |
-| B2 | OPEN | OPEN |
-| B3 | OPEN (vá xong, chưa đo) | **đang chạy `--with-vision`** |
-| B4 | BLOCKED_EXTERNAL | chưa kiểm |
-| B5 | CLOSED (4cae981) | CLOSED — **không mở lại**, chỉ verify tooling |
+| B2 | OPEN | OPEN (bị chặn bởi B1) |
+| B3 | OPEN (vá xong, chưa đo) | **PARTIAL** — đo xong, hạng tốt nhất 6 ≠ 2 (§3) |
+| B4 | BLOCKED_EXTERNAL | **FAIL** — kho có sẵn, đo được, và đỏ (§4b) |
+| B5 | CLOSED (4cae981) | CLOSED — **không mở lại**, tooling verify PASS |
 | B6 | PARTIAL | PARTIAL |
-| B7 | OPEN (r1 đã niêm phong, chưa chấm) | chưa bắt đầu chấm |
+| B7 | OPEN (r1 đã niêm phong, chưa chấm) | **OPEN** — 321/321 sheet, 4/25 câu, chưa có điểm mù (§4) |
 | B8 | RESOLVED | RESOLVED |
 | B9 | OPEN | OPEN |
+
+**Tổng: 7/9 mở.** Verdict tổng **`PARTIAL`**.
 
 ## 3. B3 — thí nghiệm đã chạy
 
@@ -154,7 +156,7 @@ Niêm phong **KHÔNG ĐỔI**: seed `20260813`, 25 câu, 321 điểm vào, `key_
 lần nào. `key.jsonl` **chưa từng được mở**.
 
 Contact sheet ghi sang `D:\aic_sheets\` (C: chỉ còn 1,4 GB), `AIC_VIDEO_DIR=D:\AIC_Videos`.
-Sheet đã render: **270/321** (tiến trình nền còn chạy).
+Sheet đã render: **321/321** (xong).
 
 **Đã chấm: 4/25 câu resolved, 2/25 xem dở, 19/25 chưa động. Điểm vào đã xem: 23/321.**
 
