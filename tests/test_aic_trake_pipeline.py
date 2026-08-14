@@ -191,6 +191,105 @@ class Stage1MetadataPriorTests(unittest.TestCase):
         }
         self.assertEqual(base, boosted)
 
+    def test_rrf_default_fusion_is_byte_identical(self) -> None:
+        """``fusion='additive'`` must ignore every RRF argument completely.
+
+        The RRF arguments carry non-zero defaults (unlike ``prior_weight``), so
+        "the caller did not ask for RRF" has to be load-bearing on its own.
+        """
+        scores_all, by_video = self._fixture()
+        baseline = rank_candidate_videos(scores_all, by_video, 3, stage1_videos=5)
+        with_unused_rrf = rank_candidate_videos(
+            scores_all,
+            by_video,
+            3,
+            stage1_videos=5,
+            rrf_channels=[{"v3": 1.0, "v2": 0.5}],
+            rrf_k=20,
+            rrf_vision_weight=1.0,
+        )
+        self.assertEqual(baseline, with_unused_rrf)
+
+    def test_rrf_with_no_channels_is_byte_identical(self) -> None:
+        """Asking for RRF with nothing to fuse must not silently reorder."""
+        scores_all, by_video = self._fixture()
+        baseline = rank_candidate_videos(scores_all, by_video, 3, stage1_videos=5)
+        empty = rank_candidate_videos(
+            scores_all, by_video, 3, stage1_videos=5, fusion="rrf", rrf_channels=None
+        )
+        self.assertEqual(baseline, empty)
+
+    def test_rrf_promotes_a_video_the_additive_prior_could_not(self) -> None:
+        """The measured reason RRF exists: scale, not signal strength.
+
+        ``v3`` is second on vision and first on the lexical channel, and ``v1``
+        -- the vision winner -- is last on it. That asymmetry is the point:
+        with two equally-weighted channels, rank-1-here/rank-2-there ties
+        exactly, so a fixture where the loser is merely *second* lexically
+        proves nothing. This is r1q18's shape in miniature, and the assertion
+        is only that rank fusion *can* overturn the order with no score-scale
+        multiplier anywhere.
+        """
+        scores_all, by_video = self._fixture()
+        self.assertEqual(rank_candidate_videos(scores_all, by_video, 3, 5)[0][0], "v1")
+        ranked = rank_candidate_videos(
+            scores_all,
+            by_video,
+            3,
+            stage1_videos=5,
+            fusion="rrf",
+            rrf_channels=[{"v3": 1.0, "v2": 0.5, "v1": 0.0}],
+            rrf_k=1,
+            rrf_vision_weight=1.0,
+        )
+        self.assertEqual(ranked[0][0], "v3")
+
+    def test_rrf_vision_weight_restores_the_visual_veto(self) -> None:
+        """The knob that decides the whole trade must actually decide it."""
+        scores_all, by_video = self._fixture()
+        channels = [{"v3": 1.0, "v2": 0.5, "v1": 0.0}]
+        loud = rank_candidate_videos(
+            scores_all,
+            by_video,
+            3,
+            5,
+            fusion="rrf",
+            rrf_channels=channels,
+            rrf_k=1,
+            rrf_vision_weight=1.0,
+        )
+        quiet = rank_candidate_videos(
+            scores_all,
+            by_video,
+            3,
+            5,
+            fusion="rrf",
+            rrf_channels=channels,
+            rrf_k=1,
+            rrf_vision_weight=10.0,
+        )
+        self.assertEqual(loud[0][0], "v3")
+        self.assertEqual(quiet[0][0], "v1")
+
+    def test_rrf_does_not_change_the_chosen_frame_path(self) -> None:
+        """Same invariant the additive prior has: videos move, frames do not."""
+        scores_all, by_video = self._fixture()
+        base = {v: p for v, _s, p in rank_candidate_videos(scores_all, by_video, 3, 5)}
+        fused = {
+            v: p
+            for v, _s, p in rank_candidate_videos(
+                scores_all,
+                by_video,
+                3,
+                5,
+                fusion="rrf",
+                rrf_channels=[{"v3": 1.0}],
+                rrf_k=1,
+                rrf_vision_weight=1.0,
+            )
+        }
+        self.assertEqual(base, fused)
+
     def test_metadata_prior_rejects_nothing_and_scores_vietnamese(self) -> None:
         from scripts.aic_trake import metadata_prior
 

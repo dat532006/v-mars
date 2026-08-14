@@ -124,7 +124,14 @@ def build_sheet(frames, cols: int, tile_w: int):
     return sheet
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
+    """The CLI surface, exposed so a test can check callers against it.
+
+    ``runs/blind_r1/probe_commands.txt`` shipped 273 commands calling
+    ``--center-frame``/``--radius``, flags this script did not have; every one
+    of them died in argparse. Nothing caught it because no test ever fed a
+    generated command back to the parser that has to accept it.
+    """
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -133,6 +140,18 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--end", type=float, default=None, help="range end in seconds (default: end of video)"
     )
+    ap.add_argument(
+        "--center-frame",
+        type=int,
+        default=None,
+        help="centre the sheet on this frame index instead of --start/--end",
+    )
+    ap.add_argument(
+        "--radius",
+        type=int,
+        default=15,
+        help="half-width in frames around --center-frame (default 15)",
+    )
     ap.add_argument("--cols", type=int, default=6)
     ap.add_argument("--rows", type=int, default=5)
     ap.add_argument("--tile-width", type=int, default=DEFAULT_TILE_W)
@@ -140,6 +159,18 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("-o", "--out", required=True, help="output .jpg path")
     ap.add_argument("--root", default=None, help="video root (default: $AIC_VIDEO_DIR)")
     ap.add_argument("--map-dir", default=None, help="map-keyframes dir")
+    return ap
+
+
+def centre_window(center_frame: int, radius: int, fps: float) -> tuple[float, float]:
+    """The ``[start, end]`` seconds a frame-centred sheet should cover."""
+    if fps <= 0:
+        raise FrameProbeError(f"cannot centre on a frame: fps is {fps}")
+    return max(0, center_frame - radius) / fps, (center_frame + radius) / fps
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = build_parser()
     args = ap.parse_args(argv)
 
     try:
@@ -160,7 +191,15 @@ def main(argv: list[str] | None = None) -> int:
     try:
         fps = video_fps(args.video_id, args.map_dir)
         total = frame_count(path)
-        indices = plan_indices(fps, total, args.start, args.end, args.cols * args.rows)
+        start, end = args.start, args.end
+        if args.center_frame is not None:
+            # Frames, not seconds, because that is the unit the caller has: a
+            # retrieval candidate is a frame index. Converting here (with the
+            # same map-keyframes fps a submission uses, never CAP_PROP_FPS)
+            # keeps every caller from doing the division itself and getting a
+            # different answer.
+            start, end = centre_window(args.center_frame, args.radius, fps)
+        indices = plan_indices(fps, total, start, end, args.cols * args.rows)
         frames, seek_exact = decode_frames(path, indices, fps=fps, with_images=True)
     except FrameProbeError as exc:
         print(f"{exc}", file=sys.stderr)
@@ -186,7 +225,8 @@ def main(argv: list[str] | None = None) -> int:
         "fps": fps,
         "total_frames": total,
         "duration_s": round(total / fps, 2) if fps else None,
-        "range": [args.start, args.end],
+        "range": [start, end],
+        "center_frame": args.center_frame,
         "tiles": len(frames),
         "seek_exact": seek_exact,
         "stride_s": round((frames[1].pts_time - frames[0].pts_time), 3) if len(frames) > 1 else 0.0,

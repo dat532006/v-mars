@@ -1,0 +1,68 @@
+﻿=== B3 fusion variants ===
+cmd     : .\.venv\Scripts\python.exe runs\stage1_fusion_b3.py
+started : 2026-08-13T23:52:14.3866022Z
+.\.venv\Scripts\python.exe : Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to 
+enable higher rate limits and faster downloads.
+At line:8 char:1
++ .\.venv\Scripts\python.exe runs\stage1_fusion_b3.py *>&1 | Tee-Object ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Warning: You ar...ster downloads.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[transformers] Model config: bos_token_id must be `None` or an integer within the vocabulary (between 0 and 31999), 
+got 49406. This may result in unexpected behavior.
+[transformers] Model config: eos_token_id must be `None` or an integer within the vocabulary (between 0 and 31999), 
+got 49407. This may result in unexpected behavior.
+corpus rows: 177321  videos: 873
+
+Loading weights:   0%|          | 0/888 [00:00<?, ?it/s]
+Loading weights:  62%|██████▏   | 549/888 [00:00<00:00, 5478.60it/s]
+Loading weights: 100%|██████████| 888/888 [00:00<00:00, 5499.04it/s]
+
+hedge = top-2 videos served
+variant                    r1q04   r1q18   served?  churn/5  needed hedge
+-------------------------------------------------------------------------
+baseline                       3     129        no        0  129
+add_query_w0.25                3      49        no        5  49
+add_query_w0.5                 2      26        no        5  26
+add_query_w1.0                 2      16        no        5  16
+add_query_w2.0                 6      14        no        5  14
+add_query_w4.0                11      15        no        5  15
+rrf_q_k10                      2      28        no        5  28
+rrf_q_k20                      1      25        no        4  25
+rrf_q_k30                      1      25        no        5  25
+rrf_q_k60                      3      26        no        5  26
+add_context_w0.25           None      25        no        4  25
+add_context_w0.5            None      11        no        5  11
+add_context_w1.0            None       9        no        5  9
+add_context_w2.0            None       7        no        5  7
+add_context_w4.0            None       6        no        5  6
+rrf_c_k10                   None       9        no        4  9
+rrf_qc_k10                  None       7        no        5  7
+rrf_qc_k10_v1.0             None       7        no        5  7
+rrf_qc_k10_v2.0             None      13        no        3  13
+rrf_qc_k10_v3.0             None      22        no        0  22
+rrf_c_k20                   None      11        no        4  11
+rrf_qc_k20                  None       6        no        5  6
+rrf_qc_k20_v1.0             None       6        no        5  6
+rrf_qc_k20_v2.0             None      17        no        3  17
+rrf_qc_k20_v3.0             None      28        no        1  28
+rrf_c_k30                   None      11        no        4  11
+rrf_qc_k30                  None       6        no        5  6
+rrf_qc_k30_v1.0             None       6        no        5  6
+rrf_qc_k30_v2.0             None      17        no        5  17
+rrf_qc_k30_v3.0             None      28        no        3  28
+rrf_c_k60                   None      13        no        5  13
+rrf_qc_k60                  None       7        no        5  7
+rrf_qc_k60_v1.0             None       7        no        5  7
+rrf_qc_k60_v2.0             None      16        no        5  16
+rrf_qc_k60_v3.0             None      30        no        5  30
+
+best by hedge depth needed to serve BOTH known targets: add_context_w4.0 (hedge 6, churn 5/5)
+churn = how many of the 5 TRAKE queries with NO known target change their
+served set. It is not a score; it is the blast radius. n=2 targets cannot
+validate any of these — see B1/B2.
+wrote C:\Users\Admin\Code\AI Challenge\runs\b3_fusion.json
+finished: 2026-08-13T23:52:49.4498120Z
+wall_s  : 35.1
+exit    : 0

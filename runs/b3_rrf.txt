@@ -1,0 +1,64 @@
+﻿=== B3 RRF experiment ===
+cmd     : .\.venv\Scripts\python.exe runs\stage1_rrf_b3.py
+started : 2026-08-13T23:47:48.4459162Z
+.\.venv\Scripts\python.exe : Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to 
+enable higher rate limits and faster downloads.
+At line:8 char:1
++ .\.venv\Scripts\python.exe runs\stage1_rrf_b3.py *>&1 | Tee-Object -A ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Warning: You ar...ster downloads.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[transformers] Model config: bos_token_id must be `None` or an integer within the vocabulary (between 0 and 31999), 
+got 49406. This may result in unexpected behavior.
+[transformers] Model config: eos_token_id must be `None` or an integer within the vocabulary (between 0 and 31999), 
+got 49407. This may result in unexpected behavior.
+corpus rows: 177321  videos: 873  media-info: 873
+
+Loading weights:   0%|          | 0/888 [00:00<?, ?it/s]
+Loading weights: 100%|██████████| 888/888 [00:00<00:00, 10560.83it/s]
+
+=== r1q04 -> L26_V194 ===
+    served top-2 today: ['L26_V208', 'L26_V082']
+    baseline    prefilter 3   DP 3   metadata 29   context_vi None
+    RRF(vision,meta)      {1: 5, 5: 3, 10: 2, 20: 1, 30: 1, 60: 3, 100: 3}
+    -> k values that serve the target: [10, 20, 30]
+    normalisation  z-per-event 2   borda-per-event 2   (baseline prefilter 3)
+        event 0: mean 0.1372  std 0.0351  max 0.2571
+        event 1: mean 0.1294  std 0.0411  max 0.2333
+        event 2: mean 0.1314  std 0.0411  max 0.2326
+        event 3: mean 0.1152  std 0.0410  max 0.2145
+    length bias    spearman(keyframes, prefilter) = -0.0095   target has 155 keyframes (34.2 pct)
+
+=== r1q16 -> (no known target) ===
+    served top-2 today: ['L24_V038', 'L24_V009']
+
+=== r1q18 -> L26_V012 ===
+    served top-2 today: ['L26_V198', 'L26_V072']
+    baseline    prefilter 150   DP 129   metadata 15   context_vi 4
+    RRF(vision,meta)      {1: 28, 5: 28, 10: 28, 20: 25, 30: 25, 60: 26, 100: 25}
+    RRF(vision,meta,ctx)  {1: 10, 5: 8, 10: 7, 20: 6, 30: 6, 60: 7, 100: 9}
+    -> k values that serve the target: NONE
+    normalisation  z-per-event 136   borda-per-event 127   (baseline prefilter 150)
+        event 0: mean 0.1180  std 0.0234  max 0.1934
+        event 1: mean 0.1362  std 0.0323  max 0.2283
+        event 2: mean 0.1417  std 0.0336  max 0.2450
+        event 3: mean 0.1163  std 0.0378  max 0.1808
+    length bias    spearman(keyframes, prefilter) = -0.0100   target has 151 keyframes (28.5 pct)
+
+=== r2q10 -> (no known target) ===
+    served top-2 today: ['L21_V031', 'L22_V014']
+
+=== r2q22 -> (no known target) ===
+    served top-2 today: ['L22_V027', 'L30_V088']
+
+=== r3q01 -> (no known target) ===
+    served top-2 today: ['L26_V176', 'L26_V471']
+
+=== r3q24 -> (no known target) ===
+    served top-2 today: ['L25_V084', 'L25_V059']
+
+wrote C:\Users\Admin\Code\AI Challenge\runs\b3_rrf.json
+finished: 2026-08-13T23:49:00.6845826Z
+wall_s  : 72.2
+exit    : 0

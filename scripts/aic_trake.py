@@ -84,6 +84,17 @@ MAX_SLOTS = 100
 #: plus the long-standing second-video hedge; the default keeps that exactly.
 DEFAULT_HEDGE_VIDEOS = 2
 
+#: RRF constant. 20 measured best of {10, 20, 30, 60} on the two TRAKE queries
+#: with a known video; the curve is flat enough that the choice barely matters
+#: (r1q18 lands 6-7 across all four).
+DEFAULT_RRF_K = 20
+
+#: How loudly the visual channel votes in RRF. 1.0 = one vote each, which moved
+#: the served set on 5/5 of the untargeted TRAKE queries; 3.0 confines the
+#: lexical channels to breaking near-ties and moved 0/5. Defaulting to 1.0 would
+#: be tuning on n=2, so the flag defaults to the conservative end.
+DEFAULT_RRF_VISION_WEIGHT = 3.0
+
 #: Any tower ``build_encoder`` can hand back. This used to be spelled
 #: ``ClipTextEncoder`` because the script constructed that one class directly;
 #: since Plan32 §1.3 the tower follows --encoder/--corpus-dir, so the annotation
@@ -169,6 +180,44 @@ def metadata_prior(
     return {vid: metadata_boost(tokens, media, vid, mode=mode) for vid in video_ids}
 
 
+def _rrf_fuse(
+    dp_ranked: list[tuple[str, float, list[int]]],
+    channels: list[dict[str, float]],
+    k: int,
+    vision_weight: float,
+) -> list[tuple[str, float, list[int]]]:
+    """Reciprocal-rank fusion of the DP ordering with lexical channels.
+
+    Rank fusion is here because the additive prior measurably could not do the
+    job: swept 0.0 -> 2.0 it moves ``r1q18``'s target 129 -> 14 and breaks
+    ``r1q04`` (3 -> 6) on the way. The two channels are a sum of cosines and a
+    BM25 score; no single multiplier puts them on one scale. RRF throws the
+    scales away and keeps only the orderings.
+
+    ``vision_weight`` buys back the veto that discarding the scores gives up:
+    at 1.0 a lexical channel can outvote the visual one, at 3.0 it can only
+    break near-ties. Measured blast radius on the five TRAKE queries with no
+    known target: 5/5 served sets change at 1.0, 0/5 at 3.0.
+
+    The DP score is kept as the tiebreaker inside a fused score so the ordering
+    stays total.
+    """
+    order = {video_id: i + 1 for i, (video_id, _s, _p) in enumerate(dp_ranked)}
+    channel_ranks: list[dict[str, int]] = []
+    for channel in channels:
+        ordered = sorted(order, key=lambda v: -channel.get(v, 0.0))
+        channel_ranks.append({v: i + 1 for i, v in enumerate(ordered)})
+
+    fused: list[tuple[str, float, list[int]]] = []
+    for video_id, score, path in dp_ranked:
+        value = vision_weight / (k + order[video_id])
+        for ranks in channel_ranks:
+            value += 1.0 / (k + ranks[video_id])
+        fused.append((video_id, value, path))
+    fused.sort(key=lambda t: t[1], reverse=True)
+    return fused
+
+
 def rank_candidate_videos(
     scores_all: np.ndarray,
     by_video: dict[str, list[CorpusRow]],
@@ -176,6 +225,10 @@ def rank_candidate_videos(
     stage1_videos: int,
     prior: dict[str, float] | None = None,
     prior_weight: float = 0.0,
+    fusion: str = "additive",
+    rrf_channels: list[dict[str, float]] | None = None,
+    rrf_k: int = DEFAULT_RRF_K,
+    rrf_vision_weight: float = DEFAULT_RRF_VISION_WEIGHT,
 ) -> list[tuple[str, float, list[int]]]:
     """Stage-1 prefilter + stage-1b exact DP re-rank.
 
@@ -201,6 +254,10 @@ def rank_candidate_videos(
 
     ``prior_weight=0.0`` (the default) is a no-op and leaves every existing
     result byte-identical.
+
+    ``fusion="rrf"`` replaces the additive step with reciprocal-rank fusion over
+    ``rrf_channels`` (see ``_rrf_fuse``); ``fusion="additive"`` (the default)
+    ignores those arguments entirely.
     """
     prior = prior or {}
     offset = (
@@ -231,6 +288,8 @@ def rank_candidate_videos(
         ranked.append((video_id, dp_score + offset.get(video_id, 0.0), path))
 
     ranked.sort(key=lambda t: t[1], reverse=True)
+    if fusion == "rrf" and rrf_channels:
+        ranked = _rrf_fuse(ranked, rrf_channels, rrf_k, rrf_vision_weight)
     return ranked
 
 
@@ -321,6 +380,10 @@ def run_trake_query(
     media: MediaInfoStore | None = None,
     lexical_text: str = "",
     prior_weight: float = 0.0,
+    fusion: str = "additive",
+    context_text: str = "",
+    rrf_k: int = DEFAULT_RRF_K,
+    rrf_vision_weight: float = DEFAULT_RRF_VISION_WEIGHT,
 ) -> list[TrakeAnswer]:
     n_events = len(events)
     if n_events == 0:
@@ -333,8 +396,29 @@ def run_trake_query(
     if media is not None and prior_weight and lexical_text.strip():
         prior = metadata_prior(media, by_video.keys(), lexical_text)
 
+    # ``context_vi`` is a separate channel, not more words appended to the
+    # query: BTC's video-level sentence is the single strongest signal measured
+    # for r1q18 (4/873 on its own, against 15/873 for the query text), and
+    # concatenating it would let the longer query text dilute it away.
+    rrf_channels: list[dict[str, float]] | None = None
+    if fusion == "rrf" and media is not None:
+        rrf_channels = [
+            metadata_prior(media, by_video.keys(), text)
+            for text in (lexical_text, context_text)
+            if text.strip()
+        ] or None
+
     ranked_videos = rank_candidate_videos(
-        scores_all, by_video, n_events, stage1_videos, prior=prior, prior_weight=prior_weight
+        scores_all,
+        by_video,
+        n_events,
+        stage1_videos,
+        prior=prior,
+        prior_weight=prior_weight,
+        fusion=fusion,
+        rrf_channels=rrf_channels,
+        rrf_k=rrf_k,
+        rrf_vision_weight=rrf_vision_weight,
     )
     if not ranked_videos:
         return []
@@ -447,6 +531,37 @@ def main() -> None:
         help="BTC media-info directory feeding --stage1-metadata-weight",
     )
     parser.add_argument(
+        "--stage1-fusion",
+        choices=("additive", "rrf"),
+        default="additive",
+        help="how the metadata channels join stage-1 video selection. 'additive' "
+        "(default, byte-identical to today when --stage1-metadata-weight is 0) "
+        "adds a weighted BM25 score to the DP score. 'rrf' fuses the ORDERINGS "
+        "instead, which is what the measurement asked for: the additive prior "
+        "swept 0.0-2.0 moves r1q18's target 129 -> 14 and never reaches the "
+        "served set, while breaking r1q04 (3 -> 6) at the top of the range, "
+        "because a sum of cosines and a BM25 score have no common scale. RRF "
+        "gets r1q18 to 6 and r1q04 to 1. Still UNVALIDATED: 6 is not 2, so this "
+        "does not by itself serve r1q18, and n=2 known videos cannot validate "
+        "any setting (B1/B2).",
+    )
+    parser.add_argument(
+        "--stage1-rrf-k",
+        type=int,
+        default=DEFAULT_RRF_K,
+        help=f"RRF constant (default {DEFAULT_RRF_K}; measured flat over 10-60)",
+    )
+    parser.add_argument(
+        "--stage1-rrf-vision-weight",
+        type=float,
+        default=DEFAULT_RRF_VISION_WEIGHT,
+        help=f"how many votes the visual ordering gets in RRF (default "
+        f"{DEFAULT_RRF_VISION_WEIGHT}). Lowering it to 1.0 improves r1q18 (22 -> 6) "
+        "and moved the served set on 5/5 of the TRAKE queries with no known "
+        "video; the default moved 0/5. This trade is the whole decision and "
+        "there is no ground truth to settle it.",
+    )
+    parser.add_argument(
         "--ranking",
         choices=RANKING_STRATEGIES,
         default="hamming",
@@ -488,6 +603,21 @@ def main() -> None:
             "and --event strings carry none. Without it the prior would silently be a no-op."
         )
 
+    # Same trap, same answer: with no Vietnamese text there is no lexical
+    # ordering to fuse, so RRF would degrade to the identity and the run would
+    # look like it had fused something.
+    if args.stage1_fusion == "rrf" and args.event and not args.lexical_text.strip():
+        parser.error(
+            "--stage1-fusion rrf needs --lexical-text on the ad-hoc --event path: with "
+            "no Vietnamese text there is no second ordering to fuse and RRF silently "
+            "reduces to the vision ranking it was supposed to correct."
+        )
+
+    if args.stage1_rrf_k < 1:
+        parser.error("--stage1-rrf-k must be >= 1")
+    if args.stage1_rrf_vision_weight < 0:
+        parser.error("--stage1-rrf-vision-weight must be >= 0")
+
     if args.density > 1:
         print(
             f"[aic_trake] WARNING: --density {args.density} interpolates frame_ids with no "
@@ -526,12 +656,20 @@ def main() -> None:
     encoder = build_encoder(args.encoder, corpus)
 
     media: MediaInfoStore | None = None
-    if args.stage1_metadata_weight:
+    if args.stage1_metadata_weight or args.stage1_fusion == "rrf":
         media = MediaInfoStore.load(args.media_info_dir)
-        print(
-            f"[aic_trake] stage-1 metadata prior ON: weight {args.stage1_metadata_weight} "
-            f"per event over {len(media)} media-info docs (UNVALIDATED, no TRAKE GT)"
-        )
+        if args.stage1_metadata_weight:
+            print(
+                f"[aic_trake] stage-1 metadata prior ON: weight {args.stage1_metadata_weight} "
+                f"per event over {len(media)} media-info docs (UNVALIDATED, no TRAKE GT)"
+            )
+        if args.stage1_fusion == "rrf":
+            print(
+                f"[aic_trake] stage-1 fusion = RRF: k={args.stage1_rrf_k}, vision weight "
+                f"{args.stage1_rrf_vision_weight}, over {len(media)} media-info docs "
+                f"(UNVALIDATED, no TRAKE GT — measured only on the 2 queries with a "
+                f"known video)"
+            )
 
     query_answers: dict[str, list] = {}
 
@@ -552,6 +690,9 @@ def main() -> None:
             media=media,
             lexical_text=args.lexical_text or "",
             prior_weight=args.stage1_metadata_weight,
+            fusion=args.stage1_fusion,
+            rrf_k=args.stage1_rrf_k,
+            rrf_vision_weight=args.stage1_rrf_vision_weight,
         )
         dt = time.time() - t0
         print(f"[aic_trake] {args.query_id}: {len(answers)} slots in {dt:.2f}s")
@@ -591,6 +732,13 @@ def main() -> None:
                 # badly the translated events score against it.
                 lexical_text=query_texts(entry).lexical_text,
                 prior_weight=args.stage1_metadata_weight,
+                fusion=args.stage1_fusion,
+                # The field the diagnosis found written by two importers and read
+                # by nobody. It is BTC's own video-level sentence, and on r1q18
+                # it ranks the target 4/873 where the query text manages 15.
+                context_text=entry.get("context_vi") or "",
+                rrf_k=args.stage1_rrf_k,
+                rrf_vision_weight=args.stage1_rrf_vision_weight,
             )
             query_answers[qid] = answers
             print(f"[aic_trake] {qid}: {len(answers)} slots ({len(events)} events)")

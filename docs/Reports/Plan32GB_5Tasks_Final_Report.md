@@ -712,12 +712,12 @@ test của nó). Nên gate frontend **đã chạy thật** — số ở §11.H.
 |---|---|---|---|
 | B1 | GT TRAKE cho r1q04 + r1q18 | **PENDING_MANUAL, có thể là không bao giờ** | 2/4 event BTC mô tả **không có trong bản cắt đã ship** (§3.4). Không phải làm chưa xong — nhiều khả năng là không annotate được. Cần BTC làm rõ, hoặc bỏ 2 câu này khỏi tập TRAKE nội bộ. |
 | B2 | Chấm điểm TRAKE | **BLOCKED bởi B1** | Không có GT TRAKE → không có Final Score TRAKE nào trong báo cáo này. "L26_V194 vào slot 71" là sự thật về slot, không phải điểm. |
-| B3 | `r1q18 → L26_V012` vào slot | **CHƯA XONG** | Hạng 150/873 ở prefilter. Đây là lỗi retrieval thật, không phải lỗi chia slot. Cờ mới không cứu được và tôi không giả vờ là cứu được. |
-| B4 | Cổng parity keyframe (`aic_frame_probe verify`) | **BLOCKED_EXTERNAL** | Video đã về (§2) nên lý do cũ hết hiệu lực, nhưng **kho ảnh keyframe ~200 GB chưa có trong checkout** → exit 2, `parity UNVERIFIED`. Đã sửa runbook cho đúng lý do mới. |
-| B5 | Chênh lệch latency 1,9× so với runbook | **ĐÃ GIẢI THÍCH (2026-08-13); thủ phạm chưa chỉ đích danh** | `docs/Reports/B5_latency_1p9x_diagnosis.md`. Không phải hệ thống chậm đi — **trung vị bị nhiễm**: 18/100 câu chạy sạch đạt **0,64×** số cũ (nhanh hơn), 82 câu dính đợt tranh CPU đạt 1,96×; tốc độ nền hai lần đo bằng nhau (**0,98×**). Lập luận "1,9× vs 1,25× nên không cùng nguyên nhân" **sai tiền đề**: nó giả định nhiễu chạy liên tục; với nhiễu theo đợt, lần chạy dài gấp 4,9 lần pha loãng thành tỉ lệ nhỏ hơn — hai tỉ lệ khác nhau là *dự đoán* của giả thuyết. Còn mở: tiến trình nào. Đã vá lỗ hổng đo (`started_at` per-query + `aic_cpu_sentinel.ps1` + `b5_join.py`). |
+| B3 | `r1q18 → L26_V012` vào slot | **PARTIAL — nguyên nhân đã đo xong, hai chiến lược đã đo, vẫn KHÔNG phục vụ được** | R9 chạy được trên máy 32GB (§12). Additive prior: 129 → **14** ở weight 2.0, mà weight đó làm r1q04 gãy 3 → 6. RRF: r1q04 → **1**, r1q18 tốt nhất → **6**. Không cấu hình nào đưa `L26_V012` vào 2 video được phục vụ. Hai giả thuyết chuẩn hoá của R8 **bị bác bỏ bằng số**. Phát hiện mới: `context_vi` được hai importer ghi và **không nơi nào đọc** — một mình nó xếp target 4/873. |
+| B4 | Cổng parity keyframe (`aic_frame_probe verify`) | **BLOCKED_EXTERNAL (đã chạy lại trên máy có video)** | `aic_frame_probe.py verify L27_V014 L26_V056 L26_V004` trên máy 32GB: **exit 2**, 9/9 `BLOCKED: no BTC keyframe image … the ~200 GB keyframe archive is not in this checkout`, `nothing could be measured — parity UNVERIFIED`. Exit 2 là BLOCKED, **không phải FAIL**. Không tải 200 GB. |
+| B5 | Chênh lệch latency 1,9× so với runbook | **CLOSED (2026-08-13); tooling đã verify runtime ở R9 (§12.4)** | `docs/Reports/B5_latency_1p9x_diagnosis.md`. Không phải hệ thống chậm đi — **trung vị bị nhiễm**: 18/100 câu chạy sạch đạt **0,64×** số cũ (nhanh hơn), 82 câu dính đợt tranh CPU đạt 1,96×; tốc độ nền hai lần đo bằng nhau (**0,98×**). Lập luận "1,9× vs 1,25× nên không cùng nguyên nhân" **sai tiền đề**: nó giả định nhiễu chạy liên tục; với nhiễu theo đợt, lần chạy dài gấp 4,9 lần pha loãng thành tỉ lệ nhỏ hơn — hai tỉ lệ khác nhau là *dự đoán* của giả thuyết. Còn mở: tiến trình nào. Đã vá lỗ hổng đo (`started_at` per-query + `aic_cpu_sentinel.ps1` + `b5_join.py`). |
 | B9 | Chi phí **dịch live** | **CHƯA ĐO ĐƯỢC** | `aic_service_bench --allow-nmt` trả `by_translation_source: cache` cho cả 20/20 câu → đo trúng đường cache, không phải đường NMT (§7.3). Số live duy nhất vẫn là n=6 cũ trong runbook. Muốn đo thật phải xoá cache dịch trước. Không ảnh hưởng quyết định precompute (NMT precompute đã đo thật và đắt gấp ~4,9 lần retrieval). |
 | B6 | GT BTC-real chỉ **12** dòng KIS (9 trước R7) | **PARTIAL, cố ý** | Plan mong 20–30 dòng. R7 thêm 3 dòng bằng decode + nhìn tận mắt, loại 4 ứng viên. Metadata đã cạn (quét 873 file media-info cho danh từ đặc trưng → 0 kết quả), đường còn lại tốn người và kéo theo thiên lệch engine. Sổ đầy đủ 88 câu: `data/eval/gt_annotation_queue.jsonl` (12 accepted / 2 blocked / 5 rejected / 69 open). |
-| B7 | Thiên lệch chọn mẫu của điểm trên GT thật | **VẪN MỞ — R8 đã đo và dựng xong giao thức, chưa có phán quyết mù nào** | **12/12** video GT đều là video engine rank 1 (§3.3), nên 0,7833 là **chẩn đoán có điều kiện**. R8 (`docs/Reports/B7_Blind_GT_Protocol.md`) tách ba thiên lệch và đo từng cái: **chọn mẫu** là phần đắt (cùng run, đổi mẫu số 12→81 câu thì fused rơi 0,7833 → **0,1160**; khoảng thật `[0,116–0,968]`); **neo** đo ra không quyết định (6/12 câu frame rank-1 nằm ngoài cửa sổ GT, r1q14 trượt cả top-100); **pool** đã bẻ luôn phép so arm (arm1 chấm 0,3000 trên GT do fused sinh ra). Công cụ `scripts/aic_gt_blind.py` + vòng r1 pre-register (`runs/blind_r1/`, seed 20260813, 25 câu, 321 điểm vào). Còn lại: chấm 321 điểm vào — **cần máy có `D:/AIC_Videos`**. |
+| B7 | Thiên lệch chọn mẫu của điểm trên GT thật | **VẪN MỞ — R9 đã render đủ 321 sheet và bắt đầu chấm: 4/25 câu resolved, 23/321 điểm vào đã xem, CHƯA có điểm mù (§12.3)** | **12/12** video GT đều là video engine rank 1 (§3.3), nên 0,7833 là **chẩn đoán có điều kiện**. R8 (`docs/Reports/B7_Blind_GT_Protocol.md`) tách ba thiên lệch và đo từng cái: **chọn mẫu** là phần đắt (cùng run, đổi mẫu số 12→81 câu thì fused rơi 0,7833 → **0,1160**; khoảng thật `[0,116–0,968]`); **neo** đo ra không quyết định (6/12 câu frame rank-1 nằm ngoài cửa sổ GT, r1q14 trượt cả top-100); **pool** đã bẻ luôn phép so arm (arm1 chấm 0,3000 trên GT do fused sinh ra). Công cụ `scripts/aic_gt_blind.py` + vòng r1 pre-register (`runs/blind_r1/`, seed 20260813, 25 câu, 321 điểm vào). Còn lại: chấm 321 điểm vào — **cần máy có `D:/AIC_Videos`**. |
 | B8 | Công việc của phiên trước chưa commit | **RESOLVED** | Đã commit và mở PR #63 (6 commit, HEAD `0310ba3` trước R7). Mục này đóng; công việc của R7 nằm trong commit mới của cùng PR. |
 
 **Không** upload portal thật. **Không** gửi email/tin nhắn BTC. Không có bước nào trong báo
@@ -1054,3 +1054,211 @@ Nên: **an toàn nộp bài đã tốt lên rõ rệt và kiểm được**; **n
 Không câu nào trong báo cáo này nên được đọc là "đã sửa hết".
 
 **Vẫn giữ nguyên:** không upload bài thật, không gửi gì cho BTC, không merge PR.
+
+---
+
+## 12. R9 — phiên trên máy 32GB: B3 đo được, B7 bắt đầu chấm, B4 chạy lại
+
+Ba blocker trước nay bị chặn vì **thiếu máy**, không phải thiếu ý tưởng. Phiên này chạy
+trên đúng cái máy đó, nên phần "chưa đo được" của R8 nay có số.
+
+**Máy:** RAM 31,61 GB · `D:/AIC_Videos` **đủ 873 video / 77,28 GB** · SigLIP2 so400m **có**
+tại `D:\hf-cache\hub\models--google--siglip2-so400m-patch14-384` (checkpoint 4,33 GB) ·
+C: chỉ còn **1,4 GB** trống nên mọi artifact nặng ghi sang D:.
+
+**Git:** local đang ở `b9390fe`, **thiếu 3 commit** (`3a23cb5`, `a9d3671`, `4cae981`) đẩy
+từ máy khác. `git merge --ff-only` sạch — local là ancestor thật sự, không rewrite, không
+mất commit. Đáng ghi vì nếu cứ sửa tiếp trên `b9390fe` thì đã tạo ra một nhánh song song.
+
+### 12.1 B3 — additive không đủ, RRF cũng không đủ, cái đáng giá nằm chỗ khác
+
+Ba lần chạy thật, đều exit 0:
+
+| lệnh | wall | log |
+|---|---|---|
+| `python runs/stage1_diag_b3.py --with-vision` | 152,5 s | `runs/b3_with_vision.txt` |
+| `python runs/stage1_rrf_b3.py` | 72,2 s | `runs/b3_rrf.txt` + `.json` |
+| `python runs/stage1_fusion_b3.py` | 35,1 s | `runs/b3_fusion.txt` + `.json` |
+
+**Additive prior — câu trả lời là KHÔNG, và script tự nói ra:**
+
+| weight | r1q18 → L26_V012 | r1q04 → L26_V194 |
+|---:|---:|---:|
+| 0.0 (hôm nay) | 129 | 3 |
+| 0.25 | 49 | 3 |
+| 0.5 | 26 | **2 SERVED** |
+| 1.0 | 16 | **2 SERVED** |
+| 2.0 | **14** | **6 ← hồi quy** |
+
+```
+-> NO swept weight puts L26_V012 inside the 2 served videos. The additive prior
+   is not sufficient on its own; try rank fusion.
+```
+
+Đúng dự đoán R8 §6.1 (prior ~0,03 quá yếu so với khoảng cách hạng 1↔150), và đúng cảnh báo
+R8 §6.2: r1q04 **gãy** khi weight lên cao — nên bắt buộc là hợp nhất, không phải thay thế.
+
+**RRF — tốt hơn thật, vẫn không đủ:**
+
+| | r1q04 | r1q18 |
+|---|---:|---:|
+| prefilter / DP | 3 / 3 | 150 / 129 |
+| metadata (`query_vi`) | 29 | 15 |
+| **`context_vi`** | *không có trường này* | **4** |
+| RRF(vision, meta) k=20 | **1** | 25 |
+| RRF(vision, meta, ctx) k=20 | — | **6** |
+
+36 biến thể trong `runs/b3_fusion.json`. **Hạng tốt nhất bất kỳ chiến lược nào đạt được cho
+`r1q18` là 6.** Hedge mặc định phục vụ 2 video. 6 ≠ 2.
+
+**Hai giả thuyết chuẩn hoá của R8 §6.3 — đo xong, cả hai BÁC BỎ:**
+
+- **Độ dài video:** spearman(số keyframe, điểm prefilter) = **−0,0095** (r1q04) và
+  **−0,0100** (r1q18) — bằng 0 trong sai số. `L26_V012` có 151 keyframe, phân vị 28,5.
+- **Một event chi phối thang đo:** 4 event của r1q18 có mean 0,116–0,142, std 0,023–0,038 —
+  không event nào áp đảo. z-per-event kéo 150 → 136, borda → 127. Không đáng kể.
+
+R8 ghi hai giả thuyết này là việc **chưa đo được**; nay đã đo và **không phải nguyên nhân**.
+
+**Cái thật sự tìm được: `context_vi` bị vứt đi.** Câu mô tả cấp video của BTC, được
+`aic_import_btc_real.py` ghi và `aic_translate_btc_real.py` dịch, **không nơi nào đọc**.
+Một mình nó xếp `L26_V012` hạng **4/873** — mạnh hơn `query_vi` (15) — và kéo RRF từ 25
+xuống 6. Đây là lỗi có thật, độc lập với r1q18.
+
+**Blast radius — con số chống overfit, vì n=2 thì overfit là mặc định:**
+
+| biến thể | r1q18 | churn/5 |
+|---|---:|---:|
+| baseline | 129 | 0 |
+| rrf_qc_k20 (vision weight 1.0) | **6** | **5/5** |
+| rrf_qc_k10_v3.0 | 22 | **0/5** |
+| rrf_qc_k20_v3.0 | 28 | 1/5 |
+
+`churn/5` = số câu TRAKE **không có target** bị đổi top-2. Đường đánh đổi hiện rõ: cứu
+r1q18 càng nhiều thì càng xáo mọi thứ khác. Không có GT TRAKE (B1/B2) thì **không ai phân
+xử được** cái đánh đổi đó.
+
+Một chỗ phải tự đính chính: `stage1_fusion_b3.py` in dòng
+`best by hedge depth … add_context_w4.0 (hedge 6)`. Dòng đó tính từ **một** target duy
+nhất, vì r1q04 **không có** `context_vi` — mọi biến thể dùng context chỉ đo được trên
+**n=1**. Không được đọc nó là "phục vụ được cả hai".
+
+**Đã implement — opt-in, mặc định TẮT:** `_rrf_fuse()`,
+`rank_candidate_videos(fusion=…, rrf_channels=…, rrf_k=…, rrf_vision_weight=…)`,
+`run_trake_query(context_text=…)`, CLI `--stage1-fusion {additive,rrf}` (mặc định
+`additive`), `--stage1-rrf-k` (20), `--stage1-rrf-vision-weight` (**3.0** — đầu bảo thủ,
+churn 0/5; chọn 1.0 sẽ là tune trên n=2). Guard `parser.error` cho đường `--event` thiếu
+`--lexical-text`, cùng loại bẫy no-op im lặng đã có với `--stage1-metadata-weight`.
+Hai test khẳng định mặc định **byte-identical** kể cả khi truyền đủ tham số RRF.
+
+**Trạng thái B3: `PARTIAL`.** Nguyên nhân đóng, hai chiến lược đã đo, một lỗi mới tìm ra,
+nhưng tiêu chí nghiệm thu — `L26_V012` vào slot phục vụ — **không đạt**. Không nới hedge và
+không đổi default để ép nó đạt.
+
+### 12.2 Một lỗi tooling B7: 273/321 lệnh chưa bao giờ chạy được
+
+`runs/blind_r1/probe_commands.txt` (commit `3a23cb5`) sinh lệnh gọi
+`--center-frame`/`--radius`. `scripts/aic_contact_sheet.py` **chưa bao giờ có hai cờ đó**:
+
+```
+aic_contact_sheet.py: error: unrecognized arguments: --center-frame 13900 --radius 15
+```
+
+273/321 lệnh chết ở argparse (48 lệnh còn lại là cấp video, không dùng cờ này). Nghĩa là câu
+"chi phí annotate: 321 contact sheet… việc một buổi" ở `B7_Blind_GT_Protocol.md` §4 được
+viết ra mà **chưa render nổi một tấm nào**.
+
+**Cùng một loại lỗi** với `npm run typecheck` ở §11.H: một lệnh do máy sinh ra, gọi sang
+giao diện không tồn tại, và không test nào canh cái mối nối đó.
+
+Sửa ở **phía script**, không phải phía file đã niêm phong: thêm `--center-frame`/`--radius`
+(quy đổi frame → giây bằng đúng fps của `map-keyframes`, không bao giờ `CAP_PROP_FPS`), tách
+`build_parser()` + `centre_window()`. `probe_commands.txt` **giữ nguyên từng byte** — không
+regenerate, không đụng seal. `tests/test_aic_contact_sheet.py` mới nạp **cả 321 dòng** vào
+chính parser đó (**321 subtests**), cộng kiểm biên (kẹp về 0 ở đầu video, từ chối fps=0).
+
+### 12.3 B7 — 321/321 sheet đã render, 4/25 câu đã chấm, KHÔNG có điểm mù
+
+Niêm phong **không đổi**: seed `20260813`, 25 câu, 321 điểm vào, `key_sha256`
+`86d1a8f5cdb28deb…`. `key.jsonl` / `worksheet.jsonl` / `manifest.json` không bị ghi lại lần
+nào. **`key.jsonl` chưa từng được mở.** Sheet ghi sang `D:\aic_sheets\` (C: chật) — đổi
+đường ra không đụng seal, vì seal nằm ở key + manifest.
+
+| câu | verdict | video | ranges | điểm vào đã xem |
+|---|---|---|---|---|
+| r1q05 | resolved (**nhiễm**) | L27_V014 | [[7296, 7383]] | 5/6 |
+| r1q06 | resolved | L26_V056 | [[6296, 6620]] | 7/12 |
+| r1q09 | resolved | L27_V013 | [[6152,6188],[6220,6278]] | 4/7 |
+| r1q20 | resolved | L26_V004 | [[5393, 5520]] | 1/6 |
+| r1q23 | xem dở | — | — | 3/16 |
+| r2q25 | xem dở | — | — | 3/9 |
+| 19 câu còn lại | **chưa động** | — | — | 0 |
+
+**Tổng: 4/25 câu resolved · 23/321 điểm vào đã xem.** Từng phán quyết kèm lý do và cả các
+ứng viên bị loại nằm ở `runs/blind_r1/judgements.jsonl`.
+
+Giao thức được giữ đúng ở chỗ tốn kém nhất — **loại ứng viên gần đúng**: `r1q06` từ chối
+`L26_V032` (đĩa trang trí pansy tím-vàng **y hệt**, nhưng món là **burger**) và `L26_V385`
+(đúng gỏi cuốn chay, nhưng bánh tráng trong suốt, không pansy); `r2q25` từ chối `L21_V002`
+(robot 4 bánh trên đồng — nhưng **không con bò nào** và phỏng vấn nằm ở **đầu** chứ không
+phải cuối). Nhận cái gần đúng chính là thứ giao thức sinh ra để chặn.
+
+**Hai điều phải nói thẳng:**
+
+1. **`r1q05` bị nhiễm.** Đầu phiên tôi chạy `head -2` lên file GT cũ và nhìn thấy dòng
+   `r1q05 -> L27_V014 [7290,7390]`. Khảo sát độc lập rơi đúng shot đó (biên tôi đo được là
+   f7296–f7383), nhưng câu này **không được tính là mù**, và đã đánh dấu `contaminated`
+   trong `judgements.jsonl`.
+
+2. **Phiên này KHÔNG xuất ra Final Score mù nào, và đó là quyết định có chủ ý.** Luật "câu
+   không giải được ăn 0 mà vẫn nằm trong mẫu số" là luật đúng — nhưng nó giả định người chấm
+   **đã cố và thất bại**. 19 câu chưa ai nhìn mà cho 0 thì đó là tính **lỗi của người chấm**
+   thành **lỗi của engine**, và con số in ra sẽ bị trích như thể nó đo được gì đó. Vì vậy
+   `aic_gt_blind.py score` **chưa được chạy**. B7 giữ **OPEN**.
+
+Việc còn lại nguyên vẹn và rẻ hơn trước: 321 sheet đã nằm sẵn trên đĩa, chỉ còn phần nhìn.
+
+### 12.4 B5 — giữ CLOSED, chỉ verify tooling
+
+Không đo lại gì, không mở lại kết luận: 18 câu sạch **0,64×**, 82 câu nhiễm **1,96×**, nền
+**0,98×**. Phiên này chỉ kiểm ba mảnh tooling của `4cae981`:
+
+- `scripts/aic_cpu_sentinel.ps1` — chạy 12 s, ghi 5 dòng JSONL thật, header có
+  `logical_cores: 18`, `Intel(R) Core(TM) Ultra 5 125H`, `started_at` UTC. **PASS.**
+- `scripts/aic_service_bench.py` — `started_at` per-query (dòng 146) và
+  `started_at`/`finished_at` cho cả lần chạy (178/181). **PASS.**
+- `runs/latency/b5_join.py` — cho ăn một file latency **cũ**, nó **từ chối**:
+  `file latency nay khong co started_at … khong the ghep bang suy dien vi tri cau`, exit 2.
+  **PASS, và đây là hành vi đúng** — công cụ thà không trả lời còn hơn đoán.
+
+Chưa có bench thật nào chạy trong phiên này nên không có cặp bẩn/sạch mới; không dựng
+benchmark giả để lấp chỗ đó.
+
+### 12.5 Cổng
+
+| cổng | kết quả |
+|---|---|
+| `pytest -q` toàn bộ | **850 passed, 1 skipped, 339 subtests**, 89,90 s, exit 0 |
+| targeted TRAKE + blind GT + contact sheet | **33 passed + 321 subtests**, 2,8 s, exit 0 |
+| `ruff check backend/ scripts/ pipelines/ tests/` | **All checks passed**, exit 0 |
+| `ruff format --check backend/ scripts/ pipelines/ tests/` | **187 files already formatted**, exit 0 |
+| `aic_frame_probe verify` (B4) | **exit 2**, `parity UNVERIFIED` — BLOCKED_EXTERNAL |
+| frontend | **không đụng `frontend/` phiên này** → không chạy, không ghi PASS |
+
+### 12.6 Blocker sau R9 — **7/9 mở**
+
+| # | trước R9 | sau R9 |
+|---|---|---|
+| B1 | OPEN | OPEN (không có GT TRAKE) |
+| B2 | BLOCKED bởi B1 | BLOCKED bởi B1 |
+| B3 | OPEN | **PARTIAL** — nguyên nhân đóng, 2 chiến lược đã đo, hạng tốt nhất 6 ≠ 2 |
+| B4 | BLOCKED_EXTERNAL | **BLOCKED_EXTERNAL** (chạy lại, exit 2) |
+| B5 | CLOSED | **CLOSED** (tooling verify PASS) |
+| B6 | PARTIAL | PARTIAL |
+| B7 | OPEN | **OPEN** — 321/321 sheet, 4/25 câu, chưa có điểm mù |
+| B8 | RESOLVED | RESOLVED |
+| B9 | OPEN | OPEN |
+
+**Verdict tổng: vẫn `PARTIAL`.** B5 đóng, B3 nhích từ OPEN sang PARTIAL, B7 lần đầu có phán
+quyết thật trên đĩa — nhưng chưa cái nào cho phép nói engine mạnh hay yếu. Không upload bài,
+không gửi BTC, không merge.

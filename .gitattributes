@@ -74,3 +74,12 @@ data/eval/gt_annotation_queue.jsonl    -text -whitespace
 # không seal cái gì cả). -text để autocrlf trên bản clone Windows không sửa byte
 # rồi làm trượt đúng lệnh sha256sum -c mà reviewer được yêu cầu chạy.
 runs/blind_r1/** -text -whitespace
+
+# R9/B3: log và json của ba lần chạy sweep stage-1 trên máy 32GB, cộng ba script
+# sinh ra chúng. Các .txt do PowerShell Out-File ghi nên là CRLF+BOM, còn .py/.json
+# là LF — đúng lý do phải khai -text ở đây: sha256 chốt trên byte, và một dòng
+# EVIDENCE trượt vì autocrlf thì cả `sha256sum -c` trượt theo.
+runs/b3_*.txt        -text -whitespace
+runs/b3_*.json       -text -whitespace
+runs/stage1_*_b3.py  -text -whitespace
+runs/blind_r1_sheets.py -text -whitespace
