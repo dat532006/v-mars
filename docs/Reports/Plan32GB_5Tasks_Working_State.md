@@ -49,7 +49,7 @@ máy nay **không còn bị chặn vì lý do đó**.
 | B1 | OPEN | **OPEN / PENDING_MANUAL** — không có GT TRAKE; cần BTC/Leader làm rõ |
 | B2 | OPEN | **BLOCKED bởi B1** — không có GT TRAKE để chấm |
 | B3 | OPEN (vá xong, chưa đo) | **PARTIAL** — đo xong, hạng tốt nhất 6 ≠ 2 (§3) |
-| B4 | BLOCKED_EXTERNAL | **FAIL** — kho có sẵn, đo được, và đỏ (§4b) |
+| B4 | BLOCKED_EXTERNAL | **CLOSED** (17/8) — đo được và đỏ (§4b), nhưng BTC chấm ±1 vẫn đúng → không mất điểm |
 | B5 | CLOSED (4cae981) | CLOSED — **không mở lại**, tooling verify PASS |
 | B6 | PARTIAL | PARTIAL |
 | B7 | OPEN (r1 đã niêm phong, chưa chấm) | **CLOSED** — 321/321 sheet + điểm pool, 25/25 verdict, hard gate PASS, reveal/score hoàn tất; fused blind `0,1760`, clean sensitivity `0,1636` (§4) |
@@ -303,6 +303,30 @@ có `frame_idx ≠ pts_time × fps` (29,97: 99,8 %; 30,0: 63,0 %; 25,0: 4,9 %).
 `frame_idx` hay theo thời gian — chưa biết, không đoán. Đây là quyết định cấp Leader + cần
 hỏi BTC. Log: `runs/b4_parity.txt`, `runs/b4_parity_wide.txt`.
 
+> **CẬP NHẬT 17/8/2026 — B4 `FAIL` → `CLOSED`. BTC đã trả lời.**
+>
+> Buổi tập huấn 4 (16/8), trích dẫn + mốc thời gian ở
+> `docs/Competition/tap_huan_buoi4_2026-08-16_giai_dap.md` §P1-1:
+>
+> - Chấm **theo frame**, đếm **từ 1**, theo **presentation time** — không phải
+>   thứ tự decoder (`50:03`, `51:11`). Sơ tuyển **chỉ** nhận frame, không nhận
+>   millisecond (`1:06:45`).
+> - Công thức `int(pts_time × fps)` được BTC xác nhận "đúng" (`1:17:31`).
+> - Quyết định: **"sai lệch khoảng 1 thì vẫn cho các bạn đúng"** (`1:04:07`) và
+>   **"các bạn nộp cả hai đều sẽ được cho là đúng"** (`1:18:50`).
+>
+> Nghĩa là 22.922 dòng lệch **không mất điểm**. Số đo ở §4b vẫn đúng nguyên —
+> chỉ hệ quả điểm số bị vô hiệu hoá.
+>
+> Cộng thêm: cửa sổ đáp án KIS/Q&A ngắn nhất ~4 giây, chặn trên **5 phút**
+> (`1:29:30`) — lệch 1 frame ở KIS/Q&A không thể chạm tới. Rủi ro frame chỉ còn
+> ở TRAKE, mà TRAKE chiếm ~1/20 câu đợt 1.
+>
+> **Hành động:** `frame_index_mode` giữ mặc định `"btc"`; cờ `decoded` (commit
+> `2ae73d3`) **không bật**, giữ làm đường thoát nếu văn bản chính thức 2026 nói
+> khác. Câu hỏi còn hở: dung sai ±1 mô tả *"năm rồi"*, chưa có văn bản 2026 —
+> đã đưa vào danh sách hỏi tiếp (`btc_questions_2026-08-16.md` §5.2, P1-1b).
+
 **B5 = giữ `CLOSED`**, không mở lại. Chỉ verify tooling `4cae981`: sentinel ghi 5 mẫu thật
 trong 12 s; `aic_service_bench.py` có `started_at` per-query (dòng 146) + cả run (178/181);
 `b5_join.py` **từ chối** file latency cũ thiếu `started_at` (exit 2) thay vì đoán. Cả ba PASS.
@@ -394,9 +418,19 @@ chỉ sửa doc.
 
 Việc kỹ thuật còn nợ (ngoài delivery, không chặn PR):
 
-- **B4** — hỏi BTC/Leader: chấm theo cột `frame_idx` hay theo thời gian. Đây là thứ duy
-  nhất quyết định 16,8% dòng lệch có mất điểm không. Chưa đổi quy ước `frame_id`.
+- ~~**B4**~~ — **ĐÓNG 17/8.** BTC trả lời ở buổi tập huấn 16/8: chấm theo frame, và
+  **±1 frame vẫn tính đúng**; cả hai quy ước đều được nhận (§4b, và
+  `docs/Competition/tap_huan_buoi4_2026-08-16_giai_dap.md`). Quy ước `frame_id`
+  giữ nguyên, `frame_index_mode="btc"`.
 - **B3** — `context_vi` được hai importer ghi mà không nơi nào đọc, một mình nó xếp target
-  4/873. Chưa wire vào ranking.
+  4/873. Chưa wire vào ranking. **Hạ ưu tiên xuống sau đợt 1** (17/8): kênh này chỉ chạm
+  TRAKE, mà cơ cấu đợt 1 BTC nói là ~1 câu TRAKE trong 20 (`58:31`).
 - **B6** — coverage GT BTC-real vẫn thiếu; 18 `negative_verified` của B7 **không** được
   chuyển thành GT giả.
+
+> **Giao việc từ 17/8 tới đợt 1 (21/8):** `docs/Reports/Brief_May32GB_17_21_8_2026.md`.
+> Nó thay phần phân công máy 32GB trong `KeHoach_14_16_8_2026.md` §4 — kế hoạch đó soạn
+> trước buổi tập huấn 4, và ba câu trả lời của BTC đã đổi thứ tự ưu tiên của chính nó.
+> Thứ tự mới: chạy thử trọn đường đêm 21/8 trên chính máy 32GB (arm2/arm3 cần so400m,
+> máy 4GB không nạp nổi) → kiểm giả thuyết "GT nằm ngoài lưới keyframe" (nó gating việc
+> dựng arm thứ tư) → re-shot `siglip2b`. `context_vi` và blind r2 xuống sau đợt 1.

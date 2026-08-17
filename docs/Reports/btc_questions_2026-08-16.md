@@ -272,22 +272,39 @@ lỗi `int()`, hai nguyên nhân khác nhau.
 
 ---
 
-## Ghi chép tại chỗ — điền trong buổi 16/8
+## Ghi chép tại chỗ — ĐÃ ĐIỀN, từ bản ghi âm buổi 16/8
 
-| # | Câu | Trả lời BTC (ghi nguyên văn) | Hành động chốt |
+> Điền 17/8/2026 từ transcript buổi tập huấn 4 (phần Q&A, mốc `38:08`–`2:16:30`).
+> **Trích dẫn đầy đủ, kèm mốc thời gian, ở
+> `docs/Competition/tap_huan_buoi4_2026-08-16_giai_dap.md`.** Bảng này chỉ là
+> mục lục. Nguồn là ASR tự động → cấp độ `TRAINER-VERBAL`, yếu hơn văn bản BTC.
+
+| # | Câu | Trả lời BTC | Hành động chốt |
 |---|---|---|---|
-| P0-1 | Nền tảng nộp | | |
-| P0-2 | Lượt cuối / tốt nhất | | |
-| P0-3 | Sai định dạng mất gì | | |
-| P0-4 | Có lượt thử không | | |
-| P1-1 | Frame hay thời gian | | |
-| P1-2 | Công thức `frame_idx` | | |
-| P1-3 | Dung sai `[s,e]` | | |
-| P1-4 | Ví dụ GT thật | | |
-| P2-1 | Số câu mỗi đợt | | |
-| P2-2 | Định dạng file | | |
-| P2-3 | Batch 2 | | |
-| P2-4 | Q&A chấm ngữ nghĩa | | |
+| P0-1 | Nền tảng nộp | **Không phải Codabench** — hệ thống riêng của BTC ("thi trên một cái hệ thống của ban giám khảo", `38:08`). Tài khoản qua email nhóm trưởng, chậm nhất **thứ ba 18/8** | Canh email 17–18/8. `codabench_2025_reference` hạ xuống mức tham khảo định dạng |
+| P0-2 | Lượt cuối / tốt nhất | **KHÔNG ĐƯỢC HỎI** | Vẫn mặc định hành xử như `Force_Last`. Gửi văn bản |
+| P0-3 | Sai định dạng mất gì | Không nói về hạn mức. Nhưng "các bạn sai cú pháp… ban tổ chức vẫn chấm lại cho các bạn luôn" (`2:12:32`) | Vẫn validate gắt. Gửi văn bản phần hạn mức |
+| P0-4 | Có lượt thử không | **Có.** Mở cùng lúc với tài khoản, chậm nhất 18/8 (`2:11:09`). BTC phát **submission validator** (`1:35:23`) | Chạy validator BTC song song với `validate_submission.py`, đối chiếu |
+| P1-1 | Frame hay thời gian | **Frame** (sơ tuyển chỉ frame, không millisecond — `1:06:45`). Đếm **từ 1** (`50:03`), theo **presentation time** (`51:11`). Và: "**sai lệch khoảng 1 vẫn cho các bạn đúng**" (`1:04:07`), "**nộp cả hai đều được cho là đúng**" (`1:18:50`) | **B4 ĐÓNG.** Giữ `frame_index_mode="btc"`, không bật `decoded` |
+| P1-2 | Công thức `frame_idx` | Hỏi thẳng `int(pts_time × fps)` → "**đúng**" (`1:17:31`) | Khớp Phụ lục A. Không đổi gì |
+| P1-3 | Dung sai `[s,e]` | "tính **bằng frame và bằng giây luôn**" (`50:22`). TRAKE <10 frame = **điển hình, không phải trần** (`52:19`). KIS/Q&A: ngắn nhất ~4 s, điển hình ~1 phút, **chặn trên 5 phút** (`1:29:30`) | Bỏ giả định cửa sổ KIS hẹp. Lo lệch 1 frame ở KIS/Q&A **hết ý nghĩa** |
+| P1-4 | Ví dụ GT thật | Không cho. GT chỉ phát **sau sơ tuyển**, qua GVHD + ký cam kết viết paper (`1:31:38`) | **Rút câu này.** P1-1 đã trả lời nên nó hết giá trị |
+| P2-1 | Số câu mỗi đợt | 25 → 30 → 35 giữ nguyên "nếu không có thay đổi gì" (`2:07:28`). **Đợt 1: 20–25 câu**, cơ cấu ~**15 KIS / 4 Q&A / 1 TRAKE** (`58:31`). Ba đợt **cộng tổng**, không loại dần (`1:17:01`) | Ngân sách đêm 21/8 tính trên 25 câu. TRAKE ~1/20 câu → không tối ưu trước đợt 1 |
+| P2-2 | Định dạng file | Zip chứa thư mục `submission/`, bên trong là CSV (`43:22`). Video **không** `.mp4` (`2:08:10`). Tên CSV **phải khớp tên file đề `.txt`**, kể cả tiền tố đợt (`2:11:31`, `2:12:06`). Cảnh báo UTF-8/BOM khi export từ Excel (`44:09`) | Thêm cổng **so tên file** vào `validate_submission.py`. ≤100 dòng / không header **chưa được xác nhận** → chờ file chính thức |
+| P2-3 | Batch 2 | **Không kịp đợt 1.** Đợt 1 chạy **B1** (`59:09`). Batch 2 dùng cho **đợt 2–3**, nội dung **giao thông + thể thao**, kèm **tập nội dung câu hỏi bị giới hạn** (`41:51`, `1:14:23`) | Rủi ro "batch 2 về sát ngày" đóng cho đợt 1. Chuẩn bị ingest cho 28/8 |
+| P2-4 | Q&A chấm ngữ nghĩa | "**mô hình LLM đảm nhận**", sau đó BTC **đọc lại** danh sách đáp án (`1:07:10`). Đáp án thường là **tên riêng hoặc con số** | Sinh chuỗi `answer` **ngắn** — một tên riêng hoặc một con số, không viết câu giải thích |
 
-**Ngay sau buổi:** dán bảng này vào PR #63 dưới dạng comment, trước khi ai kịp
-quên chữ BTC đã dùng. Nếu P1-1 được trả lời rõ, đó là điều kiện đóng B4.
+### Bốn điều BTC nói mà bộ câu hỏi này không hỏi tới
+
+Chi tiết ở tài liệu buổi 4 §4. Tóm tắt vì chúng đổi việc phải làm nhiều hơn cả
+phần trên:
+
+1. **Tool trả phí + search ngoài đều hợp lệ** (`55:44`, `54:29`) — ràng buộc nội
+   bộ "cấm LLM/API ngoài" không phải luật BTC.
+2. **Human-in-the-loop được phép; giải pháp tự động hoàn toàn không phải đích
+   nhắm** (`1:11:24`, `1:15:24`).
+3. **GT không nằm trong lưới keyframe BTC phát** — "đáp án có thể nằm giữa hai
+   frame" (`1:33:35`). Giả thuyết mới cho nút thắt recall.
+4. **Mọi frame nộp lên đều được xem lại bằng mắt**; frame mờ / frame chuyển cảnh
+   có thể bị loại dù đúng đoạn → **nộp frame giữa shot, không nộp frame biên**
+   (`1:04:48`, `1:05:20`).
