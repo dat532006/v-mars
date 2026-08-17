@@ -643,6 +643,15 @@ def _check_type_and_corpus(
 #: ``.+`` used to sit where ``\d{1,4}`` is now, so ``query-q104 -kis.csv`` — a
 #: filename no BTC reader can attribute to a query — validated clean (R07).
 OFFICIAL_NAME_RE = re.compile(r"^query-(\d{1,4})-(kis|qa|trake)\.csv$")
+#: Fallback used **only** when BTC's own query filenames are supplied via
+#: ``--query-files``. At the 16/8/2026 training session BTC said the answer file
+#: must mirror the query file's name, and that the name carries a **round
+#: prefix** ("năm rồi là `pack1`" — transcript 2:12:06). ``OFFICIAL_NAME_RE`` is
+#: anchored at the start, so a prefixed-but-correct name like
+#: ``pack1_query-1-kis.csv`` fails it. Rejecting the name BTC themselves handed
+#: us is the worse error of the two, so when their names are known they win, and
+#: the type/number are read off the tail instead.
+LENIENT_NAME_RE = re.compile(r"(\d{1,4})-(kis|qa|trake)\.csv$")
 OFFICIAL_MAX_ROWS = 100
 OFFICIAL_MAX_ANSWER_CHARS = 100
 #: First-field values that betray a header row. The official format has none —
@@ -757,11 +766,48 @@ def _manifest_by_number(
     return by_number
 
 
+def load_btc_query_files(spec: str) -> dict[str, str]:
+    """Expected CSV names, derived from the query files BTC actually ships.
+
+    ``spec`` is a directory (every ``*.txt`` under it) or a glob. Returns
+    ``{expected_csv_name: source_query_filename}``.
+
+    This exists because every other name check in this module tests a **guess**:
+    ``query-<N>-<type>.csv`` was inferred from the 2025 pack, and
+    ``backend.aic.submission.official_filename`` says so in its own docstring.
+    BTC's rule, stated at the 16/8/2026 session (transcript 2:11:31), is simply
+    that the answer file pairs with the query file by name — so once the query
+    files are on disk there is nothing left to infer, and a pack can be checked
+    against the real thing instead of against our reconstruction of it.
+    """
+    path = Path(spec)
+    if path.is_dir():
+        sources = sorted(p for p in path.iterdir() if p.is_file() and p.suffix.lower() == ".txt")
+    else:
+        parent = path.parent if str(path.parent) else Path()
+        sources = sorted(p for p in parent.glob(path.name) if p.is_file())
+    if not sources:
+        raise ValueError(
+            f"no query files found at {spec!r} (expected a directory of .txt or a glob)"
+        )
+
+    expected: dict[str, str] = {}
+    for source in sources:
+        name = f"{source.stem}.csv"
+        if name in expected:
+            raise ValueError(
+                f"query files {expected[name]!r} and {source.name!r} both want {name!r}"
+            )
+        expected[name] = source.name
+    return expected
+
+
 def validate_official_submission(
     filepath: str,
     manifest: dict[str, dict[str, Any]] | None = None,
     *,
     allow_partial: bool = False,
+    btc_names: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Validate the official upload layout (AIC 2025 Bảng A rules).
 
@@ -774,6 +820,11 @@ def validate_official_submission(
     pack printed ``OK VALID`` and exited 0 (R04); under ``Force_Last`` that
     silently replaces a complete submission with an incomplete one. Pass
     ``allow_partial=True`` to go back to a warning for a deliberate subset pack.
+
+    ``btc_names`` (from :func:`load_btc_query_files`) makes BTC's own filenames
+    the authority: the pack must hold exactly that set of names, and a name they
+    shipped is never rejected for failing our inferred ``query-<N>-<type>``
+    pattern. Without it every name check here is still testing a guess.
     """
     errors: list[dict] = []
     warnings: list[str] = []
@@ -798,6 +849,29 @@ def validate_official_submission(
             "profile": "official",
         }
 
+    if btc_names is not None:
+        # Set equality, not "looks plausible". A pack that is missing the file
+        # BTC expects scores 0 on that query no matter how good the rows are,
+        # and a file they never asked for is unattributable (2:12:06).
+        for wanted in sorted(set(btc_names) - set(members)):
+            errors.append(
+                {
+                    "row": 0,
+                    "field": "coverage",
+                    "message": f"no {wanted!r} in the pack — BTC shipped "
+                    f"{btc_names[wanted]!r} and pairs answers to it by name",
+                }
+            )
+        for extra in sorted(set(members) - set(btc_names)):
+            errors.append(
+                {
+                    "row": 0,
+                    "field": extra,
+                    "message": f"{extra!r} matches no query file BTC shipped — "
+                    "the answer filename must mirror the query filename",
+                }
+            )
+
     expected = _manifest_by_number(manifest, errors) if manifest is not None else {}
     covered: set[str] = set()
     seen_types: dict[str, str] = {}
@@ -808,13 +882,33 @@ def validate_official_submission(
                 {"row": 0, "field": name, "message": "Excel file — the format must be real CSV"}
             )
             continue
+        if btc_names is not None and name not in btc_names:
+            # Already reported as unattributable. Pattern-checking it too would
+            # add "rename it to query-<N>-<type>.csv" — advice that produces a
+            # name BTC still did not ask for.
+            continue
         match = OFFICIAL_NAME_RE.match(name)
+        if not match and btc_names is not None and name in btc_names:
+            # BTC shipped this name. Their pattern beats ours; we only still
+            # need the type off the tail to run the per-type row checks.
+            match = LENIENT_NAME_RE.search(name)
+            if match:
+                warnings.append(
+                    f"{name}: BTC's name does not match our query-<N>-<type>.csv "
+                    "pattern — following BTC's, and reading the type off the tail"
+                )
         if not match:
             errors.append(
                 {
                     "row": 0,
                     "field": name,
-                    "message": "filename must be query-<N>-{kis,qa,trake}.csv",
+                    "message": "filename must be query-<N>-{kis,qa,trake}.csv"
+                    + (
+                        f" (BTC shipped {btc_names[name]!r}, and no "
+                        "{kis,qa,trake} type could be read off it)"
+                        if btc_names is not None and name in btc_names
+                        else ""
+                    ),
                 }
             )
             continue
@@ -1076,12 +1170,21 @@ def main() -> None:
         "incomplete submission gets uploaded under Force_Last",
     )
     parser.add_argument(
+        "--query-files",
+        help="official_zip only: directory (or glob) of the query .txt files BTC "
+        "shipped for this round. Makes their filenames the authority — the pack "
+        "must hold exactly '<query stem>.csv' for each, whatever prefix they use. "
+        "Without this the name check tests our inferred query-<N>-<type> pattern, "
+        "which is a guess (transcript 16/8, 2:11:31)",
+    )
+    parser.add_argument(
         "--prequal",
         action="store_true",
         help="fail-closed AIC prequal profile; requires --query-manifest and --corpus-dir",
     )
     args = parser.parse_args()
     aic_only_flags = {
+        "--query-files": args.query_files is not None,
         "--query-manifest": args.query_manifest is not None,
         "--corpus-dir": args.corpus_dir is not None,
         "--mapped-only": args.mapped_only,
@@ -1100,12 +1203,15 @@ def main() -> None:
         used = [
             flag
             for flag, enabled in aic_only_flags.items()
-            if enabled and flag not in {"--query-manifest", "--allow-partial"}
+            if enabled and flag not in {"--query-manifest", "--allow-partial", "--query-files"}
         ]
         if used:
             parser.error(f"{', '.join(used)} not valid with --format official_zip")
-    elif args.allow_partial:
-        parser.error("--allow-partial only valid with --format official_zip")
+    else:
+        if args.allow_partial:
+            parser.error("--allow-partial only valid with --format official_zip")
+        if args.query_files:
+            parser.error("--query-files only valid with --format official_zip")
     if args.mapped_only and not args.corpus_dir:
         parser.error("--mapped-only requires --corpus-dir")
     if args.allow_decoded_frames and not (args.mapped_only or args.prequal):
@@ -1124,8 +1230,15 @@ def main() -> None:
     result: dict[str, Any]
     if args.format == "official_zip":
         manifest = load_query_manifest(args.query_manifest) if args.query_manifest else None
+        try:
+            btc_names = load_btc_query_files(args.query_files) if args.query_files else None
+        except ValueError as exc:
+            parser.error(str(exc))
         result = validate_official_submission(
-            args.file, manifest=manifest, allow_partial=args.allow_partial
+            args.file,
+            manifest=manifest,
+            allow_partial=args.allow_partial,
+            btc_names=btc_names,
         )
     elif args.format == "aic_ranked_csv":
         manifest = load_query_manifest(args.query_manifest) if args.query_manifest else None
