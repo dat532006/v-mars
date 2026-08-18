@@ -1,10 +1,18 @@
 # CLI-Pinned Human Review — Complete Implementation Plan
 
-**Máy 32 GB · lập 18/8/2026 · cập nhật sau Verification pass #2**
+**Máy 32 GB · lập 18/8/2026 · cập nhật sau Verification pass #2 · quyết định 19/8**
 
 ```
-Status: READY_FOR_IMPLEMENTATION_AFTER_ROUND1
+Status: IMPLEMENT_ATTEMPT_19_8   (cắt + nghiệm thu tối 19/8; trượt thì fallback về §A)
 ```
+
+> **Đổi so với bản 18/8.** Bản trước ghi `READY_FOR_IMPLEMENTATION_AFTER_ROUND1` — hoãn
+> mọi thay đổi code tới sau ngày thi. Quyết định 19/8: **thử implement trong hôm nay**,
+> theo đúng thứ tự rủi ro tăng dần ở §M, **cắt tối 19/8**, phần nào cổng §H chưa xanh thì
+> tắt hoặc revert phần đó. Điều làm việc này an toàn là §A — quy trình baseline đã GO —
+> **không bị đụng ở bất kỳ pha nào**, nên chi phí của một lần thử thất bại là thời gian
+> của ngày 19/8, không phải rủi ro cho bài nộp. Hai việc vẫn **không** làm trước ngày thi:
+> Phase 3b (auto-resolver) và đổi hành vi ghi-đè mặc định của `center_rows`.
 
 File này là **bản kế hoạch hoàn chỉnh**. Một session Opus 5 khác phải implement
 và test được theo từng pha mà **không** phải điều tra lại kiến trúc hay tự suy ra
@@ -601,46 +609,71 @@ bất kỳ pha nào trượt cổng ở §H  ⇒  tắt/revert pha đó  ⇒  qu
 
 ```
 Investigation                 : COMPLETE
-Round1 baseline rehearsal     : GO  (9/9 P0)
+Round1 baseline rehearsal     : GO  (9/9 P0)      <- fallback, không bị đụng
 Verification pass #2          : PASS
 Round1 F3 mitigation          : CLOSED_OPERATIONALLY_FOR_R1
-F3 production bug             : OPEN_POST_R1
-Permanent implementation      : NOT STARTED
+F3 production bug             : OPEN
+Permanent implementation      : ATTEMPT 19/8, cắt tối 19/8
 Plan completeness             : READY_FOR_IMPLEMENTATION
 ```
 
-Ba câu hỏi Leader ở bản plan trước **đã được runtime trả lời**, nên bỏ khỏi mục này:
+### L.1 Quy tắc cắt ngày 19/8
+
+```
+19/8 sáng->chiều  implement theo §M, thứ tự rủi ro TĂNG DẦN
+19/8 tối          CẮT. Chạy cổng §H của từng phần.
+                  ├─ cổng XANH -> giữ, dùng cho ngày thi
+                  └─ cổng ĐỎ / chưa xong -> TẮT hoặc revert phần đó
+20/8              chỉ diễn tập lại toàn tuyến + chốt runbook. KHÔNG thêm code.
+21/8              ngày thi.
+```
+
+Bất kể dừng ở bước nào: E2E **J** (`upload_ready: true`) và **K** (ZIP so quyết định
+người = 0 mismatch) phải xanh trước khi đóng ngày 19/8. Không xanh thì revert tới mốc
+xanh gần nhất.
+
+⚠️ Phần frontend (Phase 1-FE / Phase 2) là phần **duy nhất không tắt được bằng cách
+không truyền cờ** — `RANKING_STORAGE_VERSION` v3 từ chối blob v2. Chưa xanh lúc cắt thì
+phải **revert commit riêng của frontend**, không để nửa vời.
+
+### L.2 Ba câu hỏi Leader ở bản plan trước — trạng thái sau quyết định 19/8
 
 1. *Đợt 1 chốt fallback (center trước review)?* — **Rồi.** Đã diễn tập, 9/9 P0 GO.
-2. *`--expect-ranked-sha256` có làm cho đợt 1?* — **Không.** Round 1 dùng cổng thay thế
-   `freeze.reviewed_final_sha256 == pack_verdict.ranked_sha256`, đã chạy thật hai lần.
-   Flag chuyển sang Phase 0, sau Round 1.
-3. *Phase 1 có kịp trước ngày thi?* — **Không, và không cần.** Baseline đã GO;
-   bật pinned mode trước Round 1 là đúng dòng "scope creep" P0 ở §I.
+   Fallback này giữ nguyên và là lưới an toàn cho mọi thứ làm ngày 19/8.
+2. *`--expect-ranked-sha256` có làm cho đợt 1?* — **Có, làm 19/8** (đổi so với bản 18/8).
+   Là flag **opt-in**: không truyền thì packer chạy y hệt hôm nay, nên rủi ro thấp nhất
+   trong cả bốn quyết định. Cổng thay thế
+   `freeze.reviewed_final_sha256 == pack_verdict.ranked_sha256` vẫn là fallback.
+3. *Phase 1 có kịp trước ngày thi?* — **Thử trong 19/8: backend trước, frontend chỉ nếu
+   kịp** (đổi so với bản 18/8). Backend là endpoint read-only, không ai gọi thì không ảnh
+   hưởng gì; frontend phải sẵn sàng revert.
 
-Câu hỏi Leader **còn lại đúng một**, và nó thuộc về sau Round 1:
+Câu hỏi Leader **còn lại đúng một**:
 
 > **Phase 3 làm 3a human-only rồi dừng, hay làm tiếp 3b auto-resolver?**
-> 3a đủ cho Round 1 và đã có evidence thật. 3b tiết kiệm công người nhưng phải
-> qua P1–P6 + E2E C/D trước khi được bật.
+> Khuyến nghị: **19/8 làm 3a, KHÔNG làm 3b.** 3a đã có evidence thật (44 -> 0).
+> 3b phải qua P1–P6 + E2E C/D trước khi được bật, và viết cho xanh trong một ngày là
+> chỗ dễ tự lừa mình nhất — sai là giết cú dịch có lợi (§C.3).
 
 ---
 
 ## M. Exact implementation order
 
-1. **Phase 0** — `--expect-ranked-sha256`; ghi ruler vào verdict/manifest;
-   `scripts/aic_collision_report.py`; freeze bỏ hash file sống; media root vào
-   `aic_env_check`; thứ tự luật audit. *(U4, U9, U10, U13, U14)*
-2. **Phase 1** — `backend/aic/pinned.py` + `POST /review/pin` + `source_sha256` +
-   ép layout standalone. *(U1–U3, U11, I1–I3, I6)*
-3. **Phase 1 (FE)** — `aicPin`, badge, Search chặn cứng, media status. *(F1–F3, F7)*
-4. **Phase 2** — mô hình 3 giá trị + center report làm gợi ý + storage v3.
-   *(U7, U12, U15, U16, F4, F5, F9, E2E B)*
-5. **Phase 3a** — nhóm va chạm trên UI + cổng `duplicate_count == 0`, **human-only**.
-   *(U4, F8, I9, E2E D)*
+### Trong ngày 19/8 — rủi ro tăng dần, dừng ở đâu cũng dùng được
+
+| # | Phần | Rủi ro | Fallback nếu cổng đỏ | Cổng nghiệm thu |
+|---|---|---|---|---|
+| 1 | **Phase 0** — `--expect-ranked-sha256`; ghi ruler vào verdict/manifest; `scripts/aic_collision_report.py`; `--fail-on-duplicate-slots`; freeze bỏ hash file sống; media root vào `aic_env_check`; thứ tự luật audit | THẤP | không truyền flag, hành vi y hệt hôm nay | U4, U9, U10, U13, U14 · ZIP trùng byte `cee5bb1f…` |
+| 2 | **`--suggest-only`** cho `aic_center_in_shot.py` + `--report` giàu hơn (`from/to_pts_time`, `delta_s`, `shot_id`, `shot_span_s`) | THẤP | không truyền cờ | chạy không cờ thì `fused_centered.csv` trùng byte `ddd885e1…` · q8 regression |
+| 3 | **Phase 1 backend** — `backend/aic/pinned.py` + `POST /review/pin` + `source_sha256` + ép layout standalone | TRUNG BÌNH | không gọi endpoint | U1–U3, U11, I1–I3, I6 · parity 81/81 exact · `identity_digest` không đổi |
+| 4 | **Phase 3a** — nhóm va chạm + cổng `duplicate_count == 0`, **human-only** | TRUNG BÌNH | bảng CSV + `apply_remediation.py` như đã diễn tập | U4, F8, I9, E2E D · non-collision mutation 0 |
+| 5 | **Phase 1-FE + Phase 2** — `aicPin`, badge, Search chặn cứng, media status, mô hình 3 giá trị, center report làm gợi ý, storage v3 | **CAO** | **revert commit riêng của FE** | F1–F5, F7, F9 · U7, U12, U15, U16 · E2E B `active_frame_changed = 0` |
+
+### Sau ngày thi
+
 6. **Phase 4** — `answer_for_frame_id` + invalidation + export gate. *(U8, F6, E2E F)*
-7. **Phase 3b** *(tuỳ chọn, chỉ sau khi Leader chốt)* — auto-resolver theo nhóm-pool.
-   *(P1–P6, E2E C)*
+7. **Phase 3b** *(tuỳ chọn, chỉ sau khi Leader chốt)* — auto-resolver theo nhóm-pool,
+   và chỉ khi đó mới đổi hành vi ghi-đè mặc định của `center_rows`. *(P1–P6, E2E C)*
 8. **Phase 5** — pack v2 + `decoded_picks_present` + sidecar + dense re-attest theo video.
    *(I7, E2E H, I)*
 
