@@ -158,6 +158,15 @@ def validate_csv(filepath: str, db_path: str | None = None) -> dict[str, Any]:
 
 AIC_RANKED_CSV_REQUIRED_COLUMNS = {"query_id", "rank", "video_id", "frame_id"}
 AIC_RANKED_CSV_MAX_SLOTS = 100
+#: Marker shared by the writer and the counter of the decoded-frame warning, so
+#: ``decoded_frame_rows`` cannot drift from the warnings it is meant to count.
+#: It used to: ``aic_pack_submission.py`` reported ``len(warnings)``, and every
+#: other warning kind (duplicate ``(video_id, frame_id)`` above all) was counted
+#: as a row resting on a server-attested decode. A rehearsal pack with no
+#: sidecar at all, run with ``allow_decoded_frames=False`` — where a decoded row
+#: is structurally impossible — wrote ``decoded_frame_rows: 43`` into
+#: ``pack_verdict.json``.
+DECODED_FRAME_WARNING = "is a decoded (non-keyframe) frame_id"
 
 
 def load_query_manifest(path: str | Path) -> dict[str, dict[str, Any]]:
@@ -516,6 +525,7 @@ def validate_aic_ranked_csv(
         "total_queries": len(by_query),
         "errors": errors,
         "warnings": warnings,
+        "decoded_frame_rows": sum(1 for w in warnings if DECODED_FRAME_WARNING in w),
     }
 
 
@@ -626,7 +636,7 @@ def _check_type_and_corpus(
                     # shipped keyframe.
                     lo, hi = corpus_ranges.get(video_id, (0, -1))
                     warnings.append(
-                        f"{qid}: {video_id}:{fid} is a decoded (non-keyframe) frame_id "
+                        f"{qid}: {video_id}:{fid} {DECODED_FRAME_WARNING} "
                         f"inside [{lo},{hi}] at row {row_no}"
                     )
                     continue

@@ -1,0 +1,85 @@
+collision_group,query_id,rank,video_id,review_input_frame_id,final_frame_id,action,evidence,reason
+G001,q3,1,L27_V014,7940,7940,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G001,q3,15,L27_V014,7940,7965,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G002,q3,4,L27_V014,675,675,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G002,q3,24,L27_V014,675,634,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G003,q3,48,L27_V014,9045,9045,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G003,q3,55,L27_V014,9045,9084,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G004,q3,51,L27_V014,10616,10616,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G004,q3,53,L27_V014,10616,10617,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G005,q7,7,L28_V022,14807,14807,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G005,q7,38,L28_V022,14807,14850,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G006,q7,8,L27_V013,810,810,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G006,q7,95,L27_V013,810,784,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G007,q8,10,L30_V017,3695,3695,keep_current,keyframe_jpeg_reviewed,"kept: 072.jpg is the wide shot -- player, instrument and room all readable; the better frame belongs at the better rank"
+G007,q8,90,L30_V017,3695,3743,restore_group_identity,keyframe_jpeg_reviewed,"restored 3743: 073.jpg is a motion-blurred close-up of the hands only. Different moment, worth a slot, not worth rank 10"
+G008,q11,10,L30_V095,5724,5724,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G008,q11,17,L30_V095,5724,5735,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G009,q11,20,L30_V095,3911,3911,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G009,q11,23,L30_V095,3911,3936,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G010,q13,20,L30_V072,965,965,keep_current,keyframe_jpeg_reviewed,"kept: 019.jpg, children receiving bagged clothes in shade by the steps"
+G010,q13,30,L30_V072,965,917,restore_group_identity,keyframe_jpeg_reviewed,"restored 917: 018.jpg is the same scene one keyframe earlier, still distinct content"
+G011,q14,2,L30_V092,3815,3815,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G011,q14,11,L30_V092,3815,3839,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G012,q16,13,L26_V351,5355,5355,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G012,q16,81,L26_V351,5355,5306,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G013,q16,16,L26_V296,5355,5355,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G013,q16,68,L26_V296,5355,5306,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G014,q19,29,L23_V013,6479,6479,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G014,q19,91,L23_V013,6479,6447,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G015,q20,13,L23_V017,3911,3911,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G015,q20,17,L23_V017,3911,3863,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G016,q20,15,L23_V013,6479,6479,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G016,q20,50,L23_V013,6479,6447,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G017,q21,47,L23_V008,5625,5625,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G017,q21,90,L23_V008,5625,5595,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G018,q25,10,L30_V001,2737,2737,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G018,q25,52,L30_V001,2737,2739,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G019,q26,48,L28_V014,358,358,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G019,q26,75,L28_V014,358,357,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G020,q27,67,L24_V011,6572,6572,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G020,q27,90,L24_V011,6572,6542,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G021,q30,8,L30_V074,2465,2465,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G021,q30,98,L30_V074,2465,2489,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G022,q36,59,L22_V023,7548,7548,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G022,q36,68,L22_V023,7548,7579,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G023,q37,67,L30_V062,1063,1063,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G023,q37,74,L30_V062,1063,1039,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G024,q38,27,L30_V033,1773,1773,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G024,q38,42,L30_V033,1773,1748,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G025,q43,54,L28_V018,8219,8219,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G025,q43,83,L28_V018,8219,8228,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G026,q46,13,L27_V016,5922,5922,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G026,q46,81,L27_V016,5922,5940,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G027,q47,48,L28_V014,20790,20790,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G027,q47,57,L28_V014,20790,20748,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G028,q47,80,L28_V015,3233,3233,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G028,q47,81,L28_V015,3233,3188,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G029,q50,3,L29_V002,21676,21676,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G029,q50,31,L29_V002,21676,21675,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G030,q52,11,L30_V038,877,877,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G030,q52,14,L30_V038,877,878,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G031,q60,26,L26_V302,2816,2816,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G031,q60,56,L26_V302,2816,2865,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G032,q60,49,L26_V490,5911,5911,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G032,q60,65,L26_V490,5911,5874,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G033,q60,53,L26_V302,2988,2988,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G033,q60,79,L26_V302,2988,2960,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G034,q62,3,L26_V170,3456,3456,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G034,q62,6,L26_V170,3456,3501,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G035,q62,25,L26_V224,2265,2265,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G035,q62,86,L26_V224,2265,2304,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G036,q62,44,L26_V401,2904,2904,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G036,q62,76,L26_V401,2904,2944,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G037,q63,3,L27_V016,1921,1921,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G037,q63,68,L27_V016,1921,1920,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G038,q65,50,L21_V031,8989,8989,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G038,q65,57,L21_V031,8989,9030,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G039,q67,13,L30_V074,561,561,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G039,q67,57,L30_V074,561,560,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G040,q67,42,L30_V074,2177,2177,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G040,q67,53,L30_V074,2177,2176,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G041,q68,4,L23_V006,6038,6038,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G041,q68,77,L23_V006,6038,6034,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"
+G042,q68,6,L21_V022,27171,27171,keep_current,keyframe_jpeg_available,group-pool policy: earliest rank keeps the centred frame it was given
+G042,q68,57,L21_V022,27171,27201,restore_group_identity,keyframe_jpeg_available,"group-pool policy: identity already taken by an earlier rank; this row takes back a frame the group already covered, so no slot is dropped"

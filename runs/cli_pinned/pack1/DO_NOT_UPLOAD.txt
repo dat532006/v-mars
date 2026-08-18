@@ -1,0 +1,7 @@
+This pack is NOT upload-ready. Do not upload the zip next to this file.
+
+Failed gate(s):
+  - frame provenance gate rejected the rows (1 error(s)): [{'row': 202, 'field': 'frame_id', 'message': 'L30_V095:2827 is not a mapped keyframe frame_id'}]
+
+Official manifest: C:/Users/Admin/Code/AI Challenge/runs/a1_rehearsal/query_manifest.jsonl (81 queries)
+The machine-readable verdict is upload_ready in export_manifest.json / pack_verdict.json in this directory.

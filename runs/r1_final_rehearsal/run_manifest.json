@@ -1,0 +1,73 @@
+{
+ "git_head": "4c24d3db6bc20a8f189acc411c687877bf7ba575",
+ "retrieval_lineage": "0.5240-standalone",
+ "lineage_note": "arm1/arm2 read an EN-only entry (lexical channel = en); arm3 reads a VI-only entry. This is the layout the 0.5240 numbers were scored on. The merged EN+VI pack routes lexical to vi on every arm -- a configuration that was never scored as a 3-arm fusion.",
+ "query_source_pack": "runs/a1_rehearsal/queries_pack.jsonl",
+ "query_source_pack_sha256": "0444f36de428169cdf0c7ccf2269ac99eb2de72cab33a5f65c100cd76c4bd2df",
+ "queries": 81,
+ "arm1": {
+  "query_file": "runs/r1_final_rehearsal/queries_en_standalone.jsonl",
+  "query_sha256": "bc4043a64a45735692cbe44b220f3341e402ed1139a59875b7ae809f39893876",
+  "argv": "./.venv/Scripts/python.exe scripts/aic_search.py --queries-file runs/r1_final_rehearsal/queries_en_standalone.jsonl --corpus-dir data/aic_corpus --encoder clip --use-objects --density-plan 1,1,1,1,1 --top 100 -o runs/r1_final_rehearsal/arm1.csv",
+  "output_path": "runs/r1_final_rehearsal/arm1.csv",
+  "output_sha256": "d52e6f32b891436a4a0ac360717adf116e23796b47d1aef608a4264c66f9018e",
+  "seconds": 119.6,
+  "exit_code": 0,
+  "peak_tree_ws_mb": 2008.8
+ },
+ "arm2": {
+  "query_file": "runs/r1_final_rehearsal/queries_en_standalone.jsonl",
+  "query_sha256": "bc4043a64a45735692cbe44b220f3341e402ed1139a59875b7ae809f39893876",
+  "argv": "./.venv/Scripts/python.exe scripts/aic_search.py --queries-file runs/r1_final_rehearsal/queries_en_standalone.jsonl --corpus-dir data/aic_corpus_so400m_reshot --encoder auto --density-plan 1,1,1,1,1 --top 100 -o runs/r1_final_rehearsal/arm2.csv",
+  "output_path": "runs/r1_final_rehearsal/arm2.csv",
+  "output_sha256": "13a1f1219f363883e5eea8ff19793004cd3a0fe6833da76692169b226b143bdd",
+  "seconds": 56.384,
+  "exit_code": 0,
+  "peak_tree_ws_mb": 3320.2
+ },
+ "arm3": {
+  "query_file": "runs/r1_final_rehearsal/queries_vi_standalone.jsonl",
+  "query_sha256": "e154f9d931b2394b74f6dc6f5e4cb99059e397f7e9941acc54f738b048aab7fb",
+  "argv": "./.venv/Scripts/python.exe scripts/aic_search.py --queries-file runs/r1_final_rehearsal/queries_vi_standalone.jsonl --corpus-dir data/aic_corpus_so400m_reshot --encoder auto --query-chunking mean --density-plan 1,1,1,1,1 --top 100 -o runs/r1_final_rehearsal/arm3.csv",
+  "output_path": "runs/r1_final_rehearsal/arm3.csv",
+  "output_sha256": "6b6ffd4ff8e2b2a2f5f4922ea5ed0c67c14d63c41333aaf54a6e364f94a56de1",
+  "seconds": 79.115,
+  "exit_code": 0,
+  "peak_tree_ws_mb": 3328.5
+ },
+ "fusion": {
+  "argv": "./.venv/Scripts/python.exe scripts/aic_fuse.py runs/r1_final_rehearsal/arm1.csv runs/r1_final_rehearsal/arm2.csv runs/r1_final_rehearsal/arm3.csv --k 3 --top 100 -o runs/r1_final_rehearsal/fused.csv",
+  "output_path": "runs/r1_final_rehearsal/fused.csv",
+  "output_sha256": "98766f8f81ddb46f640fa38303bf3a1054057d8e96560f3ef5604a3d8d5cb8f3",
+  "seconds": 0.375,
+  "exit_code": 0
+ },
+ "center": {
+  "argv": "./.venv/Scripts/python.exe scripts/aic_center_in_shot.py runs/r1_final_rehearsal/fused.csv --manifest runs/a1_rehearsal/query_manifest.jsonl --corpus-dir data/aic_corpus_so400m_reshot --out runs/r1_final_rehearsal/fused_centered.csv --report runs/r1_final_rehearsal/center_report.json",
+  "input_path": "runs/r1_final_rehearsal/fused.csv",
+  "input_sha256": "98766f8f81ddb46f640fa38303bf3a1054057d8e96560f3ef5604a3d8d5cb8f3",
+  "output_path": "runs/r1_final_rehearsal/fused_centered.csv",
+  "output_sha256": "ddd885e10cd191a86c1a89f875369d81dc97957c37624c233052dc3aee39d4a5",
+  "seconds": 1.03,
+  "exit_code": 0,
+  "report_path": "runs/r1_final_rehearsal/center_report.json",
+  "report_sha256": "e22fc3eea844e86ee39db45abd9e670e466b4011d9a9bde574451f2a7c62363a"
+ },
+ "pack": {
+  "argv": "./.venv/Scripts/python.exe scripts/aic_pack_submission.py runs/r1_final_rehearsal/reviewed_FINAL.csv --manifest runs/a1_rehearsal/query_manifest.jsonl --out-dir runs/r1_final_rehearsal/pack --zip runs/r1_final_rehearsal/pack/submission.zip",
+  "input_path": null,
+  "input_sha256": null,
+  "output_path": "runs/r1_final_rehearsal/pack/submission.zip",
+  "output_sha256": "d37b1ab75957cf6ac6516048fdbc6ba87c805c03e940f5aabb6346cfcf875357",
+  "seconds": 4.242,
+  "exit_code": 0
+ },
+ "reviewed_final": {
+  "path": "runs/r1_final_rehearsal/reviewed_FINAL.csv",
+  "sha256": "72b2f21195e8ae4a30c8e59c19346e2af70530269eec63530fb4270f094e531e"
+ },
+ "freeze": {
+  "path": "runs/r1_final_rehearsal/freeze.json",
+  "sha256": "fbe988bc1a208827edd4fb8ef60369ec407dd27b0fb2e2703b99f13ed98f36d4"
+ }
+}

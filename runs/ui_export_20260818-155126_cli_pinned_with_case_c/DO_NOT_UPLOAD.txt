@@ -1,0 +1,7 @@
+This pack is NOT upload-ready. Do not upload the zip next to this file.
+
+Failed gate(s):
+  - 1 frame(s) have no provenance (not a BTC keyframe and not server-decoded): [{'field': 'frame_id', 'message': 'q11 rank 1: L30_V095:2827 is not a mapped keyframe frame_id and is not in the decoded-frames log (never passed through A4)'}]
+
+Official manifest: runs/a1_rehearsal/query_manifest.jsonl (81 queries)
+The machine-readable verdict is upload_ready in export_manifest.json / pack_verdict.json in this directory.

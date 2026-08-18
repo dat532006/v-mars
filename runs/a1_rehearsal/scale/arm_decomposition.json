@@ -1,0 +1,20 @@
+{
+ "arm2_en": {
+  "encode_p50_ms": 409.6,
+  "retrieve_baseline_p50_ms": 23.5,
+  "retrieve_scaled_p50_ms": 63.0,
+  "retrieve_ratio": 2.68,
+  "translation_ms": 0.0,
+  "n_queries": 30,
+  "repeats": 3
+ },
+ "arm3_vi": {
+  "encode_p50_ms": 856.7,
+  "retrieve_baseline_p50_ms": 23.4,
+  "retrieve_scaled_p50_ms": 58.9,
+  "retrieve_ratio": 2.52,
+  "translation_ms": 0.0,
+  "n_queries": 30,
+  "repeats": 3
+ }
+}

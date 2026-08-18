@@ -247,6 +247,44 @@ def test_prequal_accepts_a_decoded_frame_inside_the_video_span(tmp_path: Path) -
     assert any("V1:150" in w for w in result["warnings"])
 
 
+def test_decoded_frame_rows_counts_decodes_not_every_warning(tmp_path: Path) -> None:
+    """``decoded_frame_rows`` must not count unrelated warnings.
+
+    ``aic_pack_submission.py`` writes this number into ``pack_verdict.json`` as
+    "rows resting on a server-attested decode". It used to be ``len(warnings)``,
+    so a mapped-only pack that merely repeated a ``(video_id, frame_id)`` — which
+    re-centring on shot midpoints does produce — reported dozens of decoded rows
+    while carrying no sidecar at all.
+    """
+    corpus_dir = tmp_path / "corpus"
+    _build_corpus_span(corpus_dir)
+    submission = tmp_path / "submission.csv"
+    _write(
+        submission,
+        [
+            {"query_id": "q1", "rank": 1, "video_id": "V1", "frame_id": "100"},
+            {"query_id": "q1", "rank": 2, "video_id": "V1", "frame_id": "100"},
+        ],
+    )
+
+    result = validate_aic_ranked_csv(str(submission), corpus_dir=corpus_dir, mapped_only=True)
+
+    assert result["valid"] is True, result["errors"]
+    assert any("duplicate (video_id, frame_id)" in w for w in result["warnings"])
+    assert result["decoded_frame_rows"] == 0
+
+
+def test_decoded_frame_rows_counts_the_decoded_row(tmp_path: Path) -> None:
+    log = tmp_path / "decoded.json"
+    _write_decoded_frames_log(log, [("V1", 150)])
+
+    result = _decoded_frame_result(
+        tmp_path, "150", allow_decoded_frames=True, decoded_frames_log=log
+    )
+
+    assert result["decoded_frame_rows"] == 1
+
+
 def test_prequal_rejects_a_span_id_missing_from_the_decoded_log(tmp_path: Path) -> None:
     """The regression this whole mechanism exists for.
 

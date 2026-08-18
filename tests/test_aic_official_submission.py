@@ -28,6 +28,7 @@ from backend.aic.submission import (
     export_answers_aic_official,
     official_filename,
 )
+from scripts.aic_pack_submission import btc_filenames
 from scripts.validate_submission import load_btc_query_files, validate_official_submission
 
 
@@ -509,6 +510,58 @@ class BtcQueryFilenameTests(unittest.TestCase):
         """Silently yielding {} would make every pack 'complete' by vacuum."""
         with self.assertRaises(ValueError):
             load_btc_query_files(str(self.queries))
+
+
+class PackerBtcFilenameTests(unittest.TestCase):
+    """The packer must be able to *produce* BTC's names, not only accept them.
+
+    ``validate_submission.py --query-files`` taught the validator to accept a
+    round-prefixed name; the packer could still only write our reconstruction of
+    it. That left exactly one way to ship ``pack1_query-1-kis.csv`` on the night:
+    edit code. ``aic_pack_submission.btc_filenames`` closes that by pairing each
+    manifest query to the query file BTC shipped for it.
+    """
+
+    def setUp(self):
+        self._tmp = TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.addCleanup(self._tmp.cleanup)
+        self.queries = self.tmp / "queries"
+        self.queries.mkdir()
+
+    def _ship(self, *names: str) -> str:
+        for name in names:
+            (self.queries / name).write_text("mo ta truy van\n", encoding="utf-8")
+        return str(self.queries)
+
+    def test_pairs_each_manifest_query_to_the_file_btc_shipped(self):
+        spec = self._ship("pack1_query-1-kis.txt", "pack1_query-2-qa.txt")
+        names = btc_filenames(spec, {"q1": "kis", "q2": "qa"})
+        self.assertEqual(names, {"q1": "pack1_query-1-kis.csv", "q2": "pack1_query-2-qa.csv"})
+
+    def test_type_must_match_not_just_the_number(self):
+        """A KIS answer under a Q&A query file is a silent zero, not a rename."""
+        spec = self._ship("pack1_query-1-qa.txt")
+        with self.assertRaises(ValueError) as caught:
+            btc_filenames(spec, {"q1": "kis"})
+        self.assertIn("has no query file", str(caught.exception))
+
+    def test_a_query_file_with_no_manifest_query_is_refused(self):
+        spec = self._ship("pack1_query-1-kis.txt", "pack1_query-9-kis.txt")
+        with self.assertRaises(ValueError) as caught:
+            btc_filenames(spec, {"q1": "kis"})
+        self.assertIn("no manifest query", str(caught.exception))
+
+    def test_a_manifest_query_with_no_file_is_refused(self):
+        """Falling back to the guessed name here is the failure worth avoiding."""
+        spec = self._ship("pack1_query-1-kis.txt")
+        with self.assertRaises(ValueError) as caught:
+            btc_filenames(spec, {"q1": "kis", "q2": "kis"})
+        self.assertIn("q2", str(caught.exception))
+
+    def test_leading_zeros_pair_the_same_query(self):
+        spec = self._ship("pack1_query-0007-kis.txt")
+        self.assertEqual(btc_filenames(spec, {"q7": "kis"}), {"q7": "pack1_query-0007-kis.csv"})
 
 
 if __name__ == "__main__":

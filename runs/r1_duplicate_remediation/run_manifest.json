@@ -1,0 +1,136 @@
+{
+ "rehearsal": "r1_duplicate_remediation (tail of r1_final_rehearsal)",
+ "built_at": "2026-08-18T19:04:42Z",
+ "git_head": "4c24d3db6bc20a8f189acc411c687877bf7ba575",
+ "lineage_label": "0.5240-standalone",
+ "upstream_rehearsal": "runs/r1_final_rehearsal",
+ "note": "retrieval was NOT re-run; arms/fusion/centring are inherited unchanged from the final rehearsal",
+ "media_roots": {
+  "AIC_KEYFRAME_DIR": "D:/aic_keyframes/keyframes",
+  "AIC_VIDEO_DIR": "D:/aic_videos/videos/video"
+ },
+ "official_ruler": {
+  "AIC_OFFICIAL_MANIFEST": "runs/a1_rehearsal/query_manifest.jsonl",
+  "AIC_EXPECTED_QUERIES": 81,
+  "AIC_OFFICIAL_MANIFEST_SHA256": "5b20dda086df8e9fdc3ec304849086a16ea753ecf86b2bc60eefc0640e6cbc93",
+  "is_btc_official": false,
+  "note": "rehearsal ruler, not the BTC package -- BTC has not issued it yet"
+ },
+ "inputs": {
+  "fused.csv": "98766f8f81ddb46f640fa38303bf3a1054057d8e96560f3ef5604a3d8d5cb8f3",
+  "fused_centered.csv": "ddd885e10cd191a86c1a89f875369d81dc97957c37624c233052dc3aee39d4a5",
+  "center_report.json": "e22fc3eea844e86ee39db45abd9e670e466b4011d9a9bde574451f2a7c62363a",
+  "reviewed_frames.csv": "c8e06656ae3973b08005d8a376e641e66dc3f0b038849b3ef8082135a9f5ae08",
+  "center_trace.csv": "5c931ea3329de860cfe068a2ff8a3340b23026787bbfcad7ee1fb37fc865db4a",
+  "review_sheet.csv": "4ed7097c8420b892ae9c9082d7d4056f3912ccf9792deb8375f84cb84584deaf",
+  "approval_ledger.json": "cd93f154faace76525f5f73dd455f2e33cba0b107ec088ad21af2907abd2c348",
+  "qa_answers.csv": "da9bcce75a549d645efdc61b7f9f013869cedcb7681291d833e63f72acdbdcdc"
+ },
+ "outputs": {
+  "collision_sheet.csv": "69f8bf8f5d7d0959ded1a9088d1b12efedd0ff2ed23cdfc42f4b42c0b98e9431",
+  "collision_summary.json": "a01a4e71885859df41dab7ef9165689e134f92b6c99bd2933428f82ea3f37dc0",
+  "f1_media_probe.json": "3f3a0603bff4b30119fd241b69fe309a665e27862bedad7a60fafbaf5ed767b0",
+  "f3_strategy_sim.json": "d55342447958115410e3e34074b52b6f93618834307a70a1281518e658ba6598",
+  "freeze_v2.json": "857425d7fbc538dbcc1014168d32b72e2ad9815ed6a7b12f1ef8f75a58d6379b",
+  "qa_answers_v2.csv": "da9bcce75a549d645efdc61b7f9f013869cedcb7681291d833e63f72acdbdcdc",
+  "qa_reconfirm.json": "902e340a0b162d5d485ef86472ee99888c0f5787532e9d5d34ca32fbba06f033",
+  "qa_review_log_v2.csv": "896d170e9a029afe99815ea2d94abd7ebc5764f67e7d65cf28da3c84edbba604",
+  "remediation_decisions.csv": "b46d3848a15bb827ddd5fc6365795220b14ae7803d161f6ad39515397fc4daff",
+  "remediation_ledger.json": "8866a09039c53928bcd6cbf17809048e529ee473cf5737030ac3428c2442d54b",
+  "reviewed_FINAL_v2.csv": "5b028211233a08b62fd67b685d33b5e0de4298cad0e084e2801cd6df5407586f",
+  "reviewed_frames_v2.csv": "c5b004c2337e4b224320760f4ea0156083bcd3485d21850ac4723a65b9878074",
+  "zip_spot_check_v2.json": "12998b1b4fb24202fde165f6890809c19bfc6768448b18ca823290229d6abcf8"
+ },
+ "pack": {
+  "submission.zip": "cee5bb1f04f09726fcf236c9f82693f544105b4f7995c1db84013a9e4a0db7ea",
+  "pack_verdict.json": "1119d1d9837e9c23c9aa50e901e32b996d8f7368a075d0502f13be655c03e002",
+  "restart_zip": "cee5bb1f04f09726fcf236c9f82693f544105b4f7995c1db84013a9e4a0db7ea"
+ },
+ "stages": [
+  {
+   "stage": "apply_answers",
+   "seconds": 0.276,
+   "exit_code": 0,
+   "peak_tree_ws_mb": 6.1,
+   "argv": [
+    "./.venv/Scripts/python.exe",
+    "scripts/aic_apply_answers.py",
+    "runs/r1_duplicate_remediation/reviewed_frames_v2.csv",
+    "runs/r1_duplicate_remediation/qa_answers_v2.csv",
+    "--query-manifest",
+    "runs/a1_rehearsal/query_manifest.jsonl",
+    "--require-complete",
+    "-o",
+    "runs/r1_duplicate_remediation/reviewed_FINAL_v2.csv"
+   ]
+  },
+  {
+   "stage": "prequal",
+   "seconds": 0.217,
+   "exit_code": 2,
+   "peak_tree_ws_mb": 6.1,
+   "argv": [
+    "./.venv/Scripts/python.exe",
+    "scripts/validate_submission.py",
+    "runs/r1_duplicate_remediation/reviewed_FINAL_v2.csv",
+    "--prequal",
+    "--strict-slots",
+    "--query-manifest",
+    "runs/a1_rehearsal/query_manifest.jsonl"
+   ]
+  },
+  {
+   "stage": "prequal",
+   "seconds": 2.798,
+   "exit_code": 0,
+   "peak_tree_ws_mb": 1183.7,
+   "argv": [
+    "./.venv/Scripts/python.exe",
+    "scripts/validate_submission.py",
+    "runs/r1_duplicate_remediation/reviewed_FINAL_v2.csv",
+    "--format",
+    "aic_ranked_csv",
+    "--prequal",
+    "--query-manifest",
+    "runs/a1_rehearsal/query_manifest.jsonl",
+    "--corpus-dir",
+    "data/aic_corpus_so400m_reshot",
+    "--expect-slots",
+    "100",
+    "--strict-slots"
+   ]
+  },
+  {
+   "stage": "pack",
+   "seconds": 4.425,
+   "exit_code": 0,
+   "peak_tree_ws_mb": 1302.7,
+   "argv": [
+    "./.venv/Scripts/python.exe",
+    "scripts/aic_pack_submission.py",
+    "runs/r1_duplicate_remediation/reviewed_FINAL_v2.csv",
+    "--manifest",
+    "runs/a1_rehearsal/query_manifest.jsonl",
+    "--out-dir",
+    "runs/r1_duplicate_remediation/pack",
+    "--zip",
+    "runs/r1_duplicate_remediation/pack/submission.zip"
+   ]
+  },
+  {
+   "stage": "validator_official",
+   "seconds": 0.267,
+   "exit_code": 0,
+   "peak_tree_ws_mb": 6.1,
+   "argv": [
+    "./.venv/Scripts/python.exe",
+    "scripts/validate_submission.py",
+    "runs/r1_duplicate_remediation/pack/submission.zip",
+    "--format",
+    "official_zip",
+    "--query-manifest",
+    "runs/a1_rehearsal/query_manifest.jsonl"
+   ]
+  }
+ ]
+}

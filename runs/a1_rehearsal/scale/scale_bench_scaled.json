@@ -1,0 +1,28 @@
+{
+ "corpus": "scaled",
+ "corpus_dir": "D:\\aic_scale_test\\aic_corpus_so400m_x352",
+ "n_queries": 30,
+ "warmup_s": 62.7,
+ "degraded_queries": 0,
+ "total_p50_ms": 2117.8,
+ "total_p95_ms": 3333.7,
+ "total_mean_ms": 2098.6,
+ "fusion_overhead_p50_ms": 1.1,
+ "arms": {
+  "arm1": {
+   "p50_ms": 138.5,
+   "p95_ms": 234.4,
+   "mean_ms": 153.3
+  },
+  "arm2": {
+   "p50_ms": 684.5,
+   "p95_ms": 1220.2,
+   "mean_ms": 719.3
+  },
+  "arm3": {
+   "p50_ms": 1255.4,
+   "p95_ms": 2138.7,
+   "mean_ms": 1224.9
+  }
+ }
+}

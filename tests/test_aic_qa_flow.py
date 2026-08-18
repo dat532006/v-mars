@@ -543,5 +543,92 @@ class ApplyAnswersTests(unittest.TestCase):
             self.assertEqual(mapping, {("q1", "v1", 200): "yes"})
 
 
+class MixedPackAnswerGateTests(unittest.TestCase):
+    """A BTC round is one pack of KIS + Q&A, and a KIS row is meant to be blank.
+
+    Before --query-manifest existed, apply_answers held every query to the
+    "answer must be non-empty" rule, so a mixed pack failed on its KIS rows and
+    the documented escape (--no-require-complete) also switched off the check
+    that catches a genuinely unanswered Q&A query.
+    """
+
+    def _write(self, sub: Path, review: Path) -> None:
+        with sub.open("w", encoding="utf-8", newline="") as f:
+            writer = csv.DictWriter(
+                f, fieldnames=["query_id", "rank", "video_id", "frame_id", "answer_text"]
+            )
+            writer.writeheader()
+            writer.writerows(
+                [
+                    {
+                        "query_id": "q1",
+                        "rank": "1",
+                        "video_id": "v1",
+                        "frame_id": "10",
+                        "answer_text": "",
+                    },
+                    {
+                        "query_id": "q2",
+                        "rank": "1",
+                        "video_id": "v2",
+                        "frame_id": "20",
+                        "answer_text": "",
+                    },
+                    {
+                        "query_id": "q3",
+                        "rank": "1",
+                        "video_id": "v3",
+                        "frame_id": "30",
+                        "answer_text": "",
+                    },
+                ]
+            )
+        with review.open("w", encoding="utf-8", newline="") as f:
+            writer = csv.DictWriter(
+                f, fieldnames=["query_id", "rank", "video_id", "frame_id", "answer"]
+            )
+            writer.writeheader()
+            writer.writerows(
+                [
+                    {
+                        "query_id": "q2",
+                        "rank": "1",
+                        "video_id": "v2",
+                        "frame_id": "20",
+                        "answer": "Ha Noi",
+                    }
+                ]
+            )
+
+    def test_kis_queries_do_not_trip_the_gate(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            sub, review, out = tmp_path / "s.csv", tmp_path / "r.csv", tmp_path / "o.csv"
+            self._write(sub, review)
+            _, incomplete = apply_answers(
+                sub, review, out, require_complete=True, answer_required_ids={"q2"}
+            )
+            self.assertEqual(incomplete, [])
+
+    def test_unanswered_qa_still_trips_the_gate(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            sub, review, out = tmp_path / "s.csv", tmp_path / "r.csv", tmp_path / "o.csv"
+            self._write(sub, review)
+            with self.assertRaises(IncompleteAnswersError) as caught:
+                apply_answers(
+                    sub, review, out, require_complete=True, answer_required_ids={"q2", "q3"}
+                )
+            self.assertEqual(caught.exception.query_ids, ["q3"])
+
+    def test_without_a_manifest_every_query_is_still_held_to_the_rule(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            sub, review, out = tmp_path / "s.csv", tmp_path / "r.csv", tmp_path / "o.csv"
+            self._write(sub, review)
+            _, incomplete = apply_answers(sub, review, out, require_complete=False)
+            self.assertEqual(incomplete, ["q1", "q3"])
+
+
 if __name__ == "__main__":
     unittest.main()

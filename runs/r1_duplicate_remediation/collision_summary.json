@@ -1,0 +1,11 @@
+{
+ "duplicates_in_fused_centered": 44,
+ "queries_affected_in_fused_centered": 28,
+ "duplicates_in_reviewed_frames": 43,
+ "queries_affected_in_reviewed_frames": 28,
+ "collision_groups_to_resolve": 42,
+ "collision_member_rows": 85,
+ "rows_with_both_images_on_disk": 85,
+ "rows_where_proposal_differs_from_current": 43,
+ "sheet": "C:/Users/Admin/Code/AI Challenge/runs/r1_duplicate_remediation/collision_sheet.csv"
+}

@@ -1,0 +1,20 @@
+{
+ "created_at": "2026-08-18T19:04:57Z",
+ "kind": "REHEARSAL — hardened tail of runs/r1_final_rehearsal. NOT a BTC submission.",
+ "supersedes_for_rehearsal_purposes": "runs/r1_final_rehearsal/FINAL_SUBMISSION_POINTER.json",
+ "supersede_note": "the earlier pointer stays valid as the record of the 18/8 final rehearsal; this one points at the same lineage with all 43 duplicate slots recovered",
+ "run_manifest": "runs/r1_duplicate_remediation/run_manifest.json",
+ "run_manifest_sha256": "361f8e0946824cd10f783a5065c8d7cd79b8a04fd781faddf2989bdc449652b6",
+ "freeze": "runs/r1_duplicate_remediation/freeze_v2.json",
+ "freeze_sha256": "857425d7fbc538dbcc1014168d32b72e2ad9815ed6a7b12f1ef8f75a58d6379b",
+ "reviewed_final": "runs/r1_duplicate_remediation/reviewed_FINAL_v2.csv",
+ "reviewed_final_sha256": "5b028211233a08b62fd67b685d33b5e0de4298cad0e084e2801cd6df5407586f",
+ "submission_zip": "runs/r1_duplicate_remediation/pack/submission.zip",
+ "submission_zip_sha256": "cee5bb1f04f09726fcf236c9f82693f544105b4f7995c1db84013a9e4a0db7ea",
+ "submission_zip_bytes": 50718,
+ "duplicate_slots": 0,
+ "upload_ready": true,
+ "official_manifest_path": null,
+ "official_manifest_sha256": null,
+ "official_manifest_note": "BLOCKED_EXTERNAL — BTC has not issued the official query package. On the night: repoint AIC_OFFICIAL_MANIFEST / AIC_EXPECTED_QUERIES / AIC_OFFICIAL_MANIFEST_SHA256 at the real package and regenerate this pointer."
+}

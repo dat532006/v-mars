@@ -1,0 +1,31 @@
+query_id,rank,video_id,from_frame,to_frame,delta,delta_seconds,shot_keyframes,shot_span_s,centered_margin_s,basis,verdict,note
+q14,26,L22_V025,13382,13322,-60,-2.0,3,5.134,2.0,structure/largest_delta,BETTER,off the cut by 2.0s inside a 5.134s shot; margin to nearest boundary now 2.0s
+q21,4,L29_V002,3629,3679,50,2.0,3,7.0,2.0,structure/largest_delta,BETTER,off the cut by 2.0s inside a 7.0s shot; margin to nearest boundary now 2.0s
+q22,18,L21_V019,25502,25442,-60,-2.0,5,12.3,2.0,structure/largest_delta,BETTER,off the cut by 2.0s inside a 12.3s shot; margin to nearest boundary now 2.0s
+q29,78,L29_V019,9375,9425,50,2.0,3,3.0,1.0,structure/largest_delta,WORSE,move consumed 67% of a 3.0s shot -- centred frame is a materially different moment
+q37,19,L26_V361,3250,3200,-50,-2.0,7,9.16,2.0,structure/largest_delta,BETTER,off the cut by 2.0s inside a 9.16s shot; margin to nearest boundary now 2.0s
+q38,23,L22_V004,12428,12488,60,2.0,5,12.8,2.0,structure/largest_delta,BETTER,off the cut by 2.0s inside a 12.8s shot; margin to nearest boundary now 2.0s
+q4,85,L26_V378,5053,5003,-50,-2.0,8,9.12,2.0,structure/largest_delta,BETTER,off the cut by 2.0s inside a 9.12s shot; margin to nearest boundary now 2.0s
+q43,43,L21_V001,12510,12450,-60,-2.0,7,18.167,2.0,structure/largest_delta,BETTER,off the cut by 2.0s inside a 18.167s shot; margin to nearest boundary now 2.0s
+q46,50,L29_V019,9375,9425,50,2.0,3,3.0,1.0,structure/largest_delta,WORSE,move consumed 67% of a 3.0s shot -- centred frame is a materially different moment
+q69,58,L26_V142,1792,1742,-50,-2.0,5,8.24,2.0,structure/largest_delta,BETTER,off the cut by 2.0s inside a 8.24s shot; margin to nearest boundary now 2.0s
+q28,92,L28_V024,988,986,-2,-0.08,3,0.08,0.0,structure/shortest_shot,EQUIVALENT,sub-half-second nudge (0.08s) inside a 0.08s shot; margin now 0.0s
+q47,77,L28_V024,988,986,-2,-0.08,3,0.08,0.0,structure/shortest_shot,EQUIVALENT,sub-half-second nudge (0.08s) inside a 0.08s shot; margin now 0.0s
+q8,41,L25_V083,6783,6781,-2,-0.08,3,0.08,0.0,structure/shortest_shot,EQUIVALENT,sub-half-second nudge (0.08s) inside a 0.08s shot; margin now 0.0s
+q12,36,L28_V001,218,219,1,0.04,3,0.08,0.04,structure/shortest_shot,EQUIVALENT,sub-half-second nudge (0.04s) inside a 0.08s shot; margin now 0.04s
+q12,97,L30_V096,688,689,1,0.04,3,0.08,0.04,structure/shortest_shot,EQUIVALENT,sub-half-second nudge (0.04s) inside a 0.08s shot; margin now 0.04s
+q2,13,L27_V013,11312,11313,1,0.04,3,0.08,0.04,structure/shortest_shot,EQUIVALENT,sub-half-second nudge (0.04s) inside a 0.08s shot; margin now 0.04s
+q41,13,L27_V003,422,421,-1,-0.04,3,0.08,0.04,structure/shortest_shot,EQUIVALENT,sub-half-second nudge (0.04s) inside a 0.08s shot; margin now 0.04s
+q41,53,L27_V008,412,411,-1,-0.04,3,0.08,0.04,structure/shortest_shot,EQUIVALENT,sub-half-second nudge (0.04s) inside a 0.08s shot; margin now 0.04s
+q41,57,L27_V009,422,421,-1,-0.04,3,0.08,0.04,structure/shortest_shot,EQUIVALENT,sub-half-second nudge (0.04s) inside a 0.08s shot; margin now 0.04s
+q41,82,L27_V012,412,411,-1,-0.04,3,0.08,0.04,structure/shortest_shot,EQUIVALENT,sub-half-second nudge (0.04s) inside a 0.08s shot; margin now 0.04s
+q1,90,L27_V007,986,989,3,0.08,5,0.2,0.08,structure/spread,EQUIVALENT,sub-half-second nudge (0.08s) inside a 0.2s shot; margin now 0.08s
+q10,93,L26_V017,5098,5130,32,1.28,3,2.24,0.96,structure/spread,BETTER,off the cut by 1.28s inside a 2.24s shot; margin to nearest boundary now 0.96s
+q11,10,L30_V095,5735,5724,-11,-0.44,3,3.32,0.44,gt/spread,EQUIVALENT,"both outside verified range [[2810, 2910]]; scoring-neutral for this query"
+q12,60,L24_V002,12541,12544,3,0.12,4,10.36,0.12,structure/spread,EQUIVALENT,sub-half-second nudge (0.12s) inside a 10.36s shot; margin now 0.12s
+q13,21,L21_V016,8715,8748,33,1.1,4,8.0,1.1,structure/spread,BETTER,off the cut by 1.1s inside a 8.0s shot; margin to nearest boundary now 1.1s
+q14,80,L30_V072,1646,1627,-19,-0.76,3,3.4,0.76,structure/spread,BETTER,off the cut by 0.76s inside a 3.4s shot; margin to nearest boundary now 0.76s
+q15,20,L27_V010,6172,6210,38,1.52,3,6.92,1.52,structure/spread,BETTER,off the cut by 1.52s inside a 6.92s shot; margin to nearest boundary now 1.52s
+q16,4,L26_V004,4803,4848,45,1.8,3,2.28,0.48,gt/spread,EQUIVALENT,"both outside verified range [[6057, 6157]]; scoring-neutral for this query"
+q17,46,L26_V160,6286,6272,-14,-0.56,4,5.68,0.56,structure/spread,BETTER,off the cut by 0.56s inside a 5.68s shot; margin to nearest boundary now 0.56s
+q18,98,L22_V018,7643,7601,-42,-1.4,3,4.567,1.4,structure/spread,BETTER,off the cut by 1.4s inside a 4.567s shot; margin to nearest boundary now 1.4s

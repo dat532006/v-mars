@@ -1,0 +1,67 @@
+{
+ "startup_first_health_s": null,
+ "startup_3of3_hot_s": 40.890695333480835,
+ "status": {
+  "arms": [
+   {
+    "name": "arm1",
+    "label": "VinAI EN → CLIP + objects",
+    "corpus_dir": "data\\aic_corpus",
+    "encoder": "clip",
+    "query_source": "en",
+    "query_chunking": "off",
+    "use_objects": true,
+    "corpus_loaded": true,
+    "encoder_loaded": true,
+    "load_error": ""
+   },
+   {
+    "name": "arm2",
+    "label": "VinAI EN → SigLIP2-so400m",
+    "corpus_dir": "data/aic_corpus_so400m_reshot",
+    "encoder": "auto",
+    "query_source": "en",
+    "query_chunking": "off",
+    "use_objects": false,
+    "corpus_loaded": true,
+    "encoder_loaded": true,
+    "load_error": ""
+   },
+   {
+    "name": "arm3",
+    "label": "raw VI → SigLIP2-so400m (chunked)",
+    "corpus_dir": "data/aic_corpus_so400m_reshot",
+    "encoder": "auto",
+    "query_source": "vi",
+    "query_chunking": "mean",
+    "use_objects": false,
+    "corpus_loaded": true,
+    "encoder_loaded": true,
+    "load_error": ""
+   }
+  ],
+  "corpora": {
+   "data\\aic_corpus": {
+    "rows": 177321,
+    "dim": 512,
+    "embed_space": "openai-clip-vit-b32",
+    "model_name": "",
+    "videos": 873
+   },
+   "data/aic_corpus_so400m_reshot": {
+    "rows": 177321,
+    "dim": 1152,
+    "embed_space": "siglip2-so400m-patch14-384",
+    "model_name": "google/siglip2-so400m-patch14-384",
+    "videos": 873
+   }
+  },
+  "objects_loaded": [
+   "data\\aic_corpus\\objects.jsonl"
+  ],
+  "media_videos": 873,
+  "translations_cached": 0,
+  "nmt_loaded": false,
+  "verify_hash": true
+ }
+}

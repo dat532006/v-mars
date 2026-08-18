@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "decoded_frames": [],
+  "signature": {
+    "alg": "HMAC-SHA256",
+    "key_id": "3553f575564a587f",
+    "value": "88ebc8a1c61e128a2c78712ab086809e41c364f0f9e50412daf654ffd8eb27df"
+  }
+}

@@ -434,3 +434,530 @@ Việc kỹ thuật còn nợ (ngoài delivery, không chặn PR):
 > Thứ tự mới: chạy thử trọn đường đêm 21/8 trên chính máy 32GB (arm2/arm3 cần so400m,
 > máy 4GB không nạp nổi) → kiểm giả thuyết "GT nằm ngoài lưới keyframe" (nó gating việc
 > dựng arm thứ tư) → re-shot `siglip2b`. `context_vi` và blind r2 xuống sau đợt 1.
+
+---
+
+# Phiên 18/8/2026 — máy 32 GB · V1–V5 của `18-8-32GB.md`
+
+> Mọi con số dưới đây đo trên **chính máy này** hôm 18/8, branch `Cuong/aic-prelim-r1`,
+> HEAD nền `4c24d3d`. Artifact ở `runs/a1_rehearsal/`, bảng thời gian máy đọc được ở
+> `runs/a1_rehearsal/stages.jsonl` (một dòng JSON mỗi chặng, do
+> `scripts/aic_stage_timer.py` ghi). Số xấu ghi cùng số đẹp.
+>
+> **Nền máy lúc đo:** Zalo và Chrome vẫn chạy (không tắt app của người dùng). Sentinel
+> `runs/latency/sentinel_a1_20260818.jsonl`, 1 660 mẫu. `b5_join.py` trên lượt bench:
+> câu chậm **không** trùng lúc máy bận (−9,7 điểm phần trăm) → lần này tranh CPU
+> **không** giải thích được đuôi; Zalo ăn 172,8 s CPU và Chrome 129,2 s trong cửa sổ đo,
+> nhưng không tương quan với câu chậm.
+
+## V1 — Cache offline · **PASS**
+
+```
+scripts/aic_warm_cache.py --check     exit 0
+  arm1  ClipTextEncoder (ViT-B-32-quickgelu)           ok 96,5 s
+  arm2  SiglipTextEncoder (siglip2-so400m-patch14-384) ok 14,4 s
+  arm3  SiglipTextEncoder (siglip2-so400m-patch14-384) ok  7,0 s
+  cache D:\hf-cache: 24,22 GB (+0,00 GB lượt này)  -> không thiếu gì, không tải gì
+scripts/aic_env_check.py              exit 0 — 7 ok · 5 warn · 0 fail
+```
+
+Rút mạng ra thì **cả ba arm vẫn khởi động được**. 5 WARN đều đã biết và không chặn:
+`AIC_OFFICIAL_MANIFEST` chưa trỏ gói BTC (chờ gói), chưa ghim sha manifest, chưa bật ba
+cờ offline trong shell mặc định, `AIC_VIDEO_DIR` chưa đặt trong shell đó (video **có**
+ở `D:/AIC_Videos/videos`), và offline-proof phải do `aic_warm_cache --check` trả lời —
+nó đã trả lời.
+
+## V2 — A0 canonical corpus + hash · **PASS (3/4 corpus; cái thứ tư không tồn tại)**
+
+`load_corpus(..., verify_hash=True)` trên máy này:
+
+| corpus | shape | dim | embed_space | videos | shots | hash |
+|---|---|---:|---|---:|---:|---|
+| `data/aic_corpus` | (177321, 512) | 512 | `openai-clip-vit-b32` *(loader gán)* | 873 | 80 760 | **PASS** |
+| `data/aic_corpus_siglip2b` | — | — | — | — | — | **KHÔNG TỒN TẠI** |
+| `data/aic_corpus_siglip2_so400m` | (177321, 1152) | 1152 | `siglip2-so400m-patch14-384` | 873 | 51 642 | **PASS** |
+| `data/aic_corpus_so400m_reshot` | (177321, 1152) | 1152 | `siglip2-so400m-patch14-384` | 873 | 80 776 | **PASS** |
+
+- **Đính chính plan:** `18-8-32GB.md` §V2 liệt kê 4 corpus, nhưng `aic_corpus_siglip2b`
+  **không có trên máy này** (`CURRENT_SYSTEM_ARCHITECTURE.md` §3.2 cũng chỉ liệt kê 3).
+  Không phải hỏng — chưa bao giờ được dựng ở đây. Việc "re-shot `siglip2b`" trong
+  `Brief_May32GB_17_21_8_2026.md` vì thế chưa có đầu vào.
+- Xác nhận suy luận của plan: `features_sha256` của `siglip2_so400m` và `so400m_reshot`
+  **trùng byte** (`34c698e0…`), chỉ `rows_sha256` khác (`d2a7abed…` vs `0604b3bf…`) →
+  reshot là **re-shot**, không phải re-embed.
+- **Canonical = `data/aic_corpus_so400m_reshot`**, đúng như `DEFAULT_ARMS` arm2/arm3 đang
+  trỏ. `aic_corpus_siglip2_so400m` **giữ nguyên**, không xoá.
+
+## V3 — A1 diễn tập trọn đường trên baseline · **PASS, `upload_ready: true`**
+
+Bộ query giả: `runs/btc_real/queries_kisqa.jsonl` (81 câu: 71 KIS + 10 Q&A).
+
+**Phải đánh số lại query id, và đây là một phát hiện, không phải thủ tục.** Id thật
+trong file là `r1q01…r3q35`; `backend/aic/submission.QUERY_ID_RE` chỉ nhận
+`[A-Za-z]{0,4}[0-9]{1,4}` nên `query_number('r1q01')` **raise** — bộ 81 câu này
+**không pack được nguyên trạng**. Đã ánh xạ `r1q01 -> q1 … r3q35 -> q81`
+(`runs/a1_rehearsal/id_map.json`) để mô phỏng đúng hình dạng gói BTC. Nội dung truy vấn
+không đổi một ký tự.
+
+**Đồng thời diễn tập luôn cái bẫy §2.0 của runbook:** cả lượt chạy dùng
+`AIC_OFFICIAL_MANIFEST=runs/a1_rehearsal/query_manifest.jsonl` + `AIC_EXPECTED_QUERIES=81`,
+tức **cơ chế đổi thước đo đã được chạy thật với một số khác 100** — packer in
+`official ruler: … @ 81 queries` và `/export` trả `expected_queries: 81`.
+
+### Bảng thời gian từng chặng (81 câu)
+
+| Chặng | Giây | exit | peak WS | peak commit |
+|---|---:|---:|---:|---:|
+| khởi động API + warmup -> `/status` 3/3 hot | **40,9** | — | — | — |
+| arm1 (CLI, nguội) | 33,8 | 0 | 2,00 GB | 4,07 GB |
+| arm2 (CLI, nguội) | 97,3 | 0 | 3,33 GB | 11,62 GB |
+| arm3 (CLI, nguội) | 105,8 | 0 | 3,34 GB | 11,88 GB |
+| fusion RRF k=3 | 0,3 | 0 | — | — |
+| `aic_provenance_probe.py` | 3,8 | 0 | — | — |
+| `aic_center_in_shot.py` | 0,8 | 0 | — | — |
+| `aic_apply_answers.py` (10 câu Q&A) | 0,3 | 0 | — | — |
+| prequal (`--expect-slots 100 --strict-slots`) | 3,0 | 0 | 1,46 GB | 2,24 GB |
+| pack + `pack_verdict.json` | 3,3 | 0 | 1,55 GB | 2,24 GB |
+| validator chính thức trên ZIP | 0,3 | 0 | — | — |
+| **tổng E2E đường CLI (không tính API)** | **248,7 s** | | | |
+| — đường UI: 81 lần `/search` | 162,0 | 0 | | |
+| — đường UI: `/export` gói đã gộp | 2,5 | 0 | | |
+| **tổng E2E đường UI (kể cả warmup)** | **205,4 s** | | | |
+
+Riêng service nóng, 81 câu, 3 arm + fusion (`aic_service_bench.py`):
+**p50 1 778,6 ms · p95 4 763,8 ms · max 17 510,5 ms · tổng 189,2 s · 0 degraded**.
+
+`/api/aic/status` ngay sau warmup: **3/3 `encoder_loaded=true`, `load_error` rỗng cả ba**,
+`corpora` có cả dim 512 (177 321 rows / 873 video) lẫn dim 1152 (177 321 / 873),
+`objects_loaded` có `data\aic_corpus\objects.jsonl`, `media_videos: 873`.
+
+> Ghi chú nhỏ trái với `CURRENT_SYSTEM_ARCHITECTURE.md` §9.2: `/health` **không** trả lời
+> trong lúc nạp. Warmup nằm trong lifespan startup nên uvicorn chưa bind cổng; lần
+> `/health` 200 đầu tiên và mốc 3/3 hot là **một**. Chỉ đúng khi `AIC_WARMUP=0`.
+
+### Nghiệm thu
+
+```
+runs/a1_rehearsal/pack/pack_verdict.json
+  upload_ready True · validator_valid True · coverage_ok True
+  provenance_valid True · manifest_is_official True
+  expected_queries 81 · manifest_queries 81 · decoded_frame_rows 0
+  zip_sha256 62b4a3d440237270412ad586d5b86dbec60fbade17db8149375f90aad016e40b
+```
+
+- pack lại từ cùng đầu vào cho **đúng cùng `zip_sha256`** -> ZIP byte-reproducible.
+- cổng đếm file thủ công (độc lập validator): `manifest=81 zip=81 -> PASS`.
+- ZIP: 81 file, không header, 100 dòng/câu, **không BOM**, video id không `.mp4`,
+  đáp án Q&A tiếng Việt có dấu qua UTF-8 nguyên vẹn (`L30_V072,1745,Hà Nội`).
+- `aic_provenance_probe.py`: **6/6 case đúng chỗ phải đúng**, 3,8 s.
+- `aic_center_in_shot.py`: **635/8 100 dòng** bị đẩy khỏi biên shot (<= 2,0 s), 0 dòng
+  TRAKE bị đụng — khớp con số trong docstring của chính script.
+
+### A. CLI hay UI — đã kiểm code **và** đã đo
+
+**UI thật sự bỏ qua center-in-shot.** `backend/api/aic_routes.py` và
+`backend/aic/submission.py` không có một call site nào tới `aic_center_in_shot`; `/export`
+dựng byte thẳng từ thứ tự người duyệt. Trên bộ 81 câu, đó là **635 dòng nằm trên biên
+shot** đi thẳng vào bài nộp — đúng loại frame BTC nói có thể loại dù đúng đoạn
+(`1:05:20`).
+
+**Và hai đường không cho cùng kết quả** — đo, không suy:
+
+| so sánh UI (`/search`+`/export`) với CLI (`aic_search`+`aic_fuse`) | |
+|---|---:|
+| cùng tập 100 item mỗi câu | **0/81 câu** |
+| trung bình số item khác nhau mỗi câu | **7,3 / 100** |
+| trùng rank-1 | 68/81 |
+| trùng tập top-5 | 47/81 |
+| trùng tập top-20 | **10/81** |
+
+Nguyên nhân nằm ở **kênh lexical, không phải kênh vector**: `ArmSpec.lexical_source` của
+arm1/arm2 là `"vector"` nên service đưa **tiếng Anh** vào boost BM25 metadata
+(`backend/aic/service.py:819-826`), trong khi CLI đi qua `query_lang.query_texts` vốn ưu
+tiên `query_vi` cho kênh lexical (`backend/aic/query_lang.py:73`). Metadata của BTC là
+**tiếng Việt**, và docstring của chính `query_texts` nói kênh lexical giữ `query_vi` là
+có chủ đích.
+
+> 🔴 **SỬA NGÀY 18/8 (chiều) — đoạn kết luận bên dưới của bản gốc đã sai chiều.**
+> Bản gốc viết: *"mọi điểm số đã đo của đội (0,5040 / 0,5240, bộ 88 câu, blind r1 0,1760)
+> đều là số của đường CLI; chất lượng đường UI chưa từng được chấm."* Đo lại bằng thí
+> nghiệm một biến cho thấy **ngược lại** — xem khối "SỬA" ngay sau đây. Giữ nguyên câu cũ
+> ở đây làm hồ sơ, không xoá.
+
+**Không đổi `DEFAULT_ARMS`** (plan cấm, và đổi cấu hình retrieval trong tuần thi mà chưa
+eval là đúng thứ plan cấm). Đường **từng được** coi là an toàn nhất cho đợt 1, diễn tập
+xong sáng 18/8:
+
+```
+UI duyệt -> /api/aic/export  (sinh runs/ui_export_*/reviewed_ranked.csv, giữ thứ tự người)
+         -> scripts/aic_center_in_shot.py trên chính file đó
+         -> scripts/aic_pack_submission.py
+```
+
+Đo được: center 0,9 s (**576 dòng** được đẩy khỏi biên shot), pack 5,7 s,
+`upload_ready: True`, `zip_sha256 f95a6e33…` (`runs/a1_rehearsal/pack_hybrid/`).
+
+> 🔴 **ĐƯỜNG NÀY ĐÃ BỊ BÁC BỎ chiều 18/8.** `center_in_shot` chạy **sau** khi người duyệt
+> phê duyệt sẽ ghi đè chính frame họ vừa duyệt. Đo trên bộ 81 câu:
+> **634/8 100 frame đã được người phê duyệt bị ghi đè**, và cả 634 dòng đều là dòng người
+> chủ động giữ frame máy (`runs/cli_pinned/afterward_verdict.json`).
+
+### A-bis. SỬA 18/8 chiều — drift CLI/UI: nguyên nhân đúng và chiều đúng
+
+Thí nghiệm một biến, `DEFAULT_ARMS` **không** bị sửa (chỉ `dataclasses.replace`), 12 câu:
+
+| cấu hình | so với `runs/a1_rehearsal/fused.csv` |
+|---|---|
+| control = `DEFAULT_ARMS` (arm1/arm2 lexical = EN) | **0/12** trùng thứ tự · mean 93,2/100 |
+| treatment = arm1/arm2 `lexical_source="vi"` | **12/12** trùng thứ tự · mean **100,0/100** |
+| CLI chạy với **file query standalone** vs ranking UI đã lưu | **12/12** trùng thứ tự · mean **100,0/100** |
+
+Cơ chế xác nhận đúng (`lexical_source` là toàn bộ drift), nhưng **chiều thì ngược**:
+
+- Điểm 0,5040 / 0,5240 sinh từ file **standalone** (`queries_btc_vi2en_vinai.jsonl` chỉ có
+  `query_en`, `queries_btc_vi.jsonl` chỉ có `query_vi` — `tongketfinaltest.md:266-268`).
+  Không có `query_vi` thì `query_texts` **buộc** phải lấy EN cho kênh lexical.
+- ⇒ **Đường UI/service mới là đường tái lập đúng lineage 0,5240.** `lexical_source="vector"`
+  đúng như docstring của nó nói.
+- ⇒ `runs/a1_rehearsal/fused.csv` (artifact "baseline READY" của A1) chạy trên
+  `queries_pack.jsonl` **hai cột**, nên CLI tự chuyển lexical sang tiếng Việt — một cấu hình
+  **chưa từng được chấm ở mức 3 arm**. Bằng chứng duy nhất: ablation 1 arm so400m
+  **0,4240 (lexical VI) vs 0,4260 (lexical EN)** — hơi tệ hơn.
+
+**Hệ quả vận hành:** đề BTC thật sẽ có tiếng Việt, và nếu ta tự dịch sang một file **hai
+cột** rồi chạy CLI thì kênh lexical âm thầm đổi. Muốn tái lập lineage 0,5240 thì phải tách
+thành **file standalone** cho arm1/arm2 (chỉ `query_en`) và arm3 (chỉ `query_vi`).
+
+### A-ter. HƯỚNG MỚI — ĐANG KHẢO SÁT / ĐÃ CÓ PLAN, CHƯA TRIỂN KHAI
+
+Không chạy `center_in_shot` sau khi người phê duyệt. Kiến trúc đích:
+
+```
+CLI retrieval (authority)
+  -> center suggestion (KHÔNG phải transformation)
+  -> người phê duyệt tường minh
+  -> approved_frame_id bất biến
+  -> reviewed_FINAL.csv đóng băng + sha256
+  -> CLI pack
+```
+
+Seam ưu tiên: **register ranking CLI thành review snapshot của backend (`cli_pinned`)** để
+giữ nguyên cổng snapshot/stale/provenance, thay vì frontend tự đọc CSV rồi bịa snapshot.
+
+Đã prototype và đo hôm nay (`runs/cli_pinned/`, không chạm file production):
+
+| thí nghiệm | kết quả |
+|---|---|
+| CLI → tầng review, exact top-100 | **81/81 câu · 0 dòng lệch · 13,56 s**, không chạy retrieval |
+| nạp 635 gợi ý centring lên 8 100 slot | **0 dòng đổi ranking · 0 dòng đổi frame hoạt động** |
+| 3 case phê duyệt (original / center / decoded_manual) → ZIP thật | `upload_ready: true`, **0/8 100 dòng bị đổi**, mapped 8100 / synthetic 0 |
+| frame gõ tay chưa attest | bị chặn đúng: `synthetic 1`, `upload_ready false` |
+| CLI packer vs `/export` trên cùng quyết định | **trùng byte** `zip_sha256 4e7de581…`; packer đã ghi `ranked_sha256` = hash freeze |
+| chạy centring **sau** phê duyệt | **634 frame người đã duyệt bị ghi đè** |
+
+Chi tiết + toàn bộ bằng chứng:
+[`docs/Reports/CLI_Pinned_Human_Review_Investigation_2026-08-18.md`](CLI_Pinned_Human_Review_Investigation_2026-08-18.md)
+Plan triển khai:
+[`docs/Reports/CLI_Pinned_Human_Review_Implementation_Plan_2026-08-18.md`](CLI_Pinned_Human_Review_Implementation_Plan_2026-08-18.md)
+
+```
+IMPLEMENTATION: NOT STARTED
+AWAITING PLAN REVIEW / LEADER APPROVAL
+```
+
+**Khuyến nghị cho đợt 1 không phải là triển khai kiến trúc trên.** Lỗ hổng 634 dòng đóng
+được bằng **0 dòng code** — chỉ đổi thứ tự hai bước đã có:
+
+```
+SAI :  fused.csv -> người duyệt -> export -> center_in_shot -> pack
+ĐÚNG:  fused.csv -> center_in_shot -> người duyệt -> pack
+```
+
+Đường CLI A1 vốn **đã** đúng thứ tự này; chỉ đường lai UI ở trên là sai. Centring cũng
+**idempotent** (chạy lại trên file đã center: `0 nudged`), nên thứ tự mới tự bảo vệ.
+
+Ba câu để Leader quyết: (1) chốt đổi thứ tự center/review cho đợt 1; (2) có thêm
+`--expect-ranked-sha256` cho packer trước 21/8 không (rẻ, không đụng UI); (3) Phase 1
+(pin + pinned mode) làm sau đợt 1 hay cố kịp 21/8.
+
+### B. Gộp gói nhiều người duyệt — runbook §4.0 `PENDING_MANUAL` -> **đã chạy thật**
+
+- `npm test` (frontend, `node --test`): **80 passed / 0 failed**, gồm cả suite `packFile`.
+- Diễn tập thật: 81 câu chia cho **3 operator**, mỗi người một file pack, gộp bằng **chính
+  `frontend/src/aic/packFile.ts`** (`node runs/a1_rehearsal/merge_packs.mjs`, Node 24 tự
+  strip type — không viết lại logic merge bằng Python):
+
+```
+pack_op1.json: incoming=27 added=27 conflicts=0 replaced=0
+pack_op2.json: incoming=27 added=27 conflicts=0 replaced=0
+pack_op3.json: incoming=27 added=27 conflicts=0 replaced=0
+merged pack: 81 query(ies)     deterministic bytes on reversed input: true
+```
+
+- Gói đã gộp đưa thẳng vào `/api/aic/export`: **`upload_ready: True`**, coverage 81/81,
+  `missing_queries: []`, `zip_sha256 bd30150c…`, `decoded_frames_refused: []`.
+  -> **cơ chế gộp gói không còn là giả định.** Vẫn chưa diễn tập với 3 người thật trên 3
+  máy thật; phần chưa chạy còn lại chỉ là thao tác người.
+
+**Một giới hạn cứng phát hiện khi đọc code, phải nói cho operator trước 21/8:**
+`canonicalQuery` (`frontend/src/aic/packFile.ts:112`) **bỏ**
+`picked_frame`/`picked_frame_ids`, nên frame người duyệt chọn qua filmstrip A4 **không
+sống sót qua file pack**. Kể cả nếu nó sống sót, `DECODE_LEDGER` là ledger **trong RAM
+của chính tiến trình** đang chạy (`backend/aic/provenance.py:138`), nên frame do máy B
+giải mã không thể được máy A chứng thực. Kết luận vận hành: **người duyệt phụ không dùng
+nút `load ±2s` (A4)**; nếu cần frame-exact thì máy giữ quyền nộp phải tự mở filmstrip lại
+cho đúng frame đó.
+
+## V4 — P2 thử tải 3,52× · **gate PASS, nhưng đọc kỹ phần nhiễu**
+
+Corpus rác đo tải ở `D:\aic_scale_test\` (đã **xoá** sau khi đo, đúng plan):
+tile `features.npy` của `so400m_reshot` lên **624 170 dòng** (3,52×), giữ nguyên 873
+video id, mỗi vòng lặp được cấp block `frame_idx`/`shot_id`/`n` riêng để `load_corpus`
+không từ chối trùng danh tính. `features` 2,88 GB float32, 281 217 shot,
+`load_corpus(..., verify_hash=True)` **PASS**. arm1 **giữ nguyên** corpus CLIP thật —
+đúng thiết kế candidate. `DEFAULT_ARMS` không bị đụng: service được dựng bằng tuple
+`ArmSpec` riêng (`runs/a1_rehearsal/scale_test.py`).
+
+| 30 câu, EN gõ sẵn | arm1 p50 | arm2 p50 | arm3 p50 | **fusion tổng p50** | p95 | peak WS | peak commit |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| baseline 177 321 dòng | 152,2 ms | 650,7 ms | 1 231,8 ms | **2 339,2 ms** | 9 408,5 | 4,58 GB | 12,94 GB |
+| 3,52× — lượt 1 | 187,4 ms | 971,8 ms | 1 767,7 ms | **2 986,4 ms** | 5 531,6 | 7,26 GB | 15,23 GB |
+| 3,52× — lượt 2 | 138,5 ms | 684,5 ms | 1 255,4 ms | **2 117,8 ms** | 3 333,7 | 7,43 GB | 15,22 GB |
+
+```
+GATE p50 fusion <= 3 000 ms   PASS  (2 986,4 và 2 117,8 — cả hai lượt)
+GATE peak       <= 20 GB      PASS  (7,4 GB working set; 15,2 GB commit)
+```
+
+**Đừng đọc 2 986 ms như một biên an toàn 14 ms.** Hai lượt trên **cùng một corpus** lệch
+nhau **1,41×** — đúng dạng nhiễu theo đợt của B5, và biên độ nhiễu **lớn hơn hiệu ứng
+đang đo**. Số end-to-end 30 câu không phân giải nổi chênh lệch 1,3×.
+
+### Tách chi phí arm — đo trực tiếp, không suy từ end-to-end
+
+`runs/a1_rehearsal/arm_decomposition.py`: encode văn bản qua đúng tower đó (không phụ
+thuộc N) rồi gọi đúng `retrieve_candidates` với vector đã encode sẵn (phụ thuộc N),
+30 câu × 3 lượt.
+
+| kênh | encode p50 | retrieve @177k | retrieve @624k | tỉ lệ | **dịch** |
+|---|---:|---:|---:|---:|---:|
+| arm2 (EN, chunking off) | **409,6 ms** | 23,5 ms | 63,0 ms | 2,68× | **0 ms** |
+| arm3 (VI, chunking mean) | **856,7 ms** | 23,4 ms | 58,9 ms | 2,52× | **0 ms** |
+
+**Trả lời thẳng câu hỏi của plan §V4:** *không mili-giây nào* trong arm3 là dịch. arm3
+khai `query_source="vi"` và đưa tiếng Việt thô vào tower Việt-được; service chỉ chạm NMT
+cho arm **cần tiếng Anh mà không có** bản dịch gõ tay/precompute. Chi phí VinAI
+~13,4 s/câu nằm **ngoài** cửa sổ nộp, không nằm trong arm.
+
+Cái thật sự tốn là **encode text trên CPU**, và nó **không tăng theo N**. Tăng corpus
+177k -> 624k tốn thêm khoảng **+36 ms/arm ~ +72 ms/câu**. Nói cách khác: **kích thước
+corpus union gần như miễn phí; tower SigLIP2 trên CPU mới là toàn bộ hoá đơn.** Kết luận
+cho Gate 2 ngày 20/8: **union 3,52× sẽ không làm vỡ gate latency**, và nếu cần nhanh hơn
+thì chỗ phải tối ưu là encode/precompute vector truy vấn, không phải cắt corpus.
+
+## V5 — Nền tảng / định dạng chính thức · **BLOCKED_EXTERNAL (chưa có artifact BTC)**
+
+Đã soi filesystem + `git fetch`: **chưa có** tài khoản/nền tảng, sample submission,
+validator của BTC, gói query thật, manifest chính thức, hay tên file thật.
+`docs/Competition/` chỉ có đề 2025 (`btc_queries_2025/R1..R3.txt`) và biên bản tập huấn.
+`origin/develop` không có commit mới mang artifact BTC.
+
+Những gì **đã đóng được mà không cần BTC**:
+
+| Cần từ công bố | Trạng thái hôm nay |
+|---|---|
+| `AIC_EXPECTED_QUERIES` không được để 100 | **Cơ chế đã chạy thật với 81** suốt lượt A1, cả CLI lẫn `/export`. Không phải sửa code, chỉ đặt env trước khi khởi động server |
+| Quy ước tên file CSV | `OFFICIAL_NAME_RE` vẫn là guess 2025. Validator đã nhận tên BTC qua `--query-files` (commit `50e29ed`) — **nhưng packer chưa sinh được tên đó**. Đã vá hôm nay |
+| Thư mục `submission/` trong ZIP | đúng, đã kiểm trên ZIP thật |
+| Trần 100 dòng / không header | code đang ép; **chưa được BTC xác nhận cho 2026** (`btc_questions` P2-2) |
+| Trần 100 ký tự đáp án Q&A | code đang ép; chưa xác nhận 2026 |
+| UTF-8 / BOM | pack không BOM; validator cảnh báo nếu có BOM |
+| video id không `.mp4` | exporter từ chối `.mp4`, đã kiểm |
+| frame hay millisecond | **đóng** — BTC nói sơ tuyển chỉ frame, ±1 vẫn đúng (16/8) |
+| số câu + cơ cấu | BTC nói đợt 1 **20–25 câu** (~15 KIS / 4 Q&A / 1 TRAKE) — lời nói, chưa có file |
+| validator riêng của BTC | BTC nói **có phát** (`1:35:23`); **chưa thấy trên máy** -> chưa chạy đối chiếu được |
+
+**Lỗ đã bịt hôm nay:** BTC nói tên file đáp án phải khớp tên file đề, **kể cả tiền tố
+đợt** (`pack1_…`, `2:12:06`). Validator đã biết nhận tên đó; nhưng
+`aic_pack_submission.py` **chỉ sinh được `query-<N>-<type>.csv`** — nghĩa là nếu gói BTC
+có tiền tố thì đêm 21/8 phải **sửa code** mới nộp đúng tên. Đã thêm `--query-files` cho
+packer (lấy tên từ chính file đề BTC) và diễn tập với 81 file đề giả mang tiền tố
+`pack1_`:
+
+```
+wrote 81 file(s) -> submission/pack1_query-1-kis.csv …        upload_ready True
+validator --query-files       : OK VALID -- 8100 rows
+validator KHÔNG --query-files : INVALID -- 82 errors   <- vẫn fail-closed, đúng
+```
+
+## Cổng đã chạy trong phiên
+
+| cổng | kết quả |
+|---|---|
+| `ruff check backend/ scripts/ pipelines/ tests/` | **All checks passed**, exit 0 |
+| `ruff format --check` (cùng scope) | **192 files already formatted**, exit 0 |
+| `python -m compileall backend scripts pipelines` | exit 0 |
+| `pytest -q` | **905 passed, 1 skipped, 385 subtests**, 189,58 s, exit 0 |
+| `sha256sum -c runs/EVIDENCE_SHA256.txt` | **520/520 OK** — không file nào tôi sửa nằm trong cây evidence |
+| frontend `npm test` (`node --test`) | **80 passed, 0 failed** |
+
+## Trạng thái Phase D/E (dense candidate)
+
+`data/aic_corpus_dense1s`, `runs/dense1s/decode_manifest.jsonl`,
+`runs/dense1s/reshot_sweep.json`, `data/map-keyframes-dense`: **cả bốn đều ABSENT**.
+
+```
+BLOCKED_EXTERNAL: waiting for dense artifact from 24GB machine
+```
+
+Baseline: **READY** — `upload_ready: true` đã đạt trên cả hai đường, trên chính máy nộp bài.
+
+---
+
+# Checkpoint 18/8/2026 — diễn tập cuối baseline Round 1 · **GO**
+
+Chi tiết đầy đủ (plan + execution + evidence + finding) nằm trong **một** file:
+[`docs/Reports/Round1_Baseline_Final_Rehearsal_2026-08-18.md`](Round1_Baseline_Final_Rehearsal_2026-08-18.md).
+Mục dưới chỉ là checkpoint, không phải bản sao.
+
+```
+BASELINE ROUND 1 WORKFLOW = GO      (9/9 cổng P0 PASS bằng chạy thật)
+```
+
+**Lineage đã chạy lại cho đúng:** `0.5240-standalone` — arm1/arm2 đọc file
+**chỉ có `query_en`**, arm3 đọc file **chỉ có `query_vi`** (+ `--query-chunking mean`),
+RRF k=3, top=100. `DEFAULT_ARMS` **không** bị đụng.
+Đây là điểm khác cốt lõi so với `runs/a1_rehearsal/fused.csv` cũ (chạy trên file
+merged EN+VI): hai artifact lệch **6460/8100 dòng**, **0/81** câu trùng thứ tự.
+Từ nay diễn tập nào cũng phải sinh ranking bằng layout standalone.
+
+| artifact | path | sha256 |
+|---|---|---|
+| run manifest | `runs/r1_final_rehearsal/run_manifest.json` | `f65e3317…` |
+| reviewed_FINAL | `runs/r1_final_rehearsal/reviewed_FINAL.csv` | `72b2f211…` |
+| freeze | `runs/r1_final_rehearsal/freeze.json` | `fbe988bc…` |
+| submission ZIP | `runs/r1_final_rehearsal/pack/submission.zip` | `d37b1ab7…` |
+| pointer | `runs/r1_final_rehearsal/FINAL_SUBMISSION_POINTER.json` | `d6f3df12…` |
+
+**Tóm tắt P0.** P0-1 lineage · P0-2 manifest/argv/SHA · P0-3 center **trước**
+review (586/8100 nudged, idempotent) · P0-4 trace original→center (586/586) ·
+P0-5 Q&A frame-first (10/10) · P0-6 freeze · P0-7 pack đúng artifact freeze
+(`ranked_sha256` == freeze) · P0-8 `upload_ready: true`, official validator
+0 error 0 warning · P0-9 ZIP so với quyết định người: **0 mismatch** trên 8100
+dòng + 6 quyết định + 10 Q&A. Tổng thời gian máy: **263,8 s** cho 81 câu, đỉnh
+RAM 3,3 GB.
+
+**Center semantic audit** (30 case; máy không có ảnh keyframe/video BTC nên là
+audit **cấu trúc + GT**, không phải thị giác): BETTER 14 / EQUIVALENT 14 /
+WORSE 2 (cùng **một** move vật lý, đã revert). Quét GT toàn bộ 586 move:
+**1 MISS→HIT** (q8 r1 `L30_V017` 2986→3010), **0 HIT→MISS**.
+
+**Q&A:** 10/10 đúng thứ tự; sha `reviewed_frames.csv` không đổi trong lúc gõ đáp án.
+**Restart:** repack từ tiến trình mới ra ZIP **trùng byte**, frozen sha không đổi.
+
+**Multi-reviewer:** `NOT_RUN` — thuật toán merge đã có evidence từ trước, phần
+thiếu là handoff của 3 người thật trên 3 máy thật.
+**Dense (C-P0-1):** `BLOCKED_EXTERNAL`, `data/aic_corpus_dense1s` và `runs/dense1s`
+vẫn ABSENT. **Decoded restart (C-P0-2):** `NOT_APPLICABLE` (mapped-only,
+`decoded_frame_rows: 0`).
+
+### Bốn việc phải làm trước đêm thi (từ finding của lượt này)
+
+| # | Việc | Vì sao |
+|---|---|---|
+| F6 | Thêm vào runbook: đặt `AIC_OFFICIAL_MANIFEST` + `AIC_EXPECTED_QUERIES` + `AIC_OFFICIAL_MANIFEST_SHA256` trước khi pack | packer **từ chối chạy** (exit 2, không ghi byte nào) nếu manifest không phải manifest chính thức đang cấu hình |
+| F3 | Sau prequal, đếm dòng `WARN: … duplicate (video_id, frame_id)` | `aic_center_in_shot.py` làm trùng slot: 0 trước centering → **44** sau (28 câu), còn **43** sau khi người duyệt thu lại 1. **P1, chưa fix production** — fix đề xuất nằm ở report §N |
+| F4 | Kỷ luật "chốt frame → mới gõ đáp án", ghi `qa_review_log.csv` | đã kiểm nốt tầng CLI: đổi frame sau khi gõ đáp án ⇒ `aic_apply_answers.py` exit **0**, không cảnh báo, vẫn đóng gói đáp án cũ |
+| F5 | `freeze.json` không được ghim hash của `run_manifest.json` (file này còn lớn lên) | hash lệch đọc y như "freeze hỏng" lúc 2h sáng; ghim bản chụp hoặc bỏ trường đó |
+
+**F1 (giới hạn, không phải lỗi):** máy này không có ảnh keyframe/video BTC, và
+deep link YouTube chỉ có độ phân giải **1 giây** — 212/586 cú dịch có hai link
+trỏ cùng một giây. Truy ngược **frame** thì đủ (đã revert thật 3 lần), nhưng
+*nhìn để phán xử* thì không. Muốn gỡ: cần video/keyframe cục bộ.
+
+### EXACT NEXT ACTION
+
+1. Leader chốt **F3**: có sửa `aic_center_in_shot.py` để khử trùng slot không
+   (P1, đổi hành vi script production ⇒ cần chốt trước khi ai đó tự sửa).
+2. Đưa **F6** và **F3-check** vào runbook đêm thi.
+3. Khi BTC phát gói chính thức: trỏ lại ba biến `AIC_OFFICIAL_*`, chạy lại chuỗi
+   trên query BTC thật, **sinh pointer mới** (`official_manifest_*` hiện là `null`).
+4. Dense: vẫn chờ artifact máy 24 GB. Không có nó thì Round 1 chạy baseline.
+5. Pinned UI Phase 1/2/3: **NOT STARTED**, vẫn chờ Leader duyệt plan.
+
+---
+
+# Checkpoint 18/8/2026 (tối) — Verification pass #2 · **GO giữ nguyên**
+
+Chi tiết ở [`Round1_Baseline_Final_Rehearsal_2026-08-18.md` §R](Round1_Baseline_Final_Rehearsal_2026-08-18.md#r-verification-pass-2--1882026-1905-utc).
+Mục này chỉ ghi những chỗ checkpoint bên trên **nói sai** và đã được đính chính.
+
+```
+BASELINE ROUND 1 WORKFLOW = GO          (không cổng P0 nào bị bác bỏ)
+F3 = CLOSED_OPERATIONALLY_FOR_R1        (tail rehearsal 44 → 0 slot trùng)
+F3 PRODUCTION BUG = OPEN_POST_R1        (center_in_shot vẫn vi phạm invariant)
+CLI_PINNED_HUMAN_REVIEW_PLAN = READY_FOR_IMPLEMENTATION_AFTER_ROUND1
+```
+
+### Ba đính chính bắt buộc
+
+**1. F3 — bản vá đề xuất ở checkpoint trên là SAI.** "Fix đề xuất nằm ở report §N"
+(dùng tập `used`) đã bị runtime bác bỏ: nó hạ 44 → **24** slot trùng, **không về 0**.
+Lý do có tính cấu trúc — tập `used` chỉ ràng buộc dòng **có dịch**, mà cả 43 nhóm va
+chạm đều chứa ít nhất một dòng **đứng yên**. Đừng implement nguyên văn.
+Bản vá đúng phải nhìn ở mức **nhóm** (đo: 0 trùng **và** giữ được cú dịch có lợi ở q8).
+
+**2. F1 — máy NÀY CÓ media.** Câu "máy này không có ảnh keyframe/video BTC" ở
+checkpoint trên **sai**: đó là đường dẫn mặc định của repo, không phải máy này.
+Thực tế `D:/aic_keyframes/keyframes` **873/873** thư mục ảnh và
+`D:/aic_videos/videos/video` **873/873** mp4. 586/586 cú dịch giải được ra hai ảnh
+JPEG thật; **212/212** cú dịch "cùng một giây" có hai ảnh **khác byte** ⇒ phân biệt
+được bằng mắt. F1 chuyển từ *thiếu media* thành *thiếu bước khai `AIC_KEYFRAME_DIR`
++ `AIC_VIDEO_DIR` trong runbook*.
+
+**3. Bảng "4 việc trước đêm thi" — F3 đổi từ "đếm WARN" thành cổng cứng.**
+Chỉ đếm dòng WARN là không đủ: người duyệt lượt trước đã xử nhóm đầu bảng của q8 và
+**bỏ sót nhóm thứ hai của cùng câu đó** (rank 10/90). Quy trình đúng: liệt kê **mọi**
+nhóm → người xử hết → `duplicate_count == 0` → mới freeze.
+
+### Artifact của pass #2 — `runs/r1_duplicate_remediation/`
+
+| | sha256 |
+|---|---|
+| `reviewed_FINAL_v2.csv` | `5b028211…` |
+| `freeze_v2.json` | `857425d7…` (`run_manifest_sha256` cố ý `null` — sửa F5) |
+| `pack/submission.zip` | `cee5bb1f…`, 50 718 byte, `upload_ready: true` |
+| `run_manifest.json` | `361f8e09…` |
+| `FINAL_SUBMISSION_POINTER.json` | `d67e3c94…` |
+
+Kết quả: 44 → **0** slot trùng · 42 nhóm / 85 dòng quyết định · **0** dòng ngoài nhóm
+bị thay · **0** trùng bên trong ZIP · ZIP so quyết định người **0 mismatch** (8100 dòng
++ 85 quyết định + 10 Q&A) · prequal **0** dòng WARN duplicate (trước: 43) · official
+validator 0 error 0 warning · repack trùng byte · 12 câu GT **không câu nào thụt hạng**.
+Đuôi quy trình: **7,7 s**.
+
+Pointer cũ `runs/r1_final_rehearsal/FINAL_SUBMISSION_POINTER.json` (`d6f3df12…`) **vẫn
+là** hồ sơ diễn tập 18/8; pointer mới ghi `supersedes_for_rehearsal_purposes` trỏ về nó.
+Cả hai vẫn `official_manifest_* = null` — BTC chưa phát gói.
+
+### Runbook đêm thi — **năm** biến, không phải ba
+
+```powershell
+$env:AIC_OFFICIAL_MANIFEST        = "<manifest BTC>"        # thiếu ⇒ packer exit 2
+$env:AIC_EXPECTED_QUERIES         = "<số câu BTC>"
+$env:AIC_OFFICIAL_MANIFEST_SHA256 = "<sha256 file đó>"
+$env:AIC_KEYFRAME_DIR             = "D:/aic_keyframes/keyframes"   # thiếu ⇒ duyệt mù 36% cú dịch
+$env:AIC_VIDEO_DIR                = "D:/aic_videos/videos/video"
+```
+
+### EXACT NEXT ACTION (thay mục cùng tên ở checkpoint trên)
+
+1. **Leader chốt Phase 3**: 3a human-only rồi dừng, hay làm tiếp 3b auto-resolver?
+   (Câu hỏi cũ "có sửa `aic_center_in_shot.py` không" đã hết nghĩa — bản vá đề xuất
+   sai, và Round 1 không cần sửa production nữa.)
+2. Đưa **5 biến env** + bước **liệt kê nhóm va chạm** vào runbook đêm thi.
+3. BTC phát gói chính thức ⇒ trỏ lại 3 biến `AIC_OFFICIAL_*`, chạy lại chuỗi,
+   **sinh pointer mới**.
+4. Dense: vẫn `BLOCKED_EXTERNAL`, chờ máy 24 GB.
+5. Pinned UI: plan đã `READY_FOR_IMPLEMENTATION_AFTER_ROUND1`, implementation
+   **NOT STARTED** — không bật pha nào trước Round 1.
