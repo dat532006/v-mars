@@ -56,6 +56,7 @@ import argparse
 import csv
 import json
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -85,10 +86,28 @@ RANKED_COLUMNS = ["query_id", "rank", "video_id", "frame_id", "answer_text"]
 DEFAULT_MAX_SHIFT_S = 2.0
 
 
-def shot_centers(
-    corpus_dir: str | Path, *, max_shift_s: float = DEFAULT_MAX_SHIFT_S
-) -> dict[tuple[str, int], int]:
-    """``{(video_id, frame_idx): safer frame_idx}`` for boundary keyframes.
+@dataclass(frozen=True)
+class ShotIndex:
+    """Everything ``rows.jsonl`` says about where a frame sits in its shot.
+
+    ``shot_centers`` only ever needed the first field. The rest exists so a
+    ``--report`` can say *how far* a move went in seconds and *how much room* the
+    shot had — the two numbers that decide whether a nudge was harmless or moved
+    the answer to a different moment (see ``scripts/aic_center_audit.py``).
+    """
+
+    #: ``{(video_id, frame_idx): safer frame_idx}`` — the suggestion itself.
+    centers: dict[tuple[str, int], int]
+    #: ``{(video_id, frame_idx): pts_time}``
+    pts: dict[tuple[str, int], float]
+    #: ``{(video_id, frame_idx): shot_id}``
+    shot_of: dict[tuple[str, int], int]
+    #: ``{(video_id, shot_id): last pts - first pts}``
+    span: dict[tuple[str, int], float]
+
+
+def shot_index(corpus_dir: str | Path, *, max_shift_s: float = DEFAULT_MAX_SHIFT_S) -> ShotIndex:
+    """Shot geometry plus ``{(video_id, frame_idx): safer frame_idx}``.
 
     Only the **first and last** keyframe of each shot are remapped, and only to
     the nearest *interior* keyframe of that same shot, and only when that costs
@@ -143,12 +162,19 @@ def shot_centers(
                 )
 
     centers: dict[tuple[str, int], int] = {}
-    for (video_id, _shot_id), members in shots.items():
+    pts_by_frame: dict[tuple[str, int], float] = {}
+    shot_of: dict[tuple[str, int], int] = {}
+    span: dict[tuple[str, int], float] = {}
+    for (video_id, shot_id), members in shots.items():
+        members.sort()
+        for pts, frame_idx in members:
+            pts_by_frame[(video_id, frame_idx)] = pts
+            shot_of[(video_id, frame_idx)] = shot_id
+        span[(video_id, shot_id)] = round(members[-1][0] - members[0][0], 3)
         # A shot with 2 or fewer keyframes is all boundary and has no interior
         # to step into.
         if len(members) <= 2:
             continue
-        members.sort()
         interior = members[1:-1]
         for pts, frame_idx in members:
             if (pts, frame_idx) in interior:
@@ -159,15 +185,30 @@ def shot_centers(
             )
             if shift <= max_shift_s:
                 centers[(video_id, frame_idx)] = target
-    return centers
+    return ShotIndex(centers=centers, pts=pts_by_frame, shot_of=shot_of, span=span)
+
+
+def shot_centers(
+    corpus_dir: str | Path, *, max_shift_s: float = DEFAULT_MAX_SHIFT_S
+) -> dict[tuple[str, int], int]:
+    """Just the suggestion map — the signature callers had before ``ShotIndex``."""
+    return shot_index(corpus_dir, max_shift_s=max_shift_s).centers
 
 
 def center_rows(
     rows: list[dict[str, str]],
     query_types: dict[str, str],
     centers: dict[tuple[str, int], int],
+    *,
+    index: ShotIndex | None = None,
 ) -> tuple[list[dict[str, str]], list[dict]]:
-    """Return ``(rewritten rows, moves)``. Row count, order and ranks are kept."""
+    """Return ``(rewritten rows, moves)``. Row count, order and ranks are kept.
+
+    ``index`` is optional and affects only the *report*: with it each move also
+    carries the two timestamps, the distance in seconds, and the shot it landed
+    in, which is what turns a list of frame numbers into something a human can
+    judge. The rewritten rows are identical either way.
+    """
     out: list[dict[str, str]] = []
     moves: list[dict] = []
 
@@ -197,18 +238,68 @@ def center_rows(
             continue
 
         new_row["frame_id"] = str(center)
-        moves.append(
-            {
-                "query_id": query_id,
-                "rank": row.get("rank", ""),
-                "video_id": video_id,
-                "from": frame_idx,
-                "to": center,
-            }
-        )
+        move = {
+            "query_id": query_id,
+            "rank": row.get("rank", ""),
+            "video_id": video_id,
+            "from": frame_idx,
+            "to": center,
+        }
+        if index is not None:
+            from_pts = index.pts.get((video_id, frame_idx))
+            to_pts = index.pts.get((video_id, center))
+            shot_id = index.shot_of.get((video_id, center))
+            move.update(
+                {
+                    "from_pts_time": from_pts,
+                    "to_pts_time": to_pts,
+                    "delta_s": (
+                        None if from_pts is None or to_pts is None else round(to_pts - from_pts, 3)
+                    ),
+                    "shot_id": shot_id,
+                    "shot_span_s": (
+                        None if shot_id is None else index.span.get((video_id, shot_id))
+                    ),
+                }
+            )
+        moves.append(move)
         out.append(new_row)
 
     return out, moves
+
+
+def duplicate_slots(rows: list[dict[str, str]]) -> int:
+    """How many slots a ranking spends twice on one ``(video_id, frame_id)``.
+
+    Counted the way ``validate_submission`` counts its duplicate warning, so the
+    number this script reports and the number the validator reports cannot drift.
+    """
+    seen: dict[str, set[tuple[str, int]]] = {}
+    duplicates = 0
+    for row in rows:
+        query_id = (row.get("query_id") or "").strip()
+        video_id = (row.get("video_id") or "").strip()
+        if not video_id:
+            continue
+        # Deduplicated within the row first, exactly as the validator does: a
+        # TRAKE tuple naming one frame twice is a cardinality problem, not two
+        # ranks colliding, and counting it here would make the two tools
+        # disagree about how many duplicates a file has.
+        row_frames: set[int] = set()
+        for part in (row.get("frame_id") or "").split(","):
+            part = part.strip()
+            if not part:
+                continue
+            try:
+                row_frames.add(int(part))
+            except ValueError:
+                continue
+        for frame in sorted(row_frames):
+            pair = (video_id, frame)
+            if pair in seen.setdefault(query_id, set()):
+                duplicates += 1
+            seen[query_id].add(pair)
+    return duplicates
 
 
 def main() -> int:
@@ -239,10 +330,31 @@ def main() -> int:
     parser.add_argument(
         "--dry-run", action="store_true", help="report what would move, write nothing"
     )
+    parser.add_argument(
+        "--suggest-only",
+        action="store_true",
+        help="compute the moves and write only --report; produce no ranking at all. "
+        "The overwrite mode below decides a row's final frame by itself, one row at "
+        "a time, and uniqueness of (video_id, frame_id) is a property of the whole "
+        "query -- which is how 44 duplicate slots reached the Round 1 pack (F3). In "
+        "suggest-only mode centring is a suggestion and a human (or a later "
+        "approval layer) picks the identity. Requires --report; refuses --out, so a "
+        "suggestion pass can never be mistaken for a centring pass",
+    )
     args = parser.parse_args()
 
-    if not args.dry_run and not args.out:
-        parser.error("--out is required unless --dry-run")
+    if args.suggest_only:
+        if args.out:
+            parser.error(
+                "--suggest-only writes no ranking, so --out has nothing to write. "
+                "The unchanged ranking is the input file"
+            )
+        if args.dry_run:
+            parser.error("--suggest-only already writes no ranking; --dry-run adds nothing")
+        if not args.report:
+            parser.error("--suggest-only needs --report: the report is its only output")
+    elif not args.dry_run and not args.out:
+        parser.error("--out is required unless --dry-run or --suggest-only")
 
     source = Path(args.submission)
     if not source.exists():
@@ -271,12 +383,14 @@ def main() -> int:
 
     if args.max_shift <= 0:
         parser.error("--max-shift must be positive")
-    centers = shot_centers(args.corpus_dir, max_shift_s=args.max_shift)
-    out_rows, moves = center_rows(rows, query_types, centers)
+    index = shot_index(args.corpus_dir, max_shift_s=args.max_shift)
+    out_rows, moves = center_rows(rows, query_types, index.centers, index=index)
 
     trake_rows = sum(
         1 for r in rows if query_types.get((r.get("query_id") or "").strip()) == "trake"
     )
+    duplicates_before = duplicate_slots(rows)
+    duplicates_after = duplicate_slots(out_rows)
     print(
         f"{len(rows)} row(s): {len(moves)} nudged off a shot boundary "
         f"(<= {args.max_shift}s), {len(rows) - len(moves)} unchanged "
@@ -299,6 +413,10 @@ def main() -> int:
                     "rows": len(rows),
                     "moved": len(moves),
                     "trake_rows_untouched": trake_rows,
+                    "suggest_only": args.suggest_only,
+                    "duplicate_slots_before": duplicates_before,
+                    "duplicate_slots_after": duplicates_after,
+                    "duplicate_slots_created": duplicates_after - duplicates_before,
                     "moves": moves,
                 },
                 indent=2,
@@ -307,6 +425,26 @@ def main() -> int:
             encoding="utf-8",
         )
         print(f"wrote report -> {args.report}")
+
+    # F3: say how many slots this mapping just spent twice. The rehearsal's only
+    # signal was counting WARN lines in a later validator run, and the operator
+    # who counted them fixed the group at the top of q8's list without ever
+    # seeing the second group further down the same query.
+    created = duplicates_after - duplicates_before
+    if created > 0:
+        verb = "would create" if args.suggest_only or args.dry_run else "created"
+        print(
+            f"WARNING: this mapping {verb} {created} duplicate (video_id, frame_id) "
+            f"slot(s) ({duplicates_before} -> {duplicates_after}). Two ranks answering "
+            f"with one frame spend two of the query's 100 guesses on one identity. "
+            f"List them with scripts/aic_collision_report.py and resolve every group "
+            f"before freezing",
+            file=sys.stderr,
+        )
+
+    if args.suggest_only:
+        print("suggest-only: no ranking written; the input file is unchanged")
+        return 0
 
     if args.dry_run:
         return 0

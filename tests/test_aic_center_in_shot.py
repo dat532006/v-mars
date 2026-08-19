@@ -19,7 +19,12 @@ from tempfile import TemporaryDirectory
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-from scripts.aic_center_in_shot import center_rows, shot_centers  # noqa: E402
+from scripts.aic_center_in_shot import (  # noqa: E402
+    center_rows,
+    duplicate_slots,
+    shot_centers,
+    shot_index,
+)
 
 
 def _write_corpus(tmp: Path, rows: list[dict]) -> Path:
@@ -248,6 +253,184 @@ class CenterInShotCliTests(unittest.TestCase):
         proc = self._run(str(csv_path), "--manifest", str(manifest))
         self.assertEqual(proc.returncode, 2)
         self.assertIn("--out is required", proc.stderr)
+
+
+class DuplicateSlotAccountingTests(unittest.TestCase):
+    """F3, stated as a number the script prints about its own output.
+
+    Centring maps every row on its own, so two ranks in one shot can be nudged
+    onto the same ``(video_id, frame_id)``. Round 1 shipped 44 such slots and
+    nothing upstream of the validator said so.
+    """
+
+    def test_a_clean_ranking_spends_no_slot_twice(self):
+        rows = [_row("q1", 1, "L21_V001", "100"), _row("q1", 2, "L21_V001", "200")]
+        self.assertEqual(duplicate_slots(rows), 0)
+
+    def test_two_ranks_on_one_frame_is_one_wasted_slot(self):
+        rows = [_row("q1", 1, "L21_V001", "150"), _row("q1", 2, "L21_V001", "150")]
+        self.assertEqual(duplicate_slots(rows), 1)
+
+    def test_the_same_frame_in_another_query_is_not_a_collision(self):
+        rows = [_row("q1", 1, "L21_V001", "150"), _row("q2", 1, "L21_V001", "150")]
+        self.assertEqual(duplicate_slots(rows), 0)
+
+    def test_one_trake_row_naming_a_frame_twice_is_not_counted(self):
+        """Counted the validator's way, or the two tools report different totals."""
+        self.assertEqual(duplicate_slots([_row("q4", 1, "L21_V001", "100,100")]), 0)
+
+    def test_centring_two_boundary_rows_inwards_creates_the_collision(self):
+        """The q8 shape in miniature: both edges of a shot point at its interior."""
+        centers = {("L21_V001", 100): 150, ("L21_V001", 200): 150}
+        given = [_row("q1", 1, "L21_V001", "100"), _row("q1", 2, "L21_V001", "200")]
+        out, _ = center_rows(given, {"q1": "kis"}, centers)
+        self.assertEqual(duplicate_slots(given), 0)
+        self.assertEqual(duplicate_slots(out), 1)
+
+
+class RichReportTests(unittest.TestCase):
+    """A move report a human can judge: seconds and shot geometry, not just ids."""
+
+    def setUp(self):
+        self._tmp = TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.addCleanup(self._tmp.cleanup)
+        self.corpus = _write_corpus(
+            self.tmp,
+            [
+                _kf("L21_V001", 1, 100, 4.0),
+                _kf("L21_V001", 1, 150, 5.0),
+                _kf("L21_V001", 1, 200, 6.0),
+            ],
+        )
+
+    def test_a_move_carries_both_timestamps_the_delta_and_its_shot(self):
+        index = shot_index(self.corpus)
+        _, moves = center_rows(
+            [_row("q1", 1, "L21_V001", "100")], {"q1": "kis"}, index.centers, index=index
+        )
+        (move,) = moves
+        self.assertEqual(move["from_pts_time"], 4.0)
+        self.assertEqual(move["to_pts_time"], 5.0)
+        self.assertEqual(move["delta_s"], 1.0)
+        self.assertEqual(move["shot_id"], 1)
+        self.assertEqual(move["shot_span_s"], 2.0)
+
+    def test_the_delta_is_signed_so_a_backward_nudge_reads_as_one(self):
+        index = shot_index(self.corpus)
+        _, moves = center_rows(
+            [_row("q1", 1, "L21_V001", "200")], {"q1": "kis"}, index.centers, index=index
+        )
+        self.assertEqual(moves[0]["delta_s"], -1.0)
+
+    def test_without_an_index_the_move_is_exactly_what_it_always_was(self):
+        """center_rows keeps its old contract: runs/ helpers still import it."""
+        index = shot_index(self.corpus)
+        _, moves = center_rows([_row("q1", 1, "L21_V001", "100")], {"q1": "kis"}, index.centers)
+        self.assertEqual(sorted(moves[0]), ["from", "query_id", "rank", "to", "video_id"])
+
+    def test_shot_centers_still_returns_just_the_map(self):
+        self.assertEqual(shot_centers(self.corpus), shot_index(self.corpus).centers)
+
+
+class SuggestOnlyTests(unittest.TestCase):
+    """Suggestions must be impossible to mistake for a centred ranking."""
+
+    def setUp(self):
+        self._tmp = TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.addCleanup(self._tmp.cleanup)
+        _write_corpus(
+            self.tmp,
+            [
+                _kf("L21_V001", 1, 100, 4.0),
+                _kf("L21_V001", 1, 150, 5.0),
+                _kf("L21_V001", 1, 200, 6.0),
+            ],
+        )
+        self.ranked = self.tmp / "ranked.csv"
+        self.ranked.write_text(
+            "query_id,rank,video_id,frame_id,answer_text\nq1,1,L21_V001,100,\nq1,2,L21_V001,200,\n",
+            encoding="utf-8",
+        )
+        self.manifest = self.tmp / "m.jsonl"
+        self.manifest.write_text('{"query_id": "q1", "type": "kis"}\n', encoding="utf-8")
+        self.report = self.tmp / "report.json"
+
+    def _run(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [
+                sys.executable,
+                str(REPO_ROOT / "scripts" / "aic_center_in_shot.py"),
+                str(self.ranked),
+                "--manifest",
+                str(self.manifest),
+                "--corpus-dir",
+                str(self.tmp / "corpus"),
+                *args,
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            cwd=str(REPO_ROOT),
+        )
+
+    def test_suggest_only_writes_the_report_and_no_ranking(self):
+        before = self.ranked.read_bytes()
+        proc = self._run("--suggest-only", "--report", str(self.report))
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertTrue(self.report.is_file())
+        self.assertEqual(self.ranked.read_bytes(), before, "the input was rewritten")
+        self.assertEqual(
+            sorted(p.name for p in self.tmp.iterdir()),
+            ["corpus", "m.jsonl", "ranked.csv", "report.json"],
+        )
+
+    def test_the_suggestions_are_the_same_moves_the_overwrite_mode_makes(self):
+        """Suggest-only changes what is *written*, never what is *computed*."""
+        centred = self.tmp / "centred.csv"
+        full_report = self.tmp / "full.json"
+        self.assertEqual(
+            self._run("--out", str(centred), "--report", str(full_report)).returncode, 0
+        )
+        self.assertEqual(self._run("--suggest-only", "--report", str(self.report)).returncode, 0)
+
+        full = json.loads(full_report.read_text(encoding="utf-8"))
+        suggested = json.loads(self.report.read_text(encoding="utf-8"))
+        self.assertEqual(full["moves"], suggested["moves"])
+        self.assertFalse(full["suggest_only"])
+        self.assertTrue(suggested["suggest_only"])
+
+    def test_suggest_only_refuses_out_so_it_cannot_look_like_a_centring_pass(self):
+        proc = self._run(
+            "--suggest-only", "--report", str(self.report), "--out", str(self.tmp / "o.csv")
+        )
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("--suggest-only writes no ranking", proc.stderr)
+        self.assertFalse((self.tmp / "o.csv").exists())
+
+    def test_suggest_only_without_a_report_has_no_output_at_all(self):
+        proc = self._run("--suggest-only")
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("needs --report", proc.stderr)
+
+    def test_the_duplicate_slots_it_would_create_are_counted_and_warned_about(self):
+        """Both boundary rows land on frame 150 — one of q1's slots is now dead."""
+        proc = self._run("--suggest-only", "--report", str(self.report))
+
+        report = json.loads(self.report.read_text(encoding="utf-8"))
+        self.assertEqual(report["duplicate_slots_before"], 0)
+        self.assertEqual(report["duplicate_slots_after"], 1)
+        self.assertEqual(report["duplicate_slots_created"], 1)
+        self.assertIn("would create 1 duplicate", proc.stderr)
+
+    def test_the_overwrite_mode_warns_that_it_created_them(self):
+        proc = self._run("--out", str(self.tmp / "centred.csv"), "--report", str(self.report))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("created 1 duplicate", proc.stderr)
+        self.assertIn("aic_collision_report.py", proc.stderr)
 
 
 if __name__ == "__main__":
