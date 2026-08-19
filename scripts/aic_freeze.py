@@ -131,6 +131,59 @@ def verify_freeze(freeze_path: Path) -> tuple[list[str], int]:
     return problems, checked
 
 
+def duplicate_slots(path: Path) -> dict | None:
+    """``None`` when no query answers twice with one identity, else a summary.
+
+    Counted the way ``validate_submission`` counts its duplicate warning -- one
+    row naming a frame twice is a TRAKE cardinality problem, not two ranks
+    colliding -- so the freeze gate and the validator cannot disagree about
+    whether a file is clean.
+    """
+    import csv
+
+    with path.open(encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle)
+        if not reader.fieldnames or "query_id" not in reader.fieldnames:
+            return None  # not a ranked CSV; nothing for this gate to say
+        seen: dict[str, dict[tuple[str, int], int]] = {}
+        for row in reader:
+            query_id = (row.get("query_id") or "").strip()
+            video_id = (row.get("video_id") or "").strip()
+            if not video_id:
+                continue
+            row_frames = set()
+            for part in (row.get("frame_id") or "").split(","):
+                part = part.strip()
+                if part:
+                    try:
+                        row_frames.add(int(part))
+                    except ValueError:
+                        continue
+            for frame in sorted(row_frames):
+                counts = seen.setdefault(query_id, {})
+                counts[(video_id, frame)] = counts.get((video_id, frame), 0) + 1
+
+    detail: list[str] = []
+    count = 0
+    groups = 0
+    queries = set()
+    for query_id, counts in seen.items():
+        for (video_id, frame), n in counts.items():
+            if n > 1:
+                count += n - 1
+                groups += 1
+                queries.add(query_id)
+                detail.append(f"{query_id} {video_id}:{frame} x{n}")
+    if not count:
+        return None
+    return {
+        "count": count,
+        "groups": groups,
+        "queries": len(queries),
+        "detail": sorted(detail),
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", help="where to write the freeze record")
@@ -188,6 +241,31 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--out is required unless --verify is given")
     if not args.ranked and not args.pin:
         parser.error("nothing to freeze: give --ranked and/or at least one --pin")
+
+    # F3: freezing is the moment the answer stops being editable, so it is the
+    # last place a wasted slot can still be recovered. A ranking with two ranks
+    # on one (video_id, frame_id) has spent two of that query's 100 guesses on
+    # one identity; the Round 1 rehearsal froze 43 of them and the operator's
+    # only signal was counting WARN lines in a later validator run. Blocked, not
+    # warned, and with no flag to wave it through -- there is no reading of a
+    # duplicate slot under which submitting it is better than fixing it.
+    if args.ranked:
+        ranked_path = Path(args.ranked)
+        if ranked_path.is_file():
+            duplicates = duplicate_slots(ranked_path)
+            if duplicates:
+                print(
+                    f"ERROR: refusing to freeze {ranked_path}: {duplicates['count']} "
+                    f"duplicate slot(s) across {duplicates['groups']} collision group(s) in "
+                    f"{duplicates['queries']} query(ies), e.g. "
+                    f"{'; '.join(duplicates['detail'][:3])}.\n"
+                    f"Two ranks answering with one frame spend two of that query's 100 "
+                    f"guesses on one identity. List them with\n"
+                    f"  py scripts/aic_collision_report.py {ranked_path} --csv collisions.csv\n"
+                    f"resolve every group, then freeze. Nothing was written.",
+                    file=sys.stderr,
+                )
+                return 2
 
     record = build_freeze(
         ranked=Path(args.ranked) if args.ranked else None,

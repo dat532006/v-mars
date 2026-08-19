@@ -957,6 +957,35 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
                 KISAnswer(a.video_id, a.frame_id) for a in entry.answers
             ]
 
+        # F3: two ranks answering with the same (video_id, frame_id) spend two of
+        # this query's 100 guesses on one identity, and BTC only ever sees the
+        # first. Nothing in retrieval produces that — ``aic_center_in_shot``
+        # does, by mapping each row to a safer frame independently, and the
+        # Round 1 rehearsal packed 44 of them. Refused rather than warned:
+        # there is no reading of a duplicate slot under which submitting it
+        # beats resolving it, and the operator's only previous signal was
+        # counting WARN lines in a validator run that happens after the pack.
+        #
+        # KIS/Q&A only. A TRAKE answer's identity is its whole event tuple, and
+        # centring never touches a TRAKE row, so the collision this gate exists
+        # for cannot arise there.
+        if entry.type != "trake":
+            slots: dict[tuple[str, int], int] = {}
+            for position, answer in enumerate(entry.answers, start=1):
+                key = (answer.video_id, answer.frame_id)
+                if key in slots:
+                    raise HTTPException(
+                        status_code=422,
+                        detail=(
+                            f"{entry.query_id}: ranks {slots[key]} and {position} both answer "
+                            f"with {answer.video_id}:{answer.frame_id} — two of this query's "
+                            f"slots are spent on one frame and only the first can score. "
+                            f"Resolve every collision group (scripts/aic_collision_report.py "
+                            f"lists them) so each rank carries a distinct frame, then export."
+                        ),
+                    )
+                slots[key] = position
+
     # A4 provenance, per frame and server-attested (F-PROV-002).
     #
     # The client names frames it says were decode-picked; this route grants

@@ -2292,3 +2292,93 @@ def test_a_searched_snapshot_still_exports_after_a_restart(
 
     assert response.status_code == 200, response.text
     assert response.json()["upload_ready"] is True
+
+
+def test_export_refuses_two_ranks_answering_with_the_same_frame(
+    client, tmp_path, monkeypatch
+) -> None:
+    """I9. A duplicate slot spends two of a query's 100 guesses on one identity.
+
+    Retrieval never produces this; ``aic_center_in_shot`` does, by mapping each
+    row to a safer frame on its own, and the Round 1 rehearsal packed 44 of
+    them. The only signal an operator had was counting WARN lines in a
+    validator run that happens after the pack already exists.
+    """
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    manifest = _manifest(tmp_path, ["q101"], monkeypatch)
+
+    response = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [
+                _export_query(
+                    "q101",
+                    [
+                        {"video_id": "L21_V001", "frame_id": 1000},
+                        {"video_id": "L21_V001", "frame_id": 1000},
+                    ],
+                )
+            ],
+            "manifest_path": str(manifest),
+        },
+    )
+
+    assert response.status_code == 422
+    detail = response.json()["detail"]
+    assert "ranks 1 and 2" in detail
+    assert "L21_V001:1000" in detail
+    assert not (tmp_path / "exports").exists(), "a refused export left an artifact behind"
+
+
+def test_export_allows_the_same_frame_under_two_different_queries(
+    client, tmp_path, monkeypatch
+) -> None:
+    """Each query is scored on its own slots; sharing across queries is normal."""
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    manifest = _manifest(tmp_path, ["q101", "q102"], monkeypatch)
+
+    response = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [
+                _export_query(q, [{"video_id": "L21_V001", "frame_id": 1000}])
+                for q in ("q101", "q102")
+            ],
+            "manifest_path": str(manifest),
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["upload_ready"] is True
+
+
+def test_the_duplicate_slot_gate_does_not_reach_trake(client, tmp_path, monkeypatch) -> None:
+    """A TRAKE answer's identity is its whole event tuple, and centring never
+    touches a TRAKE row, so the collision this gate exists for cannot arise."""
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    path = tmp_path / "trake.jsonl"
+    path.write_text(
+        json.dumps({"query_id": "q101", "type": "trake", "n_events": 2}) + "\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(aic_routes, "REPO_ROOT", tmp_path.resolve())
+    _make_official(monkeypatch, path, 1)
+
+    response = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [
+                _export_query(
+                    "q101",
+                    [
+                        {"video_id": "L21_V001", "frame_id": 1000, "frame_ids": [1000, 1025]},
+                        {"video_id": "L21_V001", "frame_id": 1000, "frame_ids": [1000, 1050]},
+                    ],
+                    query_type="trake",
+                )
+            ],
+            "manifest_path": str(path),
+        },
+    )
+
+    assert response.status_code == 200, response.text

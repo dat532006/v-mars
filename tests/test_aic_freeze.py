@@ -106,6 +106,37 @@ class FreezeTests(unittest.TestCase):
             sha256_file(self.ranked), [entry["sha256"] for entry in record["pinned"]]
         )
 
+    def test_a_ranking_with_a_duplicate_slot_cannot_be_frozen(self) -> None:
+        """F3: freezing is the last moment a wasted slot can still be recovered."""
+        self.ranked.write_text(
+            "query_id,rank,video_id,frame_id\n"
+            "q8,1,L30_V017,3010\n"
+            "q8,2,L30_V017,3010\n",
+            encoding="utf-8",
+        )
+
+        self.assertEqual(self._freeze(), 2)
+        self.assertFalse(self.freeze.exists(), "a refused freeze wrote a record anyway")
+
+    def test_the_same_frame_under_two_queries_freezes_fine(self) -> None:
+        self.ranked.write_text(
+            "query_id,rank,video_id,frame_id\n"
+            "q8,1,L30_V017,3010\n"
+            "q9,1,L30_V017,3010\n",
+            encoding="utf-8",
+        )
+
+        self.assertEqual(self._freeze(), 0)
+
+    def test_a_trake_tuple_naming_one_frame_twice_is_not_a_collision(self) -> None:
+        """That is a cardinality problem, and the validator owns it."""
+        self.ranked.write_text(
+            "query_id,rank,video_id,frame_id\n" 't1,1,L30_V017,"3010,3010"\n',
+            encoding="utf-8",
+        )
+
+        self.assertEqual(self._freeze(), 0)
+
     def test_verify_takes_no_other_arguments(self) -> None:
         self.assertEqual(self._freeze(), 0)
         with self.assertRaises(SystemExit):
