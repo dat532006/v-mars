@@ -6,7 +6,7 @@
  * is a ranked list of 100 slots fused from named arms — a different shape.
  */
 
-import type { ApprovalSource, MachineFrame } from "./reviewFrame";
+import type { ApprovalSource, FrameMeta, MachineFrame } from "./reviewFrame";
 
 /** The official task types. Mirrors `QueryType` in `backend/api/aic_models.py`. */
 export type AicQueryType = "kis" | "qa" | "trake";
@@ -230,6 +230,16 @@ export interface OperatorSlot extends AicResultItem {
   machine?: MachineFrame;
   /** `aic_center_in_shot`'s proposal. Advisory: never the exported frame. */
   centerSuggestedFrameId?: number | null;
+  /**
+   * The keyframe record for that proposal, looked up when the report was
+   * loaded.
+   *
+   * Kept on the slot rather than fetched at approval time so that approving is
+   * synchronous: an async lookup that lands after the operator has clicked
+   * something else would apply to a list that has moved on. It also survives a
+   * reload, which a lookup cache would not.
+   */
+  centerSuggestedMeta?: FrameMeta | null;
   /** The frame a person chose. `null` until they do. */
   approvedFrameId?: number | null;
   /** Which kind of human decision produced `approvedFrameId`. */

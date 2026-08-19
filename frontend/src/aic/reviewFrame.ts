@@ -105,6 +105,7 @@ export function loadMachineSlots(results: AicResultItem[]): OperatorSlot[] {
       keyframeAvailable: r.keyframe_available,
     },
     centerSuggestedFrameId: null,
+    centerSuggestedMeta: null,
     approvedFrameId: null,
     approvalSource: null,
     collisionGroupId: null,
@@ -122,6 +123,7 @@ export function loadMachineSlots(results: AicResultItem[]): OperatorSlot[] {
 export function applyCenterSuggestions(
   slots: OperatorSlot[],
   moves: Map<number, CenterMove>,
+  metaFor?: Map<string, FrameMeta>,
 ): { slots: OperatorSlot[]; applied: number; mismatched: number } {
   let applied = 0;
   let mismatched = 0;
@@ -133,7 +135,11 @@ export function applyCenterSuggestions(
       return slot;
     }
     applied += 1;
-    return { ...slot, centerSuggestedFrameId: move.to };
+    return {
+      ...slot,
+      centerSuggestedFrameId: move.to,
+      centerSuggestedMeta: metaFor?.get(`${slot.video_id}#${move.to}`) ?? null,
+    };
   });
   return { slots: next, applied, mismatched };
 }
@@ -202,8 +208,12 @@ export function approveSuggested(
   if (index < 0 || index >= slots.length) return slots;
   const suggested = slots[index].centerSuggestedFrameId;
   if (suggested == null) return slots;
+  // The metadata recorded with the suggestion, unless the caller looked up
+  // something better. Without it the row would show a picture belonging to the
+  // engine's frame beside a different frame id.
+  const withMeta = meta ?? slots[index].centerSuggestedMeta ?? undefined;
   return replace(slots, index, (slot, machine) =>
-    withApproval(slot, machine, suggested, "center_suggestion", meta),
+    withApproval(slot, machine, suggested, "center_suggestion", withMeta),
   );
 }
 

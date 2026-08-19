@@ -342,3 +342,72 @@ describe("reading an aic_center_in_shot report", () => {
     assert.equal(centerMovesFor(bad, "q8").size, 0);
   });
 });
+
+/**
+ * The suggestion's own keyframe record, carried on the slot.
+ *
+ * Looked up when the report is loaded rather than when a button is pressed:
+ * an approval that had to wait for a network round-trip would land on a list
+ * the operator may have changed in the meantime, and the row would show no
+ * picture for exactly as long as the request took — which is the moment the
+ * picture is most wanted.
+ */
+describe("suggested-frame metadata", () => {
+  const meta = new Map([
+    [
+      "L30_V017#3010",
+      {
+        n: 62,
+        ptsTime: 120.4,
+        keyframeUrl: "/api/aic/keyframe/L30_V017/62",
+        keyframePath: "Keyframes/L30_V017/062.jpg",
+      },
+    ],
+  ]);
+
+  it("is recorded with the suggestion, keyed by video and frame", () => {
+    const { slots } = applyCenterSuggestions(q8(), q8Moves(), meta);
+    assert.equal(slots[0].centerSuggestedMeta?.keyframeUrl, "/api/aic/keyframe/L30_V017/62");
+    assert.equal(slots[0].centerSuggestedMeta?.n, 62);
+    // Both rows are sent to the same picture, so both get the same record —
+    // which is the whole reason they are about to be a collision group.
+    assert.equal(slots[1].centerSuggestedMeta?.n, 62);
+    // A frame the lookup did not cover records nothing rather than guessing.
+    const other = applyCenterSuggestions(
+      q8(),
+      new Map<number, CenterMove>([
+        [1, { rank: 1, videoId: "L30_V017", from: 2986, to: 3010 }],
+      ]),
+      new Map([["L21_V001#3010", { n: 7 }]]),
+    );
+    assert.equal(other.slots[0].centerSuggestedFrameId, 3010);
+    assert.equal(other.slots[0].centerSuggestedMeta, null);
+    // And it still moves nothing.
+    assert.deepEqual(slots.map(exportFrameId), [2986, 3010]);
+  });
+
+  it("is what the row shows once the suggestion is approved", () => {
+    const { slots } = applyCenterSuggestions(q8(), q8Moves(), meta);
+    const after = approveSuggested(slots, 0);
+    assert.equal(after[0].n, 62);
+    assert.equal(after[0].pts_time, 120.4);
+    assert.equal(after[0].keyframe_url, "/api/aic/keyframe/L30_V017/62");
+    assert.equal(after[0].keyframe_available, true);
+    assert.equal(after[0].machine?.n, 120, "the engine's own record is untouched");
+  });
+
+  it("is overridden by metadata the caller passes explicitly", () => {
+    const { slots } = applyCenterSuggestions(q8(), q8Moves(), meta);
+    const after = approveSuggested(slots, 0, { n: 99, keyframeUrl: "/other" });
+    assert.equal(after[0].n, 99);
+    assert.equal(after[0].keyframe_url, "/other");
+  });
+
+  it("leaves the row honest about having no picture when the lookup failed", () => {
+    const { slots } = applyCenterSuggestions(q8(), q8Moves());
+    const after = approveSuggested(slots, 0);
+    assert.equal(after[0].keyframe_url, "");
+    assert.equal(after[0].keyframe_available, false);
+    assert.equal(after[0].n, null);
+  });
+});

@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AIC_API_BASE_URL, aicConfig, aicExport, aicPin, aicSearch, aicStatus } from "./api";
+import {
+  AIC_API_BASE_URL,
+  aicConfig,
+  aicExport,
+  aicFrame,
+  aicPin,
+  aicSearch,
+  aicStatus,
+} from "./api";
 import type { ExportAnswer } from "./api";
 import CollisionPanel from "./components/CollisionPanel";
 import FrameReviewPanel from "./components/FrameReviewPanel";
@@ -7,6 +15,7 @@ import PinnedBar from "./components/PinnedBar";
 import SlotRow from "./components/SlotRow";
 import { slotsToAnswers } from "./framePick";
 import { canRunSearch, searchBlockedReason, type PinnedSource } from "./pinnedSource";
+import { centerMovesFor, type FrameMeta } from "./reviewFrame";
 import { buildPack, mergePack, packFilename, parsePack } from "./packFile";
 import {
   OFFICIAL_MANIFEST,
@@ -393,7 +402,7 @@ export default function AicOperatorApp() {
       setCenterNote("");
       file
         .text()
-        .then((text) => {
+        .then(async (text) => {
           let report: unknown;
           try {
             report = JSON.parse(text);
@@ -401,7 +410,37 @@ export default function AicOperatorApp() {
             setError(`${file.name} is not JSON — expected an aic_center_in_shot report`);
             return;
           }
-          const { applied, mismatched, groups } = ranking.loadSuggestions(report);
+          // Look the suggested frames up now, while nothing has been approved,
+          // and keep the answer on the slot. Fetching at approval time instead
+          // would mean an async result landing on a list the operator may have
+          // changed in the meantime; the row would also lose its picture for as
+          // long as the request took, which is the moment it is most wanted.
+          const moves = centerMovesFor(report, queryId);
+          const wanted = new Map<string, { videoId: string; frameId: number }>();
+          for (const move of moves.values()) {
+            wanted.set(`${move.videoId}#${move.to}`, {
+              videoId: move.videoId,
+              frameId: move.to,
+            });
+          }
+          const metaFor = new Map<string, FrameMeta>();
+          await Promise.all(
+            [...wanted].map(async ([key, { videoId, frameId }]) => {
+              try {
+                const context = await aicFrame(videoId, frameId, 0);
+                metaFor.set(key, {
+                  n: context.target.n,
+                  ptsTime: context.target.pts_time,
+                  keyframeUrl: context.target.keyframe_url,
+                  keyframePath: context.target.keyframe_path,
+                });
+              } catch {
+                // No metadata is not a failure: the suggestion is still
+                // recorded, the row simply says it has no picture for it.
+              }
+            }),
+          );
+          const { applied, mismatched, groups } = ranking.loadSuggestions(report, metaFor);
           setCenterNote(
             `${file.name}: ${applied} suggestion(s) recorded for ${queryId}` +
               (mismatched
@@ -1113,6 +1152,11 @@ export default function AicOperatorApp() {
                 onFocus={ranking.setFocus}
                 onPromote={ranking.promoteToTop}
                 onToggleRemoved={ranking.toggleRemoved}
+                // Only a pinned row has three frames to rule on; passing these
+                // for a legacy row would offer a decision the model cannot
+                // record.
+                onApprove={slot.machine ? ranking.approve : undefined}
+                onUnapprove={slot.machine ? ranking.unapproveSlot : undefined}
               />
             ))}
             {ranking.slots.length === 0 && !loading && (

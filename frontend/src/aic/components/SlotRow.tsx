@@ -1,4 +1,5 @@
 import { aicAssetUrl } from "../api";
+import type { ApprovalSource } from "../reviewFrame";
 import type { OperatorSlot } from "../types";
 
 interface SlotRowProps {
@@ -9,6 +10,102 @@ interface SlotRowProps {
   onFocus: (index: number) => void;
   onPromote: (index: number) => void;
   onToggleRemoved: (index: number) => void;
+  /** Pinned rows only: record a decision about this row's frame. */
+  onApprove?: (index: number, source: ApprovalSource) => void;
+  /** Pinned rows only: withdraw one, putting the engine's frame back. */
+  onUnapprove?: (index: number) => void;
+}
+
+/**
+ * F9 — a pinned row shows all three of its frames, not just the one it submits.
+ *
+ * Without this the screen shows a single number and an operator cannot tell a
+ * frame the engine chose from one centring proposed from one they approved
+ * themselves — which is exactly the distinction the whole review turns on. It
+ * is also the only place outside a collision group where a suggestion can be
+ * accepted, so `original` and `center_suggestion` are reachable at all.
+ */
+function ReviewCell({
+  slot,
+  index,
+  onApprove,
+  onUnapprove,
+}: {
+  slot: OperatorSlot;
+  index: number;
+  onApprove?: (index: number, source: ApprovalSource) => void;
+  onUnapprove?: (index: number) => void;
+}) {
+  const machine = slot.machine;
+  if (!machine) return null;
+  const suggested = slot.centerSuggestedFrameId;
+  const approved = slot.approvedFrameId;
+  return (
+    <span className="flex w-64 shrink-0 items-center gap-1 font-mono text-[11px]">
+      <span className="text-slate-500" title="the frame retrieval chose — never changes">
+        m{machine.frameId}
+      </span>
+      <span
+        className={suggested == null ? "text-slate-300" : "text-sky-700"}
+        title={
+          suggested == null
+            ? "centring proposed nothing for this row"
+            : `centring proposes ${suggested} — advisory until approved`
+        }
+      >
+        {suggested == null ? "s—" : `s${suggested}`}
+      </span>
+      <span
+        className={approved == null ? "text-slate-300" : "font-semibold text-emerald-700"}
+        title={approved == null ? "nobody has ruled on this row" : `approved: ${slot.approvalSource}`}
+      >
+        {approved == null ? "a—" : `a${approved}`}
+      </span>
+      {onApprove && (
+        <>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onApprove(index, "original");
+            }}
+            className="rounded border px-1 py-0.5 hover:bg-slate-100"
+            style={{ borderColor: "var(--border-subtle)" }}
+            title="approve the engine's frame"
+          >
+            keep
+          </button>
+          <button
+            type="button"
+            disabled={suggested == null}
+            onClick={(e) => {
+              e.stopPropagation();
+              onApprove(index, "center_suggestion");
+            }}
+            className="rounded border px-1 py-0.5 hover:bg-slate-100 disabled:opacity-30"
+            style={{ borderColor: "var(--border-subtle)" }}
+            title="approve the centring suggestion for this row"
+          >
+            sug
+          </button>
+        </>
+      )}
+      {onUnapprove && approved != null && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onUnapprove(index);
+          }}
+          className="rounded border px-1 py-0.5 hover:bg-slate-100"
+          style={{ borderColor: "var(--border-subtle)" }}
+          title="withdraw the approval — the engine's frame comes back"
+        >
+          ↺
+        </button>
+      )}
+    </span>
+  );
 }
 
 const ARM_COLORS: Record<string, string> = {
@@ -85,6 +182,8 @@ export default function SlotRow({
   onFocus,
   onPromote,
   onToggleRemoved,
+  onApprove,
+  onUnapprove,
 }: SlotRowProps) {
   const rank = index + 1;
   const moved = slot.originalRank !== rank;
@@ -145,6 +244,22 @@ export default function SlotRow({
       <span className="w-16 shrink-0 font-mono text-[12px] text-slate-500">
         {formatTime(slot.pts_time)}
       </span>
+
+      <ReviewCell
+        slot={slot}
+        index={index}
+        onApprove={onApprove}
+        onUnapprove={onUnapprove}
+      />
+
+      {slot.collisionGroupId && (
+        <span
+          className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[10px] text-amber-800"
+          title="this row shares an identity with another rank of this query"
+        >
+          {slot.collisionGroupId}
+        </span>
+      )}
 
       <span className="flex w-52 shrink-0 flex-wrap gap-1">
         {armOrder

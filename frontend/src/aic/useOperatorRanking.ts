@@ -159,6 +159,26 @@ export function useOperatorRanking(queryId: string, queryType: AicQueryType) {
   );
 
   /**
+   * Land a change: re-detect collisions, then set and persist.
+   *
+   * Group ids have to be recomputed on every mutation, not stamped once when
+   * the centring report is loaded. Accepting a suggestion is precisely what
+   * *creates* a collision — the report is advisory, so at load time there is
+   * nothing to detect yet — and a group that exists but carries no id renders
+   * nowhere, which would leave the operator with a blocked export and no panel
+   * to resolve it in.
+   */
+  const commit = useCallback(
+    (next: OperatorSlot[]) => {
+      const stamped = isPinned(pinnedSource) ? assignCollisionGroups(next) : next;
+      setSlots(stamped);
+      setDirty(true);
+      persist(stamped);
+    },
+    [pinnedSource, persist],
+  );
+
+  /**
    * Adopt a ranking the CLI produced (`POST /review/pin`).
    *
    * Separate from `load` on purpose. `load` builds single-frame slots and would
@@ -231,21 +251,21 @@ export function useOperatorRanking(queryId: string, queryType: AicQueryType) {
    * changes) and the reason this is not simply a rewrite of the ranking.
    */
   const loadSuggestions = useCallback(
-    (report: unknown): { applied: number; mismatched: number; groups: number } => {
+    (
+      report: unknown,
+      metaFor?: Map<string, FrameMeta>,
+    ): { applied: number; mismatched: number; groups: number } => {
       if (owner === null) return { applied: 0, mismatched: 0, groups: 0 };
       const moves = centerMovesFor(report, owner.queryId);
-      const result = applyCenterSuggestions(slots, moves);
-      const grouped = assignCollisionGroups(result.slots);
-      setSlots(grouped);
-      setDirty(true);
-      persist(grouped);
+      const result = applyCenterSuggestions(slots, moves, metaFor);
+      commit(result.slots);
       return {
         applied: result.applied,
         mismatched: result.mismatched,
-        groups: collisionGroups(grouped).length,
+        groups: collisionGroups(assignCollisionGroups(result.slots)).length,
       };
     },
-    [owner, slots, persist],
+    [owner, slots, commit],
   );
 
   /**
@@ -264,11 +284,9 @@ export function useOperatorRanking(queryId: string, queryType: AicQueryType) {
         next = approveGroupFrame(slots, index, frameId, meta);
       }
       if (next === slots) return;
-      setSlots(next);
-      setDirty(true);
-      persist(next);
+      commit(next);
     },
-    [slots, persist],
+    [slots, commit],
   );
 
   /** Withdraw an approval; the engine's frame comes back with its own metadata. */
@@ -276,11 +294,9 @@ export function useOperatorRanking(queryId: string, queryType: AicQueryType) {
     (index: number) => {
       const next = unapprove(slots, index);
       if (next === slots) return;
-      setSlots(next);
-      setDirty(true);
-      persist(next);
+      commit(next);
     },
-    [slots, persist],
+    [slots, commit],
   );
 
   const move = useCallback(
@@ -318,11 +334,9 @@ export function useOperatorRanking(queryId: string, queryType: AicQueryType) {
   const toggleRemoved = useCallback(
     (index: number) => {
       const next = slots.map((s, i) => (i === index ? { ...s, removed: !s.removed } : s));
-      setSlots(next);
-      setDirty(true);
-      persist(next);
+      commit(next);
     },
-    [slots, persist],
+    [slots, commit],
   );
 
   /**
@@ -336,11 +350,9 @@ export function useOperatorRanking(queryId: string, queryType: AicQueryType) {
     (index: number, frameId: number, eventIndex = 0) => {
       const next = pickFrame(slots, index, frameId, eventIndex);
       if (next === slots) return;
-      setSlots(next);
-      setDirty(true);
-      persist(next);
+      commit(next);
     },
-    [slots, persist],
+    [slots, commit],
   );
 
   const reset = useCallback(() => {
