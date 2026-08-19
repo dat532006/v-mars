@@ -1143,3 +1143,80 @@ baseline      aic_center_in_shot mặc định replay ra ddd885e10cd1 — trùng
 4. Quyết định push 7 commit local hay giữ tại máy — hiện **chưa push**.
 5. BTC phát gói ⇒ trỏ lại 3 biến `AIC_OFFICIAL_*`, chạy lại chuỗi, sinh pointer mới.
 6. Dense: vẫn `BLOCKED_EXTERNAL`, chờ máy 24 GB. Handoff 3 người: vẫn `NOT_RUN`.
+
+---
+
+# Checkpoint 19–20/8/2026 — diễn tập Round 1 trọn tuyến + đo người
+
+Bằng chứng: [`.review/r1_final_rehearsal/`](../../.review/r1_final_rehearsal/).
+Artifact: `runs/r1_rehearsal_final_19_8/`. Runbook đêm thi: [`AIC_Operator_Runbook.md` §10](AIC_Operator_Runbook.md).
+
+```
+FULL PIPELINE        = PASS
+UI HUMAN REVIEW      = PASS_WITH_FINDINGS   (F8 P2, F9 P1 — không chặn)
+CLI HUMAN TIMING     = NOT MEASURED         (người bàn lại cho agent điền)
+PRIMARY REVIEW       = CLI
+FALLBACK / SOÁT LẠI  = UI (/aic, theo từng câu)
+ROUND 1 OPERATIONS   = GO   (nhãn REHEARSAL — NOT BTC-OFFICIAL READY)
+```
+
+HEAD `e4421b3`, nhánh `Cuong/aic-prelim-r1`. **Không commit code nào trong phiên này** —
+code freeze, chỉ docs + `.review/` + `runs/`.
+
+### Chạy lại từ arm1, không replay
+
+| stage | giây | exit | RAM đỉnh |
+|---|---:|---:|---:|
+| arm1 / arm2 / arm3 | 98,1 / 104,1 / 112,7 | 0 | 3327 MB |
+| fusion · center suggest · center overwrite · collision report | 0,3 · 1,4 · 2,3 · 1,3 | 0 | |
+| apply collisions · apply answers · prequal · freeze | 1,0 · 0,3 · 3,4 · 0,3 | 0 | |
+| pack · validator · repack | 5,0 · 0,3 · 3,3 | 0 | |
+
+**Tổng máy 334,0 s cho 81 câu.** Bốn artifact retrieval **trùng byte** với lượt 18/8
+(`d52e6f32` / `13a1f121` / `6b6ffd4f` / fused `98766f8f`), `fused_centered.csv` =
+`ddd885e10cd1` cũng trùng byte ⇒ baseline fallback còn nguyên.
+
+### Kết quả
+
+```
+va chạm       44 slot phí · 43 nhóm · {2:42, 3:1} · 28 câu · 87/87 dòng có 2 ảnh
+              mỗi nhóm có ĐÚNG MỘT rank chưa dời (43 nhóm = 43 STAYER)
+remediation   44 -> 0 · 87 dòng quyết · 44 dòng đổi · 0 dòng ngoài nhóm bị đụng
+Q&A           0/10 rank-1 frame đổi ⇒ không phải reconfirm
+freeze        reviewed_FINAL = 72bbff1f1a77 · 7 pinned + 1 live · --verify OK
+pack          upload_ready true · 81 file / 8100 dòng · 0 error 0 warning
+ZIP           9555e089b273 · repack TRÙNG BYTE
+ZIP vs người  87 quyết định + 10 đáp án · 0 duplicate · 0 mismatch
+drills        4/4 fail closed (nhóm dở, frame lạ, sai sha, sai thước đo)
+regression    fe 158 pass · tsc/eslint/build sạch · py 1017 pass · ruff sạch
+```
+
+### Hai finding mới — CHƯA SỬA (code freeze)
+
+- **F8 (P2)** ảnh keyframe render 96×64 px (`SlotRow.tsx:152,168`,
+  `CollisionPanel.tsx:74`) trong khi server trả 1280×720. Đã chữa **ngoài code** bằng
+  `runs/r1_rehearsal_final_19_8/build_collision_contact_sheet.py` → một trang 43 nhóm,
+  ảnh 640 px, có sẵn đề bài.
+- **F9 (P1)** ranking đã pin **không hiện đề bài**. `AicPinnedQuery` không có trường
+  chữ; `setQueryEn` chỉ được gọi trong nhánh search (`AicOperatorApp.tsx:291`). Vá
+  được phải đổi cả manifest contract lẫn API model ⇒ việc của phiên sau.
+
+### Vì sao CLI là đường chính
+
+Không phải vì nhanh hơn — **CLI chưa được bấm giờ**. Vì bốn sự thật cấu trúc:
+UI **không sinh nổi** bài 81 câu (`upload_ready` đòi phủ toàn manifest, mà `/aic` duyệt
+một câu một lần); riêng bộ va chạm đã tốn **28 chu kỳ pin**; F9; F8. CLI ghi cả
+8100 dòng từ một sheet trong **1,0 s**.
+
+UI vẫn GO cho việc soát lại một ranking đã pin, và cho quy mô 25–35 câu của BTC.
+Chặn Search đo được **0 request `/api/aic/search`** suốt buổi.
+
+### EXACT NEXT ACTION
+
+1. **Bấm giờ CLI** — 6 dòng `runs/r1_rehearsal_final_19_8/decisions_CLI_BENCH.csv`,
+   contact sheet đã dựng sẵn. ~5 phút, đóng nốt ô trống duy nhất của bảng so sánh.
+2. Quyết định push 7 commit local hay giữ máy — **vẫn chưa push**.
+3. BTC phát gói ⇒ §10.2 runbook: trỏ 3 biến `AIC_OFFICIAL_*`, chạy `aic_env_check.py`,
+   rồi §10.3 trở đi.
+4. Nếu có phiên code sau: F9 trước (P1), F8 sau (P2). Qua nhánh + cổng như thường.
+5. Dense `BLOCKED_EXTERNAL`; handoff 3 người `NOT_RUN`.

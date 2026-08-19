@@ -876,3 +876,293 @@ hoặc ~20 phút nếu mọi query đều chạy NMT sống. Cả hai đều v�
 coverage. Từ review round 5, `aic_pack_submission.py` tự chạy validator chính thức và
 ghi `pack_verdict.json` — đọc đúng một trường `upload_ready` ở đó thay vì tự suy từ exit
 code + validator riêng lẻ, giống hệt cách đọc response của `/export`.
+
+---
+
+# 10. Round 1 — trình tự chốt sau diễn tập 19–20/8/2026
+
+> Viết sau một lượt diễn tập **chạy lại từ arm1**, không replay artifact, trên nhánh
+> `Cuong/aic-prelim-r1` HEAD `e4421b3`. Bằng chứng đầy đủ:
+> [`.review/r1_final_rehearsal/`](../../.review/r1_final_rehearsal/) — preflight,
+> environment, timings.csv, automated_gates.md, human_ui_timing.md,
+> human_cli_timing.md, comparison.md, findings.md, final_artifacts.txt.
+>
+> Mục §1–§9 ở trên **không đổi**. Mục này là trình tự đêm thi, viết để đọc-và-làm.
+>
+> 🔴 **Mặt duyệt chính = CLI.** Màn hình `/aic` là **đường phụ / soát lại**, không phải
+> đường chính. Lý do đo được, không phải cảm tính — xem §10.5.
+
+## 10.0 Thước đo đêm thi
+
+Gói BTC **chưa phát** khi viết mục này. Mọi số dưới đây sinh từ thước đo diễn tập
+`runs/a1_rehearsal/query_manifest.jsonl` @ 81 câu, và mọi artifact của lượt đó mang nhãn
+**REHEARSAL — NOT BTC-OFFICIAL READY**. Không được gọi ZIP đó là bài nộp chính thức.
+
+## 10.1 Tiền kiểm máy
+
+```powershell
+git branch --show-current            # phải đúng nhánh Round 1
+git rev-parse HEAD                   # ghi lại, đối chiếu cuối buổi
+$env:PYTHONUTF8="1"
+$env:HF_HOME="D:\hf-cache"; $env:HF_HUB_OFFLINE="1"; $env:TRANSFORMERS_OFFLINE="1"
+$env:AIC_KEYFRAME_DIR="D:/aic_keyframes/keyframes"
+$env:AIC_VIDEO_DIR="D:/aic_videos/videos/video"
+.venv\Scripts\python.exe scripts\aic_env_check.py
+```
+
+Đo 19/8: **9 ok · 4 warn · 0 fail** khi đã trỏ hai biến media (873 thư mục keyframe,
+25/25 video mẫu). Bốn WARN còn lại đều là "chưa có gói BTC" + "chưa bật cờ offline".
+
+🔴 **`C:` chỉ còn 6,2 GB** và `runs/` nằm trên đó. Dọn trước, hoặc chuyển `runs/` sang `D:`.
+
+## 10.2 Khi BTC phát gói
+
+```powershell
+$env:AIC_OFFICIAL_MANIFEST="<manifest dựng từ gói BTC>"
+$env:AIC_EXPECTED_QUERIES="<đếm số dòng chính file đó>"
+$env:AIC_OFFICIAL_MANIFEST_SHA256=(Get-FileHash $env:AIC_OFFICIAL_MANIFEST -Algorithm SHA256).Hash.ToLower()
+.venv\Scripts\python.exe scripts\aic_env_check.py     # exit 1 nếu số dòng lệch
+```
+
+Không bịa giá trị trước khi gói về. Xem §2.0 cho bẫy "thước đo mặc định 100 câu".
+
+## 10.3 Retrieval — ba arm rồi RRF
+
+Layout **standalone**, hai file query riêng. KHÔNG dùng file merged EN+VI.
+
+```powershell
+$R="runs/r1_<tên lượt>"
+.venv\Scripts\python.exe scripts\aic_search.py --queries-file $R/queries_en_standalone.jsonl `
+  --corpus-dir data/aic_corpus --encoder clip --use-objects `
+  --density-plan 1,1,1,1,1 --top 100 -o $R/arm1.csv
+
+.venv\Scripts\python.exe scripts\aic_search.py --queries-file $R/queries_en_standalone.jsonl `
+  --corpus-dir data/aic_corpus_so400m_reshot --encoder auto `
+  --density-plan 1,1,1,1,1 --top 100 -o $R/arm2.csv
+
+.venv\Scripts\python.exe scripts\aic_search.py --queries-file $R/queries_vi_standalone.jsonl `
+  --corpus-dir data/aic_corpus_so400m_reshot --encoder auto --query-chunking mean `
+  --density-plan 1,1,1,1,1 --top 100 -o $R/arm3.csv
+
+.venv\Scripts\python.exe scripts\aic_fuse.py $R/arm1.csv $R/arm2.csv $R/arm3.csv `
+  --k 3 --top 100 -o $R/fused.csv
+```
+
+Bọc mỗi stage qua `scripts\aic_stage_timer.py --stage <tên> --out-json $R/stages.jsonl --`
+để có argv + giây + RAM đỉnh.
+
+**Đo 19/8 trên 81 câu:** arm1 98,1 s · arm2 104,1 s · arm3 112,7 s · fusion 0,3 s.
+RAM đỉnh **3327 MB** — xa ngưỡng 20 GB. Cả bốn artifact **trùng byte** với lượt 18/8
+(`d52e6f32` / `13a1f121` / `6b6ffd4f` / `98766f8f`): tuyến này deterministic.
+
+Cổng: `fused.csv` phải có `<số câu> × 100` dòng.
+
+## 10.4 Gợi ý căn giữa + báo cáo va chạm
+
+```powershell
+$M="<manifest>"; $C="data/aic_corpus_so400m_reshot"
+
+# gợi ý — KHÔNG ghi ranking nào
+.venv\Scripts\python.exe scripts\aic_center_in_shot.py $R/fused.csv --manifest $M `
+  --corpus-dir $C --suggest-only --report $R/center_report.json
+
+# nhận mọi gợi ý -> đây là file đường CLI đem đi duyệt
+.venv\Scripts\python.exe scripts\aic_center_in_shot.py $R/fused.csv --manifest $M `
+  --corpus-dir $C --out $R/fused_centered.csv --report $R/center_report_overwrite.json
+
+# bề mặt va chạm
+.venv\Scripts\python.exe scripts\aic_collision_report.py $R/fused_centered.csv `
+  --machine $R/fused.csv --center-report $R/center_report.json `
+  --corpus-dir $C --manifest $M --json $R/collisions.json --csv $R/collision_sheet.csv
+```
+
+**Đo 19/8:** 586 gợi ý / 8100 dòng → **44 slot phí · 43 nhóm · {2:42, 3:1} · 28 câu**,
+87/87 dòng có đủ hai ảnh. Mỗi nhóm có **đúng một** rank chưa dời (`STAYER`).
+
+Giữ một bản **bất biến** trước khi ai đó chạm vào:
+
+```powershell
+mkdir $R/PRE_REVIEW_SOURCE
+copy $R/fused.csv,$R/center_report.json,$R/fused_centered.csv,$R/collisions.json,$R/collision_sheet.csv $R/PRE_REVIEW_SOURCE
+```
+
+## 10.5 Duyệt va chạm — **đường chính: CLI**
+
+Vì sao CLI là chính (bằng chứng ở `comparison.md`, không phải cảm tính):
+
+1. **UI không sinh nổi bài nộp.** `upload_ready` đòi pack phủ **mọi** câu trong manifest;
+   `/aic` duyệt **một câu một lần** và mỗi câu phải `add to pack` riêng ⇒ 81 câu = 81 chu
+   kỳ pin. CLI ghi cả 8100 dòng từ **một sheet, 1,0 s**.
+2. Riêng bộ va chạm đã là **28 chu kỳ pin** (28 câu dính). Mỗi chu kỳ phải gõ lại query id,
+   bấm Pin, **và chọn lại `center_report.json`** vì report không sống sót qua lần pin mới.
+3. **F9** — ranking đã pin **không hiện đề bài**. Với nhóm va chạm thì thiệt hại nhỏ (các
+   thành viên cách nhau <2 s trong cùng shot), nhưng làm review tổng quát thì không dùng được.
+4. **F8** — ảnh render 96×64 px trong khi đĩa có 1280×720.
+
+Dựng ảnh để nhìn (**bắt buộc**, cả hai đường đều cần):
+
+```powershell
+.venv\Scripts\python.exe runs\r1_rehearsal_final_19_8\build_collision_contact_sheet.py `
+  --sheet $R/collision_sheet.csv --out $R/collision_contact_sheet.html
+```
+
+Một trang: mọi nhóm, đề bài VI+EN, hai ảnh 640 px mỗi thành viên, nhãn ghi sẵn action.
+
+Rồi:
+
+```powershell
+# 1. sinh mẫu quyết định
+.venv\Scripts\python.exe scripts\aic_apply_collision_decisions.py `
+  --ranked $R/fused_centered.csv --sheet $R/collision_sheet.csv --template $R/decisions.csv
+
+# 2. NGƯỜI điền 2 cột: action + final_frame_id   (mở bằng Notepad, không dùng Excel)
+#      keep_current            -> final = frame đang nộp
+#      restore_group_identity  -> final = frame gốc của chính rank đó
+#      manual_mapped           -> final = keyframe khác, phải có thật trong corpus
+
+# 3. áp
+.venv\Scripts\python.exe scripts\aic_apply_collision_decisions.py `
+  --ranked $R/fused_centered.csv --sheet $R/collision_sheet.csv `
+  --decisions $R/decisions.csv --out $R/reviewed_frames.csv `
+  --ledger $R/collision_ledger.json --corpus-dir $C
+
+# 4. kiểm độc lập trên chính file kết quả
+.venv\Scripts\python.exe scripts\aic_collision_report.py $R/reviewed_frames.csv `
+  --corpus-dir $C --manifest $M --json $R/collisions_after.json --fail-on-collision
+```
+
+Cổng cứng: ledger phải ghi `duplicates_after = 0` và **`non_collision_rows_changed = 0`**.
+Đo 19/8: 44 → 0, 87 dòng quyết, 43 nhóm, 44 dòng đổi, 0 dòng ngoài nhóm bị đụng.
+
+## 10.6 Đường phụ — soát lại bằng UI
+
+Dùng để **nhìn lại** một ranking đã pin, không dùng để dựng bài nộp 81 câu.
+
+```powershell
+$env:AIC_KEYFRAME_DIR="D:/aic_keyframes/keyframes"; $env:AIC_VIDEO_DIR="D:/aic_videos/videos/video"
+.venv\Scripts\python.exe -m uvicorn backend.aic_app:app --host 127.0.0.1 --port 8010
+npm run dev --prefix frontend            # -> http://localhost:5173/aic
+```
+
+1. ô `manifest` (cuối trang) = manifest đang dùng;
+2. ô `query id` = câu cần xem;
+3. dán đường dẫn ranked CSV vào **PIN A CLI RANKING** → **Pin** — retrieval **không** chạy;
+4. nạp `center_report.json`;
+5. 🔴 **mở sẵn file query bên cạnh** — màn hình pin **không** hiện đề bài (F9). Bắt buộc,
+   không phải lời khuyên;
+6. 🔴 **zoom trình duyệt xuống 50–67 %** — nếu không, danh sách bị bóp còn một dòng và
+   không với tới nút `keep` / `sug`;
+7. muốn tìm kiếm lại: **Discard pinned ranking**. Không có lối ngầm nào khác — đo được
+   **0 request `/api/aic/search`** suốt cả buổi diễn tập.
+
+**Không** trộn tay quyết định UI vào ranking CLI. Không có cầu nối nào được hỗ trợ.
+
+## 10.7 Q&A — frame trước, đáp án sau
+
+Chốt frame xong mới gõ đáp án. Nếu frame rank 1 của một câu Q&A đổi **sau** khi đã gõ,
+phải xác nhận lại đáp án.
+
+```powershell
+.venv\Scripts\python.exe scripts\aic_apply_answers.py $R/reviewed_frames.csv $R/qa_answers.csv `
+  --query-manifest $M -o $R/reviewed_FINAL.csv
+```
+
+Kiểm bằng máy chứ đừng nhớ: so `(video_id, frame_id)` của rank 1 mỗi câu Q&A **trước và
+sau** remediation. Đo 19/8: **0/10 đổi** ⇒ không phải reconfirm.
+
+## 10.8 Freeze
+
+```powershell
+.venv\Scripts\python.exe scripts\aic_freeze.py --out $R/freeze.json `
+  --ranked $R/reviewed_FINAL.csv `
+  --pin $R/fused.csv --pin $R/center_report.json --pin $R/collision_sheet.csv `
+  --pin $R/decisions.csv --pin $R/collision_ledger.json --pin $R/qa_answers.csv `
+  --live $R/stages.jsonl
+.venv\Scripts\python.exe scripts\aic_freeze.py --verify $R/freeze.json
+```
+
+`--live` cho file còn đang được ghi (F5). Đo 19/8: 7 pinned + 1 live, `--verify` OK.
+
+## 10.9 Pack — hash lấy từ freeze, **không gõ tay**
+
+```powershell
+$SHA = (Get-Content $R/freeze.json -Raw | ConvertFrom-Json).reviewed_final_sha256
+.venv\Scripts\python.exe scripts\aic_pack_submission.py $R/reviewed_FINAL.csv --manifest $M `
+  --expect-ranked-sha256 $SHA --out-dir $R/pack --zip $R/pack/submission.zip
+```
+
+## 10.10 Validator
+
+```powershell
+.venv\Scripts\python.exe scripts\validate_submission.py $R/reviewed_FINAL.csv `
+  --format aic_ranked_csv --prequal --query-manifest $M --corpus-dir $C --expect-slots 100 --strict-slots
+.venv\Scripts\python.exe scripts\validate_submission.py $R/pack/submission.zip `
+  --format official_zip --query-manifest $M
+```
+
+Đo 19/8: `upload_ready true`, `validator_valid true`, `coverage_ok true`,
+81 file / 8100 dòng, **0 error 0 warning**, prequal **0 dòng duplicate**.
+
+## 10.11 Kiểm cuối trước khi upload
+
+```powershell
+# nộp lại chính file đã freeze -> ZIP phải trùng byte
+.venv\Scripts\python.exe scripts\aic_pack_submission.py $R/reviewed_FINAL.csv --manifest $M `
+  --expect-ranked-sha256 $SHA --out-dir $R/pack_repack --zip $R/pack_repack/submission.zip
+
+# ZIP có đúng những gì người đã duyệt không
+.venv\Scripts\python.exe runs\r1_rehearsal_final_19_8\zip_vs_approvals.py $R/pack/submission.zip
+```
+
+Đo 19/8: repack **trùng byte** (`9555e089b273`), và `zip_vs_approvals` báo
+**87 quyết định + 10 đáp án Q&A · 0 duplicate · 0 mismatch**.
+
+> ZIP mới **không** cần trùng ZIP cũ. Quyết định người khác nhau thì ZIP khác nhau — đó là
+> đúng. Cái bắt buộc là: **cùng file đã freeze ⇒ cùng bytes ZIP.**
+
+## 10.12 STOP — DỪNG, KHÔNG NỘP
+
+Bất kỳ dòng nào đúng:
+
+```
+sai nhánh / sai HEAD
+chưa có manifest chính thức mà lượt chạy là lượt chính thức
+sha256 manifest lệch
+số câu lệch AIC_EXPECTED_QUERIES
+sai lineage retrieval (dùng file query merged EN+VI)
+pin sha256 lệch
+pin parity lệch
+unresolved collision > 0
+duplicate_count > 0
+non_collision_rows_changed > 0
+frame rank 1 của câu Q&A đổi sau khi gõ đáp án mà chưa xác nhận lại
+aic_freeze --verify fail
+pack báo lệch --expect-ranked-sha256
+validator INVALID
+upload_ready != true
+ZIP vs quyết định người: mismatch > 0
+repack không trùng byte
+```
+
+**Không nới cổng để lấy màu xanh.** Bốn drill 19/8 chứng minh cổng fail closed:
+nhóm quyết dở → exit 1 không ghi gì · frame không mapped → exit 1 không ghi gì ·
+sai expected-sha → exit 2 không có ZIP · thước đo 100 vs manifest 81 → exit 2 không có ZIP.
+
+## 10.13 Bảng cứu hộ
+
+| Hỏng | Làm gì |
+|---|---|
+| một arm chết | chạy lại đúng arm đó; không fuse thiếu nhánh — fusion 2 arm **không** phải cấu hình đã chấm |
+| UI không lên | bỏ UI. CLI là đường chính, không phụ thuộc UI |
+| UI mất state | không cứu, không trộn tay. Quay về `PRE_REVIEW_SOURCE/`, duyệt bằng CLI |
+| lỡ reload trình duyệt | `restore saved`; nếu không khớp thì coi như mất state (dòng trên) |
+| thiếu ảnh keyframe | trỏ lại `AIC_KEYFRAME_DIR`, khởi động lại API; `aic_env_check.py` in gốc đang có hiệu lực |
+| không thấy đề bài trên UI | mở file query bên cạnh (F9 — chưa sửa) |
+| còn nhóm chưa giải | `aic_collision_report --fail-on-collision` chỉ đích danh; điền nốt sheet |
+| điền sai quyết định | script bác và **không ghi gì**; sửa CSV rồi chạy lại |
+| sheet cũ so với ranking | lỗi ghi "stale sheet"; sinh lại `collision_sheet.csv` rồi điền lại |
+| freeze verify fail | dừng. Tìm file nào đã đổi; nếu là log đang ghi thì khai `--live`, không bỏ qua |
+| pack lệch hash | dừng. Hoặc pack nhầm file, hoặc file đã đổi sau freeze |
+| validator INVALID | dừng, đọc `validator_errors`; không nộp gói có error |
+| ZIP lệch quyết định người | dừng. Đây là lỗi nặng nhất — bài nộp không phải cái người đã duyệt |
+| hết đĩa giữa chừng | dọn `runs/` cũ; `C:` chỉ còn 6,2 GB |
