@@ -247,6 +247,7 @@ def validate_aic_ranked_csv(
     decoded_frames_log: str | Path | None = None,
     expect_slots: int | None = None,
     strict_slots: bool = False,
+    fail_on_duplicate_slots: bool = False,
 ) -> dict[str, Any]:
     """Validate an aic_ranked_csv submission (AIC 2026 preliminary round).
 
@@ -491,9 +492,20 @@ def validate_aic_ranked_csv(
             for frame_id in sorted(unique_row_frames):
                 pair = (video_id, frame_id)
                 if pair in seen_frame_pairs:
-                    warnings.append(
-                        f"{qid}: duplicate (video_id, frame_id) {video_id}:{frame_id} at row {row_no}"
+                    # F3: two ranks answering with the same (video_id, frame_id)
+                    # spend two of the query's 100 slots on one identity. It is
+                    # a warning by default because a submission carrying it is
+                    # still well-formed — but the rehearsal shipped 43 of them
+                    # and the operator's only signal was counting WARN lines by
+                    # eye, so the runbook needs a way to make it a hard stop.
+                    message = (
+                        f"{qid}: duplicate (video_id, frame_id) "
+                        f"{video_id}:{frame_id} at row {row_no}"
                     )
+                    if fail_on_duplicate_slots:
+                        errors.append({"row": row_no, "field": "frame_id", "message": message})
+                    else:
+                        warnings.append(message)
                 seen_frame_pairs.add(pair)
 
         if expect_slots is not None and len(entries) < expect_slots:
@@ -538,6 +550,7 @@ def validate_aic_prequal_csv(
     decoded_frames_log: str | Path | None = None,
     expect_slots: int | None = None,
     strict_slots: bool = False,
+    fail_on_duplicate_slots: bool = False,
 ) -> dict[str, Any]:
     """Validate the fail-closed AIC preliminary-round profile.
 
@@ -557,6 +570,7 @@ def validate_aic_prequal_csv(
         decoded_frames_log=decoded_frames_log,
         expect_slots=expect_slots,
         strict_slots=strict_slots,
+        fail_on_duplicate_slots=fail_on_duplicate_slots,
     )
     result["profile"] = "prequal"
     result["allow_decoded_frames"] = allow_decoded_frames
@@ -1173,6 +1187,15 @@ def main() -> None:
     )
     parser.add_argument("--strict-slots", action="store_true", help="make --expect-slots an error")
     parser.add_argument(
+        "--fail-on-duplicate-slots",
+        action="store_true",
+        help="aic_ranked_csv only: turn 'duplicate (video_id, frame_id)' from a "
+        "warning into an error. Off by default (the pack is still well-formed "
+        "without it), but the F3 centring bug produced 43 of these in the Round 1 "
+        "rehearsal and the only signal was counting WARN lines by eye. Use it as "
+        "the freeze gate: no duplicate slots, or no pack",
+    )
+    parser.add_argument(
         "--allow-partial",
         action="store_true",
         help="official_zip only: report manifest queries with no file as a warning "
@@ -1204,6 +1227,7 @@ def main() -> None:
         "--strict-slots": args.strict_slots,
         "--prequal": args.prequal,
         "--allow-partial": args.allow_partial,
+        "--fail-on-duplicate-slots": args.fail_on_duplicate_slots,
     }
     if args.format == "generic_csv":
         used = [flag for flag, enabled in aic_only_flags.items() if enabled]
@@ -1261,6 +1285,7 @@ def main() -> None:
                 decoded_frames_log=args.decoded_frames_log,
                 expect_slots=args.expect_slots,
                 strict_slots=args.strict_slots,
+                fail_on_duplicate_slots=args.fail_on_duplicate_slots,
             )
         else:
             result = validate_aic_ranked_csv(
@@ -1272,6 +1297,7 @@ def main() -> None:
                 decoded_frames_log=args.decoded_frames_log,
                 expect_slots=args.expect_slots,
                 strict_slots=args.strict_slots,
+                fail_on_duplicate_slots=args.fail_on_duplicate_slots,
             )
     else:
         result = validate_csv(args.file, db_path=args.db_path)

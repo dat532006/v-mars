@@ -240,6 +240,16 @@ def main() -> int:
         "the one sitting next to the input file, if there is one.",
     )
     parser.add_argument(
+        "--expect-ranked-sha256",
+        metavar="HEX",
+        help="refuse to pack unless the input's sha256 is exactly this. Opt-in, and "
+        "off by default: without it the packer records ranked_sha256 in the verdict "
+        "but never compares it to anything, so the gate between 'the reviewed file "
+        "that was frozen' and 'the file being packed' is an operator reading two "
+        "hashes off a screen. Pass freeze.reviewed_final_sha256 here and the machine "
+        "reads them instead — a mismatch exits 2 before a byte is written.",
+    )
+    parser.add_argument(
         "--query-files",
         help="directory (or glob) of the .txt query files BTC shipped. Names every "
         "output CSV after its query file, which is BTC's stated rule (training "
@@ -255,6 +265,25 @@ def main() -> int:
     # input. Validating one file and packing another is the shape of bug this
     # whole gate exists to prevent.
     ranked_sha = official.sha256_file(submission_path) if submission_path.is_file() else ""
+
+    # Checked here, before anything below touches disk: the point of the flag is
+    # that a pack built from the wrong ranked file leaves no artifact at all.
+    # Round 1's substitute gate was "the operator compares freeze.json's
+    # reviewed_final_sha256 with pack_verdict.json's ranked_sha256 by eye, after
+    # the pack already exists" — which catches the mistake one step too late and
+    # only if someone looks.
+    if args.expect_ranked_sha256:
+        expected = args.expect_ranked_sha256.strip().lower()
+        if expected != ranked_sha:
+            print(
+                f"ERROR: --expect-ranked-sha256 does not match the input.\n"
+                f"  expected: {expected}\n"
+                f"  actual:   {ranked_sha or '(no such file: ' + str(submission_path) + ')'}\n"
+                f"Nothing was written. Either the frozen file is not the one being "
+                f"packed, or it changed after it was frozen.",
+                file=sys.stderr,
+            )
+            return 2
 
     grouped = load_answers_aic_ranked_csv(args.submission)
     manifest_path = Path(args.manifest).resolve()
@@ -275,9 +304,16 @@ def main() -> int:
     # profile silently redefines "official" for this run only. If the ruler is
     # only printed on failure, the run where it matters most — the one that
     # passes against the wrong ruler — is the one that says nothing.
+    # F6: the ruler goes into the artifact, not only into stdout. A log scrolls
+    # past; pack_verdict.json is what gets read the next morning, and until now
+    # it recorded which manifest the pack was *judged against* without recording
+    # what that manifest's bytes were. Two runs against "the same" official path
+    # with different content were indistinguishable after the fact.
+    official_manifest_sha = official.sha256_file(official_path) if official_path.is_file() else ""
     print(
         f"official ruler: {official_path.as_posix()} @ {config.expected_queries} queries "
-        f"(sha pin: {'on' if config.sha256_pin else 'off'})"
+        f"(sha pin: {'on' if config.sha256_pin else 'off'}, "
+        f"sha256: {official_manifest_sha[:12] or 'n/a'})"
     )
     manifest_sha = official.sha256_file(manifest_path)
     manifest_is_official = official.is_official_manifest(
@@ -492,6 +528,14 @@ def main() -> int:
         "manifest_is_official": manifest_is_official,
         "expected_queries": config.expected_queries,
         "official_manifest": official_path.as_posix(),
+        # F6: the three AIC_OFFICIAL_* values, as this run resolved them.
+        # `official_manifest_sha256` is what the file on disk actually hashed to;
+        # `official_manifest_sha256_pin` is what AIC_OFFICIAL_MANIFEST_SHA256
+        # demanded (null when unset, which is the default). Recording both means
+        # a later reader can tell "no pin was configured" from "the pin matched".
+        "official_manifest_sha256": official_manifest_sha,
+        "official_manifest_sha256_pin": config.sha256_pin,
+        "expect_ranked_sha256": args.expect_ranked_sha256 or "",
         "debug_pack": args.debug_pack,
         "missing_queries": unanswered,
         "validator_valid": bool(verdict.get("valid")),

@@ -111,6 +111,67 @@ def test_duplicate_frame_across_rows_is_warning(tmp_path: Path) -> None:
     assert any("duplicate (video_id, frame_id)" in warning for warning in result["warnings"])
 
 
+def test_duplicate_frame_becomes_an_error_under_the_opt_in_gate(tmp_path: Path) -> None:
+    """F3: the runbook needs the WARN to be a hard stop before a freeze.
+
+    Default stays a warning — a submission carrying a duplicate slot is still
+    well-formed, and the Round 1 fallback path relies on that. But the rehearsal
+    shipped 43 of them and the only signal an operator had was counting WARN
+    lines by eye, which is how q8's second collision group survived review.
+    """
+    submission = tmp_path / "submission.csv"
+    _write(
+        submission,
+        [
+            {"query_id": "q1", "rank": 1, "video_id": "V1", "frame_id": "10"},
+            {"query_id": "q1", "rank": 2, "video_id": "V1", "frame_id": "10"},
+        ],
+    )
+
+    result = validate_aic_ranked_csv(str(submission), fail_on_duplicate_slots=True)
+
+    assert result["valid"] is False
+    assert any("duplicate (video_id, frame_id)" in error["message"] for error in result["errors"])
+    # Reported once, in one place: an error here must not also leave a warning
+    # behind for a counter somewhere else to double-count.
+    assert not any("duplicate (video_id, frame_id)" in warning for warning in result["warnings"])
+
+
+def test_the_duplicate_gate_reaches_the_prequal_profile(tmp_path: Path) -> None:
+    submission = tmp_path / "submission.csv"
+    _write(
+        submission,
+        [
+            {"query_id": "q1", "rank": 1, "video_id": "V1", "frame_id": "100"},
+            {"query_id": "q1", "rank": 2, "video_id": "V1", "frame_id": "100"},
+        ],
+    )
+    corpus = tmp_path / "corpus"
+    _build_corpus(corpus)
+    manifest = {"q1": {"type": "kis", "n_events": None}}
+
+    clean = validate_aic_prequal_csv(str(submission), manifest=manifest, corpus_dir=corpus)
+    gated = validate_aic_prequal_csv(
+        str(submission), manifest=manifest, corpus_dir=corpus, fail_on_duplicate_slots=True
+    )
+
+    assert clean["valid"] is True
+    assert gated["valid"] is False
+
+
+def test_a_clean_file_passes_the_duplicate_gate(tmp_path: Path) -> None:
+    submission = tmp_path / "submission.csv"
+    _write(
+        submission,
+        [
+            {"query_id": "q1", "rank": 1, "video_id": "V1", "frame_id": "10"},
+            {"query_id": "q1", "rank": 2, "video_id": "V1", "frame_id": "20"},
+        ],
+    )
+
+    assert validate_aic_ranked_csv(str(submission), fail_on_duplicate_slots=True)["valid"] is True
+
+
 def test_duplicate_inside_one_trake_tuple_is_not_warned(tmp_path: Path) -> None:
     submission = tmp_path / "submission.csv"
     _write(

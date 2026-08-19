@@ -335,5 +335,114 @@ class PackOfficialManifestGateTests(unittest.TestCase):
         self.assertFalse((self.out_dir / "DO_NOT_UPLOAD.txt").exists())
 
 
+class PackExpectRankedShaTests(unittest.TestCase):
+    """U14 / U10: the packer refuses the wrong input, and records the ruler.
+
+    Round 1 shipped with a substitute for this gate: an operator comparing
+    ``freeze.json``'s ``reviewed_final_sha256`` with ``pack_verdict.json``'s
+    ``ranked_sha256`` by eye, *after* the pack already existed. Both halves of
+    that are wrong — it is checked by a human, and it is checked too late.
+    """
+
+    def setUp(self) -> None:
+        self._tmp = TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.addCleanup(self._tmp.cleanup)
+        self.manifest = self.tmp / "manifest.jsonl"
+        self.ranked = self.tmp / "fused.csv"
+        self.out_dir = self.tmp / "pack"
+        self.corpus_dir = self.tmp / "corpus"
+        _build_fixture_corpus(self.corpus_dir)
+        self._env_patch = mock.patch.dict(os.environ, {}, clear=False)
+        self._env_patch.start()
+        self.addCleanup(self._env_patch.stop)
+        _write_manifest(self.manifest, ["q101", "q102"])
+        _write_ranked_csv(self.ranked, ["q101", "q102"])
+        os.environ["AIC_OFFICIAL_MANIFEST"] = str(self.manifest)
+        os.environ["AIC_EXPECTED_QUERIES"] = "2"
+        os.environ.pop("AIC_OFFICIAL_MANIFEST_SHA256", None)
+
+    def _run(self, *extra: str) -> int:
+        argv = [
+            "aic_pack_submission.py",
+            str(self.ranked),
+            "--manifest",
+            str(self.manifest),
+            "--out-dir",
+            str(self.out_dir),
+            "--corpus-dir",
+            str(self.corpus_dir),
+            "--zip",
+            str(self.out_dir / "submission.zip"),
+            *extra,
+        ]
+        original, sys.argv = sys.argv, argv
+        try:
+            return main()
+        finally:
+            sys.argv = original
+
+    def _ranked_sha(self) -> str:
+        from backend.aic.official import sha256_file
+
+        return sha256_file(self.ranked)
+
+    def test_matching_hash_packs_normally(self) -> None:
+        self.assertEqual(self._run("--expect-ranked-sha256", self._ranked_sha()), 0)
+        verdict = json.loads((self.out_dir / "pack_verdict.json").read_text(encoding="utf-8"))
+        self.assertTrue(verdict["upload_ready"])
+        self.assertEqual(verdict["ranked_sha256"], self._ranked_sha())
+
+    def test_uppercase_hash_is_still_the_same_hash(self) -> None:
+        self.assertEqual(self._run("--expect-ranked-sha256", self._ranked_sha().upper()), 0)
+
+    def test_mismatching_hash_exits_non_zero_and_writes_no_zip(self) -> None:
+        wrong = "0" * 64
+        self.assertNotEqual(self._run("--expect-ranked-sha256", wrong), 0)
+
+        # U14's real assertion: not merely "no submission.zip", but *nothing* —
+        # no renamed zip, no half-written submission/ folder, no verdict file
+        # that a later reader could mistake for a judgement on these bytes.
+        self.assertFalse(self.out_dir.exists(), f"packer wrote {list(self.out_dir.rglob('*'))}")
+
+    def test_a_file_that_changed_after_freeze_is_refused(self) -> None:
+        frozen = self._ranked_sha()
+        self.ranked.write_text(
+            self.ranked.read_text(encoding="utf-8").replace("L01_V001,20", "L01_V001,10"),
+            encoding="utf-8",
+        )
+        self.assertNotEqual(self._run("--expect-ranked-sha256", frozen), 0)
+        self.assertFalse(self.out_dir.exists())
+
+    def test_no_flag_keeps_todays_behaviour(self) -> None:
+        self.assertEqual(self._run(), 0)
+        verdict = json.loads((self.out_dir / "pack_verdict.json").read_text(encoding="utf-8"))
+        self.assertTrue(verdict["upload_ready"])
+        self.assertEqual(verdict["expect_ranked_sha256"], "")
+
+    def test_the_official_ruler_lands_in_the_verdict(self) -> None:
+        """U10/F6: three AIC_OFFICIAL_* values in the artifact, not just stdout."""
+        from backend.aic.official import sha256_file
+
+        self.assertEqual(self._run(), 0)
+        verdict = json.loads((self.out_dir / "pack_verdict.json").read_text(encoding="utf-8"))
+        self.assertEqual(verdict["official_manifest"], Path(self.manifest).resolve().as_posix())
+        self.assertEqual(verdict["expected_queries"], 2)
+        self.assertEqual(verdict["official_manifest_sha256"], sha256_file(self.manifest))
+        # Unset pin is recorded as null, not as the file's own hash: "no pin was
+        # configured" and "the pin matched" must stay distinguishable.
+        self.assertIsNone(verdict["official_manifest_sha256_pin"])
+
+    def test_a_configured_sha_pin_is_recorded_as_configured(self) -> None:
+        from backend.aic.official import sha256_file
+
+        pin = sha256_file(self.manifest)
+        os.environ["AIC_OFFICIAL_MANIFEST_SHA256"] = pin
+        self.assertEqual(self._run(), 0)
+        verdict = json.loads((self.out_dir / "pack_verdict.json").read_text(encoding="utf-8"))
+        self.assertEqual(verdict["official_manifest_sha256_pin"], pin)
+        self.assertEqual(verdict["official_manifest_sha256"], pin)
+
+
 if __name__ == "__main__":
     unittest.main()
