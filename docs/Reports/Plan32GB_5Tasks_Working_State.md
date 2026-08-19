@@ -1052,3 +1052,94 @@ $env:AIC_VIDEO_DIR                = "D:/aic_videos/videos/video"
 3. Quyết định push 4 commit local hay giữ tại máy — hiện **chưa push**.
 4. BTC phát gói ⇒ trỏ lại 3 biến `AIC_OFFICIAL_*`, chạy lại chuỗi, sinh pointer mới.
 5. Dense: vẫn `BLOCKED_EXTERNAL`, chờ máy 24 GB. Handoff 3 người: vẫn `NOT_RUN`.
+
+---
+
+# Checkpoint 19/8/2026 (tối) — frontend, cắt lần hai
+
+Chi tiết đầy đủ ở
+[`CLI_Pinned_Human_Review_Implementation_Plan_2026-08-18.md` §O](CLI_Pinned_Human_Review_Implementation_Plan_2026-08-18.md#o-frontend-implementation-attempt--1982026-tối).
+Mục 19/8 ở trên ghi "frontend hoãn" — **đã làm xong và đã cherry-pick**, mục này
+là trạng thái thay thế.
+
+```
+FRONTEND                  = GO_FOR_R1
+NEW REVIEW IMPLEMENTATION = GO_FOR_R1   (5/5 bước §M)
+BASELINE FALLBACK         = GO          (bytes trùng khi tắt hết cờ mới)
+```
+
+### Local commit (vẫn CHƯA push)
+
+```
+41a4b2e  fix(aic): re-detect collisions on every approval, ...   frontend, cherry-pick
+910a1af  feat(aic): pinned cli review on the operator screen     frontend, cherry-pick
+d4cceb7  docs(aic): ghi kết quả cắt 19/8
+9c03a8b  feat(aic): gate unresolved collision groups             Phase 3a
+efb4efd  feat(aic): pin cli ranking for review                   Phase 1 backend
+0c29bf7  feat(aic): add non-mutating center suggestions          center --suggest-only
+4cf74c1  feat(aic): harden round1 submission gates               Phase 0
+b86e032  (mốc trước ngày 19/8)
+```
+
+Experiment branch `experiment/pinned-frontend-r1` **giữ lại** để tra cứu
+(`72a759c`, `501ead5` — nội dung y hệt hai commit đã cherry-pick).
+
+### Frontend đang bật — dùng thế nào
+
+Đường CLI ở mục trên **không đổi** và vẫn là đường chính. Frontend là đường thứ
+hai, chỉ chạy khi bấm nút Pin:
+
+```powershell
+# 1. backend
+$env:PYTHONUTF8="1"
+$env:AIC_KEYFRAME_DIR = "D:/aic_keyframes/keyframes"
+$env:AIC_VIDEO_DIR    = "D:/aic_videos/videos/video"
+.\.venv\Scripts\python.exe -m uvicorn backend.aic_app:app --port 8010
+
+# 2. UI  ->  http://localhost:5173/aic
+npm run dev --prefix frontend
+```
+
+Trong màn hình `/aic`:
+
+1. ô **manifest** = manifest BTC phát (hoặc manifest của gói đang duyệt);
+2. ô **query id** = câu muốn duyệt;
+3. dán đường dẫn `<ranked>.csv` (repo-relative) vào thanh **PIN A CLI RANKING** → **Pin**
+   — retrieval **không** chạy, badge `PINNED` + 12 ký tự hash hiện ra, Search bị chặn cứng;
+4. nạp `center_report.json` (từ `aic_center_in_shot --suggest-only --report`) — chỉ ghi
+   gợi ý, **không** dòng nào đổi frame;
+5. mỗi dòng có `m… s… a…` (machine / suggested / approved) + nút `keep` `sug`;
+   nhóm va chạm hiện ở panel **COLLISION GROUPS** với ảnh cả hai frame;
+6. còn nhóm chưa giải ⇒ **Export bị khoá**; giải hết ⇒ export như cũ;
+7. muốn Search lại: bấm **Discard pinned ranking** (không có đường ngầm nào khác).
+
+Reload trình duyệt an toàn: bấm **restore saved** để lấy lại đúng review đã pin
+(namespace `vmars.aic.pinned.v3.*`, tách hẳn khỏi blob v2 cũ).
+
+### Bằng chứng đã đo (19/8 tối)
+
+```
+frontend      158 test pass · tsc sạch · eslint exit 0 · build OK
+python        1017 passed, 1 skipped, 389 subtests · ruff check + format sạch
+pin parity    81/81 exact · 8100 rows · diff_rows 0 · retrieval không bị gọi
+FE model gate 8100 dòng: gợi ý đổi 0 frame; va chạm khớp CLI 44/43/{2:42,3:1}/28;
+              phát lại 85 quyết định người -> 0 trùng, KHÁC BIỆT vs CLI = 0/8100
+E2E trình duyệt M1..M11 pass (Search bị chặn, q8 giải đúng, reload trùng khít)
+submission    freeze 5b028211233a · upload_ready true · ZIP cee5bb1f04f0 trùng byte
+baseline      aic_center_in_shot mặc định replay ra ddd885e10cd1 — trùng byte
+```
+
+### EXACT NEXT ACTION — 20/8
+
+1. **Chỉ diễn tập + runbook. Không thêm code.** Chạy trọn tuyến CLI một lượt trên
+   gói query nội bộ, bấm giờ, tự tay điền `decisions.csv` để đo thời gian thật
+   cho ~42 nhóm.
+2. Diễn tập **đường UI** một lượt trên vài câu: pin → nạp report → giải va chạm →
+   export, để biết cái nào nhanh hơn cho người thật. Quyết định dùng đường nào
+   làm chính trong đêm thi — **cả hai đều đã GO**, đây là chọn theo tốc độ người,
+   không phải theo an toàn.
+3. Đưa `aic_collision_report`, `aic_apply_collision_decisions`, `aic_freeze` vào
+   runbook đêm thi, đúng thứ tự ở mục trên.
+4. Quyết định push 7 commit local hay giữ tại máy — hiện **chưa push**.
+5. BTC phát gói ⇒ trỏ lại 3 biến `AIC_OFFICIAL_*`, chạy lại chuỗi, sinh pointer mới.
+6. Dense: vẫn `BLOCKED_EXTERNAL`, chờ máy 24 GB. Handoff 3 người: vẫn `NOT_RUN`.

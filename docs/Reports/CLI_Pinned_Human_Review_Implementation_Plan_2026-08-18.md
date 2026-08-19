@@ -3,7 +3,7 @@
 **Máy 32 GB · lập 18/8/2026 · cập nhật sau Verification pass #2 · quyết định 19/8**
 
 ```
-Status: IMPLEMENTED_PARTIAL_19_8   (4/5 bước §M đã qua cổng và đang bật; frontend hoãn — §N)
+Status: IMPLEMENTED_19_8   (5/5 bước §M đã qua cổng và đang bật — §N, và frontend ở §O)
 ```
 
 > **Đổi so với bản 18/8.** Bản trước ghi `READY_FOR_IMPLEMENTATION_AFTER_ROUND1` — hoãn
@@ -862,3 +862,189 @@ BASELINE FALLBACK         = GO           (§N.6 — bytes trùng, không cờ n�
 
 Hai verdict cố ý tách rời. Kể cả nếu mọi thứ mới bị tắt, `BASELINE = GO` vẫn
 đứng, vì không pha nào đổi hành vi mặc định của bất kỳ script nào.
+
+> **Cập nhật cùng ngày, muộn hơn.** §N là bản ghi của lần cắt buổi chiều. Buổi tối
+> 19/8 làm lại Phase 1-FE + Phase 2 trên experiment branch riêng, mọi cổng xanh,
+> và đã cherry-pick về nhánh Round 1 — xem [§O](#o-frontend-implementation-attempt--1982026-tối).
+> Hai dòng `Phase 1 FE` / `Phase 2 frame model` trong bảng trên **đã thành ✅**;
+> verdict hiện tại là `FRONTEND = GO_FOR_R1`, `NEW REVIEW IMPLEMENTATION = GO_FOR_R1`.
+> Phần còn lại của §N giữ nguyên vì nó là bản ghi đúng của thời điểm đó.
+
+---
+
+## O. Frontend implementation attempt — 19/8/2026 (tối)
+
+§N.8 hoãn Phase 1-FE + Phase 2 vì cổng F1–F8 là hành vi cấp component và repo
+không có test stack cho component. Phiên tối 19/8 làm lại việc đó theo cách
+**cô lập rủi ro**: implement trên experiment branch riêng, đo bằng những cổng
+**chạy được thật**, và chỉ cherry-pick về nhánh Round 1 sau khi mọi cổng xanh.
+
+Kết quả: **FRONTEND = GO_FOR_R1**. Hai commit đã cherry-pick.
+
+### O.1 Branch safety
+
+```
+Nhánh gốc          Cuong/aic-prelim-r1
+HEAD trước         d4cceb7
+Experiment branch  experiment/pinned-frontend-r1   (tạo từ đúng d4cceb7)
+Commit trên exp    72a759c  feat(aic): pinned cli review on the operator screen
+                   501ead5  fix(aic): re-detect collisions on every approval, ...
+Cherry-pick về     910a1af  (= 72a759c)
+                   41a4b2e  (= 501ead5)
+HEAD sau           41a4b2e
+```
+
+Preflight ghi ở `.review/frontend_preflight_2026-08-19.txt`. Không push, không
+merge, không reset/clean/stash. `git diff d4cceb7..HEAD --name-only` chạm **0 file
+ngoài `frontend/src/aic/`** — không backend, không script, không retrieval config.
+Cây làm việc sau cherry-pick **trùng khít** experiment branch (`git diff` = 0 file).
+
+### O.2 Quyết định storage — vì sao **không** bump `RANKING_STORAGE_VERSION`
+
+Plan §F dự kiến `RANKING_STORAGE_VERSION` 2 → 3 trong `rankingStorage.ts`. Đã
+**không** làm thế. Lý do, theo đúng thứ tự §15 yêu cầu (diff nhỏ nhất, blast
+radius nhỏ nhất, rollback sạch nhất):
+
+| | bump v2→v3 tại chỗ | namespace riêng (đã chọn) |
+|---|---|---|
+| diff | sửa file màn hình review đang chạy | thêm 1 file mới, `rankingStorage.ts` **không đổi 1 dòng** |
+| blast radius | mọi blob v2 đang có thành không đọc được ngay khi mở app | đường cũ không biết đường mới tồn tại |
+| off-switch | **không có** — đây là thay đổi duy nhất không tắt được bằng cờ | không pin thì không có gì được ghi |
+| rollback | phải viết migration ngược | xoá file |
+
+```
+legacy   vmars.aic.ranking.<query_id>     version 2, không đụng tới
+pinned   vmars.aic.pinned.v3.<query_id>   version 3, frontend/src/aic/pinnedStorage.ts
+```
+
+Yêu cầu "pinned v3 phải reject v2 rõ ràng" vẫn đạt, và đạt **hai lần**: blob v2
+nằm dưới key khác nên không bao giờ được đọc; và reader vẫn từ chối tường minh
+mọi payload sai version, sai query id, thiếu `source.sourceSha256`, hoặc có slot
+mất `machine` — **từ chối, không migrate, không vá**.
+
+### O.3 Kiến trúc — logic thuần trước, component sau
+
+Mọi invariant nguy hiểm nằm trong module TypeScript thuần, test bằng
+`node --test` (stack repo đã có). Component chỉ render câu trả lời của chúng.
+
+| File | Vai trò | Test |
+|---|---|---|
+| `pinnedSource.ts` | cổng Search: `isPinned` / `canRunSearch` / `searchBlockedReason` | `__tests__/pinnedSource.test.ts` (6) |
+| `reviewFrame.ts` | mô hình 3 giá trị; `machine` bất biến; `export = approved ?? machine` | `__tests__/reviewFrame.test.ts` (33) |
+| `collision.ts` | nhóm va chạm, đếm slot phí, cổng chặn freeze/export | `__tests__/collision.test.ts` (14) |
+| `pinnedStorage.ts` | namespace v3, từ chối chứ không migrate | `__tests__/pinnedStorage.test.ts` (15) |
+| `framePick.ts` | pick decoded trên slot pinned → `decoded_manual`, giữ `machine` | +5 test |
+| `exportGate.ts` | thứ tự: va chạm báo trước đáp án và manifest | +5 test |
+| `AicOperatorApp.tsx` · `PinnedBar` · `CollisionPanel` · `SlotRow` | wiring + render | E2E thủ công §O.5 |
+
+`collision.ts` **không giải** gì cả và **không chấp nhận** "giải" bằng cách loại
+một thành viên — bỏ một dòng của cặp trùng làm số trùng về 0 mà vẫn phí slot, nên
+đó là một lý do chặn riêng.
+
+### O.4 Cổng tự động
+
+| Cổng | Kết quả |
+|---|---|
+| `npm test` | **158 pass / 0 fail** (baseline trước phiên: 80) |
+| `tsc -b` | sạch |
+| `npm run lint` | exit 0 |
+| `npm run build` | 263 module, build OK |
+| `pytest tests` | **1017 passed, 1 skipped, 389 subtests** |
+| `ruff check` / `ruff format --check backend/ scripts/` | sạch · 107 file |
+| pin parity backend | **81/81 exact, 8100 rows, `diff_rows = 0`, retrieval không bị gọi** |
+
+**Cổng mô hình FE trên artifact thật** — `runs/r1_fe_gate_19_8/fe_model_gate.ts`
+chạy **chính module production** trên 8100 dòng của cuộc diễn tập:
+
+```
+A  nạp gợi ý centring lên fused.csv (8100 dòng, 81 câu)
+     machine_frame_changed  0     approved_frame_changed  0
+     export_frame_changed   0     ranking_changed         0
+     suggestions recorded   586 = report.moved            mismatched 0
+     nhóm va chạm trước khi có người duyệt                0
+B  phát hiện va chạm khớp scripts/aic_collision_report.py
+     fused_centered.csv    44 slot phí · 43 nhóm · {2:42, 3:1} · 28 câu
+     reviewed_frames.csv   43 slot phí · 42 nhóm · 85 dòng thành viên
+C  phát lại 85 quyết định người đã ghi, qua mô hình FE
+     applied 85 / refused 0        duplicates_after           0
+     rows_changed 43 (= ledger)    non_collision_rows_changed 0
+     machine còn nguyên 8100/8100  KHÁC BIỆT SO VỚI CLI       0 / 8100 dòng
+E  q8 canonical trên fused.csv + center_report.json thật
+     machine [2986, 3010] · suggested [3010, null]
+     approve suggestion r1 -> 1 nhóm, 1 slot phí, export bị chặn
+     r2 lấy lại 2986      -> submits [3010, 2986], duplicates 0, 100 slot, 0 trống
+```
+
+C6 là điều đáng chú ý nhất: mô hình frontend, cho **cùng bộ quyết định người**,
+sinh ra **đúng từng dòng** thứ mà `aic_apply_collision_decisions.py` sinh ra trên
+cả 8100 dòng. Hai đường — CLI và UI — không phải "tương đương trên giấy".
+
+### O.5 E2E trình duyệt thủ công
+
+Backend `uvicorn backend.aic_app:app --port 8010`, UI `npm run dev` → `/aic`,
+pin `runs/r1_final_rehearsal/fused.csv` với manifest `runs/a1_rehearsal/query_manifest.jsonl`.
+
+| # | Bước | Kết quả |
+|---|---|---|
+| M1 | Pin | badge **PINNED**, `runs/r1_final_rehearsal/fused.csv`, hash `98766f8f81dd`, layout standalone, 8100 dòng / 81 câu, q8 100 slot, **ảnh keyframe 100/100** |
+| M2 | Bấm Search khi đang pinned | **chặn**: 0 request `/api/aic/search` trong network log, danh sách không đổi (r1 2986, r2 3010, r90 3743), banner nêu file + hash + nút Discard |
+| M3 | Nạp `center_report.json` thật | 16 gợi ý cho q8, 0 mismatch, **0 nhóm va chạm**, `frame_id == machine.frameId` trên **cả 100 slot**, 16/16 gợi ý kèm metadata keyframe thật |
+| M4 | Duyệt gợi ý r1 → giải nhóm | nhóm **G001** hiện ra (1 nhóm, 1 slot phí, UNRESOLVED, 4 ảnh); bấm `take 2986` ở r2 → duplicates **0** |
+| M5 | Reload trình duyệt + restore | 100/100 slot **trùng khít** (machine, suggested, approved, source, frame nộp, group id), cùng source hash, vẫn pinned, Search vẫn chặn |
+| M6 | Thử export khi còn nhóm chưa giải | **HARD BLOCK** — nút Export disabled, lý do nêu số slot phí và số nhóm |
+| M7 | Giải hết | q8: r1 `a3010 (center_suggestion)`, r2 `a2986 (group_reassignment)`, duplicates 0 · 85 quyết định còn lại đo tự động ở §O.4 C |
+| M8 | Freeze | `aic_freeze` → `5b028211233a...`, `--verify` OK |
+| M9 | Pack `--expect-ranked-sha256` | khớp, exit 0, 81 file / 8100 dòng |
+| M10 | Validator | `OK VALID -- 8100 rows` · `upload_ready: true` · `debug_pack: false` |
+| M11 | ZIP vs quyết định người | ZIP `cee5bb1f04f0...` **trùng byte** gói 19/8 · export UI cho q8: **100/100 dòng khớp** state đã duyệt ở cả `reviewed_ranked.csv` lẫn `submission/query-8-kis.csv`, 0 slot trùng |
+
+**Hai lỗi thật do E2E thủ công tìm ra**, không cổng tự động nào bắt được vì chúng
+nằm ở phần wiring:
+
+1. **Nhóm va chạm chỉ được đóng dấu một lần**, lúc nạp report. Nhưng lúc đó chưa
+   có gì va chạm — va chạm **sinh ra khi người duyệt chấp nhận gợi ý**. Hệ quả:
+   cổng export nói đúng "1 slot phí" trong khi panel để giải nó **không render**,
+   người duyệt bị chặn mà không có đường đi tiếp. Sửa: mọi mutation đi qua một
+   `commit` duy nhất, phát hiện lại va chạm trước khi ghi.
+2. **Duyệt gợi ý xong thì mất ảnh.** Metadata keyframe trên slot mô tả frame của
+   máy nên phải bỏ khi frame đổi, và không ai cấp cái thay thế. Sửa: tra metadata
+   của frame được gợi ý **ngay lúc nạp report** và mang trên slot — duyệt vẫn
+   đồng bộ (tra cứu async sẽ rơi vào một danh sách đã đổi), và sống qua reload.
+
+### O.6 Ba điểm lệch so với §F, ghi rõ
+
+1. **Không** bump `RANKING_STORAGE_VERSION` — §O.2.
+2. **Không** thêm lý do chặn `"N slot chưa phê duyệt"`. §F ghi `exportable` chỉ
+   nhận slot đã approve ở pinned mode; áp dụng đúng thế nghĩa là **8100 lần bấm
+   duyệt** cho một quy trình mà cuộc diễn tập thật chỉ cần **85 quyết định**. Cổng
+   cứng đang là `duplicate_count == 0` — đúng cái quy trình CLI đang chạy.
+   `packFile.ts` pack v2 vẫn hoãn (Phase 5).
+3. **Media root**: UI báo **số dòng có ảnh thật** (`100/100`) chứ không in đường
+   dẫn root — root là sự thật phía server và `scripts/aic_env_check.py` đã in nó
+   từ Phase 0. Không có ảnh thì nói thẳng ra, kèm biến môi trường cần trỏ lại.
+
+### O.7 GO / NO-GO sau cherry-pick
+
+Chạy lại **trên nhánh gốc** sau khi cherry-pick, không phải trên experiment:
+
+| Cổng | Kết quả |
+|---|---|
+| A frontend test / tsc / lint / build | 158 pass · sạch · exit 0 · build OK |
+| B backend pin | 81/81 exact · 8100 rows · `diff_rows = 0` · retrieval không gọi |
+| C q8 | r1 approved 3010 · r2 approved 2986 · duplicate 0 · machine [2986, 3010] |
+| D submission | duplicate cuối 0 · freeze `5b028211233a` khớp · `upload_ready: true` · ZIP `cee5bb1f04f0` trùng byte |
+| E baseline fallback | `aic_center_in_shot` mặc định replay ra `ddd885e10cd1...` — **trùng byte** baseline |
+
+```
+FRONTEND                  = GO_FOR_R1
+NEW REVIEW IMPLEMENTATION = GO_FOR_R1
+BASELINE FALLBACK         = GO
+```
+
+Baseline vẫn độc lập: frontend **không** là dependency của tuyến CLI, và tắt nó
+đi chỉ là không bấm nút Pin.
+
+### O.8 Vẫn hoãn
+
+Phase 3b (auto-resolver), Phase 4 (ràng buộc Q&A vĩnh viễn), Phase 5
+(decoded/dense/multi-reviewer, pack v2) — không đụng, đúng như đã chốt.
