@@ -3,7 +3,7 @@
 **Máy 32 GB · lập 18/8/2026 · cập nhật sau Verification pass #2 · quyết định 19/8**
 
 ```
-Status: IMPLEMENT_ATTEMPT_19_8   (cắt + nghiệm thu tối 19/8; trượt thì fallback về §A)
+Status: IMPLEMENTED_PARTIAL_19_8   (4/5 bước §M đã qua cổng và đang bật; frontend hoãn — §N)
 ```
 
 > **Đổi so với bản 18/8.** Bản trước ghi `READY_FOR_IMPLEMENTATION_AFTER_ROUND1` — hoãn
@@ -679,3 +679,186 @@ Câu hỏi Leader **còn lại đúng một**:
 
 Sau mỗi bước: E2E **J** (`upload_ready: true`) và **K** (0 mismatch) phải xanh, nếu
 không thì bước đó ở trạng thái tắt và quy trình quay về §A.
+
+---
+
+## N. Implementation execution — 19/8/2026
+
+> Phần này ghi **đã làm gì thật**, không viết lại §A–§M như thể implementation
+> vốn có sẵn. Bốn phần đầu của §M đã qua cổng và **đang bật**; phần thứ năm
+> (frontend) **đã hoãn** — lý do ở §N.8, và đó là quy tắc cắt §L.1 áp sớm chứ
+> không phải bỏ sót.
+
+### N.1 Preflight
+
+```
+branch    Cuong/aic-prelim-r1
+HEAD      b86e032  (docs: đổi quyết định — thử implement trong 19/8)
+upstream  đồng bộ với origin sau git fetch
+dirty     0 file tracked bị sửa
+          4 file untracked: runs/cli_pinned/{approval_ledger.jsonl,
+          approved_payload.json,pinned_payload.json,pinned_with_suggestions.json}
+          — payload prototype 18 MB đã cố ý loại khỏi commit 6f234fa
+```
+
+Không file nào mà task này chạm đã có thay đổi từ trước ⇒ mọi diff sinh ra sau
+mốc này thuộc về phiên này và revert được theo pha. Ảnh chụp đầy đủ:
+`.review/implement_preflight_2026-08-19.txt`.
+
+### N.2 Trạng thái từng pha
+
+| # | Bước (§M) | Trạng thái | Commit | Cổng đã chạy | Rollback |
+|---|---|---|---|---|---|
+| 1 | Phase 0 — packer/validator/env_check/collision report/freeze/audit | **PASS_ACTIVE** | `4cf74c1` | U4, U9, U10, U13, U14 · ZIP trùng byte | không truyền flag mới |
+| 2 | `--suggest-only` + `--report` giàu hơn | **PASS_ACTIVE** | `0c29bf7` | `fused_centered.csv` trùng byte `ddd885e1…` · q8 · 31 test | không truyền cờ mới |
+| 3 | Phase 1 backend — `POST /review/pin` | **PASS_ACTIVE** | `efb4efd` | U1–U3, I1–I6 · parity **81/81 exact** · `identity_digest` không đổi | không gọi endpoint |
+| 4 | Phase 3a — cổng nhóm va chạm, human-only | **PASS_ACTIVE** | `9c03a8b` | U4, I9, E2E D · 43→0 · non-collision **0** · 4/4 drill chặn | bảng CSV + `apply_collision_decisions.py` (chính là công cụ này) |
+| 5 | Phase 1-FE + Phase 2 (pinned UI, storage v3) | **DEFERRED** | — | không chạy được (xem §N.8) | không có gì để revert — 0 file frontend bị sửa |
+
+`git diff --name-only b86e032..HEAD` không chạm: `backend/aic/service.py`
+(`DEFAULT_ARMS`), `frame_index_mode`, `data/aic_corpus*`, seal `runs/blind_r1/*`,
+và **không một file `frontend/` nào**.
+
+### N.3 Thay đổi code, theo file
+
+| File | Thêm gì | Mặc định | Tương thích |
+|---|---|---|---|
+| `scripts/aic_pack_submission.py` | `--expect-ranked-sha256` (lệch ⇒ exit 2 **trước** khi ghi byte nào); 3 giá trị `AIC_OFFICIAL_*` vào `pack_verdict.json` | flag **tắt**; ruler chỉ là trường mới | pack không cờ ⇒ ZIP `cee5bb1f…` trùng byte |
+| `scripts/validate_submission.py` | `--fail-on-duplicate-slots`; tham số cùng tên cho `validate_aic_ranked_csv` / `validate_aic_prequal_csv` | **tắt** — vẫn là WARN | trên `fused_centered.csv`: bật cờ chuyển **đúng 44** finding từ warning sang error, **mọi error khác giống hệt** |
+| `scripts/aic_collision_report.py` | **mới**, chỉ đọc. Nhóm va chạm + machine/suggested/current + pts_time + đường dẫn JPEG + media root đang active | exit 0 dù tìm thấy gì; `--fail-on-collision` mới là cổng | không có gì để phá |
+| `scripts/aic_freeze.py` | **mới**. `--ranked`/`--pin`/`--live`/`--verify`; **từ chối freeze** ranking còn slot trùng | — | trước đây freeze chỉ tồn tại trong script `runs/`; không có hành vi cũ để đổi |
+| `scripts/aic_center_audit.py` | **mới**, chỉ đọc. `classify_move()` với **thứ tự luật tường minh** (F2) | `--fail-on-worse` tắt | — |
+| `scripts/aic_center_in_shot.py` | `--suggest-only` (không ghi ranking, từ chối `--out`); `--report` thêm `from/to_pts_time`, `delta_s`, `shot_id`, `shot_span_s`; đếm + cảnh báo `duplicate_slots_created` | cờ mới **tắt** | chạy không cờ ⇒ `fused_centered.csv` **trùng byte** `ddd885e1…`; `shot_centers`/`center_rows` giữ nguyên chữ ký ⇒ helper trong `runs/` vẫn import được |
+| `scripts/aic_apply_collision_decisions.py` | **mới**. Áp quyết định của người + 5 chốt từ chối; `--template` | không có action tự động | — |
+| `scripts/aic_env_check.py` | check keyframe root: đường dẫn đang active + nguồn (`$AIC_KEYFRAME_DIR` hay mặc định repo) + số thư mục video | WARN, không FAIL | check cũ giữ nguyên |
+| `backend/aic/pinned.py` | **mới**. `build_pinned` + `resolve_source` + `PIN_REGISTRY` | — | — |
+| `backend/aic/snapshot.py` | `pinned_snapshot_id`, `is_pinned_snapshot` | — | **`identity_digest` không đổi**; token pinned vẫn qua `matches_identity` |
+| `backend/api/aic_models.py` | `AicPinRequest`/`AicPinnedQuery`/`AicPinnedResponse`; `source`/`source_sha256` (có default) trên `AicExportQuery` | — | client cũ không gửi 2 trường mới vẫn chạy |
+| `backend/api/aic_routes.py` | `POST /api/aic/review/pin`; `/export` từ chối snapshot pinned lạ hoặc nguồn đã đổi; `/export` từ chối 2 rank cùng frame (KIS/Q&A) | — | 92 test contract cũ vẫn xanh |
+
+### N.4 Bằng chứng test
+
+```
+pytest tests/                     1017 passed, 1 skipped, 389 subtests
+ruff check backend/ scripts/ tests/            All checks passed
+ruff format --check backend/ scripts/          107 files already formatted
+npm --prefix frontend run test    80 passed, 0 failed   (baseline, không sửa gì)
+```
+
+Test mới theo cổng của plan:
+
+| Cổng | Ở đâu | Nội dung đã bắt |
+|---|---|---|
+| **U4** | `tests/test_aic_collision_report.py` (17) | fixture + artifact thật: `fused_centered.csv` ⇒ **44 slot trùng / 43 nhóm / {2:42, 3:1} / 28 câu**; `reviewed_FINAL_v2.csv` ⇒ **0** |
+| **U9** | `tests/test_aic_freeze.py` (11) | ghi tiếp vào file `--live` ⇒ `--verify` vẫn PASS; đụng file `--pin` ⇒ FAIL; vừa pin vừa live ⇒ từ chối |
+| **U10** | `tests/test_aic_pack_submission.py` | 3 giá trị ruler vào verdict; pin chưa cấu hình ghi `null` chứ không ghi hash file |
+| **U13** | `tests/test_aic_center_audit.py` (8) | dịch 0,08 s trong shot 0,08 s ⇒ **EQUIVALENT**; luật tuyệt đối chặn cả luật tỉ lệ lẫn luật margin |
+| **U14** | `tests/test_aic_pack_submission.py` (7 mới) | hash lệch ⇒ exit ≠ 0 **và thư mục out không tồn tại**; hash hoa/thường như nhau; không cờ ⇒ y hệt hôm nay |
+| **U1–U3** | `tests/test_aic_pinned_ranking.py` (25) | layout merged / path ngoài repo / `..` / không `.csv` / rank hở / >100 dòng / query lạ manifest ⇒ từ chối; parity rank+video+frame |
+| **I1–I6, I9** | `tests/test_aic_service_api.py` (+10) | pin **không** gọi retrieval (mock raise); merged ⇒ 422; nguồn đổi ⇒ 422; restart ⇒ 422 "pin lại"; snapshot `/search` **vẫn** qua sau restart; 2 rank cùng frame ⇒ 422; TRAKE không bị cổng này chạm |
+| **Phase 3a** | `tests/test_aic_apply_collision_decisions.py` (13) | hoán vị q8 (r1=3010, r2=2986) biểu diễn được; 4 drill; không có action tự động |
+
+### N.5 E2E J/K
+
+Chạy toàn bộ bằng **script production**, input là artifact diễn tập, output vào
+`runs/r1_impl_gate_19_8/` (không ghi đè gì của `runs/r1_final_rehearsal/` hay
+`runs/r1_duplicate_remediation/`).
+
+| Chặng | Kết quả |
+|---|---|
+| `aic_collision_report` trên `reviewed_frames.csv` | 43 slot trùng · 42 nhóm · 85 dòng thành viên · sizes {2:41, 3:1} — **khớp đúng** `collision_summary.json` của prototype |
+| `aic_apply_collision_decisions` với 85 quyết định người đã ghi | 43 → **0** trùng · 43 dòng đổi · **non_collision_rows_changed = 0** · output **trùng byte** `c5b004c2…` với `reviewed_frames_v2.csv` |
+| 4 drill phá cổng | 4/4 exit **1**, **không ghi byte nào** |
+| `aic_apply_answers` | `reviewed_FINAL_v3.csv` = `5b028211…` (trùng byte bản diễn tập) |
+| `aic_freeze` trên file còn trùng | exit **2**, không ghi record |
+| `aic_freeze` trên file sạch | 5 artifact pinned, `run_manifest.json` để `--live` không hash |
+| `aic_pack_submission --expect-ranked-sha256 <hash freeze>` | **E2E J:** `upload_ready = True` · ZIP `cee5bb1f…` |
+| official validator | `OK VALID -- 8100 rows` |
+| `aic_freeze --verify` sau khi pack xong | **0 mutation**, 5/5 artifact nguyên |
+| `zip_spot_check_v2.py` | **E2E K:** 8100 dòng + 85 quyết định + 10 Q&A → **0 mismatch**, 0 trùng trong ZIP, `verdict: PASS` |
+| **E2E A** (`runs/r1_impl_gate_19_8/pin_parity_gate.py`) | **81/81 câu exact · 8100/8100 dòng · diff_rows 0** · 7,73 s · retrieval mock raise **không bị gọi** · 8100/8100 dòng có ảnh keyframe thật |
+
+ZIP sinh bởi chuỗi mới **trùng byte** với ZIP mà `zip_spot_check_v2.py` đã đối
+chiếu từng dòng với quyết định của người ⇒ E2E K đúng cho cả bản mới, bằng
+đồng nhất byte chứ không bằng suy luận.
+
+### N.6 Baseline fallback — chứng minh vẫn dùng được
+
+Chạy lại đúng quy trình §A với **mọi cờ mới đều tắt**:
+
+| Bước | Kết quả |
+|---|---|
+| `aic_center_in_shot`, không cờ mới | `fused_centered.csv` = `ddd885e1…` **trùng byte** |
+| `aic_pack_submission`, không cờ mới | `upload_ready = True` · ZIP `cee5bb1f…` **trùng byte** |
+| prequal, không cờ mới | `OK VALID -- 8100 rows` |
+| official validator | `OK VALID -- 8100 rows` |
+| cấu hình retrieval | `git diff` **không chạm** `service.py` / `DEFAULT_ARMS` / `frame_index_mode` / corpus / seal |
+| frontend | **0 file bị sửa**; 80/80 test frontend xanh |
+
+⇒ Nếu mọi thứ làm hôm nay bị tắt hết, đêm thi vẫn chạy được đúng thứ đã diễn
+tập, ra đúng bytes đã biết.
+
+### N.7 Kiến trúc đang bật cho Round 1 sau khi cắt
+
+```
+arm1 standalone EN ─┐
+arm2 standalone EN ─┼─ RRF k=3, top=100  → fused.csv
+arm3 standalone VI ─┘
+   → aic_center_in_shot (mặc định, ghi đè như cũ)
+        · report giàu hơn + CẢNH BÁO số slot trùng nó vừa tạo      [mới]
+   → aic_collision_report  → collision sheet + ảnh keyframe thật    [mới]
+   → aic_apply_collision_decisions --template → người quyết → áp    [mới]
+        · 5 chốt từ chối, ledger từng dòng, duplicate phải = 0
+   → Q&A: gõ đáp án SAU khi frame đã chốt → aic_apply_answers
+   → aic_freeze  (chặn nếu còn slot trùng; không hash file còn ghi) [mới]
+   → aic_pack_submission --expect-ranked-sha256 <hash đã freeze>    [mới]
+   → official validator → aic_freeze --verify → pointer
+```
+
+Màn hình duyệt (UI) **không nằm trên đường này** — đúng như §A. Endpoint
+`POST /api/aic/review/pin` đã có và đã đo, nhưng **không ai gọi nó trong Round 1**.
+
+**Runbook đêm thi — 5 biến, không đổi:**
+
+```powershell
+$env:AIC_OFFICIAL_MANIFEST        = "<manifest BTC phát>"
+$env:AIC_EXPECTED_QUERIES         = "<số câu BTC phát>"
+$env:AIC_OFFICIAL_MANIFEST_SHA256 = "<sha256 của chính file đó>"
+$env:AIC_KEYFRAME_DIR             = "D:/aic_keyframes/keyframes"
+$env:AIC_VIDEO_DIR                = "D:/aic_videos/videos/video"
+```
+
+`py scripts/aic_env_check.py` giờ in ra **media root đang active** và nó đến từ
+biến môi trường hay từ mặc định repo — chính chỗ mà lượt §F đọc nhầm.
+
+### N.8 Hoãn — và vì sao
+
+| Hoãn | Vì sao |
+|---|---|
+| **Phase 1-FE + Phase 2** (pinned UI, mô hình 3 giá trị, storage v3) | Ba lý do, không phải hết giờ. **(a)** Cổng F1, F2, F3, F7, F8 của §G.4 là hành vi **cấp component** (badge hiện, Search bị chặn, Discard, media status, panel va chạm) và repo **không có test stack cho component** — chính `frontend/src/aic/exportGate.ts` ghi điều đó trong docstring của nó. Một cổng không chạy được thì không phải cổng xanh, và §L.1 nói cổng chưa xanh ⇒ revert. **(b)** Quy trình Round 1 đã chốt (§A) **chạy CLI từ đầu đến cuối**; UI không nằm trên đường đó, nên đổi UI **không thể** cải thiện Round 1. **(c)** `RANKING_STORAGE_VERSION` 2→3 là thay đổi **duy nhất không tắt được bằng cách không truyền cờ** — blob v2 bị từ chối ngay khi mở màn hình. Lợi ích cho Round 1 ≈ 0, rủi ro ≠ 0 ⇒ không làm. **Đã revert 0 dòng vì chưa viết dòng nào.** |
+| **Phase 3b** auto-resolver | Cần property test P1–P6. Ba trong sáu chiến lược đạt 0 trùng đều **giết cú dịch có lợi** ở q8 (§C.3). `aic_apply_collision_decisions.py` cố ý **không có** action tự động. |
+| **Đổi hành vi ghi-đè mặc định của `center_rows`** | Thuộc Phase 3b. `--suggest-only` là chế độ **thêm vào**; mặc định vẫn ghi đè y như cũ, chứng minh bằng ZIP trùng byte. |
+| **Phase 4** Q&A binding | Round 1 tiếp tục dùng cổng quy trình: chốt frame trước, gõ đáp án sau, kiểm lại rank 1 sau **mọi** lần đổi frame. |
+| **Phase 5** decoded/dense/multi-reviewer | Round 1 chạy mapped-only (`decoded_frame_rows: 0`). `aic_apply_collision_decisions.py` cũng ép mapped-only. |
+
+### N.9 GO / NO-GO
+
+| Thành phần | Implemented | Cổng | Bật cho R1 | Fallback |
+|---|---|---|---|---|
+| Phase 0 | ✅ `4cf74c1` | U4, U9, U10, U13, U14 · ZIP trùng byte | **CÓ** | không truyền flag |
+| center `--suggest-only` + report | ✅ `0c29bf7` | byte-identical · q8 · 31 test | **CÓ** (cờ tắt mặc định) | không truyền cờ |
+| Phase 1 backend pin | ✅ `efb4efd` | U1–U3, I1–I6 · parity 81/81 | **CÓ nhưng không dùng trong R1** | không gọi endpoint |
+| Phase 3a cổng va chạm | ✅ `9c03a8b` | U4, I9, E2E D · 43→0 · non-collision 0 | **CÓ** | bảng CSV thủ công |
+| Phase 1 FE | ❌ | không chạy được | KHÔNG | UI giữ nguyên như hôm nay |
+| Phase 2 frame model | ❌ | không chạy được | KHÔNG | mô hình 1 giá trị như hôm nay |
+| Phase 3b | DEFERRED | — | KHÔNG | human-only |
+| Phase 4 | DEFERRED | — | KHÔNG | cổng quy trình |
+| Phase 5 | DEFERRED | — | KHÔNG | mapped-only |
+
+```
+NEW REVIEW IMPLEMENTATION = PARTIAL_GO   (4/5 bước của §M, bước 5 hoãn có lý do)
+BASELINE FALLBACK         = GO           (§N.6 — bytes trùng, không cờ nào bật)
+```
+
+Hai verdict cố ý tách rời. Kể cả nếu mọi thứ mới bị tắt, `BASELINE = GO` vẫn
+đứng, vì không pha nào đổi hành vi mặc định của bất kỳ script nào.

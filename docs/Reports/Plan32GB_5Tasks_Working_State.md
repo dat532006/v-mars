@@ -961,3 +961,94 @@ $env:AIC_VIDEO_DIR                = "D:/aic_videos/videos/video"
 4. Dense: vẫn `BLOCKED_EXTERNAL`, chờ máy 24 GB.
 5. Pinned UI: plan đã `READY_FOR_IMPLEMENTATION_AFTER_ROUND1`, implementation
    **NOT STARTED** — không bật pha nào trước Round 1.
+
+---
+
+# Checkpoint 19/8/2026 — implementation session, cắt cuối ngày
+
+Chi tiết đầy đủ ở
+[`CLI_Pinned_Human_Review_Implementation_Plan_2026-08-18.md` §N](CLI_Pinned_Human_Review_Implementation_Plan_2026-08-18.md#n-implementation-execution--1982026).
+Mục này chỉ ghi trạng thái để ngày 20/8 đọc là chạy được.
+
+```
+NEW REVIEW IMPLEMENTATION = PARTIAL_GO   (4/5 bước §M qua cổng, bước 5 hoãn)
+BASELINE FALLBACK         = GO           (bytes trùng khi tắt hết cờ mới)
+BASELINE ROUND 1 WORKFLOW = GO           (không bị đụng)
+```
+
+### Local commit (chưa push)
+
+```
+9c03a8b  feat(aic): gate unresolved collision groups        Phase 3a
+efb4efd  feat(aic): pin cli ranking for review              Phase 1 backend
+0c29bf7  feat(aic): add non-mutating center suggestions     center --suggest-only
+4cf74c1  feat(aic): harden round1 submission gates          Phase 0
+b86e032  (mốc trước phiên này)
+```
+
+### Đang bật cho Round 1
+
+| Pha | Trạng thái | Tắt bằng cách |
+|---|---|---|
+| Phase 0 — `--expect-ranked-sha256`, ruler vào verdict, `aic_collision_report`, `--fail-on-duplicate-slots`, `aic_freeze`, `aic_center_audit`, media root trong `aic_env_check` | **ACTIVE** | không truyền flag mới |
+| `aic_center_in_shot --suggest-only` + report giàu hơn + cảnh báo slot trùng | **ACTIVE** (cờ tắt mặc định) | không truyền cờ |
+| Phase 1 backend `POST /api/aic/review/pin` | **ACTIVE nhưng Round 1 không gọi** | không gọi endpoint |
+| Phase 3a — cổng nhóm va chạm + `aic_apply_collision_decisions` | **ACTIVE** | quay về bảng CSV thủ công |
+
+### Hoãn — **0 file frontend bị sửa, không có gì phải revert**
+
+Phase 1-FE + Phase 2 (pinned UI, mô hình 3 giá trị, storage v3): cổng F1/F2/F3/F7/F8
+là hành vi cấp component và repo **không có test stack cho component**
+(`frontend/src/aic/exportGate.ts` tự ghi điều đó). Cộng thêm: Round 1 chạy CLI
+từ đầu đến cuối nên đổi UI không cải thiện được gì cho Round 1, còn
+`RANKING_STORAGE_VERSION` 2→3 lại là thay đổi duy nhất không tắt được bằng cờ.
+Phase 3b / 4 / 5: hoãn như đã chốt.
+
+### Lệnh Round 1 (đường đang bật)
+
+```powershell
+$env:PYTHONUTF8="1"
+$env:AIC_OFFICIAL_MANIFEST        = "<manifest BTC phát>"
+$env:AIC_EXPECTED_QUERIES         = "<số câu BTC phát>"
+$env:AIC_OFFICIAL_MANIFEST_SHA256 = "<sha256 của chính file đó>"
+$env:AIC_KEYFRAME_DIR             = "D:/aic_keyframes/keyframes"
+$env:AIC_VIDEO_DIR                = "D:/aic_videos/videos/video"
+.\.venv\Scripts\python.exe scripts\aic_env_check.py      # in ra media root đang active
+
+# ... 3 arm standalone + aic_fuse + aic_center_in_shot như cũ ...
+
+.\.venv\Scripts\python.exe scripts\aic_collision_report.py <ranked.csv> `
+  --machine <fused.csv> --center-report <center_report.json> `
+  --corpus-dir data\aic_corpus_so400m_reshot --csv <collisions.csv> --json <collisions.json>
+
+.\.venv\Scripts\python.exe scripts\aic_apply_collision_decisions.py `
+  --ranked <ranked.csv> --sheet <collisions.csv> --template <decisions.csv>
+#   -> người điền action + final_frame_id, xem ảnh trong cột keyframe_image_*
+.\.venv\Scripts\python.exe scripts\aic_apply_collision_decisions.py `
+  --ranked <ranked.csv> --sheet <collisions.csv> --decisions <decisions.csv> `
+  --out <reviewed.csv> --ledger <ledger.json>
+
+# ... Q&A + aic_apply_answers như cũ ...
+
+.\.venv\Scripts\python.exe scripts\aic_freeze.py --out <freeze.json> `
+  --ranked <reviewed_FINAL.csv> --pin <ledger.json> --pin <collisions.csv> `
+  --live <run_manifest.json>
+#   -> in ra dòng "pack with: --expect-ranked-sha256 <hash>"
+.\.venv\Scripts\python.exe scripts\aic_pack_submission.py <reviewed_FINAL.csv> `
+  --manifest <manifest> --out-dir <pack> --zip <pack\submission.zip> `
+  --expect-ranked-sha256 <hash trên>
+.\.venv\Scripts\python.exe scripts\validate_submission.py <pack\submission.zip> `
+  --format official_zip --query-manifest <manifest>
+.\.venv\Scripts\python.exe scripts\aic_freeze.py --verify <freeze.json>
+```
+
+### EXACT NEXT ACTION — 20/8
+
+1. **Chỉ diễn tập + runbook. Không thêm code.** Chạy trọn tuyến trên gói query
+   nội bộ một lượt, bấm giờ, và tự tay điền `decisions.csv` để đo thời gian
+   người thật mất bao lâu cho ~42 nhóm.
+2. Đưa **hai lệnh mới** (`aic_collision_report`, `aic_apply_collision_decisions`)
+   và **`aic_freeze`** vào runbook đêm thi, đúng thứ tự ở trên.
+3. Quyết định push 4 commit local hay giữ tại máy — hiện **chưa push**.
+4. BTC phát gói ⇒ trỏ lại 3 biến `AIC_OFFICIAL_*`, chạy lại chuỗi, sinh pointer mới.
+5. Dense: vẫn `BLOCKED_EXTERNAL`, chờ máy 24 GB. Handoff 3 người: vẫn `NOT_RUN`.
