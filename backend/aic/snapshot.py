@@ -80,3 +80,39 @@ def matches_identity(snapshot: str, query_id: str, query_type: str) -> bool:
     if not separator or len(context) != CONTEXT_LEN:
         return False
     return identity == identity_digest(query_id, query_type)
+
+
+#: First character of the context half of a **pinned** snapshot id. Not a hex
+#: digit on purpose: a ``/search`` context is 20 hex characters, so this one
+#: character tells the two apart with no server-side lookup, while keeping the
+#: overall shape (and therefore ``matches_identity``) exactly as it was.
+PINNED_MARKER = "p"
+
+
+def pinned_snapshot_id(*, query_id: str, query_type: str, source_sha256: str, top: int = 0) -> str:
+    """Token for a ranking **pinned from a file** rather than searched for.
+
+    The context half is bound to the *source artifact*, not to a query text: two
+    pins of the same CSV are the same review session, and a pin of a re-run CSV
+    is a different one. That is the property ``/export`` needs in order to
+    refuse a ranking whose source has changed underneath it.
+
+    ``identity_digest`` is untouched — it is the half ``/export`` recomputes,
+    and changing it would invalidate every list an operator is part-way through.
+    """
+    context = _digest(
+        {
+            "pinned": True,
+            "query_id": query_id,
+            "query_type": query_type,
+            "source_sha256": source_sha256,
+            "top": top,
+        }
+    )[: CONTEXT_LEN - len(PINNED_MARKER)]
+    return f"{identity_digest(query_id, query_type)}-{PINNED_MARKER}{context}"
+
+
+def is_pinned_snapshot(snapshot: str) -> bool:
+    """True when this token was issued by pinning a file, not by ``/search``."""
+    _identity, separator, context = (snapshot or "").partition("-")
+    return bool(separator) and context.startswith(PINNED_MARKER)

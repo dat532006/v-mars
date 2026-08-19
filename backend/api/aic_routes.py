@@ -35,10 +35,18 @@ from backend.aic.keyframes import (
     keyframe_file,
     keyframe_url,
 )
+from backend.aic.pinned import (
+    DEFAULT_PINNED_CORPUS,
+    PIN_REGISTRY,
+    PinnedSourceError,
+    build_pinned,
+    resolve_source,
+    sha256_file,
+)
 from backend.aic.provenance import DECODE_LEDGER, FRAME_DECODED, FRAME_MAPPED
 from backend.aic.scoring import KISAnswer, QAAnswer, TrakeAnswer
 from backend.aic.service import AicSearchService
-from backend.aic.snapshot import matches_identity, snapshot_id
+from backend.aic.snapshot import is_pinned_snapshot, matches_identity, snapshot_id
 from backend.aic.submission import (
     export_answers_aic_official,
     export_answers_aic_ranked_csv,
@@ -49,6 +57,9 @@ from backend.api.aic_models import (
     AicConfigResponse,
     AicExportRequest,
     AicExportResponse,
+    AicPinnedQuery,
+    AicPinnedResponse,
+    AicPinRequest,
     AicResultItem,
     AicSearchRequest,
     AicSearchResponse,
@@ -689,6 +700,67 @@ def _frame_provenance_verdict(
     }
 
 
+@router.post("/review/pin", response_model=AicPinnedResponse)
+def aic_review_pin(request: AicPinRequest) -> AicPinnedResponse:
+    """Load a CLI ranking into the review layer without running retrieval.
+
+    The scored lineage is produced by ``scripts/aic_search.py`` x3 + ``aic_fuse``
+    over **standalone** query files, and the fused CSV is the only ranking with
+    measured numbers behind it. Before this route the review screen could only
+    show a list ``/search`` had just produced, so reviewing the scored ranking
+    meant reproducing it through a different code path and hoping. Now the file
+    is the source and the server states its sha256.
+
+    Plain ``def`` like ``/search``: this reads a corpus and builds up to 8100
+    rows, which is synchronous work that has no business on the event loop. It
+    does **not** build an encoder and does **not** call ``service.search`` --
+    the integration tests prove that by making retrieval raise.
+    """
+    service = get_service()
+    manifest_path = _resolve_manifest(request.manifest_path)
+    specs = _load_manifest_types(manifest_path)
+    started = time.perf_counter()
+    try:
+        source = resolve_source(request.source, REPO_ROOT)
+        source_sha = sha256_file(source)
+        pinned = build_pinned(
+            service,
+            ranked_csv=source,
+            query_types={qid: spec["type"] for qid, spec in specs.items()},
+            corpus_dir=request.corpus_dir.strip() or OFFICIAL_CORPUS_DIR or DEFAULT_PINNED_CORPUS,
+            layout=request.query_layout,
+            source_sha256=source_sha,
+        )
+    except PinnedSourceError as exc:
+        # 422 rather than 400: the request is well-formed and the *content* is
+        # what is refused, which is the same distinction /export already draws.
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    for query in pinned:
+        PIN_REGISTRY.register(query.snapshot_id, source.as_posix(), source_sha)
+
+    return AicPinnedResponse(
+        source=source.relative_to(REPO_ROOT).as_posix(),
+        source_sha256=source_sha,
+        query_layout=request.query_layout,
+        corpus_dir=request.corpus_dir.strip() or OFFICIAL_CORPUS_DIR or DEFAULT_PINNED_CORPUS,
+        manifest_path=manifest_path.relative_to(REPO_ROOT).as_posix(),
+        queries=[
+            AicPinnedQuery(
+                query_id=query.query_id,
+                query_type=query.query_type,
+                snapshot_id=query.snapshot_id,
+                results=query.results,
+                answers_owed=query.query_type == "qa",
+            )
+            for query in pinned
+        ],
+        total_rows=sum(len(query.results) for query in pinned),
+        missing_queries=sorted(set(specs) - {query.query_id for query in pinned}),
+        elapsed_ms=int((time.perf_counter() - started) * 1000),
+    )
+
+
 @router.post("/export", response_model=AicExportResponse)
 def aic_export(request: AicExportRequest) -> AicExportResponse:
     """Reviewed UI order → internal ranked CSV → official ZIP → validator.
@@ -811,6 +883,45 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
                     f"id scores zero on both."
                 ),
             )
+        # A pinned ranking asserts something about a file on disk, so exporting
+        # one is only honest while that assertion still holds. Two ways it stops
+        # holding, both refused rather than warned about:
+        #
+        #   * this process never issued the snapshot -- it restarted, or the
+        #     token came from another server. The registry is deliberately not
+        #     persisted (see backend/aic/pinned.PinRegistry).
+        #   * the source file changed after it was pinned. Re-running the
+        #     fusion mid-review is a normal thing to do; exporting the old
+        #     review of a ranking that no longer exists is not.
+        #
+        # /search snapshots never reach this branch and stay stateless.
+        if is_pinned_snapshot(entry.snapshot_id):
+            known = PIN_REGISTRY.get(entry.snapshot_id)
+            if known is None:
+                raise HTTPException(
+                    status_code=422,
+                    detail=(
+                        f"{entry.query_id}: this server did not issue pinned snapshot "
+                        f"{entry.snapshot_id!r} -- it was restarted, or the ranking was "
+                        f"pinned elsewhere. Pin the ranked CSV again (POST "
+                        f"/api/aic/review/pin) and re-export; pinning runs no retrieval."
+                    ),
+                )
+            pinned_source, pinned_sha = known
+            current = REPO_ROOT / pinned_source
+            actual = sha256_file(current) if current.is_file() else ""
+            if actual != pinned_sha:
+                raise HTTPException(
+                    status_code=422,
+                    detail=(
+                        f"{entry.query_id}: {pinned_source} has changed since it was "
+                        f"pinned (was {pinned_sha[:12]}..., now "
+                        f"{actual[:12] + '...' if actual else 'missing'}). This review "
+                        f"belongs to a ranking that no longer exists on disk. Pin the "
+                        f"current file and review it, or restore the one that was pinned."
+                    ),
+                )
+
         spec = manifest_specs.get(entry.query_id)
         declared = spec["type"] if spec else None
         if declared is not None and declared.lower() != entry.type:

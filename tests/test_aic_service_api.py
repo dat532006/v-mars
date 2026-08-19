@@ -2014,3 +2014,281 @@ def test_require_complete_false_is_the_explicit_subset_escape_hatch(
     assert body["validator_valid"] is True
     assert body["missing_queries"] == ["q102"]
     assert any("no file" in w for w in body["validator_warnings"])
+
+
+# --------------------------------------------------------------------------- #
+# I1-I6: pinning a CLI ranking (Phase 1)
+# --------------------------------------------------------------------------- #
+
+
+def _write_ranked(path, rows):
+    """An aic_ranked_csv the way aic_fuse writes one."""
+    import csv as _csv
+
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = _csv.writer(handle)
+        writer.writerow(["query_id", "rank", "video_id", "frame_id", "answer_text"])
+        for query_id, rank, video_id, frame_id in rows:
+            writer.writerow([query_id, rank, video_id, frame_id, ""])
+    return path
+
+
+@pytest.fixture(autouse=True)
+def _empty_pin_registry():
+    """Each test starts with a server that has pinned nothing."""
+    from backend.aic.pinned import PIN_REGISTRY
+
+    PIN_REGISTRY.clear()
+    yield
+    PIN_REGISTRY.clear()
+
+
+def _pin_fixture(tmp_path, monkeypatch, rows=None, query_ids=("q101", "q102")):
+    manifest = _manifest(tmp_path, list(query_ids), monkeypatch)
+    ranked = _write_ranked(
+        tmp_path / "fused.csv",
+        rows
+        if rows is not None
+        else [(q, 1, "L21_V001", 1000 + i * 25) for i, q in enumerate(query_ids)],
+    )
+    return manifest, ranked
+
+
+def test_pin_loads_a_cli_ranking_without_running_retrieval(
+    client, service, tmp_path, monkeypatch
+) -> None:
+    """I1. The point of pinning is that the ranking already exists.
+
+    ``service.search`` raising is the assertion: if the route were quietly
+    re-deriving the list, the test would fail rather than pass slowly.
+    """
+
+    def _boom(*args, **kwargs):
+        raise AssertionError("pinning must not run retrieval")
+
+    monkeypatch.setattr(service, "search", _boom)
+    manifest, ranked = _pin_fixture(tmp_path, monkeypatch)
+
+    response = client.post(
+        "/api/aic/review/pin",
+        json={
+            "source": str(ranked),
+            "query_layout": "standalone",
+            "manifest_path": str(manifest),
+            "corpus_dir": service.arms["arm1"].corpus_dir,
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert len(body["queries"]) == 2
+    assert body["total_rows"] == 2
+    assert len(body["source_sha256"]) == 64
+    assert body["missing_queries"] == []
+
+
+def test_a_pinned_ranking_keeps_rank_video_and_frame_exactly(
+    client, service, tmp_path, monkeypatch
+) -> None:
+    """I1/E2E A: the bar is identical rows, not high overlap."""
+    rows = [("q101", rank, "L21_V001", 1000 + rank * 25) for rank in range(1, 6)]
+    manifest, ranked = _pin_fixture(tmp_path, monkeypatch, rows=rows, query_ids=("q101",))
+
+    body = client.post(
+        "/api/aic/review/pin",
+        json={
+            "source": str(ranked),
+            "query_layout": "standalone",
+            "manifest_path": str(manifest),
+            "corpus_dir": service.arms["arm1"].corpus_dir,
+        },
+    ).json()
+
+    (query,) = body["queries"]
+    assert [(item["rank"], item["video_id"], item["frame_id"]) for item in query["results"]] == [
+        (rank, video, frame) for _q, rank, video, frame in rows
+    ]
+    # And the metadata /search would have attached is attached here too, or the
+    # operator is reviewing frame numbers instead of pictures.
+    assert query["results"][0]["pts_time"] is not None
+    assert query["results"][0]["title"] == "stub title L21_V001"
+
+
+def test_a_merged_query_layout_is_refused_with_the_lineage_as_the_reason(
+    client, service, tmp_path, monkeypatch
+) -> None:
+    """I2. A merged EN+VI file is a different configuration, not a variant."""
+    manifest, ranked = _pin_fixture(tmp_path, monkeypatch)
+
+    response = client.post(
+        "/api/aic/review/pin",
+        json={
+            "source": str(ranked),
+            "query_layout": "merged",
+            "manifest_path": str(manifest),
+            "corpus_dir": service.arms["arm1"].corpus_dir,
+        },
+    )
+
+    assert response.status_code == 422
+    assert "standalone" in response.json()["detail"]
+
+
+def test_a_source_outside_the_repo_root_is_refused(client, tmp_path, monkeypatch) -> None:
+    """I3. Pinning names a path the server then opens."""
+    manifest = _manifest(tmp_path, ["q101"], monkeypatch)
+    outside = _write_ranked(tmp_path.parent / "outside.csv", [("q101", 1, "L21_V001", 1000)])
+
+    response = client.post(
+        "/api/aic/review/pin",
+        json={
+            "source": str(outside),
+            "query_layout": "standalone",
+            "manifest_path": str(manifest),
+        },
+    )
+
+    assert response.status_code == 422
+    assert "repo root" in response.json()["detail"]
+
+
+def test_a_source_that_is_not_a_csv_is_refused(client, tmp_path, monkeypatch) -> None:
+    """I3."""
+    manifest = _manifest(tmp_path, ["q101"], monkeypatch)
+
+    response = client.post(
+        "/api/aic/review/pin",
+        json={
+            "source": str(manifest),
+            "query_layout": "standalone",
+            "manifest_path": str(manifest),
+        },
+    )
+
+    assert response.status_code == 422
+    assert "aic_ranked_csv" in response.json()["detail"]
+
+
+def test_a_ranking_with_a_rank_gap_is_refused(client, service, tmp_path, monkeypatch) -> None:
+    """A gap silently renumbers the submission, and rank order is what scores."""
+    manifest, ranked = _pin_fixture(
+        tmp_path,
+        monkeypatch,
+        rows=[("q101", 1, "L21_V001", 1000), ("q101", 3, "L21_V001", 1025)],
+        query_ids=("q101",),
+    )
+
+    response = client.post(
+        "/api/aic/review/pin",
+        json={
+            "source": str(ranked),
+            "query_layout": "standalone",
+            "manifest_path": str(manifest),
+            "corpus_dir": service.arms["arm1"].corpus_dir,
+        },
+    )
+
+    assert response.status_code == 422
+    assert "contiguous" in response.json()["detail"]
+
+
+def _pin_and_export(client, service, tmp_path, monkeypatch):
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    manifest, ranked = _pin_fixture(tmp_path, monkeypatch)
+    pinned = client.post(
+        "/api/aic/review/pin",
+        json={
+            "source": str(ranked),
+            "query_layout": "standalone",
+            "manifest_path": str(manifest),
+            "corpus_dir": service.arms["arm1"].corpus_dir,
+        },
+    ).json()
+    payload = {
+        "queries": [
+            {
+                "query_id": query["query_id"],
+                "type": query["query_type"],
+                "snapshot_id": query["snapshot_id"],
+                "source": pinned["source"],
+                "source_sha256": pinned["source_sha256"],
+                "answers": [
+                    {
+                        "video_id": item["video_id"],
+                        "frame_id": item["frame_id"],
+                    }
+                    for item in query["results"]
+                ],
+            }
+            for query in pinned["queries"]
+        ],
+        "manifest_path": str(manifest),
+    }
+    return ranked, payload
+
+
+def test_exporting_a_pinned_ranking_goes_through(client, service, tmp_path, monkeypatch) -> None:
+    """I4. The happy path: pinned, unchanged, exported."""
+    _ranked, payload = _pin_and_export(client, service, tmp_path, monkeypatch)
+
+    response = client.post("/api/aic/export", json=payload)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["upload_ready"] is True
+
+
+def test_exporting_a_pinned_ranking_whose_source_changed_is_refused(
+    client, service, tmp_path, monkeypatch
+) -> None:
+    """I5. Re-running the fusion mid-review is normal; exporting the old review
+    of a ranking that no longer exists on disk is not."""
+    ranked, payload = _pin_and_export(client, service, tmp_path, monkeypatch)
+    _write_ranked(ranked, [("q101", 1, "L21_V001", 1075), ("q102", 1, "L21_V001", 1100)])
+
+    response = client.post("/api/aic/export", json=payload)
+
+    assert response.status_code == 422
+    assert "changed since it was pinned" in response.json()["detail"]
+
+
+def test_a_pinned_snapshot_this_server_never_issued_is_refused(
+    client, service, tmp_path, monkeypatch
+) -> None:
+    """I6. A restart empties the registry, and fail-closed is the honest answer."""
+    from backend.aic.pinned import PIN_REGISTRY
+
+    _ranked, payload = _pin_and_export(client, service, tmp_path, monkeypatch)
+    PIN_REGISTRY.clear()  # what a process restart does
+
+    response = client.post("/api/aic/export", json=payload)
+
+    assert response.status_code == 422
+    detail = response.json()["detail"]
+    assert "did not issue pinned snapshot" in detail
+    assert "review/pin" in detail
+
+
+def test_a_searched_snapshot_still_exports_after_a_restart(
+    client, tmp_path, monkeypatch
+) -> None:
+    """The registry must not leak onto the stateless path.
+
+    ``/search`` snapshots are deliberately checkable without server state, so a
+    restart never invalidates a list an operator has spent ten minutes on.
+    """
+    from backend.aic.pinned import PIN_REGISTRY
+
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    manifest = _manifest(tmp_path, ["q101"], monkeypatch)
+    PIN_REGISTRY.clear()
+
+    response = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [_export_query("q101", [{"video_id": "L21_V001", "frame_id": 1000}])],
+            "manifest_path": str(manifest),
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["upload_ready"] is True

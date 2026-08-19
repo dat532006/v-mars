@@ -276,6 +276,15 @@ class AicExportQuery(BaseModel):
     #: (R01). A client that has no snapshot has not searched, and a list nobody
     #: searched for has no business becoming a submission.
     snapshot_id: str = Field(max_length=MAX_QUERY_ID_CHARS)
+    #: Where the ranking came from: ``"search"`` (the default, and what every
+    #: existing client sends by omitting it) or the path of the pinned ranked
+    #: CSV. Reported back in the export manifest so a pack can name its lineage
+    #: without anyone having to remember it.
+    source: str = Field("search", max_length=512)
+    #: sha256 of that file when it was pinned. Advisory here -- the server
+    #: re-hashes the file itself rather than trusting this -- but recorded so a
+    #: mismatch is visible in the request as well as in the refusal.
+    source_sha256: str = Field("", max_length=64)
     answers: list[AicExportAnswer] = Field(default_factory=list, max_length=MAX_SLOTS)
 
     @field_validator("query_id")
@@ -441,3 +450,49 @@ class AicConfigResponse(BaseModel):
     #: "" when no content pin is configured (the default) — see
     #: ``backend.aic.official.OfficialConfig.sha256_pin``.
     official_manifest_sha256_pin: str = ""
+
+
+class AicPinRequest(BaseModel):
+    """Pin a ranking produced by the CLI, instead of searching for one.
+
+    ``query_layout`` has no useful default and is required to be spelled out:
+    the whole reason this endpoint exists is that a ranking built from a merged
+    EN+VI query file is a different configuration from the scored one, and a
+    field nobody has to fill in is a field nobody reads.
+    """
+
+    #: Path of the aic_ranked_csv to pin. Must be a ``.csv`` under the repo root.
+    source: str = Field(max_length=512)
+    #: ``"standalone"``. Anything else is refused with the lineage as the reason.
+    query_layout: str = Field(max_length=32)
+    manifest_path: str = Field("data/eval/query_manifest_btc.jsonl", max_length=512)
+    #: Corpus supplying keyframe/timestamp metadata. Empty means the default.
+    corpus_dir: str = Field("", max_length=512)
+
+
+class AicPinnedQuery(BaseModel):
+    """One query's pinned ranking, in the shape the review screen already renders."""
+
+    query_id: str
+    query_type: QueryType = "kis"
+    snapshot_id: str
+    results: list[AicResultItem] = Field(default_factory=list)
+    #: Q&A queries still need an answer typed for the frame that is finally
+    #: chosen; pinning supplies the frames, never the answers.
+    answers_owed: bool = False
+
+
+class AicPinnedResponse(BaseModel):
+    source: str
+    #: Computed by the server from the file's bytes, never taken from the request.
+    source_sha256: str
+    query_layout: str
+    corpus_dir: str
+    manifest_path: str
+    queries: list[AicPinnedQuery] = Field(default_factory=list)
+    total_rows: int = 0
+    #: Queries in the manifest that the pinned file has no rows for. Reported,
+    #: not refused: pinning a partial ranking mid-review is legitimate, and the
+    #: coverage gate that must not be fooled lives in ``/export``.
+    missing_queries: list[str] = Field(default_factory=list)
+    elapsed_ms: int = 0
