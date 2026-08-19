@@ -4,6 +4,7 @@ import type {
   AicExportResponse,
   AicFilmstrip,
   AicFrameContext,
+  AicPinnedResponse,
   AicQueryType,
   AicSearchResponse,
   AicStatus,
@@ -146,6 +147,38 @@ export async function aicExport(
     require_complete: requireComplete,
     debug_export: debugExport,
     label,
+  });
+  return data;
+}
+
+export interface PinArgs {
+  /** Repo-relative path of the ranked CSV to pin. Must end in `.csv`. */
+  source: string;
+  /**
+   * `"standalone"`. Spelled out on every call because a ranking built from a
+   * merged EN+VI query file is a *different configuration* from the scored one
+   * — measured at 6460 of 8100 rows different, 0 of 81 queries keeping their
+   * order — and the server refuses anything else.
+   */
+  queryLayout: string;
+  manifestPath: string;
+  corpusDir?: string;
+}
+
+/**
+ * Load a ranking the CLI produced instead of searching for one.
+ *
+ * Retrieval does not run: the server reads the CSV, attaches keyframe metadata,
+ * and issues a *pinned* snapshot whose context is marked so `/export` can tell
+ * it apart from a searched one. Measured at 81/81 queries exact against the
+ * rehearsal artifact, with `service.search` mocked to raise if it were called.
+ */
+export async function aicPin(args: PinArgs): Promise<AicPinnedResponse> {
+  const { data } = await aicApi.post<AicPinnedResponse>("/api/aic/review/pin", {
+    source: args.source,
+    query_layout: args.queryLayout,
+    manifest_path: args.manifestPath,
+    corpus_dir: args.corpusDir ?? "",
   });
   return data;
 }

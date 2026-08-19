@@ -16,6 +16,7 @@
  * can follow a picked frame all the way to the payload without a DOM.
  */
 
+import { approveDecodedFrame, exportFrameId } from "./reviewFrame.ts";
 import type { ExportAnswer } from "./api";
 import type { AicQueryType, OperatorSlot } from "./types";
 
@@ -37,6 +38,28 @@ export function pickFrame(
   if (index < 0 || index >= slots.length) return slots;
   if (!Number.isInteger(frameId) || frameId < 0) return slots;
   const slot = slots[index];
+  // A pinned slot goes through the review model instead, which records the
+  // decision as `approvedFrameId` + `decoded_manual` and leaves the engine's
+  // frame intact. Below, the pick overwrites `frame_id` outright and the
+  // machine's answer is gone for good — unrecoverable without pinning again.
+  //
+  // Only the head moment takes this branch: `approvedFrameId` is one number,
+  // and a TRAKE tuple's later moments are not identities the collision gate
+  // scores. Those keep the path below, which spreads the slot and so carries
+  // `machine` through untouched.
+  if (slot.machine && (slot.frame_ids.length === 1 || eventIndex === 0)) {
+    const next = approveDecodedFrame(slots, index, frameId);
+    if (next === slots) return slots;
+    const picked = next[index];
+    const pickedFrameIds = [
+      ...(slot.pickedFrameIds ?? []).filter(
+        (f) => picked.frame_ids.includes(f) && f !== frameId,
+      ),
+      frameId,
+    ];
+    next[index] = { ...picked, pickedFrameIds, pickedFrame: true };
+    return next;
+  }
   const isTrake = slot.frame_ids.length > 1;
   if (isTrake && (eventIndex < 0 || eventIndex >= slot.frame_ids.length)) return slots;
 
@@ -85,7 +108,11 @@ export function slotsToAnswers(
 ): ExportAnswer[] {
   return slots.map((slot) => ({
     video_id: slot.video_id,
-    frame_id: slot.frame_id,
+    // Derived, never the machine frame: `approved ?? machine` for a pinned
+    // slot, and plain `frame_id` for a legacy one. The engine's own answer
+    // travels nowhere near the submission — it exists so a rerun can be
+    // compared against it, not so it can be sent by accident.
+    frame_id: exportFrameId(slot),
     frame_ids: slot.frame_ids,
     answer_text: queryType === "qa" ? answerText : "",
     // Carries the one signal that distinguishes this frame from a --density
