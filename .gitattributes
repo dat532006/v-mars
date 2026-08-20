@@ -84,3 +84,9 @@ runs/b4_parity*.txt  -text -whitespace
 runs/b3_*.json       -text -whitespace
 runs/stage1_*_b3.py  -text -whitespace
 runs/blind_r1_sheets.py -text -whitespace
+
+# Round-1 rehearsal smoke submission (20/8): đề gốc BTC (btc_pkg/*.txt), JSONL
+# do importer sinh ra, và gói đã nộp thật. Bỏ sót khối này là đúng lỗi đã thấy:
+# checkout lại trên Windows biến LF trong btc_pkg thành CRLF, importer chạy lại
+# ra "raw"/"source_sha256" khác bản đã commit — im lặng, không lỗi gì báo cả.
+runs/thunghiem_p1/** -text -whitespace

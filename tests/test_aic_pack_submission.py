@@ -335,6 +335,118 @@ class PackOfficialManifestGateTests(unittest.TestCase):
         self.assertFalse((self.out_dir / "DO_NOT_UPLOAD.txt").exists())
 
 
+def _write_btc_query_files(dir_path: Path, stems: list[str]) -> None:
+    """One ``<stem>.txt`` per id, mirroring what BTC's 2026 round actually ships."""
+    dir_path.mkdir(parents=True, exist_ok=True)
+    for stem in stems:
+        (dir_path / f"{stem}.txt").write_text("noi dung khong quan trong o day\n", encoding="utf-8")
+
+
+class PackQueryFilesTests(unittest.TestCase):
+    """``--query-files``: BTC's own filenames as the naming authority (R-p1-01).
+
+    2026's round-1 rehearsal shipped ids like ``query-p1-5-kis`` — a phase
+    prefix, numbers that skip (2, then 4, no 3). ``query_number()`` requires
+    an optional short letter prefix then *only* digits
+    (``^[A-Za-z]{0,4}([0-9]{1,4})$``), so it cannot parse that id at all, and
+    neither can ``official_filename()`` which is built on it — see
+    ``test_a_2026_style_id_cannot_be_packed_without_query_files`` below for the
+    failure that motivates this whole flag.
+    """
+
+    def setUp(self) -> None:
+        self._tmp = TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.addCleanup(self._tmp.cleanup)
+        self.manifest = self.tmp / "manifest.jsonl"
+        self.ranked = self.tmp / "fused.csv"
+        self.out_dir = self.tmp / "pack"
+        self.corpus_dir = self.tmp / "corpus"
+        self.query_files = self.tmp / "btc_pkg"
+        _build_fixture_corpus(self.corpus_dir)
+        self._env_patch = mock.patch.dict(os.environ, {}, clear=False)
+        self._env_patch.start()
+        self.addCleanup(self._env_patch.stop)
+        os.environ.pop("AIC_OFFICIAL_MANIFEST", None)
+        os.environ.pop("AIC_EXPECTED_QUERIES", None)
+        os.environ.pop("AIC_OFFICIAL_MANIFEST_SHA256", None)
+
+    def _declare_official(self, count: int) -> None:
+        os.environ["AIC_OFFICIAL_MANIFEST"] = str(self.manifest)
+        os.environ["AIC_EXPECTED_QUERIES"] = str(count)
+
+    def _run(self, *extra: str) -> int:
+        argv = [
+            "aic_pack_submission.py",
+            str(self.ranked),
+            "--manifest",
+            str(self.manifest),
+            "--out-dir",
+            str(self.out_dir),
+            "--corpus-dir",
+            str(self.corpus_dir),
+            *extra,
+        ]
+        original, sys.argv = sys.argv, argv
+        try:
+            return main()
+        finally:
+            sys.argv = original
+
+    def test_a_2026_style_id_cannot_be_packed_without_query_files(self) -> None:
+        """The failure --query-files exists to fix, pinned as its own test."""
+        _write_manifest(self.manifest, ["query-p1-5-kis"])
+        _write_ranked_csv(self.ranked, ["query-p1-5-kis"])
+        self._declare_official(1)
+
+        self.assertEqual(self._run(), 2)
+        self.assertFalse(self.out_dir.exists(), "a pack that can't even name its files wrote some")
+
+    def test_query_files_names_the_csv_after_the_btc_stem(self) -> None:
+        _write_manifest(self.manifest, ["query-p1-5-kis"])
+        _write_ranked_csv(self.ranked, ["query-p1-5-kis"])
+        _write_btc_query_files(self.query_files, ["query-p1-5-kis"])
+        self._declare_official(1)
+        zip_path = self.out_dir / "submission.zip"
+
+        rc = self._run("--query-files", str(self.query_files), "--zip", str(zip_path))
+
+        self.assertEqual(rc, 0)
+        self.assertEqual(
+            sorted(p.name for p in (self.out_dir / "submission").iterdir()),
+            ["query-p1-5-kis.csv"],
+        )
+        verdict = json.loads((self.out_dir / "pack_verdict.json").read_text(encoding="utf-8"))
+        self.assertTrue(verdict["upload_ready"], verdict)
+
+    def test_query_files_disagreeing_with_the_manifest_is_refused_first(self) -> None:
+        """Wrong-round manifest and wrong-round query files must not silently pack."""
+        _write_manifest(self.manifest, ["query-p1-5-kis"])
+        _write_ranked_csv(self.ranked, ["query-p1-5-kis"])
+        # A different round's query files -- disjoint stem from the manifest.
+        _write_btc_query_files(self.query_files, ["query-p1-6-kis"])
+        self._declare_official(1)
+
+        rc = self._run("--query-files", str(self.query_files))
+
+        self.assertEqual(rc, 2)
+        self.assertFalse(self.out_dir.exists(), "a name mismatch still wrote a pack")
+
+    def test_dry_run_with_query_files_does_not_crash_on_an_unparseable_id(self) -> None:
+        _write_manifest(self.manifest, ["query-p1-5-kis"])
+        _write_ranked_csv(self.ranked, ["query-p1-5-kis"])
+        _write_btc_query_files(self.query_files, ["query-p1-5-kis"])
+        self._declare_official(1)
+
+        # Without --query-files this same manifest fails via the ValueError
+        # path proven above; --dry-run must not hit that path a second way
+        # (the dry-run branch used to call official_filename() unconditionally).
+        rc = self._run("--query-files", str(self.query_files), "--dry-run")
+
+        self.assertEqual(rc, 0)
+        self.assertFalse(self.out_dir.exists(), "--dry-run must still write nothing")
+
+
 class PackExpectRankedShaTests(unittest.TestCase):
     """U14 / U10: the packer refuses the wrong input, and records the ruler.
 

@@ -1,0 +1,204 @@
+"""Import a 2026-shaped BTC query package into eval JSONL + a manifest.
+
+BTC's 2026 packages are shaped nothing like the 2025 sheets
+``aic_import_btc_real.py`` reads: instead of three ``.txt`` files (R1/R2/R3)
+each holding dozens of questions cut apart by a ``"N/"`` head, each round
+ships **one flat ``.txt`` file per query** — confirmed against the round-1
+rehearsal package (``THUNGHIEM-bo-de-thi.zip``, 24 entries, no subfolders),
+named ``query-<id>-<kis|qa|trake>.txt`` where ``<id>`` is not guaranteed to be
+a bare number (round 1's own ids carry a phase prefix and skip numbers:
+``query-p1-5-kis.txt``, ``query-p1-25-kis.txt`` with no 3). Reusing
+``aic_import_btc_real``'s question-splitting parser here would be wrong on
+both counts — there is nothing to split, and the type is not inferred from
+wording, it is *given* in the filename.
+
+What this script does *not* do, matching the sibling importer's own rule:
+
+* it never rewrites a query. ``raw`` is the file's content byte-for-byte
+  (only the read encoding is decided); ``query_vi`` is a whitespace-collapsed
+  view next to it, never a replacement;
+* it never invents a type. The suffix on the filename BTC chose is the type;
+  an unrecognised suffix is refused rather than guessed at;
+* it never coerces a total. There is no known-correct count for a 2026 round
+  (see ``docs/Competition/aic2026_official_rules_digest.md`` §5.2 — the count
+  rose 25/30/35 across the three 2025 rounds and 2026's own numbers are
+  unconfirmed) — this script prints what it parsed, so the operator sets
+  ``AIC_EXPECTED_QUERIES`` from a measurement, not a memory.
+
+The manifest this writes is exactly what ``scripts/aic_pack_submission.py
+--query-files`` and ``scripts/validate_submission.py --query-files`` expect:
+``query_id`` here equals the query file's own stem, so the packer's filename
+bridge (``query_id + ".csv"``) lines up with BTC's own filename with no
+numeric translation in between — see ``backend/aic/submission.py``'s and
+``scripts/validate_submission.py``'s module docstrings for why that number
+translation cannot even be made to work for a phase-prefixed id.
+
+Usage::
+
+    py scripts/aic_import_btc_package.py runs/thunghiem_p1/btc_pkg \\
+        --out-queries runs/thunghiem_p1/queries.jsonl \\
+        --out-manifest runs/thunghiem_p1/manifest.jsonl
+
+    py scripts/aic_import_btc_package.py THUNGHIEM-bo-de-thi.zip \\
+        --out-queries runs/thunghiem_p1/queries.jsonl \\
+        --out-manifest runs/thunghiem_p1/manifest.jsonl
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+import zipfile
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT))
+
+from backend.aic.console import ensure_utf8_console  # noqa: E402
+
+# See console.ensure_utf8_console's docstring: the per-type audit below prints
+# Vietnamese query text, which crashes a legacy-codepage console.
+ensure_utf8_console()
+
+# Reused, not reimplemented: this is the same event-splitting logic the 2025
+# importer already validated against real BTC TRAKE bodies (E1:/E2:/... heads,
+# ``(?m)`` line-anchored so it does not fire on stray "E1:" inside prose).
+from scripts.aic_import_btc_real import _collapse, parse_events  # noqa: E402
+
+#: BTC's filename convention: ``query-<id>-<type>.txt``, ``<id>`` unconstrained
+#: (round 1 alone has both bare numbers and phase-prefixed ones). Only the
+#: trailing ``-<type>.txt`` is structural; the id is "everything before it".
+NAME_RE = re.compile(r"^(?P<stem>.+)-(?P<type>kis|qa|trake)\.txt$")
+
+
+def _load_entries(source: Path) -> list[tuple[str, bytes]]:
+    """``[(filename, raw_bytes), ...]`` for every ``.txt`` in a dir or a zip.
+
+    Both shapes have been seen from BTC directly: the rehearsal round's own
+    download button (``/app/rounds/<n>/download/``) serves a flat zip; an
+    operator who already unzipped it points here at the directory instead.
+    Either way the entries are flat — no subfolders, matching the one real zip
+    inspected so far.
+    """
+    if source.is_dir():
+        entries = [
+            (p.name, p.read_bytes())
+            for p in sorted(source.iterdir())
+            if p.is_file() and p.suffix.lower() == ".txt"
+        ]
+    elif source.is_file() and source.suffix.lower() == ".zip":
+        with zipfile.ZipFile(source) as archive:
+            entries = [
+                (Path(info.filename).name, archive.read(info.filename))
+                for info in sorted(archive.infolist(), key=lambda i: i.filename)
+                if not info.is_dir() and info.filename.lower().endswith(".txt")
+            ]
+    else:
+        raise SystemExit(f"[import] {source}: expected a directory or a .zip file")
+    if not entries:
+        raise SystemExit(f"[import] {source}: no .txt query files found")
+    return entries
+
+
+def build_rows(source: Path) -> list[dict]:
+    rows: list[dict] = []
+    seen_stems: dict[str, str] = {}
+    for filename, raw in _load_entries(source):
+        match = NAME_RE.match(filename)
+        if not match:
+            raise SystemExit(
+                f"[import] {filename}: does not match query-<id>-{{kis,qa,trake}}.txt "
+                "-- unrecognised suffix, refusing to guess a type"
+            )
+        stem = match.group("stem") + "-" + match.group("type")
+        qtype = match.group("type")
+        if stem in seen_stems:
+            raise SystemExit(
+                f"[import] two source files both produce id {stem!r}: "
+                f"{seen_stems[stem]!r} and {filename!r}"
+            )
+        seen_stems[stem] = filename
+
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise SystemExit(f"[import] {filename}: not valid UTF-8: {exc}") from None
+        if text.startswith("﻿"):
+            text = text.lstrip("﻿")
+
+        row: dict = {
+            "id": stem,
+            "type": qtype,
+            "query_vi": _collapse(text),
+            "raw": text,
+            "source": filename,
+            "source_sha256": hashlib.sha256(raw).hexdigest(),
+            "provenance": "btc_package_2026",
+        }
+        if qtype == "trake":
+            context, events, labels = parse_events(text)
+            if not events:
+                raise SystemExit(f"[import] {filename}: TRAKE file has no E<n>: event heads")
+            row["context_vi"] = context
+            row["events_vi"] = events
+            row["event_labels"] = labels
+            if len(set(labels)) != len(labels):
+                row["notes"] = [
+                    f"BTC labelled two moments the same ({','.join(labels)}); "
+                    "kept verbatim, order is the order on the sheet"
+                ]
+        rows.append(row)
+    return rows
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="2026 BTC query package -> eval JSONL + manifest")
+    parser.add_argument(
+        "source", help="directory of query-<id>-<type>.txt files, or a .zip of them"
+    )
+    parser.add_argument("--out-queries", required=True, help="id/type/query_vi[/events_vi] JSONL")
+    parser.add_argument(
+        "--out-manifest",
+        required=True,
+        help="query_id/type[/n_events] JSONL -- feeds --manifest on "
+        "aic_pack_submission.py and validate_submission.py",
+    )
+    args = parser.parse_args()
+
+    rows = build_rows(Path(args.source))
+
+    out_queries = Path(args.out_queries)
+    out_queries.parent.mkdir(parents=True, exist_ok=True)
+    with out_queries.open("w", encoding="utf-8", newline="\n") as handle:
+        for row in rows:
+            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+    out_manifest = Path(args.out_manifest)
+    out_manifest.parent.mkdir(parents=True, exist_ok=True)
+    with out_manifest.open("w", encoding="utf-8", newline="\n") as handle:
+        for row in rows:
+            entry: dict = {"query_id": row["id"], "type": row["type"]}
+            if row["type"] == "trake":
+                entry["n_events"] = len(row["events_vi"])
+            handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+    counts: dict[str, int] = {}
+    for row in rows:
+        counts[row["type"]] = counts.get(row["type"], 0) + 1
+    print(f"[import] wrote {out_queries} and {out_manifest} ({len(rows)} queries)")
+    print("[import] by type: " + ", ".join(f"{t}={n}" for t, n in sorted(counts.items())))
+    print(
+        f"[import] set AIC_EXPECTED_QUERIES={len(rows)} for this round -- measured just "
+        "now, not a remembered default (AIC_Operator_Runbook.md §2.0)"
+    )
+    for row in rows:
+        if row["type"] == "trake":
+            print(f"  {row['id']}: {len(row['events_vi'])} events")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -187,6 +187,24 @@ official ruler: data/eval/query_manifest_btc.jsonl @ 100 queries (sha pin: off)
 
 1. Lưu gói ở chế độ chỉ đọc và hash lại. Tuyệt đối không sửa bản gốc.
 2. Dựng file JSONL làm việc, giữ nguyên từng chữ `query_vi`.
+
+   Gói 2026 **không** giống ba file `R1.txt`/`R2.txt`/`R3.txt` của 2025 — BTC
+   phát **một file `.txt` phẳng cho mỗi câu**, tên `query-<id>-<kis|qa|trake>.txt`
+   (`<id>` không chắc là số trần: đợt 1 tự nó đã có tiền tố pha và bỏ số —
+   `query-p1-5-kis.txt`, nhảy từ 2 sang 4, không có số 3). Dùng script mới,
+   không phải `aic_import_btc_real.py` (script đó cắt câu ra khỏi 3 file gộp
+   theo kiểu `"N/"` — không có gì để cắt ở đây, và type đọc thẳng từ tên file,
+   không suy từ văn bản):
+
+   ```powershell
+   .venv\Scripts\python.exe scripts\aic_import_btc_package.py <thư mục hoặc .zip gói BTC> `
+     --out-queries runs\<dem-thi>\queries.jsonl --out-manifest runs\<dem-thi>\manifest.jsonl
+   ```
+
+   In ra số câu **đo được** theo từng loại — dùng đúng con số đó cho
+   `AIC_EXPECTED_QUERIES` ở §2.0 trên, đừng lấy 25/30/35 của 2025 làm mặc định.
+   `--out-manifest` sinh thẳng ra file cần cho `--query-files` ở §4 dưới, vì
+   `query_id` trong đó **chính là** stem file BTC — không qua số trung gian nào.
 3. **Dịch.** Ba đường, rẻ dần — tất cả đều đo trên máy này:
 
 | Đường | p50 | p95 | Khi nào dùng |
@@ -680,6 +698,33 @@ Giờ packer chạy **cùng cổng** với `/api/aic/export`:
   .venv\Scripts\python.exe scripts\aic_pack_submission.py <ranked.csv> `
     --manifest data\eval\query_manifest_btc.jsonl --out-dir runs\pack --zip runs\pack\submission.zip `
     --allow-decoded-frames --decoded-frames-log <ranked>.decoded_frames.json
+  ```
+
+  🔴 **Đợt thi thật (2026) BẮT BUỘC thêm `--query-files`.** Không có cờ này,
+  tên file CSV được *suy* từ `query_id` qua `official_filename()` — hàm đó chỉ
+  sinh được `query-<N>-<type>.csv`, và không parse nổi id có tiền tố pha kiểu
+  `query-p1-5-kis` (`query_number()` cần đúng dạng chữ cái + số, không chấp
+  nhận `p1-5`). Gói vẫn đóng zip được, `pack_verdict.json` vẫn có thể ghi
+  `upload_ready: true` — nhưng tên file sai 100%, và BTC ghép đáp án với đề
+  **theo tên file**, nên cả gói ăn 0 điểm dù frame đúng. `--query-files` trỏ
+  vào đúng thư mục (hoặc `.zip`) đề bài BTC vừa phát — cùng đầu vào đã đưa cho
+  `aic_import_btc_package.py` ở §2.0 — để tên CSV lấy thẳng từ `query_id`
+  (đã *bằng* stem file BTC, không qua số trung gian nào) và để `upload_ready`
+  thật sự kiểm luôn phần tên file, không chỉ nội dung:
+
+  ```powershell
+  .venv\Scripts\python.exe scripts\aic_pack_submission.py <ranked.csv> `
+    --manifest runs\<dem-thi>\manifest.jsonl --query-files runs\<dem-thi>\btc_pkg `
+    --out-dir runs\pack --zip runs\pack\submission.zip
+  ```
+
+  Kiểm độc lập trước khi nộp — cùng cờ `--query-files`, vì packer tự chạy
+  validator không có nghĩa là không đáng chạy lại tay:
+
+  ```powershell
+  .venv\Scripts\python.exe scripts\validate_submission.py runs\pack\submission.zip `
+    --format official_zip --query-manifest runs\<dem-thi>\manifest.jsonl `
+    --query-files runs\<dem-thi>\btc_pkg
   ```
 
   Corpus mặc định là `data/aic_corpus_so400m_reshot` (đổi bằng `--corpus-dir` hoặc

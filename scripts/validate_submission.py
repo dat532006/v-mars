@@ -896,7 +896,46 @@ def validate_official_submission(
                 }
             )
 
-    expected = _manifest_by_number(manifest, errors) if manifest is not None else {}
+    # Two independent ways to bridge a pack's filename back to a manifest
+    # query_id, both built when manifest is given:
+    #
+    # - by number: the legacy path, unchanged from before btc_names existed.
+    #   Our internal manifest can use short ids ("q160") while BTC's actual
+    #   file carries an arbitrary team/round prefix ("pack1_query-160-trake");
+    #   query_number() on both sides is the bridge. _manifest_by_number
+    #   reports (as an error) any query_id it cannot parse — correct when
+    #   there is no other way to attribute a file, i.e. the non-btc_names
+    #   default.
+    # - by filename: 2026's own path. Its ids carry a phase prefix and skip
+    #   numbers (query-p1-5-kis), which query_number() cannot parse at all
+    #   (two numbers separated by non-digits) — so when the *importer* sets
+    #   query_id equal to BTC's own file stem, the bridge is just
+    #   query_id + ".csv", no number involved.
+    #
+    # Only built (and only tried) when btc_names is given: without BTC's own
+    # filenames on hand there is nothing to check a guessed name against, and
+    # the pre-existing numeric-only behaviour must stay exactly as it was.
+    if manifest is None:
+        expected_by_number: dict[str, tuple[str, dict[str, Any]]] = {}
+        expected_by_filename: dict[str, tuple[str, dict[str, Any]]] = {}
+    elif btc_names is not None:
+        expected_by_filename = {
+            f"{query_id}.csv": (query_id, spec) for query_id, spec in manifest.items()
+        }
+        expected_by_number = {}
+        for query_id, spec in manifest.items():
+            try:
+                number = query_number(query_id)
+            except ValueError:
+                # Unresolvable by number is not an error here (unlike
+                # _manifest_by_number's default behaviour) — under
+                # btc_names this id may still resolve by filename, and
+                # 2026's own ids never parse as a bare "<N>" at all.
+                continue
+            expected_by_number.setdefault(number, (query_id, spec))
+    else:
+        expected_by_filename = {}
+        expected_by_number = _manifest_by_number(manifest, errors)
     covered: set[str] = set()
     seen_types: dict[str, str] = {}
     total_rows = 0
@@ -936,19 +975,21 @@ def validate_official_submission(
                 }
             )
             continue
-        # Normalized so query-007-kis.csv and query-7-kis.csv are recognized as
-        # the same query rather than as two.
-        stem, qtype = str(int(match.group(1))), match.group(2)
-        if stem in seen_types:
-            errors.append(
-                {
-                    "row": 0,
-                    "field": name,
-                    "message": f"two files for query {stem}: {name} and "
-                    f"query-{stem}-{seen_types[stem]}.csv",
-                }
-            )
-        seen_types[stem] = qtype
+        qtype = match.group(2)
+        number = str(int(match.group(1)))
+        if btc_names is None:
+            # Normalized so query-007-kis.csv and query-7-kis.csv are recognized as
+            # the same query rather than as two.
+            if number in seen_types:
+                errors.append(
+                    {
+                        "row": 0,
+                        "field": name,
+                        "message": f"two files for query {number}: {name} and "
+                        f"query-{number}-{seen_types[number]}.csv",
+                    }
+                )
+            seen_types[number] = qtype
 
         raw = members[name]
         try:
@@ -985,21 +1026,26 @@ def validate_official_submission(
 
         expected_events = None
         if manifest is not None:
-            found = expected.get(stem)
+            found = expected_by_filename.get(name) or expected_by_number.get(number)
             if found is None:
+                reason = (
+                    f"no manifest query_id packs to {name!r} by name or by number"
+                    if btc_names is not None
+                    else f"no manifest id maps to query-{number}-*.csv"
+                )
                 errors.append(
                     {
                         "row": 0,
                         "field": name,
-                        "message": f"{name} belongs to no manifest query (no manifest id maps "
-                        f"to query-{stem}-*.csv) — an unattributable file in the pack",
+                        "message": f"{name} belongs to no manifest query ({reason}) — an "
+                        "unattributable file in the pack",
                     }
                 )
             else:
                 query_id, entry = found
                 # The file exists for this query either way; a wrong type is
                 # reported on its own rather than also as missing coverage.
-                covered.add(stem)
+                covered.add(query_id)
                 if entry["type"] != qtype:
                     errors.append(
                         {
@@ -1082,6 +1128,7 @@ def validate_official_submission(
                             f"requires {expected_events}",
                         }
                     )
+            trake_frame_ids: list[int] = []
             for field_idx, cell in enumerate(row[1:], start=1):
                 if qtype == "qa" and field_idx == 2:
                     continue
@@ -1108,13 +1155,67 @@ def validate_official_submission(
                             "message": f"frame id {frame_id} is negative — keyframe indices start at 0",
                         }
                     )
+                if qtype == "trake":
+                    trake_frame_ids.append(frame_id)
+
+            if qtype == "trake" and len(trake_frame_ids) >= 2:
+                # Rules 3: "Thứ tự các Frame ID phải tuân theo thứ tự thời gian
+                # của các events" — events cannot be reported out of order. The
+                # DP path aic_trake.py builds is already strictly increasing, so
+                # this only ever fires on a hand-edited row, but a manual fix
+                # mid-round is exactly when it happens.
+                decreasing_at = next(
+                    (
+                        i
+                        for i in range(1, len(trake_frame_ids))
+                        if trake_frame_ids[i] < trake_frame_ids[i - 1]
+                    ),
+                    None,
+                )
+                if decreasing_at is not None:
+                    errors.append(
+                        {
+                            "row": idx,
+                            "field": name,
+                            "message": f"TRAKE frames {trake_frame_ids} are not in temporal "
+                            f"order — event {decreasing_at + 1}'s frame "
+                            f"{trake_frame_ids[decreasing_at]} comes before event "
+                            f"{decreasing_at}'s frame {trake_frame_ids[decreasing_at - 1]}",
+                        }
+                    )
+                for i in range(1, len(trake_frame_ids)):
+                    if trake_frame_ids[i] == trake_frame_ids[i - 1]:
+                        # Not an error: two events landing on the same keyframe
+                        # can genuinely happen (a fast cut, a single-frame
+                        # event). Worth flagging, not worth rejecting.
+                        warnings.append(
+                            f"{name} row {idx}: events {i} and {i + 1} share frame "
+                            f"{trake_frame_ids[i]} — same keyframe for two different "
+                            "events, worth a second look"
+                        )
 
     missing: list[str] = []
     if manifest is not None:
-        missing = sorted(
-            (query_id for number, (query_id, _spec) in expected.items() if number not in covered),
-            key=lambda q: int(query_number(q)),
-        )
+        if btc_names is not None:
+            # `covered` holds resolved query_ids directly. Every manifest id is
+            # a fair candidate here — unlike the number-only path below, an id
+            # that fails query_number() (2026's own, e.g. "query-p1-5-kis") is
+            # not an error by itself under btc_names, so it must still be
+            # checked for coverage rather than silently dropped.
+            missing_ids = (query_id for query_id in manifest if query_id not in covered)
+            missing_key = lambda q: q  # noqa: E731 - query_number() can't parse these ids
+        else:
+            # Unchanged from before btc_names existed: an id that fails
+            # query_number() was already reported as its own error by
+            # _manifest_by_number above and must not also show up here — it
+            # was never added to expected_by_number, so it never was.
+            missing_ids = (
+                query_id
+                for query_id in (qid for _n, (qid, _spec) in expected_by_number.items())
+                if query_id not in covered
+            )
+            missing_key = lambda q: int(query_number(q))  # noqa: E731
+        missing = sorted(missing_ids, key=missing_key)
         if missing:
             message = (
                 f"{len(missing)} manifest query id(s) have no file: "

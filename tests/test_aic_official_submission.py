@@ -402,6 +402,25 @@ class OfficialValidatorTests(unittest.TestCase):
         self.assertFalse(result["valid"])
         self.assertIn("negative", self._messages(result))
 
+    def test_trake_frames_out_of_temporal_order_are_rejected(self):
+        """Rules: event frame ids must follow the events' time order."""
+        path = self._zip({"submission/query-160-trake.csv": b"L26_V361,300,100,200\r\n"})
+        result = validate_official_submission(path)
+        self.assertFalse(result["valid"])
+        self.assertIn("not in temporal order", self._messages(result))
+
+    def test_trake_frames_in_order_are_accepted(self):
+        path = self._zip({"submission/query-160-trake.csv": b"L26_V361,100,200,300\r\n"})
+        result = validate_official_submission(path)
+        self.assertTrue(result["valid"], self._messages(result))
+
+    def test_trake_two_events_on_the_same_frame_is_a_warning_not_an_error(self):
+        """A fast cut can genuinely put two events on one keyframe."""
+        path = self._zip({"submission/query-160-trake.csv": b"L26_V361,100,100,200\r\n"})
+        result = validate_official_submission(path)
+        self.assertTrue(result["valid"], self._messages(result))
+        self.assertTrue(any("share frame" in w for w in result["warnings"]), result["warnings"])
+
     def test_a_zip_with_two_members_of_the_same_name_is_rejected(self):
         """Two entries, one name: which one BTC scores depends on their unzip."""
         path = self.tmp / "dup.zip"
@@ -500,6 +519,35 @@ class BtcQueryFilenameTests(unittest.TestCase):
         result = validate_official_submission(path, btc_names=names)
         self.assertTrue(result["valid"], self._messages(result))
         self.assertEqual(result["warnings"], [])
+
+    def test_a_2026_style_id_is_covered_when_query_id_equals_the_btc_stem(self):
+        """Round 1's own ids (query-p1-5-kis) skip numbers and carry a phase
+        prefix, so query_number() cannot parse them at all -- there is no "N"
+        to bridge through. The importer sets query_id equal to BTC's file
+        stem instead, and coverage must resolve through that filename bridge
+        directly rather than the numeric one.
+        """
+        names = load_btc_query_files(self._ship("query-p1-5-kis.txt"))
+        path = self._zip({"submission/query-p1-5-kis.csv": b"L21_V001,10\r\n"})
+        manifest = {"query-p1-5-kis": {"type": "kis", "n_events": None}}
+        result = validate_official_submission(path, manifest=manifest, btc_names=names)
+        self.assertTrue(result["valid"], self._messages(result))
+        self.assertEqual(result["missing_queries"], [])
+
+    def test_a_2026_style_missing_query_is_listed_without_crashing_the_sort(self):
+        """Regression: query_number() used to be the sort key for every
+        missing id, unconditionally -- crashing here since "query-p1-6-kis"
+        does not parse as one.
+        """
+        names = load_btc_query_files(self._ship("query-p1-5-kis.txt", "query-p1-6-kis.txt"))
+        path = self._zip({"submission/query-p1-5-kis.csv": b"L21_V001,10\r\n"})
+        manifest = {
+            "query-p1-5-kis": {"type": "kis", "n_events": None},
+            "query-p1-6-kis": {"type": "kis", "n_events": None},
+        }
+        result = validate_official_submission(path, manifest=manifest, btc_names=names)
+        self.assertFalse(result["valid"])
+        self.assertEqual(result["missing_queries"], ["query-p1-6-kis"])
 
     def test_query_files_accepts_a_glob_as_well_as_a_directory(self):
         self._ship("query-1-kis.txt", "query-2-qa.txt")
