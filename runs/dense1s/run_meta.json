@@ -1,0 +1,10 @@
+{
+  "model": "google/siglip2-so400m-patch14-384",
+  "embed_space": "siglip2-so400m-patch14-384",
+  "dim": 1152,
+  "dtype": "float16",
+  "sampling": "uniform_1fps",
+  "frame_index_rule": "floor(t * btc_fps)",
+  "resize": "PIL bicubic 384x384",
+  "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU"
+}

@@ -1,0 +1,13 @@
+{
+  "schema_version": 2,
+  "n_rows": 470804,
+  "dim": 1152,
+  "n_videos": 873,
+  "n_shots": 84720,
+  "batches": [],
+  "dtype": "float32",
+  "model_name": "google/siglip2-so400m-patch14-384",
+  "embed_space": "siglip2-so400m-patch14-384",
+  "features_sha256": "c2e01dc897f218912e18bc3e2167a7990fc3dce67f4ccc0d2c3683ecda45128b",
+  "rows_sha256": "99a61cddceaee4bd93354360e73dbd361dcb3e86c8a62bf91d0c35093ab766e1"
+}
