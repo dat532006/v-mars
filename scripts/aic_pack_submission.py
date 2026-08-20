@@ -110,46 +110,68 @@ def load_manifest(path: Path) -> dict[str, str]:
     return types
 
 
-def btc_filenames(spec: str, query_types: dict[str, str]) -> dict[str, str]:
+def btc_filenames(wanted: dict[str, str], query_types: dict[str, str]) -> dict[str, str]:
     """``{query_id: csv name}`` taken from the query files BTC shipped.
 
-    ``scripts/validate_submission.py --query-files`` already lets the *validator*
-    accept BTC's own names; without this the *packer* could only ever write our
-    reconstruction of them, so a round-prefixed pack (``pack1_query-1-kis.csv``,
-    the 2025 shape BTC referred to at 2:12:06) needed a code edit on the night to
-    produce. The pairing is by query number and task type, both read off the tail
-    of BTC's filename, because that is the only part of it we can interpret.
+    ``wanted`` is :func:`scripts.validate_submission.load_btc_query_files`'s
+    ``{expected_csv_name: source_query_filename}``. ``scripts/validate_submission.py
+    --query-files`` already lets the *validator* accept BTC's own names; without
+    this the *packer* could only ever write our reconstruction of them.
+
+    Two independent ways a manifest query_id maps to one of BTC's filenames,
+    tried in this order:
+
+    - by name: ``query_id + ".csv"`` is itself one of ``wanted``. This is what
+      2026's own ids need: they carry a phase prefix and skip numbers
+      (``query-p1-5-kis``), which ``query_number()`` cannot parse at all, so
+      number pairing below is not an option — but
+      ``scripts/aic_import_btc_package.py`` sets query_id equal to BTC's own
+      file stem, so the name is already exact.
+    - by number and type: both read off the tail of BTC's filename via
+      ``LENIENT_NAME_RE``, paired against ``query_number(query_id)``. Needed
+      for a round-prefixed name like ``pack1_query-1-kis.csv`` (the 2025 shape
+      BTC referred to at 2:12:06), where query_id is a plain number our
+      manifest already uses and does not equal BTC's filename.
 
     Raises if a query file matches no manifest query, or a manifest query gets no
     file: an unmatched query would silently fall back to the guessed name, which
     is precisely the file BTC cannot attribute to a question.
     """
-    wanted = load_btc_query_files(spec)
     by_key: dict[tuple[str, str], str] = {}
     for name in wanted:
         match = LENIENT_NAME_RE.search(name)
-        if not match:
-            raise ValueError(
-                f"query file {wanted[name]!r} has no readable <N>-<type> tail, so no answer "
-                f"file can be paired to it"
-            )
-        key = (str(int(match.group(1))), match.group(2))
-        if key in by_key:
-            raise ValueError(f"query files {by_key[key]!r} and {name!r} both claim query {key}")
-        by_key[key] = name
+        if match:
+            key = (str(int(match.group(1))), match.group(2))
+            if key in by_key:
+                raise ValueError(
+                    f"query files {by_key[key]!r} and {name!r} both claim query {key}"
+                )
+            by_key[key] = name
 
     filenames: dict[str, str] = {}
+    used: set[str] = set()
     for query_id, query_type in query_types.items():
-        key = (query_number(query_id), query_type.lower())
-        name = by_key.pop(key, "")
+        direct = f"{query_id}.csv"
+        if direct in wanted:
+            filenames[query_id] = direct
+            used.add(direct)
+            continue
+        try:
+            key = (query_number(query_id), query_type.lower())
+        except ValueError:
+            key = None
+        name = by_key.get(key, "") if key is not None else ""
         if not name:
             raise ValueError(
-                f"manifest query {query_id!r} ({query_type}) has no query file under {spec!r}"
+                f"manifest query {query_id!r} ({query_type}) has no query file among the "
+                f"shipped set"
             )
         filenames[query_id] = name
-    if by_key:
-        leftover = ", ".join(sorted(name for name in by_key.values()))
-        raise ValueError(f"query file(s) with no manifest query: {leftover}")
+        used.add(name)
+
+    leftover = sorted(set(wanted) - used)
+    if leftover:
+        raise ValueError(f"query file(s) with no manifest query: {', '.join(leftover)}")
     return filenames
 
 
@@ -241,11 +263,18 @@ def main() -> int:
     )
     parser.add_argument(
         "--query-files",
-        help="directory (or glob) of the .txt query files BTC shipped. Names every "
-        "output CSV after its query file, which is BTC's stated rule (training "
-        "session 16/8, 2:11:31) and the only way to produce a round-prefixed name "
-        "like pack1_query-1-kis.csv. Omit it and the built-in "
-        "query-<N>-<type>.csv guess is used, byte for byte as before.",
+        help="directory (or glob) of the .txt query files BTC actually shipped for this "
+        "round, e.g. the unzipped bo-de-thi. Names every output CSV after its query "
+        "file — BTC's stated rule (training session 16/8, 2:11:31) and the only way to "
+        "produce a round-prefixed name like pack1_query-1-kis.csv — instead of the "
+        "guessed query-<N>-<type>.csv pattern (backend.aic.submission.official_filename), "
+        "and upload_ready additionally requires the pack's filenames to exactly match "
+        "this set. BTC pairs an answer file to a question file by name, so a pack whose "
+        "names don't match theirs scores 0 no matter how correct the frames are. 2026's "
+        "own ids carry a phase prefix and skip numbers (query-p1-5-kis.txt), which "
+        "official_filename cannot even produce (query_number() cannot parse 'p1-5') — "
+        "without this flag a 2026 pack silently mis-names every file it writes. Omit "
+        "this flag and the built-in guess is used, byte for byte as before.",
     )
     args = parser.parse_args()
 
@@ -259,6 +288,21 @@ def main() -> int:
     grouped = load_answers_aic_ranked_csv(args.submission)
     manifest_path = Path(args.manifest).resolve()
     query_types = load_manifest(manifest_path)
+
+    # --query-files: BTC's own filenames are the authority once the round's
+    # query files are on disk (R-p1-01). Loaded once here and reused both to
+    # name the packed CSVs (btc_filenames() below) and to gate the validator
+    # at the end — without passing the same names to the validator, it judges
+    # BTC's own filenames against our query-<N>-<type>.csv guess, fails them,
+    # and the packer renames its own correct pack to
+    # submission_NOT_READY_DO_NOT_UPLOAD.zip.
+    btc_names: dict[str, str] | None = None
+    if args.query_files:
+        try:
+            btc_names = load_btc_query_files(args.query_files)
+        except ValueError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 2
 
     # R5-01: is this the manifest the competition is scored against? Same
     # check /api/aic/export runs (backend/aic/official.py), run here because
@@ -334,9 +378,9 @@ def main() -> int:
     }
 
     filenames: dict[str, str] | None = None
-    if args.query_files:
+    if btc_names is not None:
         try:
-            filenames = btc_filenames(args.query_files, query_types)
+            filenames = btc_filenames(btc_names, query_types)
         except ValueError as exc:
             print(f"ERROR: {exc}", file=sys.stderr)
             return 2
@@ -356,8 +400,8 @@ def main() -> int:
             query_answers,
             query_types,
             args.out_dir,
-            zip_path=args.zip_path,
             filenames=filenames,
+            zip_path=args.zip_path,
         )
     except (ValueError, TypeError) as exc:
         # Empty Q&A answer, a query_id with no official number, a filename
@@ -375,14 +419,7 @@ def main() -> int:
     # accepts either the zip or the out-dir, so this runs even without --zip.
     manifest_spec = load_query_manifest(manifest_path)
     verdict = validate_official_submission(
-        str(result),
-        manifest=manifest_spec,
-        allow_partial=args.allow_partial,
-        # The same names this run just wrote. Without them the validator judges
-        # BTC's own filenames against our query-<N>-<type>.csv guess, fails them,
-        # and the packer renames its own correct pack to
-        # submission_NOT_READY_DO_NOT_UPLOAD.zip.
-        btc_names=load_btc_query_files(args.query_files) if args.query_files else None,
+        str(result), manifest=manifest_spec, allow_partial=args.allow_partial, btc_names=btc_names
     )
 
     # R7-01 (Codex F-PROV-001): the gate that asks what the frame ids *are*.
