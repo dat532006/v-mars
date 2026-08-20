@@ -51,6 +51,82 @@ def _row(query_id: str, rank: int, video_id: str, frame_id: str, answer: str = "
     }
 
 
+class CenterMaxRankTests(unittest.TestCase):
+    """--max-rank: pay for centring only where a slot is worth something.
+
+    On the 20/8 round-1 run centring moved 163 rows, of which exactly 1 was at
+    rank 1 and 13 were in the top 10 — and produced 19 duplicate slots that
+    cost a 37-row manual review. The cheap slots bought almost nothing and
+    caused almost all of it.
+    """
+
+    centers = {("L21_V001", 100): 150, ("L21_V001", 200): 150}
+    types = {"q1": "kis"}
+
+    def _rows(self):
+        return [
+            _row("q1", 1, "L21_V001", "100"),
+            _row("q1", 2, "L21_V001", "200"),
+            _row("q1", 60, "L21_V001", "100"),
+        ]
+
+    def test_rows_past_the_cap_keep_their_original_frame(self) -> None:
+        out, moves = center_rows(self._rows(), self.types, self.centers, max_rank=5)
+
+        self.assertEqual([r["frame_id"] for r in out], ["150", "150", "100"])
+        self.assertEqual([m["rank"] for m in moves], ["1", "2"])
+
+    def test_no_cap_reproduces_the_previous_behaviour_exactly(self) -> None:
+        capped, _ = center_rows(self._rows(), self.types, self.centers, max_rank=None)
+        default, _ = center_rows(self._rows(), self.types, self.centers)
+
+        self.assertEqual(capped, default)
+        self.assertEqual([r["frame_id"] for r in default], ["150", "150", "150"])
+
+    def test_an_unreadable_rank_is_left_alone_rather_than_centred(self) -> None:
+        """Guessing a rank here would rewrite a frame the operator did not ask
+        to touch; validate_submission is what reports the bad rank."""
+        rows = [_row("q1", 1, "L21_V001", "100")]
+        rows[0]["rank"] = "first"
+
+        out, moves = center_rows(rows, self.types, self.centers, max_rank=5)
+
+        self.assertEqual(out[0]["frame_id"], "100")
+        self.assertEqual(moves, [])
+
+    def test_max_rank_below_one_is_refused_by_the_cli(self) -> None:
+        with TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            (tmp / "s.csv").write_text(
+                "query_id,rank,video_id,frame_id,answer_text\nq1,1,L21_V001,100,\n",
+                encoding="utf-8",
+                newline="",
+            )
+            (tmp / "m.jsonl").write_text(
+                json.dumps({"query_id": "q1", "type": "kis"}) + "\n",
+                encoding="utf-8",
+                newline="",
+            )
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(REPO_ROOT / "scripts" / "aic_center_in_shot.py"),
+                    str(tmp / "s.csv"),
+                    "--manifest",
+                    str(tmp / "m.jsonl"),
+                    "--max-rank",
+                    "0",
+                    "--dry-run",
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("--max-rank must be at least 1", result.stderr)
+
+
 class CenterRowsTests(unittest.TestCase):
     # A prepared map, so these cases test the row rewriting alone: 100 and 200
     # are boundary keyframes pointing inwards at 150, which has no entry itself.

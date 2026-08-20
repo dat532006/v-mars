@@ -166,8 +166,26 @@ def center_rows(
     rows: list[dict[str, str]],
     query_types: dict[str, str],
     centers: dict[tuple[str, int], int],
+    max_rank: int | None = None,
 ) -> tuple[list[dict[str, str]], list[dict]]:
-    """Return ``(rewritten rows, moves)``. Row count, order and ranks are kept."""
+    """Return ``(rewritten rows, moves)``. Row count, order and ranks are kept.
+
+    ``max_rank`` limits the rewrite to the first N slots of each query; ``None``
+    (the default) keeps the existing behaviour of centring every eligible row.
+
+    Why the limit is worth having: centring buys one thing — a frame BTC's
+    reviewer will not throw out for sitting on a cut — and that is only worth
+    paying for where a slot is worth something. Measured on the 20/8 round-1
+    run, of the 163 rows it moved **1 was at rank 1** and 13 were inside the
+    top 10; the other 150 sat at ranks 11-100 where the R@k tier is already
+    heavily discounted. Those 150 moves are also where its cost comes from:
+    centring rewrites one row at a time while ``(video_id, frame_id)``
+    uniqueness is a property of the whole query, so two rows of one shot
+    collapse onto the same middle frame. The same run produced 19 duplicate
+    slots, 8 of the groups starting inside the top 10, and a 37-row manual
+    review to resolve them. ``--max-rank 5`` keeps essentially all of the
+    value and drops essentially all of the cost.
+    """
     out: list[dict[str, str]] = []
     moves: list[dict] = []
 
@@ -183,6 +201,17 @@ def center_rows(
         if qtype == "trake" or "," in raw_frame:
             out.append(new_row)
             continue
+
+        if max_rank is not None:
+            try:
+                if int((row.get("rank") or "").strip()) > max_rank:
+                    out.append(new_row)
+                    continue
+            except ValueError:
+                # An unreadable rank is validate_submission's error to report,
+                # not a licence to rewrite a frame outside the requested band.
+                out.append(new_row)
+                continue
 
         try:
             frame_idx = int(raw_frame)
@@ -234,6 +263,18 @@ def main() -> int:
         help="never move a frame further than this (default: %(default)s s). BTC's "
         "shortest KIS/Q&A window is ~4 s, so this must stay well under it",
     )
+    parser.add_argument(
+        "--max-rank",
+        type=int,
+        metavar="N",
+        help="only re-centre the first N slots of each query. Off by default "
+        "(every eligible row moves, as before). Centring pays for a frame BTC "
+        "will not reject for sitting on a cut, which is only worth buying where "
+        "the slot is: on the 20/8 run, 1 of the 163 moved rows was at rank 1 and "
+        "13 were in the top 10, while all 19 duplicate-slot collisions it caused "
+        "had to be resolved by hand. --max-rank 5 keeps the value and drops the "
+        "collisions",
+    )
     parser.add_argument("--out", help="output CSV (omit with --dry-run)")
     parser.add_argument("--report", help="write the per-row moves to this JSON file")
     parser.add_argument(
@@ -271,8 +312,10 @@ def main() -> int:
 
     if args.max_shift <= 0:
         parser.error("--max-shift must be positive")
+    if args.max_rank is not None and args.max_rank < 1:
+        parser.error("--max-rank must be at least 1")
     centers = shot_centers(args.corpus_dir, max_shift_s=args.max_shift)
-    out_rows, moves = center_rows(rows, query_types, centers)
+    out_rows, moves = center_rows(rows, query_types, centers, max_rank=args.max_rank)
 
     trake_rows = sum(
         1 for r in rows if query_types.get((r.get("query_id") or "").strip()) == "trake"

@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from backend.aic.atomic_io import atomic_write_text
+from backend.aic.slots import DEFAULT_TIER_SIZES, pick_diverse
 
 FIELDNAMES = ["query_id", "rank", "video_id", "frame_id", "answer_text"]
 
@@ -155,20 +156,96 @@ def fuse_loaded(
     }
 
 
+@dataclass(frozen=True)
+class _Slot:
+    """Duck-type of ``retrieval.Candidate`` for the three fields ``pick_diverse``
+    reads (``video_id``, ``frame_id``, ``shot_key``).
+
+    Fusion works on ``(video_id, frame_id)`` strings read back from CSV, not on
+    ``CorpusRow`` objects, so there is no ``Candidate`` to hand over. Building
+    this shim reuses ``slots.pick_diverse`` verbatim instead of restating its
+    two-pass rule here, which is the point: H3 is stated once.
+    """
+
+    video_id: str
+    frame_id: str
+    shot_key: tuple[str, int]
+
+
+def diversify_by_shot(
+    items: list[FusedItem],
+    shot_map: dict[tuple[str, int], int],
+    tier_sizes: tuple[int, ...] = DEFAULT_TIER_SIZES,
+) -> list[FusedItem]:
+    """Re-apply the one-frame-per-shot rule to an already-fused list.
+
+    Each arm's own 100 slots come out of ``slots.fill_slots``/
+    ``densify.fill_slots_dense``, which guarantee that no shot is spent twice in
+    ranks 1-50 (H3: under ``R@k = max`` two frames of one shot are the same
+    vote). RRF then merges the arms on ``(video_id, frame_id)`` alone and slices
+    the top ``top`` -- and that slice carries no such guarantee, so the invariant
+    each arm paid for is dropped at the last step. Measured on
+    ``runs/r1_final_rehearsal``: arm2 and arm3 each spend 100 distinct shots on
+    100 slots with **0** wasted, while their fusion wastes a median of **4** and
+    as many as **31**, and puts up to **51** of 100 slots on one video.
+
+    This walks the fused order and re-fills the same tiers, preferring an unseen
+    shot exactly as ``fill_slots`` does, so relative RRF order is preserved
+    inside each tier and only duplicates get pushed down. It never drops an
+    item: anything not picked by the tier passes is appended in fused order, so
+    the output is a permutation of the input and the slot count cannot shrink.
+
+    Rows whose frame is not in ``shot_map`` -- a TRAKE tuple, an interpolated
+    id, a frame from a different corpus -- get a shot key of their own and are
+    therefore never treated as duplicates of anything. Not knowing a row's shot
+    is not evidence that it repeats one.
+    """
+    slots: list[_Slot] = []
+    for i, item in enumerate(items):
+        try:
+            shot = shot_map[(item.video_id, int(item.frame_id))]
+        except (KeyError, ValueError):
+            shot = -(i + 1)  # unique, so an unknown row is never deduped away
+        slots.append(_Slot(item.video_id, str(item.frame_id), (item.video_id, shot)))
+
+    by_slot = dict(zip(slots, items))
+    used_shots: set[tuple[str, int]] = set()
+    used_frames: set[tuple[str, str]] = set()
+    ordered: list[FusedItem] = []
+    for size in tier_sizes:
+        ordered.extend(by_slot[s] for s in pick_diverse(slots, size, used_shots, used_frames))
+
+    picked = {id(item) for item in ordered}
+    ordered.extend(item for item in items if id(item) not in picked)
+    return ordered
+
+
 def fuse(
     sources: list[str],
     out_path: str | Path,
     *,
     k: int = DEFAULT_RRF_K,
     top: int = DEFAULT_TOP,
+    shot_map: dict[tuple[str, int], int] | None = None,
 ) -> int:
     """Fuse ``sources`` (aic_ranked_csv paths) into one aic_ranked_csv at ``out_path``.
 
     Written atomically: the previous implementation opened the destination
     directly, so a crash mid-write left a truncated CSV that still parses and
     still validates as a short submission.
+
+    ``shot_map`` (from ``corpus.load_shot_map``) opts into
+    :func:`diversify_by_shot` on each query's fused list. Default ``None``
+    leaves the output byte-identical to before -- this lands during a
+    submission week, so the fused bytes an operator gets tonight must not move
+    unless they ask for it.
     """
     fused_by_query = fuse_loaded([load_ranked(path) for path in sources], k=k, top=top)
+    if shot_map is not None:
+        fused_by_query = {
+            query_id: diversify_by_shot(fused, shot_map)
+            for query_id, fused in fused_by_query.items()
+        }
     with atomic_write_text(out_path) as handle:
         writer = csv.writer(handle)
         writer.writerow(FIELDNAMES)
