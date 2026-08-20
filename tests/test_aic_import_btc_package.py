@@ -81,7 +81,9 @@ class ImportBtcPackageTests(unittest.TestCase):
         self.assertNotIn("n_events", manifest["query-p1-3-qa"])
 
         self.assertEqual(queries["query-p1-4-trake"]["type"], "trake")
-        self.assertEqual(queries["query-p1-4-trake"]["events_vi"], ["bat dau", "giua chung", "ket thuc"])
+        self.assertEqual(
+            queries["query-p1-4-trake"]["events_vi"], ["bat dau", "giua chung", "ket thuc"]
+        )
         self.assertEqual(manifest["query-p1-4-trake"]["n_events"], 3)
 
     def test_query_id_equals_the_btc_filename_stem(self) -> None:

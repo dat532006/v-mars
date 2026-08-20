@@ -144,9 +144,7 @@ def btc_filenames(spec: str, query_types: dict[str, str]) -> dict[str, str]:
         if match:
             key = (str(int(match.group(1))), match.group(2))
             if key in by_key:
-                raise ValueError(
-                    f"query files {by_key[key]!r} and {name!r} both claim query {key}"
-                )
+                raise ValueError(f"query files {by_key[key]!r} and {name!r} both claim query {key}")
             by_key[key] = name
 
     filenames: dict[str, str] = {}

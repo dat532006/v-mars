@@ -156,7 +156,9 @@ def build_rows(source: Path) -> list[dict]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="2026 BTC query package -> eval JSONL + manifest")
-    parser.add_argument("source", help="directory of query-<id>-<type>.txt files, or a .zip of them")
+    parser.add_argument(
+        "source", help="directory of query-<id>-<type>.txt files, or a .zip of them"
+    )
     parser.add_argument("--out-queries", required=True, help="id/type/query_vi[/events_vi] JSONL")
     parser.add_argument(
         "--out-manifest",
