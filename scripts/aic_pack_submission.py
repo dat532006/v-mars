@@ -110,13 +110,13 @@ def load_manifest(path: Path) -> dict[str, str]:
     return types
 
 
-def btc_filenames(wanted: dict[str, str], query_types: dict[str, str]) -> dict[str, str]:
+def btc_filenames(spec: str, query_types: dict[str, str]) -> dict[str, str]:
     """``{query_id: csv name}`` taken from the query files BTC shipped.
 
-    ``wanted`` is :func:`scripts.validate_submission.load_btc_query_files`'s
-    ``{expected_csv_name: source_query_filename}``. ``scripts/validate_submission.py
-    --query-files`` already lets the *validator* accept BTC's own names; without
-    this the *packer* could only ever write our reconstruction of them.
+    ``spec`` is the same directory-or-glob :func:`scripts.validate_submission.
+    load_btc_query_files` takes. ``scripts/validate_submission.py --query-files``
+    already lets the *validator* accept BTC's own names; without this the
+    *packer* could only ever write our reconstruction of them.
 
     Two independent ways a manifest query_id maps to one of BTC's filenames,
     tried in this order:
@@ -137,6 +137,7 @@ def btc_filenames(wanted: dict[str, str], query_types: dict[str, str]) -> dict[s
     file: an unmatched query would silently fall back to the guessed name, which
     is precisely the file BTC cannot attribute to a question.
     """
+    wanted = load_btc_query_files(spec)
     by_key: dict[tuple[str, str], str] = {}
     for name in wanted:
         match = LENIENT_NAME_RE.search(name)
@@ -378,9 +379,9 @@ def main() -> int:
     }
 
     filenames: dict[str, str] | None = None
-    if btc_names is not None:
+    if args.query_files:
         try:
-            filenames = btc_filenames(btc_names, query_types)
+            filenames = btc_filenames(args.query_files, query_types)
         except ValueError as exc:
             print(f"ERROR: {exc}", file=sys.stderr)
             return 2
