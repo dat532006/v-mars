@@ -478,35 +478,46 @@ def validate_aic_ranked_csv(
                     "message": f"{qid}: ranks {sorted(ranks_seen)} are not contiguous 1..N",
                 }
             )
-        seen_frame_pairs: set[tuple[str, int]] = set()
+        # The identity a slot ships with is (video_id, whole frame tuple).
+        #
+        # F10: this used to expand a TRAKE tuple and compare each moment on its
+        # own, so two rows differing only at moment 4 were reported as one
+        # duplicate per shared moment. On BTC's 24-query round-1 package that
+        # produced 1137 phantom duplicates out of 1156 reported, and because
+        # scripts/aic_freeze.py counted the same way it refused to freeze the
+        # submission at all. A TRAKE answer is an ordered sequence: (1612, 5456,
+        # 14012, 14632) and (1612, 5456, 14012, 14412) are different answers.
+        # KIS/Q&A rows name one frame, so their identity is a 1-tuple and
+        # nothing about those two task types changes.
+        seen_identities: set[tuple[str, tuple[int, ...]]] = set()
         for row_no, row in entries:
             video_id = row.get("video_id", "").strip()
             if not video_id:
                 continue
-            unique_row_frames: set[int] = set()
+            row_frames: list[int] = []
             for part in row.get("frame_id", "").split(","):
                 try:
-                    unique_row_frames.add(int(part))
+                    row_frames.append(int(part))
                 except ValueError:
                     continue
-            for frame_id in sorted(unique_row_frames):
-                pair = (video_id, frame_id)
-                if pair in seen_frame_pairs:
-                    # F3: two ranks answering with the same (video_id, frame_id)
-                    # spend two of the query's 100 slots on one identity. It is
-                    # a warning by default because a submission carrying it is
-                    # still well-formed — but the rehearsal shipped 43 of them
-                    # and the operator's only signal was counting WARN lines by
-                    # eye, so the runbook needs a way to make it a hard stop.
-                    message = (
-                        f"{qid}: duplicate (video_id, frame_id) "
-                        f"{video_id}:{frame_id} at row {row_no}"
-                    )
-                    if fail_on_duplicate_slots:
-                        errors.append({"row": row_no, "field": "frame_id", "message": message})
-                    else:
-                        warnings.append(message)
-                seen_frame_pairs.add(pair)
+            if not row_frames:
+                continue
+            identity = (video_id, tuple(row_frames))
+            if identity in seen_identities:
+                # F3: two ranks answering with the same identity spend two of the
+                # query's 100 slots on one answer. It is a warning by default
+                # because a submission carrying it is still well-formed — but the
+                # rehearsal shipped 43 of them and the operator's only signal was
+                # counting WARN lines by eye, so the runbook needs a hard stop.
+                shown = ",".join(str(f) for f in row_frames)
+                message = (
+                    f"{qid}: duplicate (video_id, frame_id) {video_id}:{shown} at row {row_no}"
+                )
+                if fail_on_duplicate_slots:
+                    errors.append({"row": row_no, "field": "frame_id", "message": message})
+                else:
+                    warnings.append(message)
+            seen_identities.add(identity)
 
         if expect_slots is not None and len(entries) < expect_slots:
             msg = f"{qid}: {len(entries)} slots < expected {expect_slots}"

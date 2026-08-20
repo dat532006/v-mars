@@ -100,8 +100,8 @@ def read_ranked(path: Path) -> list[dict[str, str]]:
 def row_frames(raw: str) -> list[int]:
     """The distinct frame indices a row claims, TRAKE tuples included.
 
-    Same reading ``validate_submission`` uses for its duplicate warning, so the
-    two tools cannot disagree about how many duplicates a file has.
+    Kept for callers that want the frames themselves (images, timestamps). It is
+    **not** the identity a slot ships with -- see ``row_identity``.
     """
     seen: list[int] = []
     for part in (raw or "").split(","):
@@ -115,6 +115,45 @@ def row_frames(raw: str) -> list[int]:
         if value not in seen:
             seen.append(value)
     return seen
+
+
+def row_identity(raw: str) -> tuple[int, ...]:
+    """The answer identity a row submits: its **whole ordered frame tuple** (F10).
+
+    A KIS/Q&A row names one frame, so this is a 1-tuple and nothing about those
+    two task types changes. A TRAKE row names ``n_events`` frames *in order*, and
+    the scored answer is that sequence -- ``(1612, 5456, 14012, 14632)`` and
+    ``(1612, 5456, 14012, 14412)`` are two different answers that happen to open
+    the same way.
+
+    This function exists because the previous rule expanded a tuple and counted
+    each frame separately, which made every TRAKE row that shared an opening
+    moment look like a duplicate. Measured on BTC's own 24-query round-1
+    package: **1137 of 1156 reported duplicate slots were TRAKE rows that
+    collide on nothing**, and ``aic_freeze`` refused the submission over them --
+    on the ranking straight out of retrieval, before any centring, so no amount
+    of collision review could clear it. Counting whole tuples on the same file
+    reports 0 wasted TRAKE slots, which is the truth: ``aic_trake`` never emits
+    one tuple twice.
+
+    The rehearsal never caught it because its 81-query set was 71 KIS + 10 Q&A
+    and held no TRAKE row at all.
+
+    Order and repetition are preserved rather than normalised: ``(a, b, a)`` and
+    ``(a, b, b)`` are different sequences, and a row naming one frame twice is a
+    TRAKE cardinality fault for the validator to report, not an identity to
+    silently rewrite here.
+    """
+    frames: list[int] = []
+    for part in (raw or "").split(","):
+        part = part.strip()
+        if not part:
+            continue
+        try:
+            frames.append(int(part))
+        except ValueError:
+            continue
+    return tuple(frames)
 
 
 def corpus_index(
@@ -166,12 +205,15 @@ def load_center_suggestions(path: Path) -> dict[tuple[str, str], int]:
 
 
 def find_groups(rows: list[dict[str, str]]) -> list[list[int]]:
-    """Indices of rows sharing one ``(video_id, frame_id)`` inside one query.
+    """Indices of rows sharing one submitted identity inside one query.
+
+    Identity is ``(video_id, whole frame tuple)`` -- see ``row_identity`` for why
+    a TRAKE tuple is not expanded into its moments (F10).
 
     Groups are ordered by the earliest rank they contain, and members within a
     group by rank, so a sheet reads top-down the way the operator's list does.
     """
-    buckets: dict[str, dict[tuple[str, int], list[int]]] = collections.defaultdict(
+    buckets: dict[str, dict[tuple[str, tuple[int, ...]], list[int]]] = collections.defaultdict(
         lambda: collections.defaultdict(list)
     )
     for index, row in enumerate(rows):
@@ -179,8 +221,10 @@ def find_groups(rows: list[dict[str, str]]) -> list[list[int]]:
         video_id = (row.get("video_id") or "").strip()
         if not video_id:
             continue
-        for frame in row_frames(row.get("frame_id", "")):
-            buckets[query_id][(video_id, frame)].append(index)
+        identity = row_identity(row.get("frame_id", ""))
+        if not identity:
+            continue
+        buckets[query_id][(video_id, identity)].append(index)
 
     def rank_of(index: int) -> int:
         try:

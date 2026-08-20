@@ -134,10 +134,22 @@ def verify_freeze(freeze_path: Path) -> tuple[list[str], int]:
 def duplicate_slots(path: Path) -> dict | None:
     """``None`` when no query answers twice with one identity, else a summary.
 
-    Counted the way ``validate_submission`` counts its duplicate warning -- one
-    row naming a frame twice is a TRAKE cardinality problem, not two ranks
-    colliding -- so the freeze gate and the validator cannot disagree about
-    whether a file is clean.
+    Identity is ``(video_id, whole frame tuple)``, the same rule
+    ``scripts/aic_collision_report.row_identity`` and ``validate_submission``
+    apply, so the freeze gate, the report that lists the groups and the
+    validator cannot disagree about whether a file is clean.
+
+    **A TRAKE tuple is one identity, not ``n_events`` of them (F10).** Expanding
+    it was this gate's own bug: on BTC's 24-query round-1 package it counted
+    1137 phantom duplicates -- every TRAKE row sharing an opening moment with
+    another -- and refused to freeze a ranking that had nothing wrong with it.
+    Worse, it did so on the machine ranking *before* centring, so there was no
+    collision review that could have cleared it. The 81-query rehearsal set was
+    71 KIS + 10 Q&A and hid this completely.
+
+    A row naming the same frame twice inside its own tuple stays a TRAKE
+    cardinality fault for the validator to report; it is not two ranks colliding
+    and this gate no longer turns it into one.
     """
     import csv
 
@@ -145,35 +157,38 @@ def duplicate_slots(path: Path) -> dict | None:
         reader = csv.DictReader(handle)
         if not reader.fieldnames or "query_id" not in reader.fieldnames:
             return None  # not a ranked CSV; nothing for this gate to say
-        seen: dict[str, dict[tuple[str, int], int]] = {}
+        seen: dict[str, dict[tuple[str, tuple[int, ...]], int]] = {}
         for row in reader:
             query_id = (row.get("query_id") or "").strip()
             video_id = (row.get("video_id") or "").strip()
             if not video_id:
                 continue
-            row_frames = set()
+            frames: list[int] = []
             for part in (row.get("frame_id") or "").split(","):
                 part = part.strip()
                 if part:
                     try:
-                        row_frames.add(int(part))
+                        frames.append(int(part))
                     except ValueError:
                         continue
-            for frame in sorted(row_frames):
-                counts = seen.setdefault(query_id, {})
-                counts[(video_id, frame)] = counts.get((video_id, frame), 0) + 1
+            if not frames:
+                continue
+            identity = (video_id, tuple(frames))
+            counts = seen.setdefault(query_id, {})
+            counts[identity] = counts.get(identity, 0) + 1
 
     detail: list[str] = []
     count = 0
     groups = 0
     queries = set()
     for query_id, counts in seen.items():
-        for (video_id, frame), n in counts.items():
+        for (video_id, frames), n in counts.items():
             if n > 1:
                 count += n - 1
                 groups += 1
                 queries.add(query_id)
-                detail.append(f"{query_id} {video_id}:{frame} x{n}")
+                shown = ",".join(str(f) for f in frames)
+                detail.append(f"{query_id} {video_id}:{shown} x{n}")
     if not count:
         return None
     return {

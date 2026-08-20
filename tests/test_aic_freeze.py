@@ -71,9 +71,7 @@ class FreezeTests(unittest.TestCase):
     def test_touching_a_pinned_artifact_does_break_verify(self) -> None:
         """The alarm has to still work, or silencing the false one costs nothing."""
         self.assertEqual(self._freeze("--live", str(self.manifest)), 0)
-        self.ranked.write_text(
-            "query_id,rank,video_id,frame_id\nq1,1,V1,99\n", encoding="utf-8"
-        )
+        self.ranked.write_text("query_id,rank,video_id,frame_id\nq1,1,V1,99\n", encoding="utf-8")
 
         problems, _ = verify_freeze(self.freeze)
         self.assertEqual(len(problems), 1)
@@ -102,16 +100,12 @@ class FreezeTests(unittest.TestCase):
         record = json.loads(self.freeze.read_text(encoding="utf-8"))
         self.assertEqual(record["reviewed_final_sha256"], sha256_file(self.ranked))
         # ...and it is pinned like everything else, not merely quoted.
-        self.assertIn(
-            sha256_file(self.ranked), [entry["sha256"] for entry in record["pinned"]]
-        )
+        self.assertIn(sha256_file(self.ranked), [entry["sha256"] for entry in record["pinned"]])
 
     def test_a_ranking_with_a_duplicate_slot_cannot_be_frozen(self) -> None:
         """F3: freezing is the last moment a wasted slot can still be recovered."""
         self.ranked.write_text(
-            "query_id,rank,video_id,frame_id\n"
-            "q8,1,L30_V017,3010\n"
-            "q8,2,L30_V017,3010\n",
+            "query_id,rank,video_id,frame_id\nq8,1,L30_V017,3010\nq8,2,L30_V017,3010\n",
             encoding="utf-8",
         )
 
@@ -120,9 +114,7 @@ class FreezeTests(unittest.TestCase):
 
     def test_the_same_frame_under_two_queries_freezes_fine(self) -> None:
         self.ranked.write_text(
-            "query_id,rank,video_id,frame_id\n"
-            "q8,1,L30_V017,3010\n"
-            "q9,1,L30_V017,3010\n",
+            "query_id,rank,video_id,frame_id\nq8,1,L30_V017,3010\nq9,1,L30_V017,3010\n",
             encoding="utf-8",
         )
 
@@ -131,7 +123,48 @@ class FreezeTests(unittest.TestCase):
     def test_a_trake_tuple_naming_one_frame_twice_is_not_a_collision(self) -> None:
         """That is a cardinality problem, and the validator owns it."""
         self.ranked.write_text(
-            "query_id,rank,video_id,frame_id\n" 't1,1,L30_V017,"3010,3010"\n',
+            'query_id,rank,video_id,frame_id\nt1,1,L30_V017,"3010,3010"\n',
+            encoding="utf-8",
+        )
+
+        self.assertEqual(self._freeze(), 0)
+
+    def test_trake_tuples_sharing_a_moment_are_not_a_collision(self) -> None:
+        """F10: a TRAKE answer's identity is its whole ordered tuple.
+
+        Two rows that open on the same moment and part at the last one are two
+        different answers. Counting each moment separately is what refused BTC's
+        own round-1 package: 1137 phantom duplicates on the machine ranking,
+        before any centring, so no collision review could have cleared it.
+        """
+        self.ranked.write_text(
+            "query_id,rank,video_id,frame_id\n"
+            't1,1,L24_V011,"1612,5456,14012,14632"\n'
+            't1,2,L24_V011,"1612,5456,14012,14412"\n'
+            't1,3,L24_V011,"1612,5456,14012,14212"\n',
+            encoding="utf-8",
+        )
+
+        self.assertEqual(self._freeze(), 0)
+
+    def test_two_identical_trake_tuples_are_still_a_collision(self) -> None:
+        """The other half of F10 — the gate must not go blind to real waste."""
+        self.ranked.write_text(
+            "query_id,rank,video_id,frame_id\n"
+            't1,1,L24_V011,"1612,5456,14012,14632"\n'
+            't1,2,L24_V011,"1612,5456,14012,14632"\n',
+            encoding="utf-8",
+        )
+
+        self.assertEqual(self._freeze(), 2)
+        self.assertFalse(self.freeze.exists())
+
+    def test_tuple_order_is_part_of_the_identity(self) -> None:
+        """Same frames, different order, different answer."""
+        self.ranked.write_text(
+            "query_id,rank,video_id,frame_id\n"
+            't1,1,L24_V011,"10,20,30,40"\n'
+            't1,2,L24_V011,"40,30,20,10"\n',
             encoding="utf-8",
         )
 

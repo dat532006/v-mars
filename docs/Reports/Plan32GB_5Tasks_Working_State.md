@@ -1220,3 +1220,92 @@ Chặn Search đo được **0 request `/api/aic/search`** suốt buổi.
    rồi §10.3 trở đi.
 4. Nếu có phiên code sau: F9 trước (P1), F8 sau (P2). Qua nhánh + cổng như thường.
 5. Dense `BLOCKED_EXTERNAL`; handoff 3 người `NOT_RUN`.
+
+---
+
+# Checkpoint 20/8/2026 — E2E trên gói BTC thật, và F10
+
+Lần đầu chạy trọn tuyến trên **gói đề thật của BTC**
+(`THUNGHIEM-bo-de-thi`, 24 câu) thay vì bộ nội bộ 81 câu.
+Artifact: `runs/thunghiem_e2e_20_8/`.
+
+```
+MACHINE PIPELINE  = PASS      312,7 s (dich 168,0 + may 144,7)
+F10               = FIXED     P0, chan bai nop, tim ra o chinh luot nay
+SUBMISSION FILE   = CHUA XUAT  — thieu 3 dap an Q&A (buoc nguoi)
+```
+
+### Gói thật khác bộ diễn tập ở đâu
+
+```
+bo dien tap 81 cau :  {kis: 71, qa: 10}            <- KHONG MOT DONG TRAKE
+goi BTC that       :  {kis: 18, qa: 3, trake: 3}   id nhay coc: p1-2, p1-4, khong co 3
+```
+
+Thước đo chốt **trước** mọi thứ (runbook §10.2) ⇒ `aic_env_check.py` báo
+`9 ok · 3 warn · 0 fail`, và **hai cảnh báo official biến mất** — đóng mục MUST
+M-1/M-2 của [audit 20/8](AIC_UI_CLI_Round1_Operational_Audit_2026-08-20.md).
+
+### Đường máy
+
+| stage | giây |
+|---|---:|
+| import 24 câu · dịch VI→EN vinai offline | — · 168,0 (7,00/câu) |
+| arm1 · arm2 · arm3 · fusion | 28,8 · 32,4 · 44,6 · 0,3 |
+| trake (đường riêng — `aic_search` từ chối `type=trake`) | 33,7 |
+| center suggest · overwrite · collision report | 1,4 · 1,3 · 2,2 |
+
+`fused.csv` = **2400 dòng = 24 câu × 100 slot**, sha `24c3f7e8ac6e`.
+Provenance `valid=True, 0 error` — cả 2400 frame là keyframe mapped.
+`coverage_ok` · `manifest_is_official` · `validator_valid` đều true.
+Packer ghi được 24 file / 2400 dòng và nhận đúng `--query-files` của BTC.
+
+### F10 (P0) — tuple TRAKE bị đếm như từng frame rời
+
+`aic_collision_report.py`, `aic_freeze.py` và `validate_submission.py` bung
+`"1612,5456,14012,14632"` thành 4 identity rồi đếm từng cái. `aic_trake` đi bộ
+moment cuối trong khi ba moment đầu giữ nguyên, nên **100 đáp án khác nhau bị
+đếm thành hàng trăm lần trùng**.
+
+```
+truoc:  1156 slot trung / 81 nhom    trong do 1137 (98,4%) la TRAKE gia
+        freeze exit 2 — ngay tren fused.csv CHUA qua centering,
+        nen khong luong review nao go duoc
+sau:      19 slot trung / 18 nhom / 10 cau   (dung bang loc tay)
+        freeze fused.csv exit 0 -> pack with: --expect-ranked-sha256 24c3f7e8ac6e...
+        freeze fused_centered.csv exit 2 — van chan DUNG 19 va cham that
+```
+
+Nó **lệch với hai nơi khác trong repo vốn đã đúng**: `/export`
+(`aic_routes.py` — "KIS/Q&A only, a TRAKE answer's identity is its whole event
+tuple") và `collision.ts` (`holdsOneIdentity` bỏ qua `frame_ids.length > 1`).
+
+**Sửa:** identity của một dòng = `(video_id, cả tuple frame theo thứ tự)`.
+KIS/Q&A là 1-tuple ⇒ **không đổi một byte**. Ba file cùng một luật, đúng như
+docstring của chúng vốn yêu cầu.
+
+**Hồi quy trên artifact 81 câu:** `44 / 43 / {2:42, 3:1} / 28` — **trùng khít**
+trước khi sửa.
+
+**Gate:** `1042 passed` (trước 1034, +8 test hồi quy), ruff check + format sạch.
+
+### Chặn còn lại — bước người, không được làm thay
+
+3 câu Q&A chưa có đáp án; packer từ chối đúng, `--debug-pack` cũng không lách.
+
+**Và một chỗ phải sửa trong bằng chứng 19/8:** `qa_answers.csv` của lượt diễn tập
+**không phải đáp án** — luân phiên `Hà Nội` và một số lẻ, gán cho cả câu hỏi
+"hai câu thơ đó là gì" lẫn "tên virus là gì". `zip_vs_approvals.py` báo
+`10 qa_answers_checked, 0 mismatch` vì nó kiểm **đáp án có gắn đúng frame không**,
+chưa bao giờ kiểm **đáp án có đúng không**.
+
+### EXACT NEXT ACTION
+
+1. **Điền 3 đáp án Q&A** — `runs/thunghiem_e2e_20_8/qa_answers_TEMPLATE.csv`,
+   đã kèm sẵn frame rank-1 của từng câu.
+2. **Giải 18 nhóm va chạm thật** — `decisions_TEMPLATE.csv` (37 dòng) +
+   `collision_contact_sheet.html` (18 nhóm, ảnh 640 px, có đề bài).
+3. Rồi `apply_answers → freeze → pack --expect-ranked-sha256 → validator`.
+4. **11 commit local, vẫn chưa push.**
+5. Audit 20/8 cần cập nhật mục E1: hình dạng gói 2026 giờ **đã biết**
+   (một `.txt` phẳng mỗi câu, type nằm trong tên file, id có tiền tố phase).

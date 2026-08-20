@@ -27,9 +27,7 @@ from scripts.aic_collision_report import find_groups, main, row_frames  # noqa: 
 
 
 def _rows(*specs: tuple[str, int, str, str]) -> list[dict[str, str]]:
-    return [
-        {"query_id": q, "rank": str(r), "video_id": v, "frame_id": f} for q, r, v, f in specs
-    ]
+    return [{"query_id": q, "rank": str(r), "video_id": v, "frame_id": f} for q, r, v, f in specs]
 
 
 class RowFramesTests(unittest.TestCase):
@@ -66,6 +64,43 @@ class FindGroupsTests(unittest.TestCase):
     def test_three_ranks_on_one_frame_is_one_group_of_three(self) -> None:
         rows = _rows(("q1", 1, "V1", "10"), ("q1", 2, "V1", "10"), ("q1", 3, "V1", "10"))
         self.assertEqual(find_groups(rows), [[0, 1, 2]])
+
+    def test_trake_tuples_sharing_a_moment_are_not_a_collision(self) -> None:
+        """F10: a TRAKE answer's identity is the whole ordered tuple.
+
+        Round-1 shape, from BTC's own package: ``aic_trake`` walks the last
+        moment while the opening three hold, so 100 distinct answers share
+        frames pairwise. Comparing moment-by-moment called that 1137 duplicate
+        slots and ``aic_freeze`` refused the submission over it.
+        """
+        rows = _rows(
+            ("t1", 1, "L24_V011", "1612,5456,14012,14632"),
+            ("t1", 2, "L24_V011", "1612,5456,14012,14412"),
+            ("t1", 3, "L24_V011", "1612,5456,14012,14212"),
+        )
+        self.assertEqual(find_groups(rows), [])
+
+    def test_two_identical_trake_tuples_are_a_group(self) -> None:
+        """The other half of F10: real waste must still be caught."""
+        rows = _rows(
+            ("t1", 1, "L24_V011", "1612,5456,14012,14632"),
+            ("t1", 2, "L24_V011", "1612,5456,14012,14632"),
+        )
+        self.assertEqual(find_groups(rows), [[0, 1]])
+
+    def test_the_same_frames_in_a_different_order_are_different_answers(self) -> None:
+        rows = _rows(("t1", 1, "V1", "10,20,30"), ("t1", 2, "V1", "30,20,10"))
+        self.assertEqual(find_groups(rows), [])
+
+    def test_a_single_frame_row_still_collides_with_an_identical_one(self) -> None:
+        """KIS/Q&A is a 1-tuple, so nothing about those two task types moved."""
+        rows = _rows(("q1", 1, "V1", "10"), ("q1", 2, "V1", "10"))
+        self.assertEqual(find_groups(rows), [[0, 1]])
+
+    def test_a_kis_frame_does_not_collide_with_a_trake_moment(self) -> None:
+        """One frame is not the same answer as a tuple that happens to open on it."""
+        rows = _rows(("t1", 1, "V1", "10"), ("t1", 2, "V1", "10,20,30"))
+        self.assertEqual(find_groups(rows), [])
 
     def test_a_query_can_hold_more_than_one_group(self) -> None:
         """The q8 shape: a group at the top of the list and another far down it."""
@@ -153,8 +188,17 @@ class CollisionReportCliTests(unittest.TestCase):
         report_json = self.tmp / "center_report.json"
         report_json.write_text(
             json.dumps(
-                {"moves": [{"query_id": "q8", "rank": "1", "video_id": "L30_V017",
-                            "from": 2986, "to": 3010}]}
+                {
+                    "moves": [
+                        {
+                            "query_id": "q8",
+                            "rank": "1",
+                            "video_id": "L30_V017",
+                            "from": 2986,
+                            "to": 3010,
+                        }
+                    ]
+                }
             ),
             encoding="utf-8",
         )
