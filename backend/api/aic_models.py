@@ -160,6 +160,22 @@ class AicResultItem(BaseModel):
     #: Empty is the UI's signal to draw a placeholder instead of a broken image.
     keyframe_url: str = ""
     keyframe_available: bool = False
+    #: ``aic_center_in_shot``'s proposal for this slot: a frame nearer the middle
+    #: of the same shot, so a hit is not thrown out for sitting on a cut. None
+    #: when this slot is already central, is outside the centring band, or is a
+    #: TRAKE tuple (which centring never touches).
+    #:
+    #: **Advisory.** It reaches the exported CSV only if a human clicks it. That
+    #: is the whole difference from the CLI's rewrite mode, which decides row by
+    #: row while ``(video_id, frame_id)`` uniqueness is a property of the whole
+    #: query — and put 44 duplicate slots into the Round 1 pack (F3).
+    center_suggested_frame_id: int | None = None
+    #: Keyframe record of that proposal, so approving it is synchronous and the
+    #: row never shows the engine frame's ordinal beside a different frame id.
+    center_suggested_n: int | None = None
+    center_suggested_pts_time: float | None = None
+    center_suggested_keyframe_url: str = ""
+    center_suggested_keyframe_path: str = ""
 
 
 class AicSearchResponse(BaseModel):

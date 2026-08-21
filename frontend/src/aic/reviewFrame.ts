@@ -114,8 +114,20 @@ export function loadMachineSlots(results: AicResultItem[]): OperatorSlot[] {
       keyframePath: r.keyframe_path,
       keyframeAvailable: r.keyframe_available,
     },
-    centerSuggestedFrameId: null,
-    centerSuggestedMeta: null,
+    // The server offers the centring proposal with the ranking, so the slot
+    // carries it from the moment it is locked — no second request, and nothing
+    // to re-fetch after a reload. Still only a suggestion: `approvedFrameId`
+    // stays null until a person clicks it.
+    centerSuggestedFrameId: r.center_suggested_frame_id ?? null,
+    centerSuggestedMeta:
+      r.center_suggested_frame_id == null
+        ? null
+        : {
+            n: r.center_suggested_n ?? null,
+            ptsTime: r.center_suggested_pts_time ?? null,
+            keyframeUrl: r.center_suggested_keyframe_url ?? "",
+            keyframePath: r.center_suggested_keyframe_path ?? "",
+          },
     approvedFrameId: null,
     approvalSource: null,
     collisionGroupId: null,

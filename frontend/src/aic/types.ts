@@ -46,6 +46,20 @@ export interface AicResultItem {
   /** `/api/aic/keyframe/...` when the JPEG exists, `""` when it does not. */
   keyframe_url: string;
   keyframe_available: boolean;
+  /**
+   * `aic_center_in_shot`'s proposal for this slot — a frame nearer the middle
+   * of the same shot, so a hit is not thrown out for sitting on a cut.
+   *
+   * Advisory, and offered only inside the round's centring band (rank <=
+   * `retrieval_profile.center_max_rank`). It becomes the exported frame only
+   * when a human approves it; the CLI's rewrite mode, which decides row by row,
+   * is what put 44 duplicate slots into the Round 1 pack.
+   */
+  center_suggested_frame_id?: number | null;
+  center_suggested_n?: number | null;
+  center_suggested_pts_time?: number | null;
+  center_suggested_keyframe_url?: string;
+  center_suggested_keyframe_path?: string;
 }
 
 export interface AicSearchResponse {

@@ -2208,3 +2208,170 @@ def test_the_duplicate_slot_gate_does_not_reach_trake(client, tmp_path, monkeypa
     )
 
     assert response.status_code == 200, response.text
+
+
+# --------------------------------------------------------------------------- #
+# shot diversity and centring on the operator path
+# --------------------------------------------------------------------------- #
+
+
+@pytest.fixture
+def coarse_shot_corpus(tmp_path):
+    """The same frame identities as ``tiny_corpus_dir`` under a coarser grouping.
+
+    Not a contrivance — it is the production shape. Arm 1 searches the CLIP
+    corpus and arms 2-3 the so400m reshot corpus, while diversity and centring
+    are judged against ``AIC_OFFICIAL_CORPUS``: the grouping that decides
+    "same shot" is not necessarily the grouping the arm that found the frame
+    used. Here every row of L21_V001 is one shot, so a fused list that spends
+    its first six slots inside that video is spending six slots on one vote.
+    """
+    rows = [
+        CorpusRow(
+            row=i,
+            video_id="L21_V001" if i < 30 else "L21_V002",
+            n=(i % 30) + 1,
+            frame_idx=1000 + (i % 30) * 25,
+            pts_time=float(i % 30),
+            shot_id=0 if i < 30 else 1,
+        )
+        for i in range(60)
+    ]
+    out = tmp_path / "coarse"
+    save_corpus(Corpus(features=np.zeros((len(rows), 2), dtype=np.float32), rows=rows), out)
+    return str(out)
+
+
+def test_the_ui_search_spends_its_top_slots_on_distinct_shots(
+    client, coarse_shot_corpus, monkeypatch
+) -> None:
+    """RRF's slice drops the one-frame-per-shot rule each arm paid for.
+
+    Each arm's own 100 slots are already one-frame-per-shot, but RRF merges on
+    ``(video_id, frame_id)`` and slices — and that slice carries no such
+    guarantee. Measured on ``runs/r1_final_rehearsal``: arm2 and arm3 each spend
+    100 distinct shots on 100 slots with 0 wasted, while their fusion wastes a
+    median of 4 and puts up to 51 of 100 slots on one video. The CLI buys the
+    rule back with ``aic_fuse --diversify``; the UI was the only path that never
+    did.
+    """
+    monkeypatch.setenv("AIC_OFFICIAL_CORPUS", coarse_shot_corpus)
+
+    body = client.post(
+        "/api/aic/search",
+        json={"query_vi": "nguoi dan", "query_en": "anchor", "top": 40},
+    ).json()
+
+    assert [row["video_id"] for row in body["results"][:2]] == ["L21_V001", "L21_V002"]
+    # A permutation, never a filter: nothing is dropped for being a duplicate.
+    assert len(body["results"]) == 40
+    assert len({(row["video_id"], row["frame_id"]) for row in body["results"]}) == 40
+
+
+def test_the_off_switch_gives_back_the_raw_rrf_order(
+    client, coarse_shot_corpus, monkeypatch
+) -> None:
+    """``AIC_DIVERSIFY=0`` is the "run last week's bytes" escape hatch."""
+    monkeypatch.setenv("AIC_OFFICIAL_CORPUS", coarse_shot_corpus)
+    monkeypatch.setenv("AIC_DIVERSIFY", "0")
+
+    body = client.post(
+        "/api/aic/search",
+        json={"query_vi": "nguoi dan", "query_en": "anchor", "top": 40},
+    ).json()
+
+    assert [row["video_id"] for row in body["results"][:2]] == ["L21_V001", "L21_V001"]
+
+
+def test_a_corpus_that_cannot_be_read_warns_instead_of_failing_the_search(
+    client, tmp_path, monkeypatch
+) -> None:
+    """A submission night must not lose its search path to a missing rows file."""
+    monkeypatch.setenv("AIC_OFFICIAL_CORPUS", str(tmp_path / "not-a-corpus"))
+
+    body = client.post(
+        "/api/aic/search",
+        json={"query_vi": "nguoi dan", "query_en": "anchor", "top": 5},
+    ).json()
+
+    assert len(body["results"]) == 5
+    assert any("shot diversity unavailable" in w for w in body["warnings"]), body["warnings"]
+    assert any("centring suggestions unavailable" in w for w in body["warnings"]), body["warnings"]
+
+
+def test_centring_is_suggested_inside_the_band_and_nowhere_else(
+    client, tiny_corpus_dir, monkeypatch
+) -> None:
+    """The proposal travels with the ranking, and only for the ranks worth it.
+
+    ``--max-rank 5`` is the 20/8 measurement: of 163 rows the CLI's rewrite mode
+    moved, 1 was at rank 1 and 13 were in the top 10, while all 19 duplicate-slot
+    collisions it caused had to be resolved by hand.
+    """
+    monkeypatch.setenv("AIC_OFFICIAL_CORPUS", tiny_corpus_dir)
+
+    body = client.post(
+        "/api/aic/search",
+        json={"query_vi": "nguoi dan", "query_en": "anchor", "top": 20},
+    ).json()
+
+    band = [row for row in body["results"][:5] if row["center_suggested_frame_id"] is not None]
+    assert band, "no slot inside the band was offered a centre"
+    assert all(row["center_suggested_frame_id"] is None for row in body["results"][5:])
+    # A suggestion is a real keyframe of the same video, never a bare number.
+    for row in band:
+        assert row["center_suggested_n"] is not None
+        assert row["center_suggested_frame_id"] != row["frame_id"]
+
+
+def test_a_suggestion_is_never_the_exported_frame_on_its_own(
+    client, tiny_corpus_dir, monkeypatch
+) -> None:
+    """Advisory means advisory: ``frame_id`` still carries what the engine said."""
+    monkeypatch.setenv("AIC_OFFICIAL_CORPUS", tiny_corpus_dir)
+    monkeypatch.setenv("AIC_DIVERSIFY", "0")
+    payload = {"query_vi": "nguoi dan", "query_en": "anchor", "top": 5}
+
+    suggested = client.post("/api/aic/search", json=payload).json()["results"]
+    monkeypatch.setenv("AIC_CENTER_MAX_RANK", "0")
+    plain = client.post("/api/aic/search", json=payload).json()["results"]
+
+    assert any(row["center_suggested_frame_id"] is not None for row in suggested)
+    # Same ranking, same frames — the suggestion sits beside the answer, not in
+    # it. Only `approvedFrameId`, written by a human click, can change what is
+    # exported.
+    assert [row["frame_id"] for row in suggested] == [row["frame_id"] for row in plain]
+
+
+def test_turning_centring_off_leaves_no_suggestion_behind(
+    client, tiny_corpus_dir, monkeypatch
+) -> None:
+    monkeypatch.setenv("AIC_OFFICIAL_CORPUS", tiny_corpus_dir)
+    monkeypatch.setenv("AIC_CENTER_MAX_RANK", "0")
+
+    body = client.post(
+        "/api/aic/search",
+        json={"query_vi": "nguoi dan", "query_en": "anchor", "top": 5},
+    ).json()
+
+    assert all(row["center_suggested_frame_id"] is None for row in body["results"])
+
+
+def test_the_published_profile_names_the_configuration_that_ran(client, monkeypatch) -> None:
+    """Two flags that change every ranking's bytes must be readable, not implied."""
+    monkeypatch.setenv("AIC_DIVERSIFY", "0")
+    monkeypatch.setenv("AIC_CENTER_MAX_RANK", "9")
+
+    profile = client.get("/api/aic/config").json()["retrieval_profile"]
+
+    assert profile["diversify"] is False
+    assert profile["center_max_rank"] == 9
+
+
+def test_a_typo_in_the_centring_depth_falls_back_instead_of_breaking_search(monkeypatch) -> None:
+    """Read on every search, so an unparseable value must not be able to 500."""
+    monkeypatch.setenv("AIC_CENTER_MAX_RANK", "five")
+    assert aic_routes.center_max_rank() == aic_routes.DEFAULT_CENTER_MAX_RANK
+
+    monkeypatch.setenv("AIC_CENTER_MAX_RANK", "-3")
+    assert aic_routes.center_max_rank() == 0

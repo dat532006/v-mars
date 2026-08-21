@@ -29,6 +29,7 @@ from fastapi.responses import FileResponse, Response
 
 from backend.aic import frames as frame_probe
 from backend.aic import official, provenance
+from backend.aic.fusion import diversify_by_shot
 from backend.aic.keyframes import (
     VIDEO_ID_RE,
     btc_keyframe_path,
@@ -37,7 +38,7 @@ from backend.aic.keyframes import (
 )
 from backend.aic.provenance import DECODE_LEDGER, FRAME_DECODED, FRAME_MAPPED
 from backend.aic.scoring import KISAnswer, QAAnswer, TrakeAnswer
-from backend.aic.service import AicSearchService
+from backend.aic.service import AicSearchService, official_corpus_dir
 from backend.aic.snapshot import matches_identity, snapshot_id
 from backend.aic.submission import (
     export_answers_aic_official,
@@ -60,6 +61,42 @@ router = APIRouter()
 
 #: Every export lands in a fresh directory under this root. Never client-supplied.
 EXPORT_ROOT = Path("runs")
+
+#: Re-apply one-frame-per-shot to the fused list. On by default — this is the
+#: measured configuration, and the CLI reaches it with ``aic_fuse --diversify``.
+#: ``AIC_DIVERSIFY=0`` is the "run last week's bytes" escape hatch.
+DIVERSIFY_ENV = "AIC_DIVERSIFY"
+
+#: How deep centring suggestions are offered. 5 by default, from the 20/8
+#: measurement: of the 163 rows the CLI's rewrite mode moved, 1 was at rank 1
+#: and 13 were in the top 10, while all 19 duplicate-slot collisions it caused
+#: had to be resolved by hand. ``AIC_CENTER_MAX_RANK=0`` turns them off.
+CENTER_MAX_RANK_ENV = "AIC_CENTER_MAX_RANK"
+DEFAULT_CENTER_MAX_RANK = 5
+
+_FALSE = ("0", "false", "no", "off")
+
+
+def diversify_enabled() -> bool:
+    """Whether ``/search`` diversifies across shots. Read per request (R6-08)."""
+    return os.environ.get(DIVERSIFY_ENV, "").strip().lower() not in _FALSE
+
+
+def center_max_rank() -> int:
+    """Deepest rank offered a centring suggestion; 0 disables them entirely.
+
+    An unparseable value falls back to the default rather than raising: this is
+    read on every search, and a typo in a shell profile must not be able to take
+    the operator's search path down mid-round.
+    """
+    raw = os.environ.get(CENTER_MAX_RANK_ENV, "").strip()
+    if not raw:
+        return DEFAULT_CENTER_MAX_RANK
+    try:
+        return max(0, int(raw))
+    except ValueError:
+        return DEFAULT_CENTER_MAX_RANK
+
 
 _service: AicSearchService | None = None
 #: The heavy routes run in the threadpool (see below), so two first-requests can
@@ -157,6 +194,7 @@ def _result_item(
     score: float,
     arms: list[str],
     arm_ranks: dict[str, int],
+    center_to: int | None = None,
 ) -> AicResultItem:
     """One review row: the slot plus the metadata an operator needs to judge it.
 
@@ -171,6 +209,11 @@ def _result_item(
         sep = "&" if "?" in info.watch_url else "?"
         youtube_url = f"{info.watch_url}{sep}t={int(row.pts_time)}s"
     keyframe_path = btc_keyframe_path(video_id, row.n) if row else ""
+    center_row = (
+        service.frame_row(corpus_dir, video_id, center_to)
+        if center_to is not None and corpus_dir
+        else None
+    )
     # Availability is per *image*, not per video directory. The old check was
     # `(data/keyframes/<video_id>).exists()`, which is true for a partial
     # download and told the panel to promise a picture it could not show.
@@ -192,6 +235,15 @@ def _result_item(
         keyframe_path=keyframe_path,
         keyframe_url=image_url,
         keyframe_available=bool(image_url),
+        # A suggestion whose frame is not in this corpus is not a suggestion —
+        # it is a frame the provenance gate would refuse. Dropped, not shown.
+        center_suggested_frame_id=center_to if center_row else None,
+        center_suggested_n=center_row.n if center_row else None,
+        center_suggested_pts_time=round(center_row.pts_time, 3) if center_row else None,
+        center_suggested_keyframe_url=keyframe_url(video_id, center_row.n) if center_row else "",
+        center_suggested_keyframe_path=(
+            btc_keyframe_path(video_id, center_row.n) if center_row else ""
+        ),
     )
 
 
@@ -320,8 +372,42 @@ def aic_search(request: AicSearchRequest) -> AicSearchResponse:
         None,
     )
     media = service.media()
+
+    # H3, re-applied after fusion. Each arm's own 100 slots are already
+    # one-frame-per-shot, but RRF merges on (video_id, frame_id) and slices —
+    # and that slice carries no such guarantee, so the invariant each arm paid
+    # for is dropped at the last step. Measured on runs/r1_final_rehearsal:
+    # arm2 and arm3 spend 100 distinct shots on 100 slots with 0 wasted, while
+    # their fusion wastes a median of 4 and as many as 31, and puts up to 51 of
+    # 100 slots on one video. The CLI buys this back with `aic_fuse --diversify`;
+    # without this line the UI was the only path that did not.
+    #
+    # Off-switch rather than opt-in: this is the measured configuration now, and
+    # `AIC_DIVERSIFY=0` is the "run last week's bytes" escape hatch, not the
+    # default. The profile published at /api/aic/config says which one is on.
+    shot_corpus = official_corpus_dir()
+    fused = outcome.fused
+    if diversify_enabled():
+        try:
+            fused = diversify_by_shot(fused, service.shot_map(shot_corpus))
+        except (OSError, ValueError) as exc:
+            # A missing or stale rows.jsonl must not take the search down; the
+            # un-diversified order is still a valid ranking, and saying so is
+            # better than a 500 on a submission night.
+            outcome.warnings.append(f"shot diversity unavailable ({exc}) — fused order is raw RRF")
+
+    # Centring suggestions for the band where a slot is worth paying for. TRAKE
+    # is excluded by construction (it returns above) and Q&A/KIS share the rule.
+    centers: dict[tuple[str, int], int] = {}
+    max_rank = center_max_rank()
+    if max_rank > 0:
+        try:
+            centers = service.shot_centers(shot_corpus)
+        except (OSError, ValueError) as exc:
+            outcome.warnings.append(f"centring suggestions unavailable ({exc})")
+
     results: list[AicResultItem] = []
-    for rank, item in enumerate(outcome.fused, start=1):
+    for rank, item in enumerate(fused, start=1):
         # Fusion keys on the string frame id; KIS/Q&A always produce a single
         # integer. A comma-joined tuple cannot reach here (TRAKE returns above),
         # and coercing one would mangle it, so refuse instead.
@@ -348,6 +434,9 @@ def aic_search(request: AicSearchRequest) -> AicSearchResponse:
                 score=item.score,
                 arms=list(item.arms),
                 arm_ranks={name: rank0 for name, rank0 in item.arm_ranks},
+                center_to=(
+                    centers.get((item.video_id, frame_ids[0])) if rank <= max_rank else None
+                ),
             )
         )
 
