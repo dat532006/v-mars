@@ -130,12 +130,19 @@ def retrieval_profile() -> dict[str, Any]:
         from backend.aic.service import DEFAULT_ARMS
 
         arms = [arm.name for arm in DEFAULT_ARMS]
+    from backend.api.aic_routes import center_max_rank, diversify_enabled
+
     return {
         "name": "Round 1 Baseline",
         "arms": arms,
         "k": defaults.k,
         "top": defaults.top,
         "allow_nmt": defaults.allow_nmt,
+        # Published, not hidden: these two change the bytes of every ranking the
+        # round produces, and an operator comparing tonight's list against a
+        # rehearsal has to be able to see which configuration made it.
+        "diversify": diversify_enabled(),
+        "center_max_rank": center_max_rank(),
     }
 
 
@@ -997,11 +1004,18 @@ def set_pack(workspace_id: str, query_id: str, request: PackRequest) -> Workspac
     query = _query(workspace, query_id)
     mapped_only, _ = _policy_flag()
     if request.in_pack:
-        if not query.human_review_confirmed:
+        if not query.human_review_confirmed and not request.allow_unreviewed:
             raise HTTPException(
                 status_code=409,
                 detail=f"{query_id} has not been marked REVIEWED — a pack is a list of "
-                f"answers somebody stands behind",
+                f"answers somebody stands behind. To pack the machine's answer as a "
+                f"rehearsal, ask for it: allow_unreviewed, and freeze with "
+                f"allow_incomplete — the result can never be upload_ready",
+            )
+        if not query.locked:
+            raise HTTPException(
+                status_code=409,
+                detail=f"{query_id} has no machine lock — there is no ranking to pack",
             )
         blockers = ws.query_blockers(query, mapped_only=mapped_only)
         if blockers:
@@ -1021,7 +1035,11 @@ def set_pack(workspace_id: str, query_id: str, request: PackRequest) -> Workspac
         {
             "kind": "pack",
             "query_id": query_id,
-            "to": "in_pack" if request.in_pack else "removed",
+            "to": (
+                ("in_pack_unreviewed" if not query.human_review_confirmed else "in_pack")
+                if request.in_pack
+                else "removed"
+            ),
             "source": "human",
             "reason": request.reason,
         },
@@ -1074,7 +1092,7 @@ def _freeze_blockers(workspace: ws.Workspace, *, allow_incomplete: bool = False)
         if not query.locked:
             reasons.append(f"{query.query_id}: in the pack but has no machine lock")
             continue
-        if not query.human_review_confirmed:
+        if not query.human_review_confirmed and not allow_incomplete:
             reasons.append(f"{query.query_id}: has not been marked REVIEWED")
         if (query.lock or {}).get("non_standard"):
             reasons.append(
@@ -1182,8 +1200,22 @@ def freeze_workspace(workspace_id: str, request: FreezeRequest) -> WorkspaceView
         # Sticky: a pack built from an incomplete freeze is a rehearsal, and it
         # must say so on the card and in the record rather than only in the
         # memory of whoever ticked the box.
+        #
+        # Two ways to be a rehearsal, and *either* is enough: short of the
+        # manifest, or carrying answers no human has confirmed. The second used
+        # to be impossible, so the flag only ever had to count queries; now that
+        # a machine-only safety pack is a supported move, a freeze that is
+        # 24/24 but unreviewed must still be stamped, or it would come back
+        # `upload_ready` and look exactly like the reviewed article.
         "incomplete": bool(request.allow_incomplete)
-        and len(query_answers) < int(workspace.config_snapshot.get("expected_queries") or 0),
+        and (
+            len(query_answers) < int(workspace.config_snapshot.get("expected_queries") or 0)
+            or any(not q.human_review_confirmed for q in packed)
+        ),
+        # Named separately from `incomplete` because the two say different
+        # things to whoever reads the record later: one is "some queries are
+        # missing", the other is "nobody has looked at these".
+        "unreviewed": sorted(q.query_id for q in packed if not q.human_review_confirmed),
     }
     # A new freeze invalidates whatever the previous one packed: keeping the old
     # submission card on screen beside a newer freeze is how someone uploads the

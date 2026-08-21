@@ -159,6 +159,9 @@ export default function SubmissionScreen({ ctrl }: { ctrl: WorkspaceController }
   if (!view) return null;
 
   const picked = view.queries.filter((query) => query.in_pack);
+  // Locked, so there is a ranking to pack; not packed, so the safety copy has
+  // something to add. Zero of these means the button has no work and is hidden.
+  const lockedUnpacked = view.queries.filter((query) => query.locked && !query.in_pack).length;
   const btcQueryFiles = view.round_policy.btc_query_files ?? "";
   const notReviewed = picked.filter((query) => !query.human_review_confirmed);
   const blocked = picked.filter((query) => query.blockers.length > 0);
@@ -287,14 +290,41 @@ export default function SubmissionScreen({ ctrl }: { ctrl: WorkspaceController }
             checked={allowIncomplete}
             onChange={(e) => setAllowIncomplete(e.target.checked)}
           />
-          freeze khi chưa đủ coverage
+          freeze khi chưa soi / chưa đủ coverage
           <span style={{ color: "var(--color-neutral-500)" }}>
-            ({picked.length}/{view.config_snapshot.expected_queries ?? "?"} theo manifest) — chỉ để
-            diễn tập; mọi cổng per-query vẫn giữ nguyên, và bản pack dựng từ freeze này
+            ({picked.length}/{view.config_snapshot.expected_queries ?? "?"} theo manifest) — waive
+            coverage <em>và</em> dấu REVIEWED. Mọi cổng còn lại vẫn giữ nguyên (Q&amp;A vẫn phải có
+            đáp án, TRAKE vẫn phải đủ n_events), và bản pack dựng từ freeze này
             <strong> không bao giờ </strong>
             được đánh dấu UPLOAD-READY
           </span>
         </label>
+
+        {lockedUnpacked > 0 && (
+          <div
+            style={{
+              display: "flex",
+              gap: 10,
+              alignItems: "center",
+              padding: "8px 10px",
+              border: "1px solid var(--color-neutral-700)",
+              borderRadius: 6,
+            }}
+          >
+            <button
+              type="button"
+              className="aic-btn"
+              onClick={() => void ctrl.packEveryLockedQuery()}
+              title="pack every locked query without a REVIEWED mark — the safety copy"
+            >
+              Gói an toàn · {lockedUnpacked} query chưa soi
+            </button>
+            <span style={{ fontSize: 11, color: "var(--color-neutral-500)" }}>
+              Bản bảo hiểm đầu buổi: đóng gói câu trả lời của máy khi chưa ai soi. Tick ô trên rồi
+              Freeze — kết quả mang dấu <strong>rehearsal</strong>, không thể UPLOAD-READY.
+            </span>
+          </div>
+        )}
         {btcQueryFiles && (
           <div style={{ fontSize: 11, color: "var(--color-accent-200)" }}>
             Vòng này được cấu hình với thư mục file đề bài của BTC (

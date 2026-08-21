@@ -1177,19 +1177,99 @@ def test_the_freeze_records_the_revision_it_is_saved_at(two_query_round, client)
     assert view["freeze"]["revision"] == view["revision"]
 
 
-def test_an_incomplete_freeze_still_refuses_an_unreviewed_query(client) -> None:
-    """Coverage is the only thing the switch waives."""
+def test_an_unreviewed_query_stays_out_of_the_pack_unless_asked_for(client) -> None:
+    """The waiver is opt-in per query, never a side effect of the freeze switch.
+
+    ``allow_incomplete`` waives the REVIEWED *gate*; it does not sweep queries
+    into the pack on the operator's behalf. A round where nobody has packed
+    anything is still an empty pack, and an empty pack is still refused.
+    """
     workspace_id = _new_workspace(client)
     _paste(client, workspace_id)
     _search(client, workspace_id)
     _lock(client, workspace_id)
-    # In the pack without ever being marked REVIEWED is impossible through the
-    # API, so the pack stays empty — and an empty pack is still refused.
+
     response = client.post(
         f"/api/aic/workspace/{workspace_id}/freeze", json={"allow_incomplete": True}
     )
     assert response.status_code == 409
     assert "pack is empty" in response.json()["detail"]
+
+
+def test_packing_an_unreviewed_query_says_out_loud_what_it_costs(client) -> None:
+    """Refused by default, and the refusal names the two flags that allow it."""
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    _lock(client, workspace_id)
+
+    refused = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/pack",
+        json={"in_pack": True},
+    )
+    assert refused.status_code == 409
+    detail = refused.json()["detail"]
+    assert "allow_unreviewed" in detail and "allow_incomplete" in detail
+    assert "never be upload_ready" in detail
+
+
+def test_the_safety_pack_needs_no_review_and_can_never_be_upload_ready(
+    two_query_round, client
+) -> None:
+    """SoiMat §3, 19g55: a machine-only pack, before anybody has looked.
+
+    The runbook schedules this an hour and a half before the review round ends,
+    as insurance against losing the night. While REVIEWED was mandatory the only
+    ways to produce it were to press REVIEWED on queries nobody had seen — the
+    overclaim every gate here exists to prevent — or to leave the UI for the
+    CLI. So the waiver exists, it is asked for explicitly at both ends, and what
+    it buys can never be mistaken for the reviewed article.
+    """
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    _lock(client, workspace_id)
+
+    packed = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/pack",
+        json={"in_pack": True, "allow_unreviewed": True},
+    )
+    assert packed.status_code == 200, packed.json()
+
+    frozen = client.post(
+        f"/api/aic/workspace/{workspace_id}/freeze",
+        json={"allow_incomplete": True, "note": "safety pack, unreviewed"},
+    )
+    assert frozen.status_code == 200, frozen.json()
+    freeze = frozen.json()["freeze"]
+    assert freeze["incomplete"] is True
+    assert freeze["unreviewed"] == ["query-p1-2-kis"]
+
+    submission = client.post(
+        f"/api/aic/workspace/{workspace_id}/pack",
+        json={
+            "expect_reviewed_sha256": freeze["reviewed_sha256"],
+            "require_complete": False,
+            "debug_export": True,
+        },
+    ).json()["submission"]
+    assert submission["from_incomplete_freeze"] is True
+    assert submission["upload_ready"] is False
+
+
+def test_the_waiver_does_not_touch_any_other_gate(client) -> None:
+    """A Q&A with no answer is still refused — the waiver is about review only."""
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id, query_id="query-p1-9-qa", query_type="qa")
+    _search(client, workspace_id, "query-p1-9-qa")
+    _lock(client, workspace_id, "query-p1-9-qa")
+
+    refused = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-9-qa/pack",
+        json={"in_pack": True, "allow_unreviewed": True},
+    )
+    assert refused.status_code == 409
+    assert "answer" in refused.json()["detail"].lower()
 
 
 def test_freeze_is_refused_while_a_query_is_unreviewed(client) -> None:

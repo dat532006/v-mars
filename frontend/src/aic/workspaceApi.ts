@@ -262,15 +262,24 @@ export async function setAnswer(
   return data;
 }
 
+/**
+ * Put one query into the pack, or take it out.
+ *
+ * `allowUnreviewed` is the rehearsal path: a locked query goes in without a
+ * REVIEWED mark. The server still checks every other gate, and the freeze it
+ * lands in is stamped so the pack can never come back `upload_ready` — which
+ * is what makes it safe to offer at all.
+ */
 export async function setPack(
   workspaceId: string,
   queryId: string,
   inPack: boolean,
   reason = "",
+  allowUnreviewed = false,
 ): Promise<WorkspaceView> {
   const { data } = await aicApi.post<WorkspaceView>(
     `${BASE}/workspace/${workspaceId}/query/${encodeURIComponent(queryId)}/pack`,
-    { in_pack: inPack, reason },
+    { in_pack: inPack, reason, allow_unreviewed: allowUnreviewed },
   );
   return data;
 }

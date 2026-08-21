@@ -188,6 +188,21 @@ class ConfirmReviewRequest(BaseModel):
 class PackRequest(BaseModel):
     in_pack: bool = True
     reason: str = Field("", max_length=500)
+    #: Put a locked query in the pack **without** a REVIEWED mark.
+    #:
+    #: The rehearsal half of ``FreezeRequest.allow_incomplete``. The safety
+    #: submission the runbook schedules before the review round is a pack of
+    #: machine answers nobody has looked at yet — and the ordinary gate below
+    #: refuses exactly that, which left an operator two ways to get one: press
+    #: REVIEWED on 24 queries they have not seen, or leave the UI for the CLI.
+    #: The first is the overclaim every gate here exists to prevent.
+    #:
+    #: So the honest path is a flag that says out loud what is happening. A
+    #: query packed this way is still locked, still baseline, still free of
+    #: per-query blockers; the only thing missing is the human, and the freeze
+    #: it lands in is stamped ``incomplete`` so the pack can never come back
+    #: ``upload_ready``.
+    allow_unreviewed: bool = False
 
 
 class FreezeRequest(BaseModel):
@@ -201,13 +216,18 @@ class FreezeRequest(BaseModel):
     note: str = Field("", max_length=500)
     #: Freeze a round that does not cover the manifest.
     #:
-    #: Off by default, and it does not weaken a single per-query gate — every
-    #: packed query must still be locked, REVIEWED, baseline and blocker-free.
-    #: What it waives is *coverage*, and it is recorded on the freeze so the
-    #: pack built from it can never come back ``upload_ready``. Without it a
-    #: partial round cannot reach Pack at all, which means the rehearsal path
-    #: the debug-export switch exists for is unreachable — and an operator who
-    #: cannot rehearse the last step of the night rehearses it live.
+    #: Off by default. Every packed query must still be **locked**, baseline
+    #: and free of per-query blockers — a Q&A still needs its answer bound to
+    #: rank 1's identity, a TRAKE row still needs ``n_events`` frames.
+    #:
+    #: What it waives is *coverage* and the *REVIEWED* mark, and both waivers
+    #: are recorded on the freeze so the pack built from it can never come back
+    #: ``upload_ready``. Review is in here because of the shape of a submission
+    #: night: the runbook schedules a safety pack **before** the review round
+    #: (SoiMat §3, 19g55 — "bản an toàn, chưa soi"), and while REVIEWED was
+    #: mandatory the only ways to produce one were to press it on 24 queries
+    #: nobody had seen, or to leave the UI. A gate that can only be satisfied
+    #: by lying to it is not a gate.
     allow_incomplete: bool = False
 
 

@@ -484,14 +484,36 @@ export function useWorkspace() {
   );
 
   const setPack = useCallback(
-    async (queryId: string, inPack: boolean) => {
+    async (queryId: string, inPack: boolean, allowUnreviewed = false) => {
       if (!view) return null;
       return mutate("updating pack", () =>
-        api.setPack(view.workspace_id, queryId, inPack),
+        api.setPack(view.workspace_id, queryId, inPack, "", allowUnreviewed),
       );
     },
     [view, mutate],
   );
+
+  /**
+   * The safety pack: every locked query in, with no review, in one action.
+   *
+   * The runbook schedules this before the review round as insurance against
+   * losing the night (SoiMat §3, 19g55). It is sequential on purpose — each
+   * call returns the whole workspace and the next one must act on the result,
+   * not on a view three writes stale — and it stops at the first refusal so a
+   * half-packed round is never mistaken for a full one.
+   */
+  const packEveryLockedQuery = useCallback(async () => {
+    if (!view) return null;
+    const pending = view.queries.filter((q) => q.locked && !q.in_pack);
+    let last: WorkspaceView | null = null;
+    for (const query of pending) {
+      last = await mutate("updating pack", () =>
+        api.setPack(view.workspace_id, query.query_id, true, "safety pack", true),
+      );
+      if (!last) return null;
+    }
+    return last;
+  }, [view, mutate]);
 
   const freeze = useCallback(
     async (note = "", allowIncomplete = false) => {
@@ -609,6 +631,7 @@ export function useWorkspace() {
     confirmReview,
     setAnswer,
     setPack,
+    packEveryLockedQuery,
     freeze,
     pack,
     // review
