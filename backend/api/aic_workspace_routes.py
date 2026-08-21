@@ -1,0 +1,1262 @@
+"""HTTP surface for the Round Workspace.
+
+The shape of the contract, and why it is this shape:
+
+**The server runs the search.** ``POST .../query/{id}/search`` calls the same
+``aic_search`` handler ``/api/aic/search`` exposes and stores the results in the
+workspace. This is not a second retrieval path — it is the same function with
+persistence attached — and it buys two things a client-side call cannot: a
+``MACHINE_RESULT`` that survives a backend restart, and a lock the server can
+verify instead of believe.
+
+**The lock is verified, not trusted.** ``loadMachineSlots`` in the browser is
+still the one writer of ``machine``, exactly as the cleanup left it. But the
+server kept the results it produced, so ``POST .../lock`` re-derives what those
+records must be and refuses the lock if a single one differs. The seam is wired
+*and* forgery is impossible; neither property required giving up the other.
+
+**Review mutations are computed in the browser and validated here.** Reordering
+and approving are pure functions over an array (``reviewFrame.ts``,
+``collision.ts``) and belong beside the renderer. What the browser cannot be
+trusted to assert about itself is whether the result is still the same ranking,
+so :func:`backend.aic.workspace.save_review` re-checks every machine record on
+every save.
+
+**Nothing here decides a submission.** Freeze re-runs the review gates
+server-side and writes an immutable reviewed CSV with its sha; pack hands that
+sha and those rows to the existing ``/api/aic/export`` route, which owns
+coverage, provenance, both validators and ``upload_ready``. There is exactly one
+implementation of each of those and it is not in this file.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, HTTPException, Query
+
+from backend.aic import official, query_intake
+from backend.aic import workspace as ws
+from backend.aic.scoring import KISAnswer, QAAnswer, TrakeAnswer
+from backend.aic.submission import MAX_ANSWER_CHARS, export_answers_aic_ranked_csv
+from backend.api.aic_models import AicExportRequest, AicSearchRequest
+from backend.api.aic_workspace_models import (
+    AnswerRequest,
+    BlockerModel,
+    ConfirmReviewRequest,
+    FreezeRequest,
+    ImportRequest,
+    ImportResponse,
+    ImportVerdict,
+    LedgerResponse,
+    LockRequest,
+    PackRequest,
+    PackSubmissionRequest,
+    QueryCreateRequest,
+    QueryUpdateRequest,
+    QueryView,
+    ReviewSaveRequest,
+    SearchQueryRequest,
+    WorkspaceCreateRequest,
+    WorkspaceSummary,
+    WorkspaceView,
+)
+
+logger = logging.getLogger("aic.workspace")
+
+router = APIRouter(tags=["aic-workspace"])
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+# --------------------------------------------------------------------------
+# round policy — the one place the frontend learns what this round allows
+# --------------------------------------------------------------------------
+
+
+def round_policy() -> dict[str, Any]:
+    """What this round permits, read from the server's own configuration.
+
+    ``mapped_only`` defaults to true because that is the domain default the
+    engine already runs under while BTC's Q-05 (does an unmapped frame id
+    score?) is unresolved — see ``backend/aic/densify.py``. It is a value, not
+    a constant baked into a component, so a round that answers Q-05 differently
+    is one environment variable away rather than a rebuild.
+    """
+    import os
+
+    raw = os.environ.get("AIC_MAPPED_ONLY", "1").strip().lower()
+    return {"mapped_only": raw not in ("0", "false", "no", "off")}
+
+
+def retrieval_profile() -> dict[str, Any]:
+    """The round's retrieval baseline, read off the values retrieval really uses.
+
+    ``arms`` comes from the **running service's** configured arms, not from
+    ``service.DEFAULT_ARMS``. Those are the same list in production, and taking
+    the constant would have been simpler — but they are not the same list on a
+    machine deployed with a different arm set, and a profile that names an arm
+    this process cannot run is not a profile, it is a 422 waiting for the
+    operator's first Search. Reading ``.arms`` touches no model: the specs are
+    populated at construction and the towers load lazily behind the service's
+    own lock.
+
+    ``k`` and ``top`` are the ``AicSearchRequest`` defaults, quoted from the
+    model rather than retyped so the two cannot drift.
+    """
+    from backend.api.aic_models import AicSearchRequest
+
+    defaults = AicSearchRequest(query_en="x")
+    try:
+        from backend.api.aic_routes import get_service
+
+        arms = list(get_service().arms)
+    except Exception:  # pragma: no cover - a service that cannot even be built
+        from backend.aic.service import DEFAULT_ARMS
+
+        arms = [arm.name for arm in DEFAULT_ARMS]
+    return {
+        "name": "Round 1 Baseline",
+        "arms": arms,
+        "k": defaults.k,
+        "top": defaults.top,
+        "allow_nmt": defaults.allow_nmt,
+    }
+
+
+# --------------------------------------------------------------------------
+# view assembly
+# --------------------------------------------------------------------------
+
+
+def _policy_flag() -> tuple[bool | None, bool]:
+    """``(mapped_only, readable)``. ``None`` means the policy could not be read."""
+    try:
+        return bool(round_policy()["mapped_only"]), True
+    except Exception:  # pragma: no cover - defensive; env read cannot normally fail
+        logger.exception("round policy unreadable")
+        return None, False
+
+
+def _query_view(query: ws.RoundQuery, *, mapped_only: bool | None) -> QueryView:
+    status, message = ws.qa_status(query)
+    return QueryView(
+        query_id=query.query_id,
+        query_type=query.query_type,
+        btc_source_text=query.btc_source_text,
+        btc_source_sha256=query.btc_source_sha256,
+        search_text_vi=query.search_text_vi,
+        search_text_en=query.search_text_en,
+        events=list(query.events),
+        n_events=query.n_events,
+        source_filename=query.source_filename,
+        created_at=query.created_at,
+        updated_at=query.updated_at,
+        state=ws.query_state(query, mapped_only=mapped_only),
+        badges=ws.query_badges(query),
+        blockers=[
+            BlockerModel(code=b.code, message=b.message)
+            for b in ws.query_blockers(query, mapped_only=mapped_only)
+        ],
+        search_state=query.search_state,
+        search_error=query.search_error,
+        # The raw results are the biggest thing in the record and the UI does
+        # not render them once a lock exists — the slots carry everything then.
+        # Stripped here rather than never stored: the lock verifies against them.
+        search_meta={k: v for k, v in query.search_meta.items() if k != "results"},
+        locked=query.locked,
+        lock=query.lock,
+        slots=query.slots,
+        human_touched=query.human_touched,
+        human_review_confirmed=query.human_review_confirmed,
+        answer=query.answer,
+        answer_confirmation=query.answer_confirmation,
+        qa_status=status,
+        qa_message=message,
+        trake_problems=ws.trake_problems(query),
+        duplicate_slots=ws.duplicate_slot_count(query.slots, query.query_type),
+        in_pack=query.in_pack,
+    )
+
+
+def _view(workspace: ws.Workspace) -> WorkspaceView:
+    mapped_only, readable = _policy_flag()
+    return WorkspaceView(
+        schema_version=ws.SCHEMA_VERSION,
+        workspace_id=workspace.workspace_id,
+        name=workspace.name,
+        created_at=workspace.created_at,
+        updated_at=workspace.updated_at,
+        revision=workspace.revision,
+        operator=workspace.operator,
+        config_snapshot=workspace.config_snapshot,
+        queries=[_query_view(q, mapped_only=mapped_only) for q in workspace.queries.values()],
+        counts=ws.round_counts(workspace, mapped_only=mapped_only),
+        freeze=workspace.freeze,
+        submission=workspace.submission,
+        round_policy=round_policy() if readable else {},
+        policy_readable=readable,
+    )
+
+
+def _load(workspace_id: str) -> ws.Workspace:
+    try:
+        return ws.load(workspace_id)
+    except ws.WorkspaceCorrupt as exc:
+        # 409, not 500: the request was well-formed and the server is healthy —
+        # the *state* is unreadable, and the operator's next move is to restore
+        # it or start a new workspace, not to retry.
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except ws.WorkspaceError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
+
+
+def _query(workspace: ws.Workspace, query_id: str) -> ws.RoundQuery:
+    query = workspace.queries.get(query_id)
+    if query is None:
+        raise HTTPException(
+            status_code=404, detail=f"{query_id!r} is not in workspace {workspace.workspace_id}"
+        )
+    return query
+
+
+def _save(workspace: ws.Workspace, *, expected_revision: int | None = None) -> ws.Workspace:
+    try:
+        return ws.save(workspace, expected_revision=expected_revision)
+    except ws.WorkspaceConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except ws.WorkspaceError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+# --------------------------------------------------------------------------
+# workspace lifecycle
+# --------------------------------------------------------------------------
+
+
+@router.get("/workspaces", response_model=list[WorkspaceSummary])
+def list_workspaces() -> list[WorkspaceSummary]:
+    return [WorkspaceSummary(**row) for row in ws.listing()]
+
+
+@router.post("/workspaces", response_model=WorkspaceView)
+def create_workspace(request: WorkspaceCreateRequest) -> WorkspaceView:
+    from backend.api.aic_routes import (
+        EXPECTED_QUERY_COUNT,
+        OFFICIAL_MANIFEST,
+        OFFICIAL_MANIFEST_SHA256_PIN,
+    )
+
+    snapshot = {
+        "official_manifest": OFFICIAL_MANIFEST.as_posix(),
+        "expected_queries": EXPECTED_QUERY_COUNT,
+        "official_manifest_sha256_pin": OFFICIAL_MANIFEST_SHA256_PIN or "",
+        "round_policy": round_policy(),
+        "retrieval_profile": retrieval_profile(),
+        "captured_at": _now(),
+    }
+    workspace = ws.create(name=request.name, operator=request.operator, config_snapshot=snapshot)
+    ws.append_ledger(
+        workspace.workspace_id,
+        {
+            "kind": "workspace_created",
+            "query_id": "",
+            "to": workspace.workspace_id,
+            "operator": request.operator,
+            "reason": request.name,
+        },
+    )
+    return _view(workspace)
+
+
+@router.get("/workspace/{workspace_id}", response_model=WorkspaceView)
+def get_workspace(workspace_id: str) -> WorkspaceView:
+    return _view(_load(workspace_id))
+
+
+# --------------------------------------------------------------------------
+# query intake
+# --------------------------------------------------------------------------
+
+
+def _apply_intake_conflict(workspace: ws.Workspace, query_id: str, *, replace: bool) -> str:
+    """``""`` when the id is free, otherwise the refusal reason.
+
+    A locked or reviewed query cannot be replaced directly at all. Overwriting
+    it would silently discard a machine ranking and every decision made about
+    it; ``Discard lock`` is the explicit way to do that, and it says so.
+    """
+    existing = workspace.queries.get(query_id)
+    if existing is None:
+        return ""
+    if existing.locked:
+        return (
+            f"{query_id} is already locked — replacing it would discard the machine "
+            f"ranking and every decision made about it. Discard the lock first if that "
+            f"is really what you want."
+        )
+    if not replace:
+        return f"{query_id} already exists in this workspace"
+    return ""
+
+
+@router.post("/workspace/{workspace_id}/query", response_model=WorkspaceView)
+def create_query(workspace_id: str, request: QueryCreateRequest) -> WorkspaceView:
+    """Copy/Paste intake. Needs no file, and is the path that must always work."""
+    workspace = _load(workspace_id)
+    query_id = request.query_id.strip()
+    refusal = _apply_intake_conflict(workspace, query_id, replace=request.on_conflict == "replace")
+    if refusal:
+        raise HTTPException(status_code=409, detail=refusal)
+    if request.query_type == "trake" and not request.events:
+        raise HTTPException(
+            status_code=422,
+            detail="a TRAKE query needs at least one event — n_events is the tuple width "
+            "every answer row must carry",
+        )
+    source = request.btc_source_text or request.search_text_vi
+    replaced = query_id in workspace.queries
+    query = ws.RoundQuery(
+        query_id=query_id,
+        query_type=request.query_type,
+        btc_source_text=source,
+        btc_source_sha256=hashlib.sha256(source.encode("utf-8")).hexdigest(),
+        search_text_vi=request.search_text_vi or source,
+        search_text_en=request.search_text_en,
+        events=list(request.events),
+        n_events=len(request.events) if request.query_type == "trake" else None,
+    )
+    workspace.queries[query_id] = query
+    _save(workspace)
+    ws.append_ledger(
+        workspace_id,
+        {
+            "kind": "query_replaced" if replaced else "query_created",
+            "query_id": query_id,
+            "to": request.query_type,
+            "source": "paste",
+            "operator": workspace.operator,
+        },
+    )
+    return _view(workspace)
+
+
+@router.patch("/workspace/{workspace_id}/query/{query_id}", response_model=WorkspaceView)
+def update_query(workspace_id: str, query_id: str, request: QueryUpdateRequest) -> WorkspaceView:
+    """Edit search text before LOCK. BTC source is never editable here."""
+    workspace = _load(workspace_id)
+    query = _query(workspace, query_id)
+    if query.locked:
+        raise HTTPException(
+            status_code=409,
+            detail=f"{query_id} is locked — the text that produced this ranking cannot "
+            f"change under it. Discard the lock to search again.",
+        )
+    if request.search_text_vi is not None:
+        query.search_text_vi = request.search_text_vi
+    if request.search_text_en is not None:
+        query.search_text_en = request.search_text_en
+    if request.events is not None:
+        if query.query_type != "trake":
+            raise HTTPException(
+                status_code=422, detail=f"{query_id} is {query.query_type}, not TRAKE"
+            )
+        if not request.events:
+            raise HTTPException(status_code=422, detail="a TRAKE query needs at least one event")
+        query.events = list(request.events)
+        query.n_events = len(request.events)
+    query.updated_at = _now()
+    _save(workspace)
+    return _view(workspace)
+
+
+@router.delete("/workspace/{workspace_id}/query/{query_id}", response_model=WorkspaceView)
+def delete_query(workspace_id: str, query_id: str) -> WorkspaceView:
+    workspace = _load(workspace_id)
+    query = _query(workspace, query_id)
+    if query.locked:
+        raise HTTPException(
+            status_code=409,
+            detail=f"{query_id} is locked — discard the lock before removing it, so the "
+            f"decision to throw away a reviewed ranking is one somebody made on purpose",
+        )
+    del workspace.queries[query_id]
+    _save(workspace)
+    ws.append_ledger(
+        workspace_id, {"kind": "query_deleted", "query_id": query_id, "from": query.query_type}
+    )
+    return _view(workspace)
+
+
+@router.post("/workspace/{workspace_id}/import", response_model=ImportResponse)
+def import_queries(workspace_id: str, request: ImportRequest) -> ImportResponse:
+    """Parse a drop of BTC ``.txt`` files. Preview first, commit second.
+
+    Every file gets a verdict. A drop of eight files where one is malformed
+    imports seven and *names* the eighth — it never silently imports seven and
+    lets the operator believe they have eight.
+    """
+    workspace = _load(workspace_id)
+    files = [(f.filename, f.content.encode("utf-8")) for f in request.files]
+    parsed, rejected = query_intake.parse_many(files)
+
+    replace = set(request.replace)
+    verdicts: list[ImportVerdict] = []
+    conflicts: list[str] = []
+    importable: list[query_intake.ParsedQuery] = []
+
+    for bad in rejected:
+        verdicts.append(
+            ImportVerdict(
+                filename=bad.filename,
+                ok=False,
+                code=bad.code,
+                message=bad.message,
+                query_id=bad.query_id,
+                query_type=bad.query_type,
+            )
+        )
+    for query in parsed:
+        existing = workspace.queries.get(query.query_id)
+        conflict = ""
+        ok = True
+        code = ""
+        message = ""
+        if existing is not None:
+            if existing.locked:
+                conflict, ok, code = "locked", False, "DUPLICATE_QUERY"
+                message = (
+                    f"{query.query_id} is already locked here — discard its lock before "
+                    f"replacing it"
+                )
+                conflicts.append(query.query_id)
+            elif query.query_id in replace:
+                conflict = "will_replace"
+            else:
+                conflict, ok, code = "exists", False, "DUPLICATE_QUERY"
+                message = (
+                    f"{query.query_id} already exists in this workspace — choose Replace "
+                    f"to overwrite it, or leave it alone"
+                )
+                conflicts.append(query.query_id)
+        preview = (query.events[0] if query.events else query.search_text_vi)[:120]
+        verdicts.append(
+            ImportVerdict(
+                filename=query.filename,
+                ok=ok,
+                code=code,
+                message=message,
+                query_id=query.query_id,
+                query_type=query.query_type,
+                n_events=query.n_events,
+                preview=preview,
+                conflict=conflict,
+            )
+        )
+        if ok:
+            importable.append(query)
+
+    verdicts.sort(key=lambda v: v.filename)
+    if not request.commit:
+        return ImportResponse(
+            committed=False,
+            verdicts=verdicts,
+            rejected=sum(1 for v in verdicts if not v.ok),
+            conflicts=conflicts,
+        )
+
+    imported: list[str] = []
+    replaced: list[str] = []
+    for query in importable:
+        was_there = query.query_id in workspace.queries
+        workspace.queries[query.query_id] = ws.RoundQuery(
+            query_id=query.query_id,
+            query_type=query.query_type,
+            btc_source_text=query.btc_source_text,
+            btc_source_sha256=query.btc_source_sha256,
+            search_text_vi=query.search_text_vi,
+            events=list(query.events),
+            n_events=query.n_events if query.query_type == "trake" else None,
+            source_filename=query.filename,
+        )
+        (replaced if was_there else imported).append(query.query_id)
+    if imported or replaced:
+        _save(workspace)
+    for query_id in imported + replaced:
+        ws.append_ledger(
+            workspace_id,
+            {
+                "kind": "query_imported",
+                "query_id": query_id,
+                "to": workspace.queries[query_id].query_type,
+                "source": "import_txt",
+                "reason": workspace.queries[query_id].source_filename,
+            },
+        )
+    return ImportResponse(
+        committed=True,
+        verdicts=verdicts,
+        imported=imported,
+        replaced=replaced,
+        rejected=sum(1 for v in verdicts if not v.ok),
+        conflicts=conflicts,
+    )
+
+
+# --------------------------------------------------------------------------
+# search and lock
+# --------------------------------------------------------------------------
+
+
+@router.post("/workspace/{workspace_id}/query/{query_id}/search", response_model=WorkspaceView)
+def search_query(workspace_id: str, query_id: str, request: SearchQueryRequest) -> WorkspaceView:
+    """Run the round's retrieval profile for one query and store what came back.
+
+    Synchronous, like ``/api/aic/search`` itself and for the same reason:
+    retrieval is seconds of NumPy and torch behind the service's own lock.
+    ``SEARCHING`` is a state the *browser* shows while this call is in flight;
+    it is not persisted, because a process that died mid-search would otherwise
+    leave a query stuck in it forever.
+    """
+    from backend.api.aic_routes import aic_search
+
+    workspace = _load(workspace_id)
+    query = _query(workspace, query_id)
+    if query.locked:
+        raise HTTPException(
+            status_code=409,
+            detail=f"{query_id} is locked — searching again would replace a ranking "
+            f"somebody may already have reviewed. Discard the lock first.",
+        )
+
+    profile = retrieval_profile()
+    non_standard = False
+    arms = list(profile["arms"])
+    k = int(profile["k"])
+    top = int(profile["top"])
+    allow_nmt = bool(profile["allow_nmt"])
+    if request.advanced:
+        # Every departure from the baseline is recorded on the query itself, so
+        # a ranking produced this way carries the mark for the rest of its life
+        # rather than looking identical to a baseline run an hour later.
+        if request.arms:
+            arms = list(request.arms)
+        if request.k is not None:
+            k = request.k
+        if request.top is not None:
+            top = request.top
+        allow_nmt = request.allow_nmt
+        non_standard = (
+            arms != list(profile["arms"])
+            or k != int(profile["k"])
+            or top != int(profile["top"])
+            or allow_nmt != bool(profile["allow_nmt"])
+        )
+
+    payload = AicSearchRequest(
+        query_vi=query.search_text_vi,
+        query_en=query.search_text_en,
+        query_id=query.query_id,
+        query_type=query.query_type,
+        arms=arms,
+        k=k,
+        top=top,
+        allow_nmt=allow_nmt,
+        events=list(query.events) if query.query_type == "trake" else [],
+        n_events=query.n_events if query.query_type == "trake" else None,
+    )
+    try:
+        response = aic_search(payload)
+    except HTTPException as exc:
+        query.search_state = ws.SEARCH_FAILED
+        query.search_error = str(exc.detail)
+        query.search_meta = {"failed_at": _now(), "profile": profile}
+        query.updated_at = _now()
+        _save(workspace)
+        ws.append_ledger(
+            workspace_id,
+            {
+                "kind": "search",
+                "query_id": query_id,
+                "to": "search_failed",
+                "reason": str(exc.detail),
+            },
+        )
+        return _view(workspace)
+    except Exception as exc:  # pragma: no cover - engine faults are reported, not swallowed
+        logger.exception("workspace search failed for %s", query_id)
+        query.search_state = ws.SEARCH_FAILED
+        query.search_error = f"{type(exc).__name__}: {exc}"
+        query.updated_at = _now()
+        _save(workspace)
+        return _view(workspace)
+
+    results = [item.model_dump() for item in response.results]
+    ok_arms = [arm for arm in response.arms if arm.ok]
+    if not results or not ok_arms:
+        # Three ways to have no usable answer, and they are one state: the
+        # request errored, no arm came back, or the fusion produced nothing.
+        query.search_state = ws.SEARCH_FAILED
+        query.search_error = (
+            "no arm returned results"
+            if not ok_arms
+            else "retrieval returned an empty ranking for this query"
+        )
+    elif response.degraded:
+        query.search_state = ws.MACHINE_RESULT_DEGRADED
+        query.search_error = ""
+    else:
+        query.search_state = ws.MACHINE_RESULT
+        query.search_error = ""
+
+    query.search_meta = {
+        "snapshot_id": response.snapshot_id,
+        "query_vi": response.query_vi,
+        "query_en": response.query_en,
+        "translation_source": response.translation_source,
+        "k": response.k,
+        "top": response.top,
+        "degraded": response.degraded,
+        "elapsed_ms": response.elapsed_ms,
+        "arms": [arm.model_dump() for arm in response.arms],
+        "warnings": list(response.warnings),
+        "searched_at": _now(),
+        "profile": profile,
+        "profile_used": {"arms": arms, "k": k, "top": top, "allow_nmt": allow_nmt},
+        "non_standard": non_standard,
+        "results": results,
+    }
+    query.updated_at = _now()
+    _save(workspace)
+    ws.append_ledger(
+        workspace_id,
+        {
+            "kind": "search",
+            "query_id": query_id,
+            "to": query.search_state,
+            "source": "advanced" if request.advanced else "profile",
+            "reason": f"{len(results)} slot(s), {len(ok_arms)}/{len(response.arms)} arm(s) ok",
+            "snapshot_id": response.snapshot_id,
+        },
+    )
+    return _view(workspace)
+
+
+def _machine_key(slot: dict[str, Any]) -> tuple:
+    machine = slot.get("machine") or {}
+    return (
+        str(slot.get("video_id", "")),
+        machine.get("frameId"),
+        tuple(machine.get("frameIds") or []),
+    )
+
+
+def _expected_machine_key(result: dict[str, Any]) -> tuple:
+    return (
+        str(result.get("video_id", "")),
+        result.get("frame_id"),
+        tuple(result.get("frame_ids") or []),
+    )
+
+
+@router.post("/workspace/{workspace_id}/query/{query_id}/lock", response_model=WorkspaceView)
+def lock_query(workspace_id: str, query_id: str, request: LockRequest) -> WorkspaceView:
+    """Freeze the machine ranking into review slots.
+
+    The client sends what ``loadMachineSlots`` produced; this route checks it
+    against the results the server itself stored at search time, rank by rank.
+    A mismatch refuses the whole lock — there is no partial acceptance, because
+    a ranking that is *mostly* what the engine said is not what the engine said.
+    """
+    workspace = _load(workspace_id)
+    query = _query(workspace, query_id)
+    if query.locked:
+        raise HTTPException(status_code=409, detail=f"{query_id} is already locked")
+    stored = query.search_meta.get("results")
+    if not stored:
+        raise HTTPException(
+            status_code=409,
+            detail=f"{query_id} has no machine result to lock — run Search first",
+        )
+    degraded = bool(query.search_meta.get("degraded"))
+    non_standard = bool(query.search_meta.get("non_standard"))
+    if query.search_state == ws.SEARCH_FAILED:
+        raise HTTPException(
+            status_code=409, detail=f"{query_id}: the last search failed — there is nothing to lock"
+        )
+    if degraded and not request.debug_lock:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"{query_id}: this ranking was fused from a degraded run "
+                f"({query.search_meta.get('elapsed_ms', 0)} ms, "
+                f"{sum(1 for a in query.search_meta.get('arms', []) if not a.get('ok'))} arm(s) "
+                f"failed). An official answer is not built on a retrieval run that did not "
+                f"finish — search again. Debug LOCK is available if you need to look at it "
+                f"anyway, and marks the query NON-STANDARD for good."
+            ),
+        )
+
+    if len(request.slots) != len(stored):
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"{query_id}: lock carries {len(request.slots)} slot(s) but the search "
+                f"returned {len(stored)}. The machine ranking is locked whole or not at all."
+            ),
+        )
+    for index, (slot, result) in enumerate(zip(request.slots, stored)):
+        if slot.get("machine") is None:
+            raise HTTPException(
+                status_code=422,
+                detail=f"{query_id}: slot {index + 1} carries no machine record — "
+                f"Machine LOCK must go through loadMachineSlots()",
+            )
+        if _machine_key(slot) != _expected_machine_key(result):
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"{query_id}: slot {index + 1} claims machine frame "
+                    f"{_machine_key(slot)} but this server's search returned "
+                    f"{_expected_machine_key(result)}. Refusing the lock — `machine` is "
+                    f"what the engine said, and it is not something a client may author."
+                ),
+            )
+        if slot.get("approvedFrameId") is not None:
+            raise HTTPException(
+                status_code=422,
+                detail=f"{query_id}: slot {index + 1} arrives already approved. A lock "
+                f"freezes the engine's answer; human decisions come after it.",
+            )
+
+    marked_non_standard = non_standard or (degraded and request.debug_lock)
+    query.locked = True
+    query.lock = {
+        "locked_at": _now(),
+        "snapshot_id": str(query.search_meta.get("snapshot_id", "")),
+        "degraded": degraded,
+        "debug_lock": bool(request.debug_lock),
+        "non_standard": marked_non_standard,
+        "profile": query.search_meta.get("profile_used", {}),
+        "operator": workspace.operator,
+        "slots": len(request.slots),
+    }
+    query.slots = list(request.slots)
+    query.human_touched = False
+    query.human_review_confirmed = False
+    query.updated_at = _now()
+    _save(workspace)
+    ws.append_ledger(
+        workspace_id,
+        {
+            "kind": "lock",
+            "query_id": query_id,
+            "to": "MACHINE_LOCKED" + (" (DEBUG, NON-STANDARD)" if request.debug_lock else ""),
+            "source": "machine",
+            "reason": request.reason,
+            "snapshot_id": query.lock["snapshot_id"],
+            "slots": len(request.slots),
+        },
+    )
+    return _view(workspace)
+
+
+@router.post(
+    "/workspace/{workspace_id}/query/{query_id}/discard-lock", response_model=WorkspaceView
+)
+def discard_lock(workspace_id: str, query_id: str) -> WorkspaceView:
+    workspace = _load(workspace_id)
+    query = _query(workspace, query_id)
+    if not query.locked:
+        raise HTTPException(status_code=409, detail=f"{query_id} is not locked")
+    ws.discard_lock(query)
+    _save(workspace)
+    ws.append_ledger(
+        workspace_id,
+        {
+            "kind": "lock",
+            "query_id": query_id,
+            "from": "MACHINE_LOCKED",
+            "to": "discarded",
+            "source": "human",
+            "reason": "every decision about this ranking was dropped with it",
+        },
+    )
+    return _view(workspace)
+
+
+# --------------------------------------------------------------------------
+# review
+# --------------------------------------------------------------------------
+
+
+@router.put("/workspace/{workspace_id}/query/{query_id}/review", response_model=WorkspaceView)
+def save_review(workspace_id: str, query_id: str, request: ReviewSaveRequest) -> WorkspaceView:
+    workspace = _load(workspace_id)
+    if request.revision is not None and request.revision != workspace.revision:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"this workspace has moved on (revision {workspace.revision}, you have "
+                f"{request.revision}) — reload before saving"
+            ),
+        )
+    query = _query(workspace, query_id)
+    mapped_only, _ = _policy_flag()
+    before = ws.query_state(query, mapped_only=mapped_only)
+    try:
+        ws.save_review(query, list(request.slots), touched=request.kind != "reset")
+    except ws.WorkspaceError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    after_blockers = ws.query_blockers(query, mapped_only=mapped_only)
+    if after_blockers:
+        ws.invalidate_review_confirmation(
+            query, reason=f"{after_blockers[0].code}: {after_blockers[0].message}"
+        )
+    _save(workspace)
+    ws.append_ledger(
+        workspace_id,
+        {
+            "kind": request.kind,
+            "query_id": query_id,
+            "rank": request.rank,
+            "from": request.from_value,
+            "to": request.to_value,
+            "source": request.source or "human",
+            "reason": request.reason,
+            "state_before": before,
+            "state_after": ws.query_state(query, mapped_only=mapped_only),
+        },
+    )
+    return _view(workspace)
+
+
+@router.post(
+    "/workspace/{workspace_id}/query/{query_id}/confirm-review", response_model=WorkspaceView
+)
+def confirm_review(
+    workspace_id: str, query_id: str, request: ConfirmReviewRequest
+) -> WorkspaceView:
+    """ "I have looked at this and I stand behind it."
+
+    Deliberately not gated on ``HUMAN_TOUCHED``. A KIS the engine answered
+    correctly needs no mutation, and requiring one would mean the operator has
+    to approve a row they were happy with just to unlock the button — which
+    teaches people to click something at random to make a gate go green.
+    """
+    workspace = _load(workspace_id)
+    query = _query(workspace, query_id)
+    mapped_only, readable = _policy_flag()
+    if request.confirmed:
+        if not query.locked:
+            raise HTTPException(
+                status_code=409,
+                detail=f"{query_id} has no machine lock — there is nothing to have reviewed",
+            )
+        blockers = ws.query_blockers(query, mapped_only=mapped_only)
+        if blockers:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"{query_id} still has {len(blockers)} unresolved issue(s): "
+                    + "; ".join(b.message for b in blockers[:3])
+                ),
+            )
+        query.human_review_confirmed = True
+        query.review_confirmed_at = _now()
+        query.review_confirmed_by = request.operator or workspace.operator
+    else:
+        query.human_review_confirmed = False
+        query.review_confirmed_at = ""
+        query.in_pack = False
+        query.packed_at = ""
+    query.updated_at = _now()
+    _save(workspace)
+    ws.append_ledger(
+        workspace_id,
+        {
+            "kind": "review_confirmed",
+            "query_id": query_id,
+            "to": "REVIEWED" if request.confirmed else "NEEDS_REVIEW",
+            "source": "human",
+            "operator": query.review_confirmed_by,
+            "reason": request.reason,
+        },
+    )
+    return _view(workspace)
+
+
+@router.post("/workspace/{workspace_id}/query/{query_id}/answer", response_model=WorkspaceView)
+def set_answer(workspace_id: str, query_id: str, request: AnswerRequest) -> WorkspaceView:
+    workspace = _load(workspace_id)
+    query = _query(workspace, query_id)
+    if query.query_type != "qa":
+        raise HTTPException(
+            status_code=422, detail=f"{query_id} is {query.query_type}, not a Q&A query"
+        )
+    mapped_only, _ = _policy_flag()
+    before = ws.qa_status(query)[0]
+    if request.answer is not None:
+        if len(request.answer) > MAX_ANSWER_CHARS:
+            raise HTTPException(
+                status_code=422,
+                detail=f"an answer is at most {MAX_ANSWER_CHARS} characters",
+            )
+        if request.answer != query.answer:
+            query.answer = request.answer
+            query.human_touched = True
+    if request.confirm:
+        rows = ws.exportable_slots(query.slots)
+        if not query.locked or not rows:
+            raise HTTPException(
+                status_code=409,
+                detail=f"{query_id}: confirm the answer against rank 1's identity — there "
+                f"is no locked rank 1 yet",
+            )
+        if not query.answer.strip():
+            raise HTTPException(
+                status_code=422,
+                detail="an empty answer scores 0 — there is nothing to confirm",
+            )
+        rank1 = rows[0]
+        query.answer_confirmation = {
+            "answer": query.answer,
+            "video_id": str(rank1.get("video_id", "")),
+            "frame_id": ws.export_frame_id(rank1),
+            "snapshot_id": str((query.lock or {}).get("snapshot_id", "")),
+            "confirmed_at": _now(),
+        }
+        query.human_touched = True
+    if ws.query_blockers(query, mapped_only=mapped_only):
+        ws.invalidate_review_confirmation(query, reason="the Q&A answer changed")
+    query.updated_at = _now()
+    _save(workspace)
+    ws.append_ledger(
+        workspace_id,
+        {
+            "kind": "answer",
+            "query_id": query_id,
+            "from": before,
+            "to": ws.qa_status(query)[0],
+            "source": "human",
+            "reason": request.reason,
+            "confirmation": query.answer_confirmation,
+        },
+    )
+    return _view(workspace)
+
+
+@router.post("/workspace/{workspace_id}/query/{query_id}/pack", response_model=WorkspaceView)
+def set_pack(workspace_id: str, query_id: str, request: PackRequest) -> WorkspaceView:
+    workspace = _load(workspace_id)
+    query = _query(workspace, query_id)
+    mapped_only, _ = _policy_flag()
+    if request.in_pack:
+        if not query.human_review_confirmed:
+            raise HTTPException(
+                status_code=409,
+                detail=f"{query_id} has not been marked REVIEWED — a pack is a list of "
+                f"answers somebody stands behind",
+            )
+        blockers = ws.query_blockers(query, mapped_only=mapped_only)
+        if blockers:
+            raise HTTPException(
+                status_code=409,
+                detail=f"{query_id}: " + "; ".join(b.message for b in blockers[:3]),
+            )
+        query.in_pack = True
+        query.packed_at = _now()
+    else:
+        query.in_pack = False
+        query.packed_at = ""
+    query.updated_at = _now()
+    _save(workspace)
+    ws.append_ledger(
+        workspace_id,
+        {
+            "kind": "pack",
+            "query_id": query_id,
+            "to": "in_pack" if request.in_pack else "removed",
+            "source": "human",
+            "reason": request.reason,
+        },
+    )
+    return _view(workspace)
+
+
+# --------------------------------------------------------------------------
+# ledger
+# --------------------------------------------------------------------------
+
+
+@router.get("/workspace/{workspace_id}/ledger", response_model=LedgerResponse)
+def get_ledger(workspace_id: str, limit: int = Query(500, ge=1, le=20000)) -> LedgerResponse:
+    _load(workspace_id)
+    entries = ws.read_ledger(workspace_id)
+    return LedgerResponse(workspace_id=workspace_id, entries=entries[-limit:], total=len(entries))
+
+
+# --------------------------------------------------------------------------
+# freeze / pack / validate
+# --------------------------------------------------------------------------
+
+
+def _pack_queries(workspace: ws.Workspace) -> list[ws.RoundQuery]:
+    return [q for q in workspace.queries.values() if q.in_pack]
+
+
+def _freeze_blockers(workspace: ws.Workspace) -> list[str]:
+    """Everything that stops this round being frozen. Re-derived, never trusted.
+
+    This runs the *same* per-query gate the review screen shows, on the state as
+    stored — so a client that told us a query had no blockers still cannot get
+    an official pack out of it. Coverage is checked here rather than only after
+    the export, so a pack that is short of the manifest is refused before a
+    single byte is written.
+    """
+    reasons: list[str] = []
+    mapped_only, readable = _policy_flag()
+    if not readable:
+        reasons.append(
+            "MANIFEST AUTHORITY UNKNOWN — the round policy could not be read, so nothing "
+            "here can be called official"
+        )
+    packed = _pack_queries(workspace)
+    if not packed:
+        reasons.append("the pack is empty — nothing to freeze")
+    expected = int(workspace.config_snapshot.get("expected_queries") or 0)
+    for query in packed:
+        if not query.locked:
+            reasons.append(f"{query.query_id}: in the pack but has no machine lock")
+            continue
+        if not query.human_review_confirmed:
+            reasons.append(f"{query.query_id}: has not been marked REVIEWED")
+        if (query.lock or {}).get("non_standard"):
+            reasons.append(
+                f"{query.query_id}: NON-STANDARD (degraded or non-baseline retrieval) — "
+                f"it can never enter an official pack"
+            )
+        for blocker in ws.query_blockers(query, mapped_only=mapped_only):
+            reasons.append(f"{query.query_id}: {blocker.message}")
+    # Queries that exist in the workspace but never made it into the pack are a
+    # different sentence from "the manifest has queries you have not answered",
+    # and the operator needs both.
+    unpacked = [q.query_id for q in workspace.queries.values() if not q.in_pack]
+    if unpacked:
+        reasons.append(
+            f"{len(unpacked)} query(ies) in this workspace are not in the pack: "
+            + ", ".join(sorted(unpacked)[:5])
+            + (" …" if len(unpacked) > 5 else "")
+        )
+    if expected and len(packed) < expected:
+        reasons.append(
+            f"coverage is {len(packed)}/{expected} — the official manifest has "
+            f"{expected} queries and every one of them needs an answer"
+        )
+    return reasons
+
+
+def _answers_for(query: ws.RoundQuery) -> list[Any]:
+    """The scoring-model answers for one reviewed query, in submission order."""
+    rows = ws.exportable_slots(query.slots)
+    if query.query_type == "qa":
+        return [
+            QAAnswer(str(s.get("video_id", "")), ws.export_frame_id(s), query.answer) for s in rows
+        ]
+    if query.query_type == "trake":
+        return [
+            TrakeAnswer(str(s.get("video_id", "")), tuple(int(f) for f in s.get("frame_ids") or []))
+            for s in rows
+        ]
+    return [KISAnswer(str(s.get("video_id", "")), ws.export_frame_id(s)) for s in rows]
+
+
+@router.post("/workspace/{workspace_id}/freeze", response_model=WorkspaceView)
+def freeze_workspace(workspace_id: str, request: FreezeRequest) -> WorkspaceView:
+    """Write the reviewed rows to disk, hash them, and record the freeze.
+
+    The sha this produces is the value ``--expect-ranked-sha256`` consumes; it
+    is computed **here**, from bytes on this machine, never in the browser.
+    ``scripts/aic_freeze.build_freeze`` writes the record so the CLI's
+    ``--verify`` reads it without a second format.
+    """
+    import sys
+
+    repo_root = Path(__file__).resolve().parents[2]
+    if str(repo_root) not in sys.path:  # pragma: no cover - import bootstrap
+        sys.path.insert(0, str(repo_root))
+    from scripts.aic_freeze import build_freeze
+
+    workspace = _load(workspace_id)
+    blockers = _freeze_blockers(workspace)
+    if blockers:
+        raise HTTPException(
+            status_code=409,
+            detail="freeze refused — " + " | ".join(blockers[:8]),
+        )
+
+    packed = _pack_queries(workspace)
+    query_answers = {q.query_id: _answers_for(q) for q in packed}
+    freeze_dir = ws.workspace_dir(workspace_id) / "freeze"
+    freeze_dir.mkdir(parents=True, exist_ok=True)
+    ranked_csv = freeze_dir / "reviewed_ranked.csv"
+    try:
+        export_answers_aic_ranked_csv(query_answers, ranked_csv)
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail=f"freeze refused: {exc}") from None
+    reviewed_sha = official.sha256_file(ranked_csv)
+
+    record = build_freeze(
+        ranked=ranked_csv,
+        pinned=[ws.workspace_path(workspace_id)],
+        live=[ws.ledger_path(workspace_id)],
+        note=request.note or f"workspace {workspace_id} revision {workspace.revision}",
+    )
+    freeze_path = freeze_dir / "freeze.json"
+    import json as _json
+
+    from backend.aic.atomic_io import atomic_write_text
+
+    with atomic_write_text(freeze_path, newline="\n") as handle:
+        _json.dump(record, handle, ensure_ascii=False, indent=2)
+        handle.write("\n")
+
+    workspace.freeze = {
+        "frozen_at": _now(),
+        "revision": workspace.revision,
+        "reviewed_sha256": reviewed_sha,
+        "ranked_csv": str(ranked_csv),
+        "freeze_json": str(freeze_path),
+        "queries": sorted(query_answers),
+        "rows": sum(len(v) for v in query_answers.values()),
+        "note": request.note,
+    }
+    # A new freeze invalidates whatever the previous one packed: keeping the old
+    # submission card on screen beside a newer freeze is how someone uploads the
+    # ZIP that belongs to the state before their last three fixes.
+    workspace.submission = None
+    _save(workspace)
+    ws.append_ledger(
+        workspace_id,
+        {
+            "kind": "freeze",
+            "query_id": "",
+            "to": reviewed_sha,
+            "source": "server",
+            "reason": request.note,
+            "queries": len(query_answers),
+            "rows": workspace.freeze["rows"],
+        },
+    )
+    return _view(workspace)
+
+
+@router.post("/workspace/{workspace_id}/pack", response_model=WorkspaceView)
+def pack_workspace(workspace_id: str, request: PackSubmissionRequest) -> WorkspaceView:
+    """Build the official ZIP from the frozen rows, then validate it.
+
+    Delegates the whole submission verdict to ``POST /api/aic/export``: manifest
+    identity, coverage, both validators, frame provenance and ``upload_ready``
+    all stay in the one place that already implements them. What this adds is
+    the promise the CLI makes with ``--expect-ranked-sha256`` — that the bytes
+    being packed are the bytes that were frozen, not whatever the workspace has
+    drifted to since.
+    """
+    from backend.api.aic_routes import aic_export
+
+    workspace = _load(workspace_id)
+    freeze = workspace.freeze
+    if not freeze:
+        raise HTTPException(
+            status_code=409, detail="nothing has been frozen yet — Freeze before Pack"
+        )
+    if freeze["reviewed_sha256"] != request.expect_reviewed_sha256:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"this pack expects reviewed sha {request.expect_reviewed_sha256[:12]}… but "
+                f"the freeze on disk is {freeze['reviewed_sha256'][:12]}… — freeze again "
+                f"before packing"
+            ),
+        )
+    ranked_csv = Path(freeze["ranked_csv"])
+    if not ranked_csv.exists():
+        raise HTTPException(
+            status_code=409, detail=f"the frozen rows are gone from disk ({ranked_csv})"
+        )
+    current_sha = official.sha256_file(ranked_csv)
+    if current_sha != freeze["reviewed_sha256"]:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"{ranked_csv.name} has changed since it was frozen "
+                f"({current_sha[:12]}… vs {freeze['reviewed_sha256'][:12]}…) — refusing to "
+                f"pack bytes nobody approved"
+            ),
+        )
+    # Re-run the review gates against the state as it is *now*. The freeze proved
+    # the rows; this proves nobody unpicked a query in the meantime.
+    blockers = _freeze_blockers(workspace)
+    if blockers:
+        raise HTTPException(
+            status_code=409,
+            detail="the round has changed since the freeze — " + " | ".join(blockers[:5]),
+        )
+
+    packed = _pack_queries(workspace)
+    export_request = AicExportRequest(
+        queries=[
+            {
+                "query_id": q.query_id,
+                "type": q.query_type,
+                "snapshot_id": str((q.lock or {}).get("snapshot_id", "")),
+                "source": q.source_filename or "workspace",
+                "source_sha256": q.btc_source_sha256,
+                "answers": [
+                    {
+                        "video_id": str(s.get("video_id", "")),
+                        "frame_id": ws.export_frame_id(s),
+                        "frame_ids": [int(f) for f in (s.get("frame_ids") or [])],
+                        "answer_text": q.answer if q.query_type == "qa" else "",
+                        "picked_frame": bool(s.get("pickedFrame")),
+                        "picked_frame_ids": [int(f) for f in (s.get("pickedFrameIds") or [])],
+                    }
+                    for s in ws.exportable_slots(q.slots)
+                ],
+            }
+            for q in packed
+        ],
+        manifest_path=request.manifest_path
+        or str(workspace.config_snapshot.get("official_manifest", "")),
+        require_complete=request.require_complete,
+        debug_export=request.debug_export,
+        label=f"ws_{workspace_id[-8:]}",
+    )
+    result = aic_export(export_request)
+
+    workspace.submission = {
+        "packed_at": _now(),
+        "reviewed_sha256": freeze["reviewed_sha256"],
+        "debug_export": request.debug_export,
+        **result.model_dump(),
+    }
+    _save(workspace)
+    ws.append_ledger(
+        workspace_id,
+        {
+            "kind": "validation",
+            "query_id": "",
+            "to": "UPLOAD_READY" if result.upload_ready else "NOT_UPLOAD_READY",
+            "source": "server",
+            "reason": f"zip {result.zip_sha256[:12]}…, {result.total_rows} rows",
+            "upload_ready": result.upload_ready,
+            "zip_sha256": result.zip_sha256,
+        },
+    )
+    return _view(workspace)

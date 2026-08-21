@@ -463,3 +463,15 @@ class AicConfigResponse(BaseModel):
     #: "" when no content pin is configured (the default) — see
     #: ``backend.aic.official.OfficialConfig.sha256_pin``.
     official_manifest_sha256_pin: str = ""
+    #: What this round *permits*, as opposed to what it is measured against.
+    #: Currently ``{"mapped_only": bool}``. Published because the alternative is
+    #: a constant in a React component: the operator screen used to print
+    #: "mapped-only" as a hard-coded string in its header while nothing in the
+    #: API carried the flag, so the label and the policy could not disagree
+    #: visibly even when they did.
+    round_policy: dict = Field(default_factory=dict)
+    #: The retrieval baseline this round runs, read off the values retrieval
+    #: really uses (``service.DEFAULT_ARMS`` and the request defaults). Lets the
+    #: UI show a locked profile instead of free-text arm/k/top boxes, without
+    #: restating the numbers anywhere they can drift.
+    retrieval_profile: dict = Field(default_factory=dict)

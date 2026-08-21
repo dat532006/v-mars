@@ -30,6 +30,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.api.aic_routes import get_service
 from backend.api.aic_routes import router as aic_router
+from backend.api.aic_workspace_routes import router as aic_workspace_router
 
 #: Warm the towers at startup unless explicitly disabled. A cold so400m load is
 #: ~29.7 s; paying it during boot is right, paying it on the operator's first
@@ -73,3 +74,7 @@ app.add_middleware(
 )
 
 app.include_router(aic_router, prefix="/api/aic")
+# The Round Workspace: the persistent authority for review state. Mounted on the
+# same prefix and the same process as retrieval, so a workspace search is the
+# same `aic_search` call the stateless route makes rather than a second engine.
+app.include_router(aic_workspace_router, prefix="/api/aic")

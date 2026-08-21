@@ -1,0 +1,1141 @@
+"""The Round Workspace: persistence, the review gates, and what they refuse.
+
+Two halves. The first is the module in isolation — does the state survive a
+restart, does a corrupt file fail closed, is ``machine`` really immutable. The
+second drives the HTTP surface against the same stub corpus the operator API
+tests use, because a gate that only holds in a unit test is a gate the operator
+never meets.
+"""
+
+from __future__ import annotations
+
+import json
+
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+
+from backend.aic import workspace as ws
+from backend.aic.corpus import Corpus, CorpusRow, save_corpus
+from backend.aic.service import AicSearchService, ArmSpec
+from backend.api import aic_routes
+
+
+@pytest.fixture(autouse=True)
+def workspace_root(tmp_path, monkeypatch):
+    """Every test gets its own tree. Nothing here touches ``runs/workspaces``."""
+    root = tmp_path / "workspaces"
+    monkeypatch.setenv(ws.WORKSPACE_ROOT_ENV, str(root))
+    return root
+
+
+def _slot(rank: int, video: str, frame: int, **extra) -> dict:
+    """One review slot in the shape ``loadMachineSlots`` produces."""
+    slot = {
+        "rank": rank,
+        "originalRank": rank,
+        "video_id": video,
+        "frame_id": frame,
+        "frame_ids": [frame],
+        "score": 1.0 / rank,
+        "arms": ["arm1"],
+        "arm_ranks": {"arm1": rank - 1},
+        "n": rank,
+        "pts_time": float(rank),
+        "shot_id": rank,
+        "title": "",
+        "youtube_url": "",
+        "thumbnail_url": "",
+        "keyframe_path": "",
+        "keyframe_url": "",
+        "keyframe_available": False,
+        "removed": False,
+        "machine": {
+            "frameId": frame,
+            "frameIds": [frame],
+            "n": rank,
+            "ptsTime": float(rank),
+            "keyframeUrl": "",
+            "keyframePath": "",
+            "keyframeAvailable": False,
+        },
+        "centerSuggestedFrameId": None,
+        "centerSuggestedMeta": None,
+        "approvedFrameId": None,
+        "approvalSource": None,
+        "collisionGroupId": None,
+    }
+    slot.update(extra)
+    return slot
+
+
+def _locked_query(query_type: str = "kis", slots: list[dict] | None = None) -> ws.RoundQuery:
+    query = ws.RoundQuery(query_id="query-p1-2-" + query_type, query_type=query_type)
+    query.locked = True
+    query.lock = {"snapshot_id": "snap-1", "degraded": False, "non_standard": False}
+    query.slots = slots if slots is not None else [_slot(1, "L21_V001", 100)]
+    return query
+
+
+# --------------------------------------------------------------------------- #
+# persistence — Phase A acceptance
+# --------------------------------------------------------------------------- #
+
+
+def test_a_saved_workspace_reloads_with_its_queries(workspace_root) -> None:
+    workspace = ws.create(name="round 1", operator="cuong")
+    workspace.queries["q1"] = ws.RoundQuery(query_id="q1", query_type="kis", search_text_vi="x")
+    ws.save(workspace)
+
+    reloaded = ws.load(workspace.workspace_id)
+    assert reloaded.name == "round 1"
+    assert reloaded.operator == "cuong"
+    assert reloaded.queries["q1"].search_text_vi == "x"
+
+
+def test_the_file_is_replaced_atomically_leaving_no_partial_state(workspace_root) -> None:
+    """A crashed write must leave the previous good file, not half of a new one."""
+    workspace = ws.create()
+    workspace.queries["q1"] = ws.RoundQuery(query_id="q1", query_type="kis")
+    ws.save(workspace)
+    good = ws.workspace_path(workspace.workspace_id).read_bytes()
+
+    # Fail *mid-serialisation*, after json.dump has already written bytes: a set
+    # is not JSON, and `dump` discovers that only once it reaches the value.
+    # This is the shape of a power cut — some bytes out, then nothing.
+    workspace.queries["q2"] = ws.RoundQuery(query_id="q2", query_type="kis")
+    workspace.config_snapshot = {"padding": "x" * 5000, "bad": {"unserialisable"}}
+    with pytest.raises(TypeError):
+        ws.save(workspace)
+
+    assert ws.workspace_path(workspace.workspace_id).read_bytes() == good
+    siblings = list(ws.workspace_dir(workspace.workspace_id).iterdir())
+    assert [p.name for p in siblings] == [ws.WORKSPACE_FILE]
+
+
+def test_an_unknown_schema_version_fails_closed_instead_of_migrating(workspace_root) -> None:
+    workspace = ws.create()
+    path = ws.workspace_path(workspace.workspace_id)
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    raw["schema_version"] = 99
+    path.write_text(json.dumps(raw), encoding="utf-8")
+
+    with pytest.raises(ws.WorkspaceCorrupt, match="schema_version"):
+        ws.load(workspace.workspace_id)
+
+
+def test_a_truncated_file_is_reported_not_half_parsed(workspace_root) -> None:
+    workspace = ws.create()
+    path = ws.workspace_path(workspace.workspace_id)
+    path.write_text('{"schema_version": 1, "queries": [', encoding="utf-8")
+
+    with pytest.raises(ws.WorkspaceCorrupt, match="not valid JSON"):
+        ws.load(workspace.workspace_id)
+
+
+def test_a_stale_revision_is_refused_rather_than_overwriting(workspace_root) -> None:
+    workspace = ws.create()
+    ws.save(workspace)
+    behind = ws.load(workspace.workspace_id)
+    ws.save(workspace)  # somebody else wrote first
+
+    with pytest.raises(ws.WorkspaceConflict, match="moved on"):
+        ws.save(behind, expected_revision=behind.revision - 1)
+
+
+def test_a_workspace_id_cannot_escape_its_directory() -> None:
+    with pytest.raises(ws.WorkspaceError, match="safe identifier"):
+        ws.workspace_dir("../../etc")
+
+
+def test_listing_reports_an_unreadable_workspace_instead_of_hiding_it(workspace_root) -> None:
+    good = ws.create(name="good")
+    bad = ws.create(name="bad")
+    ws.workspace_path(bad.workspace_id).write_text("{oops", encoding="utf-8")
+
+    rows = {row["workspace_id"]: row for row in ws.listing()}
+    assert rows[good.workspace_id]["readable"] is True
+    assert rows[bad.workspace_id]["readable"] is False
+
+
+def test_the_ledger_is_append_only_across_saves(workspace_root) -> None:
+    workspace = ws.create()
+    ws.append_ledger(workspace.workspace_id, {"kind": "lock", "query_id": "q1"})
+    ws.save(workspace)
+    ws.append_ledger(workspace.workspace_id, {"kind": "approval", "query_id": "q1"})
+
+    entries = ws.read_ledger(workspace.workspace_id)
+    assert [e["kind"] for e in entries] == ["lock", "approval"]
+
+
+# --------------------------------------------------------------------------- #
+# machine immutability
+# --------------------------------------------------------------------------- #
+
+
+def test_saving_a_reordered_list_is_allowed(workspace_root) -> None:
+    query = _locked_query(slots=[_slot(1, "V1", 10), _slot(2, "V1", 20)])
+    reordered = [query.slots[1], query.slots[0]]
+
+    ws.save_review(query, reordered, touched=True)
+
+    assert [s["originalRank"] for s in query.slots] == [2, 1]
+    assert query.human_touched is True
+
+
+def test_a_save_that_edits_a_machine_frame_is_refused_whole(workspace_root) -> None:
+    """The point of the three-value model: only ``approved`` is human-writable."""
+    query = _locked_query(slots=[_slot(1, "V1", 10), _slot(2, "V1", 20)])
+    tampered = [dict(query.slots[0]), dict(query.slots[1])]
+    tampered[0]["machine"] = {**tampered[0]["machine"], "frameId": 999}
+
+    with pytest.raises(ws.WorkspaceError, match="changed the machine frame"):
+        ws.save_review(query, tampered, touched=True)
+    assert query.slots[0]["machine"]["frameId"] == 10
+
+
+def test_a_save_that_drops_a_rank_is_refused(workspace_root) -> None:
+    query = _locked_query(slots=[_slot(1, "V1", 10), _slot(2, "V1", 20)])
+
+    with pytest.raises(ws.WorkspaceError, match="lost rank"):
+        ws.save_review(query, [query.slots[0]], touched=True)
+
+
+def test_approving_a_frame_does_not_touch_machine(workspace_root) -> None:
+    query = _locked_query(slots=[_slot(1, "V1", 10)])
+    approved = [dict(query.slots[0], approvedFrameId=44, approvalSource="center_suggestion")]
+
+    ws.save_review(query, approved, touched=True)
+
+    assert query.slots[0]["machine"]["frameId"] == 10
+    assert ws.export_frame_id(query.slots[0]) == 44
+
+
+# --------------------------------------------------------------------------- #
+# derived state
+# --------------------------------------------------------------------------- #
+
+
+def test_a_clean_kis_stays_needs_review_until_a_human_confirms(workspace_root) -> None:
+    """LOCKED is a badge; the query is still work until somebody says otherwise."""
+    query = _locked_query()
+
+    assert ws.query_blockers(query, mapped_only=True) == []
+    assert ws.query_state(query, mapped_only=True) == ws.NEEDS_REVIEW
+    assert "LOCKED" in ws.query_badges(query)
+    # And crucially: no mutation was needed to get here.
+    assert query.human_touched is False
+
+    query.human_review_confirmed = True
+    assert ws.query_state(query, mapped_only=True) == ws.REVIEWED
+    query.in_pack = True
+    assert ws.query_state(query, mapped_only=True) == ws.READY
+
+
+def test_duplicate_identities_are_counted_as_wasted_slots_not_groups() -> None:
+    slots = [_slot(1, "V1", 10), _slot(2, "V1", 10), _slot(3, "V1", 10), _slot(4, "V1", 20)]
+    # Three rows on one frame waste two slots.
+    assert ws.duplicate_slot_count(slots, "kis") == 2
+
+
+def test_an_excluded_row_stops_counting_as_a_duplicate() -> None:
+    slots = [_slot(1, "V1", 10), _slot(2, "V1", 10, removed=True)]
+    assert ws.duplicate_slot_count(slots, "kis") == 0
+
+
+def test_the_same_frame_id_in_two_videos_is_not_a_collision() -> None:
+    """Identity is the pair. ``L21_V004/3010`` and ``L30_V017/3010`` differ."""
+    slots = [_slot(1, "L21_V004", 3010), _slot(2, "L30_V017", 3010)]
+    assert ws.duplicate_slot_count(slots, "kis") == 0
+
+
+def test_trake_is_excluded_by_type_even_with_one_event() -> None:
+    """The rule is ``query.type``, never ``len(frame_ids) > 1``.
+
+    A one-event TRAKE has single-frame rows; typed the wrong way it would fall
+    into the KIS collision domain and a legitimate repeat would read as waste.
+    """
+    slots = [_slot(1, "V1", 10), _slot(2, "V1", 10)]
+    assert ws.duplicate_slot_count(slots, "trake") == 0
+    assert ws.duplicate_slot_count(slots, "kis") == 1
+
+
+def test_a_collision_blocks_review(workspace_root) -> None:
+    query = _locked_query(slots=[_slot(1, "V1", 10), _slot(2, "V1", 10)])
+    codes = [b.code for b in ws.query_blockers(query, mapped_only=True)]
+    assert "collision" in codes
+
+
+# --- Q&A binding ----------------------------------------------------------- #
+
+
+def _qa_query(video: str = "L21_V004", frame: int = 3010) -> ws.RoundQuery:
+    query = _locked_query("qa", slots=[_slot(1, video, frame)])
+    query.answer = "hai câu thơ"
+    query.answer_confirmation = {
+        "answer": "hai câu thơ",
+        "video_id": video,
+        "frame_id": frame,
+        "snapshot_id": "snap-1",
+        "confirmed_at": "2026-08-21T00:00:00+00:00",
+    }
+    return query
+
+
+def test_a_confirmed_qa_answer_is_ok() -> None:
+    assert ws.qa_status(_qa_query())[0] == "ok"
+
+
+def test_an_empty_qa_answer_blocks() -> None:
+    query = _qa_query()
+    query.answer = "  "
+    assert ws.qa_status(query)[0] == "missing"
+
+
+def test_changing_the_frame_of_rank_1_makes_the_answer_stale() -> None:
+    query = _qa_query()
+    query.slots[0]["approvedFrameId"] = 2986
+    status, message = ws.qa_status(query)
+    assert status == "stale"
+    assert "2986" in message
+
+
+def test_a_different_video_with_the_same_frame_id_is_still_stale() -> None:
+    """The case a ``frame_id``-only binding gets wrong.
+
+    Confirmed for ``L21_V004/3010``; rank 1 is now ``L30_V017/3010``. Same
+    number, different picture, different video — and the answer that was typed
+    about the first one has no claim on the second.
+    """
+    query = _qa_query(video="L21_V004", frame=3010)
+    query.slots[0]["video_id"] = "L30_V017"
+
+    status, message = ws.qa_status(query)
+    assert status == "stale"
+    assert "L30_V017" in message
+
+
+def test_editing_the_answer_makes_the_confirmation_stale() -> None:
+    query = _qa_query()
+    query.answer = "một câu thơ khác"
+    assert ws.qa_status(query)[0] == "stale"
+
+
+def test_a_new_snapshot_invalidates_the_confirmation() -> None:
+    query = _qa_query()
+    query.lock = {**query.lock, "snapshot_id": "snap-2"}
+    status, message = ws.qa_status(query)
+    assert status == "stale"
+    assert "discarded" in message
+
+
+def test_qa_status_is_not_applicable_to_kis() -> None:
+    assert ws.qa_status(_locked_query("kis"))[0] == "n/a"
+
+
+# --- TRAKE ----------------------------------------------------------------- #
+
+
+def _trake_query(n_events: int, widths: list[int]) -> ws.RoundQuery:
+    query = _locked_query("trake", slots=[])
+    query.n_events = n_events
+    query.events = [f"E{i}" for i in range(1, n_events + 1)]
+    query.slots = [
+        _slot(i + 1, "V1", 100 + i, frame_ids=[100 + i + j for j in range(width)])
+        for i, width in enumerate(widths)
+    ]
+    return query
+
+
+def test_a_trake_row_with_the_wrong_cardinality_is_an_error() -> None:
+    problems = ws.trake_problems(_trake_query(4, [4, 3]))
+    assert problems and "4 frame(s)" in problems[0]
+
+
+@pytest.mark.parametrize("n", [1, 4, 5])
+def test_a_complete_trake_tuple_of_any_width_is_valid(n) -> None:
+    assert ws.trake_problems(_trake_query(n, [n, n])) == []
+
+
+def test_moments_out_of_time_order_are_reported() -> None:
+    query = _trake_query(3, [3])
+    query.slots[0]["event_pts_times"] = [10.0, 5.0, 12.0]
+    problems = ws.trake_problems(query)
+    assert any("time order" in p for p in problems)
+
+
+def test_trake_problems_do_not_apply_to_kis() -> None:
+    assert ws.trake_problems(_locked_query("kis")) == []
+
+
+# --- mapped-only ----------------------------------------------------------- #
+
+
+def test_a_decoded_slot_blocks_when_the_round_is_mapped_only() -> None:
+    query = _locked_query(
+        slots=[_slot(1, "V1", 10, approvedFrameId=11, approvalSource="decoded_manual")]
+    )
+    codes = [b.code for b in ws.query_blockers(query, mapped_only=True)]
+    assert "mapped_only" in codes
+
+
+def test_the_same_slot_is_allowed_when_the_round_is_not_mapped_only() -> None:
+    query = _locked_query(
+        slots=[_slot(1, "V1", 10, approvedFrameId=11, approvalSource="decoded_manual")]
+    )
+    assert ws.query_blockers(query, mapped_only=False) == []
+
+
+def test_an_unreadable_policy_blocks_rather_than_assuming_permission() -> None:
+    """Fail closed. ``None`` is not "probably false"."""
+    query = _locked_query(
+        slots=[_slot(1, "V1", 10, approvedFrameId=11, approvalSource="decoded_manual")]
+    )
+    codes = [b.code for b in ws.query_blockers(query, mapped_only=None)]
+    assert "policy_unknown" in codes
+
+
+def test_a_non_standard_lock_can_never_be_clean() -> None:
+    query = _locked_query()
+    query.lock = {**query.lock, "non_standard": True}
+    codes = [b.code for b in ws.query_blockers(query, mapped_only=True)]
+    assert "non_standard" in codes
+
+
+def test_a_reopened_gate_drops_the_review_confirmation() -> None:
+    query = _locked_query()
+    query.human_review_confirmed = True
+    query.in_pack = True
+
+    assert ws.invalidate_review_confirmation(query, reason="collision") is True
+    assert query.human_review_confirmed is False
+    assert query.in_pack is False
+
+
+def test_discarding_a_lock_keeps_the_btc_source_and_drops_everything_else() -> None:
+    query = _locked_query("qa")
+    query.btc_source_text = "câu hỏi gốc"
+    query.answer = "đáp án"
+    query.answer_confirmation = {"answer": "đáp án"}
+    query.human_review_confirmed = True
+
+    ws.discard_lock(query)
+
+    assert query.btc_source_text == "câu hỏi gốc"
+    # The answer text survives (it is the operator's typing, not a claim about
+    # the ranking); the *confirmation* does not, because it named a snapshot.
+    assert query.answer == "đáp án"
+    assert query.answer_confirmation is None
+    assert query.slots == []
+    assert query.locked is False
+    assert query.search_state == ws.NOT_SEARCHED
+
+
+def test_round_counts_read_the_same_functions_review_does(workspace_root) -> None:
+    workspace = ws.create()
+    clean = _locked_query()
+    clean.query_id = "clean"
+    colliding = _locked_query(slots=[_slot(1, "V1", 10), _slot(2, "V1", 10)])
+    colliding.query_id = "colliding"
+    workspace.queries = {"clean": clean, "colliding": colliding}
+
+    counts = ws.round_counts(workspace, mapped_only=True)
+
+    assert counts["total"] == 2
+    assert counts["needs_review"] == 2
+    assert counts["locked_unreviewed"] == 2
+    assert counts["unresolved_collisions"] == 1
+
+
+# --------------------------------------------------------------------------- #
+# HTTP surface
+# --------------------------------------------------------------------------- #
+
+
+@pytest.fixture
+def tiny_corpus_dir(tmp_path):
+    rows = [
+        CorpusRow(
+            row=i,
+            video_id="L21_V001" if i < 30 else "L21_V002",
+            n=(i % 30) + 1,
+            frame_idx=1000 + (i % 30) * 25,
+            pts_time=float(i % 30),
+            shot_id=(i % 30) // 3,
+        )
+        for i in range(60)
+    ]
+    features = np.zeros((len(rows), 2), dtype=np.float32)
+    features[:, 0] = np.linspace(1.0, 0.5, len(rows))
+    out = tmp_path / "corpus"
+    save_corpus(Corpus(features=features, rows=rows), out)
+    return str(out)
+
+
+class _StubEncoder:
+    embed_space = "openai-clip-vit-b32"
+    handles_vietnamese = True
+    max_content_tokens = 8
+
+    def encode_one(self, text: str) -> np.ndarray:
+        return np.array([1.0, 0.0], dtype=np.float32)
+
+    def encode(self, texts: list[str]) -> np.ndarray:
+        return np.stack([self.encode_one(t) for t in texts])
+
+    def count_tokens(self, text: str) -> int:
+        return len(text.split())
+
+
+@pytest.fixture
+def client(tiny_corpus_dir, tmp_path, monkeypatch):
+    monkeypatch.setenv("AIC_WARMUP", "0")
+    monkeypatch.setattr("backend.aic.service.build_encoder", lambda kind, corpus: _StubEncoder())
+    media = tmp_path / "media-info"
+    media.mkdir()
+    for index, video_id in enumerate(("L21_V001", "L21_V002"), start=1):
+        (media / f"{video_id}.json").write_text(
+            json.dumps({"title": f"stub {video_id}", "watch_url": "", "thumbnail_url": ""}),
+            encoding="utf-8",
+        )
+    service = AicSearchService(
+        arms=(
+            ArmSpec(name="arm1", label="stub EN", corpus_dir=tiny_corpus_dir, query_source="en"),
+            ArmSpec(name="arm3", label="stub VI", corpus_dir=tiny_corpus_dir, query_source="vi"),
+        ),
+        media_dir=str(media),
+    )
+    import backend.aic_app as aic_app
+
+    monkeypatch.setattr(aic_app, "WARMUP_ON_STARTUP", False)
+    aic_routes.set_service(service)
+    with TestClient(aic_app.app) as test_client:
+        yield test_client
+    aic_routes.set_service(None)
+
+
+def _new_workspace(client) -> str:
+    response = client.post("/api/aic/workspaces", json={"name": "t", "operator": "op"})
+    assert response.status_code == 200
+    return response.json()["workspace_id"]
+
+
+def _paste(client, workspace_id: str, **kwargs) -> dict:
+    body = {
+        "query_id": "query-p1-2-kis",
+        "query_type": "kis",
+        "btc_source_text": "đàn hổ ở miền Nam",
+        "search_text_vi": "đàn hổ ở miền Nam",
+        # The stub deployment runs an English arm and a Vietnamese one, and the
+        # NMT is off by default. Supplying English keeps the fixture on the
+        # *non*-degraded path; the degraded path has tests of its own below.
+        "search_text_en": "tigers in southern Vietnam",
+    }
+    body.update(kwargs)
+    return client.post(f"/api/aic/workspace/{workspace_id}/query", json=body).json()
+
+
+def _query_of(view: dict, query_id: str) -> dict:
+    return next(q for q in view["queries"] if q["query_id"] == query_id)
+
+
+def test_config_publishes_the_round_policy_and_retrieval_profile(client) -> None:
+    """The frontend must not hard-code either. Both come from here."""
+    body = client.get("/api/aic/config").json()
+
+    assert body["round_policy"] == {"mapped_only": True}
+    # The arms the *running* service has, not a compiled-in list: this fixture
+    # deploys two, and a profile naming a third would 422 the first Search.
+    assert body["retrieval_profile"]["arms"] == ["arm1", "arm3"]
+    assert body["retrieval_profile"]["k"] == 3
+    assert body["retrieval_profile"]["top"] == 100
+
+
+def test_mapped_only_follows_the_environment_not_a_constant(client, monkeypatch) -> None:
+    monkeypatch.setenv("AIC_MAPPED_ONLY", "0")
+    assert client.get("/api/aic/config").json()["round_policy"]["mapped_only"] is False
+
+
+def test_a_pasted_query_needs_no_file(client) -> None:
+    workspace_id = _new_workspace(client)
+    view = _paste(client, workspace_id)
+
+    query = _query_of(view, "query-p1-2-kis")
+    assert query["state"] == ws.NOT_SEARCHED
+    assert query["btc_source_text"] == "đàn hổ ở miền Nam"
+    assert query["btc_source_sha256"]
+
+
+def test_a_pasted_query_survives_a_backend_restart(client, tiny_corpus_dir) -> None:
+    """The Phase A promise: authority is the file, not the process."""
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+
+    # A fresh read through the module — nothing in this process's memory.
+    reloaded = ws.load(workspace_id)
+    assert "query-p1-2-kis" in reloaded.queries
+
+
+def test_creating_the_same_query_twice_is_refused_unless_asked(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+
+    again = client.post(
+        f"/api/aic/workspace/{workspace_id}/query",
+        json={"query_id": "query-p1-2-kis", "query_type": "kis", "search_text_vi": "khác"},
+    )
+    assert again.status_code == 409
+
+    replaced = client.post(
+        f"/api/aic/workspace/{workspace_id}/query",
+        json={
+            "query_id": "query-p1-2-kis",
+            "query_type": "kis",
+            "search_text_vi": "khác",
+            "on_conflict": "replace",
+        },
+    )
+    assert replaced.status_code == 200
+    assert _query_of(replaced.json(), "query-p1-2-kis")["search_text_vi"] == "khác"
+
+
+def test_a_trake_paste_needs_at_least_one_event(client) -> None:
+    workspace_id = _new_workspace(client)
+    response = client.post(
+        f"/api/aic/workspace/{workspace_id}/query",
+        json={"query_id": "t1", "query_type": "trake", "search_text_vi": "x", "events": []},
+    )
+    assert response.status_code == 422
+
+
+# --- import ---------------------------------------------------------------- #
+
+_IMPORT_FILES = [
+    {"filename": "query-p1-2-kis.txt", "content": "đàn hổ ở miền Nam\n"},
+    {"filename": "query-p1-19-qa.txt", "content": "Hai câu thơ đó là gì?\n"},
+    {
+        "filename": "query-p1-16-trake.txt",
+        "content": "Đoạn video múa lân:\nE1: một.\nE2: hai.\nE3: ba.\nE4: bốn.\n",
+    },
+    {"filename": "query-p1-18-trake.txt", "content": "E1: a.\nE2: b.\nE2: c.\nE4: d.\n"},
+    {"filename": "readme.md", "content": "not a query"},
+]
+
+
+def test_import_previews_every_file_before_committing_anything(client) -> None:
+    workspace_id = _new_workspace(client)
+    body = client.post(
+        f"/api/aic/workspace/{workspace_id}/import",
+        json={"files": _IMPORT_FILES, "commit": False},
+    ).json()
+
+    assert body["committed"] is False
+    assert len(body["verdicts"]) == len(_IMPORT_FILES)
+    assert body["rejected"] == 2
+    # Nothing entered the workspace.
+    assert client.get(f"/api/aic/workspace/{workspace_id}").json()["queries"] == []
+
+
+def test_import_commits_the_valid_files_and_names_the_rest(client) -> None:
+    workspace_id = _new_workspace(client)
+    body = client.post(
+        f"/api/aic/workspace/{workspace_id}/import",
+        json={"files": _IMPORT_FILES, "commit": True},
+    ).json()
+
+    assert sorted(body["imported"]) == [
+        "query-p1-16-trake",
+        "query-p1-19-qa",
+        "query-p1-2-kis",
+    ]
+    bad = {v["filename"]: v for v in body["verdicts"] if not v["ok"]}
+    assert bad["query-p1-18-trake.txt"]["code"] == "MALFORMED_TRAKE"
+    assert bad["readme.md"]["code"] == "INVALID_EXTENSION"
+
+
+def test_an_imported_trake_carries_the_event_count_from_the_file(client) -> None:
+    workspace_id = _new_workspace(client)
+    client.post(
+        f"/api/aic/workspace/{workspace_id}/import",
+        json={"files": [_IMPORT_FILES[2]], "commit": True},
+    )
+    view = client.get(f"/api/aic/workspace/{workspace_id}").json()
+
+    query = _query_of(view, "query-p1-16-trake")
+    assert query["n_events"] == 4
+    assert query["state"] == ws.NOT_SEARCHED
+
+
+def test_import_never_silently_overwrites_an_existing_query(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+
+    body = client.post(
+        f"/api/aic/workspace/{workspace_id}/import",
+        json={"files": [_IMPORT_FILES[0]], "commit": True},
+    ).json()
+
+    assert body["conflicts"] == ["query-p1-2-kis"]
+    assert body["imported"] == []
+    verdict = body["verdicts"][0]
+    assert verdict["conflict"] == "exists"
+
+
+def test_import_replaces_only_when_the_operator_named_the_query(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+
+    body = client.post(
+        f"/api/aic/workspace/{workspace_id}/import",
+        json={
+            "files": [_IMPORT_FILES[0]],
+            "commit": True,
+            "replace": ["query-p1-2-kis"],
+        },
+    ).json()
+
+    assert body["replaced"] == ["query-p1-2-kis"]
+
+
+# --- search, lock, review -------------------------------------------------- #
+
+
+def _search(client, workspace_id: str, query_id: str = "query-p1-2-kis") -> dict:
+    return client.post(f"/api/aic/workspace/{workspace_id}/query/{query_id}/search", json={}).json()
+
+
+def test_search_stores_the_machine_result_on_the_query(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+
+    query = _query_of(_search(client, workspace_id), "query-p1-2-kis")
+
+    assert query["state"] == ws.MACHINE_RESULT
+    assert query["search_meta"]["snapshot_id"]
+    assert query["locked"] is False
+    # The results are held server-side; the view does not repeat them.
+    assert "results" not in query["search_meta"]
+    assert ws.load(workspace_id).queries["query-p1-2-kis"].search_meta["results"]
+
+
+def test_lock_is_refused_when_a_slot_claims_a_frame_the_engine_never_returned(client) -> None:
+    """Forgery check: ``loadMachineSlots`` is wired, but it is also verified."""
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    stored = ws.load(workspace_id).queries["query-p1-2-kis"].search_meta["results"]
+
+    slots = [
+        _slot(r["rank"], r["video_id"], r["frame_id"], frame_ids=r["frame_ids"]) for r in stored
+    ]
+    slots[0]["machine"] = {**slots[0]["machine"], "frameId": 424242}
+
+    response = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/lock", json={"slots": slots}
+    )
+    assert response.status_code == 422
+    assert "not something a client may author" in response.json()["detail"]
+
+
+def _lock(client, workspace_id: str, query_id: str = "query-p1-2-kis", **kwargs) -> dict:
+    stored = ws.load(workspace_id).queries[query_id].search_meta["results"]
+    slots = [
+        _slot(r["rank"], r["video_id"], r["frame_id"], frame_ids=r["frame_ids"]) for r in stored
+    ]
+    body = {"slots": slots}
+    body.update(kwargs)
+    response = client.post(f"/api/aic/workspace/{workspace_id}/query/{query_id}/lock", json=body)
+    assert response.status_code == 200, response.json()
+    return response.json()
+
+
+def test_locking_freezes_the_ranking_and_leaves_the_query_needing_review(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+
+    query = _query_of(_lock(client, workspace_id), "query-p1-2-kis")
+
+    assert query["locked"] is True
+    assert "LOCKED" in query["badges"]
+    assert query["state"] == ws.NEEDS_REVIEW
+    assert all(s["machine"] is not None for s in query["slots"])
+    kinds = [
+        e["kind"] for e in client.get(f"/api/aic/workspace/{workspace_id}/ledger").json()["entries"]
+    ]
+    assert "lock" in kinds
+
+
+def test_searching_a_locked_query_is_refused(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    _lock(client, workspace_id)
+
+    response = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/search", json={}
+    )
+    assert response.status_code == 409
+    assert "Discard the lock" in response.json()["detail"]
+
+
+def test_editing_the_search_text_of_a_locked_query_is_refused(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    _lock(client, workspace_id)
+
+    response = client.patch(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis",
+        json={"search_text_vi": "một truy vấn khác"},
+    )
+    assert response.status_code == 409
+
+
+def test_discarding_a_lock_returns_the_query_to_not_searched(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    _lock(client, workspace_id)
+
+    view = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/discard-lock", json={}
+    ).json()
+
+    query = _query_of(view, "query-p1-2-kis")
+    assert query["locked"] is False
+    assert query["state"] == ws.NOT_SEARCHED
+    assert query["slots"] == []
+
+
+def test_marking_reviewed_needs_no_mutation_at_all(client) -> None:
+    """A KIS the engine got right is confirmed, not fiddled with.
+
+    ``HUMAN_REVIEW_CONFIRMED`` is a separate thing from ``HUMAN_TOUCHED``
+    precisely so nobody has to approve a row they were already happy with just
+    to turn a gate green.
+    """
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    _lock(client, workspace_id)
+
+    view = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/confirm-review",
+        json={"confirmed": True},
+    ).json()
+
+    query = _query_of(view, "query-p1-2-kis")
+    assert query["state"] == ws.REVIEWED
+    assert query["human_touched"] is False
+    assert query["human_review_confirmed"] is True
+
+
+def test_a_mutation_that_reopens_a_gate_sends_the_query_back_to_needs_review(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    view = _lock(client, workspace_id)
+    client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/confirm-review",
+        json={"confirmed": True},
+    )
+
+    # Approve rank 2 onto rank 1's identity: a collision the human just made.
+    slots = _query_of(view, "query-p1-2-kis")["slots"]
+    slots[1] = {
+        **slots[1],
+        "video_id": slots[0]["video_id"],
+        "approvedFrameId": slots[0]["frame_id"],
+        "approvalSource": "group_reassignment",
+    }
+    # The machine record must travel unchanged; only `approved` moves.
+    slots[1]["machine"] = _query_of(view, "query-p1-2-kis")["slots"][1]["machine"]
+
+    after = client.put(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/review",
+        json={"slots": slots, "kind": "approval", "source": "group_reassignment"},
+    )
+    assert after.status_code == 200, after.json()
+    query = _query_of(after.json(), "query-p1-2-kis")
+    assert query["state"] == ws.NEEDS_REVIEW
+    assert query["human_review_confirmed"] is False
+    assert any(b["code"] == "collision" for b in query["blockers"])
+
+
+def test_confirming_a_query_that_still_has_blockers_is_refused(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id, query_id="query-p1-19-qa", query_type="qa")
+    _search(client, workspace_id, "query-p1-19-qa")
+    _lock(client, workspace_id, "query-p1-19-qa")
+
+    response = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-19-qa/confirm-review",
+        json={"confirmed": True},
+    )
+    assert response.status_code == 409
+    assert "empty answer scores 0" in response.json()["detail"]
+
+
+def test_a_qa_answer_confirms_against_rank_1_identity(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id, query_id="query-p1-19-qa", query_type="qa")
+    _search(client, workspace_id, "query-p1-19-qa")
+    view = _lock(client, workspace_id, "query-p1-19-qa")
+    rank1 = _query_of(view, "query-p1-19-qa")["slots"][0]
+
+    after = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-19-qa/answer",
+        json={"answer": "hai câu thơ", "confirm": True},
+    ).json()
+
+    query = _query_of(after, "query-p1-19-qa")
+    assert query["qa_status"] == "ok"
+    assert query["answer_confirmation"]["video_id"] == rank1["video_id"]
+    assert query["answer_confirmation"]["frame_id"] == rank1["frame_id"]
+    assert query["answer_confirmation"]["snapshot_id"] == query["lock"]["snapshot_id"]
+
+
+def test_an_answer_over_the_official_ceiling_is_refused(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id, query_id="query-p1-19-qa", query_type="qa")
+    response = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-19-qa/answer",
+        json={"answer": "x" * 101},
+    )
+    assert response.status_code == 422
+
+
+def test_the_review_endpoint_refuses_a_stale_revision(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    view = _lock(client, workspace_id)
+
+    response = client.put(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/review",
+        json={
+            "slots": _query_of(view, "query-p1-2-kis")["slots"],
+            "kind": "rank",
+            "revision": view["revision"] - 5,
+        },
+    )
+    assert response.status_code == 409
+
+
+# --- degraded retrieval ---------------------------------------------------- #
+
+
+def test_a_query_with_no_english_comes_back_degraded_and_cannot_be_locked(client) -> None:
+    """P0-4: one arm down is not a reason to freeze an answer.
+
+    The stub deployment runs an English arm and a Vietnamese one with the NMT
+    off, so a Vietnamese-only query really does lose an arm — the same shape as
+    a tower failing to load on the night.
+    """
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id, search_text_en="")
+    view = _search(client, workspace_id)
+
+    query = _query_of(view, "query-p1-2-kis")
+    assert query["state"] == ws.MACHINE_RESULT_DEGRADED
+    assert "DEGRADED" in query["badges"]
+
+    stored = ws.load(workspace_id).queries["query-p1-2-kis"].search_meta["results"]
+    slots = [
+        _slot(r["rank"], r["video_id"], r["frame_id"], frame_ids=r["frame_ids"]) for r in stored
+    ]
+    refused = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/lock", json={"slots": slots}
+    )
+    assert refused.status_code == 409
+    assert "degraded run" in refused.json()["detail"]
+
+
+def test_debug_lock_is_the_only_way_through_and_it_marks_the_query_forever(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id, search_text_en="")
+    _search(client, workspace_id)
+
+    view = _lock(client, workspace_id, debug_lock=True)
+
+    query = _query_of(view, "query-p1-2-kis")
+    assert query["locked"] is True
+    assert "NON-STANDARD" in query["badges"]
+    assert "DEGRADED" in query["badges"]
+    # And it can never be clean, so it can never reach the pack.
+    assert any(b["code"] == "non_standard" for b in query["blockers"])
+    refused = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/confirm-review",
+        json={"confirmed": True},
+    )
+    assert refused.status_code == 409
+
+
+def test_an_advanced_search_marks_the_ranking_non_standard(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    view = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/search",
+        json={"advanced": True, "k": 17},
+    ).json()
+
+    query = _query_of(view, "query-p1-2-kis")
+    assert query["search_meta"]["non_standard"] is True
+    assert query["search_meta"]["profile_used"]["k"] == 17
+
+    locked = _lock(client, workspace_id)
+    assert "NON-STANDARD" in _query_of(locked, "query-p1-2-kis")["badges"]
+
+
+# --- freeze / pack --------------------------------------------------------- #
+
+
+@pytest.fixture
+def one_query_round(tmp_path, monkeypatch):
+    """Install a one-query official manifest so a one-query pack can be complete.
+
+    In production these two facts come from the environment and default to
+    ``data/eval/query_manifest_btc.jsonl`` / 100. A test that wants a pack to
+    reach ``upload_ready`` has to install its fixture manifest deliberately —
+    since R4-01 no manifest is official merely by being passed in the request.
+    """
+    path = tmp_path / "manifest.jsonl"
+    path.write_text(
+        json.dumps({"query_id": "query-p1-2-kis", "type": "kis"}) + "\n", encoding="utf-8"
+    )
+    monkeypatch.setattr(aic_routes, "REPO_ROOT", tmp_path.resolve())
+    monkeypatch.setattr(aic_routes, "OFFICIAL_MANIFEST", path)
+    monkeypatch.setattr(aic_routes, "EXPECTED_QUERY_COUNT", 1)
+    return path
+
+
+def test_freeze_is_refused_when_the_pack_is_short_of_the_manifest(client) -> None:
+    """The default round expects 100 queries; a one-query pack is not coverage."""
+    workspace_id = _new_workspace(client)
+    _reviewed_and_packed(client, workspace_id)
+
+    response = client.post(f"/api/aic/workspace/{workspace_id}/freeze", json={})
+    assert response.status_code == 409
+    assert "coverage is 1/100" in response.json()["detail"]
+
+
+def test_freeze_is_refused_while_a_query_is_unreviewed(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    _lock(client, workspace_id)
+
+    response = client.post(f"/api/aic/workspace/{workspace_id}/freeze", json={})
+    assert response.status_code == 409
+    assert "pack is empty" in response.json()["detail"]
+
+
+def test_a_query_cannot_enter_the_pack_before_it_is_reviewed(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    _lock(client, workspace_id)
+
+    response = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/pack", json={"in_pack": True}
+    )
+    assert response.status_code == 409
+    assert "REVIEWED" in response.json()["detail"]
+
+
+def _reviewed_and_packed(client, workspace_id: str) -> dict:
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    _lock(client, workspace_id)
+    client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/confirm-review",
+        json={"confirmed": True},
+    )
+    return client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/pack",
+        json={"in_pack": True},
+    ).json()
+
+
+def test_freeze_writes_the_reviewed_rows_and_hashes_them_server_side(
+    client, one_query_round
+) -> None:
+    """U3: the ``--expect-ranked-sha256`` value is computed here, never in a browser."""
+    workspace_id = _new_workspace(client)
+    _reviewed_and_packed(client, workspace_id)
+
+    view = client.post(f"/api/aic/workspace/{workspace_id}/freeze", json={"note": "t"})
+    assert view.status_code == 200, view.json()
+    freeze = view.json()["freeze"]
+
+    assert len(freeze["reviewed_sha256"]) == 64
+    from pathlib import Path
+
+    from backend.aic import official
+
+    assert official.sha256_file(Path(freeze["ranked_csv"])) == freeze["reviewed_sha256"]
+    assert Path(freeze["freeze_json"]).exists()
+
+
+def test_pack_refuses_a_sha_that_is_not_the_frozen_one(client, one_query_round) -> None:
+    workspace_id = _new_workspace(client)
+    _reviewed_and_packed(client, workspace_id)
+    client.post(f"/api/aic/workspace/{workspace_id}/freeze", json={})
+
+    response = client.post(
+        f"/api/aic/workspace/{workspace_id}/pack",
+        json={"expect_reviewed_sha256": "0" * 64, "require_complete": False},
+    )
+    assert response.status_code == 409
+    assert "freeze again" in response.json()["detail"]
+
+
+def test_pack_refuses_when_the_frozen_rows_changed_on_disk(client, one_query_round) -> None:
+    workspace_id = _new_workspace(client)
+    _reviewed_and_packed(client, workspace_id)
+    view = client.post(f"/api/aic/workspace/{workspace_id}/freeze", json={}).json()
+    from pathlib import Path
+
+    Path(view["freeze"]["ranked_csv"]).write_text("tampered\n", encoding="utf-8")
+
+    response = client.post(
+        f"/api/aic/workspace/{workspace_id}/pack",
+        json={
+            "expect_reviewed_sha256": view["freeze"]["reviewed_sha256"],
+            "require_complete": False,
+        },
+    )
+    assert response.status_code == 409
+    assert "nobody approved" in response.json()["detail"]
+
+
+def test_pack_refuses_when_a_query_was_unpicked_after_the_freeze(client, one_query_round) -> None:
+    workspace_id = _new_workspace(client)
+    _reviewed_and_packed(client, workspace_id)
+    view = client.post(f"/api/aic/workspace/{workspace_id}/freeze", json={}).json()
+    client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/pack", json={"in_pack": False}
+    )
+
+    response = client.post(
+        f"/api/aic/workspace/{workspace_id}/pack",
+        json={
+            "expect_reviewed_sha256": view["freeze"]["reviewed_sha256"],
+            "require_complete": False,
+        },
+    )
+    assert response.status_code == 409
+    assert "changed since the freeze" in response.json()["detail"]
+
+
+def test_a_new_freeze_clears_the_previous_submission_card(client, one_query_round) -> None:
+    """Otherwise the ZIP on screen belongs to the state before the last fixes."""
+    workspace_id = _new_workspace(client)
+    _reviewed_and_packed(client, workspace_id)
+    first = client.post(f"/api/aic/workspace/{workspace_id}/freeze", json={}).json()
+    assert first["submission"] is None
+
+    second = client.post(f"/api/aic/workspace/{workspace_id}/freeze", json={}).json()
+    assert second["submission"] is None
+    assert second["freeze"]["reviewed_sha256"] == first["freeze"]["reviewed_sha256"]

@@ -110,10 +110,18 @@ async def aic_config() -> AicConfigResponse:
     showed as "correct", which is the one moment an operator most needs the
     two to agree.
     """
+    # Imported here rather than at module scope: aic_workspace_routes imports
+    # this module for OFFICIAL_MANIFEST, and a top-level import would close the
+    # cycle. Both functions read constants only, so the call is still cheap
+    # enough to keep this route answerable mid-export.
+    from backend.api.aic_workspace_routes import retrieval_profile, round_policy
+
     return AicConfigResponse(
         official_manifest=OFFICIAL_MANIFEST.as_posix(),
         expected_queries=EXPECTED_QUERY_COUNT,
         official_manifest_sha256_pin=OFFICIAL_MANIFEST_SHA256_PIN or "",
+        round_policy=round_policy(),
+        retrieval_profile=retrieval_profile(),
     )
 
 
