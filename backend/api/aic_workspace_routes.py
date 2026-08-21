@@ -166,10 +166,18 @@ def _query_view(query: ws.RoundQuery, *, mapped_only: bool | None) -> QueryView:
         ],
         search_state=query.search_state,
         search_error=query.search_error,
-        # The raw results are the biggest thing in the record and the UI does
-        # not render them once a lock exists — the slots carry everything then.
-        # Stripped here rather than never stored: the lock verifies against them.
-        search_meta={k: v for k, v in query.search_meta.items() if k != "results"},
+        # The raw results are the biggest thing in the record. They travel while
+        # the query is unlocked, because that is when the UI needs them — the
+        # machine-only table on the MACHINE_RESULT screen renders them, and
+        # ``loadMachineSlots`` turns them into review slots at LOCK. Once a lock
+        # exists the slots carry everything, so they are dropped: sending a
+        # second copy of every ranking on every poll is how a 24-query round
+        # turns into a multi-megabyte response.
+        search_meta=(
+            {k: v for k, v in query.search_meta.items() if k != "results"}
+            if query.locked
+            else dict(query.search_meta)
+        ),
         locked=query.locked,
         lock=query.lock,
         slots=query.slots,

@@ -713,9 +713,19 @@ def test_search_stores_the_machine_result_on_the_query(client) -> None:
     assert query["state"] == ws.MACHINE_RESULT
     assert query["search_meta"]["snapshot_id"]
     assert query["locked"] is False
-    # The results are held server-side; the view does not repeat them.
-    assert "results" not in query["search_meta"]
-    assert ws.load(workspace_id).queries["query-p1-2-kis"].search_meta["results"]
+    # While the query is unlocked the ranking travels: the machine-only table
+    # renders it, and it is what ``loadMachineSlots`` turns into review slots at
+    # LOCK. Both copies exist, and they are the same ranking.
+    stored = ws.load(workspace_id).queries["query-p1-2-kis"].search_meta["results"]
+    assert stored
+    assert query["search_meta"]["results"] == stored
+
+    # Once locked, the slots carry everything and the raw ranking stops being
+    # sent — a second copy of every ranking on every response is how a 24-query
+    # round turns into a multi-megabyte poll.
+    locked = _query_of(_lock(client, workspace_id), "query-p1-2-kis")
+    assert locked["locked"] is True
+    assert "results" not in locked["search_meta"]
 
 
 def test_lock_is_refused_when_a_slot_claims_a_frame_the_engine_never_returned(client) -> None:

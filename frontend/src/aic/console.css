@@ -1,0 +1,680 @@
+/*
+ * The operator console's own stylesheet — Nocturne tokens, scoped.
+ *
+ * Everything lives under `.aic-root` rather than `:root` on purpose. This
+ * bundle ships two apps (`main.tsx` picks one by path), and the generic W1–W4
+ * demo has its own light Glassline palette in `index.css` that uses several of
+ * the same variable names (`--color-surface`, `--color-neutral`). Putting a
+ * dark palette on `:root` would repaint that app from underneath.
+ *
+ * Tokens copied verbatim from
+ * `docs/Design/aic_operator_v2/design/_ds/nocturne-…/styles.css`, which the
+ * design handoff names as the only source for colour and spacing: the
+ * prototype contains no loose hex values and neither does this file below the
+ * token block.
+ *
+ * Why a stylesheet at all, in a Tailwind project: the console is a dense
+ * instrument panel measured in single pixels (44px strips, 5px row padding,
+ * 16:9 thumbnails at three fixed sizes) and its colours are semantic states,
+ * not utilities. Written as utility strings, every gate chip would be fifteen
+ * classes and the difference between "passing" and "blocking" would be
+ * invisible in the markup.
+ */
+
+.aic-root {
+  --color-bg: #161826;
+  --color-surface: #232532;
+  --color-text: #e9e9ed;
+  --color-accent: #9184d9;
+  --color-accent-2: #a7a1db;
+  --color-divider: color-mix(in srgb, #e9e9ed 16%, transparent);
+
+  --color-neutral-100: #f3f5fe;
+  --color-neutral-200: #e4e7f5;
+  --color-neutral-300: #cfd3e5;
+  --color-neutral-400: #b2b6ca;
+  --color-neutral-500: #9397ab;
+  --color-neutral-600: #75798c;
+  --color-neutral-700: #595d6c;
+  --color-neutral-800: #3f424d;
+  --color-neutral-900: #292b31;
+
+  --color-accent-100: #f5f4ff;
+  --color-accent-200: #e7e5fe;
+  --color-accent-300: #d2cefd;
+  --color-accent-400: #b5abfc;
+  --color-accent-500: #968ae0;
+  --color-accent-600: #796cbf;
+  --color-accent-700: #5d5294;
+  --color-accent-800: #423a6a;
+  --color-accent-900: #2b2741;
+
+  --font-heading: "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --space-1: 2.8px;
+  --space-2: 5.6px;
+  --space-3: 8.4px;
+  --space-4: 11.2px;
+  --space-6: 16.8px;
+  --space-8: 22.4px;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 14px;
+
+  --shadow-sm: 0 0 0 1px #3f424d;
+  --shadow-md:
+    0 0 0 1px #595d6c, 0 6px 18px rgba(0, 0, 0, 0.55);
+  --shadow-lg:
+    0 0 0 1px #9397ab, 0 16px 40px rgba(0, 0, 0, 0.65);
+
+  /* Thumbnail sizes — three steps, 16:9 throughout (F8). The slider changes
+     the size, never the column count, so a row never reflows under the
+     operator's cursor. */
+  --thumb-w: 92px;
+
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.55;
+  height: 100vh;
+  display: flex;
+  overflow: hidden;
+}
+
+.aic-root *,
+.aic-root *::before,
+.aic-root *::after {
+  box-sizing: border-box;
+}
+
+.aic-root h1,
+.aic-root h2,
+.aic-root h3,
+.aic-root h4 {
+  font-family: var(--font-heading);
+  font-weight: 500;
+  line-height: 1.12;
+  margin: 0;
+}
+
+.aic-root :focus {
+  outline: none;
+}
+.aic-root :focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.aic-root ::selection {
+  background: color-mix(in srgb, var(--color-accent) 30%, transparent);
+}
+
+/* Every identifier, hash, frame number and count is mono with tabular figures:
+   in a dense table those are the values an operator compares down a column. */
+.aic-root .mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* — shell ————————————————————————————————————————————————— */
+
+.aic-rail {
+  width: 56px;
+  flex: none;
+  background: var(--color-neutral-900);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 0;
+  gap: 4px;
+}
+.aic-rail-btn {
+  position: relative;
+  width: 48px;
+  height: 46px;
+  border: 0;
+  background: transparent;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--color-neutral-500);
+  cursor: pointer;
+}
+/* The rail is labelled. An icon-only rail is guessable in daylight and a
+   coin-toss at 2am, and the destination of a click is not a thing to guess
+   on the night a round is submitted. */
+.aic-rail-label {
+  font-size: 9px;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+.aic-rail-key {
+  position: absolute;
+  bottom: 1px;
+  right: 3px;
+  font-size: 8px;
+  color: var(--color-neutral-600, var(--color-neutral-500));
+  opacity: 0.7;
+}
+.aic-rail-btn:hover:not(:disabled) {
+  color: var(--color-neutral-300);
+  background: color-mix(in srgb, var(--color-text) 7%, transparent);
+}
+.aic-rail-btn[aria-current="page"] {
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+.aic-rail-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.aic-rail-badge {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  min-width: 16px;
+  padding: 0 3px;
+  border-radius: 8px;
+  background: var(--color-accent);
+  color: var(--color-bg);
+  font-size: 9px;
+  line-height: 14px;
+  text-align: center;
+}
+
+.aic-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.aic-header {
+  height: 56px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  background: var(--color-surface);
+}
+.aic-content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 16px 20px;
+}
+.aic-footer {
+  height: 40px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  font-size: 11px;
+  color: var(--color-neutral-500);
+  box-shadow: inset 0 1px 0 var(--color-divider);
+}
+
+/* — gate strip ———————————————————————————————————————————— */
+
+.aic-gate {
+  flex: none;
+  background: var(--color-bg);
+  box-shadow: inset 0 -1px 0 var(--color-divider);
+}
+.aic-gate-row {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  flex-wrap: wrap;
+}
+.aic-gate-row + .aic-gate-row {
+  box-shadow: inset 0 1px 0 var(--color-divider);
+}
+.aic-gate-label {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-neutral-500);
+}
+
+/* Three chip states, and they must never be confused. A passing chip is quiet
+   surface; a blocking chip carries the accent as a ring and a dot; a chip that
+   does not apply is quiet *and* excluded from the n/m count, because a gate
+   that cannot fail is not a gate this query has to pass. */
+.aic-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  font-size: 11px;
+  background: var(--color-surface);
+  color: var(--color-neutral-300);
+}
+.aic-chip-blocked {
+  background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+  color: var(--color-accent-200);
+}
+.aic-chip-na {
+  color: var(--color-neutral-400);
+}
+.aic-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  flex: none;
+}
+.aic-tick {
+  width: 11px;
+  height: 11px;
+  flex: none;
+  color: var(--color-neutral-400);
+}
+
+/* — controls —————————————————————————————————————————————— */
+
+.aic-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  font-family: var(--font-heading);
+  font-weight: 500;
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--color-text);
+  background: transparent;
+  border: 1px solid var(--color-divider);
+  padding: 6px 11px;
+  border-radius: var(--radius-md);
+}
+.aic-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-text) 7%, transparent);
+}
+/* A blocked action is visibly blocked *before* it is pressed. Every disabled
+   control in this console carries a `title` naming what is still red — the
+   thing that must never happen is a bright button that reports a failure
+   only after the click. */
+.aic-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.aic-btn-primary {
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+.aic-btn-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+.aic-btn-danger {
+  color: var(--color-accent-200);
+  border-color: var(--color-accent-700);
+}
+.aic-btn-sm {
+  padding: 3px 7px;
+  font-size: 11px;
+}
+
+.aic-input {
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 9px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--color-text);
+  caret-color: var(--color-accent);
+  background: var(--color-bg);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-md);
+}
+.aic-input:focus-visible {
+  border-color: var(--color-accent);
+  outline-offset: 0;
+}
+.aic-input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+textarea.aic-input {
+  resize: vertical;
+  line-height: 1.5;
+}
+.aic-field > label {
+  display: block;
+  font-size: 11px;
+  margin-bottom: 4px;
+  color: var(--color-neutral-400);
+}
+
+.aic-seg {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-md);
+}
+.aic-seg button {
+  border: 0;
+  background: transparent;
+  color: var(--color-neutral-300);
+  font: inherit;
+  font-size: 12px;
+  padding: 5px 12px;
+  cursor: pointer;
+}
+.aic-seg button + button {
+  border-left: 1px solid var(--color-divider);
+}
+.aic-seg button[aria-pressed="true"] {
+  color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+.aic-tag {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  padding: 2px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.aic-tag-accent {
+  background: var(--color-accent-800);
+  color: var(--color-accent-100);
+}
+.aic-tag-neutral {
+  background: var(--color-neutral-800);
+  color: var(--color-neutral-100);
+}
+.aic-tag-outline {
+  border: 1px solid var(--color-accent);
+  color: var(--color-accent);
+}
+.aic-tag-ready {
+  background: var(--color-accent-400);
+  color: var(--color-bg);
+}
+
+.aic-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+.aic-card-title {
+  font-family: var(--font-heading);
+  font-weight: 500;
+  font-size: 13px;
+}
+.aic-kicker {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-neutral-500);
+}
+
+/* — dense table ——————————————————————————————————————————— */
+
+.aic-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.aic-table th {
+  text-align: left;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-neutral-500);
+  padding: 6px 16px;
+  position: sticky;
+  top: 0;
+  background: var(--color-bg);
+  box-shadow: inset 0 -1px 0 var(--color-divider);
+  z-index: 1;
+}
+/* 5px 16px is the 1c row: the whole point of this screen is seeing many
+   candidates at once, and a comfortable 12px row costs about eight of them. */
+.aic-table td {
+  padding: 5px 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-text) 8%, transparent);
+  vertical-align: middle;
+}
+.aic-table tbody tr:hover {
+  background: color-mix(in srgb, var(--color-text) 4%, transparent);
+}
+.aic-table tbody tr[data-focused="true"] {
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+.aic-table tbody tr[data-removed="true"] td {
+  opacity: 0.42;
+}
+
+/* 16:9, always. A 3:2 crop of a 16:9 keyframe removes the left and right
+   edges of the frame, which is exactly where the thing being searched for
+   tends to be. */
+.aic-thumb {
+  width: var(--thumb-w);
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  background: var(--color-neutral-900);
+  display: block;
+  flex: none;
+}
+.aic-thumb-missing {
+  width: var(--thumb-w);
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-sm);
+  background: var(--color-neutral-900);
+  box-shadow: inset 0 0 0 1px var(--color-divider);
+  display: grid;
+  place-items: center;
+  font-size: 9px;
+  color: var(--color-neutral-600);
+  flex: none;
+}
+
+/* — the three-value tokens ————————————————————————————————— */
+
+/* M / S / A are three tokens, not three columns of numbers: an operator reads
+   "the engine said 2986, centring proposes 3010, a person chose 3010" in one
+   glance and never has to work out which column meant which. */
+.aic-msa {
+  display: inline-flex;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+}
+.aic-m {
+  color: var(--color-neutral-500);
+}
+.aic-s {
+  color: var(--color-accent-300);
+}
+.aic-a {
+  color: var(--color-accent-100);
+}
+
+.aic-drawer {
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+  box-shadow: inset 0 0 0 1px var(--color-divider);
+}
+
+.aic-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+  color: var(--color-accent-200);
+}
+.aic-banner-quiet {
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-divider);
+  color: var(--color-neutral-300);
+}
+
+.aic-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  min-width: 0;
+}
+/* A metric that is *work to do* carries the accent ring. Zero is quiet. */
+.aic-metric[data-work="true"] {
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+.aic-metric-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 19px;
+  line-height: 1.1;
+}
+.aic-metric-label {
+  font-size: 10px;
+  color: var(--color-neutral-500);
+}
+
+/* — query map ————————————————————————————————————————————— */
+
+.aic-map {
+  display: grid;
+  gap: 4px;
+  /* Cells stay at least 36px, so the grid reflows by column count rather than
+     shrinking below a clickable size. The number of queries is whatever the
+     round says it is; nothing here assumes 30 or 81. */
+  grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+}
+.aic-map-cell {
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-neutral-800);
+  color: var(--color-neutral-300);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.aic-map-cell:hover {
+  outline: 1px solid var(--color-accent);
+}
+.aic-map-cell[data-state="needs_review"] {
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+  background: var(--color-bg);
+}
+.aic-map-cell[data-state="reviewed"] {
+  background: var(--color-accent-700);
+  color: var(--color-accent-100);
+}
+.aic-map-cell[data-state="ready"] {
+  background: var(--color-accent-400);
+  color: var(--color-bg);
+}
+.aic-map-cell[data-state="search_failed"] {
+  background: var(--color-accent-900);
+  color: var(--color-accent-200);
+}
+
+.aic-scroll {
+  overflow: auto;
+  min-height: 0;
+}
+
+.aic-spin {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
+  border-top-color: var(--color-accent);
+  animation: aic-spin 0.7s linear infinite;
+  flex: none;
+}
+@keyframes aic-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aic-spin {
+    animation: none;
+  }
+}
+
+/* — header, footer and strip chrome —————————————————————————— */
+
+.aic-brand {
+  font-size: 12px;
+  color: var(--color-neutral-400);
+  flex: none;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The query text is never allowed to wrap the header onto a second line and
+   push the whole console down — it is always visible, always one line, and
+   the full text is on the title. */
+.aic-header-query {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--color-neutral-300);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.aic-operator-input {
+  width: 150px;
+  flex: none;
+}
+.aic-busy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--color-accent-200);
+  flex: none;
+}
+.aic-gate-tail {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--color-neutral-500);
+}
+.aic-gate-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--color-accent-200);
+}
+.aic-map-cell[data-selected="true"] {
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
