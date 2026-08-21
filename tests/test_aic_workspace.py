@@ -1157,6 +1157,26 @@ def test_an_incomplete_freeze_is_possible_but_can_never_be_upload_ready(
     assert submission["coverage_ok"] is False
 
 
+def test_the_freeze_records_the_revision_it_is_saved_at(two_query_round, client) -> None:
+    """Off by one and the round is unpackable.
+
+    The freeze is itself a write, so recording ``workspace.revision`` before the
+    save left the record one behind the workspace the moment it existed. The
+    submission screen reads "freeze.revision != revision" as *the round moved
+    since the freeze* — so every freeze was born stale and Pack was never
+    reachable, no matter how correct the round was.
+    """
+    workspace_id = _new_workspace(client)
+    _reviewed_and_packed(client, workspace_id)
+
+    view = client.post(
+        f"/api/aic/workspace/{workspace_id}/freeze",
+        json={"allow_incomplete": True},
+    ).json()
+
+    assert view["freeze"]["revision"] == view["revision"]
+
+
 def test_an_incomplete_freeze_still_refuses_an_unreviewed_query(client) -> None:
     """Coverage is the only thing the switch waives."""
     workspace_id = _new_workspace(client)

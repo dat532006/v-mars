@@ -1168,7 +1168,11 @@ def freeze_workspace(workspace_id: str, request: FreezeRequest) -> WorkspaceView
 
     workspace.freeze = {
         "frozen_at": _now(),
-        "revision": workspace.revision,
+        # The revision this freeze *will* carry once ``_save`` writes it, not
+        # the one before. Recording the pre-save number made every freeze look
+        # one revision stale the instant it was written, and the screen refused
+        # to pack from a freeze it had produced two seconds earlier.
+        "revision": workspace.revision + 1,
         "reviewed_sha256": reviewed_sha,
         "ranked_csv": str(ranked_csv),
         "freeze_json": str(freeze_path),
