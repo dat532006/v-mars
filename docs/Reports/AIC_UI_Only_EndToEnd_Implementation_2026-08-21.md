@@ -40,12 +40,14 @@ từ việc đọc code hay chạy test — cả tám chỉ xuất hiện khi ng
 **Commit trong phiên** (không push, không merge, không rewrite history):
 
 ```
+c639fbb  fix(aic): the freeze was born one revision stale
+259b6de  docs(aic): báo cáo nghiệm thu UI-only end-to-end 21/8
 d6b07dc  fix(aic): six gaps the first UI-only rehearsal walked into
 296466a  feat(aic): UI-only operator console — intake, review, collision, pack
 cbe56fa  feat(aic): persistent Round Workspace as the review authority
 ```
 
-Tổng cộng so với `e67c655`: **48 file thay đổi, +13.405 / −2.449 dòng**.
+Tổng cộng so với `e67c655`: **49 file thay đổi, +14.027 / −2.449 dòng**.
 
 ---
 
@@ -233,7 +235,7 @@ Server **tính lại toàn bộ cổng** ở cả hai bước. Không có đư�
 
 | Gate | Lệnh | Kết quả |
 |---|---|---|
-| Backend test | `python -m pytest -q` | **1148 passed, 1 skipped, 392 subtests**, exit 0, 180 s |
+| Backend test | `python -m pytest -q` | **1148 passed, 1 skipped, 392 subtests**, exit 0, 160 s |
 | Ruff lint | `ruff check backend tests scripts` | **All checks passed!** |
 | Ruff format | `ruff format --check backend/ scripts/` | **113 files already formatted** |
 | Frontend type | `npx tsc -b --force` | exit **0** |
