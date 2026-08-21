@@ -125,6 +125,9 @@ export interface QueryView {
   slots: OperatorSlot[];
   human_touched: boolean;
   human_review_confirmed: boolean;
+  /** When the operator pressed REVIEWED, and who. Empty when they have not. */
+  review_confirmed_at: string;
+  review_confirmed_by: string;
   answer: string;
   answer_confirmation: AnswerConfirmation | null;
   qa_status: "ok" | "missing" | "stale" | "n/a";
@@ -144,6 +147,14 @@ export interface RetrievalProfile {
 
 export interface RoundPolicy {
   mapped_only?: boolean;
+  /**
+   * BTC's own query-file directory, when the round is configured with one.
+   *
+   * Set means the export refuses any BTC file that has no answer — correct on
+   * submission night, and it also makes a partial pack impossible, which the
+   * submission screen has to say before the operator tries.
+   */
+  btc_query_files?: string;
 }
 
 export interface ConfigSnapshot {
@@ -165,6 +176,8 @@ export interface FreezeRecord {
   queries: string[];
   rows: number;
   note: string;
+  /** Frozen without covering the manifest — a rehearsal, never a submission. */
+  incomplete?: boolean;
 }
 
 /** `AicExportResponse` plus how the pack was reached. */
@@ -182,6 +195,7 @@ export interface SubmissionRecord {
   manifest_is_official: boolean;
   expected_queries: number;
   debug_export: boolean;
+  from_incomplete_freeze?: boolean;
   missing_queries: string[];
   validator_valid: boolean;
   validator_errors: { row: number; field: string; message: string }[];

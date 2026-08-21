@@ -122,7 +122,13 @@ export function useWorkspace() {
         const result = await task();
         return result;
       } catch (err) {
-        if (mine === seq.current) setError(api.apiErrorMessage(err));
+        if (mine === seq.current) {
+          setError(api.apiErrorMessage(err));
+          // A refusal leaves the console usable; a dead socket does not. The
+          // screens go read-only until a load succeeds, because every control
+          // on them writes through the server.
+          if (api.isOffline(err)) setOffline(true);
+        }
         return null;
       } finally {
         if (mine === seq.current) setBusy("");
@@ -488,9 +494,11 @@ export function useWorkspace() {
   );
 
   const freeze = useCallback(
-    async (note = "") => {
+    async (note = "", allowIncomplete = false) => {
       if (!view) return null;
-      return mutate("freezing", () => api.freezeWorkspace(view.workspace_id, note));
+      return mutate("freezing", () =>
+        api.freezeWorkspace(view.workspace_id, note, allowIncomplete),
+      );
     },
     [view, mutate],
   );

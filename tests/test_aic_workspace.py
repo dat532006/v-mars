@@ -447,6 +447,27 @@ def test_round_counts_read_the_same_functions_review_does(workspace_root) -> Non
     assert counts["unresolved_collisions"] == 1
 
 
+def test_a_qa_query_nobody_has_searched_is_not_counted_as_an_answer_gap(workspace_root) -> None:
+    """The Overview's work counters must equal work that can actually be done.
+
+    A Q&A query with no machine result has no rank 1 to bind an answer to, so
+    it carries no blocker — counting it under "answer missing" would put a task
+    on the board that the operator cannot start, and the number would disagree
+    with the query's own blocker list.
+    """
+    workspace = ws.create()
+    fresh = ws.RoundQuery(query_id="fresh", query_type="qa")
+    locked = _locked_query(query_type="qa")
+    workspace.queries = {"fresh": fresh, locked.query_id: locked}
+
+    assert ws.query_blockers(fresh, mapped_only=True) == []
+    counts = ws.round_counts(workspace, mapped_only=True)
+
+    # Only the locked one, which really is missing an answer.
+    assert counts["qa_missing_or_stale"] == 1
+    assert counts["not_searched"] == 1
+
+
 # --------------------------------------------------------------------------- #
 # HTTP surface
 # --------------------------------------------------------------------------- #
@@ -543,7 +564,11 @@ def test_config_publishes_the_round_policy_and_retrieval_profile(client) -> None
     """The frontend must not hard-code either. Both come from here."""
     body = client.get("/api/aic/config").json()
 
-    assert body["round_policy"] == {"mapped_only": True}
+    assert body["round_policy"]["mapped_only"] is True
+    # Published because a set query-files directory makes a partial pack
+    # impossible, and the submission screen has to say so before the operator
+    # ticks the rehearsal box rather than after a 422.
+    assert body["round_policy"]["btc_query_files"] == ""
     # The arms the *running* service has, not a compiled-in list: this fixture
     # deploys two, and a profile naming a third would 422 the first Search.
     assert body["retrieval_profile"]["arms"] == ["arm1", "arm3"]
@@ -695,6 +720,38 @@ def test_import_replaces_only_when_the_operator_named_the_query(client) -> None:
     ).json()
 
     assert body["replaced"] == ["query-p1-2-kis"]
+
+
+def test_typing_the_english_translation_is_recorded_in_the_ledger(client) -> None:
+    """The edit that decides whether two of three arms can run at all.
+
+    A round profile with NMT off searches arm1/arm2 on an English vector. A BTC
+    ``.txt`` carries Vietnamese only, so whether the operator typed a
+    translation is the difference between a three-arm fusion and a one-arm
+    DEGRADED run — and it used to leave no trace, so "why did this query search
+    that text?" had no answer afterwards.
+    """
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+
+    client.patch(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis",
+        json={"search_text_en": "a herd of tigers"},
+    )
+    entries = client.get(f"/api/aic/workspace/{workspace_id}/ledger").json()["entries"]
+    edits = [e for e in entries if e["kind"] == "query_updated"]
+
+    assert len(edits) == 1
+    assert edits[0]["to"] == "search_text_en"
+    assert edits[0]["query_id"] == "query-p1-2-kis"
+
+    # Saving the same text again is not a decision and does not add a line.
+    client.patch(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis",
+        json={"search_text_en": "a herd of tigers"},
+    )
+    entries = client.get(f"/api/aic/workspace/{workspace_id}/ledger").json()["entries"]
+    assert len([e for e in entries if e["kind"] == "query_updated"]) == 1
 
 
 # --- search, lock, review -------------------------------------------------- #
@@ -1028,6 +1085,91 @@ def test_freeze_is_refused_when_the_pack_is_short_of_the_manifest(client) -> Non
     response = client.post(f"/api/aic/workspace/{workspace_id}/freeze", json={})
     assert response.status_code == 409
     assert "coverage is 1/100" in response.json()["detail"]
+
+
+@pytest.fixture
+def two_query_round(tmp_path, monkeypatch):
+    """A round of two queries, of which the workspace will only answer one.
+
+    The point of the fixture is the *gap*: a one-query manifest makes a
+    one-query pack complete, which is the state this test is not about.
+    """
+    path = tmp_path / "manifest2.jsonl"
+    path.write_text(
+        "".join(
+            json.dumps({"query_id": qid, "type": "kis"}) + chr(10)
+            for qid in ("query-p1-2-kis", "query-p1-3-kis")
+        ),
+        encoding="utf-8",
+    )
+    # Only the answered query has a file here. With BTC's real directory the
+    # export refuses a file that has no answer — right on submission night, and
+    # a separate subject from the coverage waiver under test.
+    files = tmp_path / "btc_pkg"
+    files.mkdir()
+    (files / "query-p1-2-kis.txt").write_text("mô tả câu hỏi", encoding="utf-8")
+    monkeypatch.setattr(aic_routes, "REPO_ROOT", tmp_path.resolve())
+    monkeypatch.setattr(aic_routes, "OFFICIAL_MANIFEST", path)
+    monkeypatch.setattr(aic_routes, "EXPECTED_QUERY_COUNT", 2)
+    monkeypatch.setattr(aic_routes, "BTC_QUERY_FILES_DIR", str(files))
+    return path
+
+
+def test_an_incomplete_freeze_is_possible_but_can_never_be_upload_ready(
+    two_query_round, client
+) -> None:
+    """The rehearsal path, and the promise that it cannot be mistaken for a submission.
+
+    Without ``allow_incomplete`` a partial round cannot reach Pack at all, so
+    the debug-export switch on the next screen is unreachable and the last step
+    of the night gets rehearsed live. With it, coverage is waived — and nothing
+    else is: every packed query is still locked, REVIEWED, baseline and
+    blocker-free, and the resulting pack is stamped so it can never come back
+    ``upload_ready``.
+    """
+    workspace_id = _new_workspace(client)
+    _reviewed_and_packed(client, workspace_id)
+
+    refused = client.post(f"/api/aic/workspace/{workspace_id}/freeze", json={})
+    assert refused.status_code == 409
+    assert "coverage is 1/2" in refused.json()["detail"]
+
+    body = client.post(
+        f"/api/aic/workspace/{workspace_id}/freeze",
+        json={"allow_incomplete": True, "note": "rehearsal"},
+    )
+    assert body.status_code == 200, body.json()
+    freeze = body.json()["freeze"]
+    assert freeze["incomplete"] is True
+
+    packed = client.post(
+        f"/api/aic/workspace/{workspace_id}/pack",
+        json={
+            "expect_reviewed_sha256": freeze["reviewed_sha256"],
+            "require_complete": False,
+            "debug_export": True,
+        },
+    )
+    assert packed.status_code == 200, packed.json()
+    submission = packed.json()["submission"]
+    assert submission["from_incomplete_freeze"] is True
+    assert submission["upload_ready"] is False
+    assert submission["coverage_ok"] is False
+
+
+def test_an_incomplete_freeze_still_refuses_an_unreviewed_query(client) -> None:
+    """Coverage is the only thing the switch waives."""
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    _lock(client, workspace_id)
+    # In the pack without ever being marked REVIEWED is impossible through the
+    # API, so the pack stays empty — and an empty pack is still refused.
+    response = client.post(
+        f"/api/aic/workspace/{workspace_id}/freeze", json={"allow_incomplete": True}
+    )
+    assert response.status_code == 409
+    assert "pack is empty" in response.json()["detail"]
 
 
 def test_freeze_is_refused_while_a_query_is_unreviewed(client) -> None:

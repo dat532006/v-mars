@@ -92,7 +92,16 @@ def round_policy() -> dict[str, Any]:
     import os
 
     raw = os.environ.get("AIC_MAPPED_ONLY", "1").strip().lower()
-    return {"mapped_only": raw not in ("0", "false", "no", "off")}
+    # ``btc_query_files`` is published for one reason: when it is set, the export
+    # cross-checks BTC's own file list against the queries being packed and
+    # refuses any file with no answer. That is right on submission night and it
+    # also means a *partial* pack cannot be built at all in this configuration —
+    # so the screen that offers a rehearsal pack has to be able to say so before
+    # the operator ticks the box, instead of after a 422.
+    return {
+        "mapped_only": raw not in ("0", "false", "no", "off"),
+        "btc_query_files": os.environ.get("AIC_BTC_QUERY_FILES", "").strip(),
+    }
 
 
 def retrieval_profile() -> dict[str, Any]:
@@ -183,6 +192,8 @@ def _query_view(query: ws.RoundQuery, *, mapped_only: bool | None) -> QueryView:
         slots=query.slots,
         human_touched=query.human_touched,
         human_review_confirmed=query.human_review_confirmed,
+        review_confirmed_at=query.review_confirmed_at,
+        review_confirmed_by=query.review_confirmed_by,
         answer=query.answer,
         answer_confirmation=query.answer_confirmation,
         qa_status=status,
@@ -366,9 +377,12 @@ def update_query(workspace_id: str, query_id: str, request: QueryUpdateRequest) 
             detail=f"{query_id} is locked — the text that produced this ranking cannot "
             f"change under it. Discard the lock to search again.",
         )
-    if request.search_text_vi is not None:
+    changed: list[str] = []
+    if request.search_text_vi is not None and request.search_text_vi != query.search_text_vi:
+        changed.append("search_text_vi")
         query.search_text_vi = request.search_text_vi
-    if request.search_text_en is not None:
+    if request.search_text_en is not None and request.search_text_en != query.search_text_en:
+        changed.append("search_text_en")
         query.search_text_en = request.search_text_en
     if request.events is not None:
         if query.query_type != "trake":
@@ -377,10 +391,27 @@ def update_query(workspace_id: str, query_id: str, request: QueryUpdateRequest) 
             )
         if not request.events:
             raise HTTPException(status_code=422, detail="a TRAKE query needs at least one event")
+        if list(request.events) != list(query.events):
+            changed.append(f"events (n_events {query.n_events} → {len(request.events)})")
         query.events = list(request.events)
         query.n_events = len(request.events)
     query.updated_at = _now()
     _save(workspace)
+    if changed:
+        # Recorded because it answers a question the ranking cannot: *why did
+        # this query search that text?* An English translation typed by the
+        # operator is the difference between a three-arm fusion and a
+        # one-arm DEGRADED run, and it left no trace at all before this.
+        ws.append_ledger(
+            workspace_id,
+            {
+                "kind": "query_updated",
+                "query_id": query_id,
+                "to": ", ".join(changed),
+                "source": "human",
+                "reason": (query.search_text_en or query.search_text_vi)[:120],
+            },
+        )
     return _view(workspace)
 
 
@@ -1019,7 +1050,7 @@ def _pack_queries(workspace: ws.Workspace) -> list[ws.RoundQuery]:
     return [q for q in workspace.queries.values() if q.in_pack]
 
 
-def _freeze_blockers(workspace: ws.Workspace) -> list[str]:
+def _freeze_blockers(workspace: ws.Workspace, *, allow_incomplete: bool = False) -> list[str]:
     """Everything that stops this round being frozen. Re-derived, never trusted.
 
     This runs the *same* per-query gate the review screen shows, on the state as
@@ -1056,13 +1087,13 @@ def _freeze_blockers(workspace: ws.Workspace) -> list[str]:
     # different sentence from "the manifest has queries you have not answered",
     # and the operator needs both.
     unpacked = [q.query_id for q in workspace.queries.values() if not q.in_pack]
-    if unpacked:
+    if unpacked and not allow_incomplete:
         reasons.append(
             f"{len(unpacked)} query(ies) in this workspace are not in the pack: "
             + ", ".join(sorted(unpacked)[:5])
             + (" …" if len(unpacked) > 5 else "")
         )
-    if expected and len(packed) < expected:
+    if expected and len(packed) < expected and not allow_incomplete:
         reasons.append(
             f"coverage is {len(packed)}/{expected} — the official manifest has "
             f"{expected} queries and every one of them needs an answer"
@@ -1102,7 +1133,7 @@ def freeze_workspace(workspace_id: str, request: FreezeRequest) -> WorkspaceView
     from scripts.aic_freeze import build_freeze
 
     workspace = _load(workspace_id)
-    blockers = _freeze_blockers(workspace)
+    blockers = _freeze_blockers(workspace, allow_incomplete=request.allow_incomplete)
     if blockers:
         raise HTTPException(
             status_code=409,
@@ -1144,6 +1175,11 @@ def freeze_workspace(workspace_id: str, request: FreezeRequest) -> WorkspaceView
         "queries": sorted(query_answers),
         "rows": sum(len(v) for v in query_answers.values()),
         "note": request.note,
+        # Sticky: a pack built from an incomplete freeze is a rehearsal, and it
+        # must say so on the card and in the record rather than only in the
+        # memory of whoever ticked the box.
+        "incomplete": bool(request.allow_incomplete)
+        and len(query_answers) < int(workspace.config_snapshot.get("expected_queries") or 0),
     }
     # A new freeze invalidates whatever the previous one packed: keeping the old
     # submission card on screen beside a newer freeze is how someone uploads the
@@ -1210,7 +1246,12 @@ def pack_workspace(workspace_id: str, request: PackSubmissionRequest) -> Workspa
         )
     # Re-run the review gates against the state as it is *now*. The freeze proved
     # the rows; this proves nobody unpicked a query in the meantime.
-    blockers = _freeze_blockers(workspace)
+    #
+    # Coverage is re-checked on the same terms the freeze was granted on: a
+    # rehearsal freeze that already waived it must not be refused here for the
+    # one thing it was allowed to be short of, or the switch does nothing and
+    # the rehearsal path stays unreachable.
+    blockers = _freeze_blockers(workspace, allow_incomplete=bool(freeze.get("incomplete")))
     if blockers:
         raise HTTPException(
             status_code=409,
@@ -1248,11 +1289,21 @@ def pack_workspace(workspace_id: str, request: PackSubmissionRequest) -> Workspa
     )
     result = aic_export(export_request)
 
+    packed_result = result.model_dump()
+    if freeze.get("incomplete") and packed_result.get("upload_ready"):
+        # Belt and braces: `/export` already refuses on coverage when
+        # `require_complete` is set, but the promise "an incomplete freeze can
+        # never be upload_ready" must not depend on which checkbox was ticked
+        # two screens ago.
+        packed_result["upload_ready"] = False
+        packed_result["coverage_ok"] = False
+
     workspace.submission = {
         "packed_at": _now(),
         "reviewed_sha256": freeze["reviewed_sha256"],
         "debug_export": request.debug_export,
-        **result.model_dump(),
+        "from_incomplete_freeze": bool(freeze.get("incomplete")),
+        **packed_result,
     }
     _save(workspace)
     ws.append_ledger(

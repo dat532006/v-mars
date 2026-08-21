@@ -197,6 +197,130 @@ function TrakePanel({ query }: { query: QueryView }) {
   );
 }
 
+/**
+ * The search text, editable right up to the lock.
+ *
+ * Separate from `btc_source_text`, which is frozen the moment it is saved: what
+ * BTC asked is the thing the round is graded against, and what retrieval
+ * receives is a working translation of it. Conflating them is how a query gets
+ * quietly reworded between the question and the answer.
+ *
+ * The English box is not optional decoration. Two of the three baseline arms
+ * search an English vector, and this round's profile has NMT off — so a query
+ * imported from BTC's `.txt` (Vietnamese only) fuses from one arm and comes
+ * back DEGRADED until somebody types the English or the translation cache is
+ * pre-seeded. The measured cost of typing it is ~1.5 ms against ~11.5 s for
+ * live NMT, which is why typing is the default path and NMT is behind the
+ * advanced door.
+ */
+function SearchTextCard({ ctrl, query }: { ctrl: WorkspaceController; query: QueryView }) {
+  const [vi, setVi] = useState(query.search_text_vi);
+  const [en, setEn] = useState(query.search_text_en);
+  const [events, setEvents] = useState(query.events.join("\n"));
+  const [saved, setSaved] = useState("");
+
+  const key = `${query.query_id}|${query.updated_at}`;
+  const [lastKey, setLastKey] = useState(key);
+  if (lastKey !== key) {
+    setLastKey(key);
+    setVi(query.search_text_vi);
+    setEn(query.search_text_en);
+    setEvents(query.events.join("\n"));
+  }
+
+  const eventLines = events
+    .split("\n")
+    .map((line) => line.replace(/^\s*E\d+\s*:\s*/i, "").trim())
+    .filter((line) => line !== "");
+  const dirty =
+    vi !== query.search_text_vi ||
+    en !== query.search_text_en ||
+    (query.query_type === "trake" && eventLines.join("\n") !== query.events.join("\n"));
+
+  const armsNeedingEnglish = (query.search_meta.arms ?? []).filter(
+    (arm) => !arm.ok && /english/i.test(arm.error),
+  ).length;
+
+  return (
+    <div className="aic-card">
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <span className="aic-card-title">Text đem đi search</span>
+        <span style={{ fontSize: 11, color: "var(--color-neutral-500)" }}>
+          sửa được tới khi Machine LOCK · đề bài BTC ở trên không đổi
+        </span>
+      </div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <div className="aic-field" style={{ flex: "1 1 320px", minWidth: 260 }}>
+          <label htmlFor="aic-svi">Search VI</label>
+          <textarea
+            id="aic-svi"
+            className="aic-input"
+            rows={3}
+            value={vi}
+            onChange={(e) => setVi(e.target.value)}
+          />
+        </div>
+        {query.query_type === "trake" ? (
+          <div className="aic-field" style={{ flex: "1 1 320px", minWidth: 260 }}>
+            <label htmlFor="aic-sev">
+              Sự kiện · <span className="mono">n_events = {eventLines.length}</span>
+            </label>
+            <textarea
+              id="aic-sev"
+              className="aic-input"
+              rows={3}
+              value={events}
+              onChange={(e) => setEvents(e.target.value)}
+              placeholder="E1: …&#10;E2: …"
+            />
+          </div>
+        ) : (
+          <div className="aic-field" style={{ flex: "1 1 320px", minWidth: 260 }}>
+            <label htmlFor="aic-sen">
+              Search EN — arm1 và arm2 tìm trên vector tiếng Anh
+            </label>
+            <textarea
+              id="aic-sen"
+              className="aic-input"
+              rows={3}
+              value={en}
+              onChange={(e) => setEn(e.target.value)}
+              placeholder="type the English here — measured at ~1.5 ms against ~11.5 s for live NMT"
+            />
+          </div>
+        )}
+      </div>
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <BlockedButton
+          variant={dirty ? "primary" : "secondary"}
+          blockedReason={dirty ? "" : "nothing has changed"}
+          onClick={() => {
+            void ctrl
+              .updateQuery(query.query_id, {
+                searchTextVi: vi,
+                searchTextEn: en,
+                events: query.query_type === "trake" ? eventLines : undefined,
+              })
+              .then((next) => setSaved(next ? "đã lưu — Search lại để dùng text mới" : ""));
+          }}
+        >
+          Lưu text
+        </BlockedButton>
+        {saved && (
+          <span style={{ fontSize: 11, color: "var(--color-neutral-400)" }}>{saved}</span>
+        )}
+        {armsNeedingEnglish > 0 && !en.trim() && query.query_type !== "trake" && (
+          <span style={{ fontSize: 11, color: "var(--color-accent-200)" }}>
+            {armsNeedingEnglish} arm bỏ qua lần chạy vừa rồi vì không có tiếng Anh. Profile của
+            vòng tắt NMT: gõ tiếng Anh vào đây rồi Search lại — hoặc nạp sẵn cache dịch phía
+            server. Bật NMT là đi lệch profile, và ranking sẽ mang badge NON-STANDARD.
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
   const { view, selected } = ctrl;
   const [reason, setReason] = useState("");
@@ -277,6 +401,8 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
           )}
           <ArmStrip query={query} />
         </div>
+
+        <SearchTextCard ctrl={ctrl} query={query} />
 
         {query.state === "search_failed" && (
           <Banner>
@@ -378,6 +504,21 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
           {ctrl.approvals.bySource.decoded_manual}) · suggested {ctrl.approvals.suggested} · ảnh{" "}
           {ctrl.imagesAvailable}/{ctrl.slots.length}
         </span>
+        {query.human_review_confirmed && query.updated_at > query.review_confirmed_at && (
+          <span
+            className="aic-tag aic-tag-outline"
+            title={
+              "confirmed at " +
+              query.review_confirmed_at +
+              ", last edited at " +
+              query.updated_at +
+              " — the confirmation stands because no gate went red, but it was given " +
+              "about the list as it was then"
+            }
+          >
+            có thay đổi sau khi duyệt
+          </span>
+        )}
         <BlockedButton
           variant={query.human_review_confirmed ? "secondary" : "primary"}
           blockedReason={

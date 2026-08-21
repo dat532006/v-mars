@@ -196,15 +196,40 @@ def _result_item(
 
 
 def _trake_search(service: AicSearchService, request: AicSearchRequest) -> AicSearchResponse:
-    """TRAKE branch of ``/search``: ranked event tuples, same response shape."""
+    """TRAKE branch of ``/search``: ranked event tuples, same response shape.
+
+    ``request.arms`` carries a **fusion profile** — the three arms a KIS/Q&A
+    ranking is fused from. TRAKE has no fusion: it runs exactly one tower, and
+    which one is a measured choice (``DEFAULT_TRAKE_ARM`` = arm2, mean Final
+    0.0448 → 0.0656 on the 25 real TRAKE queries, no regression on any narrow
+    GT variant). Reading ``arms[0]`` out of that list therefore did not select a
+    tower — it took whichever happened to be first in insertion order, which is
+    arm1, the one the measurement rejected. Every TRAKE query in a round went
+    through the losing tower without a word on screen.
+
+    So a list is only an instruction when it names exactly one arm. Anything
+    else is a fusion profile that does not apply here, and the measured default
+    stands — with a warning, because "the arms you asked for are not the arm
+    that ran" must not be silent.
+    """
+    requested = [name for name in (request.arms or []) if name]
+    picked = requested[0] if len(requested) == 1 else None
     try:
         outcome = service.trake_search(
             events=request.events,
-            arm_name=request.arms[0] if request.arms else None,
+            arm_name=picked,
             query_id=request.query_id,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    profile_note: list[str] = []
+    if len(requested) > 1 and outcome.arm not in requested[:1]:
+        profile_note.append(
+            f"TRAKE runs one tower, not a fusion: ran {outcome.arm} "
+            f"(the measured TRAKE arm) rather than the {len(requested)}-arm profile "
+            f"{', '.join(requested)}"
+        )
 
     media = service.media()
     results = [
@@ -253,7 +278,7 @@ def _trake_search(service: AicSearchService, request: AicSearchRequest) -> AicSe
             )
         ],
         results=results,
-        warnings=outcome.warnings,
+        warnings=profile_note + list(outcome.warnings),
     )
 
 

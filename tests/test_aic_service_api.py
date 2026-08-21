@@ -1765,6 +1765,52 @@ def test_trake_search_returns_event_tuples(client) -> None:
         assert item["frame_ids"] == sorted(item["frame_ids"])
 
 
+def test_a_fusion_arm_list_does_not_choose_the_trake_tower(client, monkeypatch) -> None:
+    """The round profile is three arms; TRAKE runs one, and not ``arms[0]``.
+
+    ``/search`` used to read ``request.arms[0]``, so the round's fusion profile
+    silently selected whichever arm came first — arm1, the tower the TRAKE
+    measurement rejected (mean Final 0.0448 against arm2's 0.0656, Plan32 §1.3).
+    Every TRAKE query an operator ran through the round profile went through the
+    losing tower, and nothing on the response said so.
+
+    The default is pinned to arm3 here because this deployment has no arm2; what
+    is under test is that a multi-arm list does not get to choose, not which
+    name the measurement picked.
+    """
+    monkeypatch.setattr("backend.aic.service.DEFAULT_TRAKE_ARM", "arm3")
+
+    body = client.post(
+        "/api/aic/search",
+        json={
+            "query_id": "q160",
+            "query_type": "trake",
+            "events": ["runner on the blocks", "runner pushes off"],
+            "arms": ["arm1", "arm3"],
+            "top": 5,
+        },
+    ).json()
+
+    assert [arm["name"] for arm in body["arms"]] == ["arm3"]
+    assert any("TRAKE runs one tower" in w for w in body["warnings"]), body["warnings"]
+
+    # A list naming exactly one arm is still an instruction — that is how the
+    # diagnostic path pins a tower on purpose.
+    pinned = client.post(
+        "/api/aic/search",
+        json={
+            "query_id": "q160",
+            "query_type": "trake",
+            "events": ["runner on the blocks", "runner pushes off"],
+            "arms": ["arm1"],
+            "top": 5,
+        },
+    ).json()
+
+    assert [arm["name"] for arm in pinned["arms"]] == ["arm1"]
+    assert not any("TRAKE runs one tower" in w for w in pinned["warnings"])
+
+
 def test_encoder_loaded_is_false_when_the_weights_never_loaded(
     tiny_corpus_dir, tiny_media_dir, monkeypatch
 ) -> None:

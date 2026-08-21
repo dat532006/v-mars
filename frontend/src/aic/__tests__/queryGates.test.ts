@@ -75,6 +75,8 @@ function query(over: Partial<QueryView> = {}): QueryView {
     slots: [slot(1), slot(2)],
     human_touched: false,
     human_review_confirmed: false,
+    review_confirmed_at: "",
+    review_confirmed_by: "",
     answer: "",
     answer_confirmation: null,
     qa_status: "n/a",

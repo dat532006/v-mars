@@ -153,11 +153,13 @@ export default function SubmissionScreen({ ctrl }: { ctrl: WorkspaceController }
   const { view } = ctrl;
   const [note, setNote] = useState("");
   const [requireComplete, setRequireComplete] = useState(true);
+  const [allowIncomplete, setAllowIncomplete] = useState(false);
   const [debugExport, setDebugExport] = useState(false);
 
   if (!view) return null;
 
   const picked = view.queries.filter((query) => query.in_pack);
+  const btcQueryFiles = view.round_policy.btc_query_files ?? "";
   const notReviewed = picked.filter((query) => !query.human_review_confirmed);
   const blocked = picked.filter((query) => query.blockers.length > 0);
   const freeze = view.freeze;
@@ -272,12 +274,37 @@ export default function SubmissionScreen({ ctrl }: { ctrl: WorkspaceController }
           <BlockedButton
             variant="primary"
             blockedReason={freezeBlocked}
-            onClick={() => void ctrl.freeze(note)}
+            onClick={() => void ctrl.freeze(note, allowIncomplete)}
             title="write the reviewed rows to disk and hash them"
           >
             <Icon path={ICONS.lock} size={13} /> Freeze {picked.length} query
           </BlockedButton>
         </div>
+
+        <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12 }}>
+          <input
+            type="checkbox"
+            checked={allowIncomplete}
+            onChange={(e) => setAllowIncomplete(e.target.checked)}
+          />
+          freeze khi chưa đủ coverage
+          <span style={{ color: "var(--color-neutral-500)" }}>
+            ({picked.length}/{view.config_snapshot.expected_queries ?? "?"} theo manifest) — chỉ để
+            diễn tập; mọi cổng per-query vẫn giữ nguyên, và bản pack dựng từ freeze này
+            <strong> không bao giờ </strong>
+            được đánh dấu UPLOAD-READY
+          </span>
+        </label>
+        {btcQueryFiles && (
+          <div style={{ fontSize: 11, color: "var(--color-accent-200)" }}>
+            Vòng này được cấu hình với thư mục file đề bài của BTC (
+            <span className="mono">{btcQueryFiles}</span>). Khi đó bước Pack đối chiếu danh sách
+            file BTC với các query đang được đóng gói và <strong>từ chối</strong> mọi file chưa có
+            đáp án — nên freeze thiếu coverage sẽ dừng ở Pack. Đó là đúng cho đêm nộp bài; muốn
+            diễn tập bước Pack thì trả lời đủ, hoặc chạy backend không đặt{" "}
+            <span className="mono">AIC_BTC_QUERY_FILES</span>.
+          </div>
+        )}
 
         {freeze && (
           <div
@@ -296,6 +323,11 @@ export default function SubmissionScreen({ ctrl }: { ctrl: WorkspaceController }
               {freeze.ranked_csv} · {freeze.rows} dòng · {freeze.queries.length} query · revision{" "}
               {freeze.revision} · {freeze.frozen_at.slice(0, 19).replace("T", " ")}
             </div>
+            {freeze.incomplete && (
+              <span className="aic-tag aic-tag-outline">
+                FREEZE THIẾU COVERAGE — chỉ diễn tập
+              </span>
+            )}
             {staleFreeze && (
               <Banner>
                 Vòng đã đổi sau khi freeze (revision {freeze.revision} → {view.revision}). Hash này
@@ -360,7 +392,9 @@ export default function SubmissionScreen({ ctrl }: { ctrl: WorkspaceController }
             <span style={{ fontSize: 12, color: "var(--color-neutral-300)", flex: 1 }}>
               {submission.upload_ready
                 ? "Server đã dựng ZIP, chạy validator official, kiểm tra coverage và provenance — tất cả đều pass."
-                : "Một trong các thẻ dưới đây fail. Không có đường vòng nào từ UI: sửa nguyên nhân rồi Freeze + Pack lại."}
+                : submission.from_incomplete_freeze
+                  ? "Bản pack này dựng từ một freeze chưa đủ coverage. ZIP có thật và validator có chạy thật, nhưng đây là bản diễn tập — không nộp."
+                  : "Một trong các thẻ dưới đây fail. Không có đường vòng nào từ UI: sửa nguyên nhân rồi Freeze + Pack lại."}
             </span>
             <span className="mono" style={{ fontSize: 11, color: "var(--color-neutral-500)" }}>
               packed {submission.packed_at.slice(0, 19).replace("T", " ")}

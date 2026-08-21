@@ -199,6 +199,16 @@ class FreezeRequest(BaseModel):
     """
 
     note: str = Field("", max_length=500)
+    #: Freeze a round that does not cover the manifest.
+    #:
+    #: Off by default, and it does not weaken a single per-query gate — every
+    #: packed query must still be locked, REVIEWED, baseline and blocker-free.
+    #: What it waives is *coverage*, and it is recorded on the freeze so the
+    #: pack built from it can never come back ``upload_ready``. Without it a
+    #: partial round cannot reach Pack at all, which means the rehearsal path
+    #: the debug-export switch exists for is unreachable — and an operator who
+    #: cannot rehearse the last step of the night rehearses it live.
+    allow_incomplete: bool = False
 
 
 class PackSubmissionRequest(BaseModel):
@@ -247,6 +257,11 @@ class QueryView(BaseModel):
     slots: list[dict[str, Any]]
     human_touched: bool
     human_review_confirmed: bool
+    #: When and by whom, so a screen can say whether the round moved since. A
+    #: confirmation is about the content that was on screen at that moment, and
+    #: an edit afterwards does not undo it — but it must not be invisible either.
+    review_confirmed_at: str = ""
+    review_confirmed_by: str = ""
     answer: str
     answer_confirmation: dict[str, Any] | None
     qa_status: str

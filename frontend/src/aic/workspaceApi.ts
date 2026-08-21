@@ -9,7 +9,7 @@
  * same thing. The payload is a few hundred kilobytes over localhost.
  */
 
-import aicApi from "./api";
+import aicApi, { AIC_API_BASE_URL } from "./api";
 import type { OperatorSlot } from "./types";
 import type {
   ImportResponse,
@@ -289,10 +289,11 @@ export async function getLedger(
 export async function freezeWorkspace(
   workspaceId: string,
   note = "",
+  allowIncomplete = false,
 ): Promise<WorkspaceView> {
   const { data } = await aicApi.post<WorkspaceView>(
     `${BASE}/workspace/${workspaceId}/freeze`,
-    { note },
+    { note, allow_incomplete: allowIncomplete },
   );
   return data;
 }
@@ -336,6 +337,32 @@ export function apiErrorMessage(err: unknown): string {
     const first = detail[0] as { msg?: string; loc?: unknown[] };
     if (first?.msg) return `${(first.loc ?? []).slice(1).join(".")}: ${first.msg}`;
   }
+  if (isOffline(err)) {
+    return (
+      `không gọi được backend tại ${AIC_API_BASE_URL} — thao tác vừa rồi ` +
+      `KHÔNG được lưu. Round Workspace trên đĩa vẫn nguyên vẹn; bật lại backend ` +
+      `rồi thử lại.`
+    );
+  }
   const message = (err as Error)?.message;
   return message || "request failed";
+}
+
+/**
+ * True when the request never reached the server.
+ *
+ * Worth telling apart from a refusal: a 409 means the server looked and said
+ * no, and the screen should show what it said. A dead socket means nobody
+ * looked, the operator's last action did not happen, and the console must stop
+ * pretending otherwise — the raw "Network Error" axios puts in `message` says
+ * neither.
+ */
+export function isOffline(err: unknown): boolean {
+  const e = err as { response?: unknown; code?: string; message?: string };
+  if (e?.response) return false;
+  return (
+    e?.code === "ERR_NETWORK" ||
+    e?.code === "ECONNABORTED" ||
+    /network error|failed to fetch/i.test(e?.message ?? "")
+  );
 }

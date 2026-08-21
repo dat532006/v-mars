@@ -12,12 +12,13 @@
  * between what was asked and what was answered.
  */
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge, BlockedButton, Icon, Kicker, Num, StateTag } from "../components/ConsoleBits";
 import { ICONS } from "../components/icons";
 import type { AicQueryType } from "../types";
 import type { WorkspaceController } from "../useWorkspace";
-import type { ImportVerdict, QueryView } from "../workspaceTypes";
+import { listWorkspaces } from "../workspaceApi";
+import type { ImportVerdict, QueryView, WorkspaceSummary } from "../workspaceTypes";
 
 const TYPES: AicQueryType[] = ["kis", "qa", "trake"];
 
@@ -43,6 +44,138 @@ function shortState(query: QueryView): string {
   return "";
 }
 
+/**
+ * What the console shows before a round exists.
+ *
+ * Not a nicety: without it the first thing an operator ever sees is an empty
+ * screen with no way forward, and the fallback becomes the CLI — which is
+ * precisely what the console is here to stop being mandatory.
+ *
+ * A workspace that cannot be read is listed anyway, with its error. Hiding it
+ * would present a round that exists on disk as one that never happened.
+ */
+function WorkspaceChooser({ ctrl, onBack }: { ctrl: WorkspaceController; onBack?: () => void }) {
+  const [name, setName] = useState("");
+  const [rounds, setRounds] = useState<WorkspaceSummary[] | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    listWorkspaces()
+      .then((list) => {
+        if (!cancelled) setRounds(list);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError((err as Error)?.message ?? "could not list workspaces");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return (
+    <div style={{ display: "flex", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
+      <div className="aic-card" style={{ flex: "1 1 320px", minWidth: 300 }}>
+        <div className="aic-card-title">Mở một Round Workspace</div>
+        <div style={{ fontSize: 12, color: "var(--color-neutral-400)" }}>
+          Round Workspace là chỗ duy nhất giữ trạng thái vòng thi, và nó nằm trên đĩa ở phía
+          server (<span className="mono">runs/workspaces/</span>). Đóng trình duyệt, khởi động lại
+          backend, hay đổi máy đều không mất — nên không thao tác nào phải làm lại từ đầu.
+        </div>
+        <div style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
+          <div className="aic-field" style={{ flex: 1 }}>
+            <label htmlFor="aic-ws-name">Tên vòng</label>
+            <input
+              id="aic-ws-name"
+              className="aic-input"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Vòng sơ loại 2026 — buổi 1"
+            />
+          </div>
+          <BlockedButton
+            variant="primary"
+            blockedReason=""
+            onClick={() => void ctrl.createWorkspace(name.trim() || "Round")}
+          >
+            Tạo round mới
+          </BlockedButton>
+          {onBack && (
+            <BlockedButton blockedReason="" onClick={onBack}>
+              Quay lại
+            </BlockedButton>
+          )}
+        </div>
+        {error && (
+          <div style={{ fontSize: 11, color: "var(--color-accent-200)" }}>
+            Không đọc được danh sách round: {error}
+          </div>
+        )}
+      </div>
+
+      <div className="aic-card" style={{ flex: "1 1 320px", minWidth: 300, padding: 0 }}>
+        <div style={{ padding: "10px 12px" }}>
+          <span className="aic-card-title">Round đã có trên server</span>
+        </div>
+        <table className="aic-table">
+          <thead>
+            <tr>
+              <th>Round</th>
+              <th style={{ width: 62 }}>Query</th>
+              <th style={{ width: 128 }}>Sửa lần cuối</th>
+              <th style={{ width: 62 }} />
+            </tr>
+          </thead>
+          <tbody>
+            {(rounds ?? []).map((round) => (
+              <tr key={round.workspace_id}>
+                <td>
+                  <div>{round.name || round.workspace_id}</div>
+                  <div className="mono" style={{ fontSize: 10, color: "var(--color-neutral-500)" }}>
+                    {round.workspace_id}
+                    {!round.readable && ` · ${round.error}`}
+                  </div>
+                </td>
+                <td className="mono">{round.readable ? round.queries : "—"}</td>
+                <td className="mono" style={{ fontSize: 10 }}>
+                  {round.updated_at.slice(0, 16).replace("T", " ")}
+                </td>
+                <td>
+                  <BlockedButton
+                    small
+                    blockedReason={
+                      round.readable
+                        ? ""
+                        : "this workspace could not be read — it is listed so it is not silently lost, but it cannot be opened"
+                    }
+                    onClick={() => void ctrl.openWorkspace(round.workspace_id)}
+                  >
+                    Mở
+                  </BlockedButton>
+                </td>
+              </tr>
+            ))}
+            {rounds !== null && rounds.length === 0 && (
+              <tr>
+                <td colSpan={4} style={{ color: "var(--color-neutral-500)" }}>
+                  Chưa có round nào trên server.
+                </td>
+              </tr>
+            )}
+            {rounds === null && !error && (
+              <tr>
+                <td colSpan={4} style={{ color: "var(--color-neutral-500)" }}>
+                  đang đọc…
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export default function WorkspaceScreen({
   ctrl,
   onOpen,
@@ -63,6 +196,7 @@ export default function WorkspaceScreen({
   const [importFiles, setImportFiles] = useState<{ filename: string; content: string }[]>([]);
   const [importNote, setImportNote] = useState("");
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const [switching, setSwitching] = useState(false);
 
   const profile = view?.config_snapshot.retrieval_profile;
   const events = useMemo(() => parseEventLines(eventsText), [eventsText]);
@@ -170,7 +304,8 @@ export default function WorkspaceScreen({
     [ctrl, importFiles],
   );
 
-  if (!view) return null;
+  if (!view) return <WorkspaceChooser ctrl={ctrl} />;
+  if (switching) return <WorkspaceChooser ctrl={ctrl} onBack={() => setSwitching(false)} />;
 
   const okCount = (importVerdicts ?? []).filter((v) => v.ok).length;
   const replaceable = (importVerdicts ?? [])
@@ -419,6 +554,14 @@ export default function WorkspaceScreen({
         <div className="aic-card" style={{ padding: 0, overflow: "hidden" }}>
           <div style={{ padding: "10px 12px", display: "flex", alignItems: "center", gap: 8 }}>
             <span className="aic-card-title">Query trong round</span>
+            <button
+              type="button"
+              className="aic-btn aic-btn-sm"
+              onClick={() => setSwitching(true)}
+              title="open another round, or start one — this one stays on disk exactly as it is"
+            >
+              Round khác…
+            </button>
             <span className="mono" style={{ fontSize: 11, color: "var(--color-neutral-500)" }}>
               {view.counts.total} / {view.config_snapshot.expected_queries ?? "?"} theo manifest
             </span>

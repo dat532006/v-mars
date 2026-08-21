@@ -17,13 +17,20 @@ import { apiErrorMessage, getLedger } from "../workspaceApi";
 import type { LedgerEntry } from "../workspaceTypes";
 import type { WorkspaceController } from "../useWorkspace";
 
+/**
+ * One label per `kind` the server writes. Kept in step with
+ * `aic_workspace_routes.py` — an unknown kind falls through to its raw name
+ * rather than being hidden, because a decision nobody labelled is still a
+ * decision that was made.
+ */
 const KIND_LABEL: Record<string, string> = {
   workspace_created: "tạo workspace",
-  query_added: "thêm query",
-  query_updated: "sửa query",
-  query_removed: "xoá query",
+  query_created: "thêm query (dán)",
+  query_imported: "thêm query (import .txt)",
+  query_updated: "sửa text đem đi search",
+  query_deleted: "xoá query",
   query_replaced: "ghi đè query",
-  import: "import .txt",
+  validation: "validate",
   search: "search",
   lock: "machine LOCK",
   debug_lock: "DEBUG LOCK",

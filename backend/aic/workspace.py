@@ -844,9 +844,17 @@ def round_counts(workspace: Workspace, *, mapped_only: bool | None) -> dict[str,
         if query.locked and not query.human_review_confirmed:
             counts["locked_unreviewed"] += 1
         counts["unresolved_collisions"] += duplicate_slot_count(query.slots, query.query_type)
-        if query.query_type == "qa" and qa_status(query)[0] in ("missing", "stale"):
+        # Only locked queries can carry these, because only they have an
+        # identity to bind to. Counting an unsearched Q&A as "answer missing"
+        # would put work on the Overview that nobody can do yet, and the number
+        # would disagree with the query's own (empty) blocker list.
+        if (
+            query.locked
+            and query.query_type == "qa"
+            and qa_status(query)[0] in ("missing", "stale")
+        ):
             counts["qa_missing_or_stale"] += 1
-        if trake_problems(query):
+        if query.locked and trake_problems(query):
             counts["trake_invalid"] += 1
         if (query.lock or {}).get("non_standard"):
             counts["non_standard"] += 1
