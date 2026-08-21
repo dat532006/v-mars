@@ -7,12 +7,6 @@ import {
   unresolvedCollisionCount,
 } from "./collision.ts";
 import { pickFrame, pickedFrameCount } from "./framePick.ts";
-import { isPinned, type PinnedSource } from "./pinnedSource.ts";
-import {
-  clearPinnedReview,
-  readPinnedReview,
-  writePinnedReview,
-} from "./pinnedStorage.ts";
 import {
   clearSavedRanking,
   ownerMatches,
@@ -27,7 +21,6 @@ import {
   approveOriginal,
   approveSuggested,
   centerMovesFor,
-  loadMachineSlots,
   unapprove,
   type ApprovalSource,
   type FrameMeta,
@@ -64,15 +57,6 @@ export function useOperatorRanking(queryId: string, queryType: AicQueryType) {
    * this now rather than from an empty screen after a refresh.
    */
   const [persistFailed, setPersistFailed] = useState(false);
-  /**
-   * Set when the list came from a CLI ranking rather than from `/search`.
-   *
-   * Everything downstream keys off this one value: which storage namespace the
-   * work is written to, whether Search may run at all, and whether the frame
-   * model on screen is the three-value one or the plain single-frame one this
-   * hook has always had.
-   */
-  const [pinnedSource, setPinnedSource] = useState<PinnedSource | null>(null);
 
   /** True when slots are on screen but belong to a different query/type. */
   const stale = slots.length > 0 && !ownerMatches(owner, queryId, queryType);
@@ -84,11 +68,6 @@ export function useOperatorRanking(queryId: string, queryType: AicQueryType) {
    */
   const load = useCallback(
     (results: AicResultItem[], nextOwner: RankingOwner): boolean => {
-      // Second lock on the same door. The tested gate is `canRunSearch`, which
-      // `runSearch` consults before it ever calls the server; this one holds
-      // even for a call site that forgets, because the cost of forgetting is
-      // the pinned ranking itself.
-      if (isPinned(pinnedSource)) return false;
       setSlots(
         results.map((r) => ({
           ...r,
@@ -102,15 +81,11 @@ export function useOperatorRanking(queryId: string, queryType: AicQueryType) {
       setPersistFailed(false);
       return true;
     },
-    [pinnedSource],
+    [],
   );
 
   /** Restore a saved order for this query, if one exists. Returns true if restored. */
   const restore = useCallback((): boolean => {
-    // A legacy v2 blob has no machine frames. Restoring one over a pinned
-    // review would not fail loudly — it would just quietly be a review whose
-    // engine answers never existed.
-    if (isPinned(pinnedSource)) return false;
     const saved = readSavedRanking(window.localStorage, queryId);
     if (saved === null || saved.queryType !== queryType) return false;
     setSlots(saved.slots);
@@ -125,7 +100,7 @@ export function useOperatorRanking(queryId: string, queryType: AicQueryType) {
     // failure no longer describes what is on screen.
     setPersistFailed(false);
     return true;
-  }, [queryId, queryType, pinnedSource]);
+  }, [queryId, queryType]);
 
   /**
    * Write the order through to storage and record whether it landed.
@@ -138,24 +113,11 @@ export function useOperatorRanking(queryId: string, queryType: AicQueryType) {
    * from (R01).
    */
   const persist = useCallback(
-    (next: OperatorSlot[], source: PinnedSource | null = pinnedSource) => {
+    (next: OperatorSlot[]) => {
       if (owner === null || next.length === 0) return;
-      // Two namespaces, never one: a pinned review carries machine frames,
-      // suggestions and approvals that the legacy v2 blob has no room for, and
-      // writing one over the other is how a reload would hand back a review
-      // whose engine answers are gone.
-      const written = isPinned(source)
-        ? writePinnedReview(window.localStorage, {
-            queryId: owner.queryId,
-            queryType: owner.queryType,
-            snapshotId: owner.snapshotId,
-            source: source as PinnedSource,
-            slots: next,
-          })
-        : writeSavedRanking(window.localStorage, owner, next);
-      setPersistFailed(!written);
+      setPersistFailed(!writeSavedRanking(window.localStorage, owner, next));
     },
-    [owner, pinnedSource],
+    [owner],
   );
 
   /**
@@ -167,81 +129,23 @@ export function useOperatorRanking(queryId: string, queryType: AicQueryType) {
    * nothing to detect yet — and a group that exists but carries no id renders
    * nowhere, which would leave the operator with a blocked export and no panel
    * to resolve it in.
+   *
+   * Stamping is unconditional. It used to run only while a CLI ranking was
+   * pinned, which left the search path in the one state nothing can act on:
+   * `collisionBlockedReason` is computed for every list and would refuse the
+   * export, while the panel that resolves a group had no group id to render.
+   * Retrieval does not produce duplicate slots, so on the search path this
+   * costs a pass over the array and changes nothing.
    */
   const commit = useCallback(
     (next: OperatorSlot[]) => {
-      const stamped = isPinned(pinnedSource) ? assignCollisionGroups(next) : next;
+      const stamped = assignCollisionGroups(next);
       setSlots(stamped);
       setDirty(true);
       persist(stamped);
     },
-    [pinnedSource, persist],
+    [persist],
   );
-
-  /**
-   * Adopt a ranking the CLI produced (`POST /review/pin`).
-   *
-   * Separate from `load` on purpose. `load` builds single-frame slots and would
-   * leave a pinned review with no machine record, which is the state that makes
-   * every later guarantee — machine immutability, "suggestions change nothing",
-   * "export = approved ?? machine" — unprovable. Nothing else in this hook
-   * creates a `machine` record.
-   */
-  const loadPinned = useCallback(
-    (results: AicResultItem[], nextOwner: RankingOwner, source: PinnedSource) => {
-      const next = loadMachineSlots(results);
-      setSlots(next);
-      setOwner(nextOwner);
-      setPinnedSource(source);
-      setFocus(0);
-      setDirty(false);
-      setPersistFailed(
-        !writePinnedReview(window.localStorage, {
-          queryId: nextOwner.queryId,
-          queryType: nextOwner.queryType,
-          snapshotId: nextOwner.snapshotId,
-          source,
-          slots: next,
-        }),
-      );
-    },
-    [],
-  );
-
-  /**
-   * Leave pinned mode, explicitly.
-   *
-   * Clears the list as well as the flag: keeping the rows while dropping the
-   * source would leave a ranking on screen that nothing can account for, and
-   * the next Search would then quietly overwrite it — which is the whole
-   * failure pinning exists to prevent, one step later.
-   */
-  const discardPin = useCallback(() => {
-    if (owner !== null) clearPinnedReview(window.localStorage, owner.queryId);
-    setPinnedSource(null);
-    setSlots([]);
-    setOwner(null);
-    setFocus(0);
-    setDirty(false);
-    setPersistFailed(false);
-  }, [owner]);
-
-  /** Restore a pinned review for this query after a reload. */
-  const restorePinned = useCallback((): boolean => {
-    const saved = readPinnedReview(window.localStorage, queryId);
-    if (saved === null || saved.queryType !== queryType) return false;
-    setSlots(saved.slots);
-    setOwner({
-      queryId: saved.queryId,
-      queryType: saved.queryType,
-      snapshotId: saved.snapshotId,
-    });
-    setPinnedSource(saved.source);
-    setFocus(0);
-    setDirty(true);
-    setPersistFailed(false);
-    return true;
-  }, [queryId, queryType]);
 
   /**
    * Load an `aic_center_in_shot --report` file as *suggestions*.
@@ -364,12 +268,8 @@ export function useOperatorRanking(queryId: string, queryType: AicQueryType) {
     setDirty(false);
     setPersistFailed(false);
     if (owner === null) return;
-    // Reset puts the engine's order back; it is not a way out of pinned mode
-    // and must not delete the approvals. In pinned mode the restored order is
-    // written back, so a reload agrees with the screen. Discard is the exit.
-    if (isPinned(pinnedSource)) persist(next);
-    else clearSavedRanking(window.localStorage, owner.queryId);
-  }, [owner, slots, pinnedSource, persist]);
+    clearSavedRanking(window.localStorage, owner.queryId);
+  }, [owner, slots]);
 
   const moveFocus = useCallback(
     (delta: number) =>
@@ -418,11 +318,8 @@ export function useOperatorRanking(queryId: string, queryType: AicQueryType) {
     exportable,
     reorderedCount,
     pickedCount,
-    // Pinned review — all inert until `loadPinned` has been called.
-    pinnedSource,
-    loadPinned,
-    discardPin,
-    restorePinned,
+    // Review layer. Inert until something writes a `machine` record on a slot;
+    // see the note on `loadMachineSlots` in reviewFrame.ts.
     loadSuggestions,
     approve,
     unapproveSlot,

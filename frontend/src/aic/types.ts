@@ -247,35 +247,3 @@ export interface OperatorSlot extends AicResultItem {
   /** `G001…` when this row shares an identity with another rank of this query. */
   collisionGroupId?: string | null;
 }
-
-/** One query's pinned ranking. Mirrors `AicPinnedQuery` in `aic_models.py`. */
-export interface AicPinnedQuery {
-  query_id: string;
-  query_type: AicQueryType;
-  /** A pinned snapshot: recomputable identity, context marked `p` (non-hex). */
-  snapshot_id: string;
-  results: AicResultItem[];
-  /** Q&A still needs an answer typed for whichever frame is finally chosen. */
-  answers_owed: boolean;
-}
-
-/**
- * `POST /api/aic/review/pin` — a ranking the CLI produced, handed to the
- * review screen without retrieval running at all.
- *
- * `source_sha256` is computed by the server from the file's bytes, never taken
- * from the request, and `/export` re-checks it: a pinned snapshot whose source
- * file changed after pinning is refused rather than exported.
- */
-export interface AicPinnedResponse {
-  source: string;
-  source_sha256: string;
-  /** Always `"standalone"`; a merged EN+VI file is a different configuration. */
-  query_layout: string;
-  corpus_dir: string;
-  manifest_path: string;
-  queries: AicPinnedQuery[];
-  total_rows: number;
-  missing_queries: string[];
-  elapsed_ms: number;
-}

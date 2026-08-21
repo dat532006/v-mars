@@ -3,19 +3,14 @@ import {
   AIC_API_BASE_URL,
   aicConfig,
   aicExport,
-  aicFrame,
-  aicPin,
   aicSearch,
   aicStatus,
 } from "./api";
 import type { ExportAnswer } from "./api";
 import CollisionPanel from "./components/CollisionPanel";
 import FrameReviewPanel from "./components/FrameReviewPanel";
-import PinnedBar from "./components/PinnedBar";
 import SlotRow from "./components/SlotRow";
 import { slotsToAnswers } from "./framePick";
-import { canRunSearch, searchBlockedReason, type PinnedSource } from "./pinnedSource";
-import { centerMovesFor, type FrameMeta } from "./reviewFrame";
 import { buildPack, mergePack, packFilename, parsePack } from "./packFile";
 import {
   OFFICIAL_MANIFEST,
@@ -172,12 +167,6 @@ export default function AicOperatorApp() {
   /** An imported file whose conflicts the operator has not resolved yet. */
   const [pendingPack, setPendingPack] = useState<File | null>(null);
 
-  // --- pinned CLI ranking (plan §E Phase 1) -------------------------------
-  const [pinPath, setPinPath] = useState("");
-  const [pinning, setPinning] = useState(false);
-  const [pinNote, setPinNote] = useState("");
-  const [centerNote, setCenterNote] = useState("");
-
   const ranking = useOperatorRanking(queryId, queryType);
   const queryRef = useRef<HTMLTextAreaElement | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
@@ -229,15 +218,6 @@ export default function AicOperatorApp() {
   const staleEnglish = isStaleAutoEnglish(autoEnFor, queryVi);
 
   const runSearch = useCallback(async () => {
-    // FE-5, and the reason pinned mode exists. Below, `ranking.load(...)` runs
-    // unconditionally on the response, so a pinned list is destroyed by any
-    // Search that gets as far as the server. The refusal has to be here — in
-    // front of the request — not in the handler that paints the answer.
-    const pinBlocked = searchBlockedReason(ranking.pinnedSource);
-    if (pinBlocked) {
-      setError(pinBlocked);
-      return;
-    }
     if (queryType === "trake" ? events.length < 2 : !queryVi.trim() && !queryEn.trim()) return;
     const seq = searchSeq.current + 1;
     searchSeq.current = seq;
@@ -313,147 +293,6 @@ export default function AicOperatorApp() {
     events,
     ranking,
   ]);
-
-  /**
-   * Adopt the ranking the CLI produced for the query in the box.
-   *
-   * Retrieval does not run on the server, and nothing is re-scored here: the
-   * rows arrive exactly as the CSV holds them, with keyframe metadata attached.
-   * The hash the server computed from the file's bytes is what `/export` will
-   * check later, so it is stored, shown, and never re-derived in the browser.
-   */
-  const runPin = useCallback(async () => {
-    const source = pinPath.trim();
-    if (!source) return;
-    setPinning(true);
-    setError("");
-    setPinNote("");
-    setCenterNote("");
-    try {
-      const data = await aicPin({ source, queryLayout: "standalone", manifestPath });
-      const entry = data.queries.find((q) => q.query_id === queryId);
-      if (!entry) {
-        const sample = data.queries.slice(0, 5).map((q) => q.query_id).join(", ");
-        setError(
-          `${data.source} has no rows for ${queryId}. It holds ${data.queries.length} ` +
-            `queries (${sample}${data.queries.length > 5 ? ", …" : ""}). ` +
-            `Put one of those in the query id box and pin again.`,
-        );
-        return;
-      }
-      const pinned: PinnedSource = {
-        sourceSha256: data.source_sha256,
-        sourcePath: data.source,
-        queryLayout: data.query_layout,
-        pinnedAt: new Date().toISOString(),
-      };
-      ranking.loadPinned(
-        entry.results,
-        {
-          queryId: entry.query_id,
-          queryType: entry.query_type,
-          snapshotId: entry.snapshot_id,
-        },
-        pinned,
-      );
-      // The list's type is now the CSV's, not the form's; keeping the form on a
-      // different one would mark the freshly pinned list stale on arrival.
-      setQueryType(entry.query_type);
-      setResponse(null);
-      setLastSearch(null);
-      setExportResult(null);
-      setPinNote(
-        `pinned ${data.total_rows} rows across ${data.queries.length} queries in ` +
-          `${data.elapsed_ms} ms · showing ${entry.query_id} (${entry.results.length} slots)` +
-          (data.missing_queries.length
-            ? ` · ${data.missing_queries.length} manifest queries have no rows in this file`
-            : "") +
-          (entry.answers_owed ? " · Q&A: an answer is still owed for this query" : ""),
-      );
-    } catch (err) {
-      const detail =
-        (err as { response?: { data?: { detail?: string } }; message?: string })?.response
-          ?.data?.detail ?? (err as Error)?.message;
-      setError(String(detail ?? "pin failed"));
-    } finally {
-      setPinning(false);
-    }
-  }, [pinPath, manifestPath, queryId, ranking]);
-
-  /** Leave pinned mode. The only thing that re-enables Search. */
-  const discardPin = useCallback(() => {
-    ranking.discardPin();
-    setPinNote("");
-    setCenterNote("");
-    setError("");
-    setExportResult(null);
-  }, [ranking]);
-
-  /**
-   * Load an `aic_center_in_shot --suggest-only --report` file as suggestions.
-   *
-   * Nothing on screen moves. What changes is that each row learns what centring
-   * would propose and which rows would then be answering with the same picture
-   * — which is the information the rehearsal did not have until after the pack
-   * was built.
-   */
-  const loadCenterReport = useCallback(
-    (file: File) => {
-      setCenterNote("");
-      file
-        .text()
-        .then(async (text) => {
-          let report: unknown;
-          try {
-            report = JSON.parse(text);
-          } catch {
-            setError(`${file.name} is not JSON — expected an aic_center_in_shot report`);
-            return;
-          }
-          // Look the suggested frames up now, while nothing has been approved,
-          // and keep the answer on the slot. Fetching at approval time instead
-          // would mean an async result landing on a list the operator may have
-          // changed in the meantime; the row would also lose its picture for as
-          // long as the request took, which is the moment it is most wanted.
-          const moves = centerMovesFor(report, queryId);
-          const wanted = new Map<string, { videoId: string; frameId: number }>();
-          for (const move of moves.values()) {
-            wanted.set(`${move.videoId}#${move.to}`, {
-              videoId: move.videoId,
-              frameId: move.to,
-            });
-          }
-          const metaFor = new Map<string, FrameMeta>();
-          await Promise.all(
-            [...wanted].map(async ([key, { videoId, frameId }]) => {
-              try {
-                const context = await aicFrame(videoId, frameId, 0);
-                metaFor.set(key, {
-                  n: context.target.n,
-                  ptsTime: context.target.pts_time,
-                  keyframeUrl: context.target.keyframe_url,
-                  keyframePath: context.target.keyframe_path,
-                });
-              } catch {
-                // No metadata is not a failure: the suggestion is still
-                // recorded, the row simply says it has no picture for it.
-              }
-            }),
-          );
-          const { applied, mismatched, groups } = ranking.loadSuggestions(report, metaFor);
-          setCenterNote(
-            `${file.name}: ${applied} suggestion(s) recorded for ${queryId}` +
-              (mismatched
-                ? ` · ${mismatched} ignored — they describe a different ranking than the ` +
-                  `pinned one, so they were not applied`
-                : "") +
-              ` · ${groups} collision group(s) detected · no exported frame changed`,
-          );
-        })
-        .catch(() => setError(`could not read ${file.name}`));
-    },
-    [ranking, queryId],
-  );
 
   /**
    * The query changed after the search that produced the list on screen. Not
@@ -770,9 +609,6 @@ export default function AicOperatorApp() {
     () => ranking.slots.filter((slot) => slot.keyframe_available).length,
     [ranking.slots],
   );
-  /** Whether Search may run at all right now — see `pinnedSource.ts`. */
-  const searchAllowed = canRunSearch(ranking.pinnedSource);
-
   return (
     <div className="flex h-screen flex-col" style={{ background: "var(--color-neutral)" }}>
       {/* header */}
@@ -936,17 +772,10 @@ export default function AicOperatorApp() {
             type="button"
             onClick={() => void runSearch()}
             disabled={loading}
-            title={searchAllowed ? "" : searchBlockedReason(ranking.pinnedSource)}
             className="mt-1 rounded px-2 py-1 text-white disabled:opacity-50"
-            style={{
-              // Left clickable on purpose while pinned: the click is refused
-              // before any request goes out, and the banner it raises names the
-              // file, the hash and the Discard button. A greyed-out control
-              // would say "broken" where this says "not while that is pinned".
-              background: searchAllowed ? "var(--color-tertiary)" : "var(--color-quaternary)",
-            }}
+            style={{ background: "var(--color-tertiary)" }}
           >
-            {loading ? "searching…" : searchAllowed ? "Search" : "Search (pinned)"}
+            {loading ? "searching…" : "Search"}
           </button>
         </div>
 
@@ -989,22 +818,6 @@ export default function AicOperatorApp() {
           )}
         </div>
       </section>
-
-      <PinnedBar
-        pinnedSource={ranking.pinnedSource}
-        sourcePath={pinPath}
-        onSourcePathChange={setPinPath}
-        onPin={() => void runPin()}
-        onDiscard={discardPin}
-        pinning={pinning}
-        note={pinNote}
-        imagesAvailable={imagesAvailable}
-        rowsShown={ranking.slots.length}
-        onLoadCenterReport={loadCenterReport}
-        centerNote={centerNote}
-        approvedCount={ranking.approvals.approved}
-        suggestedCount={ranking.approvals.suggested}
-      />
 
       <CollisionPanel
         groups={ranking.groups}
@@ -1114,19 +927,20 @@ export default function AicOperatorApp() {
                 {a.name}:{a.ok ? `${a.elapsed_ms}ms` : "FAILED"}
               </span>
             ))}
+            {ranking.slots.length > 0 && (
+              <span
+                className={`font-mono ${imagesAvailable === 0 ? "text-red-600" : "text-slate-500"}`}
+                title="rows on screen whose keyframe JPEG really exists on this server (F1/F7)"
+              >
+                images:{imagesAvailable}/{ranking.slots.length}
+              </span>
+            )}
             <button
               type="button"
-              onClick={() => {
-                // Pinned first: a pinned review is the more expensive of the
-                // two to lose and the one whose blob the legacy reader would
-                // refuse anyway. `restorePinned` returns false when there is
-                // none, and `restore` refuses to run while pinned, so the two
-                // can never overwrite each other.
-                if (!ranking.restorePinned()) ranking.restore();
-              }}
+              onClick={() => ranking.restore()}
               className="ml-auto rounded border px-2 py-0.5"
               style={{ borderColor: "var(--border-subtle)" }}
-              title="Restore the saved review for this query id (pinned review first)"
+              title="Restore the saved review for this query id"
             >
               restore saved
             </button>
@@ -1152,9 +966,9 @@ export default function AicOperatorApp() {
                 onFocus={ranking.setFocus}
                 onPromote={ranking.promoteToTop}
                 onToggleRemoved={ranking.toggleRemoved}
-                // Only a pinned row has three frames to rule on; passing these
-                // for a legacy row would offer a decision the model cannot
-                // record.
+                // Only a row carrying a `machine` record has three frames to
+                // rule on; passing these for a plain search row would offer a
+                // decision the model cannot record.
                 onApprove={slot.machine ? ranking.approve : undefined}
                 onUnapprove={slot.machine ? ranking.unapproveSlot : undefined}
               />

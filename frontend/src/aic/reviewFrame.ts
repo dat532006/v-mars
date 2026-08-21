@@ -5,7 +5,7 @@
  * confused:
  *
  * - **machine** — what retrieval chose. Immutable from the moment the ranking
- *   is pinned. It is the thing a rerun has to reproduce, and the only value
+ *   is locked. It is the thing a rerun has to reproduce, and the only value
  *   that can answer "what did the engine actually say".
  * - **center suggestion** — advisory. `aic_center_in_shot` proposes a frame
  *   nearer the middle of the shot. Round 1's rehearsal ran it as a *rewrite*
@@ -89,7 +89,17 @@ export function exportFrameId(slot: OperatorSlot): number {
   return slot.frame_id;
 }
 
-/** Turn a pinned ranking into review slots. The one place `machine` is written. */
+/**
+ * Turn a locked ranking into review slots. The one place `machine` is written.
+ *
+ * No production call site right now: the CLI-pin flow that used to call it was
+ * removed with the rest of the `ranked CSV → /review/pin → pinned UI` path, and
+ * the UI-only replacement (Search → machine ranking → LOCK) is the next
+ * session's work. Kept, exercised by tests, and deliberately left as the seam
+ * that replacement attaches to — the three-value model below is unprovable
+ * without it, and rebuilding it from scratch is how the distinction between
+ * what the engine said and what a person chose gets lost.
+ */
 export function loadMachineSlots(results: AicResultItem[]): OperatorSlot[] {
   return results.map((r) => ({
     ...r,
