@@ -887,6 +887,64 @@ def test_export_preserves_the_reviewed_order(client, tmp_path, monkeypatch) -> N
     assert [int(r.split(",")[1]) for r in rows] == reordered
 
 
+def test_export_rejects_a_2026_query_id_without_btc_query_files(
+    client, tmp_path, monkeypatch
+) -> None:
+    """SoiMat_24Cau_Dem_21_8_2026.md §0: a phase-prefixed 2026 id
+    (``query-p1-5-kis``) has no digits-only official number, so the guessed
+    ``query-<N>-<type>.csv`` name 422s before a byte is written. This is the
+    bug §0 Lối B patches around with ``AIC_BTC_QUERY_FILES`` — this test pins
+    the bug still existing when that variable is unset."""
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    monkeypatch.setattr(aic_routes, "BTC_QUERY_FILES_DIR", "")
+
+    response = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [
+                _export_query("query-p1-5-kis", [{"video_id": "L21_V001", "frame_id": 1000}])
+            ],
+            "manifest_path": "",
+            "require_complete": False,
+            "debug_export": True,
+        },
+    )
+
+    assert response.status_code == 422
+    assert "query-p1-5-kis" in response.json()["detail"]
+
+
+def test_export_uses_btc_shipped_filenames_when_configured(client, tmp_path, monkeypatch) -> None:
+    """§0 Lối B: AIC_BTC_QUERY_FILES makes the packer write BTC's own filename
+    (``query-p1-5-kis.csv``) instead of a guess, and makes the validator judge
+    the pack against that same shipped set instead of the guessed pattern."""
+    import zipfile
+
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    query_files = tmp_path / "btc_pkg"
+    query_files.mkdir()
+    (query_files / "query-p1-5-kis.txt").write_text("mô tả câu hỏi", encoding="utf-8")
+    monkeypatch.setattr(aic_routes, "BTC_QUERY_FILES_DIR", str(query_files))
+    manifest = _manifest(tmp_path, ["query-p1-5-kis"], monkeypatch)
+
+    response = client.post(
+        "/api/aic/export",
+        json={
+            "queries": [
+                _export_query("query-p1-5-kis", [{"video_id": "L21_V001", "frame_id": 1000}])
+            ],
+            "manifest_path": str(manifest),
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["validator_valid"] is True
+    assert body["upload_ready"] is True
+    with zipfile.ZipFile(body["zip_path"]) as archive:
+        assert archive.namelist() == ["submission/query-p1-5-kis.csv"]
+
+
 def test_export_rejects_a_manifest_outside_the_repository(client, tmp_path, monkeypatch) -> None:
     """manifest_path is client-supplied; it must not be an arbitrary file read."""
     monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")

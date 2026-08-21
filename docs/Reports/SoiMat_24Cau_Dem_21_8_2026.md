@@ -86,12 +86,38 @@ Vì sao ghép được: `load_btc_query_files` biến `query-p1-5-kis.txt` →
 `"5"` → khớp (`scripts/aic_pack_submission.py:113-175`).
 **ZIP do UI đẻ ra thì vứt** — tên trong đó là `query-5-kis.csv`, sai.
 
-**Lối B — vá đúng chỗ, ~20 phút + test.** `export_answers_aic_official` đã có sẵn tham
-số `filenames:` (`backend/aic/submission.py:239`); route chỉ việc truyền
-`btc_filenames(...)` vào, lấy đường gói đề từ một biến môi trường. Đây chính là việc #1
-trong danh sách "trước 28/8" của bản bàn giao.
+**Lối B — đã vá (21/8), trước hạn 28/8.** `/api/aic/export` giờ đọc biến môi trường
+`AIC_BTC_QUERY_FILES` (`backend/api/aic_routes.py`, hằng `BTC_QUERY_FILES_DIR`): trỏ nó
+vào thư mục gói đề BTC thật, route tự gọi `btc_filenames(...)` và truyền vào tham số
+`filenames:` sẵn có của `export_answers_aic_official` — UI xuất thẳng ra
+`query-p1-5-kis.csv`, không cần đi vòng qua CLI hay đổi id nữa. Trình duyệt tự vẫn dùng
+id thật (`query-p1-5-kis`), không phải bản rút gọn `q5`.
 
-> Làm **A trước** (chắc chắn chạy). B là món thêm, không phải điều kiện của buổi tối.
+Hai chỗ đi kèm cũng phải sửa mới an toàn, cả hai đã vá:
+
+* **Gate ở edge** (`AicExportQuery._canonical_query_id`, `backend/api/aic_models.py`) trước
+  đây dùng đúng `QUERY_ID_RE` hẹp — chặn luôn `query-p1-5-kis` trước khi route kịp chạy.
+  Đổi sang `SAFE_QUERY_ID_RE` (chữ/số/`-`/`_`, không `.`/`/`/khoảng trắng) — vẫn chặn các
+  payload path-traversal cũ (`"../../pwned"`, `"q104 "`), chỉ mở đúng phần cần cho id 2026.
+* **`export_manifest.json`** từng gọi `official_filename()` để ghi tên file vào sidecar,
+  bỏ qua `filenames:` — sẽ ghi sai tên (`query-5-kis.csv`) dù CSV thật đã đúng tên BTC.
+  Đã sửa để đọc đúng tên đã dùng.
+
+Test: [tests/test_aic_service_api.py](../../tests/test_aic_service_api.py) —
+`test_export_rejects_a_2026_query_id_without_btc_query_files` (khoá lại lỗi gốc khi
+**chưa** bật biến) và `test_export_uses_btc_shipped_filenames_when_configured` (xác nhận
+đã bật thì ra đúng tên, `upload_ready: true`). `test_export_rejects_a_query_id_with_no_official_form`
+(test cũ, R07) vẫn xanh — path-traversal vẫn bị chặn trước mkdir.
+
+**Bật tối nay (tuỳ chọn):**
+
+```powershell
+$env:AIC_BTC_QUERY_FILES = "<thư mục gói BTC thật>"   # cùng thư mục dùng cho Lối A
+```
+
+Không bắt buộc — **Lối A vẫn chạy y nguyên**, không cần đổi thói quen tối nay nếu đã quen
+tay với nó. B chỉ tắt hẳn nhu cầu bước `shorten_ids.py` + đóng gói qua CLI ở cuối; ai
+muốn UI xuất thẳng ra ZIP nộp được thì bật biến này trước khi mở `/aic`.
 
 ---
 
