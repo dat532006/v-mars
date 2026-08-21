@@ -1081,6 +1081,14 @@ Cổng cứng: ledger phải ghi `duplicates_after = 0` và **`non_collision_row
 
 ## 10.6 Đường phụ — soát lại bằng UI
 
+> **ĐÃ GỠ 21/8/2026.** Mục này mô tả đường `ranked CSV → POST /api/aic/review/pin →
+> UI pinned`. Endpoint, `backend/aic/pinned.py`, `PinnedBar`, `pinnedSource.ts`,
+> `pinnedStorage.ts` và namespace `vmars.aic.pinned.v3.*` **không còn trong repo**;
+> bước 3, 4 và 7 dưới đây không thực hiện được nữa. Đường UI duy nhất hiện tại là
+> **UI Search → `POST /api/aic/search`**. Giữ nguyên phần chữ làm hồ sơ vận hành của
+> vòng 19–20/8 và làm đặc tả cho vòng LOCK sắp dựng lại. Đường CLI ở §10.1–10.5 và
+> §10.7 trở đi **không đổi**.
+
 Dùng để **nhìn lại** một ranking đã pin, không dùng để dựng bài nộp 81 câu.
 
 ```powershell

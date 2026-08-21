@@ -992,7 +992,7 @@ b86e032  (mốc trước phiên này)
 |---|---|---|
 | Phase 0 — `--expect-ranked-sha256`, ruler vào verdict, `aic_collision_report`, `--fail-on-duplicate-slots`, `aic_freeze`, `aic_center_audit`, media root trong `aic_env_check` | **ACTIVE** | không truyền flag mới |
 | `aic_center_in_shot --suggest-only` + report giàu hơn + cảnh báo slot trùng | **ACTIVE** (cờ tắt mặc định) | không truyền cờ |
-| Phase 1 backend `POST /api/aic/review/pin` | **ACTIVE nhưng Round 1 không gọi** | không gọi endpoint |
+| Phase 1 backend `POST /api/aic/review/pin` | ~~ACTIVE nhưng Round 1 không gọi~~ → **ĐÃ GỠ 21/8/2026** (xem §Cleanup) | — |
 | Phase 3a — cổng nhóm va chạm + `aic_apply_collision_decisions` | **ACTIVE** | quay về bảng CSV thủ công |
 
 ### Hoãn — **0 file frontend bị sửa, không có gì phải revert**
@@ -1299,13 +1299,237 @@ trước khi sửa.
 `10 qa_answers_checked, 0 mismatch` vì nó kiểm **đáp án có gắn đúng frame không**,
 chưa bao giờ kiểm **đáp án có đúng không**.
 
+### 3 đáp án Q&A — đọc từ keyframe thật (20/8)
+
+Đã điền `runs/thunghiem_e2e_20_8/qa_answers.csv` (giữ nguyên file
+`qa_answers_TEMPLATE.csv` làm mẫu). Mỗi đáp án kèm cột `evidence` ghi frame đã
+đọc được chữ; không câu nào suy từ trí nhớ.
+
+| câu | đáp án | video / frame đọc được | rank-1 của máy |
+|---|---|---|---|
+| `query-p1-15-qa` | **Giang Ly** | `L30_V072` n=034 / frame **1745** — băng rôn FANA "Xã Giang Ly, huyện Khánh Vĩnh, tỉnh Khánh Hoà / 04.08.2024" | **đúng** (chính frame này) |
+| `query-p1-19-qa` | **Hỏa hồng Nhật Tảo oanh thiên địa / Kiếm bạt Kiên Giang khấp quỷ thần** | `L27_V010` n=146 / frame **5535** — hai cột chữ vàng hai bên tượng bán thân trong đền thờ Rạch Giá | **sai video** — `L28_V008` frame 7695 (bài 4 câu của "Mê Kông ký sự") |
+| `query-p1-22-qa` | **Nhân bánh cuốn** | `L30_V078` n=031 / frame **1848** — tờ công thức cầm trên tay: tiêu đề "Nhân bánh cuốn", nguyên liệu đầu "Nạc dăm xay 200 gr (ướp bột nêm)" | **sai video** — `L22_V011` frame 18071 (phóng sự lớp nấu ăn ở Úc, không ai cầm công thức) |
+
+**2/3 rank-1 sai video.** Đừng tin rank-1 cho Q&A. Tệ hơn: cả hai video đúng đều
+**có mặt trong top-100 nhưng thiếu đúng cái frame chứa đáp án** —
+`L27_V010` 8 slot (rank 15/17/20/34/63/76/78/80, gần nhất 5400 ở rank 78);
+`L30_V078` 4 slot (rank 10/16/26/62, gần nhất 1917 ở rank 10).
+
+**Đo được, đáng để dùng lại:** truy vấn ad-hoc tiếng Anh mô tả *vật thể trong
+khung hình* thay vì nguyên văn câu hỏi —
+
+```
+aic_search.py "a person holding a printed paper recipe card listing
+  ingredients, cooking class kitchen" --corpus-dir data/aic_corpus_so400m_reshot
+  --encoder auto
+-> L30_V078 frame=1848   (hang 1, dung y frame chua dap an)
+```
+
+trong khi pipeline 3-arm fused xếp chính video đó ở rank 10 và **không** có frame
+1848. Cùng cách đó tìm ra `L27_V010` (chấm media-info theo "Rạch Giá/Kiên Giang").
+Q&A nên có một vòng truy vấn lại theo mô tả cảnh, không chỉ một lần theo đề bài.
+
+`aic_apply_answers` chỉ ghi *chữ*, không đổi frame: khớp chính xác
+`(query_id, video_id, frame_id)` thì lấy nguyên văn, còn lại rơi về đáp án phổ
+biến nhất **theo query_id** (H1). Nên với 19/22, chữ vẫn phủ đủ 100 slot và
+`--require-complete` vẫn qua — nhưng frame nộp thì **không phải** frame chứng minh.
+
+### Đã đóng gói — `submission.zip`, `upload_ready=True` (20/8/2026)
+
+Leader uỷ quyền trực tiếp cho Claude tự quyết trọn vòng review của lượt này.
+Mọi quyết định ghi trong `decisions.csv` cột `reason` kèm đúng câu đó, **không
+giả chữ ký người**.
+
+**Va chạm — luật đã áp, thống nhất cả 18 nhóm:** *rank cao nhất trong nhóm giữ
+frame giữa shot; các rank còn lại nhận lại một identity nhóm vốn đã phủ.* Frame
+giữa shot là thứ duy nhất centering mua được, nên nó phải nằm ở slot đắt nhất —
+không phải bị trả về chỉ vì nó là dòng bị kéo. Đã soi mắt 5 nhóm mà luật này giữ
+frame bị kéo ở rank tốt (G001 r1, G081 r8, G003 r10, G050 r13, G051 r16): bản
+giữa shot tốt hơn hoặc ngang, không nhóm nào xấu đi. G001 r1 rõ nhất — machine
+2986 chủ thể **nhắm mắt**, 3010 mặt hướng máy.
+
+```
+duplicates_before 19 -> duplicates_after 0
+collision_rows_decided 37 / 18 nhom      rows_changed 19
+non_collision_rows_changed 0             manual_mapped 0
+by_action: keep_current 18, restore_group_identity 19
+```
+
+**Q&A — phát hiện quyết định:** `rscore_qa` đòi frame nằm **trong khoảng
+ground-truth**, sai khoảng là 0 tuyệt đối. Frame chứng minh của p1-19 (5535)
+nằm **shot 82**, slot gần nhất máy xếp (5400) ở **shot 81**; p1-22 (1848) shot
+20, slot gần nhất (1917) shot 21. Tức **cả hai câu chắc chắn 0 điểm** dù đáp án
+chữ đúng. Không sửa tay vào ranking — cho chính `aic_search` truy vấn lại theo
+mô tả cảnh, cả hai đều đưa đúng shot lên **rank 1**:
+
+```
+p1-19  "large gold letters ... beside a bronze bust statue ... temple memorial room"
+       -> rank 1 = L27_V010:5474 (n=145, shot 82)  cung shot voi 5535
+p1-22  "a person holding a printed paper recipe card ... cooking class kitchen"
+       -> rank 1 = L30_V078:1848 (n=31,  shot 20)  dung y frame chung minh
+```
+
+Hai ranking đó thay trọn 100 slot của hai câu; phần còn lại của bản fused giữ
+nguyên. Sau ghép: 2400 dòng / 24 câu / 100 slot mỗi câu / **0 trùng**.
+
+**Chuỗi cổng, số thật:**
+
+```
+freeze          exit 0  -> 6 artifact, ranked b958d2e383e4...
+pack            exit 0  -> upload_ready=True, provenance_valid=True,
+                           manifest_is_official=True, debug_pack=False,
+                           24 file / 2400 dong, khong co DO_NOT_UPLOAD.txt
+validator zip   exit 0  -> 24 file, 2400 dong, missing_queries []
+validator csv   exit 0  -> valid=true, 0 error, 0 warning (--mapped-only
+                           --strict-slots --fail-on-duplicate-slots)
+freeze --verify exit 0  -> 6/6 artifact khong doi
+zip sha256      1d47b467a944fb8ca40047d028a2c333a1cd4f2cf2dd5a530d53a5182a1d53aa
+```
+
+Thước đo chính thức trỏ vào đúng gói đang trả lời: `AIC_OFFICIAL_MANIFEST` =
+`runs/thunghiem_e2e_20_8/manifest.jsonl`, `AIC_EXPECTED_QUERIES=24`,
+`AIC_OFFICIAL_MANIFEST_SHA256=b1b5f439f4c6…` (sha pin: on). **Trước khi nộp vòng
+thật phải trỏ lại sang manifest BTC vòng đó** — nếu không `manifest_is_official`
+sẽ bật cho nhầm gói.
+
+### Lượt #3 được 6,6 điểm public → vòng soi mắt 18 câu KIS (21/8/2026)
+
+Board public chấm trên ~50% số câu. Đề: **18 KIS / 3 Q&A / 3 TRAKE**. Công thức
+`scoring.py`: điểm mỗi câu = trung bình `R@{1,5,20,50,100}`, nên rank 1 = 1,0;
+rank 2–5 = 0,8; rank 6–20 = 0,6; rank 21–50 = 0,4; rank 51–100 = 0,2.
+
+Dựng contact sheet **top-5 kèm đề bài** cho cả 18 câu KIS rồi đọc từng câu. Kết
+quả: **14/18 rank-1 đúng**, 4 câu có vấn đề, sửa được 3.
+
+| câu | chẩn đoán | sửa | điểm ước tính |
+|---|---|---|---|
+| `p1-23` | **trượt hẳn** — đề là thị trấn cá mập kiểu *Jaws*, không frame nào có cá mập | tìm ra `L22_V022` (Wellfleet, Cape Cod): banner "CHỦ CỬA HÀNG CAPE SHARK", "ĐỘI CỨU HỘ WELLFLEET, BANG MASSACHUSETTS, MỸ", n=156 có **poster JAWS + mô hình cá mập**. Thay trọn ranking, rank 1 = `18396` | 0 → 1,0 |
+| `p1-17` | rank 1 sai video; frame đúng `L30_V092:2491` (n=44) nằm **rank 6** | đẩy lên rank 1 | 0,6 → 1,0 |
+| `p1-5` | đúng video nhưng rank 1 là cảnh *đứng nói chuyện*, đề đòi *đang cho dê ăn* | đẩy `675` (rank 4, cả hai đang cho ăn, cùng cười) lên rank 1 | 0,8 → 1,0 |
+| `p1-21` | **trượt hẳn** — đề: nghiên cứu cơ chế bay của bọ ở ĐH Lausanne | 9 truy vấn thị giác + quét metadata đều không ra video đúng. **Để nguyên** — đổi bừa không hơn gì | 0 |
+
+**Một lần suýt sai:** `p1-9` tôi chấm là hỏng vì tưởng cô gái mặc áo tím trong
+khi đề ghi áo hồng. Mở full-res thì frame rank-1 (`L27_V013:5050`) có **đủ** bà
+cụ, cô gái áo hồng quàng khăn rằn, người đội nón lá phía sau *và* chiếc ghe
+xanh — sai là do đọc thumbnail. Đã **không** đụng vào. Bài học: chỉ kết luận
+trên full-res.
+
+**Đòn bẩy vẫn là truy vấn lại bằng mô tả cảnh.** `p1-23` ra được nhờ mô tả *tấm
+poster trên tường tiệm lướt sóng*, không phải nhờ nhắc "cá mập" — CLIP nhìn
+thấy vật thể, không đọc được tên riêng như "Lausanne" hay "Wellfleet". Đó cũng
+là lý do `p1-21` vẫn trượt: đề chỉ có tên riêng, không có vật thể đặc trưng.
+
+**Chuỗi cổng lượt #4:**
+
+```
+apply_answers   exit 0   3/24 cau owe an answer
+freeze          exit 0   6 artifact, ranked 0393e339df02...
+pack            exit 0   upload_ready=True  provenance_valid=True  debug_pack=False
+validator zip   exit 0   valid=True 24 file / 2400 dong, missing []
+validator csv   exit 0   valid=true, 0 error, 0 warning
+freeze --verify exit 0   6/6 khong doi
+zip sha256      80880ecb5d66ff7c15fc752fa517515769c5f69747cf4c3027f6c468911d50b6
+```
+
 ### EXACT NEXT ACTION
 
-1. **Điền 3 đáp án Q&A** — `runs/thunghiem_e2e_20_8/qa_answers_TEMPLATE.csv`,
-   đã kèm sẵn frame rank-1 của từng câu.
-2. **Giải 18 nhóm va chạm thật** — `decisions_TEMPLATE.csv` (37 dòng) +
-   `collision_contact_sheet.html` (18 nhóm, ảnh 640 px, có đề bài).
-3. Rồi `apply_answers → freeze → pack --expect-ranked-sha256 → validator`.
-4. **11 commit local, vẫn chưa push.**
+1. **Nộp** `runs/thunghiem_e2e_20_8/submission_v4.zip` (14 646 byte, sha
+   `80880ecb5d66…`). Bản lượt #3 giữ nguyên tại `submission.zip`
+   (sha `1d47b467a944…`, 6,6 điểm) để so sánh.
+2. **11 commit local, vẫn chưa push.**
 5. Audit 20/8 cần cập nhật mục E1: hình dạng gói 2026 giờ **đã biết**
    (một `.txt` phẳng mỗi câu, type nằm trong tên file, id có tiền tố phase).
+
+
+---
+
+## Cleanup 21/8/2026 — gỡ đường `CLI → /review/pin → UI pinned`
+
+Phiên dọn kiến trúc trước khi dựng lại UI. **Không** thiết kế UI mới, **không** dựng
+Round Workspace — chỉ đưa repo về một mental model duy nhất để phiên sau xây tiếp.
+
+### Mốc rollback
+
+| | |
+|---|---|
+| HEAD trước cleanup | `4b3d929` (merge `origin/Cuong/aic-prelim-r1` 4 commit mới vào 11 commit local) |
+| Tag off-switch | `backup/pre-cleanup-2026-08-21` → `4b3d929` |
+| Tag cũ vẫn giữ | `backup/pre-revert-2026-08-20` → `dd2fa82` |
+| Cách quay lại | `git revert` các commit cleanup, hoặc `git checkout backup/pre-cleanup-2026-08-21 -- <path>` |
+
+### Nguyên tắc đã áp
+
+**Không mass-revert.** Cả 6 commit trong tầm ngắm đều nằm trong nhóm 12 commit chưa
+push, nhưng ba trong số đó trộn logic dùng lâu dài với wiring chỉ phục vụ pin, nên
+`git revert` nguyên commit sẽ kéo mất phần phải giữ. Cụ thể `910a1af` — bản ghi cũ
+đoán là "isolated, SAFE_TO_REVERT" — thực ra tạo ra `reviewFrame.ts`, `collision.ts`,
+`exportGate.ts`, `CollisionPanel.tsx` **trong cùng một commit** với `PinnedBar.tsx`.
+Revert nó là xoá luôn mô hình 3 giá trị và cổng va chạm phía UI.
+
+### Đã gỡ
+
+| Lớp | Symbol |
+|---|---|
+| API | `POST /api/aic/review/pin` |
+| Backend | `backend/aic/pinned.py` (toàn bộ: `build_pinned`, `PinRegistry`, `PIN_REGISTRY`, `resolve_source`, `PinnedSourceError`) |
+| Backend | `snapshot.py`: `PINNED_MARKER`, `pinned_snapshot_id`, `is_pinned_snapshot` (đúng 36 dòng `efb4efd` thêm vào) |
+| Backend | `/export`: nhánh tra `PIN_REGISTRY` + re-hash file nguồn |
+| Model | `AicPinRequest`, `AicPinnedQuery`, `AicPinnedResponse` |
+| FE | `pinnedSource.ts`, `pinnedStorage.ts`, `components/PinnedBar.tsx` |
+| FE | `aicPin()`, `PinArgs`, type `AicPinnedResponse`/`AicPinnedQuery` |
+| FE hook | `pinnedSource` state, `loadPinned`, `discardPin`, `restorePinned` |
+| FE app | `runPin`, `discardPin`, `loadCenterReport`, cổng chặn Search, nhãn "Search (pinned)" |
+| Storage | namespace `vmars.aic.pinned.v3.*` — code đọc/ghi đã bỏ; **không** viết migration, key cũ trên máy người dùng bị bỏ qua |
+| Test | `tests/test_aic_pinned_ranking.py` (25 test), khối I1–I6 trong `test_aic_service_api.py` (10 test), `pinnedSource.test.ts` (6), `pinnedStorage.test.ts` (15) |
+
+### Đã giữ nguyên semantics
+
+`retrieval/service.py` · fusion · `--suggest-only` · mô hình 3 giá trị
+`machine / centerSuggested / approved` · `exportFrameId = approved ?? machine` ·
+`collision.ts` + `aic_collision_report.py` + `aic_apply_collision_decisions.py`
+(`keep_current` / `restore_group_identity` / `manual_mapped`) · cổng `/export` từ chối
+hai rank cùng `(video_id, frame_id)` · `aic_freeze` từ chối duplicate · ranked SHA ·
+official ruler · provenance · validator · packer · `vmars.aic.ranking.*` v2 · **13/13
+CLI script chạy `--help` OK**.
+
+Một thay đổi hành vi có chủ đích: `commit()` trong `useOperatorRanking` giờ luôn gọi
+`assignCollisionGroups`, trước kia chỉ gọi khi đang pin. Trạng thái cũ là trạng thái
+không ai xử lý được — `collisionBlockedReason` tính cho *mọi* danh sách và sẽ chặn
+export, còn panel giải va chạm thì không có group id để render. Retrieval không sinh
+slot trùng nên trên đường Search đây là no-op.
+
+### Cổng đã chạy
+
+```text
+pytest                1074 -> 1039 passed, 1 skipped, 392 subtests   (= 25+10 test pin, không mất test nào khác)
+ruff check            All checks passed!
+ruff format --check   109 files already formatted
+compileall            exit 0
+git diff --check      exit 0
+frontend node --test  158 -> 137 pass, 0 fail                        (= 6+15 test pin)
+tsc -b                exit 0
+eslint                exit 0
+vite build            exit 0
+freeze --verify       6/6 artifact không đổi (thunghiem_e2e_20_8/freeze_v4.json)
+validator official    valid=true, 24 file
+collision report      2400 dòng, 0 duplicate, exit 0
+route table           10 route /api/aic/*, không còn /review/pin
+UI /aic (read_page)   nút "Search" (không phải "Search (pinned)"), không PinnedBar, exportGate còn nguyên
+```
+
+### Nợ để lại có chủ đích
+
+- `loadMachineSlots` trong `reviewFrame.ts` **không còn call site production**. Giữ lại
+  (có test phủ) vì nó là mối nối cho bước LOCK phiên sau: `Search → machine ranking →
+  LOCK`. Xoá rồi dựng lại là cách đánh mất phân biệt "máy nói gì" với "người chọn gì".
+- `AicExportQuery.source` / `source_sha256` còn trong request model nhưng **không code
+  nào đọc**. Giữ làm ô lineage cho workspace (`aic_import_btc_package.py` đã ghi đúng
+  hai tên này), đã sửa docstring để không mô tả đường pin đã chết.
+- `runs/r1_impl_gate_19_8/pin_parity_gate.py` còn tham chiếu `/review/pin` — là artifact
+  diễn tập untracked, giữ làm hồ sơ.
+- Prettier báo lệch style trên 60 file (20 file trong `src/aic/`) — **có sẵn từ trước**
+  cleanup, CI chỉ chạy `eslint`. Không sửa trong phiên này.
+- Cảnh báo React dev "value prop without onChange" — có sẵn từ trước, quét tĩnh toàn
+  bộ `frontend/src/**/*.tsx` không thấy element nào thiếu `onChange`; nguồn là prop
+  spread hoặc thư viện bên thứ ba. Ngoài phạm vi.
