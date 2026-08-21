@@ -63,12 +63,12 @@ class ClassifyMoveTests(unittest.TestCase):
         self.assertEqual(verdict, BETTER)
 
     def test_direction_does_not_change_the_verdict(self) -> None:
-        self.assertEqual(
-            classify_move(-1.0, 60.0, 12.0)[0], classify_move(1.0, 60.0, 12.0)[0]
-        )
+        self.assertEqual(classify_move(-1.0, 60.0, 12.0)[0], classify_move(1.0, 60.0, 12.0)[0])
 
     def test_a_zero_length_shot_does_not_divide_by_zero(self) -> None:
-        self.assertEqual(classify_move(delta_s=5.0, shot_span_s=0.0, centered_margin_s=0.0)[0], WORSE)
+        self.assertEqual(
+            classify_move(delta_s=5.0, shot_span_s=0.0, centered_margin_s=0.0)[0], WORSE
+        )
 
 
 if __name__ == "__main__":

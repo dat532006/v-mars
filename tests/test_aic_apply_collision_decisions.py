@@ -192,8 +192,10 @@ class ApplyDecisionsTests(unittest.TestCase):
                 self._decision(2, "restore_group_identity", 2986),
             ]
         )
-        entries = {entry["rank"]: entry for entry in json.loads(
-            self.ledger.read_text(encoding="utf-8"))["entries"]}
+        entries = {
+            entry["rank"]: entry
+            for entry in json.loads(self.ledger.read_text(encoding="utf-8"))["entries"]
+        }
         self.assertEqual(entries[2]["machine_frame_id"], "3010")
         self.assertEqual(entries[2]["center_suggested_frame_id"], "3010")
         self.assertEqual(entries[2]["review_input_frame_id"], "3010")
