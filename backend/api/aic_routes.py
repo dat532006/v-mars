@@ -620,6 +620,15 @@ def _new_export_dir(label: str, *, debug: bool = False) -> Path:
 #: arms could disagree about which keyframes exist.
 OFFICIAL_CORPUS_DIR = os.environ.get("AIC_OFFICIAL_CORPUS", "").strip()
 
+#: Directory of BTC's own ``query-<id>-<type>.txt`` files for tonight's round
+#: (SoiMat_24Cau_Dem_21_8_2026.md §0, Lối B). When set, the export writes each
+#: CSV under BTC's exact filename instead of guessing ``query-<N>-<type>.csv``
+#: from ``query_id`` via ``official_filename`` — the guess cannot parse a
+#: phase-prefixed 2026 id (``query-p1-5-kis``) at all and 422s the whole
+#: export before a single CSV is written. Empty means "guess", which is still
+#: correct for a plain-numbered id (2025's shape, or a debug manifest).
+BTC_QUERY_FILES_DIR = os.environ.get("AIC_BTC_QUERY_FILES", "").strip()
+
 
 def _frame_provenance_verdict(
     service: AicSearchService,
@@ -777,6 +786,7 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
     if str(repo_root) not in sys.path:
         sys.path.insert(0, str(repo_root))
     from scripts.validate_submission import (
+        load_btc_query_files,
         load_query_manifest,
         validate_aic_ranked_csv,
         validate_official_submission,
@@ -1019,6 +1029,41 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
             refused[:5],
         )
 
+    # BTC filenames, if configured (§0 Lối B): resolved before the first mkdir
+    # below, same as every other check that can 422 this request, so a bad
+    # mapping leaves no directory behind either. `btc_names` feeds the
+    # *validator* further down the same shipped set, so it judges the pack
+    # against BTC's real names instead of quietly falling back to testing our
+    # guessed `query-<N>-<type>` pattern against ids that guess cannot even
+    # parse (scripts/aic_pack_submission.py wires the two the same way).
+    filenames: dict[str, str] | None = None
+    btc_names: dict[str, str] | None = None
+    if BTC_QUERY_FILES_DIR:
+        from scripts.aic_pack_submission import btc_filenames
+
+        try:
+            btc_names = load_btc_query_files(BTC_QUERY_FILES_DIR)
+            filenames = btc_filenames(BTC_QUERY_FILES_DIR, query_types)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=422,
+                detail=f"AIC_BTC_QUERY_FILES={BTC_QUERY_FILES_DIR!r}: {exc}",
+            ) from exc
+    else:
+        # No BTC-shipped names configured: every id must resolve through the
+        # guessed query-<N>-<type> pattern. SAFE_QUERY_ID_RE (the edge check
+        # in AicExportQuery) is deliberately looser than that guess — it has
+        # to let a 2026 phase-prefixed id through for the branch above — so an
+        # id like "alpha" that is a safe filename component but not a
+        # parseable official number would otherwise only fail once
+        # export_answers_aic_official reaches it, after out_dir already
+        # exists on disk.
+        for query_id, query_type in query_types.items():
+            try:
+                official_filename(query_id, query_type)
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=f"export rejected: {exc}") from exc
+
     out_dir = _new_export_dir(request.label, debug=request.debug_export)
 
     ranked_csv = out_dir / "reviewed_ranked.csv"
@@ -1032,7 +1077,9 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
         # Official first: it validates the whole payload before writing a byte,
         # so a refusal leaves the fresh directory empty rather than holding a
         # ranked CSV with no submission next to it.
-        export_answers_aic_official(query_answers, query_types, out_dir, zip_path=zip_path)
+        export_answers_aic_official(
+            query_answers, query_types, out_dir, filenames=filenames, zip_path=zip_path
+        )
         export_answers_aic_ranked_csv(query_answers, ranked_csv)
     except (ValueError, TypeError) as exc:
         raise HTTPException(status_code=422, detail=f"export rejected: {exc}") from exc
@@ -1055,7 +1102,10 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
 
     manifest = load_query_manifest(str(manifest_path)) if manifest_path is not None else None
     verdict = validate_official_submission(
-        str(zip_path), manifest=manifest, allow_partial=not request.require_complete
+        str(zip_path),
+        manifest=manifest,
+        allow_partial=not request.require_complete,
+        btc_names=btc_names,
     )
 
     # The stricter internal profile, over the same reviewed rows. Its manifest is
@@ -1159,10 +1209,17 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
                 "out_dir": out_dir.name,
                 "zip_sha256": zip_sha,
                 "queries": {
+                    # Same resolution export_answers_aic_official used to name
+                    # the CSV on disk: BTC's shipped name when one was
+                    # configured and matched, the guessed query-<N>-<type>
+                    # otherwise. Calling official_filename() unconditionally
+                    # here used to silently disagree with the file that was
+                    # actually written whenever `filenames` was in play.
                     qid: {
                         "type": query_types[qid],
                         "rows": len(answers),
-                        "filename": official_filename(qid, query_types[qid]),
+                        "filename": (filenames or {}).get(qid)
+                        or official_filename(qid, query_types[qid]),
                     }
                     for qid, answers in query_answers.items()
                 },

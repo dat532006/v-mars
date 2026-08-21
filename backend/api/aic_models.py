@@ -14,7 +14,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from backend.aic.submission import QUERY_ID_RE
+from backend.aic.submission import SAFE_QUERY_ID_RE
 
 QueryType = Literal["kis", "qa", "trake"]
 ChunkingMode = Literal["off", "mean", "max"]
@@ -290,17 +290,24 @@ class AicExportQuery(BaseModel):
     @field_validator("query_id")
     @classmethod
     def _canonical_query_id(cls, value: str) -> str:
-        """Reject anything that has no official ``query-<N>`` form (R07).
+        """Reject anything that is not a safe filename component (R07).
 
-        Same regex the exporter uses, applied at the edge so a malformed id
-        cannot reach the filesystem at all: ``"safe/../../pwned"`` used to write
-        a CSV outside the export root, and ``"q104 "`` used to produce
-        ``query-q104 -kis.csv``, which the old validator regex accepted.
+        Applied at the edge so a malformed id cannot reach the filesystem at
+        all: ``"safe/../../pwned"`` used to write a CSV outside the export
+        root, and ``"q104 "`` used to produce ``query-q104 -kis.csv``, which
+        the old validator regex accepted. Deliberately *not* the narrower
+        ``QUERY_ID_RE`` the exporter guesses official filenames with — a 2026
+        id carries a phase prefix (``query-p1-5-kis``) that regex cannot parse
+        at all, and this is the edge, not the place to decide whether a
+        filename can be guessed. That question is still asked, just later: an
+        id this check lets through still gets no official CSV unless it is
+        either digits-only-parseable or covered by BTC's own shipped filenames
+        (see ``backend.aic.submission.SAFE_QUERY_ID_RE``).
         """
-        if QUERY_ID_RE.match(value) is None:
+        if SAFE_QUERY_ID_RE.match(value) is None:
             raise ValueError(
-                f"query_id {value!r} is not a valid official query id "
-                f"(expected an optional letter prefix then 1-4 digits, e.g. 'q101')"
+                f"query_id {value!r} is not a safe query id "
+                f"(letters, digits, '-', '_' only, starting with a letter or digit)"
             )
         return value
 
