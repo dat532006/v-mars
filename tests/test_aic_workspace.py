@@ -20,6 +20,7 @@ from backend.aic import workspace as ws
 from backend.aic.corpus import Corpus, CorpusRow, save_corpus
 from backend.aic.service import AicSearchService, ArmSpec
 from backend.api import aic_routes
+from scripts.aic_import_btc_package import build_rows
 
 
 @pytest.fixture(autouse=True)
@@ -1215,6 +1216,79 @@ def test_a_qa_answer_confirms_against_rank_1_identity(client) -> None:
     assert query["answer_confirmation"]["snapshot_id"] == query["lock"]["snapshot_id"]
 
 
+def test_qa_rank1_timeline_change_requires_reconfirm_before_pack(client) -> None:
+    """E2E 4: changing rank 1 makes Q&A stale until the human confirms again."""
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id, query_id="q9", query_type="qa")
+    service = aic_routes.get_service()
+    _expand_temporary_corpus_past_global_top(service)
+    _search(client, workspace_id, "q9")
+    _lock(client, workspace_id, "q9")
+    answered = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/q9/answer",
+        json={"answer": "hai câu thơ", "confirm": True},
+    )
+    assert answered.status_code == 200, answered.json()
+    confirmed = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/q9/confirm-review",
+        json={"confirmed": True},
+    )
+    assert confirmed.status_code == 200, confirmed.json()
+    current = confirmed.json()
+    slots = _query_of(current, "q9")["slots"]
+    occupied = {(slot["video_id"], slot["frame_id"]) for slot in slots}
+    video_id = slots[0]["video_id"]
+    target = next(
+        row
+        for row in service.video_rows(service.default_corpus_dir())[video_id]
+        if (video_id, row.frame_idx) not in occupied
+    )
+    slots[0] = {
+        **slots[0],
+        "approvedVideoId": video_id,
+        "approvedFrameId": target.frame_idx,
+        "approvalSource": "within_video_search",
+        "frame_id": target.frame_idx,
+        "frame_ids": [target.frame_idx],
+        "n": target.n,
+        "pts_time": target.pts_time,
+    }
+    changed = client.put(
+        f"/api/aic/workspace/{workspace_id}/query/q9/review",
+        json={
+            "slots": slots,
+            "kind": "within_video_search",
+            "rank": 1,
+            "source": "within_video_search",
+            "revision": current["revision"],
+        },
+    )
+    assert changed.status_code == 200, changed.json()
+    changed_query = _query_of(changed.json(), "q9")
+    assert changed_query["qa_status"] == "stale"
+    assert changed_query["human_review_confirmed"] is False
+
+    refused = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/q9/pack", json={"in_pack": True}
+    )
+    assert refused.status_code == 409
+
+    reconfirmed = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/q9/answer",
+        json={"confirm": True},
+    )
+    assert reconfirmed.status_code == 200, reconfirmed.json()
+    reviewed_again = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/q9/confirm-review",
+        json={"confirmed": True},
+    )
+    assert reviewed_again.status_code == 200, reviewed_again.json()
+    packed = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/q9/pack", json={"in_pack": True}
+    )
+    assert packed.status_code == 200, packed.json()
+
+
 def test_an_answer_over_the_official_ceiling_is_refused(client) -> None:
     workspace_id = _new_workspace(client)
     _paste(client, workspace_id, query_id="query-p1-19-qa", query_type="qa")
@@ -1618,15 +1692,8 @@ def test_freeze_writes_the_reviewed_rows_and_hashes_them_server_side(
     assert Path(freeze["freeze_json"]).exists()
 
 
-def test_within_video_rescue_reaches_valid_upload_ready_pack(
-    client, one_query_pack_round
-) -> None:
-    """E2E 3: a frame outside global survivors can still become official bytes."""
-    workspace_id = _new_workspace(client)
-    _paste(client, workspace_id, query_id="q1")
-    # This test needs more official frames than the global submission ceiling.
-    # Expand only this test's temporary corpus before its first load.
-    service = aic_routes.get_service()
+def _expand_temporary_corpus_past_global_top(service) -> None:
+    """Give one test's synthetic two-video corpus more than 100 official rows."""
     corpus_path = next(iter(service.arms.values())).corpus_dir
     rows = [
         CorpusRow(
@@ -1642,6 +1709,149 @@ def test_within_video_rescue_reaches_valid_upload_ready_pack(
     features = np.zeros((len(rows), 2), dtype=np.float32)
     features[:, 0] = np.linspace(1.0, 0.2, len(rows))
     save_corpus(Corpus(features=features, rows=rows), corpus_path)
+
+
+def _finish_reviewed_pack(client, workspace_id: str, query_id: str) -> dict:
+    confirmed = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/{query_id}/confirm-review",
+        json={"confirmed": True, "operator": "e2e"},
+    )
+    assert confirmed.status_code == 200, confirmed.json()
+    picked = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/{query_id}/pack",
+        json={"in_pack": True},
+    )
+    assert picked.status_code == 200, picked.json()
+    frozen = client.post(f"/api/aic/workspace/{workspace_id}/freeze", json={})
+    assert frozen.status_code == 200, frozen.json()
+    freeze = frozen.json()["freeze"]
+    packed = client.post(
+        f"/api/aic/workspace/{workspace_id}/pack",
+        json={
+            "expect_reviewed_sha256": freeze["reviewed_sha256"],
+            "require_complete": True,
+        },
+    )
+    assert packed.status_code == 200, packed.json()
+    return packed.json()["submission"]
+
+
+def test_normal_kis_import_translation_to_upload_ready_pack(client, tmp_path, monkeypatch) -> None:
+    """E2E 1: package import -> generated EN -> search/review/freeze/pack."""
+    source = tmp_path / "btc-package"
+    source.mkdir()
+    original_vi = "một người dẫn chương trình đứng trước bản tin\n"
+    (source / "query-p1-1-kis.txt").write_text(original_vi, encoding="utf-8", newline="")
+    imported = build_rows(source, translator=lambda texts: ["a news anchor" for _ in texts])
+    assert len(imported) == 1
+    row = imported[0]
+    assert row["query_vi"] == original_vi
+    assert row["query_en"] == "a news anchor"
+
+    from backend.aic.query_manifest import build_query_manifest
+
+    manifest = tmp_path / "manifest-imported.jsonl"
+    manifest.write_text(
+        "".join(json.dumps(item, ensure_ascii=False, sort_keys=True) + "\n" for item in build_query_manifest(source)),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(aic_routes, "REPO_ROOT", tmp_path.resolve())
+    monkeypatch.setattr(aic_routes, "OFFICIAL_MANIFEST", manifest)
+    monkeypatch.setattr(aic_routes, "EXPECTED_QUERY_COUNT", 1)
+    monkeypatch.setattr(aic_routes, "BTC_QUERY_FILES_DIR", str(source))
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+
+    workspace_id = _new_workspace(client)
+    _expand_temporary_corpus_past_global_top(aic_routes.get_service())
+    _paste(
+        client,
+        workspace_id,
+        query_id=row["id"],
+        btc_source_text=row["query_vi"],
+        search_text_vi=row["query_vi"],
+        search_text_en=row["query_en"],
+    )
+    _search(client, workspace_id, row["id"])
+    _lock(client, workspace_id, row["id"])
+    submission = _finish_reviewed_pack(client, workspace_id, row["id"])
+
+    assert submission["validator_valid"] is True
+    assert submission["ranked_valid"] is True
+    assert submission["upload_ready"] is True, submission
+
+
+def test_manual_mapped_rescue_reaches_valid_upload_ready_pack(
+    client, one_query_pack_round
+) -> None:
+    """E2E 2: locator -> official snap -> manual injection -> valid pack."""
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id, query_id="q1")
+    service = aic_routes.get_service()
+    _expand_temporary_corpus_past_global_top(service)
+    _search(client, workspace_id, "q1")
+    locked = _lock(client, workspace_id, "q1")
+    slots = _query_of(locked, "q1")["slots"]
+    global_identities = {(slot["video_id"], slot["frame_id"]) for slot in slots}
+    selected_video = slots[0]["video_id"]
+    official_rows = service.video_rows(service.default_corpus_dir())[selected_video]
+    target = next(
+        row
+        for row in official_rows
+        if (row.video_id, row.frame_idx) not in global_identities
+    )
+
+    preview = client.get(
+        f"/api/aic/mapped-preview/{selected_video}",
+        params={"timestamp": target.pts_time},
+    )
+    assert preview.status_code == 200, preview.json()
+    mapped = preview.json()["data"]
+    assert mapped["official_mapped"] is True
+    assert mapped["snapped_frame_idx"] == target.frame_idx
+
+    carrier = {
+        **slots[-1],
+        "approvedVideoId": selected_video,
+        "approvedFrameId": target.frame_idx,
+        "approvalSource": "manual_injection",
+        "frame_id": target.frame_idx,
+        "frame_ids": [target.frame_idx],
+        "n": mapped["target"]["n"],
+        "pts_time": mapped["target"]["pts_time"],
+        "keyframe_path": mapped["target"]["keyframe_path"],
+        "keyframe_url": mapped["target"]["keyframe_url"],
+        "keyframe_available": mapped["target"]["keyframe_available"],
+    }
+    injected = [carrier, *slots[:-1]]
+    reviewed = client.put(
+        f"/api/aic/workspace/{workspace_id}/query/q1/review",
+        json={
+            "slots": injected,
+            "kind": "manual_injection",
+            "rank": 1,
+            "source": "manual_injection",
+            "revision": locked["revision"],
+        },
+    )
+    assert reviewed.status_code == 200, reviewed.json()
+
+    submission = _finish_reviewed_pack(client, workspace_id, "q1")
+    assert submission["validator_valid"] is True
+    assert submission["ranked_valid"] is True
+    assert submission["upload_ready"] is True
+    assert Path(submission["zip_path"]).exists()
+
+
+def test_within_video_rescue_reaches_valid_upload_ready_pack(
+    client, one_query_pack_round
+) -> None:
+    """E2E 3: a frame outside global survivors can still become official bytes."""
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id, query_id="q1")
+    # This test needs more official frames than the global submission ceiling.
+    # Expand only this test's temporary corpus before its first load.
+    service = aic_routes.get_service()
+    _expand_temporary_corpus_past_global_top(service)
     _search(client, workspace_id, "q1")
     locked = _lock(client, workspace_id, "q1")
     query = _query_of(locked, "q1")
@@ -1688,29 +1898,7 @@ def test_within_video_rescue_reaches_valid_upload_ready_pack(
         },
     )
     assert reviewed.status_code == 200, reviewed.json()
-    confirmed = client.post(
-        f"/api/aic/workspace/{workspace_id}/query/q1/confirm-review",
-        json={"confirmed": True, "operator": "e2e"},
-    )
-    assert confirmed.status_code == 200, confirmed.json()
-    picked = client.post(
-        f"/api/aic/workspace/{workspace_id}/query/q1/pack",
-        json={"in_pack": True},
-    )
-    assert picked.status_code == 200, picked.json()
-    frozen = client.post(f"/api/aic/workspace/{workspace_id}/freeze", json={})
-    assert frozen.status_code == 200, frozen.json()
-    freeze = frozen.json()["freeze"]
-    packed = client.post(
-        f"/api/aic/workspace/{workspace_id}/pack",
-        json={
-            "expect_reviewed_sha256": freeze["reviewed_sha256"],
-            "require_complete": True,
-        },
-    )
-
-    assert packed.status_code == 200, packed.json()
-    submission = packed.json()["submission"]
+    submission = _finish_reviewed_pack(client, workspace_id, "q1")
     assert submission["validator_valid"] is True
     assert submission["ranked_valid"] is True
     assert submission["upload_ready"] is True

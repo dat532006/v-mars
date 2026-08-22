@@ -1,8 +1,8 @@
 # Contract — AIC Làn A 32 GB sau Round 1
 
-**Ngày bắt đầu:** 2026-08-22  
-**Task brief đã duyệt:** prompt `AIC — CODEX IMPLEMENTATION PROMPT — LÀN A — MÁY 32 GB` do user cung cấp  
-**Starting HEAD:** `e9fb3d94c766691180479fe562c205ba6c641a34`  
+**Ngày bắt đầu:** 2026-08-22
+**Task brief đã duyệt:** prompt `AIC — CODEX IMPLEMENTATION PROMPT — LÀN A — MÁY 32 GB` do user cung cấp
+**Starting HEAD:** `e9fb3d94c766691180479fe562c205ba6c641a34`
 **Rollback branch:** `backup/pre-lane-a-2026-08-22`
 
 ## 1. Phạm vi
