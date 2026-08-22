@@ -11,9 +11,10 @@
  * needs me" should be answerable without scrolling or sorting.
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Banner, Icon, Num, StateTag } from "../components/ConsoleBits";
 import { ICONS } from "../components/icons";
+import { compareRisk, queryRisk } from "../riskOrder";
 import type { WorkspaceController } from "../useWorkspace";
 import type { QueryView, RoundCounts } from "../workspaceTypes";
 
@@ -35,13 +36,21 @@ const FILTERS: { id: Filter; label: string; hint: string }[] = [
     label: "Còn việc",
     hint: "anything not yet REVIEWED — the working set for the evening",
   },
-  { id: "not_searched", label: "Chưa search", hint: "no machine result at all yet" },
+  {
+    id: "not_searched",
+    label: "Chưa search",
+    hint: "no machine result at all yet",
+  },
   {
     id: "locked_unreviewed",
     label: "Đã LOCK, chưa duyệt",
     hint: "has a machine answer nobody has confirmed — the most dangerous state to leave",
   },
-  { id: "collision", label: "Va chạm", hint: "still submits a duplicate identity" },
+  {
+    id: "collision",
+    label: "Va chạm",
+    hint: "still submits a duplicate identity",
+  },
   { id: "qa", label: "Q&A hở", hint: "answer missing or stale" },
   { id: "trake", label: "TRAKE sai", hint: "a row's tuple width is wrong" },
   {
@@ -69,7 +78,10 @@ function matches(query: QueryView, filter: Filter): boolean {
     case "trake":
       return query.query_type === "trake" && query.trake_problems.length > 0;
     case "non_standard":
-      return query.badges.includes("NON-STANDARD") || query.badges.includes("DEGRADED");
+      return (
+        query.badges.includes("NON-STANDARD") ||
+        query.badges.includes("DEGRADED")
+      );
     case "in_pack":
       return query.in_pack;
     default:
@@ -78,9 +90,16 @@ function matches(query: QueryView, filter: Filter): boolean {
 }
 
 /** The twelve numbers. `work` marks the ones that are a to-do, not a total. */
-function metrics(counts: RoundCounts): { label: string; value: number; work: boolean; hint: string }[] {
+function metrics(
+  counts: RoundCounts,
+): { label: string; value: number; work: boolean; hint: string }[] {
   return [
-    { label: "query", value: counts.total, work: false, hint: "queries in this round" },
+    {
+      label: "query",
+      value: counts.total,
+      work: false,
+      hint: "queries in this round",
+    },
     {
       label: "chưa search",
       value: counts.not_searched,
@@ -117,7 +136,12 @@ function metrics(counts: RoundCounts): { label: string; value: number; work: boo
       work: counts.needs_review > 0,
       hint: "locked and open — the working set",
     },
-    { label: "đã duyệt", value: counts.reviewed, work: false, hint: "a person confirmed it" },
+    {
+      label: "đã duyệt",
+      value: counts.reviewed,
+      work: false,
+      hint: "a person confirmed it",
+    },
     {
       label: "slot phí",
       value: counts.unresolved_collisions,
@@ -154,23 +178,79 @@ export default function OverviewScreen({
 }) {
   const { view } = ctrl;
   const [filter, setFilter] = useState<Filter>("needs_work");
+  const [now, setNow] = useState(0);
+  const [deadline, setDeadline] = useState("");
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const rows = useMemo(
-    () => (view ? view.queries.filter((query) => matches(query, filter)) : []),
+    () =>
+      view
+        ? view.queries
+            .filter((query) => matches(query, filter))
+            .slice()
+            .sort(compareRisk)
+        : [],
     [view, filter],
   );
 
   if (!view) return null;
   const counts = view.counts;
+  const unreviewed = view.queries.filter(
+    (query) => !query.human_review_confirmed,
+  ).length;
+  const remainingMs = deadline
+    ? Math.max(0, new Date(deadline).getTime() - now)
+    : 0;
+  const perQueryMinutes = unreviewed ? remainingMs / 60_000 / unreviewed : 0;
+  const hh = Math.floor(remainingMs / 3_600_000);
+  const mm = Math.floor((remainingMs % 3_600_000) / 60_000);
+  const ss = Math.floor((remainingMs % 60_000) / 1000);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div className="aic-card">
         <div style={{ display: "flex", gap: 8, alignItems: "baseline" }}>
           <span className="aic-card-title">{view.name}</span>
-          <span className="mono" style={{ fontSize: 11, color: "var(--color-neutral-500)" }}>
+          <span
+            className="mono"
+            style={{ fontSize: 11, color: "var(--color-neutral-500)" }}
+          >
             {view.workspace_id} · revision {view.revision} · lưu lúc{" "}
             {view.updated_at.slice(0, 19).replace("T", " ")}
+          </span>
+        </div>
+        <div
+          style={{
+            display: "flex",
+            gap: 10,
+            alignItems: "flex-end",
+            flexWrap: "wrap",
+          }}
+        >
+          <div className="aic-field" style={{ width: 210 }}>
+            <label htmlFor="aic-review-deadline">Hạn chót duyệt</label>
+            <input
+              id="aic-review-deadline"
+              className="aic-input mono"
+              type="datetime-local"
+              value={deadline}
+              onChange={(event) => {
+                setDeadline(event.target.value);
+                window.localStorage.setItem(
+                  "aic-review-deadline",
+                  event.target.value,
+                );
+              }}
+            />
+          </div>
+          <span className="mono" style={{ color: "var(--color-accent-200)" }}>
+            còn {String(hh).padStart(2, "0")}:{String(mm).padStart(2, "0")}:
+            {String(ss).padStart(2, "0")} · {perQueryMinutes.toFixed(1)}{" "}
+            phút/query chưa duyệt
           </span>
         </div>
         <div
@@ -198,14 +278,17 @@ export default function OverviewScreen({
 
       {counts.non_standard > 0 && (
         <Banner>
-          <strong>{counts.non_standard} query NON-STANDARD</strong> — sinh từ Debug LOCK hoặc một
-          profile khác baseline. Chúng không bao giờ vào được pack official; chỉ Discard lock rồi
-          Search lại bằng profile của vòng mới đưa được trở lại.
+          <strong>{counts.non_standard} query NON-STANDARD</strong> — sinh từ
+          Debug LOCK hoặc một profile khác baseline. Chúng không bao giờ vào
+          được pack official; chỉ Discard lock rồi Search lại bằng profile của
+          vòng mới đưa được trở lại.
         </Banner>
       )}
 
       <div className="aic-card">
-        <div className="aic-kicker">Bản đồ vòng — {view.queries.length} query</div>
+        <div className="aic-kicker">
+          Bản đồ vòng — {view.queries.length} query
+        </div>
         <div className="aic-map">
           {view.queries.map((query) => (
             <button
@@ -216,23 +299,36 @@ export default function OverviewScreen({
               data-selected={query.query_id === ctrl.selectedId}
               onClick={() => onOpen(query.query_id)}
               title={`${query.query_id} · ${query.query_type.toUpperCase()} · ${query.state}${
-                query.blockers.length ? ` · ${query.blockers.map((b) => b.code).join(", ")}` : ""
+                query.blockers.length
+                  ? ` · ${query.blockers.map((b) => b.code).join(", ")}`
+                  : ""
               }`}
             >
-              <span className="mono">{query.query_id.replace(/^query-/, "")}</span>
+              <span className="mono">
+                {query.query_id.replace(/^query-/, "")}
+              </span>
               {query.in_pack && <Icon path={ICONS.package} size={10} />}
             </button>
           ))}
         </div>
       </div>
 
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+      <div
+        style={{
+          display: "flex",
+          gap: 6,
+          flexWrap: "wrap",
+          alignItems: "center",
+        }}
+      >
         {FILTERS.map((item) => (
           <button
             key={item.id}
             type="button"
             className={
-              filter === item.id ? "aic-btn aic-btn-sm aic-btn-primary" : "aic-btn aic-btn-sm"
+              filter === item.id
+                ? "aic-btn aic-btn-sm aic-btn-primary"
+                : "aic-btn aic-btn-sm"
             }
             onClick={() => setFilter(item.id)}
             title={item.hint}
@@ -240,7 +336,13 @@ export default function OverviewScreen({
             {item.label}
           </button>
         ))}
-        <span style={{ fontSize: 11, color: "var(--color-neutral-500)", marginLeft: "auto" }}>
+        <span
+          style={{
+            fontSize: 11,
+            color: "var(--color-neutral-500)",
+            marginLeft: "auto",
+          }}
+        >
           <Num value={rows.length} /> / {view.queries.length} query
         </span>
       </div>
@@ -252,6 +354,7 @@ export default function OverviewScreen({
               <th style={{ width: 168 }}>Query</th>
               <th style={{ width: 62 }}>Loại</th>
               <th style={{ width: 132 }}>Trạng thái</th>
+              <th style={{ width: 170 }}>Ưu tiên rủi ro</th>
               <th style={{ width: 54 }}>Slot</th>
               <th>Việc còn lại</th>
               <th style={{ width: 150 }}>Badge</th>
@@ -271,16 +374,25 @@ export default function OverviewScreen({
                 <td>
                   <StateTag state={query.state} />
                 </td>
-                <td className="mono">{query.slots.filter((s) => !s.removed).length}</td>
+                <td style={{ color: "var(--color-accent-200)", fontSize: 11 }}>
+                  {queryRisk(query).reasons.join(" · ") || "thấp"}
+                </td>
+                <td className="mono">
+                  {query.slots.filter((s) => !s.removed).length}
+                </td>
                 <td style={{ color: "var(--color-neutral-400)" }}>
                   {query.blockers.length === 0
                     ? query.human_review_confirmed
                       ? "—"
                       : "chờ đánh dấu REVIEWED"
-                    : query.blockers.map((blocker) => blocker.message).join(" · ")}
+                    : query.blockers
+                        .map((blocker) => blocker.message)
+                        .join(" · ")}
                 </td>
                 <td>
-                  <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap" }}>
+                  <span
+                    style={{ display: "inline-flex", gap: 4, flexWrap: "wrap" }}
+                  >
                     {query.badges
                       .filter((badge) => badge !== "LOCKED")
                       .map((badge) => (
@@ -290,12 +402,14 @@ export default function OverviewScreen({
                       ))}
                   </span>
                 </td>
-                <td>{query.in_pack ? <Icon path={ICONS.package} size={13} /> : ""}</td>
+                <td>
+                  {query.in_pack ? <Icon path={ICONS.package} size={13} /> : ""}
+                </td>
               </tr>
             ))}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={7} style={{ color: "var(--color-neutral-500)" }}>
+                <td colSpan={8} style={{ color: "var(--color-neutral-500)" }}>
                   Không có query nào khớp bộ lọc này.
                 </td>
               </tr>

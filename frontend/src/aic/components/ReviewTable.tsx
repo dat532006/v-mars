@@ -18,13 +18,18 @@
 
 import { Fragment, useState } from "react";
 import type { RoledGroup } from "../collisionRoles";
-import { exportFrameId } from "../reviewFrame";
+import { exportFrameId, exportVideoId, type FrameMeta } from "../reviewFrame";
 import type { AicResultItem, OperatorSlot } from "../types";
 import FrameDrawer from "./FrameDrawer";
 import { Thumb } from "./ConsoleBits";
 
-function armSummary(item: { arms: string[]; arm_ranks: Record<string, number> }): string {
-  return item.arms.map((arm) => `${arm}#${item.arm_ranks[arm] ?? "?"}`).join(" ");
+function armSummary(item: {
+  arms: string[];
+  arm_ranks: Record<string, number>;
+}): string {
+  return item.arms
+    .map((arm) => `${arm}#${item.arm_ranks[arm] ?? "?"}`)
+    .join(" ");
 }
 
 function clock(pts: number | null): string {
@@ -84,14 +89,23 @@ export function MachineTable({
               >
                 {item.title}
               </td>
-              <td className="mono" style={{ color: "var(--color-neutral-500)" }}>
+              <td
+                className="mono"
+                style={{ color: "var(--color-neutral-500)" }}
+              >
                 {armSummary(item)}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-      <div style={{ padding: "8px 16px", fontSize: 11, color: "var(--color-neutral-500)" }}>
+      <div
+        style={{
+          padding: "8px 16px",
+          fontSize: 11,
+          color: "var(--color-neutral-500)",
+        }}
+      >
         ảnh keyframe {withImages}/{results.length}
         {withImages < results.length &&
           ` — ${results.length - withImages} slot chỉ có keyframe_path trong kho BTC`}
@@ -101,6 +115,8 @@ export function MachineTable({
 }
 
 export interface ReviewTableProps {
+  workspaceId: string;
+  queryId: string;
   slots: OperatorSlot[];
   focus: number;
   thumbWidth: number;
@@ -113,11 +129,25 @@ export interface ReviewTableProps {
   onApproveSuggested: (index: number) => void;
   onApproveGroupFrame: (index: number, frameId: number) => void;
   onPickDecoded: (index: number, frameId: number, eventIndex: number) => void;
+  onInjectMapped: (
+    videoId: string,
+    frameId: number,
+    destination: number,
+    meta: FrameMeta,
+  ) => void;
+  onApproveWithinVideo: (
+    index: number,
+    videoId: string,
+    frameId: number,
+    meta: FrameMeta,
+  ) => void;
   onUnapprove: (index: number) => void;
   onReason: (reason: string) => void;
 }
 
 export default function ReviewTable({
+  workspaceId,
+  queryId,
   slots,
   focus,
   thumbWidth,
@@ -130,6 +160,8 @@ export default function ReviewTable({
   onApproveSuggested,
   onApproveGroupFrame,
   onPickDecoded,
+  onInjectMapped,
+  onApproveWithinVideo,
   onUnapprove,
   onReason,
 }: ReviewTableProps) {
@@ -141,7 +173,8 @@ export default function ReviewTable({
    */
   const [rankEdit, setRankEdit] = useState({ focus: -1, value: "" });
   const [eventPick, setEventPick] = useState({ focus: -1, index: 0 });
-  const rankDraft = rankEdit.focus === focus ? rankEdit.value : String(focus + 1);
+  const rankDraft =
+    rankEdit.focus === focus ? rankEdit.value : String(focus + 1);
   const eventIndex = eventPick.focus === focus ? eventPick.index : 0;
   const setEventIndex = (index: number) => setEventPick({ focus, index });
 
@@ -157,9 +190,11 @@ export default function ReviewTable({
     const group = groups.find((g) => g.id === slot.collisionGroupId);
     if (!group) return [];
     const seen = new Set<number>();
-    const out: { frameId: number; fromRank: number; keyframeUrl: string }[] = [];
+    const out: { frameId: number; fromRank: number; keyframeUrl: string }[] =
+      [];
     for (const member of group.members) {
-      if (member.machineFrameId === null || seen.has(member.machineFrameId)) continue;
+      if (member.machineFrameId === null || seen.has(member.machineFrameId))
+        continue;
       seen.add(member.machineFrameId);
       out.push({
         frameId: member.machineFrameId,
@@ -205,9 +240,16 @@ export default function ReviewTable({
                   {focused ? (
                     <input
                       className="aic-input mono"
-                      style={{ width: 46, minHeight: 22, padding: "1px 4px", fontSize: 11 }}
+                      style={{
+                        width: 46,
+                        minHeight: 22,
+                        padding: "1px 4px",
+                        fontSize: 11,
+                      }}
                       value={rankDraft}
-                      onChange={(e) => setRankEdit({ focus, value: e.target.value })}
+                      onChange={(e) =>
+                        setRankEdit({ focus, value: e.target.value })
+                      }
                       onKeyDown={(e) => {
                         if (e.key !== "Enter") return;
                         e.preventDefault();
@@ -227,12 +269,12 @@ export default function ReviewTable({
                   <Thumb
                     url={slot.keyframe_url}
                     path={slot.keyframe_path}
-                    alt={`${slot.video_id} ${submitted}`}
+                    alt={`${exportVideoId(slot)} ${submitted}`}
                     width={thumbWidth}
                   />
                 </td>
                 <td className="mono">
-                  {slot.video_id} / {submitted}
+                  {exportVideoId(slot)} / {submitted}
                   {slot.frame_ids.length > 1 && (
                     <span style={{ color: "var(--color-neutral-500)" }}>
                       {" "}
@@ -243,7 +285,10 @@ export default function ReviewTable({
                 <td className="mono">{clock(slot.pts_time)}</td>
                 <td>
                   <span className="aic-msa">
-                    <span className="aic-m" title="what retrieval chose — never changes">
+                    <span
+                      className="aic-m"
+                      title="what retrieval chose — never changes"
+                    >
                       M {slot.machine?.frameId ?? "—"}
                     </span>
                     <span
@@ -283,7 +328,13 @@ export default function ReviewTable({
                 </td>
                 <td>
                   {slot.collisionGroupId && (
-                    <span style={{ display: "inline-flex", gap: 5, alignItems: "center" }}>
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        gap: 5,
+                        alignItems: "center",
+                      }}
+                    >
                       <span className="mono" style={{ fontSize: 11 }}>
                         {slot.collisionGroupId}
                       </span>
@@ -307,7 +358,10 @@ export default function ReviewTable({
                   )}
                 </td>
                 <td className="mono">{slot.score.toFixed(4)}</td>
-                <td className="mono" style={{ color: "var(--color-neutral-500)", fontSize: 10 }}>
+                <td
+                  className="mono"
+                  style={{ color: "var(--color-neutral-500)", fontSize: 10 }}
+                >
                   {armSummary(slot)}
                 </td>
                 <td>
@@ -332,14 +386,19 @@ export default function ReviewTable({
                 <tr>
                   <td colSpan={9} style={{ padding: "6px 16px 12px" }}>
                     <FrameDrawer
+                      workspaceId={workspaceId}
+                      queryId={queryId}
                       slot={slot}
                       index={index}
                       groupCandidates={candidatesFor(slot)}
                       mappedOnly={mappedOnly}
+                      slotCount={slots.length}
                       onApproveOriginal={onApproveOriginal}
                       onApproveSuggested={onApproveSuggested}
                       onApproveGroupFrame={onApproveGroupFrame}
                       onPickDecoded={onPickDecoded}
+                      onInjectMapped={onInjectMapped}
+                      onApproveWithinVideo={onApproveWithinVideo}
                       onUnapprove={onUnapprove}
                       onReason={onReason}
                       eventIndex={eventIndex}
