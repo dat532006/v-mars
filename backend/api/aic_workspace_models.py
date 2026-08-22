@@ -47,10 +47,11 @@ class QueryCreateRequest(BaseModel):
     search_text_vi: str = Field("", max_length=MAX_TEXT_CHARS)
     search_text_en: str = Field("", max_length=MAX_TEXT_CHARS)
     events: list[str] = Field(default_factory=list, max_length=MAX_EVENTS)
+    events_en: list[str] = Field(default_factory=list, max_length=MAX_EVENTS)
     #: What to do when this query id already exists. Never "silently replace".
     on_conflict: Literal["reject", "replace"] = "reject"
 
-    @field_validator("events")
+    @field_validator("events", "events_en")
     @classmethod
     def _events_are_bounded(cls, value: list[str]) -> list[str]:
         for text in value:
@@ -65,6 +66,7 @@ class QueryUpdateRequest(BaseModel):
     search_text_vi: str | None = Field(None, max_length=MAX_TEXT_CHARS)
     search_text_en: str | None = Field(None, max_length=MAX_TEXT_CHARS)
     events: list[str] | None = Field(None, max_length=MAX_EVENTS)
+    events_en: list[str] | None = Field(None, max_length=MAX_EVENTS)
 
 
 class ImportFile(BaseModel):
@@ -129,6 +131,9 @@ class SearchQueryRequest(BaseModel):
     k: int | None = Field(None, ge=1, le=60)
     top: int | None = Field(None, ge=1, le=MAX_SLOTS)
     allow_nmt: bool = False
+    trake_prior_weight: float = Field(0.0, ge=0.0, le=10.0)
+    trake_fusion: Literal["additive", "rrf"] = "additive"
+    max_slots_per_video: int | None = Field(None, ge=1, le=MAX_SLOTS)
 
 
 class LockRequest(BaseModel):
@@ -153,9 +158,17 @@ class ReviewSaveRequest(BaseModel):
 
     slots: list[dict[str, Any]] = Field(default_factory=list, max_length=MAX_SLOTS)
     #: What the operator just did. Drives ``HUMAN_TOUCHED`` and the ledger row.
-    kind: Literal["approval", "group", "rank", "exclude", "trake_event", "suggestion", "reset"] = (
-        "rank"
-    )
+    kind: Literal[
+        "approval",
+        "group",
+        "rank",
+        "exclude",
+        "trake_event",
+        "suggestion",
+        "manual_injection",
+        "within_video_search",
+        "reset",
+    ] = "rank"
     rank: int | None = None
     from_value: str = Field("", max_length=200)
     to_value: str = Field("", max_length=200)
@@ -262,7 +275,10 @@ class QueryView(BaseModel):
     search_text_vi: str
     search_text_en: str
     events: list[str]
+    events_en: list[str]
     n_events: int | None
+    normalized_query_sha256: str = ""
+    duplicate_of: str = ""
     source_filename: str
     created_at: str
     updated_at: str

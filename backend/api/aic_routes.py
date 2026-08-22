@@ -38,7 +38,7 @@ from backend.aic.keyframes import (
 )
 from backend.aic.provenance import DECODE_LEDGER, FRAME_DECODED, FRAME_MAPPED
 from backend.aic.scoring import KISAnswer, QAAnswer, TrakeAnswer
-from backend.aic.service import AicSearchService, official_corpus_dir
+from backend.aic.service import AicSearchService, TranslationUnavailable, official_corpus_dir
 from backend.aic.snapshot import matches_identity, snapshot_id
 from backend.aic.submission import (
     export_answers_aic_official,
@@ -269,10 +269,15 @@ def _trake_search(service: AicSearchService, request: AicSearchRequest) -> AicSe
     try:
         outcome = service.trake_search(
             events=request.events,
+            events_vi=request.events_vi,
+            events_en=request.events_en,
             arm_name=picked,
             query_id=request.query_id,
+            allow_nmt=request.allow_nmt,
+            prior_weight=request.trake_prior_weight,
+            fusion=request.trake_fusion,
         )
-    except ValueError as exc:
+    except (ValueError, TranslationUnavailable) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     profile_note: list[str] = []
@@ -306,12 +311,19 @@ def _trake_search(service: AicSearchService, request: AicSearchRequest) -> AicSe
             query_id=outcome.query_id,
             query_type="trake",
             query_vi="\n".join(outcome.events),
+            query_en="\n".join(outcome.vector_events)
+            if outcome.vector_lang in ("en", "generic")
+            else "",
             arms=[outcome.arm],
             top=request.top,
         ),
         query_vi="\n".join(outcome.events),
-        query_en="",
-        translation_source="events",
+        query_en=(
+            "\n".join(outcome.vector_events)
+            if outcome.vector_lang in ("en", "generic")
+            else ""
+        ),
+        translation_source=outcome.translation_source,
         k=request.k,
         top=request.top,
         # TRAKE runs on one arm by design (stage 1 picks a single video); it is
@@ -325,7 +337,7 @@ def _trake_search(service: AicSearchService, request: AicSearchRequest) -> AicSe
                 ok=bool(results),
                 slots=len(outcome.answers),
                 elapsed_ms=int(outcome.elapsed_s * 1000),
-                vector_lang=arm.query_source,
+                vector_lang=outcome.vector_lang,
                 chunking="off",
             )
         ],
@@ -358,7 +370,9 @@ def aic_search(request: AicSearchRequest) -> AicSearchResponse:
             top=request.top,
             query_id=request.query_id,
             chunking_override=request.chunking,
+            chunking_profile=request.chunking_profile,
             allow_nmt=request.allow_nmt,
+            max_slots_per_video=request.max_slots_per_video,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -451,7 +465,18 @@ def aic_search(request: AicSearchRequest) -> AicSearchResponse:
             arms=[arm.name for arm in outcome.arms],
             k=outcome.k,
             top=outcome.top,
-            chunking=request.chunking or "",
+            chunking=";".join(
+                part
+                for part in (
+                    request.chunking or request.chunking_profile or "",
+                    (
+                        f"max_slots_per_video={request.max_slots_per_video}"
+                        if request.max_slots_per_video is not None
+                        else ""
+                    ),
+                )
+                if part
+            ),
         ),
         query_vi=outcome.query_vi,
         query_en=outcome.query_en,
@@ -537,6 +562,32 @@ async def aic_keyframe(video_id: str, n: int) -> FileResponse:
         # a hundred of them per query.
         headers={"Cache-Control": "public, max-age=604800, immutable"},
     )
+
+
+@router.get("/mapped-preview/{video_id}")
+def aic_mapped_preview(
+    video_id: str,
+    timestamp: float | None = Query(None, ge=0),
+    keyframe_n: int | None = Query(None, ge=1),
+    frame_idx: int | None = Query(None, ge=0),
+    neighbors: int = Query(2, ge=0, le=25),
+) -> dict:
+    """Preview and snap one human locator to an official mapped keyframe."""
+    if not VIDEO_ID_RE.match(video_id):
+        raise HTTPException(status_code=422, detail=f"video_id {video_id!r} is not a video id")
+    try:
+        data = get_service().mapped_frame_preview(
+            video_id,
+            timestamp=timestamp,
+            keyframe_n=keyframe_n,
+            frame_idx=frame_idx,
+            neighbors=neighbors,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"success": True, "data": data}
 
 
 @router.get("/filmstrip/{video_id}")
