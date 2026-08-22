@@ -467,9 +467,7 @@ def update_query(workspace_id: str, query_id: str, request: QueryUpdateRequest) 
     "/workspace/{workspace_id}/query/{query_id}/copy-review/{source_query_id}",
     response_model=WorkspaceView,
 )
-def copy_duplicate_review(
-    workspace_id: str, query_id: str, source_query_id: str
-) -> WorkspaceView:
+def copy_duplicate_review(workspace_id: str, query_id: str, source_query_id: str) -> WorkspaceView:
     """Reuse an explicitly reviewed ranking for a whitespace-identical query."""
     workspace = _load(workspace_id)
     target = _query(workspace, query_id)
@@ -479,7 +477,9 @@ def copy_duplicate_review(
     if target.query_type != source.query_type or not ws.normalized_query_sha256(target):
         raise HTTPException(status_code=422, detail="queries do not have the same typed prompt")
     if ws.normalized_query_sha256(target) != ws.normalized_query_sha256(source):
-        raise HTTPException(status_code=422, detail="queries are not whitespace-normalized duplicates")
+        raise HTTPException(
+            status_code=422, detail="queries are not whitespace-normalized duplicates"
+        )
     if not source.locked or not source.human_review_confirmed or not source.slots:
         raise HTTPException(
             status_code=409,

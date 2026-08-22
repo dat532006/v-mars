@@ -177,14 +177,20 @@ class ImportBtcPackageTests(unittest.TestCase):
         self.assertEqual(len(calls), 1, "the model should load/run as one batch")
         self.assertEqual(by_id["query-p1-1-kis"]["query_vi"], kis)
         self.assertTrue(by_id["query-p1-1-kis"]["query_en"])
-        self.assertEqual(by_id["query-p1-2-trake"]["events_vi"], [
-            "con lân xoay",
-            "dùi chạm kẻng",
-        ])
-        self.assertEqual(by_id["query-p1-2-trake"]["events_en"], [
-            "EN::con lân xoay",
-            "EN::dùi chạm kẻng",
-        ])
+        self.assertEqual(
+            by_id["query-p1-2-trake"]["events_vi"],
+            [
+                "con lân xoay",
+                "dùi chạm kẻng",
+            ],
+        )
+        self.assertEqual(
+            by_id["query-p1-2-trake"]["events_en"],
+            [
+                "EN::con lân xoay",
+                "EN::dùi chạm kẻng",
+            ],
+        )
 
 
 if __name__ == "__main__":

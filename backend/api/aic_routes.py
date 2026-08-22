@@ -319,9 +319,7 @@ def _trake_search(service: AicSearchService, request: AicSearchRequest) -> AicSe
         ),
         query_vi="\n".join(outcome.events),
         query_en=(
-            "\n".join(outcome.vector_events)
-            if outcome.vector_lang in ("en", "generic")
-            else ""
+            "\n".join(outcome.vector_events) if outcome.vector_lang in ("en", "generic") else ""
         ),
         translation_source=outcome.translation_source,
         k=request.k,

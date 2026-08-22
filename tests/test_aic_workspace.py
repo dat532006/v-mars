@@ -901,8 +901,7 @@ def test_duplicate_badge_and_copy_reuse_the_reviewed_order(client) -> None:
     assert confirmed.status_code == 200, confirmed.json()
 
     copied = client.post(
-        f"/api/aic/workspace/{workspace_id}/query/query-p1-14-kis/"
-        "copy-review/query-p1-8-kis"
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-14-kis/copy-review/query-p1-8-kis"
     )
     assert copied.status_code == 200, copied.json()
     source = _query_of(copied.json(), "query-p1-8-kis")
@@ -1283,9 +1282,7 @@ def test_qa_rank1_timeline_change_requires_reconfirm_before_pack(client) -> None
         json={"confirmed": True},
     )
     assert reviewed_again.status_code == 200, reviewed_again.json()
-    packed = client.post(
-        f"/api/aic/workspace/{workspace_id}/query/q9/pack", json={"in_pack": True}
-    )
+    packed = client.post(f"/api/aic/workspace/{workspace_id}/query/q9/pack", json={"in_pack": True})
     assert packed.status_code == 200, packed.json()
 
 
@@ -1752,7 +1749,10 @@ def test_normal_kis_import_translation_to_upload_ready_pack(client, tmp_path, mo
 
     manifest = tmp_path / "manifest-imported.jsonl"
     manifest.write_text(
-        "".join(json.dumps(item, ensure_ascii=False, sort_keys=True) + "\n" for item in build_query_manifest(source)),
+        "".join(
+            json.dumps(item, ensure_ascii=False, sort_keys=True) + "\n"
+            for item in build_query_manifest(source)
+        ),
         encoding="utf-8",
     )
     monkeypatch.setattr(aic_routes, "REPO_ROOT", tmp_path.resolve())
@@ -1780,9 +1780,7 @@ def test_normal_kis_import_translation_to_upload_ready_pack(client, tmp_path, mo
     assert submission["upload_ready"] is True, submission
 
 
-def test_manual_mapped_rescue_reaches_valid_upload_ready_pack(
-    client, one_query_pack_round
-) -> None:
+def test_manual_mapped_rescue_reaches_valid_upload_ready_pack(client, one_query_pack_round) -> None:
     """E2E 2: locator -> official snap -> manual injection -> valid pack."""
     workspace_id = _new_workspace(client)
     _paste(client, workspace_id, query_id="q1")
@@ -1795,9 +1793,7 @@ def test_manual_mapped_rescue_reaches_valid_upload_ready_pack(
     selected_video = slots[0]["video_id"]
     official_rows = service.video_rows(service.default_corpus_dir())[selected_video]
     target = next(
-        row
-        for row in official_rows
-        if (row.video_id, row.frame_idx) not in global_identities
+        row for row in official_rows if (row.video_id, row.frame_idx) not in global_identities
     )
 
     preview = client.get(
@@ -1842,9 +1838,7 @@ def test_manual_mapped_rescue_reaches_valid_upload_ready_pack(
     assert Path(submission["zip_path"]).exists()
 
 
-def test_within_video_rescue_reaches_valid_upload_ready_pack(
-    client, one_query_pack_round
-) -> None:
+def test_within_video_rescue_reaches_valid_upload_ready_pack(client, one_query_pack_round) -> None:
     """E2E 3: a frame outside global survivors can still become official bytes."""
     workspace_id = _new_workspace(client)
     _paste(client, workspace_id, query_id="q1")

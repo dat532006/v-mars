@@ -197,13 +197,9 @@ def test_per_video_cap_is_opt_in_backfilled_and_leaves_default_unchanged(service
     explicit_baseline = service.search(
         query_vi="người dẫn", query_en="anchor", top=10, max_slots_per_video=None
     )
-    capped = service.search(
-        query_vi="người dẫn", query_en="anchor", top=10, max_slots_per_video=3
-    )
+    capped = service.search(query_vi="người dẫn", query_en="anchor", top=10, max_slots_per_video=3)
 
-    assert [item.item for item in explicit_baseline.fused] == [
-        item.item for item in baseline.fused
-    ]
+    assert [item.item for item in explicit_baseline.fused] == [item.item for item in baseline.fused]
     counts: dict[str, int] = {}
     for item in capped.fused:
         counts[item.video_id] = counts.get(item.video_id, 0) + 1

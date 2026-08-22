@@ -1098,8 +1098,8 @@ class AicSearchService:
         # The baseline only asks RRF for ``top`` rows.  A cap experiment needs
         # the deeper union so removed rows can be backfilled without changing
         # the requested submission length merely because one video was capped.
-        fused_limit = top if max_slots_per_video is None else sum(
-            len(result.ranked) for result in ok_results
+        fused_limit = (
+            top if max_slots_per_video is None else sum(len(result.ranked) for result in ok_results)
         )
         fused_all = rrf_detailed(
             [r.ranked for r in ok_results],
@@ -1107,9 +1107,7 @@ class AicSearchService:
             top=fused_limit,
             names=[r.name for r in ok_results],
         )
-        fused = cap_fused_per_video(
-            fused_all, max_slots_per_video=max_slots_per_video, top=top
-        )
+        fused = cap_fused_per_video(fused_all, max_slots_per_video=max_slots_per_video, top=top)
         if not ok_results:
             warnings.append("no arm produced results — the fused list is empty")
         elif len(ok_results) < len(results):
@@ -1295,8 +1293,8 @@ class AicSearchService:
         if not video_id:
             raise ValueError("video_id is required")
 
-        default_arm = DEFAULT_TRAKE_ARM if DEFAULT_TRAKE_ARM in self.arms else next(
-            iter(self.arms), ""
+        default_arm = (
+            DEFAULT_TRAKE_ARM if DEFAULT_TRAKE_ARM in self.arms else next(iter(self.arms), "")
         )
         name = arm_name or default_arm
         arm = self.arms.get(name)

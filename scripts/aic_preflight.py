@@ -80,7 +80,9 @@ def _manifest_check(query_dir: Path, manifest_path: Path) -> tuple[Check, list[d
                     raise ValueError(f"{query_id}: TRAKE n_events policy is unresolved")
                 if row.get("n_events_status") == "unresolved":
                     raise ValueError(f"{query_id}: TRAKE n_events_status is unresolved")
-        return Check("official manifest", True, f"{len(manifest)} rows; ids/types/package match"), manifest
+        return Check(
+            "official manifest", True, f"{len(manifest)} rows; ids/types/package match"
+        ), manifest
     except (OSError, ValueError) as exc:
         return Check("official manifest", False, str(exc)), []
 
@@ -94,7 +96,11 @@ def _queries_en_check(path: Path, manifest: list[dict]) -> Check:
         required = {str(row["query_id"]): str(row["type"]) for row in manifest}
         if set(by_id) != set(required):
             raise ValueError("translated query ids do not equal the official manifest")
-        missing = [query_id for query_id in required if not str(by_id[query_id].get("query_en", "")).strip()]
+        missing = [
+            query_id
+            for query_id in required
+            if not str(by_id[query_id].get("query_en", "")).strip()
+        ]
         if missing:
             raise ValueError(f"{len(missing)} required query_en value(s) are empty: {missing[:3]}")
         trake_missing = [
@@ -109,7 +115,9 @@ def _queries_en_check(path: Path, manifest: list[dict]) -> Check:
         return Check("query EN", False, str(exc))
 
 
-def _corpus_checks(corpus_dir: Path, keyframe_root: Path) -> tuple[list[Check], tuple[str, int] | None]:
+def _corpus_checks(
+    corpus_dir: Path, keyframe_root: Path
+) -> tuple[list[Check], tuple[str, int] | None]:
     meta_path = corpus_dir / "meta.json"
     rows_path = corpus_dir / "rows.jsonl"
     if not meta_path.is_file() or not rows_path.is_file():
@@ -142,7 +150,9 @@ def _corpus_checks(corpus_dir: Path, keyframe_root: Path) -> tuple[list[Check], 
         if not keyframe_root.is_dir():
             keyframe_check = Check("keyframes", False, "configured keyframe root is missing")
         else:
-            missing = [video_id for video_id in sorted(videos) if not (keyframe_root / video_id).is_dir()]
+            missing = [
+                video_id for video_id in sorted(videos) if not (keyframe_root / video_id).is_dir()
+            ]
             keyframe_check = Check(
                 "keyframes",
                 not missing,

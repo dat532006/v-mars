@@ -71,7 +71,9 @@ def test_preflight_green_path_includes_isolated_pack_smoke(tmp_path) -> None:
     assert "validator + ZIP PASS" in checks[-1].detail
 
 
-@pytest.mark.parametrize("broken", ["query_path", "manifest_path", "manifest_identity", "query_en", "corpus"])
+@pytest.mark.parametrize(
+    "broken", ["query_path", "manifest_path", "manifest_identity", "query_en", "corpus"]
+)
 def test_every_critical_break_is_red(broken: str, tmp_path) -> None:
     config = _fixture(tmp_path)
     if broken == "query_path":
@@ -79,7 +81,9 @@ def test_every_critical_break_is_red(broken: str, tmp_path) -> None:
     elif broken == "manifest_path":
         config["env"]["AIC_OFFICIAL_MANIFEST"] = str(tmp_path / "missing.jsonl")
     elif broken == "manifest_identity":
-        rows = [json.loads(line) for line in config["manifest"].read_text(encoding="utf-8").splitlines()]
+        rows = [
+            json.loads(line) for line in config["manifest"].read_text(encoding="utf-8").splitlines()
+        ]
         rows[0]["source_package_sha256"] = "0" * 64
         config["manifest"].write_text(json.dumps(rows[0]) + "\n", encoding="utf-8")
     elif broken == "query_en":
