@@ -6,9 +6,20 @@ Sử dụng YOLOv8. Output 1 row / instance.
 import argparse
 import json
 import os
+import sys
 import time
 import warnings
 from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from backend.aic.console import ensure_utf8_console  # noqa: E402
+
+# See console.ensure_utf8_console's docstring: Windows console streams default
+# to a legacy codepage that crashes on Vietnamese text — and this module's own
+# --help is Vietnamese, so the crash lands before any work at all.
+ensure_utf8_console()
 
 try:
     import cv2
@@ -20,10 +31,8 @@ except ImportError:
     cv2 = None
     np = None
 
-import sys
-
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
-from object_utils import extract_dominant_color, get_position
+from object_utils import extract_dominant_color, get_position  # noqa: E402
 
 
 def process_video_frames(video_id: str, frames_dir: str, model, min_conf: float):

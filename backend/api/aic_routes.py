@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import threading
 import time
 from datetime import datetime, timezone
@@ -27,15 +28,17 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse, Response
 
 from backend.aic import frames as frame_probe
-from backend.aic import official
+from backend.aic import official, provenance
+from backend.aic.fusion import diversify_by_shot
 from backend.aic.keyframes import (
     VIDEO_ID_RE,
     btc_keyframe_path,
     keyframe_file,
     keyframe_url,
 )
+from backend.aic.provenance import DECODE_LEDGER, FRAME_DECODED, FRAME_MAPPED
 from backend.aic.scoring import KISAnswer, QAAnswer, TrakeAnswer
-from backend.aic.service import AicSearchService
+from backend.aic.service import AicSearchService, official_corpus_dir
 from backend.aic.snapshot import matches_identity, snapshot_id
 from backend.aic.submission import (
     export_answers_aic_official,
@@ -58,6 +61,42 @@ router = APIRouter()
 
 #: Every export lands in a fresh directory under this root. Never client-supplied.
 EXPORT_ROOT = Path("runs")
+
+#: Re-apply one-frame-per-shot to the fused list. On by default — this is the
+#: measured configuration, and the CLI reaches it with ``aic_fuse --diversify``.
+#: ``AIC_DIVERSIFY=0`` is the "run last week's bytes" escape hatch.
+DIVERSIFY_ENV = "AIC_DIVERSIFY"
+
+#: How deep centring suggestions are offered. 5 by default, from the 20/8
+#: measurement: of the 163 rows the CLI's rewrite mode moved, 1 was at rank 1
+#: and 13 were in the top 10, while all 19 duplicate-slot collisions it caused
+#: had to be resolved by hand. ``AIC_CENTER_MAX_RANK=0`` turns them off.
+CENTER_MAX_RANK_ENV = "AIC_CENTER_MAX_RANK"
+DEFAULT_CENTER_MAX_RANK = 5
+
+_FALSE = ("0", "false", "no", "off")
+
+
+def diversify_enabled() -> bool:
+    """Whether ``/search`` diversifies across shots. Read per request (R6-08)."""
+    return os.environ.get(DIVERSIFY_ENV, "").strip().lower() not in _FALSE
+
+
+def center_max_rank() -> int:
+    """Deepest rank offered a centring suggestion; 0 disables them entirely.
+
+    An unparseable value falls back to the default rather than raising: this is
+    read on every search, and a typo in a shell profile must not be able to take
+    the operator's search path down mid-round.
+    """
+    raw = os.environ.get(CENTER_MAX_RANK_ENV, "").strip()
+    if not raw:
+        return DEFAULT_CENTER_MAX_RANK
+    try:
+        return max(0, int(raw))
+    except ValueError:
+        return DEFAULT_CENTER_MAX_RANK
+
 
 _service: AicSearchService | None = None
 #: The heavy routes run in the threadpool (see below), so two first-requests can
@@ -108,10 +147,18 @@ async def aic_config() -> AicConfigResponse:
     showed as "correct", which is the one moment an operator most needs the
     two to agree.
     """
+    # Imported here rather than at module scope: aic_workspace_routes imports
+    # this module for OFFICIAL_MANIFEST, and a top-level import would close the
+    # cycle. Both functions read constants only, so the call is still cheap
+    # enough to keep this route answerable mid-export.
+    from backend.api.aic_workspace_routes import retrieval_profile, round_policy
+
     return AicConfigResponse(
         official_manifest=OFFICIAL_MANIFEST.as_posix(),
         expected_queries=EXPECTED_QUERY_COUNT,
         official_manifest_sha256_pin=OFFICIAL_MANIFEST_SHA256_PIN or "",
+        round_policy=round_policy(),
+        retrieval_profile=retrieval_profile(),
     )
 
 
@@ -147,6 +194,7 @@ def _result_item(
     score: float,
     arms: list[str],
     arm_ranks: dict[str, int],
+    center_to: int | None = None,
 ) -> AicResultItem:
     """One review row: the slot plus the metadata an operator needs to judge it.
 
@@ -161,6 +209,11 @@ def _result_item(
         sep = "&" if "?" in info.watch_url else "?"
         youtube_url = f"{info.watch_url}{sep}t={int(row.pts_time)}s"
     keyframe_path = btc_keyframe_path(video_id, row.n) if row else ""
+    center_row = (
+        service.frame_row(corpus_dir, video_id, center_to)
+        if center_to is not None and corpus_dir
+        else None
+    )
     # Availability is per *image*, not per video directory. The old check was
     # `(data/keyframes/<video_id>).exists()`, which is true for a partial
     # download and told the panel to promise a picture it could not show.
@@ -182,19 +235,53 @@ def _result_item(
         keyframe_path=keyframe_path,
         keyframe_url=image_url,
         keyframe_available=bool(image_url),
+        # A suggestion whose frame is not in this corpus is not a suggestion —
+        # it is a frame the provenance gate would refuse. Dropped, not shown.
+        center_suggested_frame_id=center_to if center_row else None,
+        center_suggested_n=center_row.n if center_row else None,
+        center_suggested_pts_time=round(center_row.pts_time, 3) if center_row else None,
+        center_suggested_keyframe_url=keyframe_url(video_id, center_row.n) if center_row else "",
+        center_suggested_keyframe_path=(
+            btc_keyframe_path(video_id, center_row.n) if center_row else ""
+        ),
     )
 
 
 def _trake_search(service: AicSearchService, request: AicSearchRequest) -> AicSearchResponse:
-    """TRAKE branch of ``/search``: ranked event tuples, same response shape."""
+    """TRAKE branch of ``/search``: ranked event tuples, same response shape.
+
+    ``request.arms`` carries a **fusion profile** — the three arms a KIS/Q&A
+    ranking is fused from. TRAKE has no fusion: it runs exactly one tower, and
+    which one is a measured choice (``DEFAULT_TRAKE_ARM`` = arm2, mean Final
+    0.0448 → 0.0656 on the 25 real TRAKE queries, no regression on any narrow
+    GT variant). Reading ``arms[0]`` out of that list therefore did not select a
+    tower — it took whichever happened to be first in insertion order, which is
+    arm1, the one the measurement rejected. Every TRAKE query in a round went
+    through the losing tower without a word on screen.
+
+    So a list is only an instruction when it names exactly one arm. Anything
+    else is a fusion profile that does not apply here, and the measured default
+    stands — with a warning, because "the arms you asked for are not the arm
+    that ran" must not be silent.
+    """
+    requested = [name for name in (request.arms or []) if name]
+    picked = requested[0] if len(requested) == 1 else None
     try:
         outcome = service.trake_search(
             events=request.events,
-            arm_name=request.arms[0] if request.arms else None,
+            arm_name=picked,
             query_id=request.query_id,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    profile_note: list[str] = []
+    if len(requested) > 1 and outcome.arm not in requested[:1]:
+        profile_note.append(
+            f"TRAKE runs one tower, not a fusion: ran {outcome.arm} "
+            f"(the measured TRAKE arm) rather than the {len(requested)}-arm profile "
+            f"{', '.join(requested)}"
+        )
 
     media = service.media()
     results = [
@@ -243,7 +330,7 @@ def _trake_search(service: AicSearchService, request: AicSearchRequest) -> AicSe
             )
         ],
         results=results,
-        warnings=outcome.warnings,
+        warnings=profile_note + list(outcome.warnings),
     )
 
 
@@ -285,8 +372,42 @@ def aic_search(request: AicSearchRequest) -> AicSearchResponse:
         None,
     )
     media = service.media()
+
+    # H3, re-applied after fusion. Each arm's own 100 slots are already
+    # one-frame-per-shot, but RRF merges on (video_id, frame_id) and slices —
+    # and that slice carries no such guarantee, so the invariant each arm paid
+    # for is dropped at the last step. Measured on runs/r1_final_rehearsal:
+    # arm2 and arm3 spend 100 distinct shots on 100 slots with 0 wasted, while
+    # their fusion wastes a median of 4 and as many as 31, and puts up to 51 of
+    # 100 slots on one video. The CLI buys this back with `aic_fuse --diversify`;
+    # without this line the UI was the only path that did not.
+    #
+    # Off-switch rather than opt-in: this is the measured configuration now, and
+    # `AIC_DIVERSIFY=0` is the "run last week's bytes" escape hatch, not the
+    # default. The profile published at /api/aic/config says which one is on.
+    shot_corpus = official_corpus_dir()
+    fused = outcome.fused
+    if diversify_enabled():
+        try:
+            fused = diversify_by_shot(fused, service.shot_map(shot_corpus))
+        except (OSError, ValueError) as exc:
+            # A missing or stale rows.jsonl must not take the search down; the
+            # un-diversified order is still a valid ranking, and saying so is
+            # better than a 500 on a submission night.
+            outcome.warnings.append(f"shot diversity unavailable ({exc}) — fused order is raw RRF")
+
+    # Centring suggestions for the band where a slot is worth paying for. TRAKE
+    # is excluded by construction (it returns above) and Q&A/KIS share the rule.
+    centers: dict[tuple[str, int], int] = {}
+    max_rank = center_max_rank()
+    if max_rank > 0:
+        try:
+            centers = service.shot_centers(shot_corpus)
+        except (OSError, ValueError) as exc:
+            outcome.warnings.append(f"centring suggestions unavailable ({exc})")
+
     results: list[AicResultItem] = []
-    for rank, item in enumerate(outcome.fused, start=1):
+    for rank, item in enumerate(fused, start=1):
         # Fusion keys on the string frame id; KIS/Q&A always produce a single
         # integer. A comma-joined tuple cannot reach here (TRAKE returns above),
         # and coercing one would mangle it, so refuse instead.
@@ -313,6 +434,9 @@ def aic_search(request: AicSearchRequest) -> AicSearchResponse:
                 score=item.score,
                 arms=list(item.arms),
                 arm_ranks={name: rank0 for name, rank0 in item.arm_ranks},
+                center_to=(
+                    centers.get((item.video_id, frame_ids[0])) if rank <= max_rank else None
+                ),
             )
         )
 
@@ -601,6 +725,101 @@ def _new_export_dir(label: str, *, debug: bool = False) -> Path:
     raise HTTPException(status_code=500, detail=f"could not create a fresh export dir under {base}")
 
 
+#: The corpus whose keyframes decide "mapped", same idea as OFFICIAL_MANIFEST.
+#: Empty means "whichever corpus this service is already holding" — correct for
+#: a single-corpus deployment and for tests, pinnable in production where two
+#: arms could disagree about which keyframes exist.
+OFFICIAL_CORPUS_DIR = os.environ.get("AIC_OFFICIAL_CORPUS", "").strip()
+
+#: Directory of BTC's own ``query-<id>-<type>.txt`` files for tonight's round
+#: (SoiMat_24Cau_Dem_21_8_2026.md §0, Lối B). When set, the export writes each
+#: CSV under BTC's exact filename instead of guessing ``query-<N>-<type>.csv``
+#: from ``query_id`` via ``official_filename`` — the guess cannot parse a
+#: phase-prefixed 2026 id (``query-p1-5-kis``) at all and 422s the whole
+#: export before a single CSV is written. Empty means "guess", which is still
+#: correct for a plain-numbered id (2025's shape, or a debug manifest).
+BTC_QUERY_FILES_DIR = os.environ.get("AIC_BTC_QUERY_FILES", "").strip()
+
+
+def _frame_provenance_verdict(
+    service: AicSearchService,
+    query_answers: dict[str, list],
+    attested: set[tuple[str, int]],
+) -> dict:
+    """Classify every frame about to be packed: mapped / decoded / synthetic.
+
+    F-PROV-001. ``upload_ready`` used to be the AND of a *format* validator, a
+    coverage count and a manifest identity — none of which look at what a
+    ``frame_id`` refers to. The official ZIP validator's entire frame check is
+    "parses as a non-negative integer", so a 100-query pack carrying an
+    interpolated ``--density`` id came back ``upload_ready: true`` while the
+    repo's own ``--mapped-only`` gate rejected the very same rows. The gate
+    existed; nothing on the path to a green light ran it.
+
+    Runs over ``query_answers`` — the exact typed rows
+    ``export_answers_aic_official`` is about to write — rather than re-reading
+    the CSV, so the verdict cannot be about a different input than the pack.
+    Membership comes from the corpus the service already holds in memory, so
+    this costs no disk read.
+    """
+    corpus_dir = OFFICIAL_CORPUS_DIR or service.default_corpus_dir()
+    errors: list[dict] = []
+    counts = {"mapped": 0, "decoded": 0, "synthetic": 0}
+    try:
+        corpus = service.corpus(corpus_dir)
+        mapped, ranges = provenance.corpus_membership(corpus)
+        videos = {video_id for video_id, _ in mapped}
+    except Exception as exc:  # noqa: BLE001 - any corpus failure is fail-closed
+        # Not "skip the check": an unverifiable pack is not a verified one.
+        return {
+            "valid": False,
+            "corpus_dir": corpus_dir,
+            "counts": counts,
+            "errors": [{"field": "corpus", "message": f"provenance corpus unavailable: {exc}"}],
+        }
+
+    for query_id, answers in query_answers.items():
+        for rank, answer in enumerate(answers, start=1):
+            frame_ids = list(getattr(answer, "frame_ids", ()) or [answer.frame_id])
+            if answer.video_id not in videos:
+                errors.append(
+                    {
+                        "field": "video_id",
+                        "message": f"{query_id} rank {rank}: unknown video_id {answer.video_id}",
+                    }
+                )
+                continue
+            for frame_id in frame_ids:
+                kind, detail = provenance.classify_frame(
+                    answer.video_id,
+                    frame_id,
+                    mapped=mapped,
+                    ranges=ranges,
+                    decoded=attested,
+                )
+                counts[kind] += 1
+                if kind in (FRAME_MAPPED, FRAME_DECODED):
+                    continue
+                errors.append(
+                    {
+                        "field": "frame_id",
+                        "message": (
+                            f"{query_id} rank {rank}: {answer.video_id}:{frame_id} is not a "
+                            f"mapped keyframe frame_id{detail}"
+                        ),
+                    }
+                )
+    return {
+        "valid": not errors,
+        "corpus_dir": corpus_dir,
+        "counts": counts,
+        # Bounded: a density pack fails on all 10,000 rows and the operator only
+        # needs to see that it failed and on what.
+        "errors": errors[:20],
+        "error_count": len(errors),
+    }
+
+
 @router.post("/export", response_model=AicExportResponse)
 def aic_export(request: AicExportRequest) -> AicExportResponse:
     """Reviewed UI order → internal ranked CSV → official ZIP → validator.
@@ -617,6 +836,7 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
     if str(repo_root) not in sys.path:
         sys.path.insert(0, str(repo_root))
     from scripts.validate_submission import (
+        load_btc_query_files,
         load_query_manifest,
         validate_aic_ranked_csv,
         validate_official_submission,
@@ -758,20 +978,102 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
                 KISAnswer(a.video_id, a.frame_id) for a in entry.answers
             ]
 
-    # A4 provenance: every (video_id, frame_id) the operator actually decoded
-    # and picked, across all queries. This is the set --allow-decoded-frames
-    # checks against — a --density guess never passes through pickFrame, so it
-    # never lands here, which is what lets the validator tell the two apart
-    # even though both are a bare integer between two keyframes.
-    decoded_frames = sorted(
-        {
-            (a.video_id, frame_id)
-            for entry in request.queries
-            for a in entry.answers
-            if a.picked_frame
-            for frame_id in a.frames
-        }
-    )
+        # F3: two ranks answering with the same (video_id, frame_id) spend two of
+        # this query's 100 guesses on one identity, and BTC only ever sees the
+        # first. Nothing in retrieval produces that — ``aic_center_in_shot``
+        # does, by mapping each row to a safer frame independently, and the
+        # Round 1 rehearsal packed 44 of them. Refused rather than warned:
+        # there is no reading of a duplicate slot under which submitting it
+        # beats resolving it, and the operator's only previous signal was
+        # counting WARN lines in a validator run that happens after the pack.
+        #
+        # KIS/Q&A only. A TRAKE answer's identity is its whole event tuple, and
+        # centring never touches a TRAKE row, so the collision this gate exists
+        # for cannot arise there.
+        if entry.type != "trake":
+            slots: dict[tuple[str, int], int] = {}
+            for position, answer in enumerate(entry.answers, start=1):
+                key = (answer.video_id, answer.frame_id)
+                if key in slots:
+                    raise HTTPException(
+                        status_code=422,
+                        detail=(
+                            f"{entry.query_id}: ranks {slots[key]} and {position} both answer "
+                            f"with {answer.video_id}:{answer.frame_id} — two of this query's "
+                            f"slots are spent on one frame and only the first can score. "
+                            f"Resolve every collision group (scripts/aic_collision_report.py "
+                            f"lists them) so each rank carries a distinct frame, then export."
+                        ),
+                    )
+                slots[key] = position
+
+    # A4 provenance, per frame and server-attested (F-PROV-002).
+    #
+    # The client names frames it says were decode-picked; this route grants
+    # provenance only where `provenance.DECODE_LEDGER` — written by
+    # backend/aic/frames at the moment it turned video bytes into pixels — agrees
+    # that this process really decoded that exact frame. The intersection is the
+    # whole mechanism:
+    #
+    #   * a forged request naming a --density frame intersects to nothing;
+    #   * picking event 2 of a 4-event TRAKE tuple claims one frame, not four
+    #     (the model refuses an unnamed multi-frame claim outright);
+    #   * a frame the operator really did open in the filmstrip is in the ledger
+    #     and passes.
+    #
+    # `refused` is reported back rather than dropped: an operator whose pick
+    # silently failed to count would learn about it from a rejected submission.
+    claimed = {
+        (a.video_id, frame_id)
+        for entry in request.queries
+        for a in entry.answers
+        for frame_id in a.claimed_decoded_frames
+    }
+    attested = {pair for pair in claimed if DECODE_LEDGER.was_decoded(*pair)}
+    refused = sorted(claimed - attested)
+    decoded_frames = sorted(attested)
+    if refused:
+        logger.warning(
+            "AIC export: %d claimed decoded frame(s) are not in this server's decode "
+            "ledger and get no provenance: %s",
+            len(refused),
+            refused[:5],
+        )
+
+    # BTC filenames, if configured (§0 Lối B): resolved before the first mkdir
+    # below, same as every other check that can 422 this request, so a bad
+    # mapping leaves no directory behind either. `btc_names` feeds the
+    # *validator* further down the same shipped set, so it judges the pack
+    # against BTC's real names instead of quietly falling back to testing our
+    # guessed `query-<N>-<type>` pattern against ids that guess cannot even
+    # parse (scripts/aic_pack_submission.py wires the two the same way).
+    filenames: dict[str, str] | None = None
+    btc_names: dict[str, str] | None = None
+    if BTC_QUERY_FILES_DIR:
+        from scripts.aic_pack_submission import btc_filenames
+
+        try:
+            btc_names = load_btc_query_files(BTC_QUERY_FILES_DIR)
+            filenames = btc_filenames(BTC_QUERY_FILES_DIR, query_types)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=422,
+                detail=f"AIC_BTC_QUERY_FILES={BTC_QUERY_FILES_DIR!r}: {exc}",
+            ) from exc
+    else:
+        # No BTC-shipped names configured: every id must resolve through the
+        # guessed query-<N>-<type> pattern. SAFE_QUERY_ID_RE (the edge check
+        # in AicExportQuery) is deliberately looser than that guess — it has
+        # to let a 2026 phase-prefixed id through for the branch above — so an
+        # id like "alpha" that is a safe filename component but not a
+        # parseable official number would otherwise only fail once
+        # export_answers_aic_official reaches it, after out_dir already
+        # exists on disk.
+        for query_id, query_type in query_types.items():
+            try:
+                official_filename(query_id, query_type)
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=f"export rejected: {exc}") from exc
 
     out_dir = _new_export_dir(request.label, debug=request.debug_export)
 
@@ -786,7 +1088,9 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
         # Official first: it validates the whole payload before writing a byte,
         # so a refusal leaves the fresh directory empty rather than holding a
         # ranked CSV with no submission next to it.
-        export_answers_aic_official(query_answers, query_types, out_dir, zip_path=zip_path)
+        export_answers_aic_official(
+            query_answers, query_types, out_dir, filenames=filenames, zip_path=zip_path
+        )
         export_answers_aic_ranked_csv(query_answers, ranked_csv)
     except (ValueError, TypeError) as exc:
         raise HTTPException(status_code=422, detail=f"export rejected: {exc}") from exc
@@ -796,15 +1100,23 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
     # this never rides along into the BTC upload regardless of write order.
     # Written unconditionally — an empty list is a legitimate answer ("nobody
     # decoded anything this pack") and its absence should never read as that.
+    #
+    # Signed (F-PROV-002): the validator that later reads this file must not be
+    # trusting a blob anyone can author with a text editor. The signature makes
+    # an edit fail verification; the ledger above is what makes the contents true
+    # in the first place.
     decoded_frames_log = ranked_csv.with_name(ranked_csv.stem + ".decoded_frames.json")
     decoded_frames_log.write_text(
-        json.dumps({"decoded_frames": [[vid, fid] for vid, fid in decoded_frames]}, indent=2),
+        json.dumps(provenance.build_signed_log(decoded_frames), indent=2),
         encoding="utf-8",
     )
 
     manifest = load_query_manifest(str(manifest_path)) if manifest_path is not None else None
     verdict = validate_official_submission(
-        str(zip_path), manifest=manifest, allow_partial=not request.require_complete
+        str(zip_path),
+        manifest=manifest,
+        allow_partial=not request.require_complete,
+        btc_names=btc_names,
     )
 
     # The stricter internal profile, over the same reviewed rows. Its manifest is
@@ -826,6 +1138,13 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
     )
     ranked = validate_aic_ranked_csv(str(ranked_csv), manifest=subset or None)
 
+    # F-PROV-001: the gate that asks what the frame ids actually *are*. Kept
+    # separate from `ranked` so the response can say "the rows are well-formed
+    # but three of them point at frames that do not exist", which is a different
+    # sentence and a different fix.
+    prov = _frame_provenance_verdict(get_service(), query_answers, attested)
+    provenance_ok = bool(prov.get("valid"))
+
     # Independent coverage gate, kept separate from the validators so the
     # response can name exactly which queries are absent.
     #
@@ -845,6 +1164,8 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
     upload_ready = (
         bool(verdict.get("valid"))
         and bool(ranked.get("valid"))
+        # F-PROV-001: format-valid + complete is not the same as submittable.
+        and provenance_ok
         and coverage_ok
         and manifest_is_official
         and not request.debug_export
@@ -877,6 +1198,11 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
             reasons.append(f"official validator rejected the pack: {verdict.get('errors', [])[:3]}")
         if not ranked.get("valid"):
             reasons.append(f"ranked validator rejected the rows: {ranked.get('errors', [])[:3]}")
+        if not provenance_ok:
+            reasons.append(
+                f"{prov.get('error_count', 0)} frame(s) have no provenance (not a BTC "
+                f"keyframe and not server-decoded): {prov.get('errors', [])[:3]}"
+            )
         (out_dir / official.SENTINEL_NAME).write_text(
             official.sentinel_text(
                 reasons,
@@ -894,10 +1220,17 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
                 "out_dir": out_dir.name,
                 "zip_sha256": zip_sha,
                 "queries": {
+                    # Same resolution export_answers_aic_official used to name
+                    # the CSV on disk: BTC's shipped name when one was
+                    # configured and matched, the guessed query-<N>-<type>
+                    # otherwise. Calling official_filename() unconditionally
+                    # here used to silently disagree with the file that was
+                    # actually written whenever `filenames` was in play.
                     qid: {
                         "type": query_types[qid],
                         "rows": len(answers),
-                        "filename": official_filename(qid, query_types[qid]),
+                        "filename": (filenames or {}).get(qid)
+                        or official_filename(qid, query_types[qid]),
                     }
                     for qid, answers in query_answers.items()
                 },
@@ -919,6 +1252,11 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
                 # rather than having to notice a second file exists.
                 "decoded_frames_log": decoded_frames_log.name,
                 "decoded_frames_count": len(decoded_frames),
+                # F-PROV-002: claimed-but-not-attested picks. An operator whose
+                # pick did not count needs to read that here, not infer it from
+                # a rejected submission.
+                "decoded_frames_refused": [[vid, fid] for vid, fid in refused],
+                "provenance": prov,
             },
             ensure_ascii=False,
             indent=2,
@@ -957,6 +1295,11 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
         validator_warnings=list(verdict.get("warnings", [])),
         ranked_valid=bool(ranked.get("valid")),
         ranked_errors=list(ranked.get("errors", [])),
+        provenance_valid=provenance_ok,
+        provenance_errors=list(prov.get("errors", [])),
+        provenance_counts=dict(prov.get("counts", {})),
+        decoded_frames_count=len(decoded_frames),
+        decoded_frames_refused=[[vid, fid] for vid, fid in refused],
         coverage_ok=coverage_ok,
         upload_ready=upload_ready,
     )

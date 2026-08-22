@@ -1,0 +1,18 @@
+{
+ "frozen_at": "2026-08-18T19:02:48Z",
+ "reviewed_final": "runs/r1_duplicate_remediation/reviewed_FINAL_v2.csv",
+ "reviewed_final_sha256": "5b028211233a08b62fd67b685d33b5e0de4298cad0e084e2801cd6df5407586f",
+ "reviewed_frames_sha256": "c5b004c2337e4b224320760f4ea0156083bcd3485d21850ac4723a65b9878074",
+ "remediation_ledger_sha256": "8866a09039c53928bcd6cbf17809048e529ee473cf5737030ac3428c2442d54b",
+ "remediation_decisions_sha256": "b46d3848a15bb827ddd5fc6365795220b14ae7803d161f6ad39515397fc4daff",
+ "collision_sheet_sha256": "69f8bf8f5d7d0959ded1a9088d1b12efedd0ff2ed23cdfc42f4b42c0b98e9431",
+ "qa_answers_sha256": "da9bcce75a549d645efdc61b7f9f013869cedcb7681291d833e63f72acdbdcdc",
+ "qa_review_log_sha256": "896d170e9a029afe99815ea2d94abd7ebc5764f67e7d65cf28da3c84edbba604",
+ "upstream_reviewed_frames_sha256": "c8e06656ae3973b08005d8a376e641e66dc3f0b038849b3ef8082135a9f5ae08",
+ "upstream_fused_centered_sha256": "ddd885e10cd191a86c1a89f875369d81dc97957c37624c233052dc3aee39d4a5",
+ "upstream_fused_sha256": "98766f8f81ddb46f640fa38303bf3a1054057d8e96560f3ef5604a3d8d5cb8f3",
+ "rows": 8100,
+ "duplicate_slots": 0,
+ "run_manifest_sha256": null,
+ "run_manifest_note": "deliberately null -- see F5. The final pointer pins the manifest."
+}

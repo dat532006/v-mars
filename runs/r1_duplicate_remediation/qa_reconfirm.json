@@ -1,0 +1,29 @@
+{
+ "qa_queries": 10,
+ "qa_queries_touched_by_remediation": [
+  "q13",
+  "q60",
+  "q67"
+ ],
+ "rank1_frame_changed": [],
+ "lower_rank_frame_changed_only": [
+  "q13",
+  "q60",
+  "q67"
+ ],
+ "statuses": {
+  "q13": "OK_RECONFIRMED",
+  "q15": "OK",
+  "q17": "OK",
+  "q23": "OK",
+  "q24": "OK",
+  "q40": "OK",
+  "q60": "OK_RECONFIRMED",
+  "q67": "OK_RECONFIRMED",
+  "q78": "OK",
+  "q81": "OK"
+ },
+ "answers_sheet": "C:/Users/Admin/Code/AI Challenge/runs/r1_duplicate_remediation/qa_answers_v2.csv",
+ "log": "C:/Users/Admin/Code/AI Challenge/runs/r1_duplicate_remediation/qa_review_log_v2.csv",
+ "verdict": "PASS"
+}

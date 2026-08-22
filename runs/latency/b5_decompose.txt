@@ -1,0 +1,40 @@
+cau chung ca hai lan do: 100
+cau hinh CU : arms=['arm1', 'arm2', 'arm3'] k=3 top=100 nmt=False src=['typed']
+cau hinh MOI: arms=['arm1', 'arm2', 'arm3'] k=3 top=100 nmt=False src=['typed']
+
+== 1. Phan ra 1,9x theo tung arm (server-side, ms/cau) ==
+arm        CU p50   MOI p50   ti le   CU tong   MOI tong   delta_s   %delta
+arm1          105       126    1.20      11.1       13.5       2.4     2.3%
+arm2          434       843    1.94      45.4       76.8      31.4    29.5%
+arm3          952      1847    1.94     102.2      174.8      72.6    68.2%
+server       1539      2846    1.85     158.9      265.3     106.4
+
+== 2. Khoang cach client - server (phan KHONG phai compute retrieval) ==
+CU : p50    16.4 ms  p95    35.7  tong    1.8 s
+MOI: p50    78.1 ms  p95   145.0  tong    8.6 s
+
+== 3. Ti le MOI/CU theo tung cau (100 gia tri doc lap) ==
+min 0.39  p10 0.74  p25 1.21  p50 1.86  p75 2.18  p90 2.39  max 3.95
+so cau MOI *nhanh hon* CU: 17/100
+8 cau te nhat: q139=3.9x, q187=3.6x, q149=3.2x, q133=2.9x, q138=2.7x, q191=2.6x, q135=2.6x, q190=2.5x
+
+== 4. Dien bien theo vi tri cau trong lan chay (10 cau / khoi) ==
+khoi         CU p50   MOI p50   ti le   MOI max
+q101-q110     1392      1048    0.75      3194
+q111-q120     1487      3043    2.05      4015
+q121-q130     1516      1423    0.94      4203
+q131-q140     1437      3665    2.55      5883
+q141-q150     1464      3007    2.05      6159
+q151-q160     1499      2006    1.34      2981
+q161-q170     1802      2000    1.11      2623
+q171-q180     1564      2236    1.43      3943
+q181-q190     1663      3632    2.18      4833
+q191-q200     1473      1346    0.91      3940
+
+== 5. H1 (deu tay) hay H2 (theo dot)? ==
+   10% cau te nhat (10 cau) gom  28.2% tong do cham (  30.0 s / 106.4 s)
+   20% cau te nhat (20 cau) gom  47.4% tong do cham (  50.5 s / 106.4 s)
+   30% cau te nhat (30 cau) gom  64.9% tong do cham (  69.0 s / 106.4 s)
+   50% cau te nhat (50 cau) gom  93.3% tong do cham (  99.3 s / 106.4 s)
+  he so bien thien cua ti le: 0.412 (gan 0 = deu tay -> H1; lon = theo dot -> H2)
+  ti le trung vi 1.83 vs ti le tong 1.67

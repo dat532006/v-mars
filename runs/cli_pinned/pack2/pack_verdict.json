@@ -1,0 +1,32 @@
+{
+  "created_utc": "2026-08-18T15:53:35+00:00",
+  "out_dir": "runs\\cli_pinned\\pack2",
+  "zip_path": "runs\\cli_pinned\\pack2\\submission_NOT_READY_DO_NOT_UPLOAD.zip",
+  "zip_sha256": "4e7de58101e11189c64b8e23baf44120744edb546325032a2e57b701ea982715",
+  "ranked_path": "runs\\cli_pinned\\reviewed_FINAL.csv",
+  "ranked_sha256": "1d97b2e263102b8fc325925aa6a601623fb6c29abcd53b851f6901dded5a136d",
+  "manifest_path": "C:\\Users\\Admin\\Code\\AI Challenge\\runs\\a1_rehearsal\\query_manifest.jsonl",
+  "manifest_sha256": "5b20dda086df8e9fdc3ec304849086a16ea753ecf86b2bc60eefc0640e6cbc93",
+  "manifest_queries": 81,
+  "manifest_is_official": true,
+  "expected_queries": 81,
+  "official_manifest": "C:/Users/Admin/Code/AI Challenge/runs/a1_rehearsal/query_manifest.jsonl",
+  "debug_pack": false,
+  "missing_queries": [],
+  "validator_valid": true,
+  "validator_errors": [],
+  "provenance_checked": true,
+  "provenance_valid": false,
+  "provenance_errors": [
+    {
+      "row": 202,
+      "field": "frame_id",
+      "message": "L30_V095:2827 is not a mapped keyframe frame_id"
+    }
+  ],
+  "provenance_corpus": "data/aic_corpus_so400m_reshot",
+  "allow_decoded_frames": false,
+  "decoded_frame_rows": 0,
+  "coverage_ok": true,
+  "upload_ready": false
+}

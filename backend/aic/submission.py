@@ -148,7 +148,28 @@ def _official_row(answer: Answer) -> list[str]:
 #: filename bug waiting to happen — ``"q104 "`` used to produce
 #: ``query-q104 -kis.csv`` and ``"../../pwned"`` used to write outside the
 #: export directory entirely (R07). Both were accepted by every layer.
+#:
+#: This is a *guess* of BTC's numbering, not the only legal id shape — see
+#: :data:`SAFE_QUERY_ID_RE` for the one the API edge actually enforces.
 QUERY_ID_RE = re.compile(r"^[A-Za-z]{0,4}([0-9]{1,4})$")
+
+#: What the API edge (``AicExportQuery._canonical_query_id``) accepts, and the
+#: only property it actually needs to guarantee: no path separator, no ``..``,
+#: no leading dot/dash, no whitespace or control character — the R07 payloads
+#: above still fail this. It is deliberately wider than :data:`QUERY_ID_RE`:
+#: BTC's 2026 query files carry a phase prefix in the id itself
+#: (``query-p1-5-kis``, set by ``scripts/aic_import_btc_package.py`` to the
+#: file's own stem — see docs/Reports/SoiMat_24Cau_Dem_21_8_2026.md §0), which
+#: QUERY_ID_RE cannot parse at all. Rejecting that shape at the edge would make
+#: it impossible to ever export a 2026-numbered query, official filename or
+#: not. What actually decides the filename is unchanged: either an exact match
+#: in a caller-supplied ``filenames`` map (BTC's own name, via
+#: :func:`export_answers_aic_official`'s ``filenames`` and
+#: ``scripts/aic_pack_submission.btc_filenames``) or, failing that,
+#: :func:`official_filename` — which still raises for anything QUERY_ID_RE
+#: cannot reduce to ``<N>``, so an id this regex lets through but that has no
+#: BTC file behind it still fails loudly instead of guessing.
+SAFE_QUERY_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$")
 
 
 def query_number(query_id: str) -> str:

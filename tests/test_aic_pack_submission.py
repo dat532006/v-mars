@@ -40,12 +40,39 @@ def _write_manifest(path: Path, query_ids: list[str], qtype: str = "kis") -> Non
     )
 
 
+#: The two frames ``_write_ranked_csv`` emits. They must be real keyframes in
+#: ``_build_fixture_corpus`` — since R7-01 the packer's provenance gate is an
+#: AND term of ``upload_ready``, so a fixture full of invented frame ids would
+#: make every coverage test here fail for an unrelated reason.
+_FIXTURE_FRAMES = (10, 20)
+
+
 def _write_ranked_csv(path: Path, query_ids: list[str], answer_text: str = "") -> None:
     lines = ["query_id,rank,video_id,frame_id,answer_text"]
     for query_id in query_ids:
         for rank in (1, 2):
             lines.append(f"{query_id},{rank},L01_V001,{rank * 10},{answer_text}")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _build_fixture_corpus(corpus_dir: Path) -> None:
+    """A corpus that really contains L01_V001's frames 10 and 20.
+
+    The provenance gate (R7-01) is satisfied here rather than switched off: a
+    test that packs with the safety gate disabled proves nothing about the path
+    an operator actually runs.
+    """
+    import numpy as np
+
+    from backend.aic.corpus import Corpus, CorpusRow, save_corpus
+
+    rows = [
+        CorpusRow(row=i, video_id="L01_V001", n=i + 1, frame_idx=f, pts_time=f / 25.0, shot_id=i)
+        for i, f in enumerate(_FIXTURE_FRAMES)
+    ]
+    save_corpus(
+        Corpus(features=np.zeros((len(rows), 512), dtype=np.float32), rows=rows), corpus_dir
+    )
 
 
 class PackCoverageTests(unittest.TestCase):
@@ -56,6 +83,8 @@ class PackCoverageTests(unittest.TestCase):
         self.manifest = self.tmp / "manifest.jsonl"
         self.ranked = self.tmp / "fused.csv"
         self.out_dir = self.tmp / "pack"
+        self.corpus_dir = self.tmp / "corpus"
+        _build_fixture_corpus(self.corpus_dir)
         # Isolate AIC_OFFICIAL_MANIFEST / AIC_EXPECTED_QUERIES per test rather
         # than leaking whatever a previous test (or the real shell) set.
         self._env_patch = mock.patch.dict(os.environ, {}, clear=False)
@@ -82,6 +111,8 @@ class PackCoverageTests(unittest.TestCase):
             str(self.manifest),
             "--out-dir",
             str(self.out_dir),
+            "--corpus-dir",
+            str(self.corpus_dir),
             *extra,
         ]
         original, sys.argv = sys.argv, argv
@@ -181,6 +212,8 @@ class PackOfficialManifestGateTests(unittest.TestCase):
         self.manifest = self.tmp / "manifest.jsonl"
         self.ranked = self.tmp / "fused.csv"
         self.out_dir = self.tmp / "pack"
+        self.corpus_dir = self.tmp / "corpus"
+        _build_fixture_corpus(self.corpus_dir)
         self._env_patch = mock.patch.dict(os.environ, {}, clear=False)
         self._env_patch.start()
         self.addCleanup(self._env_patch.stop)
@@ -202,6 +235,8 @@ class PackOfficialManifestGateTests(unittest.TestCase):
             str(self.manifest),
             "--out-dir",
             str(self.out_dir),
+            "--corpus-dir",
+            str(self.corpus_dir),
             *extra,
         ]
         original, sys.argv = sys.argv, argv
@@ -298,6 +333,227 @@ class PackOfficialManifestGateTests(unittest.TestCase):
         self.assertTrue(zip_path.exists(), "a valid pack lost its name")
         self.assertFalse((self.out_dir / "submission_NOT_READY_DO_NOT_UPLOAD.zip").exists())
         self.assertFalse((self.out_dir / "DO_NOT_UPLOAD.txt").exists())
+
+
+def _write_btc_query_files(dir_path: Path, stems: list[str]) -> None:
+    """One ``<stem>.txt`` per id, mirroring what BTC's 2026 round actually ships."""
+    dir_path.mkdir(parents=True, exist_ok=True)
+    for stem in stems:
+        (dir_path / f"{stem}.txt").write_text("noi dung khong quan trong o day\n", encoding="utf-8")
+
+
+class PackQueryFilesTests(unittest.TestCase):
+    """``--query-files``: BTC's own filenames as the naming authority (R-p1-01).
+
+    2026's round-1 rehearsal shipped ids like ``query-p1-5-kis`` — a phase
+    prefix, numbers that skip (2, then 4, no 3). ``query_number()`` requires
+    an optional short letter prefix then *only* digits
+    (``^[A-Za-z]{0,4}([0-9]{1,4})$``), so it cannot parse that id at all, and
+    neither can ``official_filename()`` which is built on it — see
+    ``test_a_2026_style_id_cannot_be_packed_without_query_files`` below for the
+    failure that motivates this whole flag.
+    """
+
+    def setUp(self) -> None:
+        self._tmp = TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.addCleanup(self._tmp.cleanup)
+        self.manifest = self.tmp / "manifest.jsonl"
+        self.ranked = self.tmp / "fused.csv"
+        self.out_dir = self.tmp / "pack"
+        self.corpus_dir = self.tmp / "corpus"
+        self.query_files = self.tmp / "btc_pkg"
+        _build_fixture_corpus(self.corpus_dir)
+        self._env_patch = mock.patch.dict(os.environ, {}, clear=False)
+        self._env_patch.start()
+        self.addCleanup(self._env_patch.stop)
+        os.environ.pop("AIC_OFFICIAL_MANIFEST", None)
+        os.environ.pop("AIC_EXPECTED_QUERIES", None)
+        os.environ.pop("AIC_OFFICIAL_MANIFEST_SHA256", None)
+
+    def _declare_official(self, count: int) -> None:
+        os.environ["AIC_OFFICIAL_MANIFEST"] = str(self.manifest)
+        os.environ["AIC_EXPECTED_QUERIES"] = str(count)
+
+    def _run(self, *extra: str) -> int:
+        argv = [
+            "aic_pack_submission.py",
+            str(self.ranked),
+            "--manifest",
+            str(self.manifest),
+            "--out-dir",
+            str(self.out_dir),
+            "--corpus-dir",
+            str(self.corpus_dir),
+            *extra,
+        ]
+        original, sys.argv = sys.argv, argv
+        try:
+            return main()
+        finally:
+            sys.argv = original
+
+    def test_a_2026_style_id_cannot_be_packed_without_query_files(self) -> None:
+        """The failure --query-files exists to fix, pinned as its own test."""
+        _write_manifest(self.manifest, ["query-p1-5-kis"])
+        _write_ranked_csv(self.ranked, ["query-p1-5-kis"])
+        self._declare_official(1)
+
+        self.assertEqual(self._run(), 2)
+        self.assertFalse(self.out_dir.exists(), "a pack that can't even name its files wrote some")
+
+    def test_query_files_names_the_csv_after_the_btc_stem(self) -> None:
+        _write_manifest(self.manifest, ["query-p1-5-kis"])
+        _write_ranked_csv(self.ranked, ["query-p1-5-kis"])
+        _write_btc_query_files(self.query_files, ["query-p1-5-kis"])
+        self._declare_official(1)
+        zip_path = self.out_dir / "submission.zip"
+
+        rc = self._run("--query-files", str(self.query_files), "--zip", str(zip_path))
+
+        self.assertEqual(rc, 0)
+        self.assertEqual(
+            sorted(p.name for p in (self.out_dir / "submission").iterdir()),
+            ["query-p1-5-kis.csv"],
+        )
+        verdict = json.loads((self.out_dir / "pack_verdict.json").read_text(encoding="utf-8"))
+        self.assertTrue(verdict["upload_ready"], verdict)
+
+    def test_query_files_disagreeing_with_the_manifest_is_refused_first(self) -> None:
+        """Wrong-round manifest and wrong-round query files must not silently pack."""
+        _write_manifest(self.manifest, ["query-p1-5-kis"])
+        _write_ranked_csv(self.ranked, ["query-p1-5-kis"])
+        # A different round's query files -- disjoint stem from the manifest.
+        _write_btc_query_files(self.query_files, ["query-p1-6-kis"])
+        self._declare_official(1)
+
+        rc = self._run("--query-files", str(self.query_files))
+
+        self.assertEqual(rc, 2)
+        self.assertFalse(self.out_dir.exists(), "a name mismatch still wrote a pack")
+
+    def test_dry_run_with_query_files_does_not_crash_on_an_unparseable_id(self) -> None:
+        _write_manifest(self.manifest, ["query-p1-5-kis"])
+        _write_ranked_csv(self.ranked, ["query-p1-5-kis"])
+        _write_btc_query_files(self.query_files, ["query-p1-5-kis"])
+        self._declare_official(1)
+
+        # Without --query-files this same manifest fails via the ValueError
+        # path proven above; --dry-run must not hit that path a second way
+        # (the dry-run branch used to call official_filename() unconditionally).
+        rc = self._run("--query-files", str(self.query_files), "--dry-run")
+
+        self.assertEqual(rc, 0)
+        self.assertFalse(self.out_dir.exists(), "--dry-run must still write nothing")
+
+
+class PackExpectRankedShaTests(unittest.TestCase):
+    """U14 / U10: the packer refuses the wrong input, and records the ruler.
+
+    Round 1 shipped with a substitute for this gate: an operator comparing
+    ``freeze.json``'s ``reviewed_final_sha256`` with ``pack_verdict.json``'s
+    ``ranked_sha256`` by eye, *after* the pack already existed. Both halves of
+    that are wrong — it is checked by a human, and it is checked too late.
+    """
+
+    def setUp(self) -> None:
+        self._tmp = TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.addCleanup(self._tmp.cleanup)
+        self.manifest = self.tmp / "manifest.jsonl"
+        self.ranked = self.tmp / "fused.csv"
+        self.out_dir = self.tmp / "pack"
+        self.corpus_dir = self.tmp / "corpus"
+        _build_fixture_corpus(self.corpus_dir)
+        self._env_patch = mock.patch.dict(os.environ, {}, clear=False)
+        self._env_patch.start()
+        self.addCleanup(self._env_patch.stop)
+        _write_manifest(self.manifest, ["q101", "q102"])
+        _write_ranked_csv(self.ranked, ["q101", "q102"])
+        os.environ["AIC_OFFICIAL_MANIFEST"] = str(self.manifest)
+        os.environ["AIC_EXPECTED_QUERIES"] = "2"
+        os.environ.pop("AIC_OFFICIAL_MANIFEST_SHA256", None)
+
+    def _run(self, *extra: str) -> int:
+        argv = [
+            "aic_pack_submission.py",
+            str(self.ranked),
+            "--manifest",
+            str(self.manifest),
+            "--out-dir",
+            str(self.out_dir),
+            "--corpus-dir",
+            str(self.corpus_dir),
+            "--zip",
+            str(self.out_dir / "submission.zip"),
+            *extra,
+        ]
+        original, sys.argv = sys.argv, argv
+        try:
+            return main()
+        finally:
+            sys.argv = original
+
+    def _ranked_sha(self) -> str:
+        from backend.aic.official import sha256_file
+
+        return sha256_file(self.ranked)
+
+    def test_matching_hash_packs_normally(self) -> None:
+        self.assertEqual(self._run("--expect-ranked-sha256", self._ranked_sha()), 0)
+        verdict = json.loads((self.out_dir / "pack_verdict.json").read_text(encoding="utf-8"))
+        self.assertTrue(verdict["upload_ready"])
+        self.assertEqual(verdict["ranked_sha256"], self._ranked_sha())
+
+    def test_uppercase_hash_is_still_the_same_hash(self) -> None:
+        self.assertEqual(self._run("--expect-ranked-sha256", self._ranked_sha().upper()), 0)
+
+    def test_mismatching_hash_exits_non_zero_and_writes_no_zip(self) -> None:
+        wrong = "0" * 64
+        self.assertNotEqual(self._run("--expect-ranked-sha256", wrong), 0)
+
+        # U14's real assertion: not merely "no submission.zip", but *nothing* —
+        # no renamed zip, no half-written submission/ folder, no verdict file
+        # that a later reader could mistake for a judgement on these bytes.
+        self.assertFalse(self.out_dir.exists(), f"packer wrote {list(self.out_dir.rglob('*'))}")
+
+    def test_a_file_that_changed_after_freeze_is_refused(self) -> None:
+        frozen = self._ranked_sha()
+        self.ranked.write_text(
+            self.ranked.read_text(encoding="utf-8").replace("L01_V001,20", "L01_V001,10"),
+            encoding="utf-8",
+        )
+        self.assertNotEqual(self._run("--expect-ranked-sha256", frozen), 0)
+        self.assertFalse(self.out_dir.exists())
+
+    def test_no_flag_keeps_todays_behaviour(self) -> None:
+        self.assertEqual(self._run(), 0)
+        verdict = json.loads((self.out_dir / "pack_verdict.json").read_text(encoding="utf-8"))
+        self.assertTrue(verdict["upload_ready"])
+        self.assertEqual(verdict["expect_ranked_sha256"], "")
+
+    def test_the_official_ruler_lands_in_the_verdict(self) -> None:
+        """U10/F6: three AIC_OFFICIAL_* values in the artifact, not just stdout."""
+        from backend.aic.official import sha256_file
+
+        self.assertEqual(self._run(), 0)
+        verdict = json.loads((self.out_dir / "pack_verdict.json").read_text(encoding="utf-8"))
+        self.assertEqual(verdict["official_manifest"], Path(self.manifest).resolve().as_posix())
+        self.assertEqual(verdict["expected_queries"], 2)
+        self.assertEqual(verdict["official_manifest_sha256"], sha256_file(self.manifest))
+        # Unset pin is recorded as null, not as the file's own hash: "no pin was
+        # configured" and "the pin matched" must stay distinguishable.
+        self.assertIsNone(verdict["official_manifest_sha256_pin"])
+
+    def test_a_configured_sha_pin_is_recorded_as_configured(self) -> None:
+        from backend.aic.official import sha256_file
+
+        pin = sha256_file(self.manifest)
+        os.environ["AIC_OFFICIAL_MANIFEST_SHA256"] = pin
+        self.assertEqual(self._run(), 0)
+        verdict = json.loads((self.out_dir / "pack_verdict.json").read_text(encoding="utf-8"))
+        self.assertEqual(verdict["official_manifest_sha256_pin"], pin)
+        self.assertEqual(verdict["official_manifest_sha256"], pin)
 
 
 if __name__ == "__main__":

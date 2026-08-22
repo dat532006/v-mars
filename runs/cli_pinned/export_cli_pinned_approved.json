@@ -1,0 +1,22 @@
+{
+ "label": "cli_pinned_approved",
+ "upload_ready": true,
+ "zip_sha256": "6cfcd2a48427d61380f362d37d17720557576ee638356ebd7cb9cd6ebdedf5f8",
+ "files": 81,
+ "total_rows": 8100,
+ "provenance_valid": true,
+ "provenance_counts": {
+  "mapped": 8100,
+  "decoded": 0,
+  "synthetic": 0
+ },
+ "provenance_errors": [],
+ "decoded_frames_count": 0,
+ "decoded_frames_refused": [],
+ "coverage_ok": true,
+ "out_dir": "runs\\ui_export_20260818-155111_cli_pinned_approved",
+ "zip_path": "runs\\ui_export_20260818-155111_cli_pinned_approved\\submission.zip",
+ "zip_rows_checked": 8100,
+ "approved_to_zip_mutations": 0,
+ "sample_mutations": []
+}

@@ -1,0 +1,30 @@
+=== eval fused_mean (expect ~0.5240) ===
+q198         [kis  ] R@1=0.00 R@5=0.00 R@20=0.00 R@50=0.00 R@100=1.00  Final=0.200
+q199         [kis  ] R@1=0.00 R@5=1.00 R@20=1.00 R@50=1.00 R@100=1.00  Final=0.800
+q200         [kis  ] R@1=0.00 R@5=1.00 R@20=1.00 R@50=1.00 R@100=1.00  Final=0.800
+------------------------------------------------------------
+Coverage: 100/100 GT queries have a submission
+Mean Final Score: 0.5240
+=== eval fused_plain (expect ~0.5040) ===
+q198         [kis  ] R@1=0.00 R@5=0.00 R@20=0.00 R@50=0.00 R@100=1.00  Final=0.200
+q199         [kis  ] R@1=0.00 R@5=1.00 R@20=1.00 R@50=1.00 R@100=1.00  Final=0.800
+q200         [kis  ] R@1=0.00 R@5=1.00 R@20=1.00 R@50=1.00 R@100=1.00  Final=0.800
+------------------------------------------------------------
+Coverage: 100/100 GT queries have a submission
+Mean Final Score: 0.5040
+=== eval arm1 ===
+------------------------------------------------------------
+Coverage: 100/100 GT queries have a submission
+Mean Final Score: 0.3920
+=== eval arm2 ===
+------------------------------------------------------------
+Coverage: 100/100 GT queries have a submission
+Mean Final Score: 0.4260
+=== eval arm3_mean ===
+------------------------------------------------------------
+Coverage: 100/100 GT queries have a submission
+Mean Final Score: 0.3420
+=== eval arm3_plain ===
+------------------------------------------------------------
+Coverage: 100/100 GT queries have a submission
+Mean Final Score: 0.2860

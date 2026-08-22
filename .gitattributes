@@ -46,3 +46,47 @@ runs/t8_acceptance_round6/runbook_search_half_part2.txt -text -whitespace
 # under runs/btc_real/ are recorded output the same way the runs above are.
 docs/Competition/btc_queries_2025/** -text -whitespace
 runs/btc_real/**                     -text -whitespace
+
+# Plan32GB "5 việc": ranked CSV do aic_search/aic_trake ghi trên Windows nên
+# CRLF, và EVIDENCE_SHA256.txt hash đúng những byte đó. Bỏ sót khối này chính là
+# thứ làm job "AIC Evidence Tree Integrity" đỏ lần đầu: git chuẩn hoá CRLF->LF khi
+# commit, nên blob trên CI khác hẳn file đã hash trên máy đo. Cả hai file .py
+# dưới runs/ cũng vào đây — không phải vì chúng CRLF (chúng LF), mà vì chúng nằm
+# trong EVIDENCE_SHA256.txt, và không đánh dấu thì một bản clone trên Windows sẽ
+# nhận CRLF rồi trượt đúng cái lệnh mà reviewer được yêu cầu chạy.
+runs/repro/**                          -text -whitespace
+runs/latency/**                        -text -whitespace
+runs/pack_dryrun/**                    -text -whitespace
+runs/provenance/**                     -text -whitespace
+runs/trake_*.csv                       -text -whitespace
+runs/stage1_diag.py                    -text -whitespace
+runs/download_verify.json              -text -whitespace
+data/eval/gt_timestamps_btc_real.jsonl -text -whitespace
+data/eval/gt_btc_real_kis.jsonl        -text -whitespace
+
+# R7: the GT re-derivation report and the annotation audit trail. Same rule —
+# both are hashed in EVIDENCE_SHA256.txt.
+runs/gt_verify/**                      -text -whitespace
+data/eval/gt_annotation_queue.jsonl    -text -whitespace
+
+# R8/B7: vòng annotate mù. Bốn file đều LF (aic_gt_blind.py ghi LF trên mọi nền,
+# vì manifest chốt sha256 của key và một cái seal đổi theo hệ điều hành thì
+# không seal cái gì cả). -text để autocrlf trên bản clone Windows không sửa byte
+# rồi làm trượt đúng lệnh sha256sum -c mà reviewer được yêu cầu chạy.
+runs/blind_r1/** -text -whitespace
+
+# R9/B3: log và json của ba lần chạy sweep stage-1 trên máy 32GB, cộng ba script
+# sinh ra chúng. Các .txt do PowerShell Out-File ghi nên là CRLF+BOM, còn .py/.json
+# là LF — đúng lý do phải khai -text ở đây: sha256 chốt trên byte, và một dòng
+# EVIDENCE trượt vì autocrlf thì cả `sha256sum -c` trượt theo.
+runs/b3_*.txt        -text -whitespace
+runs/b4_parity*.txt  -text -whitespace
+runs/b3_*.json       -text -whitespace
+runs/stage1_*_b3.py  -text -whitespace
+runs/blind_r1_sheets.py -text -whitespace
+
+# Round-1 rehearsal smoke submission (20/8): đề gốc BTC (btc_pkg/*.txt), JSONL
+# do importer sinh ra, và gói đã nộp thật. Bỏ sót khối này là đúng lỗi đã thấy:
+# checkout lại trên Windows biến LF trong btc_pkg thành CRLF, importer chạy lại
+# ra "raw"/"source_sha256" khác bản đã commit — im lặng, không lỗi gì báo cả.
+runs/thunghiem_p1/** -text -whitespace

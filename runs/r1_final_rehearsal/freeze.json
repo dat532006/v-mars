@@ -1,0 +1,14 @@
+{
+ "git_head": "4c24d3db6bc20a8f189acc411c687877bf7ba575",
+ "retrieval_lineage": "0.5240-standalone",
+ "reviewed_final_path": "runs/r1_final_rehearsal/reviewed_FINAL.csv",
+ "reviewed_final_sha256": "72b2f21195e8ae4a30c8e59c19346e2af70530269eec63530fb4270f094e531e",
+ "run_manifest_path": "runs/r1_final_rehearsal/run_manifest.json",
+ "run_manifest_sha256": "85656a4a62cfa6963e76d5eddca9be30644f28b32f941e3a7b447b33e1083556",
+ "review_decisions_sha256": "8a1a3eba0c0408c469c789b34823e2247a85d28ddf83e2013981505e505be09e",
+ "approval_ledger_sha256": "cd93f154faace76525f5f73dd455f2e33cba0b107ec088ad21af2907abd2c348",
+ "qa_review_log_sha256": "fadc6cb10a3be29603a4b071531386bbfa26bca3b70624c570a128865ed50fee",
+ "center_report_sha256": "e22fc3eea844e86ee39db45abd9e670e466b4011d9a9bde574451f2a7c62363a",
+ "frozen_at": "2026-08-18T18:12:53+00:00",
+ "rule": "From this point nothing may re-centre, re-rank, re-search, reorder, or transform frames or answers in reviewed_FINAL.csv. If its sha256 changes, this freeze is void."
+}

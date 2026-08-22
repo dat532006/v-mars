@@ -373,6 +373,63 @@ def load_corpus(corpus_dir: Path | str = DEFAULT_CORPUS_DIR, *, verify_hash: boo
     return Corpus(features=features, rows=rows, model_name=model_name, embed_space=embed_space)
 
 
+def load_shot_map(corpus_dir: Path | str = DEFAULT_CORPUS_DIR) -> dict[tuple[str, int], int]:
+    """``{(video_id, frame_idx): shot_id}`` for every row of a built corpus.
+
+    Reads ``rows.jsonl`` only. :func:`load_corpus` would also pull in
+    ``features.npy`` -- 817 MB for the so400m reshot corpus (177 321 x 1152
+    float32) -- and the machines that fuse, centre and pack are not the machine
+    that searches: the 4 GB box does all three and cannot hold that. Callers
+    here need shot identity, never a feature vector, so the feature/row
+    alignment checks ``load_corpus`` performs have nothing to protect. The
+    counts in ``meta.json`` are still checked, because a rows file that
+    disagrees with its own manifest is stale and would hand back somebody
+    else's shot grouping without saying so.
+
+    Same reasoning, and the same staleness check, as
+    ``scripts/aic_center_in_shot.shot_centers``.
+
+    One imprecision, stated rather than hidden: the corpus holds 614 rows whose
+    ``(video_id, frame_idx)`` repeats an earlier row -- BTC ships the same frame
+    index twice in a video when two keyframes round to it -- and 125 of those
+    pairs sit in *different* shots. Keyed by identity, the last row wins. That
+    is 0,07% of the map and only ever costs one slot of shot diversity, which is
+    why this returns the cheap dict instead of a set-valued index.
+    """
+    corpus_dir = Path(corpus_dir)
+    rows_path = corpus_dir / "rows.jsonl"
+    if not rows_path.exists():
+        raise ValueError(f"no corpus rows at {rows_path}")
+
+    shot_map: dict[tuple[str, int], int] = {}
+    shots: set[tuple[str, int]] = set()
+    n_rows = 0
+    with rows_path.open(encoding="utf-8") as handle:
+        for line_no, line in enumerate(handle, start=1):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                row = json.loads(line)
+                shot_id = int(row["shot_id"])
+                shot_map[(row["video_id"], int(row["frame_idx"]))] = shot_id
+                shots.add((row["video_id"], shot_id))
+            except (json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
+                raise ValueError(f"{rows_path}:{line_no}: invalid corpus row: {exc}") from exc
+            n_rows += 1
+
+    meta_path = corpus_dir / "meta.json"
+    if meta_path.exists():
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        for field, actual in (("n_rows", n_rows), ("n_shots", len(shots))):
+            expected = meta.get(field)
+            if expected is not None and int(expected) != actual:
+                raise _stale_corpus_error(
+                    corpus_dir, f"meta.json says {field}={expected}, rows.jsonl gives {actual}"
+                )
+    return shot_map
+
+
 def concat_corpora(corpora: list[Corpus]) -> Corpus:
     """Merge multiple per-batch corpora into one, renumbering row indices.
 

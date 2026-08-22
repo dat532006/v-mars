@@ -12,16 +12,44 @@ what closes that gap is a human recognising the right shot at a glance. Reading
 video ids and timestamps is not that. The images themselves are not in this
 checkout (``data/keyframes`` is a ~200 GB BTC download), so everything here is
 built to degrade honestly: no file, no URL, and the panel says so.
+
+Degrading honestly is not the same as degrading permanently, which is the bug
+``AIC_KEYFRAME_DIR`` fixes. The root used to be a hardcoded relative path, so a
+machine that *had* the archive — on another drive, where a 200 GB download
+actually lives — still had no way to say so, and the parity gate could only ever
+answer BLOCKED. It was reporting the constant, not the measurement.
 """
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
 #: BTC's layout: ``data/keyframes/<video_id>/<n:03d>.jpg``, ``n`` the 1-based
 #: map-keyframes ordinal (**not** the frame index).
 KEYFRAMES_ROOT = Path("data/keyframes")
+
+#: Same escape hatch ``AIC_VIDEO_DIR`` gives the videos, and for the same reason:
+#: the archive is ~200 GB and does not live inside a git checkout. Without this
+#: the parity gate could only ever report BLOCKED, because a machine that *has*
+#: the images on another drive had no way to say so — which is exactly what
+#: happened: the archive sat unextracted on D: while B4 was recorded as
+#: BLOCKED_EXTERNAL for "not in this checkout".
+KEYFRAME_DIR_ENV = "AIC_KEYFRAME_DIR"
+
+
+def keyframes_root(root: Path | str | None = None) -> Path:
+    """The configured keyframe root: explicit argument > env > repo default.
+
+    Resolved per call, never bound at import, so a test or a runbook can point
+    it somewhere else without reloading the module.
+    """
+    if root is not None:
+        return Path(root)
+    env = os.environ.get(KEYFRAME_DIR_ENV, "").strip()
+    return Path(env) if env else KEYFRAMES_ROOT
+
 
 #: Video ids as BTC ships them (``L21_V001``). This is the allow-list for a path
 #: segment that arrives in a URL, so it is deliberately narrow: no dots, no
@@ -41,7 +69,7 @@ def keyframe_file(video_id: str, n: int, root: Path | None = None) -> Path | Non
     """
     if not VIDEO_ID_RE.match(video_id) or n < 1:
         return None
-    base = (root or KEYFRAMES_ROOT).resolve()
+    base = keyframes_root(root).resolve()
     video_dir = (base / video_id).resolve()
     try:
         video_dir.relative_to(base)

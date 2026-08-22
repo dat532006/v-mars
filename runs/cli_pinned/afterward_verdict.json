@@ -1,0 +1,44 @@
+{
+ "rows": 8100,
+ "approved_frames_overwritten_by_centering": 634,
+ "of_which_human_chose_original": 634,
+ "reviewed_FINAL_sha256_before": "1d97b2e263102b8fc325925aa6a601623fb6c29abcd53b851f6901dded5a136d",
+ "reviewed_FINAL_centered_sha256": "4d08cea3d95bcc75a0bb4d933c39f08efbed4112238cb6b2624e277315f9ed24",
+ "sample": [
+  {
+   "query_id": "q1",
+   "rank": 89,
+   "approval_source": "original",
+   "approved_frame_id": 986,
+   "rewritten_to": 989
+  },
+  {
+   "query_id": "q10",
+   "rank": 31,
+   "approval_source": "original",
+   "approved_frame_id": 2816,
+   "rewritten_to": 2809
+  },
+  {
+   "query_id": "q10",
+   "rank": 41,
+   "approval_source": "original",
+   "approved_frame_id": 353,
+   "rewritten_to": 384
+  },
+  {
+   "query_id": "q10",
+   "rank": 59,
+   "approval_source": "original",
+   "approved_frame_id": 5734,
+   "rewritten_to": 5760
+  },
+  {
+   "query_id": "q10",
+   "rank": 64,
+   "approval_source": "original",
+   "approved_frame_id": 5730,
+   "rewritten_to": 5760
+  }
+ ]
+}

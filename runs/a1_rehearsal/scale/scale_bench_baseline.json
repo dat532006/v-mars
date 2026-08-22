@@ -1,0 +1,28 @@
+{
+ "corpus": "baseline",
+ "corpus_dir": "C:\\Users\\Admin\\Code\\AI Challenge\\data\\aic_corpus_so400m_reshot",
+ "n_queries": 30,
+ "warmup_s": 35.8,
+ "degraded_queries": 0,
+ "total_p50_ms": 2339.2,
+ "total_p95_ms": 9408.5,
+ "total_mean_ms": 3180.1,
+ "fusion_overhead_p50_ms": 0.8,
+ "arms": {
+  "arm1": {
+   "p50_ms": 152.2,
+   "p95_ms": 726.6,
+   "mean_ms": 248.8
+  },
+  "arm2": {
+   "p50_ms": 650.7,
+   "p95_ms": 3267.4,
+   "mean_ms": 1072.8
+  },
+  "arm3": {
+   "p50_ms": 1231.8,
+   "p95_ms": 6142.7,
+   "mean_ms": 1857.5
+  }
+ }
+}

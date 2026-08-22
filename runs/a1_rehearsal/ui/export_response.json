@@ -1,0 +1,30 @@
+{
+ "out_dir": "runs\\ui_export_20260818-142536_a1_ui_merged",
+ "ranked_csv": "runs\\ui_export_20260818-142536_a1_ui_merged\\reviewed_ranked.csv",
+ "zip_path": "runs\\ui_export_20260818-142536_a1_ui_merged\\submission.zip",
+ "zip_sha256": "bd30150cdcb7fbf1d2529254908536ddef45bde64ec952e18bc1d615351006f5",
+ "files": 81,
+ "total_rows": 8100,
+ "manifest_queries": 81,
+ "manifest_sha256": "5b20dda086df8e9fdc3ec304849086a16ea753ecf86b2bc60eefc0640e6cbc93",
+ "manifest_is_official": true,
+ "expected_queries": 81,
+ "debug_export": false,
+ "missing_queries": [],
+ "validator_valid": true,
+ "validator_errors": [],
+ "validator_warnings": [],
+ "ranked_valid": true,
+ "ranked_errors": [],
+ "provenance_valid": true,
+ "provenance_errors": [],
+ "provenance_counts": {
+  "mapped": 8100,
+  "decoded": 0,
+  "synthetic": 0
+ },
+ "decoded_frames_count": 0,
+ "decoded_frames_refused": [],
+ "coverage_ok": true,
+ "upload_ready": true
+}

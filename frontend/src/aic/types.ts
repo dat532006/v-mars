@@ -6,6 +6,8 @@
  * is a ranked list of 100 slots fused from named arms — a different shape.
  */
 
+import type { ApprovalSource, FrameMeta, MachineFrame } from "./reviewFrame";
+
 /** The official task types. Mirrors `QueryType` in `backend/api/aic_models.py`. */
 export type AicQueryType = "kis" | "qa" | "trake";
 
@@ -44,6 +46,20 @@ export interface AicResultItem {
   /** `/api/aic/keyframe/...` when the JPEG exists, `""` when it does not. */
   keyframe_url: string;
   keyframe_available: boolean;
+  /**
+   * `aic_center_in_shot`'s proposal for this slot — a frame nearer the middle
+   * of the same shot, so a hit is not thrown out for sitting on a cut.
+   *
+   * Advisory, and offered only inside the round's centring band (rank <=
+   * `retrieval_profile.center_max_rank`). It becomes the exported frame only
+   * when a human approves it; the CLI's rewrite mode, which decides row by row,
+   * is what put 44 duplicate slots into the Round 1 pack.
+   */
+  center_suggested_frame_id?: number | null;
+  center_suggested_n?: number | null;
+  center_suggested_pts_time?: number | null;
+  center_suggested_keyframe_url?: string;
+  center_suggested_keyframe_path?: string;
 }
 
 export interface AicSearchResponse {
@@ -210,4 +226,38 @@ export interface OperatorSlot extends AicResultItem {
    * exactly the state worth being able to see.
    */
   pickedFrame?: boolean;
+  /**
+   * Which frames of this row the operator actually decoded and picked.
+   *
+   * Per frame, not per row. `pickedFrame` alone used to travel to the server as
+   * one boolean covering a whole TRAKE tuple, so picking moment 2 of 4 granted
+   * decoded provenance to the three moments nobody had looked at (F-PROV-002).
+   */
+  pickedFrameIds?: number[];
+  /**
+   * What retrieval said, frozen at pin time and never written again.
+   *
+   * Present only on a slot that came from a pinned CLI ranking; `undefined` on
+   * the ordinary search path, which is what keeps that path unchanged. See
+   * `reviewFrame.ts` for the three-value model these five fields make up.
+   */
+  machine?: MachineFrame;
+  /** `aic_center_in_shot`'s proposal. Advisory: never the exported frame. */
+  centerSuggestedFrameId?: number | null;
+  /**
+   * The keyframe record for that proposal, looked up when the report was
+   * loaded.
+   *
+   * Kept on the slot rather than fetched at approval time so that approving is
+   * synchronous: an async lookup that lands after the operator has clicked
+   * something else would apply to a list that has moved on. It also survives a
+   * reload, which a lookup cache would not.
+   */
+  centerSuggestedMeta?: FrameMeta | null;
+  /** The frame a person chose. `null` until they do. */
+  approvedFrameId?: number | null;
+  /** Which kind of human decision produced `approvedFrameId`. */
+  approvalSource?: ApprovalSource | null;
+  /** `G001…` when this row shares an identity with another rank of this query. */
+  collisionGroupId?: string | null;
 }

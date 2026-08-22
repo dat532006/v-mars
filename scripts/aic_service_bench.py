@@ -26,6 +26,7 @@ import json
 import statistics
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib import error, request
 
@@ -112,12 +113,14 @@ def main() -> int:
     answers: dict[str, list] = {}
     records: list[dict] = []
     started_all = time.perf_counter()
+    started_all_epoch = time.time()
 
     for i, entry in enumerate(queries, start=1):
         qid = str(entry.get("id") or entry.get("query_id"))
         query_vi = entry.get("query_vi") or entry.get("query") or ""
         query_en = english.get(qid, "")
         t0 = time.perf_counter()
+        t0_epoch = time.time()
         payload = _post(
             args.base,
             "/api/aic/search",
@@ -136,6 +139,13 @@ def main() -> int:
         records.append(
             {
                 "query_id": qid,
+                # Absolute wall-clock start, so a slow query can be joined against
+                # whatever else the machine was doing at that instant (B5): without
+                # this, per-query timings cannot be aligned with a process sampler
+                # and any "something else was hogging the CPU" claim stays a guess.
+                "started_at": datetime.fromtimestamp(t0_epoch, tz=timezone.utc).isoformat(
+                    timespec="milliseconds"
+                ),
                 "client_ms": round(elapsed_ms, 1),
                 "server_ms": payload["elapsed_ms"],
                 "translation_source": payload["translation_source"],
@@ -165,6 +175,12 @@ def main() -> int:
         "k": args.k,
         "top": args.top,
         "allow_nmt": args.allow_nmt,
+        "started_at": datetime.fromtimestamp(started_all_epoch, tz=timezone.utc).isoformat(
+            timespec="milliseconds"
+        ),
+        "finished_at": datetime.fromtimestamp(
+            started_all_epoch + total_s, tz=timezone.utc
+        ).isoformat(timespec="milliseconds"),
         "total_wall_s": round(total_s, 2),
         "mean_ms": round(statistics.fmean(client), 1) if client else 0.0,
         "p50_ms": round(_percentile(client, 50), 1),

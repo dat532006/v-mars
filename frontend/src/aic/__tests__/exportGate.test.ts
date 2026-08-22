@@ -266,3 +266,48 @@ describe("English that the machine wrote", () => {
     assert.equal(englishToSend("my own english", null, "khác hẳn"), "my own english");
   });
 });
+
+/**
+ * Phase 3a — a duplicate slot is a property of the *list*, so it is reported
+ * before anything about answers or manifests, which are properties of the
+ * submission built around it. The rule and its wording live in `collision.ts`;
+ * what is checked here is that the gate consults it, and where in the order.
+ */
+describe("the collision block", () => {
+  const collision = "2 slot(s) answer with a frame another rank already answers with";
+
+  it("is silent for an ordinary search — nothing from /search can collide", () => {
+    assert.equal(exportBlockedReason(gate()), "");
+    assert.equal(exportBlockedReason(gate({ collisionBlocked: "" })), "");
+  });
+
+  it("blocks export while a collision is unresolved", () => {
+    assert.equal(exportBlockedReason(gate({ collisionBlocked: collision })), collision);
+  });
+
+  it("is reported before a missing Q&A answer", () => {
+    const reason = exportBlockedReason(
+      gate({
+        owner: { ...q101, queryType: "qa" },
+        formQueryType: "qa",
+        ownerAnswer: "   ",
+        collisionBlocked: collision,
+      }),
+    );
+    assert.equal(reason, collision);
+  });
+
+  it("is reported before the manifest complaint", () => {
+    const reason = exportBlockedReason(
+      gate({ manifestPath: "data/eval/tiny.jsonl", collisionBlocked: collision }),
+    );
+    assert.equal(reason, collision);
+  });
+
+  it("comes after the identity checks — a stale list is the bigger problem", () => {
+    const reason = exportBlockedReason(
+      gate({ stale: true, formQueryId: "q105", collisionBlocked: collision }),
+    );
+    assert.match(reason, /belongs to q101/);
+  });
+});

@@ -47,6 +47,11 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from backend.aic.console import ensure_utf8_console  # noqa: E402
+from backend.aic.provenance import (  # noqa: E402
+    FRAME_DECODED,
+    FRAME_MAPPED,
+    classify_frame,
+)
 from backend.aic.submission import query_number  # noqa: E402
 
 # See console.ensure_utf8_console's docstring: error/warning messages here can
@@ -153,6 +158,15 @@ def validate_csv(filepath: str, db_path: str | None = None) -> dict[str, Any]:
 
 AIC_RANKED_CSV_REQUIRED_COLUMNS = {"query_id", "rank", "video_id", "frame_id"}
 AIC_RANKED_CSV_MAX_SLOTS = 100
+#: Marker shared by the writer and the counter of the decoded-frame warning, so
+#: ``decoded_frame_rows`` cannot drift from the warnings it is meant to count.
+#: It used to: ``aic_pack_submission.py`` reported ``len(warnings)``, and every
+#: other warning kind (duplicate ``(video_id, frame_id)`` above all) was counted
+#: as a row resting on a server-attested decode. A rehearsal pack with no
+#: sidecar at all, run with ``allow_decoded_frames=False`` — where a decoded row
+#: is structurally impossible — wrote ``decoded_frame_rows: 43`` into
+#: ``pack_verdict.json``.
+DECODED_FRAME_WARNING = "is a decoded (non-keyframe) frame_id"
 
 
 def load_query_manifest(path: str | Path) -> dict[str, dict[str, Any]]:
@@ -194,30 +208,33 @@ def _load_corpus_membership(
     the basic validator path needs no numpy.
     """
     from backend.aic.corpus import load_corpus
+    from backend.aic.provenance import corpus_membership
 
     corpus = load_corpus(corpus_dir, verify_hash=True)
     videos = {r.video_id for r in corpus.rows}
-    mapped = {(r.video_id, r.frame_idx) for r in corpus.rows}
-    ranges: dict[str, tuple[int, int]] = {}
-    for row in corpus.rows:
-        lo, hi = ranges.get(row.video_id, (row.frame_idx, row.frame_idx))
-        ranges[row.video_id] = (min(lo, row.frame_idx), max(hi, row.frame_idx))
+    mapped, ranges = corpus_membership(corpus)
     return videos, mapped, ranges
 
 
 def _load_decoded_frames_log(path: str | Path) -> set[tuple[str, int]]:
-    """``{(video_id, frame_id)}`` an operator actually decoded and looked at.
+    """``{(video_id, frame_id)}`` the **server** attested it decoded.
 
     Written by ``/api/aic/export`` next to the ranked CSV as
-    ``<ranked_csv>.decoded_frames.json`` — see ``picked_frame`` on
-    ``AicExportAnswer`` and ``framePick.pickFrame``. This is the provenance
+    ``<ranked_csv>.decoded_frames.json``. This is the provenance
     ``--allow-decoded-frames`` checks: the video's keyframe span alone cannot
     distinguish a real decode from a ``--density`` guess, because both are a
     bare integer inside that same span.
+
+    F-PROV-002: the sidecar is verified, not read. It used to be a plain JSON
+    list, so "make this synthetic frame legitimate" was a text edit — the file
+    that decides a safety gate must not be the file anyone can author. The
+    signature is checked against this installation's key
+    (``backend/aic/provenance``); any failure raises, and the caller turns that
+    into a validation **error**, never an empty set.
     """
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
-    pairs = data.get("decoded_frames", [])
-    return {(str(video_id), int(frame_id)) for video_id, frame_id in pairs}
+    from backend.aic.provenance import load_signed_log
+
+    return load_signed_log(json.loads(Path(path).read_text(encoding="utf-8")))
 
 
 def validate_aic_ranked_csv(
@@ -230,6 +247,7 @@ def validate_aic_ranked_csv(
     decoded_frames_log: str | Path | None = None,
     expect_slots: int | None = None,
     strict_slots: bool = False,
+    fail_on_duplicate_slots: bool = False,
 ) -> dict[str, Any]:
     """Validate an aic_ranked_csv submission (AIC 2026 preliminary round).
 
@@ -460,24 +478,46 @@ def validate_aic_ranked_csv(
                     "message": f"{qid}: ranks {sorted(ranks_seen)} are not contiguous 1..N",
                 }
             )
-        seen_frame_pairs: set[tuple[str, int]] = set()
+        # The identity a slot ships with is (video_id, whole frame tuple).
+        #
+        # F10: this used to expand a TRAKE tuple and compare each moment on its
+        # own, so two rows differing only at moment 4 were reported as one
+        # duplicate per shared moment. On BTC's 24-query round-1 package that
+        # produced 1137 phantom duplicates out of 1156 reported, and because
+        # scripts/aic_freeze.py counted the same way it refused to freeze the
+        # submission at all. A TRAKE answer is an ordered sequence: (1612, 5456,
+        # 14012, 14632) and (1612, 5456, 14012, 14412) are different answers.
+        # KIS/Q&A rows name one frame, so their identity is a 1-tuple and
+        # nothing about those two task types changes.
+        seen_identities: set[tuple[str, tuple[int, ...]]] = set()
         for row_no, row in entries:
             video_id = row.get("video_id", "").strip()
             if not video_id:
                 continue
-            unique_row_frames: set[int] = set()
+            row_frames: list[int] = []
             for part in row.get("frame_id", "").split(","):
                 try:
-                    unique_row_frames.add(int(part))
+                    row_frames.append(int(part))
                 except ValueError:
                     continue
-            for frame_id in sorted(unique_row_frames):
-                pair = (video_id, frame_id)
-                if pair in seen_frame_pairs:
-                    warnings.append(
-                        f"{qid}: duplicate (video_id, frame_id) {video_id}:{frame_id} at row {row_no}"
-                    )
-                seen_frame_pairs.add(pair)
+            if not row_frames:
+                continue
+            identity = (video_id, tuple(row_frames))
+            if identity in seen_identities:
+                # F3: two ranks answering with the same identity spend two of the
+                # query's 100 slots on one answer. It is a warning by default
+                # because a submission carrying it is still well-formed — but the
+                # rehearsal shipped 43 of them and the operator's only signal was
+                # counting WARN lines by eye, so the runbook needs a hard stop.
+                shown = ",".join(str(f) for f in row_frames)
+                message = (
+                    f"{qid}: duplicate (video_id, frame_id) {video_id}:{shown} at row {row_no}"
+                )
+                if fail_on_duplicate_slots:
+                    errors.append({"row": row_no, "field": "frame_id", "message": message})
+                else:
+                    warnings.append(message)
+            seen_identities.add(identity)
 
         if expect_slots is not None and len(entries) < expect_slots:
             msg = f"{qid}: {len(entries)} slots < expected {expect_slots}"
@@ -508,6 +548,7 @@ def validate_aic_ranked_csv(
         "total_queries": len(by_query),
         "errors": errors,
         "warnings": warnings,
+        "decoded_frame_rows": sum(1 for w in warnings if DECODED_FRAME_WARNING in w),
     }
 
 
@@ -520,6 +561,7 @@ def validate_aic_prequal_csv(
     decoded_frames_log: str | Path | None = None,
     expect_slots: int | None = None,
     strict_slots: bool = False,
+    fail_on_duplicate_slots: bool = False,
 ) -> dict[str, Any]:
     """Validate the fail-closed AIC preliminary-round profile.
 
@@ -539,6 +581,7 @@ def validate_aic_prequal_csv(
         decoded_frames_log=decoded_frames_log,
         expect_slots=expect_slots,
         strict_slots=strict_slots,
+        fail_on_duplicate_slots=fail_on_duplicate_slots,
     )
     result["profile"] = "prequal"
     result["allow_decoded_frames"] = allow_decoded_frames
@@ -596,38 +639,32 @@ def _check_type_and_corpus(
                 {"row": row_no, "field": "video_id", "message": f"unknown video_id: {video_id}"}
             )
         elif mapped_only and corpus_mapped is not None:
+            # One rule, shared with /api/aic/export: backend/aic/provenance.
+            # Both conditions matter, not just span — --density fills slots with
+            # an interpolated integer strictly between two keyframes of the same
+            # video (backend/aic/densify.py), which is exactly the shape of id
+            # the span check alone would accept. The attested log is what tells
+            # a --density guess apart from a real A4 decode.
             for fid in frame_ids:
-                if (video_id, fid) in corpus_mapped:
-                    continue
-                lo, hi = corpus_ranges.get(video_id, (0, -1))
-                in_span = lo <= fid <= hi
-                # Both conditions matter, not just span: --density fills slots
-                # with an interpolated integer strictly between two keyframes
-                # of the same video (backend/aic/densify.py), which is exactly
-                # the shape of id the span check alone would accept. The log
-                # is what tells a --density guess apart from a real A4 decode
-                # — a guess is pure arithmetic and never passes through
-                # framePick.pickFrame, so it never appears there.
-                in_log = (
-                    allow_decoded_frames
-                    and decoded_frames is not None
-                    and ((video_id, fid) in decoded_frames)
+                kind, detail = classify_frame(
+                    video_id,
+                    fid,
+                    mapped=corpus_mapped,
+                    ranges=corpus_ranges,
+                    decoded=decoded_frames if allow_decoded_frames else None,
                 )
-                if allow_decoded_frames and in_span and in_log:
+                if kind == FRAME_MAPPED:
+                    continue
+                if kind == FRAME_DECODED:
                     # Never silent: an operator reading the warning list can
                     # count how many rows rest on a decode rather than on a
                     # shipped keyframe.
+                    lo, hi = corpus_ranges.get(video_id, (0, -1))
                     warnings.append(
-                        f"{qid}: {video_id}:{fid} is a decoded (non-keyframe) frame_id "
+                        f"{qid}: {video_id}:{fid} {DECODED_FRAME_WARNING} "
                         f"inside [{lo},{hi}] at row {row_no}"
                     )
                     continue
-                if allow_decoded_frames and not in_span:
-                    detail = f" and is outside that video's frame span [{lo},{hi}]"
-                elif allow_decoded_frames:
-                    detail = " and is not in the decoded-frames log (never passed through A4)"
-                else:
-                    detail = ""
                 errors.append(
                     {
                         "row": row_no,
@@ -641,6 +678,15 @@ def _check_type_and_corpus(
 #: ``.+`` used to sit where ``\d{1,4}`` is now, so ``query-q104 -kis.csv`` — a
 #: filename no BTC reader can attribute to a query — validated clean (R07).
 OFFICIAL_NAME_RE = re.compile(r"^query-(\d{1,4})-(kis|qa|trake)\.csv$")
+#: Fallback used **only** when BTC's own query filenames are supplied via
+#: ``--query-files``. At the 16/8/2026 training session BTC said the answer file
+#: must mirror the query file's name, and that the name carries a **round
+#: prefix** ("năm rồi là `pack1`" — transcript 2:12:06). ``OFFICIAL_NAME_RE`` is
+#: anchored at the start, so a prefixed-but-correct name like
+#: ``pack1_query-1-kis.csv`` fails it. Rejecting the name BTC themselves handed
+#: us is the worse error of the two, so when their names are known they win, and
+#: the type/number are read off the tail instead.
+LENIENT_NAME_RE = re.compile(r"(\d{1,4})-(kis|qa|trake)\.csv$")
 OFFICIAL_MAX_ROWS = 100
 OFFICIAL_MAX_ANSWER_CHARS = 100
 #: First-field values that betray a header row. The official format has none —
@@ -755,11 +801,48 @@ def _manifest_by_number(
     return by_number
 
 
+def load_btc_query_files(spec: str) -> dict[str, str]:
+    """Expected CSV names, derived from the query files BTC actually ships.
+
+    ``spec`` is a directory (every ``*.txt`` under it) or a glob. Returns
+    ``{expected_csv_name: source_query_filename}``.
+
+    This exists because every other name check in this module tests a **guess**:
+    ``query-<N>-<type>.csv`` was inferred from the 2025 pack, and
+    ``backend.aic.submission.official_filename`` says so in its own docstring.
+    BTC's rule, stated at the 16/8/2026 session (transcript 2:11:31), is simply
+    that the answer file pairs with the query file by name — so once the query
+    files are on disk there is nothing left to infer, and a pack can be checked
+    against the real thing instead of against our reconstruction of it.
+    """
+    path = Path(spec)
+    if path.is_dir():
+        sources = sorted(p for p in path.iterdir() if p.is_file() and p.suffix.lower() == ".txt")
+    else:
+        parent = path.parent if str(path.parent) else Path()
+        sources = sorted(p for p in parent.glob(path.name) if p.is_file())
+    if not sources:
+        raise ValueError(
+            f"no query files found at {spec!r} (expected a directory of .txt or a glob)"
+        )
+
+    expected: dict[str, str] = {}
+    for source in sources:
+        name = f"{source.stem}.csv"
+        if name in expected:
+            raise ValueError(
+                f"query files {expected[name]!r} and {source.name!r} both want {name!r}"
+            )
+        expected[name] = source.name
+    return expected
+
+
 def validate_official_submission(
     filepath: str,
     manifest: dict[str, dict[str, Any]] | None = None,
     *,
     allow_partial: bool = False,
+    btc_names: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Validate the official upload layout (AIC 2025 Bảng A rules).
 
@@ -772,6 +855,11 @@ def validate_official_submission(
     pack printed ``OK VALID`` and exited 0 (R04); under ``Force_Last`` that
     silently replaces a complete submission with an incomplete one. Pass
     ``allow_partial=True`` to go back to a warning for a deliberate subset pack.
+
+    ``btc_names`` (from :func:`load_btc_query_files`) makes BTC's own filenames
+    the authority: the pack must hold exactly that set of names, and a name they
+    shipped is never rejected for failing our inferred ``query-<N>-<type>``
+    pattern. Without it every name check here is still testing a guess.
     """
     errors: list[dict] = []
     warnings: list[str] = []
@@ -796,7 +884,69 @@ def validate_official_submission(
             "profile": "official",
         }
 
-    expected = _manifest_by_number(manifest, errors) if manifest is not None else {}
+    if btc_names is not None:
+        # Set equality, not "looks plausible". A pack that is missing the file
+        # BTC expects scores 0 on that query no matter how good the rows are,
+        # and a file they never asked for is unattributable (2:12:06).
+        for wanted in sorted(set(btc_names) - set(members)):
+            errors.append(
+                {
+                    "row": 0,
+                    "field": "coverage",
+                    "message": f"no {wanted!r} in the pack — BTC shipped "
+                    f"{btc_names[wanted]!r} and pairs answers to it by name",
+                }
+            )
+        for extra in sorted(set(members) - set(btc_names)):
+            errors.append(
+                {
+                    "row": 0,
+                    "field": extra,
+                    "message": f"{extra!r} matches no query file BTC shipped — "
+                    "the answer filename must mirror the query filename",
+                }
+            )
+
+    # Two independent ways to bridge a pack's filename back to a manifest
+    # query_id, both built when manifest is given:
+    #
+    # - by number: the legacy path, unchanged from before btc_names existed.
+    #   Our internal manifest can use short ids ("q160") while BTC's actual
+    #   file carries an arbitrary team/round prefix ("pack1_query-160-trake");
+    #   query_number() on both sides is the bridge. _manifest_by_number
+    #   reports (as an error) any query_id it cannot parse — correct when
+    #   there is no other way to attribute a file, i.e. the non-btc_names
+    #   default.
+    # - by filename: 2026's own path. Its ids carry a phase prefix and skip
+    #   numbers (query-p1-5-kis), which query_number() cannot parse at all
+    #   (two numbers separated by non-digits) — so when the *importer* sets
+    #   query_id equal to BTC's own file stem, the bridge is just
+    #   query_id + ".csv", no number involved.
+    #
+    # Only built (and only tried) when btc_names is given: without BTC's own
+    # filenames on hand there is nothing to check a guessed name against, and
+    # the pre-existing numeric-only behaviour must stay exactly as it was.
+    if manifest is None:
+        expected_by_number: dict[str, tuple[str, dict[str, Any]]] = {}
+        expected_by_filename: dict[str, tuple[str, dict[str, Any]]] = {}
+    elif btc_names is not None:
+        expected_by_filename = {
+            f"{query_id}.csv": (query_id, spec) for query_id, spec in manifest.items()
+        }
+        expected_by_number = {}
+        for query_id, spec in manifest.items():
+            try:
+                number = query_number(query_id)
+            except ValueError:
+                # Unresolvable by number is not an error here (unlike
+                # _manifest_by_number's default behaviour) — under
+                # btc_names this id may still resolve by filename, and
+                # 2026's own ids never parse as a bare "<N>" at all.
+                continue
+            expected_by_number.setdefault(number, (query_id, spec))
+    else:
+        expected_by_filename = {}
+        expected_by_number = _manifest_by_number(manifest, errors)
     covered: set[str] = set()
     seen_types: dict[str, str] = {}
     total_rows = 0
@@ -806,29 +956,51 @@ def validate_official_submission(
                 {"row": 0, "field": name, "message": "Excel file — the format must be real CSV"}
             )
             continue
+        if btc_names is not None and name not in btc_names:
+            # Already reported as unattributable. Pattern-checking it too would
+            # add "rename it to query-<N>-<type>.csv" — advice that produces a
+            # name BTC still did not ask for.
+            continue
         match = OFFICIAL_NAME_RE.match(name)
+        if not match and btc_names is not None and name in btc_names:
+            # BTC shipped this name. Their pattern beats ours; we only still
+            # need the type off the tail to run the per-type row checks.
+            match = LENIENT_NAME_RE.search(name)
+            if match:
+                warnings.append(
+                    f"{name}: BTC's name does not match our query-<N>-<type>.csv "
+                    "pattern — following BTC's, and reading the type off the tail"
+                )
         if not match:
             errors.append(
                 {
                     "row": 0,
                     "field": name,
-                    "message": "filename must be query-<N>-{kis,qa,trake}.csv",
+                    "message": "filename must be query-<N>-{kis,qa,trake}.csv"
+                    + (
+                        f" (BTC shipped {btc_names[name]!r}, and no "
+                        "{kis,qa,trake} type could be read off it)"
+                        if btc_names is not None and name in btc_names
+                        else ""
+                    ),
                 }
             )
             continue
-        # Normalized so query-007-kis.csv and query-7-kis.csv are recognized as
-        # the same query rather than as two.
-        stem, qtype = str(int(match.group(1))), match.group(2)
-        if stem in seen_types:
-            errors.append(
-                {
-                    "row": 0,
-                    "field": name,
-                    "message": f"two files for query {stem}: {name} and "
-                    f"query-{stem}-{seen_types[stem]}.csv",
-                }
-            )
-        seen_types[stem] = qtype
+        qtype = match.group(2)
+        number = str(int(match.group(1)))
+        if btc_names is None:
+            # Normalized so query-007-kis.csv and query-7-kis.csv are recognized as
+            # the same query rather than as two.
+            if number in seen_types:
+                errors.append(
+                    {
+                        "row": 0,
+                        "field": name,
+                        "message": f"two files for query {number}: {name} and "
+                        f"query-{number}-{seen_types[number]}.csv",
+                    }
+                )
+            seen_types[number] = qtype
 
         raw = members[name]
         try:
@@ -865,21 +1037,26 @@ def validate_official_submission(
 
         expected_events = None
         if manifest is not None:
-            found = expected.get(stem)
+            found = expected_by_filename.get(name) or expected_by_number.get(number)
             if found is None:
+                reason = (
+                    f"no manifest query_id packs to {name!r} by name or by number"
+                    if btc_names is not None
+                    else f"no manifest id maps to query-{number}-*.csv"
+                )
                 errors.append(
                     {
                         "row": 0,
                         "field": name,
-                        "message": f"{name} belongs to no manifest query (no manifest id maps "
-                        f"to query-{stem}-*.csv) — an unattributable file in the pack",
+                        "message": f"{name} belongs to no manifest query ({reason}) — an "
+                        "unattributable file in the pack",
                     }
                 )
             else:
                 query_id, entry = found
                 # The file exists for this query either way; a wrong type is
                 # reported on its own rather than also as missing coverage.
-                covered.add(stem)
+                covered.add(query_id)
                 if entry["type"] != qtype:
                     errors.append(
                         {
@@ -962,6 +1139,7 @@ def validate_official_submission(
                             f"requires {expected_events}",
                         }
                     )
+            trake_frame_ids: list[int] = []
             for field_idx, cell in enumerate(row[1:], start=1):
                 if qtype == "qa" and field_idx == 2:
                     continue
@@ -988,13 +1166,67 @@ def validate_official_submission(
                             "message": f"frame id {frame_id} is negative — keyframe indices start at 0",
                         }
                     )
+                if qtype == "trake":
+                    trake_frame_ids.append(frame_id)
+
+            if qtype == "trake" and len(trake_frame_ids) >= 2:
+                # Rules 3: "Thứ tự các Frame ID phải tuân theo thứ tự thời gian
+                # của các events" — events cannot be reported out of order. The
+                # DP path aic_trake.py builds is already strictly increasing, so
+                # this only ever fires on a hand-edited row, but a manual fix
+                # mid-round is exactly when it happens.
+                decreasing_at = next(
+                    (
+                        i
+                        for i in range(1, len(trake_frame_ids))
+                        if trake_frame_ids[i] < trake_frame_ids[i - 1]
+                    ),
+                    None,
+                )
+                if decreasing_at is not None:
+                    errors.append(
+                        {
+                            "row": idx,
+                            "field": name,
+                            "message": f"TRAKE frames {trake_frame_ids} are not in temporal "
+                            f"order — event {decreasing_at + 1}'s frame "
+                            f"{trake_frame_ids[decreasing_at]} comes before event "
+                            f"{decreasing_at}'s frame {trake_frame_ids[decreasing_at - 1]}",
+                        }
+                    )
+                for i in range(1, len(trake_frame_ids)):
+                    if trake_frame_ids[i] == trake_frame_ids[i - 1]:
+                        # Not an error: two events landing on the same keyframe
+                        # can genuinely happen (a fast cut, a single-frame
+                        # event). Worth flagging, not worth rejecting.
+                        warnings.append(
+                            f"{name} row {idx}: events {i} and {i + 1} share frame "
+                            f"{trake_frame_ids[i]} — same keyframe for two different "
+                            "events, worth a second look"
+                        )
 
     missing: list[str] = []
     if manifest is not None:
-        missing = sorted(
-            (query_id for number, (query_id, _spec) in expected.items() if number not in covered),
-            key=lambda q: int(query_number(q)),
-        )
+        if btc_names is not None:
+            # `covered` holds resolved query_ids directly. Every manifest id is
+            # a fair candidate here — unlike the number-only path below, an id
+            # that fails query_number() (2026's own, e.g. "query-p1-5-kis") is
+            # not an error by itself under btc_names, so it must still be
+            # checked for coverage rather than silently dropped.
+            missing_ids = (query_id for query_id in manifest if query_id not in covered)
+            missing_key = lambda q: q  # noqa: E731 - query_number() can't parse these ids
+        else:
+            # Unchanged from before btc_names existed: an id that fails
+            # query_number() was already reported as its own error by
+            # _manifest_by_number above and must not also show up here — it
+            # was never added to expected_by_number, so it never was.
+            missing_ids = (
+                query_id
+                for query_id in (qid for _n, (qid, _spec) in expected_by_number.items())
+                if query_id not in covered
+            )
+            missing_key = lambda q: int(query_number(q))  # noqa: E731
+        missing = sorted(missing_ids, key=missing_key)
         if missing:
             message = (
                 f"{len(missing)} manifest query id(s) have no file: "
@@ -1067,11 +1299,28 @@ def main() -> None:
     )
     parser.add_argument("--strict-slots", action="store_true", help="make --expect-slots an error")
     parser.add_argument(
+        "--fail-on-duplicate-slots",
+        action="store_true",
+        help="aic_ranked_csv only: turn 'duplicate (video_id, frame_id)' from a "
+        "warning into an error. Off by default (the pack is still well-formed "
+        "without it), but the F3 centring bug produced 43 of these in the Round 1 "
+        "rehearsal and the only signal was counting WARN lines by eye. Use it as "
+        "the freeze gate: no duplicate slots, or no pack",
+    )
+    parser.add_argument(
         "--allow-partial",
         action="store_true",
         help="official_zip only: report manifest queries with no file as a warning "
         "instead of an error. Off by default — a short pack that exits 0 is how an "
         "incomplete submission gets uploaded under Force_Last",
+    )
+    parser.add_argument(
+        "--query-files",
+        help="official_zip only: directory (or glob) of the query .txt files BTC "
+        "shipped for this round. Makes their filenames the authority — the pack "
+        "must hold exactly '<query stem>.csv' for each, whatever prefix they use. "
+        "Without this the name check tests our inferred query-<N>-<type> pattern, "
+        "which is a guess (transcript 16/8, 2:11:31)",
     )
     parser.add_argument(
         "--prequal",
@@ -1080,6 +1329,7 @@ def main() -> None:
     )
     args = parser.parse_args()
     aic_only_flags = {
+        "--query-files": args.query_files is not None,
         "--query-manifest": args.query_manifest is not None,
         "--corpus-dir": args.corpus_dir is not None,
         "--mapped-only": args.mapped_only,
@@ -1089,6 +1339,7 @@ def main() -> None:
         "--strict-slots": args.strict_slots,
         "--prequal": args.prequal,
         "--allow-partial": args.allow_partial,
+        "--fail-on-duplicate-slots": args.fail_on_duplicate_slots,
     }
     if args.format == "generic_csv":
         used = [flag for flag, enabled in aic_only_flags.items() if enabled]
@@ -1098,12 +1349,15 @@ def main() -> None:
         used = [
             flag
             for flag, enabled in aic_only_flags.items()
-            if enabled and flag not in {"--query-manifest", "--allow-partial"}
+            if enabled and flag not in {"--query-manifest", "--allow-partial", "--query-files"}
         ]
         if used:
             parser.error(f"{', '.join(used)} not valid with --format official_zip")
-    elif args.allow_partial:
-        parser.error("--allow-partial only valid with --format official_zip")
+    else:
+        if args.allow_partial:
+            parser.error("--allow-partial only valid with --format official_zip")
+        if args.query_files:
+            parser.error("--query-files only valid with --format official_zip")
     if args.mapped_only and not args.corpus_dir:
         parser.error("--mapped-only requires --corpus-dir")
     if args.allow_decoded_frames and not (args.mapped_only or args.prequal):
@@ -1122,8 +1376,15 @@ def main() -> None:
     result: dict[str, Any]
     if args.format == "official_zip":
         manifest = load_query_manifest(args.query_manifest) if args.query_manifest else None
+        try:
+            btc_names = load_btc_query_files(args.query_files) if args.query_files else None
+        except ValueError as exc:
+            parser.error(str(exc))
         result = validate_official_submission(
-            args.file, manifest=manifest, allow_partial=args.allow_partial
+            args.file,
+            manifest=manifest,
+            allow_partial=args.allow_partial,
+            btc_names=btc_names,
         )
     elif args.format == "aic_ranked_csv":
         manifest = load_query_manifest(args.query_manifest) if args.query_manifest else None
@@ -1136,6 +1397,7 @@ def main() -> None:
                 decoded_frames_log=args.decoded_frames_log,
                 expect_slots=args.expect_slots,
                 strict_slots=args.strict_slots,
+                fail_on_duplicate_slots=args.fail_on_duplicate_slots,
             )
         else:
             result = validate_aic_ranked_csv(
@@ -1147,6 +1409,7 @@ def main() -> None:
                 decoded_frames_log=args.decoded_frames_log,
                 expect_slots=args.expect_slots,
                 strict_slots=args.strict_slots,
+                fail_on_duplicate_slots=args.fail_on_duplicate_slots,
             )
     else:
         result = validate_csv(args.file, db_path=args.db_path)

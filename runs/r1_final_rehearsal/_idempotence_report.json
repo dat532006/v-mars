@@ -1,0 +1,9 @@
+{
+  "source": "runs\\r1_final_rehearsal\\fused_centered.csv",
+  "corpus_dir": "data/aic_corpus_so400m_reshot",
+  "max_shift_s": 2.0,
+  "rows": 8100,
+  "moved": 0,
+  "trake_rows_untouched": 0,
+  "moves": []
+}

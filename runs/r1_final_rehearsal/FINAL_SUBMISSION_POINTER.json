@@ -1,0 +1,17 @@
+{
+ "git_head": "4c24d3db6bc20a8f189acc411c687877bf7ba575",
+ "retrieval_lineage": "0.5240-standalone",
+ "run_manifest_path": "runs/r1_final_rehearsal/run_manifest.json",
+ "run_manifest_sha256": "f65e3317aa6969564123643fed149629e2eb7b580f76365f3afbd6fabe8f5511",
+ "reviewed_final_path": "runs/r1_final_rehearsal/reviewed_FINAL.csv",
+ "reviewed_final_sha256": "72b2f21195e8ae4a30c8e59c19346e2af70530269eec63530fb4270f094e531e",
+ "freeze_path": "runs/r1_final_rehearsal/freeze.json",
+ "freeze_sha256": "fbe988bc1a208827edd4fb8ef60369ec407dd27b0fb2e2703b99f13ed98f36d4",
+ "pack_verdict_path": "runs/r1_final_rehearsal/pack/pack_verdict.json",
+ "submission_zip_path": "runs/r1_final_rehearsal/pack/submission.zip",
+ "submission_zip_sha256": "d37b1ab75957cf6ac6516048fdbc6ba87c805c03e940f5aabb6346cfcf875357",
+ "official_manifest_path": null,
+ "official_manifest_sha256": null,
+ "official_manifest_note": "BLOCKED_EXTERNAL: BTC has issued no official query manifest yet. This rehearsal declared runs/a1_rehearsal/query_manifest.jsonl (81 queries, sha 5b20dda0...) as the official ruler via AIC_OFFICIAL_MANIFEST / AIC_EXPECTED_QUERIES / AIC_OFFICIAL_MANIFEST_SHA256. On the night those three variables must be re-pointed at the BTC package, and this pointer regenerated.",
+ "rule": "Only the ZIP named here is a submission candidate. No final2, no repack_new. If the frozen input changes, this pointer is void -- re-validate, re-hash, write a new one."
+}

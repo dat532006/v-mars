@@ -14,7 +14,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from backend.aic.submission import QUERY_ID_RE
+from backend.aic.submission import SAFE_QUERY_ID_RE
 
 QueryType = Literal["kis", "qa", "trake"]
 ChunkingMode = Literal["off", "mean", "max"]
@@ -160,6 +160,22 @@ class AicResultItem(BaseModel):
     #: Empty is the UI's signal to draw a placeholder instead of a broken image.
     keyframe_url: str = ""
     keyframe_available: bool = False
+    #: ``aic_center_in_shot``'s proposal for this slot: a frame nearer the middle
+    #: of the same shot, so a hit is not thrown out for sitting on a cut. None
+    #: when this slot is already central, is outside the centring band, or is a
+    #: TRAKE tuple (which centring never touches).
+    #:
+    #: **Advisory.** It reaches the exported CSV only if a human clicks it. That
+    #: is the whole difference from the CLI's rewrite mode, which decides row by
+    #: row while ``(video_id, frame_id)`` uniqueness is a property of the whole
+    #: query — and put 44 duplicate slots into the Round 1 pack (F3).
+    center_suggested_frame_id: int | None = None
+    #: Keyframe record of that proposal, so approving it is synchronous and the
+    #: row never shows the engine frame's ordinal beside a different frame id.
+    center_suggested_n: int | None = None
+    center_suggested_pts_time: float | None = None
+    center_suggested_keyframe_url: str = ""
+    center_suggested_keyframe_path: str = ""
 
 
 class AicSearchResponse(BaseModel):
@@ -199,11 +215,20 @@ class AicExportAnswer(BaseModel):
     frame_ids: list[int] = Field(default_factory=list, max_length=MAX_TRAKE_EVENTS)
     answer_text: str = ""
     #: A4: set by the UI when this row's frame came from a decode the operator
-    #: looked at (``framePick.pickFrame``), not just a re-ranked keyframe. The
-    #: only signal that lets ``--allow-decoded-frames`` tell a real decode
-    #: apart from a ``--density`` guess — both are a bare integer between two
-    #: keyframes, and nothing about the number itself carries that distinction.
+    #: looked at (``framePick.pickFrame``), not just a re-ranked keyframe.
+    #:
+    #: This is a **request** for decoded provenance, not a grant of it. The
+    #: server intersects it with ``provenance.DECODE_LEDGER`` — what this process
+    #: actually decoded out of a video file — so a client that sets it on a frame
+    #: nobody decoded gets nothing (F-PROV-002).
     picked_frame: bool = False
+    #: Which frames of this row were decode-picked, for a TRAKE tuple where only
+    #: some moments were. Empty means "all of ``frames``", which is unambiguous
+    #: for the single-frame KIS/Q&A row and **refused** for a multi-frame one:
+    #: picking event 2 of 4 used to set one boolean covering the whole tuple, and
+    #: ``/export`` wrote all four frames into the provenance log, blessing three
+    #: frames nobody had looked at (F-PROV-002).
+    picked_frame_ids: list[int] = Field(default_factory=list, max_length=MAX_TRAKE_EVENTS)
 
     @field_validator("video_id")
     @classmethod
@@ -222,9 +247,40 @@ class AicExportAnswer(BaseModel):
             raise ValueError(f"frame id(s) {negative[:3]} are negative")
         return value
 
+    @model_validator(mode="after")
+    def _picked_frames_are_named_and_real(self) -> AicExportAnswer:
+        """A pick must name the frame it applies to, and that frame must be here.
+
+        Fail-closed on both halves. A ``picked_frame`` with no ``picked_frame_ids``
+        on a tuple is ambiguous, and the old code resolved the ambiguity the
+        generous way — every frame in the row. There is no safe default for "which
+        of these four moments did you look at", so the request is refused instead
+        of guessed.
+        """
+        stray = [f for f in self.picked_frame_ids if f not in self.frames]
+        if stray:
+            raise ValueError(
+                f"picked_frame_ids {stray[:3]} are not frames of this row "
+                f"({self.frames[:5]}) — provenance is per frame, not per row"
+            )
+        if self.picked_frame and not self.picked_frame_ids and len(self.frames) > 1:
+            raise ValueError(
+                "picked_frame=true on a multi-frame row must say which frames were "
+                "decoded: set picked_frame_ids. One boolean for a whole TRAKE tuple "
+                "would grant provenance to events nobody looked at"
+            )
+        return self
+
     @property
     def frames(self) -> list[int]:
         return self.frame_ids or [self.frame_id]
+
+    @property
+    def claimed_decoded_frames(self) -> list[int]:
+        """Frames this row *claims* were decode-picked. Still has to be attested."""
+        if self.picked_frame_ids:
+            return list(self.picked_frame_ids)
+        return list(self.frames) if self.picked_frame else []
 
 
 class AicExportQuery(BaseModel):
@@ -236,22 +292,44 @@ class AicExportQuery(BaseModel):
     #: (R01). A client that has no snapshot has not searched, and a list nobody
     #: searched for has no business becoming a submission.
     snapshot_id: str = Field(max_length=MAX_QUERY_ID_CHARS)
+    #: Where the ranking came from. ``"search"`` is the default and the only
+    #: value anything sends today: the CLI-pin path that used to put a ranked
+    #: CSV's path here was removed on 2026-08-21 with the rest of
+    #: ``ranked CSV -> /review/pin -> pinned UI``.
+    #:
+    #: Kept as optional request fields rather than deleted because they are the
+    #: lineage slot, and the workspace flow being built next has something true
+    #: to put in it -- the BTC query file a round was imported from, which
+    #: ``scripts/aic_import_btc_package.py`` already records under exactly these
+    #: two names. Nothing server-side reads them right now; they are declared,
+    #: accepted and unused, not silently trusted.
+    source: str = Field("search", max_length=512)
+    #: sha256 of whatever ``source`` names. Advisory only: no code path has ever
+    #: trusted this value, and the server re-hashes the file for itself.
+    source_sha256: str = Field("", max_length=64)
     answers: list[AicExportAnswer] = Field(default_factory=list, max_length=MAX_SLOTS)
 
     @field_validator("query_id")
     @classmethod
     def _canonical_query_id(cls, value: str) -> str:
-        """Reject anything that has no official ``query-<N>`` form (R07).
+        """Reject anything that is not a safe filename component (R07).
 
-        Same regex the exporter uses, applied at the edge so a malformed id
-        cannot reach the filesystem at all: ``"safe/../../pwned"`` used to write
-        a CSV outside the export root, and ``"q104 "`` used to produce
-        ``query-q104 -kis.csv``, which the old validator regex accepted.
+        Applied at the edge so a malformed id cannot reach the filesystem at
+        all: ``"safe/../../pwned"`` used to write a CSV outside the export
+        root, and ``"q104 "`` used to produce ``query-q104 -kis.csv``, which
+        the old validator regex accepted. Deliberately *not* the narrower
+        ``QUERY_ID_RE`` the exporter guesses official filenames with — a 2026
+        id carries a phase prefix (``query-p1-5-kis``) that regex cannot parse
+        at all, and this is the edge, not the place to decide whether a
+        filename can be guessed. That question is still asked, just later: an
+        id this check lets through still gets no official CSV unless it is
+        either digits-only-parseable or covered by BTC's own shipped filenames
+        (see ``backend.aic.submission.SAFE_QUERY_ID_RE``).
         """
-        if QUERY_ID_RE.match(value) is None:
+        if SAFE_QUERY_ID_RE.match(value) is None:
             raise ValueError(
-                f"query_id {value!r} is not a valid official query id "
-                f"(expected an optional letter prefix then 1-4 digits, e.g. 'q101')"
+                f"query_id {value!r} is not a safe query id "
+                f"(letters, digits, '-', '_' only, starting with a letter or digit)"
             )
         return value
 
@@ -359,14 +437,28 @@ class AicExportResponse(BaseModel):
     #: about the same pack (the export path used to run only the weaker of them).
     ranked_valid: bool = True
     ranked_errors: list[dict] = Field(default_factory=list)
+    #: Every submitted frame is either a BTC keyframe or a frame this server
+    #: attested it decoded (F-PROV-001). The other two validators check *shape*;
+    #: this one checks what the numbers refer to, which is why a 100-query pack
+    #: full of interpolated ``--density`` ids used to come back upload-ready.
+    provenance_valid: bool = True
+    provenance_errors: list[dict] = Field(default_factory=list)
+    #: ``{"mapped": n, "decoded": n, "synthetic": n}`` over every packed frame.
+    provenance_counts: dict[str, int] = Field(default_factory=dict)
+    #: How many frames carry server-attested decoded provenance in this pack.
+    decoded_frames_count: int = 0
+    #: Frames the client claimed were decode-picked that this server never
+    #: decoded — they get no provenance. Non-empty means a pick did not count.
+    decoded_frames_refused: list[list] = Field(default_factory=list)
     #: True only when a manifest was supplied **and** every one of its queries
     #: has a file. "No manifest" is not coverage, it is an unmeasured pack, and
     #: it reads false here for that reason. Note it says nothing about *which*
     #: manifest — that is ``manifest_is_official``, and both are needed.
     coverage_ok: bool
     #: The single field an operator is allowed to act on: true only when the
-    #: official validator, the internal ranked validator, the coverage gate AND
-    #: the manifest-identity gate all passed, on an export nobody flagged debug.
+    #: official validator, the internal ranked validator, the **frame-provenance
+    #: gate**, the coverage gate AND the manifest-identity gate all passed, on an
+    #: export nobody flagged debug.
     upload_ready: bool
 
 
@@ -387,3 +479,15 @@ class AicConfigResponse(BaseModel):
     #: "" when no content pin is configured (the default) — see
     #: ``backend.aic.official.OfficialConfig.sha256_pin``.
     official_manifest_sha256_pin: str = ""
+    #: What this round *permits*, as opposed to what it is measured against.
+    #: Currently ``{"mapped_only": bool}``. Published because the alternative is
+    #: a constant in a React component: the operator screen used to print
+    #: "mapped-only" as a hard-coded string in its header while nothing in the
+    #: API carried the flag, so the label and the policy could not disagree
+    #: visibly even when they did.
+    round_policy: dict = Field(default_factory=dict)
+    #: The retrieval baseline this round runs, read off the values retrieval
+    #: really uses (``service.DEFAULT_ARMS`` and the request defaults). Lets the
+    #: UI show a locked profile instead of free-text arm/k/top boxes, without
+    #: restating the numbers anywhere they can drift.
+    retrieval_profile: dict = Field(default_factory=dict)

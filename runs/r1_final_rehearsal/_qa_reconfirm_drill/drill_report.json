@@ -1,0 +1,16 @@
+{
+ "query": "q60",
+ "frame_when_answer_typed": "5753",
+ "answer_typed_at": "2026-08-18T18:12:29+00:00",
+ "answer_typed": "Hà Nội",
+ "frame_changed_to": "3909",
+ "frame_changed_at": "2026-08-18T18:12:29+00:00",
+ "apply_answers_exit": 0,
+ "apply_answers_stdout_tail": [
+  "[aic_apply_answers] manifest C:\\Users\\Admin\\Code\\AI Challenge\\runs\\a1_rehearsal\\query_manifest.jsonl: 10/81 query(ies) owe an answer",
+  "[aic_apply_answers] wrote C:\\Users\\Admin\\Code\\AI Challenge\\runs\\r1_final_rehearsal\\_qa_reconfirm_drill\\applied.csv"
+ ],
+ "answer_packed_against_the_new_frame": "Hà Nội",
+ "observed": "the typed answer no longer matches (query_id, video_id, frame_id). aic_apply_answers.py does not fail: the exact-match arm misses and the row falls back to the most common answer typed for that query, so the same string is packed against a frame nobody looked at while typing it",
+ "process_consequence": "nothing in the tooling raises -- the ordering violation is only visible if the operator logs it. status NEEDS_RECONFIRM; operator re-opens the final frame and re-types"
+}

@@ -18,9 +18,17 @@ submission:
   unmatched slots instead of always repeating the single most common one, in
   case a query has genuine ambiguity ("4 or 5 people").
 
+``--query-manifest`` matters on a **mixed** pack. A BTC round is ~15 KIS / 4 Q&A
+/ 1 TRAKE in one file, and a KIS row is *supposed* to carry an empty
+``answer_text``. Without the manifest this script cannot tell "KIS, correctly
+empty" from "Q&A, still blank", so ``--require-complete`` fires on every KIS
+query and the operator's only exit is ``--no-require-complete`` -- which also
+switches off the one check that catches a genuinely unanswered Q&A. Given the
+manifest, only ``type: qa`` queries are held to the rule.
+
 Usage:
     py scripts/aic_apply_answers.py submissions/qa.csv submissions/qa_review.csv \\
-        -o submissions/qa_final.csv
+        -o submissions/qa_final.csv --query-manifest data/eval/query_manifest_btc.jsonl
 """
 
 from __future__ import annotations
@@ -33,8 +41,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from backend.aic.console import ensure_utf8_console  # noqa: E402
+
+# See console.ensure_utf8_console's docstring: Windows console streams default
+# to a legacy codepage that crashes on Vietnamese answer text — call before any
+# print(), which here happens after the submission CSV is already written.
+ensure_utf8_console()
+
 from backend.aic.atomic_io import atomic_write_text  # noqa: E402
 from backend.aic.submission import load_answers_aic_ranked_csv  # noqa: E402
+from scripts.validate_submission import load_query_manifest  # noqa: E402
 
 SUBMISSION_FIELDNAMES = ["query_id", "rank", "video_id", "frame_id", "answer_text"]
 
@@ -85,6 +101,7 @@ def apply_answers(
     hedge_answers: bool = False,
     *,
     require_complete: bool = False,
+    answer_required_ids: set[str] | None = None,
 ) -> tuple[Path, list[str]]:
     """Fold typed review answers into every slot; write output_path.
 
@@ -92,6 +109,11 @@ def apply_answers(
     that still have at least one empty ``answer_text`` after propagation (a Q&A
     row with no answer is a guaranteed 0). The CLI turns a non-empty list into a
     failure under ``--require-complete``.
+
+    ``answer_required_ids`` restricts that list to the queries that actually owe
+    an answer (the ``type: qa`` rows of a manifest). ``None`` keeps the original
+    behaviour of holding every query to the rule, which is right for a Q&A-only
+    submission and wrong for a mixed one.
     """
     grouped = load_answers_aic_ranked_csv(submission_path)
     review_map = load_review_answers(review_path)
@@ -120,7 +142,8 @@ def apply_answers(
             else:
                 answer = row.get("answer_text", "")
 
-            if not (answer or "").strip():
+            owes_answer = answer_required_ids is None or query_id in answer_required_ids
+            if owes_answer and not (answer or "").strip():
                 incomplete.add(query_id)
 
             out_rows.append(
@@ -165,7 +188,23 @@ def main() -> None:
         help="exit nonzero if any query still has an empty answer_text after "
         "propagation -- a Q&A row with no answer is a guaranteed 0 (default: on)",
     )
+    parser.add_argument(
+        "--query-manifest",
+        default="",
+        help="JSONL query manifest. On a mixed pack this is what tells KIS rows "
+        "(correctly empty) apart from unanswered Q&A rows, so --require-complete "
+        "stays usable instead of having to be switched off wholesale",
+    )
     args = parser.parse_args()
+
+    answer_required_ids: set[str] | None = None
+    if args.query_manifest:
+        manifest = load_query_manifest(args.query_manifest)
+        answer_required_ids = {qid for qid, spec in manifest.items() if spec["type"] == "qa"}
+        print(
+            f"[aic_apply_answers] manifest {args.query_manifest}: "
+            f"{len(answer_required_ids)}/{len(manifest)} query(ies) owe an answer"
+        )
 
     try:
         out_path, incomplete = apply_answers(
@@ -174,6 +213,7 @@ def main() -> None:
             args.output,
             args.hedge_answers,
             require_complete=args.require_complete,
+            answer_required_ids=answer_required_ids,
         )
     except IncompleteAnswersError as exc:
         print(

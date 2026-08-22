@@ -1,0 +1,181 @@
+{
+ "zip": "C:/Users/Admin/Code/AI Challenge/runs/r1_final_rehearsal/pack/submission.zip",
+ "queries_in_zip": 81,
+ "rows_checked": 8100,
+ "row_mismatches": [],
+ "human_decisions_checked": 6,
+ "human_decision_mismatches": [],
+ "human_decisions": [
+  {
+   "query_id": "q8",
+   "rank": 1,
+   "video_id": "L30_V017",
+   "machine_frame_id": "2986",
+   "center_suggested_frame_id": "3010",
+   "approved_frame_id": 3010,
+   "approval_source": "accept_centered",
+   "frame_in_zip": "3010",
+   "match": true
+  },
+  {
+   "query_id": "q8",
+   "rank": 2,
+   "video_id": "L30_V017",
+   "machine_frame_id": "3010",
+   "center_suggested_frame_id": null,
+   "approved_frame_id": 2986,
+   "approval_source": "manual_mapped",
+   "frame_in_zip": "2986",
+   "match": true
+  },
+  {
+   "query_id": "q37",
+   "rank": 1,
+   "video_id": "L30_V040",
+   "machine_frame_id": "544",
+   "center_suggested_frame_id": null,
+   "approved_frame_id": 1008,
+   "approval_source": "manual_mapped",
+   "frame_in_zip": "1008",
+   "match": true
+  },
+  {
+   "query_id": "q39",
+   "rank": 1,
+   "video_id": "L29_V019",
+   "machine_frame_id": "24705",
+   "center_suggested_frame_id": "24661",
+   "approved_frame_id": 24705,
+   "approval_source": "revert_original",
+   "frame_in_zip": "24705",
+   "match": true
+  },
+  {
+   "query_id": "q29",
+   "rank": 78,
+   "video_id": "L29_V019",
+   "machine_frame_id": "9375",
+   "center_suggested_frame_id": "9425",
+   "approved_frame_id": 9375,
+   "approval_source": "revert_original",
+   "frame_in_zip": "9375",
+   "match": true
+  },
+  {
+   "query_id": "q46",
+   "rank": 50,
+   "video_id": "L29_V019",
+   "machine_frame_id": "9375",
+   "center_suggested_frame_id": "9425",
+   "approved_frame_id": 9375,
+   "approval_source": "revert_original",
+   "frame_in_zip": "9375",
+   "match": true
+  }
+ ],
+ "qa_checked": 10,
+ "qa_mismatches": [],
+ "qa": [
+  {
+   "query_id": "q13",
+   "final_frame_id": "1745",
+   "frame_in_zip": "1745",
+   "frame_match": true,
+   "answer_typed": "Hà Nội",
+   "answer_in_zip": "Hà Nội",
+   "answer_match": true,
+   "ordering_status": "OK"
+  },
+  {
+   "query_id": "q15",
+   "final_frame_id": "7695",
+   "frame_in_zip": "7695",
+   "frame_match": true,
+   "answer_typed": "13",
+   "answer_in_zip": "13",
+   "answer_match": true,
+   "ordering_status": "OK"
+  },
+  {
+   "query_id": "q17",
+   "final_frame_id": "18071",
+   "frame_in_zip": "18071",
+   "frame_match": true,
+   "answer_typed": "Hà Nội",
+   "answer_in_zip": "Hà Nội",
+   "answer_match": true,
+   "ordering_status": "OK"
+  },
+  {
+   "query_id": "q23",
+   "final_frame_id": "8075",
+   "frame_in_zip": "8075",
+   "frame_match": true,
+   "answer_typed": "15",
+   "answer_in_zip": "15",
+   "answer_match": true,
+   "ordering_status": "OK"
+  },
+  {
+   "query_id": "q24",
+   "final_frame_id": "8075",
+   "frame_in_zip": "8075",
+   "frame_match": true,
+   "answer_typed": "Hà Nội",
+   "answer_in_zip": "Hà Nội",
+   "answer_match": true,
+   "ordering_status": "OK"
+  },
+  {
+   "query_id": "q40",
+   "final_frame_id": "47910",
+   "frame_in_zip": "47910",
+   "frame_match": true,
+   "answer_typed": "17",
+   "answer_in_zip": "17",
+   "answer_match": true,
+   "ordering_status": "OK"
+  },
+  {
+   "query_id": "q60",
+   "final_frame_id": "5753",
+   "frame_in_zip": "5753",
+   "frame_match": true,
+   "answer_typed": "Hà Nội",
+   "answer_in_zip": "Hà Nội",
+   "answer_match": true,
+   "ordering_status": "OK"
+  },
+  {
+   "query_id": "q67",
+   "final_frame_id": "14706",
+   "frame_in_zip": "14706",
+   "frame_match": true,
+   "answer_typed": "19",
+   "answer_in_zip": "19",
+   "answer_match": true,
+   "ordering_status": "OK"
+  },
+  {
+   "query_id": "q78",
+   "final_frame_id": "6283",
+   "frame_in_zip": "6283",
+   "frame_match": true,
+   "answer_typed": "Hà Nội",
+   "answer_in_zip": "Hà Nội",
+   "answer_match": true,
+   "ordering_status": "OK"
+  },
+  {
+   "query_id": "q81",
+   "final_frame_id": "17899",
+   "frame_in_zip": "17899",
+   "frame_match": true,
+   "answer_typed": "21",
+   "answer_in_zip": "21",
+   "answer_match": true,
+   "ordering_status": "OK"
+  }
+ ],
+ "verdict": "PASS"
+}

@@ -1,0 +1,1378 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<meta name="design_doc_mode" content="canvas">
+<link rel="stylesheet" href="_ds/nocturne-49e76394-f53b-4677-a5c0-2e7dae8b777d/styles.css">
+<script src="_ds/nocturne-49e76394-f53b-4677-a5c0-2e7dae8b777d/_ds_bundle.js"></script>
+<style>
+  body { margin: 0; background: var(--color-bg); }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+</style>
+</helmet>
+
+<section style="display:flex; flex-direction:column; gap:32px; padding:56px 64px; background:var(--color-bg); color:var(--color-text); font-family:var(--font-body)">
+
+  <div style="display:flex; flex-direction:column; gap:6px; max-width:860px">
+    <div style="font-size:10px; letter-spacing:0.12em; text-transform:uppercase; color:var(--color-accent)">Turn 3 · UI-only post-cleanup · style 1c</div>
+    <h3 style="margin:0">Luồng mới: Import → Search → LOCK → Review → Round → Submission</h3>
+    <p style="margin:0; font-size:14px; color:var(--color-neutral-400)">Không còn CLI CSV, không còn <span class="mono">/review/pin</span>, không còn PinnedBar. Search từng query là first-class; <span class="mono">loadMachineSlots</span> là seam của Machine LOCK. Số query lấy từ <span class="mono">/api/aic/config → expected_queries</span>, không hard-code.</p>
+  </div>
+
+  <div id="3a" style="display:flex; flex-direction:column; gap:12px">
+    <div style="display:flex; align-items:baseline; gap:10px; flex-wrap:wrap">
+      <span class="tag tag-outline mono">3a</span>
+      <span style="font-size:15px; font-family:var(--font-heading)">Round Workspace — import BTC .txt, chọn query</span>
+      <span style="font-size:12px; color:var(--color-neutral-500)">Copy/Paste là workflow chính · BTC source text immutable sau khi lưu · import .txt chỉ là tiện ích</span>
+    </div>
+
+    <div style="width:1440px; height:900px; border-radius:14px; overflow:hidden; box-shadow:var(--shadow-md); background:var(--color-bg); display:flex; font-size:13px">
+
+      <nav style="width:56px; flex:none; background:var(--color-neutral-900); display:flex; flex-direction:column; align-items:center; padding:12px 0; gap:4px">
+        <img src="assets/vmars-logo-mark-transparent.png" alt="V-MARS" style="width:28px; height:28px; object-fit:contain; margin-bottom:10px">
+        <div title="Round — danh sách query" style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-accent); background:color-mix(in srgb, var(--color-accent) 14%, transparent); box-shadow:inset 0 0 0 1px var(--color-accent)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M40,72H216a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16Zm176,48H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Zm0,64H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z"></path></svg></div>
+        <div title="Search" style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM112,184a72,72,0,1,1,72-72A72.08,72.08,0,0,1,112,184Z"></path></svg></div>
+        <div title="Review — cần Machine LOCK trước" style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-600)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm0,16V158.75l-26.07-26.06a16,16,0,0,0-22.63,0l-20,20-44-44a16,16,0,0,0-22.62,0L40,149.37V56ZM40,172l52-52,80,80H40Zm176,28H194.63l-36-36,20-20L216,181.38V200Z"></path></svg></div>
+        <div title="Collisions" style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-600)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M164,80a76,76,0,1,0,76,76A76.08,76.08,0,0,0,164,80Zm0,136a60,60,0,1,1,60-60A60.07,60.07,0,0,1,164,216ZM92,100a76,76,0,1,1,0,112A76,76,0,0,1,92,100Zm0,16a60,60,0,1,0,60,60A60.07,60.07,0,0,0,92,116Z"></path></svg></div>
+        <div title="Overview" style="position:relative; width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M96,56H56A16,16,0,0,0,40,72v40a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V72A16,16,0,0,0,96,56Zm104,0H160a16,16,0,0,0-16,16v40a16,16,0,0,0,16,16h40a16,16,0,0,0,16-16V72A16,16,0,0,0,200,56ZM96,144H56a16,16,0,0,0-16,16v40a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V160A16,16,0,0,0,96,144Zm104,0H160a16,16,0,0,0-16,16v40a16,16,0,0,0,16,16h40a16,16,0,0,0,16-16V160A16,16,0,0,0,200,144Z"></path></svg><span class="mono" style="position:absolute; top:1px; right:1px; min-width:16px; padding:0 3px; border-radius:8px; background:var(--color-accent); color:var(--color-bg); font-size:9px; text-align:center">30</span></div>
+        <div title="Decision Ledger" style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M208,32H72A24,24,0,0,0,48,56V224a8,8,0,0,0,8,8H192a8,8,0,0,0,0-16H64a8,8,0,0,1,8-8H208a8,8,0,0,0,8-8V40A8,8,0,0,0,208,32Zm-8,160H72a23.84,23.84,0,0,0-8,1.37V56a8,8,0,0,1,8-8H200Z"></path></svg></div>
+        <div title="Submission &amp; Pack" style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M224,152v56a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V152a8,8,0,0,1,16,0v56H208V152a8,8,0,0,1,16,0ZM93.66,85.66,120,59.31V152a8,8,0,0,0,16,0V59.31l26.34,26.35a8,8,0,0,0,11.32-11.32l-40-40a8,8,0,0,0-11.32,0l-40,40A8,8,0,0,0,93.66,85.66Z"></path></svg></div>
+        <div style="margin-top:auto; width:28px; height:28px; border-radius:50%; background:var(--color-neutral-800); color:var(--color-neutral-200); display:grid; place-items:center; font-size:10px">HT</div>
+      </nav>
+
+      <div style="flex:1; min-width:0; display:flex; flex-direction:column">
+
+        <header style="height:56px; flex:none; display:flex; align-items:center; gap:12px; padding:0 16px; background:var(--color-surface)">
+          <span style="font-size:16px; font-family:var(--font-heading)">Round 1</span>
+          <span class="tag tag-neutral mono" title="/api/aic/config → official_manifest + expected_queries">manifest btc · 30 query</span>
+          <span class="mono" style="font-size:11px; color:var(--color-neutral-500)">sha 2b90ee41c7aa…</span>
+          <div style="margin-left:auto; display:flex; align-items:center; gap:8px">
+            <span class="tag tag-neutral" style="font-size:10px" title="Authority = workspace phía server/on-disk. localStorage chỉ là cache + recovery aid.">workspace: server authority · cache cục bộ</span>
+            <label class="btn btn-ghost" style="font-size:12px" title="tuỳ chọn — không bắt buộc để Search">↑ Import .txt (tuỳ chọn)</label>
+            <button type="button" class="btn btn-secondary" style="font-size:12px">↑ Import pack</button>
+            <button type="button" class="btn btn-secondary" style="padding:4px 9px; font-size:12px">?</button>
+          </div>
+        </header>
+
+        <div style="height:44px; flex:none; display:flex; align-items:center; gap:8px; padding:0 16px; background:var(--color-bg); box-shadow:inset 0 -1px 0 var(--color-divider)">
+          <span style="font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-neutral-500)">Trạng thái round</span>
+          <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:var(--color-surface); font-size:11px; color:var(--color-neutral-300)"><span class="mono" style="color:var(--color-text)">30</span>total</span>
+          <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:var(--color-surface); font-size:11px; color:var(--color-neutral-300)"><span class="mono" style="color:var(--color-accent-200)">18</span>not searched</span>
+          <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:var(--color-surface); font-size:11px; color:var(--color-neutral-300)"><span class="mono">1</span>searching</span>
+          <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:var(--color-surface); font-size:11px; color:var(--color-neutral-300)"><span class="mono">1</span>search failed</span>
+          <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:color-mix(in srgb, var(--color-accent) 16%, transparent); box-shadow:inset 0 0 0 1px var(--color-accent); font-size:11px; color:var(--color-accent-200)" title="đã LOCK nhưng chưa ai mở review — vẫn là việc phải làm"><span class="mono">2</span>locked, chưa ai xem</span>
+          <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:var(--color-surface); font-size:11px; color:var(--color-neutral-300)"><span class="mono">4</span>needs review</span>
+          <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:var(--color-surface); font-size:11px; color:var(--color-neutral-300)"><span class="mono">2</span>reviewed</span>
+          <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:var(--color-surface); font-size:11px; color:var(--color-neutral-300)"><span class="mono" style="color:var(--color-accent-400)">2</span>ready</span>
+          <span style="margin-left:auto; font-size:11px; color:var(--color-neutral-500)">coverage pack <span class="mono">2/30</span></span>
+        </div>
+
+        <div style="flex:1; min-height:0; display:flex">
+
+          <div style="width:420px; flex:none; display:flex; flex-direction:column; box-shadow:inset -1px 0 0 var(--color-divider)">
+            <div style="height:38px; flex:none; display:flex; align-items:center; gap:8px; padding:0 12px">
+              <div class="seg" style="flex:none">
+                <label class="seg-opt" style="padding:4px 9px; font-size:11px; color:var(--color-accent); box-shadow:inset 0 0 0 1px var(--color-accent)">Tất cả 30</label>
+                <label class="seg-opt" style="padding:4px 9px; font-size:11px">Còn việc 26</label>
+                <label class="seg-opt" style="padding:4px 9px; font-size:11px">Ready 2</label>
+              </div>
+              <span style="margin-left:auto; font-size:11px; color:var(--color-neutral-500)">12 câu đã dán vào workspace</span>
+            </div>
+
+            <div style="display:grid; grid-template-columns:96px 52px 1fr; align-items:center; gap:10px; padding:6px 12px; font-size:10px; letter-spacing:0.08em; text-transform:uppercase; color:var(--color-neutral-500); box-shadow:inset 0 -1px 0 var(--color-divider)">
+              <span>Query</span><span>Loại</span><span>State</span>
+            </div>
+
+            <div style="display:grid; grid-template-columns:96px 52px 1fr; align-items:center; gap:10px; padding:8px 12px; background:color-mix(in srgb, var(--color-accent) 12%, transparent); box-shadow:inset 2px 0 0 var(--color-accent)">
+              <span class="mono" style="font-size:12px; color:var(--color-accent-200)">p1-2</span><span style="font-size:11px; color:var(--color-neutral-400)">kis</span>
+              <span style="font-size:11px; color:var(--color-accent-200)">NOT_SEARCHED</span>
+            </div>
+            <div style="display:grid; grid-template-columns:96px 52px 1fr; align-items:center; gap:10px; padding:8px 12px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+              <span class="mono" style="font-size:12px">p1-4</span><span style="font-size:11px; color:var(--color-neutral-400)">trake</span>
+              <span style="display:flex; align-items:center; gap:6px; font-size:11px; color:var(--color-accent-200)"><span style="width:7px; height:7px; border-radius:50%; background:var(--color-accent)"></span>NEEDS_REVIEW · <span class="mono" style="font-size:10px">LOCKED</span> chưa ai xem</span>
+            </div>
+            <div style="display:grid; grid-template-columns:96px 52px 1fr; align-items:center; gap:10px; padding:8px 12px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+              <span class="mono" style="font-size:12px">p1-7</span><span style="font-size:11px; color:var(--color-neutral-400)">kis</span>
+              <span style="display:flex; align-items:center; gap:6px; font-size:11px; color:var(--color-accent-200)"><span style="width:7px; height:7px; border-radius:50%; background:var(--color-accent)"></span>NEEDS_REVIEW · 3 nhóm trùng</span>
+            </div>
+            <div style="display:grid; grid-template-columns:96px 52px 1fr; align-items:center; gap:10px; padding:8px 12px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+              <span class="mono" style="font-size:12px">p1-11</span><span style="font-size:11px; color:var(--color-neutral-400)">qa</span>
+              <span style="display:flex; align-items:center; gap:6px; font-size:11px; color:var(--color-accent-200)"><span style="width:7px; height:7px; border-radius:50%; background:var(--color-accent)"></span>NEEDS_REVIEW · Q&amp;A_STALE</span>
+            </div>
+            <div style="display:grid; grid-template-columns:96px 52px 1fr; align-items:center; gap:10px; padding:8px 12px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+              <span class="mono" style="font-size:12px">p1-14</span><span style="font-size:11px; color:var(--color-neutral-400)">kis</span>
+              <span style="display:flex; align-items:center; gap:6px; font-size:11px; color:var(--color-neutral-300)"><span style="width:7px; height:7px; border-radius:50%; background:var(--color-accent-700)"></span>REVIEWED · chưa vào pack</span>
+            </div>
+            <div style="display:grid; grid-template-columns:96px 52px 1fr; align-items:center; gap:10px; padding:8px 12px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+              <span class="mono" style="font-size:12px">p1-19</span><span style="font-size:11px; color:var(--color-neutral-400)">qa</span>
+              <span style="display:flex; align-items:center; gap:6px; font-size:11px; color:var(--color-neutral-300)"><span style="width:7px; height:7px; border-radius:50%; background:var(--color-accent-400)"></span>READY · trong pack</span>
+            </div>
+            <div style="display:grid; grid-template-columns:96px 52px 1fr; align-items:center; gap:10px; padding:8px 12px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+              <span class="mono" style="font-size:12px">p1-22</span><span style="font-size:11px; color:var(--color-neutral-400)">trake</span>
+              <span style="display:flex; align-items:center; gap:6px; font-size:11px; color:var(--color-accent-200)"><span style="width:7px; height:7px; border-radius:50%; background:var(--color-accent)"></span>SEARCH_FAILED · 0/3 arm trả kết quả</span>
+            </div>
+            <div style="display:grid; grid-template-columns:96px 52px 1fr; align-items:center; gap:10px; padding:8px 12px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent); opacity:0.55">
+              <span class="mono" style="font-size:12px">p1-23 … p1-30</span><span></span>
+              <span style="font-size:11px; color:var(--color-neutral-500)">chưa dán đề bài</span>
+            </div>
+          </div>
+
+          <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:14px; padding:18px 20px">
+            <div style="display:flex; align-items:flex-start; gap:12px">
+              <div style="min-width:0">
+                <div style="display:flex; align-items:baseline; gap:10px">
+                  <span class="mono" style="font-size:22px; font-family:var(--font-heading)">p1-2</span>
+                  <span class="tag tag-accent" style="font-size:10px">KIS</span>
+                  <span class="mono" style="font-size:11px; color:var(--color-neutral-500)">query-p1-2-kis.txt</span>
+                </div>
+                <div style="font-size:11px; color:var(--color-neutral-500); margin-top:3px">loại query lấy từ hậu tố tên file · query_id lấy từ phần giữa</div>
+              </div>
+              <span style="margin-left:auto; font-size:11px; color:var(--color-accent-200)">NOT_SEARCHED — chưa có machine result</span>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:10px; padding:14px; border-radius:8px; background:var(--color-surface)">
+              <div style="display:flex; align-items:center; gap:10px">
+                <span style="font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-neutral-500)">Dán đề bài BTC</span>
+                <span style="font-size:11px; color:var(--color-neutral-500)">Copy từ đề → Paste → chọn loại → Search</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:10px">
+                <span style="width:88px; flex:none; font-size:11px; color:var(--color-neutral-500)">Query ID</span>
+                <input class="input mono" value="p1-2" style="width:120px; min-height:30px; font-size:12px">
+                <div class="seg" style="flex:none">
+                  <label class="seg-opt" style="padding:4px 10px; font-size:11px; color:var(--color-accent); box-shadow:inset 0 0 0 1px var(--color-accent)">KIS</label>
+                  <label class="seg-opt" style="padding:4px 10px; font-size:11px">Q&amp;A</label>
+                  <label class="seg-opt" style="padding:4px 10px; font-size:11px">TRAKE</label>
+                </div>
+                <span style="margin-left:auto; font-size:11px; color:var(--color-neutral-500)">lưu xong BTC source khoá lại</span>
+              </div>
+              <div style="display:flex; align-items:flex-start; gap:10px">
+                <span style="width:88px; flex:none; font-size:11px; color:var(--color-neutral-500)">BTC source</span>
+                <textarea class="input" rows="3" style="flex:1; font-size:13px; line-height:1.4; resize:vertical">Một người biểu diễn trống hang-drum trong không gian nhà sách, khách ngồi xung quanh nghe, ánh sáng vàng ấm từ trên trần.</textarea>
+              </div>
+              <div style="display:flex; align-items:center; gap:10px">
+                <span style="width:88px; flex:none; font-size:11px; color:var(--color-neutral-500)">Search VI</span>
+                <input class="input" value="biểu diễn trống hang-drum trong nhà sách, ánh sáng vàng" style="flex:1; min-height:30px; font-size:12px">
+              </div>
+              <div style="display:flex; align-items:center; gap:10px">
+                <span style="width:88px; flex:none; font-size:11px; color:var(--color-neutral-500)">Search EN</span>
+                <input class="input" placeholder="tuỳ chọn — tự gõ để bỏ qua NMT" style="flex:1; min-height:30px; font-size:12px">
+              </div>
+              <span style="font-size:11px; color:var(--color-neutral-500)">BTC source = nguyên văn, immutable sau khi lưu, luôn hiển thị trong Review. Search text sửa được tới trước Machine LOCK.</span>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:10px; padding:14px; border-radius:8px; background:var(--color-surface)">
+              <div style="display:flex; align-items:center; gap:10px">
+                <span style="font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-neutral-500)">Retrieval profile</span>
+                <span class="tag tag-neutral mono" style="font-size:10px">Round 1 Baseline · khoá</span>
+                <span style="font-size:11px; color:var(--color-neutral-500)">gửi vào <span class="mono">POST /api/aic/search</span></span>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap">
+                <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:var(--color-bg); font-size:11px; color:var(--color-neutral-300)"><span class="mono">arm1</span>✓</span>
+                <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:var(--color-bg); font-size:11px; color:var(--color-neutral-300)"><span class="mono">arm2</span>✓</span>
+                <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:var(--color-bg); font-size:11px; color:var(--color-neutral-300)"><span class="mono">arm3</span>✓</span>
+                <span style="padding:3px 9px; border-radius:8px; background:var(--color-bg); font-size:11px; color:var(--color-neutral-300)" class="mono">RRF k 3</span>
+                <span style="padding:3px 9px; border-radius:8px; background:var(--color-bg); font-size:11px; color:var(--color-neutral-300)" class="mono">top 100</span>
+                <span style="padding:3px 9px; border-radius:8px; background:var(--color-bg); font-size:11px; color:var(--color-neutral-300)" class="mono">live NMT off</span>
+                <button type="button" class="btn btn-ghost" style="margin-left:auto; font-size:11px" title="mở khoá profile — ranking sinh ra bị đánh dấu NON-STANDARD và không vào được pack official">Advanced / Debug…</button>
+              </div>
+              <div style="font-size:11px; color:var(--color-neutral-500)">Profile do round quyết định, read-only trong normal mode. Ranking chạy bằng profile khác bị đánh dấu <span class="mono">NON-STANDARD</span> ở mọi màn và trong ledger.</div>
+              <div style="display:flex; align-items:center; gap:10px">
+                <button type="button" class="btn btn-primary" style="height:38px; padding-inline:16px">Search p1-2</button>
+                <span style="font-size:11px; color:var(--color-neutral-500)">Search chỉ mở khi query chưa LOCK. Sau LOCK phải Discard lock mới chạy lại được.</span>
+              </div>
+            </div>
+
+            <div style="margin-top:auto; display:flex; flex-direction:column; gap:8px">
+              <span style="font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-neutral-500)">Lifecycle của một query</span>
+              <div style="display:flex; flex-wrap:wrap; gap:6px">
+                <span class="tag tag-accent mono" style="font-size:10px">NOT_SEARCHED</span>
+                <span class="tag tag-neutral mono" style="font-size:10px">SEARCHING</span>
+                <span class="tag tag-neutral mono" style="font-size:10px">SEARCH_FAILED</span>
+                <span class="tag tag-neutral mono" style="font-size:10px">MACHINE_RESULT</span>
+                <span class="tag tag-neutral mono" style="font-size:10px">MACHINE_RESULT_DEGRADED</span>
+                <span class="tag tag-neutral mono" style="font-size:10px">NEEDS_REVIEW</span>
+                <span class="tag tag-neutral mono" style="font-size:10px">REVIEWED</span>
+                <span class="tag tag-neutral mono" style="font-size:10px">READY</span>
+              </div>
+              <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center">
+                <span style="font-size:11px; color:var(--color-neutral-500)">badge, không phải state:</span>
+                <span class="tag tag-outline mono" style="font-size:10px">LOCKED</span>
+                <span class="tag tag-outline mono" style="font-size:10px">HUMAN_TOUCHED</span>
+                <span class="tag tag-outline mono" style="font-size:10px">NON-STANDARD</span>
+                <span style="font-size:11px; color:var(--color-neutral-500)">LOCK không đưa query ra khỏi hàng "cần người duyệt".</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <footer style="height:40px; flex:none; display:flex; align-items:center; gap:14px; padding:0 16px; background:var(--color-neutral-900); font-size:11px; color:var(--color-neutral-500)">
+          <span class="mono">api http://localhost:8010</span>
+          <span>3/3 towers hot</span>
+          <span class="mono">official_manifest data/eval/query_manifest_btc.jsonl</span>
+          <span style="margin-left:auto">Hạnh Trần · phiên 21:48</span>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <div id="3b" style="display:flex; flex-direction:column; gap:12px">
+    <div style="display:flex; align-items:baseline; gap:10px; flex-wrap:wrap">
+      <span class="tag tag-outline mono">3b</span>
+      <span style="font-size:15px; font-family:var(--font-heading)">MACHINE_RESULT → Machine LOCK</span>
+      <span style="font-size:12px; color:var(--color-neutral-500)">arm status + degraded · chưa có nút approve trước LOCK · <strong>degraded ⇒ LOCK bị chặn (fail-closed)</strong></span>
+    </div>
+
+    <div style="width:1440px; height:900px; border-radius:14px; overflow:hidden; box-shadow:var(--shadow-md); background:var(--color-bg); display:flex; font-size:13px">
+
+      <nav style="width:56px; flex:none; background:var(--color-neutral-900); display:flex; flex-direction:column; align-items:center; padding:12px 0; gap:4px">
+        <img src="assets/vmars-logo-mark-transparent.png" alt="V-MARS" style="width:28px; height:28px; object-fit:contain; margin-bottom:10px">
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M40,72H216a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16Zm176,48H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Zm0,64H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-accent); background:color-mix(in srgb, var(--color-accent) 14%, transparent); box-shadow:inset 0 0 0 1px var(--color-accent)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM112,184a72,72,0,1,1,72-72A72.08,72.08,0,0,1,112,184Z"></path></svg></div>
+        <div title="Review — mở sau LOCK" style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-600)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm0,16V158.75l-26.07-26.06a16,16,0,0,0-22.63,0l-20,20-44-44a16,16,0,0,0-22.62,0L40,149.37V56ZM40,172l52-52,80,80H40Zm176,28H194.63l-36-36,20-20L216,181.38V200Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-600)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M164,80a76,76,0,1,0,76,76A76.08,76.08,0,0,0,164,80Zm0,136a60,60,0,1,1,60-60A60.07,60.07,0,0,1,164,216ZM92,100a76,76,0,1,1,0,112A76,76,0,0,1,92,100Zm0,16a60,60,0,1,0,60,60A60.07,60.07,0,0,0,92,116Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M96,56H56A16,16,0,0,0,40,72v40a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V72A16,16,0,0,0,96,56Zm104,0H160a16,16,0,0,0-16,16v40a16,16,0,0,0,16,16h40a16,16,0,0,0,16-16V72A16,16,0,0,0,200,56ZM96,144H56a16,16,0,0,0-16,16v40a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V160A16,16,0,0,0,96,144Zm104,0H160a16,16,0,0,0-16,16v40a16,16,0,0,0,16,16h40a16,16,0,0,0,16-16V160A16,16,0,0,0,200,144Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M208,32H72A24,24,0,0,0,48,56V224a8,8,0,0,0,8,8H192a8,8,0,0,0,0-16H64a8,8,0,0,1,8-8H208a8,8,0,0,0,8-8V40A8,8,0,0,0,208,32Zm-8,160H72a23.84,23.84,0,0,0-8,1.37V56a8,8,0,0,1,8-8H200Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M224,152v56a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V152a8,8,0,0,1,16,0v56H208V152a8,8,0,0,1,16,0ZM93.66,85.66,120,59.31V152a8,8,0,0,0,16,0V59.31l26.34,26.35a8,8,0,0,0,11.32-11.32l-40-40a8,8,0,0,0-11.32,0l-40,40A8,8,0,0,0,93.66,85.66Z"></path></svg></div>
+        <div style="margin-top:auto; width:28px; height:28px; border-radius:50%; background:var(--color-neutral-800); color:var(--color-neutral-200); display:grid; place-items:center; font-size:10px">HT</div>
+      </nav>
+
+      <div style="flex:1; min-width:0; display:flex; flex-direction:column">
+
+        <header style="height:56px; flex:none; display:flex; align-items:center; gap:12px; padding:0 16px; background:var(--color-surface)">
+          <div style="display:flex; align-items:center; gap:2px">
+            <button type="button" class="btn btn-secondary" style="padding:4px 7px; border-radius:8px 0 0 8px">‹</button>
+            <div style="display:flex; align-items:baseline; gap:7px; padding:5px 12px; background:var(--color-bg); border-top:1px solid var(--color-divider); border-bottom:1px solid var(--color-divider)">
+              <span class="mono" style="font-size:15px">p1-2</span>
+              <span style="font-size:11px; color:var(--color-neutral-500)">2 / 30</span>
+            </div>
+            <button type="button" class="btn btn-secondary" style="padding:4px 7px; border-radius:0 8px 8px 0">›</button>
+          </div>
+          <span class="tag tag-accent" style="font-size:10px">KIS</span>
+          <div style="flex:1; min-width:0; font-size:13px; color:var(--color-neutral-300); overflow:hidden; text-overflow:ellipsis; white-space:nowrap">Một người biểu diễn trống hang-drum trong không gian nhà sách, khách ngồi xung quanh nghe…</div>
+          <span class="tag tag-neutral mono" title="snapshot_id do /search cấp">snapshot 9f21c…-p1-2-kis</span>
+          <button type="button" class="btn btn-secondary" style="font-size:12px">Search lại</button>
+        </header>
+
+        <div style="height:48px; flex:none; display:flex; align-items:center; gap:8px; padding:0 16px; background:var(--color-bg); box-shadow:inset 0 -1px 0 var(--color-divider)">
+          <span style="font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-neutral-500)">Arms</span>
+          <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:var(--color-surface); font-size:11px; color:var(--color-neutral-300)"><span style="width:7px; height:7px; border-radius:50%; background:var(--color-accent-400)"></span><span class="mono">arm1</span>100 slot · 412 ms · vi</span>
+          <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:var(--color-surface); font-size:11px; color:var(--color-neutral-300)"><span style="width:7px; height:7px; border-radius:50%; background:var(--color-accent-400)"></span><span class="mono">arm2</span>100 slot · 508 ms · en</span>
+          <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:color-mix(in srgb, var(--color-accent) 16%, transparent); box-shadow:inset 0 0 0 1px var(--color-accent); font-size:11px; color:var(--color-accent-200)"><span style="width:7px; height:7px; border-radius:50%; background:var(--color-accent)"></span><span class="mono">arm3</span>0 slot — objects chưa load</span>
+          <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:color-mix(in srgb, var(--color-accent) 16%, transparent); box-shadow:inset 0 0 0 1px var(--color-accent); font-size:11px; color:var(--color-accent-200)">DEGRADED — fused từ 2/3 arm</span>
+          <span style="margin-left:auto; display:flex; align-items:center; gap:8px; font-size:11px; color:var(--color-neutral-500)"><span class="tag tag-neutral mono" style="font-size:10px">profile Round 1 Baseline</span>RRF k=3 · 1.94 s · dịch: cache</span>
+        </div>
+
+        <div style="flex:none; display:flex; align-items:center; gap:14px; padding:14px 16px; background:var(--color-surface); box-shadow:inset 0 -1px 0 var(--color-divider)">
+          <div style="min-width:0; flex:1; display:flex; flex-direction:column; gap:4px">
+            <span style="display:flex; align-items:center; gap:8px; font-size:15px; font-family:var(--font-heading)">MACHINE_RESULT_DEGRADED — 100 slot fused từ 2/3 arm<span class="tag tag-accent" style="font-size:10px">LOCK BỊ CHẶN</span></span>
+            <span style="font-size:12px; color:var(--color-accent-200)">Official workflow fail-closed: ranking degraded không được LOCK. Sửa arm3 rồi Search lại — hoặc Debug LOCK, khi đó ranking bị đánh dấu <span class="mono">NON-STANDARD</span> và không vào được pack official.</span>
+            <span style="font-size:11px; color:var(--color-neutral-500)">Trước LOCK: không có nút approve, không có nhóm va chạm, không ghi ledger. LOCK đóng băng frame engine thành <span class="mono">machine</span>, bật review layer, khoá Search.</span>
+          </div>
+          <button type="button" class="btn btn-secondary" style="font-size:12px">Bỏ kết quả</button>
+          <button type="button" class="btn btn-secondary" style="font-size:12px" title="LOCK bất chấp degraded — chỉ trong Debug; ranking bị đánh dấu NON-STANDARD">Debug LOCK…</button>
+          <button type="button" class="btn btn-primary" style="height:40px; padding-inline:18px">Search lại</button>
+        </div>
+
+        <div style="flex:1; min-height:0; overflow:hidden; display:flex; flex-direction:column">
+          <div style="display:grid; grid-template-columns:52px 92px 156px 56px 84px 1fr 132px; align-items:center; gap:10px; padding:6px 16px; font-size:10px; letter-spacing:0.08em; text-transform:uppercase; color:var(--color-neutral-500); box-shadow:inset 0 -1px 0 var(--color-divider)">
+            <span style="text-align:right">Rank</span><span>Ảnh</span><span>Video / frame</span><span>Giờ</span><span style="text-align:right">Score</span><span>Tiêu đề</span><span>Arms</span>
+          </div>
+          <div style="display:grid; grid-template-columns:52px 92px 156px 56px 84px 1fr 132px; align-items:center; gap:10px; padding:5px 16px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+            <span class="mono" style="text-align:right; font-size:12px">1</span>
+            <div style="width:92px; height:52px; border-radius:5px; background:linear-gradient(160deg, var(--color-neutral-800), var(--color-bg))"></div>
+            <span class="mono" style="font-size:12px">L30_V017 / 2986</span><span class="mono" style="font-size:12px; color:var(--color-neutral-400)">1:59</span>
+            <span class="mono" style="text-align:right; font-size:11px; color:var(--color-neutral-400)">0.0492</span>
+            <span style="font-size:12px; color:var(--color-neutral-300); overflow:hidden; text-overflow:ellipsis; white-space:nowrap">Thanh âm diệu kỳ của trống Hang-drum</span>
+            <span class="mono" style="font-size:10px; color:var(--color-neutral-500)">arm1#0 arm2#3</span>
+          </div>
+          <div style="display:grid; grid-template-columns:52px 92px 156px 56px 84px 1fr 132px; align-items:center; gap:10px; padding:5px 16px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+            <span class="mono" style="text-align:right; font-size:12px; color:var(--color-neutral-400)">2</span>
+            <div style="width:92px; height:52px; border-radius:5px; background:linear-gradient(160deg, var(--color-neutral-900), var(--color-bg))"></div>
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-300)">L30_V017 / 3010</span><span class="mono" style="font-size:12px; color:var(--color-neutral-500)">2:00</span>
+            <span class="mono" style="text-align:right; font-size:11px; color:var(--color-neutral-400)">0.0431</span>
+            <span style="font-size:12px; color:var(--color-neutral-400); overflow:hidden; text-overflow:ellipsis; white-space:nowrap">Thanh âm diệu kỳ của trống Hang-drum</span>
+            <span class="mono" style="font-size:10px; color:var(--color-neutral-500)">arm1#1 arm2#0</span>
+          </div>
+          <div style="display:grid; grid-template-columns:52px 92px 156px 56px 84px 1fr 132px; align-items:center; gap:10px; padding:5px 16px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+            <span class="mono" style="text-align:right; font-size:12px; color:var(--color-neutral-400)">3</span>
+            <div style="width:92px; height:52px; border-radius:5px; background:linear-gradient(160deg, var(--color-neutral-900), var(--color-bg))"></div>
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-300)">L30_V017 / 2718</span><span class="mono" style="font-size:12px; color:var(--color-neutral-500)">1:48</span>
+            <span class="mono" style="text-align:right; font-size:11px; color:var(--color-neutral-400)">0.0388</span>
+            <span style="font-size:12px; color:var(--color-neutral-400); overflow:hidden; text-overflow:ellipsis; white-space:nowrap">Thanh âm diệu kỳ của trống Hang-drum</span>
+            <span class="mono" style="font-size:10px; color:var(--color-neutral-500)">arm1#4</span>
+          </div>
+          <div style="display:grid; grid-template-columns:52px 92px 156px 56px 84px 1fr 132px; align-items:center; gap:10px; padding:5px 16px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+            <span class="mono" style="text-align:right; font-size:12px; color:var(--color-neutral-400)">4</span>
+            <div style="width:92px; height:52px; border-radius:5px; background:linear-gradient(160deg, var(--color-neutral-900), var(--color-bg)); display:grid; place-items:center"><span style="font-size:9px; color:var(--color-neutral-500)">no image</span></div>
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-300)">L21_V004 / 1188</span><span class="mono" style="font-size:12px; color:var(--color-neutral-500)">3:14</span>
+            <span class="mono" style="text-align:right; font-size:11px; color:var(--color-neutral-400)">0.0301</span>
+            <span style="font-size:12px; color:var(--color-neutral-400); overflow:hidden; text-overflow:ellipsis; white-space:nowrap">Hòa nhạc đường phố Hà Nội</span>
+            <span class="mono" style="font-size:10px; color:var(--color-neutral-500)">arm2#7</span>
+          </div>
+          <div style="display:grid; grid-template-columns:52px 92px 156px 56px 84px 1fr 132px; align-items:center; gap:10px; padding:5px 16px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+            <span class="mono" style="text-align:right; font-size:12px; color:var(--color-neutral-400)">5</span>
+            <div style="width:92px; height:52px; border-radius:5px; background:linear-gradient(160deg, var(--color-neutral-900), var(--color-bg))"></div>
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-300)">L02_V119 / 2210</span><span class="mono" style="font-size:12px; color:var(--color-neutral-500)">1:02</span>
+            <span class="mono" style="text-align:right; font-size:11px; color:var(--color-neutral-400)">0.0288</span>
+            <span style="font-size:12px; color:var(--color-neutral-400); overflow:hidden; text-overflow:ellipsis; white-space:nowrap">Ngày hội âm nhạc học đường 2024</span>
+            <span class="mono" style="font-size:10px; color:var(--color-neutral-500)">arm1#12 arm2#9</span>
+          </div>
+          <div style="display:grid; grid-template-columns:52px 92px 156px 56px 84px 1fr 132px; align-items:center; gap:10px; padding:5px 16px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+            <span class="mono" style="text-align:right; font-size:12px; color:var(--color-neutral-400)">6</span>
+            <div style="width:92px; height:52px; border-radius:5px; background:linear-gradient(160deg, var(--color-neutral-900), var(--color-bg))"></div>
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-300)">L14_V088 / 6120</span><span class="mono" style="font-size:12px; color:var(--color-neutral-500)">4:05</span>
+            <span class="mono" style="text-align:right; font-size:11px; color:var(--color-neutral-400)">0.0254</span>
+            <span style="font-size:12px; color:var(--color-neutral-400); overflow:hidden; text-overflow:ellipsis; white-space:nowrap">Nhạc cụ thủ công Việt Nam</span>
+            <span class="mono" style="font-size:10px; color:var(--color-neutral-500)">arm1#20</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px; padding:10px 16px; font-size:11px; color:var(--color-neutral-500)">
+            <span>còn 94 slot</span>
+            <span>ảnh keyframe 97/100 — 3 slot chỉ có <span class="mono">keyframe_path</span> trong kho BTC</span>
+          </div>
+        </div>
+
+        <footer style="height:40px; flex:none; display:flex; align-items:center; gap:14px; padding:0 16px; background:var(--color-neutral-900); font-size:11px; color:var(--color-neutral-500)">
+          <span class="mono">POST /api/aic/search · 1936 ms</span>
+          <span class="mono">snapshot 9f21c…-p1-2-kis</span>
+          <span>chưa LOCK — chưa ghi ledger · trạng thái degraded sẽ được ghi kèm nếu LOCK</span>
+          <span style="margin-left:auto">Hạnh Trần · 21:50</span>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <div id="3c" style="display:flex; flex-direction:column; gap:12px">
+    <div style="display:flex; align-items:baseline; gap:10px; flex-wrap:wrap">
+      <span class="tag tag-outline mono">3c</span>
+      <span style="font-size:15px; font-family:var(--font-heading)">Review KIS sau LOCK — machine / suggested / approved</span>
+      <span style="font-size:12px; color:var(--color-neutral-500)">state NEEDS_REVIEW + badge LOCKED · gate theo thứ tự <span class="mono">exportBlockedReason</span> · mapped-only chặn decoded · approvalCounts</span>
+    </div>
+
+    <div style="width:1440px; height:900px; border-radius:14px; overflow:hidden; box-shadow:var(--shadow-md); background:var(--color-bg); display:flex; font-size:13px">
+
+      <nav style="width:56px; flex:none; background:var(--color-neutral-900); display:flex; flex-direction:column; align-items:center; padding:12px 0; gap:4px">
+        <img src="assets/vmars-logo-mark-transparent.png" alt="V-MARS" style="width:28px; height:28px; object-fit:contain; margin-bottom:10px">
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M40,72H216a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16Zm176,48H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Zm0,64H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-600)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM112,184a72,72,0,1,1,72-72A72.08,72.08,0,0,1,112,184Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-accent); background:color-mix(in srgb, var(--color-accent) 14%, transparent); box-shadow:inset 0 0 0 1px var(--color-accent)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm0,16V158.75l-26.07-26.06a16,16,0,0,0-22.63,0l-20,20-44-44a16,16,0,0,0-22.62,0L40,149.37V56ZM40,172l52-52,80,80H40Zm176,28H194.63l-36-36,20-20L216,181.38V200Z"></path></svg></div>
+        <div style="position:relative; width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M164,80a76,76,0,1,0,76,76A76.08,76.08,0,0,0,164,80Zm0,136a60,60,0,1,1,60-60A60.07,60.07,0,0,1,164,216ZM92,100a76,76,0,1,1,0,112A76,76,0,0,1,92,100Zm0,16a60,60,0,1,0,60,60A60.07,60.07,0,0,0,92,116Z"></path></svg><span class="mono" style="position:absolute; top:1px; right:1px; min-width:16px; padding:0 3px; border-radius:8px; background:var(--color-accent); color:var(--color-bg); font-size:9px; text-align:center">3</span></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M96,56H56A16,16,0,0,0,40,72v40a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V72A16,16,0,0,0,96,56Zm104,0H160a16,16,0,0,0-16,16v40a16,16,0,0,0,16,16h40a16,16,0,0,0,16-16V72A16,16,0,0,0,200,56ZM96,144H56a16,16,0,0,0-16,16v40a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V160A16,16,0,0,0,96,144Zm104,0H160a16,16,0,0,0-16,16v40a16,16,0,0,0,16,16h40a16,16,0,0,0,16-16V160A16,16,0,0,0,200,144Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M208,32H72A24,24,0,0,0,48,56V224a8,8,0,0,0,8,8H192a8,8,0,0,0,0-16H64a8,8,0,0,1,8-8H208a8,8,0,0,0,8-8V40A8,8,0,0,0,208,32Zm-8,160H72a23.84,23.84,0,0,0-8,1.37V56a8,8,0,0,1,8-8H200Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M224,152v56a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V152a8,8,0,0,1,16,0v56H208V152a8,8,0,0,1,16,0ZM93.66,85.66,120,59.31V152a8,8,0,0,0,16,0V59.31l26.34,26.35a8,8,0,0,0,11.32-11.32l-40-40a8,8,0,0,0-11.32,0l-40,40A8,8,0,0,0,93.66,85.66Z"></path></svg></div>
+        <div style="margin-top:auto; width:28px; height:28px; border-radius:50%; background:var(--color-neutral-800); color:var(--color-neutral-200); display:grid; place-items:center; font-size:10px">HT</div>
+      </nav>
+
+      <div style="flex:1; min-width:0; display:flex; flex-direction:column">
+
+        <header style="height:56px; flex:none; display:flex; align-items:center; gap:12px; padding:0 16px; background:var(--color-surface)">
+          <div style="display:flex; align-items:center; gap:2px">
+            <button type="button" class="btn btn-secondary" style="padding:4px 7px; border-radius:8px 0 0 8px">‹</button>
+            <div style="display:flex; align-items:baseline; gap:7px; padding:5px 12px; background:var(--color-bg); border-top:1px solid var(--color-divider); border-bottom:1px solid var(--color-divider)">
+              <span class="mono" style="font-size:15px">p1-7</span>
+              <span style="font-size:11px; color:var(--color-neutral-500)">7 / 30</span>
+            </div>
+            <button type="button" class="btn btn-secondary" style="padding:4px 7px; border-radius:0 8px 8px 0">›</button>
+          </div>
+          <span class="tag tag-accent" style="font-size:10px">KIS</span>
+          <div style="flex:1; min-width:0; font-size:13px; color:var(--color-neutral-300); overflow:hidden; text-overflow:ellipsis; white-space:nowrap">Một người biểu diễn trống hang-drum trong không gian nhà sách, khách ngồi xung quanh nghe…</div>
+          <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:var(--color-neutral-900); box-shadow:inset 0 0 0 1px var(--color-divider); font-size:11px; color:var(--color-neutral-400)"><svg width="12" height="12" viewBox="0 0 256 256" fill="var(--color-neutral-500)"><path d="M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96ZM208,208H48V96H208V208Z"></path></svg><span class="mono">LOCKED</span> · Search đã khoá</span>
+          <span class="tag tag-accent" style="font-size:10px" title="state của query — LOCK không làm query rời hàng chờ người duyệt">NEEDS_REVIEW</span>
+          <span class="tag tag-neutral mono" style="font-size:10px" title="round policy: chỉ nhận keyframe đã mapped">mapped-only</span>
+          <button type="button" class="btn btn-secondary" title="huỷ lock, mọi approval của query này bị bỏ" style="font-size:12px">Discard lock</button>
+        </header>
+
+        <div style="flex:none; display:flex; flex-direction:column; background:var(--color-bg); box-shadow:inset 0 -1px 0 var(--color-divider)">
+          <div style="height:44px; display:flex; align-items:center; gap:8px; padding:0 16px">
+            <span style="font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-neutral-500)">Gate</span>
+            <span class="mono" style="font-size:12px; color:var(--color-accent-200)">4 / 7</span>
+            <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:var(--color-surface); font-size:11px; color:var(--color-neutral-300)"><svg width="11" height="11" viewBox="0 0 256 256" fill="var(--color-neutral-400)"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"></path></svg>99 slot sẽ nộp</span>
+            <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:var(--color-surface); font-size:11px; color:var(--color-neutral-300)"><svg width="11" height="11" viewBox="0 0 256 256" fill="var(--color-neutral-400)"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"></path></svg>owner khớp form <span class="mono" style="color:var(--color-neutral-500)">p1-7 · kis</span></span>
+            <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:var(--color-surface); font-size:11px; color:var(--color-neutral-300)"><svg width="11" height="11" viewBox="0 0 256 256" fill="var(--color-neutral-400)"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"></path></svg>không search drift</span>
+            <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:color-mix(in srgb, var(--color-accent) 16%, transparent); box-shadow:inset 0 0 0 1px var(--color-accent); font-size:11px; color:var(--color-accent-200)"><span style="width:7px; height:7px; border-radius:50%; background:var(--color-accent)"></span>trùng frame: 4 slot phí / 3 nhóm</span>
+            <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:color-mix(in srgb, var(--color-accent) 16%, transparent); box-shadow:inset 0 0 0 1px var(--color-accent); font-size:11px; color:var(--color-accent-200)" title="round.mappedOnly = true"><span style="width:7px; height:7px; border-radius:50%; background:var(--color-accent)"></span>1 slot dùng frame decoded — round mapped-only</span>
+            <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:var(--color-surface); font-size:11px; color:var(--color-neutral-400)">Q&amp;A không áp dụng (type = kis)</span>
+            <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:var(--color-surface); font-size:11px; color:var(--color-neutral-300)"><svg width="11" height="11" viewBox="0 0 256 256" fill="var(--color-neutral-400)"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"></path></svg>manifest official</span>
+            <span style="margin-left:auto; font-size:11px; color:var(--color-neutral-500)">gate cuối vẫn là server — <span class="mono">/api/aic/export</span></span>
+          </div>
+          <div style="height:44px; display:flex; align-items:center; gap:12px; padding:0 16px; box-shadow:inset 0 1px 0 var(--color-divider)">
+            <span style="font-size:12px; color:var(--color-accent-200)">Chưa đưa vào pack được:</span>
+            <span style="font-size:12px; color:var(--color-neutral-400)">4 slot trả lời bằng frame mà rank khác đã dùng (3 nhóm chưa giải) · rank 6 đang giữ frame <span class="mono">decoded_manual</span> mà round mapped-only không nhận.</span>
+            <div style="margin-left:auto; display:flex; align-items:center; gap:8px">
+              <button type="button" class="btn btn-primary" style="font-size:12px">Mở nhóm chưa giải (n) →</button>
+              <button type="button" class="btn btn-secondary" disabled style="font-size:12px; opacity:0.45; cursor:not-allowed">Đánh dấu REVIEWED</button>
+              <button type="button" class="btn btn-primary" disabled title="1 gate chưa đạt" style="font-size:12px; opacity:0.45; cursor:not-allowed">+ Thêm vào pack (a)</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="height:36px; flex:none; display:flex; align-items:center; gap:14px; padding:0 16px; font-size:11px; color:var(--color-neutral-500); box-shadow:inset 0 -1px 0 var(--color-divider)">
+          <span style="color:var(--color-text)"><strong style="font-family:var(--font-heading)">100</strong> slot</span>
+          <span>9 người sắp lại · 1 loại bỏ</span>
+          <span style="color:var(--color-neutral-300)">approved 21 <span class="mono" style="color:var(--color-neutral-500)">(original 12 · centring 6 · group 2 · decoded 1)</span></span>
+          <span>suggested 16 · <span class="mono">mismatched 0</span></span>
+          <span style="display:flex; align-items:center; gap:5px; color:var(--color-accent-200)"><span style="width:6px; height:6px; border-radius:50%; background:var(--color-accent)"></span>chưa lưu 2 thay đổi</span>
+          <button type="button" class="btn btn-ghost" style="font-size:11px">Khôi phục bản đã lưu</button>
+          <button type="button" class="btn btn-ghost" style="font-size:11px">↶ Hoàn tác</button>
+          <span style="margin-left:auto; display:flex; align-items:center; gap:7px">cỡ ảnh<input type="range" min="1" max="3" value="2" style="width:70px; accent-color:var(--color-accent)"></span>
+        </div>
+
+        <div style="flex:1; min-height:0; overflow:hidden; display:flex; flex-direction:column">
+          <div style="display:grid; grid-template-columns:26px 52px 92px 152px 52px 176px 1fr 92px 84px; align-items:center; gap:10px; padding:6px 16px; font-size:10px; letter-spacing:0.08em; text-transform:uppercase; color:var(--color-neutral-500); box-shadow:inset 0 -1px 0 var(--color-divider)">
+            <span></span><span style="text-align:right">Rank</span><span>Ảnh</span><span>Video / frame nộp</span><span>Giờ</span><span>M / S / A</span><span>Tiêu đề</span><span>Nhóm</span><span style="text-align:right">Thao tác</span>
+          </div>
+
+          <div style="display:grid; grid-template-columns:26px 52px 92px 152px 52px 176px 1fr 92px 84px; align-items:center; gap:10px; padding:5px 16px; background:color-mix(in srgb, var(--color-accent) 12%, transparent); box-shadow:inset 2px 0 0 var(--color-accent)">
+            <span style="color:var(--color-neutral-500); cursor:grab"><svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor"><path d="M108,60A16,16,0,1,1,92,44,16,16,0,0,1,108,60Zm56,16a16,16,0,1,0-16-16A16,16,0,0,0,164,76ZM92,112a16,16,0,1,0,16,16A16,16,0,0,0,92,112Zm72,0a16,16,0,1,0,16,16A16,16,0,0,0,164,112ZM92,180a16,16,0,1,0,16,16A16,16,0,0,0,92,180Zm72,0a16,16,0,1,0,16,16A16,16,0,0,0,164,180Z"></path></svg></span>
+            <input class="input mono" value="1" title="gõ số rank + Enter" style="min-height:24px; padding:1px 5px; text-align:right; font-size:12px; background:var(--color-bg)">
+            <div style="width:92px; height:52px; border-radius:5px; background:linear-gradient(160deg, var(--color-neutral-800), var(--color-bg))"></div>
+            <span class="mono" style="font-size:12px">L30_V017 / 3010</span>
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-400)">2:00</span>
+            <span style="display:flex; align-items:center; gap:6px; font-size:11px">
+              <span class="mono" style="color:var(--color-neutral-500)" title="machine — engine, không bao giờ bị ghi">M 2986</span>
+              <span class="mono" style="color:var(--color-accent-300)" title="suggested — centring, chỉ là metadata">S 3010</span>
+              <span class="mono" style="color:var(--color-accent-100)" title="approved — quyết định người">A 3010</span>
+            </span>
+            <span style="font-size:12px; color:var(--color-neutral-300); overflow:hidden; text-overflow:ellipsis; white-space:nowrap">Thanh âm diệu kỳ của trống Hang-drum</span>
+            <span style="display:flex; align-items:center; gap:5px"><span class="tag tag-accent" style="padding:1px 6px; font-size:9px">G001</span><span class="mono" style="font-size:9px; color:var(--color-accent-300)" title="STAYER: identity đang nộp vẫn bằng machine identity của chính nó — không phụ thuộc vị trí rank">STAYER</span></span>
+            <span style="display:flex; gap:4px; justify-content:flex-end"><button type="button" class="btn btn-secondary" style="padding:2px 6px; font-size:11px">⇧</button><button type="button" class="btn btn-secondary" style="padding:2px 6px; font-size:11px">✕</button><button type="button" class="btn btn-secondary" style="padding:2px 6px; font-size:11px">▶</button></span>
+          </div>
+
+          <div style="display:flex; gap:16px; padding:12px 16px 14px 52px; background:color-mix(in srgb, var(--color-accent) 7%, transparent)">
+            <div style="position:relative; width:320px; height:180px; flex:none; border-radius:8px; background:linear-gradient(160deg, var(--color-neutral-800), var(--color-bg)); display:grid; place-items:center">
+              <svg width="26" height="26" viewBox="0 0 256 256" fill="var(--color-neutral-700)"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm0,16V158.75l-26.07-26.06a16,16,0,0,0-22.63,0l-20,20-44-44a16,16,0,0,0-22.62,0L40,149.37V56ZM40,172l52-52,80,80H40Zm176,28H194.63l-36-36,20-20L216,181.38V200Z"></path></svg>
+              <span class="mono" style="position:absolute; bottom:8px; left:10px; padding:2px 7px; border-radius:5px; background:var(--color-neutral-900); font-size:11px">A 3010 · shot 38 · n=62 · keyframe</span>
+            </div>
+            <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:9px">
+              <div style="display:flex; align-items:flex-start; gap:12px">
+                <div style="min-width:0; flex:1">
+                  <div style="font-size:15px; font-family:var(--font-heading)">Lan tỏa năng lượng tích cực 2024 — Thanh âm diệu kỳ của trống Hang-drum</div>
+                  <div style="font-size:11px; color:var(--color-neutral-500)">Báo Tuổi Trẻ · 26/09/2024 · 291s · <span class="mono">L30_V017</span></div>
+                </div>
+                <button type="button" class="btn btn-primary" style="font-size:12px">▶ Mở 2:00</button>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px">
+                <span style="font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-neutral-500)">Frame ứng viên</span>
+                <span style="font-size:11px; color:var(--color-neutral-600)">round mapped-only: chỉ keyframe đã mapped được nộp</span>
+                <button type="button" class="btn btn-secondary" disabled title="round.mappedOnly = true — frame giải mã tay bị validator từ chối; đổi ở cấu hình round nếu vòng sau cho phép" style="margin-left:auto; font-size:11px; opacity:0.45; cursor:not-allowed">Giải mã ±2s (bị chặn)</button>
+              </div>
+              <div style="display:flex; gap:6px">
+                <div style="position:relative; width:96px; height:54px; border-radius:6px; background:linear-gradient(160deg, var(--color-neutral-900), var(--color-bg))"><span class="mono" style="position:absolute; bottom:2px; left:4px; font-size:10px; color:var(--color-neutral-500)">2915</span></div>
+                <div style="position:relative; width:96px; height:54px; border-radius:6px; background:linear-gradient(160deg, var(--color-neutral-900), var(--color-bg)); box-shadow:inset 0 0 0 1px var(--color-accent-700)"><span class="mono" style="position:absolute; bottom:2px; left:4px; font-size:10px; color:var(--color-accent-300)">2986 · M</span></div>
+                <div style="position:relative; width:96px; height:54px; border-radius:6px; background:linear-gradient(160deg, var(--color-neutral-800), var(--color-bg)); box-shadow:0 0 0 2px var(--color-accent)"><span class="mono" style="position:absolute; bottom:2px; left:4px; font-size:10px; color:var(--color-accent-100)">3010 · A</span></div>
+                <div style="position:relative; width:96px; height:54px; border-radius:6px; background:linear-gradient(160deg, var(--color-neutral-900), var(--color-bg))"><span class="mono" style="position:absolute; bottom:2px; left:4px; font-size:10px; color:var(--color-neutral-500)">3079</span></div>
+                <div style="position:relative; width:96px; height:54px; border-radius:6px; background:linear-gradient(160deg, var(--color-neutral-900), var(--color-bg)); box-shadow:inset 0 0 0 1px var(--color-divider); opacity:0.5" title="decoded_manual — bị chặn ở round mapped-only"><span class="mono" style="position:absolute; bottom:2px; left:4px; font-size:9px; color:var(--color-neutral-400)">3021 decoded · chặn</span></div>
+              </div>
+              <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap">
+                <button type="button" class="btn btn-secondary" style="font-size:12px" title="approveOriginal — approvalSource original">Engine đúng (M 2986)</button>
+                <button type="button" class="btn btn-secondary" style="font-size:12px" title="approveSuggested — center_suggestion">Nhận centring (S 3010)</button>
+                <button type="button" class="btn btn-secondary" style="font-size:12px" title="approveGroupFrame — group_reassignment">Lấy identity của rank 12</button>
+                <button type="button" class="btn btn-ghost" style="font-size:12px" title="unapprove — machine frame quay lại">Rút approval</button>
+                <input class="input" placeholder="Lý do (ghi vào ledger)" style="flex:1; min-width:180px; min-height:28px; font-size:12px">
+              </div>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:26px 52px 92px 152px 52px 176px 1fr 92px 84px; align-items:center; gap:10px; padding:5px 16px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent), inset 2px 0 0 var(--color-accent-700)">
+            <span style="color:var(--color-neutral-700); cursor:grab"><svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor"><path d="M108,60A16,16,0,1,1,92,44,16,16,0,0,1,108,60Zm56,16a16,16,0,1,0-16-16A16,16,0,0,0,164,76ZM92,112a16,16,0,1,0,16,16A16,16,0,0,0,92,112Zm72,0a16,16,0,1,0,16,16A16,16,0,0,0,164,112ZM92,180a16,16,0,1,0,16,16A16,16,0,0,0,92,180Zm72,0a16,16,0,1,0,16,16A16,16,0,0,0,164,180Z"></path></svg></span>
+            <span class="mono" style="text-align:right; font-size:12px; color:var(--color-neutral-400)">2</span>
+            <div style="width:92px; height:52px; border-radius:5px; background:linear-gradient(160deg, var(--color-neutral-900), var(--color-bg))"></div>
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-300)">L30_V017 / 3010</span>
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-500)">2:00</span>
+            <span style="display:flex; align-items:center; gap:6px; font-size:11px"><span class="mono" style="color:var(--color-neutral-500)">M 3010</span><span class="mono" style="color:var(--color-neutral-600)">S —</span><span class="mono" style="color:var(--color-neutral-600)">A —</span></span>
+            <span style="font-size:12px; color:var(--color-neutral-400); overflow:hidden; text-overflow:ellipsis; white-space:nowrap">Thanh âm diệu kỳ của trống Hang-drum</span>
+            <span style="display:flex; align-items:center; gap:5px"><span class="tag tag-accent" style="padding:1px 6px; font-size:9px">G001</span></span>
+            <span style="display:flex; gap:4px; justify-content:flex-end"><button type="button" class="btn btn-secondary" style="padding:2px 6px; font-size:11px">⇧</button><button type="button" class="btn btn-secondary" style="padding:2px 6px; font-size:11px">✕</button><button type="button" class="btn btn-secondary" style="padding:2px 6px; font-size:11px">▶</button></span>
+          </div>
+
+          <div style="display:grid; grid-template-columns:26px 52px 92px 152px 52px 176px 1fr 92px 84px; align-items:center; gap:10px; padding:5px 16px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+            <span style="color:var(--color-neutral-700); cursor:grab"><svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor"><path d="M108,60A16,16,0,1,1,92,44,16,16,0,0,1,108,60Zm56,16a16,16,0,1,0-16-16A16,16,0,0,0,164,76ZM92,112a16,16,0,1,0,16,16A16,16,0,0,0,92,112Zm72,0a16,16,0,1,0,16,16A16,16,0,0,0,164,112ZM92,180a16,16,0,1,0,16,16A16,16,0,0,0,92,180Zm72,0a16,16,0,1,0,16,16A16,16,0,0,0,164,180Z"></path></svg></span>
+            <span class="mono" style="text-align:right; font-size:12px; color:var(--color-neutral-400)">3</span>
+            <div style="width:92px; height:52px; border-radius:5px; background:linear-gradient(160deg, var(--color-neutral-900), var(--color-bg))"></div>
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-300)">L30_V017 / 2718</span>
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-500)">1:48</span>
+            <span style="display:flex; align-items:center; gap:6px; font-size:11px"><span class="mono" style="color:var(--color-neutral-500)">M 2718</span><span class="mono" style="color:var(--color-accent-300)">S 2740</span><span class="mono" style="color:var(--color-neutral-600)">A —</span></span>
+            <span style="font-size:12px; color:var(--color-neutral-400); overflow:hidden; text-overflow:ellipsis; white-space:nowrap">Thanh âm diệu kỳ của trống Hang-drum</span>
+            <span></span>
+            <span style="display:flex; gap:4px; justify-content:flex-end"><button type="button" class="btn btn-secondary" style="padding:2px 6px; font-size:11px">⇧</button><button type="button" class="btn btn-secondary" style="padding:2px 6px; font-size:11px">✕</button><button type="button" class="btn btn-secondary" style="padding:2px 6px; font-size:11px">▶</button></span>
+          </div>
+
+          <div style="display:grid; grid-template-columns:26px 52px 92px 152px 52px 176px 1fr 92px 84px; align-items:center; gap:10px; padding:5px 16px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+            <span style="color:var(--color-neutral-700); cursor:grab"><svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor"><path d="M108,60A16,16,0,1,1,92,44,16,16,0,0,1,108,60Zm56,16a16,16,0,1,0-16-16A16,16,0,0,0,164,76ZM92,112a16,16,0,1,0,16,16A16,16,0,0,0,92,112Zm72,0a16,16,0,1,0,16,16A16,16,0,0,0,164,112ZM92,180a16,16,0,1,0,16,16A16,16,0,0,0,92,180Zm72,0a16,16,0,1,0,16,16A16,16,0,0,0,164,180Z"></path></svg></span>
+            <span class="mono" style="text-align:right; font-size:12px; color:var(--color-neutral-400)">4</span>
+            <div style="width:92px; height:52px; border-radius:5px; background:linear-gradient(160deg, var(--color-neutral-900), var(--color-bg)); display:grid; place-items:center"><span style="font-size:9px; color:var(--color-neutral-500)">no image</span></div>
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-300)">L21_V004 / 1188</span>
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-500)">3:14</span>
+            <span style="display:flex; align-items:center; gap:6px; font-size:11px"><span class="mono" style="color:var(--color-neutral-500)">M 1188</span><span class="mono" style="color:var(--color-neutral-600)">S —</span><span class="mono" style="color:var(--color-neutral-600)">A —</span></span>
+            <span style="font-size:12px; color:var(--color-neutral-400); overflow:hidden; text-overflow:ellipsis; white-space:nowrap">Hòa nhạc đường phố Hà Nội — bản phối cho trống tay</span>
+            <span style="display:flex; align-items:center; gap:5px"><span class="tag tag-accent" style="padding:1px 6px; font-size:9px">G002</span></span>
+            <span style="display:flex; gap:4px; justify-content:flex-end"><button type="button" class="btn btn-secondary" style="padding:2px 6px; font-size:11px">⇧</button><button type="button" class="btn btn-secondary" style="padding:2px 6px; font-size:11px">✕</button><button type="button" class="btn btn-secondary" style="padding:2px 6px; font-size:11px">▶</button></span>
+          </div>
+
+          <div style="display:grid; grid-template-columns:26px 52px 92px 152px 52px 176px 1fr 92px 84px; align-items:center; gap:10px; padding:5px 16px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent); opacity:0.55">
+            <span></span>
+            <span class="mono" style="text-align:right; font-size:12px; color:var(--color-neutral-400)">5</span>
+            <div style="width:92px; height:52px; border-radius:5px; background:linear-gradient(160deg, var(--color-neutral-900), var(--color-bg))"></div>
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-300); text-decoration:line-through">L30_V070 / 659</span>
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-500)">0:26</span>
+            <span style="font-size:11px; color:var(--color-neutral-400)">đã loại — không nộp</span>
+            <span style="font-size:12px; color:var(--color-neutral-400); overflow:hidden; text-overflow:ellipsis; white-space:nowrap">Hạnh phúc trên những phím đàn</span>
+            <span></span>
+            <span style="display:flex; gap:4px; justify-content:flex-end"><button type="button" class="btn btn-secondary" style="padding:2px 6px; font-size:11px">↺</button></span>
+          </div>
+
+          <div style="display:grid; grid-template-columns:26px 52px 92px 152px 52px 176px 1fr 92px 84px; align-items:center; gap:10px; padding:5px 16px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+            <span style="color:var(--color-neutral-700); cursor:grab"><svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor"><path d="M108,60A16,16,0,1,1,92,44,16,16,0,0,1,108,60Zm56,16a16,16,0,1,0-16-16A16,16,0,0,0,164,76ZM92,112a16,16,0,1,0,16,16A16,16,0,0,0,92,112Zm72,0a16,16,0,1,0,16,16A16,16,0,0,0,164,112ZM92,180a16,16,0,1,0,16,16A16,16,0,0,0,92,180Zm72,0a16,16,0,1,0,16,16A16,16,0,0,0,164,180Z"></path></svg></span>
+            <span class="mono" style="text-align:right; font-size:12px; color:var(--color-neutral-400)">6</span>
+            <div style="width:92px; height:52px; border-radius:5px; background:linear-gradient(160deg, var(--color-neutral-900), var(--color-bg))"></div>
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-300)">L02_V119 / 2210</span>
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-500)">1:02</span>
+            <span style="display:flex; align-items:center; gap:6px; font-size:11px"><span class="mono" style="color:var(--color-neutral-500)">M 2210</span><span class="mono" style="color:var(--color-neutral-600)">S —</span><span class="mono" style="color:var(--color-accent-100)">A 2246</span><span class="mono" style="font-size:9px; color:var(--color-accent-200)" title="decoded_manual trong round mapped-only — phải rút approval">decoded · chặn</span></span>
+            <span style="font-size:12px; color:var(--color-neutral-400); overflow:hidden; text-overflow:ellipsis; white-space:nowrap">Ngày hội âm nhạc học đường 2024</span>
+            <span></span>
+            <span style="display:flex; gap:4px; justify-content:flex-end"><button type="button" class="btn btn-secondary" style="padding:2px 6px; font-size:11px">⇧</button><button type="button" class="btn btn-secondary" style="padding:2px 6px; font-size:11px">✕</button><button type="button" class="btn btn-secondary" style="padding:2px 6px; font-size:11px">▶</button></span>
+          </div>
+        </div>
+
+        <footer style="height:40px; flex:none; display:flex; align-items:center; gap:14px; padding:0 16px; background:var(--color-neutral-900); font-size:11px; color:var(--color-neutral-500)">
+          <span class="mono">snapshot 4c07b…-p1-7-kis</span>
+          <span class="mono">LOCKED 21:31 · machine frames đóng băng</span>
+          <span class="mono">round: mapped-only · profile Round 1 Baseline</span>
+          <span>centring: metadata của query, không đổi frame nào</span>
+          <span style="margin-left:auto">Hạnh Trần · lưu lần cuối 21:52</span>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <div id="3d" style="display:flex; flex-direction:column; gap:12px">
+    <div style="display:flex; align-items:baseline; gap:10px; flex-wrap:wrap">
+      <span class="tag tag-outline mono">3d</span>
+      <span style="font-size:15px; font-family:var(--font-heading)">Q&amp;A — đáp án gắn với rank-1 frame, và Q&amp;A_STALE</span>
+      <span style="font-size:12px; color:var(--color-neutral-500)">answer bind vào <span class="mono">(video_id, frame_id)</span> + snapshot · đổi video hoặc frame ⇒ STALE</span>
+    </div>
+
+    <div style="width:1440px; height:900px; border-radius:14px; overflow:hidden; box-shadow:var(--shadow-md); background:var(--color-bg); display:flex; font-size:13px">
+
+      <nav style="width:56px; flex:none; background:var(--color-neutral-900); display:flex; flex-direction:column; align-items:center; padding:12px 0; gap:4px">
+        <img src="assets/vmars-logo-mark-transparent.png" alt="V-MARS" style="width:28px; height:28px; object-fit:contain; margin-bottom:10px">
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M40,72H216a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16Zm176,48H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Zm0,64H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-600)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM112,184a72,72,0,1,1,72-72A72.08,72.08,0,0,1,112,184Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-accent); background:color-mix(in srgb, var(--color-accent) 14%, transparent); box-shadow:inset 0 0 0 1px var(--color-accent)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm0,16V158.75l-26.07-26.06a16,16,0,0,0-22.63,0l-20,20-44-44a16,16,0,0,0-22.62,0L40,149.37V56ZM40,172l52-52,80,80H40Zm176,28H194.63l-36-36,20-20L216,181.38V200Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M164,80a76,76,0,1,0,76,76A76.08,76.08,0,0,0,164,80Zm0,136a60,60,0,1,1,60-60A60.07,60.07,0,0,1,164,216ZM92,100a76,76,0,1,1,0,112A76,76,0,0,1,92,100Zm0,16a60,60,0,1,0,60,60A60.07,60.07,0,0,0,92,116Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M96,56H56A16,16,0,0,0,40,72v40a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V72A16,16,0,0,0,96,56Zm104,0H160a16,16,0,0,0-16,16v40a16,16,0,0,0,16,16h40a16,16,0,0,0,16-16V72A16,16,0,0,0,200,56ZM96,144H56a16,16,0,0,0-16,16v40a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V160A16,16,0,0,0,96,144Zm104,0H160a16,16,0,0,0-16,16v40a16,16,0,0,0,16,16h40a16,16,0,0,0,16-16V160A16,16,0,0,0,200,144Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M208,32H72A24,24,0,0,0,48,56V224a8,8,0,0,0,8,8H192a8,8,0,0,0,0-16H64a8,8,0,0,1,8-8H208a8,8,0,0,0,8-8V40A8,8,0,0,0,208,32Zm-8,160H72a23.84,23.84,0,0,0-8,1.37V56a8,8,0,0,1,8-8H200Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M224,152v56a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V152a8,8,0,0,1,16,0v56H208V152a8,8,0,0,1,16,0ZM93.66,85.66,120,59.31V152a8,8,0,0,0,16,0V59.31l26.34,26.35a8,8,0,0,0,11.32-11.32l-40-40a8,8,0,0,0-11.32,0l-40,40A8,8,0,0,0,93.66,85.66Z"></path></svg></div>
+        <div style="margin-top:auto; width:28px; height:28px; border-radius:50%; background:var(--color-neutral-800); color:var(--color-neutral-200); display:grid; place-items:center; font-size:10px">HT</div>
+      </nav>
+
+      <div style="flex:1; min-width:0; display:flex; flex-direction:column">
+
+        <header style="height:56px; flex:none; display:flex; align-items:center; gap:12px; padding:0 16px; background:var(--color-surface)">
+          <div style="display:flex; align-items:center; gap:2px">
+            <button type="button" class="btn btn-secondary" style="padding:4px 7px; border-radius:8px 0 0 8px">‹</button>
+            <div style="display:flex; align-items:baseline; gap:7px; padding:5px 12px; background:var(--color-bg); border-top:1px solid var(--color-divider); border-bottom:1px solid var(--color-divider)">
+              <span class="mono" style="font-size:15px">p1-19</span>
+              <span style="font-size:11px; color:var(--color-neutral-500)">19 / 30</span>
+            </div>
+            <button type="button" class="btn btn-secondary" style="padding:4px 7px; border-radius:0 8px 8px 0">›</button>
+          </div>
+          <span class="tag tag-accent" style="font-size:10px">Q&amp;A</span>
+          <div style="flex:1; min-width:0; font-size:13px; color:var(--color-neutral-300); overflow:hidden; text-overflow:ellipsis; white-space:nowrap">Nhạc cụ mà người biểu diễn đang chơi trong nhà sách tên là gì?</div>
+          <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:var(--color-neutral-900); box-shadow:inset 0 0 0 1px var(--color-divider); font-size:11px; color:var(--color-neutral-400)">MACHINE_LOCKED</span>
+          <button type="button" class="btn btn-secondary" style="font-size:12px">Discard lock</button>
+        </header>
+
+        <div style="flex:none; display:flex; flex-direction:column; background:var(--color-bg); box-shadow:inset 0 -1px 0 var(--color-divider)">
+          <div style="height:44px; display:flex; align-items:center; gap:8px; padding:0 16px">
+            <span style="font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-neutral-500)">Gate</span>
+            <span class="mono" style="font-size:12px; color:var(--color-accent-200)">5 / 7</span>
+            <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:var(--color-surface); font-size:11px; color:var(--color-neutral-300)"><svg width="11" height="11" viewBox="0 0 256 256" fill="var(--color-neutral-400)"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"></path></svg>100 slot sẽ nộp</span>
+            <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:var(--color-surface); font-size:11px; color:var(--color-neutral-300)"><svg width="11" height="11" viewBox="0 0 256 256" fill="var(--color-neutral-400)"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"></path></svg>không trùng frame</span>
+            <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:var(--color-surface); font-size:11px; color:var(--color-neutral-300)"><svg width="11" height="11" viewBox="0 0 256 256" fill="var(--color-neutral-400)"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"></path></svg>đáp án 41/100 ký tự</span>
+            <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:color-mix(in srgb, var(--color-accent) 16%, transparent); box-shadow:inset 0 0 0 1px var(--color-accent); font-size:11px; color:var(--color-accent-200)"><span style="width:7px; height:7px; border-radius:50%; background:var(--color-accent)"></span>Q&amp;A_STALE — identity rank 1 đã đổi video</span>
+            <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:color-mix(in srgb, var(--color-accent) 16%, transparent); box-shadow:inset 0 0 0 1px var(--color-accent); font-size:11px; color:var(--color-accent-200)"><span style="width:7px; height:7px; border-radius:50%; background:var(--color-accent)"></span>coverage pack 2/30</span>
+            <span style="margin-left:auto; display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:var(--color-surface); font-size:11px; color:var(--color-neutral-300)">debug export TẮT</span>
+          </div>
+          <div style="height:44px; display:flex; align-items:center; gap:12px; padding:0 16px; box-shadow:inset 0 1px 0 var(--color-divider)">
+            <span style="font-size:12px; color:var(--color-accent-200)">Chưa đưa vào pack được:</span>
+            <span style="font-size:12px; color:var(--color-neutral-400)">đáp án xác nhận cho <span class="mono">L21_V004 / 3010</span>, rank 1 bây giờ là <span class="mono">L30_V017 / 3010</span> — cùng frame_id, khác video ⇒ vẫn STALE.</span>
+            <div style="margin-left:auto; display:flex; align-items:center; gap:8px">
+              <button type="button" class="btn btn-primary" style="font-size:12px">Xác nhận lại cho L30_V017 / 3010</button>
+              <button type="button" class="btn btn-primary" disabled style="font-size:12px; opacity:0.45; cursor:not-allowed">+ Thêm vào pack (a)</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="flex:none; display:flex; flex-direction:column; gap:10px; padding:14px 16px; background:var(--color-surface); box-shadow:inset 0 -1px 0 var(--color-divider)">
+          <div style="display:flex; align-items:flex-start; gap:14px">
+            <div style="min-width:0; flex:1; display:flex; flex-direction:column; gap:4px">
+              <span style="font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-neutral-500)">Câu hỏi (nguyên văn)</span>
+              <span style="font-size:15px; line-height:1.4">Nhạc cụ mà người biểu diễn đang chơi trong nhà sách tên là gì?</span>
+            </div>
+            <div style="width:300px; flex:none; display:flex; flex-direction:column; gap:4px">
+              <span style="font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-neutral-500)">Frame rank 1 hiện tại</span>
+              <div style="display:flex; align-items:center; gap:8px">
+                <div style="width:96px; height:54px; flex:none; border-radius:6px; background:linear-gradient(160deg, var(--color-neutral-800), var(--color-bg))"></div>
+                <div style="display:flex; flex-direction:column; gap:2px">
+                  <span class="mono" style="font-size:12px">L30_V017 / 3010</span>
+                  <span class="mono" style="font-size:10px; color:var(--color-neutral-500)">identity L30_V017 / 3010 · centring · 21:44</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px">
+            <span style="font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-neutral-500); width:120px; flex:none">Đáp án nộp</span>
+            <input class="input" value="Trống hang-drum (handpan)" maxlength="100" style="flex:1; min-height:38px; font-size:14px; box-shadow:inset 0 0 0 1px var(--color-accent)">
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-400)">41/100</span>
+            <button type="button" class="btn btn-primary" style="height:38px">Xác nhận cho L30_V017 / 3010</button>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:8px; background:color-mix(in srgb, var(--color-accent) 12%, transparent); box-shadow:inset 0 0 0 1px var(--color-accent-700)">
+            <svg width="14" height="14" viewBox="0 0 256 256" fill="var(--color-accent)"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm-8,56a8,8,0,0,1,16,0v56a8,8,0,0,1-16,0Zm8,104a12,12,0,1,1,12-12A12,12,0,0,1,128,184Z"></path></svg>
+            <span style="font-size:12px; color:var(--color-accent-200)">Xác nhận 21:41 cho <span class="mono">L21_V004 / 3010</span> (snapshot 7ab13…). Rank 1 hiện là <span class="mono">L30_V017 / 3010</span> — <strong>cùng frame_id, khác video_id</strong> ⇒ <span class="mono">Q&amp;A_STALE</span>. So sánh chỉ bằng frame_id sẽ coi đây là hợp lệ; đó là lý do binding phải là cả cặp.</span>
+            <button type="button" class="btn btn-secondary" style="margin-left:auto; font-size:11px">Xem trong ledger</button>
+          </div>
+          <span style="font-size:11px; color:var(--color-neutral-500)">Lưu theo <span class="mono">query_id</span>; confirmation lưu <span class="mono">{ answer, video_id, frame_id, snapshot_id, confirmed_at }</span>. Đổi answer cũng làm STALE. Để trống là 0 điểm.</span>
+        </div>
+
+        <div style="flex:1; min-height:0; overflow:hidden; display:flex; flex-direction:column">
+          <div style="display:grid; grid-template-columns:26px 52px 92px 152px 52px 152px 1fr 200px; align-items:center; gap:10px; padding:6px 16px; font-size:10px; letter-spacing:0.08em; text-transform:uppercase; color:var(--color-neutral-500); box-shadow:inset 0 -1px 0 var(--color-divider)">
+            <span></span><span style="text-align:right">Rank</span><span>Ảnh</span><span>Video / frame nộp</span><span>Giờ</span><span>M / S / A</span><span>Tiêu đề</span><span>Đáp án nộp kèm</span>
+          </div>
+          <div style="display:grid; grid-template-columns:26px 52px 92px 152px 52px 152px 1fr 200px; align-items:center; gap:10px; padding:5px 16px; background:color-mix(in srgb, var(--color-accent) 12%, transparent); box-shadow:inset 2px 0 0 var(--color-accent)">
+            <span style="color:var(--color-neutral-500); cursor:grab"><svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor"><path d="M108,60A16,16,0,1,1,92,44,16,16,0,0,1,108,60Zm56,16a16,16,0,1,0-16-16A16,16,0,0,0,164,76ZM92,112a16,16,0,1,0,16,16A16,16,0,0,0,92,112Zm72,0a16,16,0,1,0,16,16A16,16,0,0,0,164,112ZM92,180a16,16,0,1,0,16,16A16,16,0,0,0,92,180Zm72,0a16,16,0,1,0,16,16A16,16,0,0,0,164,180Z"></path></svg></span>
+            <input class="input mono" value="1" style="min-height:24px; padding:1px 5px; text-align:right; font-size:12px; background:var(--color-bg)">
+            <div style="width:92px; height:52px; border-radius:5px; background:linear-gradient(160deg, var(--color-neutral-800), var(--color-bg))"></div>
+            <span class="mono" style="font-size:12px">L30_V017 / 3010</span>
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-400)">2:00</span>
+            <span style="display:flex; align-items:center; gap:6px; font-size:11px"><span class="mono" style="color:var(--color-neutral-500)">M 2986</span><span class="mono" style="color:var(--color-accent-300)">S 3010</span><span class="mono" style="color:var(--color-accent-100)">A 3010</span></span>
+            <span style="font-size:12px; color:var(--color-neutral-300); overflow:hidden; text-overflow:ellipsis; white-space:nowrap">Thanh âm diệu kỳ của trống Hang-drum</span>
+            <span style="font-size:11px; color:var(--color-accent-200); overflow:hidden; text-overflow:ellipsis; white-space:nowrap">Trống hang-drum (handpan)</span>
+          </div>
+          <div style="display:grid; grid-template-columns:26px 52px 92px 152px 52px 152px 1fr 200px; align-items:center; gap:10px; padding:5px 16px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+            <span style="color:var(--color-neutral-700); cursor:grab"><svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor"><path d="M108,60A16,16,0,1,1,92,44,16,16,0,0,1,108,60Zm56,16a16,16,0,1,0-16-16A16,16,0,0,0,164,76ZM92,112a16,16,0,1,0,16,16A16,16,0,0,0,92,112Zm72,0a16,16,0,1,0,16,16A16,16,0,0,0,164,112ZM92,180a16,16,0,1,0,16,16A16,16,0,0,0,92,180Zm72,0a16,16,0,1,0,16,16A16,16,0,0,0,164,180Z"></path></svg></span>
+            <span class="mono" style="text-align:right; font-size:12px; color:var(--color-neutral-400)">2</span>
+            <div style="width:92px; height:52px; border-radius:5px; background:linear-gradient(160deg, var(--color-neutral-900), var(--color-bg))"></div>
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-300)">L30_V017 / 2718</span>
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-500)">1:48</span>
+            <span style="display:flex; align-items:center; gap:6px; font-size:11px"><span class="mono" style="color:var(--color-neutral-500)">M 2718</span><span class="mono" style="color:var(--color-neutral-600)">S —</span><span class="mono" style="color:var(--color-neutral-600)">A —</span></span>
+            <span style="font-size:12px; color:var(--color-neutral-400); overflow:hidden; text-overflow:ellipsis; white-space:nowrap">Thanh âm diệu kỳ của trống Hang-drum</span>
+            <span style="font-size:11px; color:var(--color-neutral-600)">cùng đáp án</span>
+          </div>
+          <div style="display:grid; grid-template-columns:26px 52px 92px 152px 52px 152px 1fr 200px; align-items:center; gap:10px; padding:5px 16px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+            <span style="color:var(--color-neutral-700); cursor:grab"><svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor"><path d="M108,60A16,16,0,1,1,92,44,16,16,0,0,1,108,60Zm56,16a16,16,0,1,0-16-16A16,16,0,0,0,164,76ZM92,112a16,16,0,1,0,16,16A16,16,0,0,0,92,112Zm72,0a16,16,0,1,0,16,16A16,16,0,0,0,164,112ZM92,180a16,16,0,1,0,16,16A16,16,0,0,0,92,180Zm72,0a16,16,0,1,0,16,16A16,16,0,0,0,164,180Z"></path></svg></span>
+            <span class="mono" style="text-align:right; font-size:12px; color:var(--color-neutral-400)">3</span>
+            <div style="width:92px; height:52px; border-radius:5px; background:linear-gradient(160deg, var(--color-neutral-900), var(--color-bg))"></div>
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-300)">L21_V004 / 604</span>
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-500)">0:48</span>
+            <span style="display:flex; align-items:center; gap:6px; font-size:11px"><span class="mono" style="color:var(--color-neutral-500)">M 604</span><span class="mono" style="color:var(--color-neutral-600)">S —</span><span class="mono" style="color:var(--color-neutral-600)">A —</span></span>
+            <span style="font-size:12px; color:var(--color-neutral-400); overflow:hidden; text-overflow:ellipsis; white-space:nowrap">Hòa nhạc đường phố Hà Nội</span>
+            <span style="font-size:11px; color:var(--color-neutral-600)">cùng đáp án</span>
+          </div>
+          <div style="display:grid; grid-template-columns:26px 52px 92px 152px 52px 152px 1fr 200px; align-items:center; gap:10px; padding:5px 16px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+            <span style="color:var(--color-neutral-700); cursor:grab"><svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor"><path d="M108,60A16,16,0,1,1,92,44,16,16,0,0,1,108,60Zm56,16a16,16,0,1,0-16-16A16,16,0,0,0,164,76ZM92,112a16,16,0,1,0,16,16A16,16,0,0,0,92,112Zm72,0a16,16,0,1,0,16,16A16,16,0,0,0,164,112ZM92,180a16,16,0,1,0,16,16A16,16,0,0,0,92,180Zm72,0a16,16,0,1,0,16,16A16,16,0,0,0,164,180Z"></path></svg></span>
+            <span class="mono" style="text-align:right; font-size:12px; color:var(--color-neutral-400)">4</span>
+            <div style="width:92px; height:52px; border-radius:5px; background:linear-gradient(160deg, var(--color-neutral-900), var(--color-bg))"></div>
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-300)">L02_V119 / 3902</span>
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-500)">2:37</span>
+            <span style="display:flex; align-items:center; gap:6px; font-size:11px"><span class="mono" style="color:var(--color-neutral-500)">M 3902</span><span class="mono" style="color:var(--color-neutral-600)">S —</span><span class="mono" style="color:var(--color-neutral-600)">A —</span></span>
+            <span style="font-size:12px; color:var(--color-neutral-400); overflow:hidden; text-overflow:ellipsis; white-space:nowrap">Ngày hội âm nhạc học đường 2024</span>
+            <span style="font-size:11px; color:var(--color-neutral-600)">cùng đáp án</span>
+          </div>
+          <div style="display:grid; grid-template-columns:26px 52px 92px 152px 52px 152px 1fr 200px; align-items:center; gap:10px; padding:5px 16px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+            <span style="color:var(--color-neutral-700); cursor:grab"><svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor"><path d="M108,60A16,16,0,1,1,92,44,16,16,0,0,1,108,60Zm56,16a16,16,0,1,0-16-16A16,16,0,0,0,164,76ZM92,112a16,16,0,1,0,16,16A16,16,0,0,0,92,112Zm72,0a16,16,0,1,0,16,16A16,16,0,0,0,164,112ZM92,180a16,16,0,1,0,16,16A16,16,0,0,0,92,180Zm72,0a16,16,0,1,0,16,16A16,16,0,0,0,164,180Z"></path></svg></span>
+            <span class="mono" style="text-align:right; font-size:12px; color:var(--color-neutral-400)">5</span>
+            <div style="width:92px; height:52px; border-radius:5px; background:linear-gradient(160deg, var(--color-neutral-900), var(--color-bg))"></div>
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-300)">L14_V088 / 276</span>
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-500)">0:11</span>
+            <span style="display:flex; align-items:center; gap:6px; font-size:11px"><span class="mono" style="color:var(--color-neutral-500)">M 276</span><span class="mono" style="color:var(--color-neutral-600)">S —</span><span class="mono" style="color:var(--color-neutral-600)">A —</span></span>
+            <span style="font-size:12px; color:var(--color-neutral-400); overflow:hidden; text-overflow:ellipsis; white-space:nowrap">Nhạc cụ thủ công Việt Nam</span>
+            <span style="font-size:11px; color:var(--color-neutral-600)">cùng đáp án</span>
+          </div>
+        </div>
+
+        <footer style="height:40px; flex:none; display:flex; align-items:center; gap:14px; padding:0 16px; background:var(--color-neutral-900); font-size:11px; color:var(--color-neutral-500)">
+          <span class="mono">snapshot 7ab13…-p1-19-qa</span>
+          <span class="mono">answer + confirmation nằm trong workspace (server authority)</span>
+          <span>gate Q&amp;A: non-empty · ≤100 · confirmed cho (video_id, frame_id) của rank 1</span>
+          <span style="margin-left:auto">Hạnh Trần · 21:53</span>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <div id="3e" style="display:flex; flex-direction:column; gap:12px">
+    <div style="display:flex; align-items:baseline; gap:10px; flex-wrap:wrap">
+      <span class="tag tag-outline mono">3e</span>
+      <span style="font-size:15px; font-family:var(--font-heading)">TRAKE — editor E1…En, n_events động</span>
+      <span style="font-size:12px; color:var(--color-neutral-500)">ví dụ n_events=5 · collision không áp dụng vì <span class="mono">type === "trake"</span> (không phải vì số frame) · số frame ≠ n_events là error</span>
+    </div>
+
+    <div style="width:1440px; height:900px; border-radius:14px; overflow:hidden; box-shadow:var(--shadow-md); background:var(--color-bg); display:flex; font-size:13px">
+
+      <nav style="width:56px; flex:none; background:var(--color-neutral-900); display:flex; flex-direction:column; align-items:center; padding:12px 0; gap:4px">
+        <img src="assets/vmars-logo-mark-transparent.png" alt="V-MARS" style="width:28px; height:28px; object-fit:contain; margin-bottom:10px">
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M40,72H216a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16Zm176,48H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Zm0,64H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-600)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM112,184a72,72,0,1,1,72-72A72.08,72.08,0,0,1,112,184Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-accent); background:color-mix(in srgb, var(--color-accent) 14%, transparent); box-shadow:inset 0 0 0 1px var(--color-accent)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm0,16V158.75l-26.07-26.06a16,16,0,0,0-22.63,0l-20,20-44-44a16,16,0,0,0-22.62,0L40,149.37V56ZM40,172l52-52,80,80H40Zm176,28H194.63l-36-36,20-20L216,181.38V200Z"></path></svg></div>
+        <div title="không áp dụng cho TRAKE" style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-600)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M164,80a76,76,0,1,0,76,76A76.08,76.08,0,0,0,164,80Zm0,136a60,60,0,1,1,60-60A60.07,60.07,0,0,1,164,216ZM92,100a76,76,0,1,1,0,112A76,76,0,0,1,92,100Zm0,16a60,60,0,1,0,60,60A60.07,60.07,0,0,0,92,116Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M96,56H56A16,16,0,0,0,40,72v40a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V72A16,16,0,0,0,96,56Zm104,0H160a16,16,0,0,0-16,16v40a16,16,0,0,0,16,16h40a16,16,0,0,0,16-16V72A16,16,0,0,0,200,56ZM96,144H56a16,16,0,0,0-16,16v40a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V160A16,16,0,0,0,96,144Zm104,0H160a16,16,0,0,0-16,16v40a16,16,0,0,0,16,16h40a16,16,0,0,0,16-16V160A16,16,0,0,0,200,144Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M208,32H72A24,24,0,0,0,48,56V224a8,8,0,0,0,8,8H192a8,8,0,0,0,0-16H64a8,8,0,0,1,8-8H208a8,8,0,0,0,8-8V40A8,8,0,0,0,208,32Zm-8,160H72a23.84,23.84,0,0,0-8,1.37V56a8,8,0,0,1,8-8H200Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M224,152v56a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V152a8,8,0,0,1,16,0v56H208V152a8,8,0,0,1,16,0ZM93.66,85.66,120,59.31V152a8,8,0,0,0,16,0V59.31l26.34,26.35a8,8,0,0,0,11.32-11.32l-40-40a8,8,0,0,0-11.32,0l-40,40A8,8,0,0,0,93.66,85.66Z"></path></svg></div>
+        <div style="margin-top:auto; width:28px; height:28px; border-radius:50%; background:var(--color-neutral-800); color:var(--color-neutral-200); display:grid; place-items:center; font-size:10px">HT</div>
+      </nav>
+
+      <div style="flex:1; min-width:0; display:flex; flex-direction:column">
+
+        <header style="height:56px; flex:none; display:flex; align-items:center; gap:12px; padding:0 16px; background:var(--color-surface)">
+          <div style="display:flex; align-items:center; gap:2px">
+            <button type="button" class="btn btn-secondary" style="padding:4px 7px; border-radius:8px 0 0 8px">‹</button>
+            <div style="display:flex; align-items:baseline; gap:7px; padding:5px 12px; background:var(--color-bg); border-top:1px solid var(--color-divider); border-bottom:1px solid var(--color-divider)">
+              <span class="mono" style="font-size:15px">p1-4</span>
+              <span style="font-size:11px; color:var(--color-neutral-500)">4 / 30</span>
+            </div>
+            <button type="button" class="btn btn-secondary" style="padding:4px 7px; border-radius:0 8px 8px 0">›</button>
+          </div>
+          <span class="tag tag-accent" style="font-size:10px">TRAKE</span>
+          <span class="mono" style="font-size:12px; color:var(--color-accent-200)">n_events = 5</span>
+          <div style="flex:1; min-width:0; font-size:13px; color:var(--color-neutral-300); overflow:hidden; text-overflow:ellipsis; white-space:nowrap">E1 chuẩn bị xuất phát · E2 bật khỏi bục · E3 chạm nước · E4 nổi lên · E5 trọng tài giơ bảng</div>
+          <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:var(--color-neutral-900); box-shadow:inset 0 0 0 1px var(--color-divider); font-size:11px; color:var(--color-neutral-400)">MACHINE_LOCKED</span>
+        </header>
+
+        <div style="flex:none; display:flex; flex-direction:column; background:var(--color-bg); box-shadow:inset 0 -1px 0 var(--color-divider)">
+          <div style="height:44px; display:flex; align-items:center; gap:8px; padding:0 16px">
+            <span style="font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-neutral-500)">Gate</span>
+            <span class="mono" style="font-size:12px; color:var(--color-accent-200)">3 / 5</span>
+            <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:var(--color-surface); font-size:11px; color:var(--color-neutral-300)"><svg width="11" height="11" viewBox="0 0 256 256" fill="var(--color-neutral-400)"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"></path></svg>100 slot sẽ nộp</span>
+            <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:color-mix(in srgb, var(--color-accent) 16%, transparent); box-shadow:inset 0 0 0 1px var(--color-accent); font-size:11px; color:var(--color-accent-200)"><span style="width:7px; height:7px; border-radius:50%; background:var(--color-accent)"></span>2 slot không đủ 5 frame — validator error</span>
+            <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:var(--color-surface); font-size:11px; color:var(--color-neutral-300)"><svg width="11" height="11" viewBox="0 0 256 256" fill="var(--color-neutral-400)"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"></path></svg>thứ tự thời gian tăng dần</span>
+            <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:var(--color-surface); font-size:11px; color:var(--color-neutral-400)"><svg width="11" height="11" viewBox="0 0 256 256" fill="var(--color-neutral-500)"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm16-40a8,8,0,0,1-8,8,16,16,0,0,1-16-16V128a8,8,0,0,1,0-16,16,16,0,0,1,16,16v40A8,8,0,0,1,144,176ZM112,84a12,12,0,1,1,12,12A12,12,0,0,1,112,84Z"></path></svg>gate trùng frame KHÔNG áp dụng: <span class="mono">type === "trake"</span> — identity là cả tuple, kể cả khi n_events = 1</span>
+            <span style="display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:8px; background:color-mix(in srgb, var(--color-accent) 16%, transparent); box-shadow:inset 0 0 0 1px var(--color-accent); font-size:11px; color:var(--color-accent-200)"><span style="width:7px; height:7px; border-radius:50%; background:var(--color-accent)"></span>coverage pack 2/30</span>
+          </div>
+          <div style="height:44px; display:flex; align-items:center; gap:12px; padding:0 16px; box-shadow:inset 0 1px 0 var(--color-divider)">
+            <span style="font-size:12px; color:var(--color-accent-200)">Chưa đưa vào pack được:</span>
+            <span style="font-size:12px; color:var(--color-neutral-400)">rank 3 thiếu E3, rank 6 thiếu E5 — <span class="mono">frame_ids.length ≠ n_events</span> bị validator từ chối, không phải warning.</span>
+            <div style="margin-left:auto; display:flex; align-items:center; gap:8px">
+              <button type="button" class="btn btn-primary" style="font-size:12px">Tới slot thiếu frame →</button>
+              <button type="button" class="btn btn-primary" disabled style="font-size:12px; opacity:0.45; cursor:not-allowed">+ Thêm vào pack</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="flex:none; display:flex; gap:16px; padding:14px 16px; background:var(--color-surface); box-shadow:inset 0 -1px 0 var(--color-divider)">
+          <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:6px">
+            <div style="display:flex; align-items:center; gap:10px">
+              <span style="font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-neutral-500)">Chuỗi khoảnh khắc (từ query-p1-4-trake.txt)</span>
+              <span style="font-size:11px; color:var(--color-neutral-500)">n_events đọc từ số dòng E — không giả định 4</span>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:4px">
+              <div style="display:flex; align-items:center; gap:8px; padding:5px 9px; border-radius:8px; background:var(--color-bg); box-shadow:inset 0 0 0 1px var(--color-divider)"><span class="mono" style="font-size:10px; color:var(--color-accent-300)">E1</span><span style="font-size:12px">vận động viên chuẩn bị xuất phát</span></div>
+              <div style="display:flex; align-items:center; gap:8px; padding:5px 9px; border-radius:8px; background:var(--color-bg); box-shadow:inset 0 0 0 1px var(--color-divider)"><span class="mono" style="font-size:10px; color:var(--color-accent-300)">E2</span><span style="font-size:12px">vận động viên bật khỏi bục</span></div>
+              <div style="display:flex; align-items:center; gap:8px; padding:5px 9px; border-radius:8px; background:var(--color-bg); box-shadow:inset 0 0 0 1px var(--color-divider)"><span class="mono" style="font-size:10px; color:var(--color-accent-300)">E3</span><span style="font-size:12px">vận động viên chạm nước</span></div>
+              <div style="display:flex; align-items:center; gap:8px; padding:5px 9px; border-radius:8px; background:var(--color-bg); box-shadow:inset 0 0 0 1px var(--color-divider)"><span class="mono" style="font-size:10px; color:var(--color-accent-300)">E4</span><span style="font-size:12px">vận động viên nổi lên khỏi mặt nước</span></div>
+              <div style="display:flex; align-items:center; gap:8px; padding:5px 9px; border-radius:8px; background:var(--color-bg); box-shadow:inset 0 0 0 1px var(--color-divider)"><span class="mono" style="font-size:10px; color:var(--color-accent-300)">E5</span><span style="font-size:12px">trọng tài giơ bảng điểm</span></div>
+            </div>
+          </div>
+          <div style="width:320px; flex:none; display:flex; flex-direction:column; gap:7px">
+            <span style="font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-neutral-500)">Kiểm tuple</span>
+            <div style="display:flex; align-items:center; gap:8px; font-size:12px; color:var(--color-neutral-300)"><span style="width:16px; height:16px; border-radius:50%; background:var(--color-neutral-800); color:var(--color-neutral-100); display:grid; place-items:center; font-size:10px">✓</span>98 slot đủ 5/5 frame</div>
+            <div style="display:flex; align-items:center; gap:8px; font-size:12px; color:var(--color-accent-200)"><span style="width:16px; height:16px; border-radius:50%; box-shadow:inset 0 0 0 1.5px var(--color-accent); color:var(--color-accent); display:grid; place-items:center; font-size:10px">!</span>2 slot thiếu — rank 3 (E3), rank 6 (E5)</div>
+            <div style="display:flex; align-items:center; gap:8px; font-size:12px; color:var(--color-neutral-300)"><span style="width:16px; height:16px; border-radius:50%; background:var(--color-neutral-800); color:var(--color-neutral-100); display:grid; place-items:center; font-size:10px">✓</span>mỗi tuple tăng dần theo pts_time</div>
+            <div style="font-size:11px; color:var(--color-neutral-500)">Sửa từng event tại chỗ: <span class="mono">setSlotFrame(index, frameId, eventIndex)</span>. Không dùng CLI làm fallback cho TRAKE. Phân loại collision theo <span class="mono">query.type</span>, không theo độ dài <span class="mono">frame_ids</span>.</div>
+          </div>
+        </div>
+
+        <div style="flex:1; min-height:0; overflow:hidden; display:flex; flex-direction:column">
+          <div style="display:grid; grid-template-columns:26px 44px 132px 1fr 148px; align-items:center; gap:10px; padding:6px 16px; font-size:10px; letter-spacing:0.08em; text-transform:uppercase; color:var(--color-neutral-500); box-shadow:inset 0 -1px 0 var(--color-divider)">
+            <span></span><span style="text-align:right">Rank</span><span>Video</span><span>Tuple 5 khoảnh khắc</span><span>Trạng thái</span>
+          </div>
+
+          <div style="display:grid; grid-template-columns:26px 44px 132px 1fr 148px; align-items:center; gap:10px; padding:7px 16px; background:color-mix(in srgb, var(--color-accent) 12%, transparent); box-shadow:inset 2px 0 0 var(--color-accent)">
+            <span style="color:var(--color-neutral-500); cursor:grab"><svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor"><path d="M108,60A16,16,0,1,1,92,44,16,16,0,0,1,108,60Zm56,16a16,16,0,1,0-16-16A16,16,0,0,0,164,76ZM92,112a16,16,0,1,0,16,16A16,16,0,0,0,92,112Zm72,0a16,16,0,1,0,16,16A16,16,0,0,0,164,112ZM92,180a16,16,0,1,0,16,16A16,16,0,0,0,92,180Zm72,0a16,16,0,1,0,16,16A16,16,0,0,0,164,180Z"></path></svg></span>
+            <span class="mono" style="text-align:right; font-size:12px; color:var(--color-accent-200)">1</span>
+            <span class="mono" style="font-size:12px">L45_V212</span>
+            <span style="display:flex; gap:6px; flex-wrap:wrap">
+              <span style="display:flex; align-items:center; gap:5px; padding:2px 7px; border-radius:6px; background:var(--color-bg); box-shadow:inset 0 0 0 1px var(--color-accent-700)"><span class="mono" style="font-size:9px; color:var(--color-accent-300)">E1</span><span class="mono" style="font-size:12px">1120</span><span class="mono" style="font-size:10px; color:var(--color-neutral-500)">0:44</span></span>
+              <span style="display:flex; align-items:center; gap:5px; padding:2px 7px; border-radius:6px; background:var(--color-bg); box-shadow:inset 0 0 0 1px var(--color-accent-700)"><span class="mono" style="font-size:9px; color:var(--color-accent-300)">E2</span><span class="mono" style="font-size:12px">1168</span><span class="mono" style="font-size:10px; color:var(--color-neutral-500)">0:46</span></span>
+              <span style="display:flex; align-items:center; gap:5px; padding:2px 7px; border-radius:6px; background:var(--color-bg); box-shadow:inset 0 0 0 1px var(--color-accent-700)"><span class="mono" style="font-size:9px; color:var(--color-accent-300)">E3</span><span class="mono" style="font-size:12px">1240</span><span class="mono" style="font-size:10px; color:var(--color-neutral-500)">0:49</span></span>
+              <span style="display:flex; align-items:center; gap:5px; padding:2px 7px; border-radius:6px; background:var(--color-bg); box-shadow:inset 0 0 0 1px var(--color-accent-700)"><span class="mono" style="font-size:9px; color:var(--color-accent-300)">E4</span><span class="mono" style="font-size:12px">1302</span><span class="mono" style="font-size:10px; color:var(--color-neutral-500)">0:52</span></span>
+              <span style="display:flex; align-items:center; gap:5px; padding:2px 7px; border-radius:6px; background:var(--color-bg); box-shadow:inset 0 0 0 1px var(--color-accent-700)"><span class="mono" style="font-size:9px; color:var(--color-accent-300)">E5</span><span class="mono" style="font-size:12px">1402</span><span class="mono" style="font-size:10px; color:var(--color-neutral-500)">0:56</span></span>
+            </span>
+            <span style="display:flex; align-items:center; gap:6px; font-size:11px; color:var(--color-neutral-300)"><span style="width:14px; height:14px; border-radius:50%; background:var(--color-neutral-800); color:var(--color-neutral-100); display:grid; place-items:center; font-size:9px">✓</span>5/5 · keyframe</span>
+          </div>
+
+          <div style="display:flex; gap:14px; padding:12px 16px 14px 46px; background:color-mix(in srgb, var(--color-accent) 7%, transparent)">
+            <div style="display:flex; gap:6px">
+              <div style="position:relative; width:150px; height:84px; border-radius:6px; background:linear-gradient(160deg, var(--color-neutral-800), var(--color-bg))"><span class="mono" style="position:absolute; bottom:3px; left:5px; font-size:10px; color:var(--color-accent-200)">E1 1120</span></div>
+              <div style="position:relative; width:150px; height:84px; border-radius:6px; background:linear-gradient(160deg, var(--color-neutral-900), var(--color-bg))"><span class="mono" style="position:absolute; bottom:3px; left:5px; font-size:10px; color:var(--color-neutral-400)">E2 1168</span></div>
+              <div style="position:relative; width:150px; height:84px; border-radius:6px; background:linear-gradient(160deg, var(--color-neutral-900), var(--color-bg))"><span class="mono" style="position:absolute; bottom:3px; left:5px; font-size:10px; color:var(--color-neutral-400)">E3 1240</span></div>
+              <div style="position:relative; width:150px; height:84px; border-radius:6px; background:linear-gradient(160deg, var(--color-neutral-900), var(--color-bg))"><span class="mono" style="position:absolute; bottom:3px; left:5px; font-size:10px; color:var(--color-neutral-400)">E4 1302</span></div>
+              <div style="position:relative; width:150px; height:84px; border-radius:6px; background:linear-gradient(160deg, var(--color-neutral-900), var(--color-bg))"><span class="mono" style="position:absolute; bottom:3px; left:5px; font-size:10px; color:var(--color-neutral-400)">E5 1402</span></div>
+            </div>
+            <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:8px">
+              <span style="font-size:12px; color:var(--color-neutral-300)">Cả tuple là một identity. Bấm một ô để đổi frame của event đó; các event khác không thay đổi.</span>
+              <div style="display:flex; gap:7px; flex-wrap:wrap">
+                <button type="button" class="btn btn-secondary" style="font-size:12px">Đổi frame E3</button>
+                <button type="button" class="btn btn-secondary" disabled title="round.mappedOnly = true" style="font-size:12px; opacity:0.45; cursor:not-allowed">Giải mã ±2s (bị chặn)</button>
+                <button type="button" class="btn btn-ghost" style="font-size:12px">Rút approval của slot</button>
+              </div>
+              <input class="input" placeholder="Lý do (ghi vào ledger)" style="min-height:28px; font-size:12px">
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:26px 44px 132px 1fr 148px; align-items:center; gap:10px; padding:7px 16px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+            <span style="color:var(--color-neutral-700); cursor:grab"><svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor"><path d="M108,60A16,16,0,1,1,92,44,16,16,0,0,1,108,60Zm56,16a16,16,0,1,0-16-16A16,16,0,0,0,164,76ZM92,112a16,16,0,1,0,16,16A16,16,0,0,0,92,112Zm72,0a16,16,0,1,0,16,16A16,16,0,0,0,164,112ZM92,180a16,16,0,1,0,16,16A16,16,0,0,0,92,180Zm72,0a16,16,0,1,0,16,16A16,16,0,0,0,164,180Z"></path></svg></span>
+            <span class="mono" style="text-align:right; font-size:12px; color:var(--color-neutral-400)">2</span>
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-300)">L45_V212</span>
+            <span style="display:flex; gap:6px; flex-wrap:wrap">
+              <span style="display:flex; align-items:center; gap:5px; padding:2px 7px; border-radius:6px; background:var(--color-neutral-900)"><span class="mono" style="font-size:9px; color:var(--color-neutral-500)">E1</span><span class="mono" style="font-size:12px; color:var(--color-neutral-300)">3410</span></span>
+              <span style="display:flex; align-items:center; gap:5px; padding:2px 7px; border-radius:6px; background:var(--color-neutral-900)"><span class="mono" style="font-size:9px; color:var(--color-neutral-500)">E2</span><span class="mono" style="font-size:12px; color:var(--color-neutral-300)">3466</span></span>
+              <span style="display:flex; align-items:center; gap:5px; padding:2px 7px; border-radius:6px; background:var(--color-neutral-900)"><span class="mono" style="font-size:9px; color:var(--color-neutral-500)">E3</span><span class="mono" style="font-size:12px; color:var(--color-neutral-300)">3522</span></span>
+              <span style="display:flex; align-items:center; gap:5px; padding:2px 7px; border-radius:6px; background:var(--color-neutral-900)"><span class="mono" style="font-size:9px; color:var(--color-neutral-500)">E4</span><span class="mono" style="font-size:12px; color:var(--color-neutral-300)">3598</span></span>
+              <span style="display:flex; align-items:center; gap:5px; padding:2px 7px; border-radius:6px; background:var(--color-neutral-900)"><span class="mono" style="font-size:9px; color:var(--color-neutral-500)">E5</span><span class="mono" style="font-size:12px; color:var(--color-neutral-300)">3690</span></span>
+            </span>
+            <span style="display:flex; align-items:center; gap:6px; font-size:11px; color:var(--color-neutral-400)"><span style="width:14px; height:14px; border-radius:50%; background:var(--color-neutral-800); color:var(--color-neutral-100); display:grid; place-items:center; font-size:9px">✓</span>5/5 · keyframe</span>
+          </div>
+
+          <div style="display:grid; grid-template-columns:26px 44px 132px 1fr 148px; align-items:center; gap:10px; padding:7px 16px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent), inset 2px 0 0 var(--color-accent-700)">
+            <span style="color:var(--color-neutral-700); cursor:grab"><svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor"><path d="M108,60A16,16,0,1,1,92,44,16,16,0,0,1,108,60Zm56,16a16,16,0,1,0-16-16A16,16,0,0,0,164,76ZM92,112a16,16,0,1,0,16,16A16,16,0,0,0,92,112Zm72,0a16,16,0,1,0,16,16A16,16,0,0,0,164,112ZM92,180a16,16,0,1,0,16,16A16,16,0,0,0,92,180Zm72,0a16,16,0,1,0,16,16A16,16,0,0,0,164,180Z"></path></svg></span>
+            <span class="mono" style="text-align:right; font-size:12px; color:var(--color-neutral-400)">3</span>
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-300)">L45_V208</span>
+            <span style="display:flex; gap:6px; flex-wrap:wrap">
+              <span style="display:flex; align-items:center; gap:5px; padding:2px 7px; border-radius:6px; background:var(--color-neutral-900)"><span class="mono" style="font-size:9px; color:var(--color-neutral-500)">E1</span><span class="mono" style="font-size:12px; color:var(--color-neutral-300)">880</span></span>
+              <span style="display:flex; align-items:center; gap:5px; padding:2px 7px; border-radius:6px; background:var(--color-neutral-900)"><span class="mono" style="font-size:9px; color:var(--color-neutral-500)">E2</span><span class="mono" style="font-size:12px; color:var(--color-neutral-300)">932</span></span>
+              <span style="display:flex; align-items:center; gap:5px; padding:2px 7px; border-radius:6px; background:var(--color-bg); box-shadow:inset 0 0 0 1px var(--color-accent)"><span class="mono" style="font-size:9px; color:var(--color-accent-300)">E3</span><span class="mono" style="font-size:11px; color:var(--color-accent-200)">chọn frame</span></span>
+              <span style="display:flex; align-items:center; gap:5px; padding:2px 7px; border-radius:6px; background:var(--color-neutral-900)"><span class="mono" style="font-size:9px; color:var(--color-neutral-500)">E4</span><span class="mono" style="font-size:12px; color:var(--color-neutral-300)">1104</span></span>
+              <span style="display:flex; align-items:center; gap:5px; padding:2px 7px; border-radius:6px; background:var(--color-neutral-900)"><span class="mono" style="font-size:9px; color:var(--color-neutral-500)">E5</span><span class="mono" style="font-size:12px; color:var(--color-neutral-300)">1180</span></span>
+            </span>
+            <span style="display:flex; align-items:center; gap:6px; font-size:11px; color:var(--color-accent-200)"><span style="width:14px; height:14px; border-radius:50%; box-shadow:inset 0 0 0 1.5px var(--color-accent); color:var(--color-accent); display:grid; place-items:center; font-size:9px">!</span>4/5 — thiếu E3</span>
+          </div>
+
+          <div style="display:grid; grid-template-columns:26px 44px 132px 1fr 148px; align-items:center; gap:10px; padding:7px 16px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+            <span style="color:var(--color-neutral-700); cursor:grab"><svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor"><path d="M108,60A16,16,0,1,1,92,44,16,16,0,0,1,108,60Zm56,16a16,16,0,1,0-16-16A16,16,0,0,0,164,76ZM92,112a16,16,0,1,0,16,16A16,16,0,0,0,92,112Zm72,0a16,16,0,1,0,16,16A16,16,0,0,0,164,112ZM92,180a16,16,0,1,0,16,16A16,16,0,0,0,92,180Zm72,0a16,16,0,1,0,16,16A16,16,0,0,0,164,180Z"></path></svg></span>
+            <span class="mono" style="text-align:right; font-size:12px; color:var(--color-neutral-400)">4</span>
+            <span class="mono" style="font-size:12px; color:var(--color-neutral-300)">L33_V077</span>
+            <span style="display:flex; gap:6px; flex-wrap:wrap">
+              <span style="display:flex; align-items:center; gap:5px; padding:2px 7px; border-radius:6px; background:var(--color-neutral-900)"><span class="mono" style="font-size:9px; color:var(--color-neutral-500)">E1</span><span class="mono" style="font-size:12px; color:var(--color-neutral-300)">2044</span></span>
+              <span style="display:flex; align-items:center; gap:5px; padding:2px 7px; border-radius:6px; background:var(--color-neutral-900)"><span class="mono" style="font-size:9px; color:var(--color-neutral-500)">E2</span><span class="mono" style="font-size:12px; color:var(--color-neutral-300)">2096</span></span>
+              <span style="display:flex; align-items:center; gap:5px; padding:2px 7px; border-radius:6px; background:var(--color-neutral-900)"><span class="mono" style="font-size:9px; color:var(--color-neutral-500)">E3</span><span class="mono" style="font-size:12px; color:var(--color-neutral-300)">2160</span></span>
+              <span style="display:flex; align-items:center; gap:5px; padding:2px 7px; border-radius:6px; background:var(--color-neutral-900)"><span class="mono" style="font-size:9px; color:var(--color-neutral-500)">E4</span><span class="mono" style="font-size:12px; color:var(--color-neutral-300)">2212</span></span>
+              <span style="display:flex; align-items:center; gap:5px; padding:2px 7px; border-radius:6px; background:var(--color-neutral-900)"><span class="mono" style="font-size:9px; color:var(--color-neutral-500)">E5</span><span class="mono" style="font-size:12px; color:var(--color-neutral-300)">2288</span></span>
+            </span>
+            <span style="display:flex; align-items:center; gap:6px; font-size:11px; color:var(--color-neutral-400)"><span style="width:14px; height:14px; border-radius:50%; background:var(--color-neutral-800); color:var(--color-neutral-100); display:grid; place-items:center; font-size:9px">✓</span>5/5 · keyframe</span>
+          </div>
+        </div>
+
+        <footer style="height:40px; flex:none; display:flex; align-items:center; gap:14px; padding:0 16px; background:var(--color-neutral-900); font-size:11px; color:var(--color-neutral-500)">
+          <span class="mono">snapshot 51de9…-p1-4-trake</span>
+          <span class="mono">events[] gửi kèm /search</span>
+          <span>collision domain chọn theo query.type — code hiện lọc bằng frame_ids.length, cần đổi</span>
+          <span style="margin-left:auto">Hạnh Trần · 21:55</span>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <div id="3f" style="display:flex; flex-direction:column; gap:12px">
+    <div style="display:flex; align-items:baseline; gap:10px; flex-wrap:wrap">
+      <span class="tag tag-outline mono">3f</span>
+      <span style="font-size:15px; font-family:var(--font-heading)">Collision — group panel, STAYER, không Auto Fix All</span>
+      <span style="font-size:12px; color:var(--color-neutral-500)">Gxxx từ <span class="mono">assignCollisionGroups</span> · STAYER theo identity, không theo rank · slot phí ≠ số nhóm</span>
+    </div>
+
+    <div style="width:1440px; height:900px; border-radius:14px; overflow:hidden; box-shadow:var(--shadow-md); background:var(--color-bg); display:flex; font-size:13px">
+
+      <nav style="width:56px; flex:none; background:var(--color-neutral-900); display:flex; flex-direction:column; align-items:center; padding:12px 0; gap:4px">
+        <img src="assets/vmars-logo-mark-transparent.png" alt="V-MARS" style="width:28px; height:28px; object-fit:contain; margin-bottom:10px">
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M40,72H216a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16Zm176,48H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Zm0,64H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-600)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM112,184a72,72,0,1,1,72-72A72.08,72.08,0,0,1,112,184Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm0,16V158.75l-26.07-26.06a16,16,0,0,0-22.63,0l-20,20-44-44a16,16,0,0,0-22.62,0L40,149.37V56ZM40,172l52-52,80,80H40Zm176,28H194.63l-36-36,20-20L216,181.38V200Z"></path></svg></div>
+        <div style="position:relative; width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-accent); background:color-mix(in srgb, var(--color-accent) 14%, transparent); box-shadow:inset 0 0 0 1px var(--color-accent)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M164,80a76,76,0,1,0,76,76A76.08,76.08,0,0,0,164,80Zm0,136a60,60,0,1,1,60-60A60.07,60.07,0,0,1,164,216ZM92,100a76,76,0,1,1,0,112A76,76,0,0,1,92,100Zm0,16a60,60,0,1,0,60,60A60.07,60.07,0,0,0,92,116Z"></path></svg><span class="mono" style="position:absolute; top:1px; right:1px; min-width:16px; padding:0 3px; border-radius:8px; background:var(--color-accent); color:var(--color-bg); font-size:9px; text-align:center">3</span></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M96,56H56A16,16,0,0,0,40,72v40a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V72A16,16,0,0,0,96,56Zm104,0H160a16,16,0,0,0-16,16v40a16,16,0,0,0,16,16h40a16,16,0,0,0,16-16V72A16,16,0,0,0,200,56ZM96,144H56a16,16,0,0,0-16,16v40a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V160A16,16,0,0,0,96,144Zm104,0H160a16,16,0,0,0-16,16v40a16,16,0,0,0,16,16h40a16,16,0,0,0,16-16V160A16,16,0,0,0,200,144Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M208,32H72A24,24,0,0,0,48,56V224a8,8,0,0,0,8,8H192a8,8,0,0,0,0-16H64a8,8,0,0,1,8-8H208a8,8,0,0,0,8-8V40A8,8,0,0,0,208,32Zm-8,160H72a23.84,23.84,0,0,0-8,1.37V56a8,8,0,0,1,8-8H200Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M224,152v56a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V152a8,8,0,0,1,16,0v56H208V152a8,8,0,0,1,16,0ZM93.66,85.66,120,59.31V152a8,8,0,0,0,16,0V59.31l26.34,26.35a8,8,0,0,0,11.32-11.32l-40-40a8,8,0,0,0-11.32,0l-40,40A8,8,0,0,0,93.66,85.66Z"></path></svg></div>
+        <div style="margin-top:auto; width:28px; height:28px; border-radius:50%; background:var(--color-neutral-800); color:var(--color-neutral-200); display:grid; place-items:center; font-size:10px">HT</div>
+      </nav>
+
+      <div style="flex:1; min-width:0; display:flex; flex-direction:column">
+
+        <header style="height:56px; flex:none; display:flex; align-items:center; gap:14px; padding:0 16px; background:var(--color-surface)">
+          <span style="font-size:16px; font-family:var(--font-heading)">Collision · <span class="mono" style="font-size:14px">p1-7</span></span>
+          <span style="font-size:12px; color:var(--color-neutral-400)">hai rank của cùng một câu trả lời bằng cùng một <span class="mono">(video_id, frame_id)</span></span>
+          <div style="margin-left:auto; display:flex; align-items:center; gap:10px">
+            <span style="display:flex; align-items:baseline; gap:5px; padding:4px 10px; border-radius:8px; background:var(--color-bg)"><span class="mono" style="font-size:15px; color:var(--color-accent-200)">4</span><span style="font-size:11px; color:var(--color-neutral-500)">slot phí</span></span>
+            <span style="display:flex; align-items:baseline; gap:5px; padding:4px 10px; border-radius:8px; background:var(--color-bg)"><span class="mono" style="font-size:15px">3</span><span style="font-size:11px; color:var(--color-neutral-500)">nhóm</span></span>
+            <button type="button" class="btn btn-primary" style="font-size:12px">Nhóm chưa giải tiếp theo (n)</button>
+          </div>
+        </header>
+
+        <div style="flex:1; min-height:0; display:flex">
+          <div style="width:290px; flex:none; display:flex; flex-direction:column; box-shadow:inset -1px 0 0 var(--color-divider)">
+            <div style="height:38px; flex:none; display:flex; align-items:center; gap:6px; padding:0 12px">
+              <div class="seg" style="flex:none">
+                <label class="seg-opt" style="padding:4px 9px; font-size:11px; color:var(--color-accent); box-shadow:inset 0 0 0 1px var(--color-accent)">Chưa giải 3</label>
+                <label class="seg-opt" style="padding:4px 9px; font-size:11px">Đã giải 2</label>
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; padding:8px 12px; background:color-mix(in srgb, var(--color-accent) 12%, transparent); box-shadow:inset 2px 0 0 var(--color-accent)">
+              <span class="mono" style="font-size:12px; color:var(--color-accent-200)">G001</span>
+              <span style="font-size:11px; color:var(--color-neutral-300)">3 rank · 1 / 2 / 12 · 1 STAYER</span>
+              <span class="mono" style="margin-left:auto; font-size:11px; color:var(--color-accent-200)">2 phí</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; padding:8px 12px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+              <span class="mono" style="font-size:12px">G002</span><span style="font-size:11px; color:var(--color-neutral-500)">2 rank · 4 / 38</span><span class="mono" style="margin-left:auto; font-size:11px; color:var(--color-neutral-500)">1 phí</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; padding:8px 12px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+              <span class="mono" style="font-size:12px">G003</span><span style="font-size:11px; color:var(--color-neutral-500)">2 rank · 19 / 61</span><span class="mono" style="margin-left:auto; font-size:11px; color:var(--color-neutral-500)">1 phí</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; padding:8px 12px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent); opacity:0.55">
+              <span class="mono" style="font-size:12px">G004</span><span style="font-size:11px; color:var(--color-neutral-500)">2 rank · đã giải 21:46</span>
+              <svg style="margin-left:auto" width="12" height="12" viewBox="0 0 256 256" fill="var(--color-neutral-400)"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"></path></svg>
+            </div>
+            <div style="margin-top:auto; padding:12px; display:flex; flex-direction:column; gap:6px">
+              <span style="font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-neutral-500)">Câu khác đang dính</span>
+              <div style="display:flex; flex-wrap:wrap; gap:5px">
+                <span class="tag tag-accent mono" style="font-size:10px">p1-7 · 3</span>
+                <span class="tag tag-accent mono" style="font-size:10px">p1-14 · 1</span>
+                <span class="tag tag-accent mono" style="font-size:10px">p1-23 · 2</span>
+              </div>
+            </div>
+          </div>
+
+          <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:14px; padding:18px 20px">
+            <div style="display:flex; align-items:flex-end; gap:14px">
+              <div>
+                <div style="display:flex; align-items:baseline; gap:10px">
+                  <span class="mono" style="font-size:22px; font-family:var(--font-heading)">G001</span>
+                  <span style="font-size:12px; color:var(--color-neutral-400)">3 rank cùng nộp <span class="mono">L30_V017 / 3010</span></span>
+                </div>
+                <div style="font-size:12px; color:var(--color-accent-200); margin-top:2px">2 trong 3 rank đang tiêu một lượt đoán vào identity đã được nộp ở rank khác.</div>
+              </div>
+              <div style="margin-left:auto; display:flex; gap:8px">
+                <button type="button" class="btn btn-secondary" style="font-size:12px">Bỏ qua nhóm này</button>
+              </div>
+            </div>
+
+            <div style="display:flex; gap:14px">
+              <div style="flex:1; display:flex; flex-direction:column; gap:9px; padding:12px; border-radius:8px; background:var(--color-surface); box-shadow:inset 0 0 0 1px var(--color-accent-700)">
+                <div style="display:flex; align-items:center; gap:8px"><span class="mono" style="font-size:15px">rank 1</span><span class="tag tag-accent" style="font-size:9px">STAYER</span></div>
+                <div style="position:relative; aspect-ratio:16/9; border-radius:6px; background:linear-gradient(160deg, var(--color-neutral-800), var(--color-bg))"><span class="mono" style="position:absolute; bottom:6px; left:8px; padding:2px 6px; border-radius:5px; background:var(--color-neutral-900); font-size:10px">A 3010 · centring</span></div>
+                <div style="font-size:11px; color:var(--color-neutral-400)">STAYER: identity đang nộp <span class="mono">(L30_V017, 2986)</span> vẫn bằng machine identity của chính nó. Reorder rank không làm mất nhãn này. Member đã bị suggestion/approval đưa sang identity khác là MOVER.</div>
+                <div class="mono" style="font-size:11px; color:var(--color-neutral-500)">M 2986 · S 3010 · A 3010</div>
+                <button type="button" class="btn btn-secondary btn-block" style="font-size:12px">Giữ identity ở đây</button>
+              </div>
+
+              <div style="flex:1; display:flex; flex-direction:column; gap:9px; padding:12px; border-radius:8px; background:var(--color-surface)">
+                <div style="display:flex; align-items:center; gap:8px"><span class="mono" style="font-size:15px">rank 2</span><span class="tag tag-outline mono" style="font-size:9px">MOVER</span></div>
+                <div style="position:relative; aspect-ratio:16/9; border-radius:6px; background:linear-gradient(160deg, var(--color-neutral-900), var(--color-bg))"><span class="mono" style="position:absolute; bottom:6px; left:8px; padding:2px 6px; border-radius:5px; background:var(--color-neutral-900); font-size:10px">3010 · trùng</span></div>
+                <div class="mono" style="font-size:11px; color:var(--color-neutral-500)">M 3010 · S — · A —</div>
+                <div style="display:flex; gap:6px">
+                  <button type="button" class="btn btn-secondary" style="flex:1; font-size:11px">Về M 3010</button>
+                  <button type="button" class="btn btn-primary" style="flex:1; font-size:11px" title="approveGroupFrame — lấy 2986 mà rank 1 đã rời">Lấy 2986</button>
+                </div>
+                <button type="button" class="btn btn-secondary btn-block" style="font-size:11px">Chọn frame khác…</button>
+              </div>
+
+              <div style="flex:1; display:flex; flex-direction:column; gap:9px; padding:12px; border-radius:8px; background:var(--color-surface)">
+                <div style="display:flex; align-items:center; gap:8px"><span class="mono" style="font-size:15px">rank 12</span><span class="tag tag-outline mono" style="font-size:9px">MOVER</span></div>
+                <div style="position:relative; aspect-ratio:16/9; border-radius:6px; background:linear-gradient(160deg, var(--color-neutral-900), var(--color-bg))"><span class="mono" style="position:absolute; bottom:6px; left:8px; padding:2px 6px; border-radius:5px; background:var(--color-neutral-900); font-size:10px">3010 · trùng</span></div>
+                <div class="mono" style="font-size:11px; color:var(--color-neutral-500)">M 3079 · S 3010 · A 3010</div>
+                <div style="display:flex; gap:6px">
+                  <button type="button" class="btn btn-primary" style="flex:1; font-size:11px">Rút approval → M 3079</button>
+                </div>
+                <button type="button" class="btn btn-secondary btn-block" style="font-size:11px">Chọn frame khác…</button>
+              </div>
+            </div>
+
+            <div style="display:flex; align-items:center; gap:10px; padding:9px 10px; border-radius:8px; background:color-mix(in srgb, var(--color-accent) 12%, transparent); box-shadow:inset 0 0 0 1px var(--color-accent-700)">
+              <svg width="14" height="14" viewBox="0 0 256 256" fill="var(--color-accent)"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm-8,56a8,8,0,0,1,16,0v56a8,8,0,0,1-16,0Zm8,104a12,12,0,1,1,12-12A12,12,0,0,1,128,184Z"></path></svg>
+              <span style="font-size:12px; color:var(--color-accent-200)">Loại một member không phải cách giải: slot vẫn bị tiêu, và <span class="mono">collisionBlockedReason</span> chặn riêng trường hợp đó. Không có Auto Fix All — mỗi nhóm là một quyết định người.</span>
+            </div>
+
+            <div style="display:flex; align-items:center; gap:10px">
+              <input class="input" placeholder="Lý do cho cả nhóm (ghi vào ledger)" style="flex:1; min-height:34px; font-size:12px">
+              <button type="button" class="btn btn-primary" style="height:34px">Ghi quyết định &amp; sang nhóm sau</button>
+            </div>
+          </div>
+        </div>
+
+        <footer style="height:40px; flex:none; display:flex; align-items:center; gap:14px; padding:0 16px; background:var(--color-neutral-900); font-size:11px; color:var(--color-neutral-500)">
+          <span class="mono">assignCollisionGroups chạy sau mỗi commit()</span>
+          <span>resolved = mọi member có identity riêng, không ai bị loại · 0 hoặc nhiều STAYER thì nói thật, không ép chọn một</span>
+          <span style="margin-left:auto">Hạnh Trần · 21:56</span>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <div id="3g" style="display:flex; flex-direction:column; gap:12px">
+    <div style="display:flex; align-items:baseline; gap:10px; flex-wrap:wrap">
+      <span class="tag tag-outline mono">3g</span>
+      <span style="font-size:15px; font-family:var(--font-heading)">Round Overview — số query động</span>
+      <span style="font-size:12px; color:var(--color-neutral-500)">total từ <span class="mono">expected_queries</span> · "locked chưa ai xem" đếm riêng · unresolved collisions · Q&amp;A missing/stale · TRAKE invalid · coverage</span>
+    </div>
+
+    <div style="width:1440px; height:900px; border-radius:14px; overflow:hidden; box-shadow:var(--shadow-md); background:var(--color-bg); display:flex; font-size:13px">
+
+      <nav style="width:56px; flex:none; background:var(--color-neutral-900); display:flex; flex-direction:column; align-items:center; padding:12px 0; gap:4px">
+        <img src="assets/vmars-logo-mark-transparent.png" alt="V-MARS" style="width:28px; height:28px; object-fit:contain; margin-bottom:10px">
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M40,72H216a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16Zm176,48H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Zm0,64H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-600)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM112,184a72,72,0,1,1,72-72A72.08,72.08,0,0,1,112,184Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm0,16V158.75l-26.07-26.06a16,16,0,0,0-22.63,0l-20,20-44-44a16,16,0,0,0-22.62,0L40,149.37V56ZM40,172l52-52,80,80H40Zm176,28H194.63l-36-36,20-20L216,181.38V200Z"></path></svg></div>
+        <div style="position:relative; width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M164,80a76,76,0,1,0,76,76A76.08,76.08,0,0,0,164,80Zm0,136a60,60,0,1,1,60-60A60.07,60.07,0,0,1,164,216ZM92,100a76,76,0,1,1,0,112A76,76,0,0,1,92,100Zm0,16a60,60,0,1,0,60,60A60.07,60.07,0,0,0,92,116Z"></path></svg><span class="mono" style="position:absolute; top:1px; right:1px; min-width:16px; padding:0 3px; border-radius:8px; background:var(--color-accent); color:var(--color-bg); font-size:9px; text-align:center">6</span></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-accent); background:color-mix(in srgb, var(--color-accent) 14%, transparent); box-shadow:inset 0 0 0 1px var(--color-accent)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M96,56H56A16,16,0,0,0,40,72v40a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V72A16,16,0,0,0,96,56Zm104,0H160a16,16,0,0,0-16,16v40a16,16,0,0,0,16,16h40a16,16,0,0,0,16-16V72A16,16,0,0,0,200,56ZM96,144H56a16,16,0,0,0-16,16v40a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V160A16,16,0,0,0,96,144Zm104,0H160a16,16,0,0,0-16,16v40a16,16,0,0,0,16,16h40a16,16,0,0,0,16-16V160A16,16,0,0,0,200,144Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M208,32H72A24,24,0,0,0,48,56V224a8,8,0,0,0,8,8H192a8,8,0,0,0,0-16H64a8,8,0,0,1,8-8H208a8,8,0,0,0,8-8V40A8,8,0,0,0,208,32Zm-8,160H72a23.84,23.84,0,0,0-8,1.37V56a8,8,0,0,1,8-8H200Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M224,152v56a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V152a8,8,0,0,1,16,0v56H208V152a8,8,0,0,1,16,0ZM93.66,85.66,120,59.31V152a8,8,0,0,0,16,0V59.31l26.34,26.35a8,8,0,0,0,11.32-11.32l-40-40a8,8,0,0,0-11.32,0l-40,40A8,8,0,0,0,93.66,85.66Z"></path></svg></div>
+        <div style="margin-top:auto; width:28px; height:28px; border-radius:50%; background:var(--color-neutral-800); color:var(--color-neutral-200); display:grid; place-items:center; font-size:10px">HT</div>
+      </nav>
+
+      <div style="flex:1; min-width:0; display:flex; flex-direction:column">
+
+        <header style="height:56px; flex:none; display:flex; align-items:center; gap:14px; padding:0 16px; background:var(--color-surface)">
+          <span style="font-size:16px; font-family:var(--font-heading)">Overview</span>
+          <span class="tag tag-neutral mono" style="font-size:10px">expected_queries 30</span>
+          <div class="seg" style="flex:none">
+            <label class="seg-opt" style="padding:5px 10px; font-size:12px; color:var(--color-accent); box-shadow:inset 0 0 0 1px var(--color-accent)">Còn việc 28</label>
+            <label class="seg-opt" style="padding:5px 10px; font-size:12px">Collision 6</label>
+            <label class="seg-opt" style="padding:5px 10px; font-size:12px">Q&amp;A 4</label>
+            <label class="seg-opt" style="padding:5px 10px; font-size:12px">TRAKE 2</label>
+            <label class="seg-opt" style="padding:5px 10px; font-size:12px">Tất cả</label>
+          </div>
+          <div style="margin-left:auto; display:flex; align-items:center; gap:10px; font-size:11px; color:var(--color-neutral-500)">
+            <span style="display:flex; align-items:center; gap:5px"><span style="width:9px; height:9px; border-radius:3px; background:var(--color-accent-400)"></span>READY</span>
+            <span style="display:flex; align-items:center; gap:5px"><span style="width:9px; height:9px; border-radius:3px; background:var(--color-accent-700)"></span>REVIEWED</span>
+            <span style="display:flex; align-items:center; gap:5px"><span style="width:9px; height:9px; border-radius:3px; box-shadow:inset 0 0 0 1.5px var(--color-accent)"></span>NEEDS_REVIEW</span>
+            <span style="display:flex; align-items:center; gap:5px"><span style="width:9px; height:9px; border-radius:3px; background:var(--color-neutral-800)"></span>NOT_SEARCHED</span>
+          </div>
+        </header>
+
+        <div style="flex:none; display:flex; gap:8px; padding:16px 16px 12px; flex-wrap:wrap">
+          <div style="display:flex; flex-direction:column; gap:2px; padding:10px 14px; border-radius:8px; background:var(--color-surface); min-width:104px"><span class="mono" style="font-size:20px; font-family:var(--font-heading)">30</span><span style="font-size:10px; letter-spacing:0.08em; text-transform:uppercase; color:var(--color-neutral-500)">Total</span></div>
+          <div style="display:flex; flex-direction:column; gap:2px; padding:10px 14px; border-radius:8px; background:var(--color-surface); min-width:104px"><span class="mono" style="font-size:20px; font-family:var(--font-heading)">18</span><span style="font-size:10px; letter-spacing:0.08em; text-transform:uppercase; color:var(--color-neutral-500)">Not searched</span></div>
+          <div style="display:flex; flex-direction:column; gap:2px; padding:10px 14px; border-radius:8px; background:var(--color-surface); min-width:104px"><span class="mono" style="font-size:20px; font-family:var(--font-heading)">1</span><span style="font-size:10px; letter-spacing:0.08em; text-transform:uppercase; color:var(--color-neutral-500)">Searching</span></div>
+          <div style="display:flex; flex-direction:column; gap:2px; padding:10px 14px; border-radius:8px; background:var(--color-surface); min-width:104px"><span class="mono" style="font-size:20px; font-family:var(--font-heading); color:var(--color-accent-200)">1</span><span style="font-size:10px; letter-spacing:0.08em; text-transform:uppercase; color:var(--color-neutral-500)">Search failed</span></div>
+          <div style="display:flex; flex-direction:column; gap:2px; padding:10px 14px; border-radius:8px; background:var(--color-surface); min-width:104px"><span class="mono" style="font-size:20px; font-family:var(--font-heading); color:var(--color-accent-200)">2</span><span style="font-size:10px; letter-spacing:0.08em; text-transform:uppercase; color:var(--color-neutral-500)">Locked · chưa ai xem</span></div>
+          <div style="display:flex; flex-direction:column; gap:2px; padding:10px 14px; border-radius:8px; background:var(--color-surface); min-width:104px"><span class="mono" style="font-size:20px; font-family:var(--font-heading); color:var(--color-accent-200)">4</span><span style="font-size:10px; letter-spacing:0.08em; text-transform:uppercase; color:var(--color-neutral-500)">Needs review</span></div>
+          <div style="display:flex; flex-direction:column; gap:2px; padding:10px 14px; border-radius:8px; background:var(--color-surface); min-width:104px"><span class="mono" style="font-size:20px; font-family:var(--font-heading)">2</span><span style="font-size:10px; letter-spacing:0.08em; text-transform:uppercase; color:var(--color-neutral-500)">Reviewed</span></div>
+          <div style="display:flex; flex-direction:column; gap:2px; padding:10px 14px; border-radius:8px; background:var(--color-surface); min-width:104px"><span class="mono" style="font-size:20px; font-family:var(--font-heading); color:var(--color-accent-400)">2</span><span style="font-size:10px; letter-spacing:0.08em; text-transform:uppercase; color:var(--color-neutral-500)">Ready</span></div>
+          <div style="display:flex; flex-direction:column; gap:2px; padding:10px 14px; border-radius:8px; background:color-mix(in srgb, var(--color-accent) 12%, transparent); box-shadow:inset 0 0 0 1px var(--color-accent-700); min-width:104px"><span class="mono" style="font-size:20px; font-family:var(--font-heading); color:var(--color-accent-200)">6</span><span style="font-size:10px; letter-spacing:0.08em; text-transform:uppercase; color:var(--color-neutral-500)">Unresolved collisions</span></div>
+          <div style="display:flex; flex-direction:column; gap:2px; padding:10px 14px; border-radius:8px; background:color-mix(in srgb, var(--color-accent) 12%, transparent); box-shadow:inset 0 0 0 1px var(--color-accent-700); min-width:104px"><span class="mono" style="font-size:20px; font-family:var(--font-heading); color:var(--color-accent-200)">4</span><span style="font-size:10px; letter-spacing:0.08em; text-transform:uppercase; color:var(--color-neutral-500)">Q&amp;A missing / stale</span></div>
+          <div style="display:flex; flex-direction:column; gap:2px; padding:10px 14px; border-radius:8px; background:color-mix(in srgb, var(--color-accent) 12%, transparent); box-shadow:inset 0 0 0 1px var(--color-accent-700); min-width:104px"><span class="mono" style="font-size:20px; font-family:var(--font-heading); color:var(--color-accent-200)">2</span><span style="font-size:10px; letter-spacing:0.08em; text-transform:uppercase; color:var(--color-neutral-500)">TRAKE invalid</span></div>
+          <div style="display:flex; flex-direction:column; gap:2px; padding:10px 14px; border-radius:8px; background:var(--color-surface); min-width:104px"><span class="mono" style="font-size:20px; font-family:var(--font-heading); color:var(--color-accent-200)">2/30</span><span style="font-size:10px; letter-spacing:0.08em; text-transform:uppercase; color:var(--color-neutral-500)">Coverage</span></div>
+        </div>
+
+        <div style="flex:none; display:flex; flex-direction:column; gap:8px; padding:0 16px 14px">
+          <span style="font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-neutral-500)">Bản đồ 30 query — bấm để mở</span>
+          <div style="display:grid; grid-template-columns:repeat(15, 1fr); gap:6px">
+            <span class="mono" style="height:36px; border-radius:5px; background:var(--color-accent-400); color:var(--color-bg); display:grid; place-items:center; font-size:11px">1</span>
+            <span class="mono" style="height:36px; border-radius:5px; background:var(--color-neutral-800); color:var(--color-neutral-400); display:grid; place-items:center; font-size:11px">2</span>
+            <span class="mono" style="height:36px; border-radius:5px; background:var(--color-neutral-800); color:var(--color-neutral-400); display:grid; place-items:center; font-size:11px">3</span>
+            <span class="mono" style="height:36px; border-radius:5px; background:var(--color-accent-700); color:var(--color-accent-100); display:grid; place-items:center; font-size:11px">4</span>
+            <span class="mono" style="height:36px; border-radius:5px; background:var(--color-neutral-800); color:var(--color-neutral-400); display:grid; place-items:center; font-size:11px">5</span>
+            <span class="mono" style="height:36px; border-radius:5px; background:var(--color-neutral-800); color:var(--color-neutral-400); display:grid; place-items:center; font-size:11px">6</span>
+            <span class="mono" style="height:36px; border-radius:5px; box-shadow:inset 0 0 0 2px var(--color-accent); background:color-mix(in srgb, var(--color-accent) 18%, transparent); color:var(--color-accent-100); display:grid; place-items:center; font-size:11px">7</span>
+            <span class="mono" style="height:36px; border-radius:5px; background:var(--color-neutral-800); color:var(--color-neutral-400); display:grid; place-items:center; font-size:11px">8</span>
+            <span class="mono" style="height:36px; border-radius:5px; background:var(--color-neutral-800); color:var(--color-neutral-400); display:grid; place-items:center; font-size:11px">9</span>
+            <span class="mono" style="height:36px; border-radius:5px; background:var(--color-neutral-800); color:var(--color-neutral-400); display:grid; place-items:center; font-size:11px">10</span>
+            <span class="mono" style="height:36px; border-radius:5px; box-shadow:inset 0 0 0 1.5px var(--color-accent); color:var(--color-accent-200); display:grid; place-items:center; font-size:11px">11</span>
+            <span class="mono" style="height:36px; border-radius:5px; background:var(--color-neutral-800); color:var(--color-neutral-400); display:grid; place-items:center; font-size:11px">12</span>
+            <span class="mono" style="height:36px; border-radius:5px; background:var(--color-neutral-800); color:var(--color-neutral-400); display:grid; place-items:center; font-size:11px">13</span>
+            <span class="mono" style="height:36px; border-radius:5px; background:var(--color-accent-700); color:var(--color-accent-100); display:grid; place-items:center; font-size:11px">14</span>
+            <span class="mono" style="height:36px; border-radius:5px; background:var(--color-neutral-800); color:var(--color-neutral-400); display:grid; place-items:center; font-size:11px">15</span>
+            <span class="mono" style="height:36px; border-radius:5px; background:var(--color-neutral-800); color:var(--color-neutral-400); display:grid; place-items:center; font-size:11px">16</span>
+            <span class="mono" style="height:36px; border-radius:5px; box-shadow:inset 0 0 0 1.5px var(--color-accent); color:var(--color-accent-200); display:grid; place-items:center; font-size:11px">17</span>
+            <span class="mono" style="height:36px; border-radius:5px; background:var(--color-neutral-800); color:var(--color-neutral-400); display:grid; place-items:center; font-size:11px">18</span>
+            <span class="mono" style="height:36px; border-radius:5px; background:var(--color-accent-400); color:var(--color-bg); display:grid; place-items:center; font-size:11px">19</span>
+            <span class="mono" style="height:36px; border-radius:5px; background:var(--color-neutral-800); color:var(--color-neutral-400); display:grid; place-items:center; font-size:11px">20</span>
+            <span class="mono" style="height:36px; border-radius:5px; background:var(--color-neutral-800); color:var(--color-neutral-400); display:grid; place-items:center; font-size:11px">21</span>
+            <span class="mono" style="height:36px; border-radius:5px; box-shadow:inset 0 0 0 1.5px var(--color-accent); color:var(--color-accent-200); display:grid; place-items:center; font-size:11px">22</span>
+            <span class="mono" style="height:36px; border-radius:5px; box-shadow:inset 0 0 0 1.5px var(--color-accent); color:var(--color-accent-200); display:grid; place-items:center; font-size:11px">23</span>
+            <span class="mono" style="height:36px; border-radius:5px; background:var(--color-neutral-800); color:var(--color-neutral-400); display:grid; place-items:center; font-size:11px">24</span>
+            <span class="mono" style="height:36px; border-radius:5px; background:var(--color-neutral-800); color:var(--color-neutral-400); display:grid; place-items:center; font-size:11px">25</span>
+            <span class="mono" style="height:36px; border-radius:5px; background:var(--color-neutral-800); color:var(--color-neutral-400); display:grid; place-items:center; font-size:11px">26</span>
+            <span class="mono" style="height:36px; border-radius:5px; background:var(--color-neutral-800); color:var(--color-neutral-400); display:grid; place-items:center; font-size:11px">27</span>
+            <span class="mono" style="height:36px; border-radius:5px; background:var(--color-neutral-800); color:var(--color-neutral-400); display:grid; place-items:center; font-size:11px">28</span>
+            <span class="mono" style="height:36px; border-radius:5px; background:var(--color-neutral-800); color:var(--color-neutral-400); display:grid; place-items:center; font-size:11px">29</span>
+            <span class="mono" style="height:36px; border-radius:5px; background:var(--color-neutral-800); color:var(--color-neutral-400); display:grid; place-items:center; font-size:11px">30</span>
+          </div>
+        </div>
+
+        <div style="flex:1; min-height:0; overflow:hidden; display:flex; flex-direction:column">
+          <div style="display:grid; grid-template-columns:76px 56px 168px 128px 132px 108px 96px 76px; align-items:center; gap:10px; padding:6px 16px; font-size:10px; letter-spacing:0.08em; text-transform:uppercase; color:var(--color-neutral-500); box-shadow:inset 0 -1px 0 var(--color-divider)">
+            <span>Query</span><span>Loại</span><span>State</span><span>Collision</span><span>Q&amp;A / TRAKE</span><span>Trong pack</span><span>Người</span><span></span>
+          </div>
+          <div style="display:grid; grid-template-columns:76px 56px 168px 128px 132px 108px 96px 76px; align-items:center; gap:10px; padding:7px 16px; background:color-mix(in srgb, var(--color-accent) 12%, transparent); box-shadow:inset 2px 0 0 var(--color-accent)">
+            <span class="mono" style="font-size:12px; color:var(--color-accent-200)">p1-7</span><span style="font-size:11px; color:var(--color-neutral-400)">kis</span>
+            <span style="font-size:11px; color:var(--color-accent-200)">NEEDS_REVIEW</span>
+            <span style="font-size:11px; color:var(--color-accent-200)">3 nhóm · 4 slot phí</span>
+            <span style="font-size:11px; color:var(--color-neutral-500)">—</span>
+            <span style="font-size:11px; color:var(--color-accent-200)">chưa</span>
+            <span style="font-size:11px; color:var(--color-neutral-400)">Hạnh</span>
+            <button type="button" class="btn btn-secondary" style="font-size:11px">Mở</button>
+          </div>
+          <div style="display:grid; grid-template-columns:76px 56px 168px 128px 132px 108px 96px 76px; align-items:center; gap:10px; padding:7px 16px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+            <span class="mono" style="font-size:12px">p1-19</span><span style="font-size:11px; color:var(--color-neutral-400)">qa</span>
+            <span style="font-size:11px; color:var(--color-accent-200)">NEEDS_REVIEW</span>
+            <span style="font-size:11px; color:var(--color-neutral-500)">không</span>
+            <span style="font-size:11px; color:var(--color-accent-200)">Q&amp;A_STALE</span>
+            <span style="font-size:11px; color:var(--color-neutral-300)">có</span>
+            <span style="font-size:11px; color:var(--color-neutral-400)">Hạnh</span>
+            <button type="button" class="btn btn-secondary" style="font-size:11px">Mở</button>
+          </div>
+          <div style="display:grid; grid-template-columns:76px 56px 168px 128px 132px 108px 96px 76px; align-items:center; gap:10px; padding:7px 16px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+            <span class="mono" style="font-size:12px">p1-4</span><span style="font-size:11px; color:var(--color-neutral-400)">trake</span>
+            <span style="display:flex; align-items:center; gap:5px; font-size:11px; color:var(--color-accent-200)">NEEDS_REVIEW <span class="tag tag-outline mono" style="font-size:9px">LOCKED</span></span>
+            <span style="font-size:11px; color:var(--color-neutral-500)">không áp dụng (trake)</span>
+            <span style="font-size:11px; color:var(--color-accent-200)">2 slot ≠ 5 frame</span>
+            <span style="font-size:11px; color:var(--color-accent-200)">chưa</span>
+            <span style="font-size:11px; color:var(--color-neutral-400)">Vũ</span>
+            <button type="button" class="btn btn-secondary" style="font-size:11px">Mở</button>
+          </div>
+          <div style="display:grid; grid-template-columns:76px 56px 168px 128px 132px 108px 96px 76px; align-items:center; gap:10px; padding:7px 16px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+            <span class="mono" style="font-size:12px">p1-22</span><span style="font-size:11px; color:var(--color-neutral-400)">trake</span>
+            <span style="font-size:11px; color:var(--color-accent-200)">SEARCH_FAILED · 0/3 arm</span>
+            <span style="font-size:11px; color:var(--color-neutral-500)">—</span>
+            <span style="font-size:11px; color:var(--color-neutral-500)">—</span>
+            <span style="font-size:11px; color:var(--color-accent-200)">chưa</span>
+            <span style="font-size:11px; color:var(--color-neutral-400)">—</span>
+            <button type="button" class="btn btn-secondary" style="font-size:11px">Search lại</button>
+          </div>
+          <div style="display:grid; grid-template-columns:76px 56px 168px 128px 132px 108px 96px 76px; align-items:center; gap:10px; padding:7px 16px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+            <span class="mono" style="font-size:12px">p1-14</span><span style="font-size:11px; color:var(--color-neutral-400)">kis</span>
+            <span style="font-size:11px; color:var(--color-neutral-300)">REVIEWED</span>
+            <span style="font-size:11px; color:var(--color-neutral-500)">0 nhóm</span>
+            <span style="font-size:11px; color:var(--color-neutral-500)">—</span>
+            <span style="font-size:11px; color:var(--color-accent-200)">chưa</span>
+            <span style="font-size:11px; color:var(--color-neutral-400)">Minh</span>
+            <button type="button" class="btn btn-secondary" style="font-size:11px">Mở</button>
+          </div>
+          <div style="display:grid; grid-template-columns:76px 56px 168px 128px 132px 108px 96px 76px; align-items:center; gap:10px; padding:7px 16px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+            <span class="mono" style="font-size:12px">p1-1</span><span style="font-size:11px; color:var(--color-neutral-400)">kis</span>
+            <span style="display:flex; align-items:center; gap:6px; font-size:11px; color:var(--color-neutral-300)"><span style="width:7px; height:7px; border-radius:50%; background:var(--color-accent-400)"></span>READY</span>
+            <span style="font-size:11px; color:var(--color-neutral-500)">0 nhóm</span>
+            <span style="font-size:11px; color:var(--color-neutral-500)">—</span>
+            <span style="font-size:11px; color:var(--color-neutral-300)">có</span>
+            <span style="font-size:11px; color:var(--color-neutral-400)">Hạnh</span>
+            <button type="button" class="btn btn-secondary" style="font-size:11px">Mở</button>
+          </div>
+        </div>
+
+        <footer style="height:40px; flex:none; display:flex; align-items:center; gap:14px; padding:0 16px; background:var(--color-neutral-900); font-size:11px; color:var(--color-neutral-500)">
+          <span>state suy ra trong workspace (server authority): ranking + approvals + collision + answers + pack</span>
+          <span class="mono">không hard-code số query</span>
+          <span style="margin-left:auto">Hạnh Trần · 21:57</span>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <div id="3h" style="display:flex; flex-direction:column; gap:12px">
+    <div style="display:flex; align-items:baseline; gap:10px; flex-wrap:wrap">
+      <span class="tag tag-outline mono">3h</span>
+      <span style="font-size:15px; font-family:var(--font-heading)">Submission, Pack &amp; Decision Ledger</span>
+      <span style="font-size:12px; color:var(--color-neutral-500)">UI chỉ trình bày phán quyết của server · config fail ⇒ MANIFEST AUTHORITY UNKNOWN ⇒ submission BLOCKED, không có fallback xanh</span>
+    </div>
+
+    <div style="width:1440px; height:900px; border-radius:14px; overflow:hidden; box-shadow:var(--shadow-md); background:var(--color-bg); display:flex; font-size:13px">
+
+      <nav style="width:56px; flex:none; background:var(--color-neutral-900); display:flex; flex-direction:column; align-items:center; padding:12px 0; gap:4px">
+        <img src="assets/vmars-logo-mark-transparent.png" alt="V-MARS" style="width:28px; height:28px; object-fit:contain; margin-bottom:10px">
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M40,72H216a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16Zm176,48H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Zm0,64H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-600)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM112,184a72,72,0,1,1,72-72A72.08,72.08,0,0,1,112,184Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm0,16V158.75l-26.07-26.06a16,16,0,0,0-22.63,0l-20,20-44-44a16,16,0,0,0-22.62,0L40,149.37V56ZM40,172l52-52,80,80H40Zm176,28H194.63l-36-36,20-20L216,181.38V200Z"></path></svg></div>
+        <div style="position:relative; width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M164,80a76,76,0,1,0,76,76A76.08,76.08,0,0,0,164,80Zm0,136a60,60,0,1,1,60-60A60.07,60.07,0,0,1,164,216ZM92,100a76,76,0,1,1,0,112A76,76,0,0,1,92,100Zm0,16a60,60,0,1,0,60,60A60.07,60.07,0,0,0,92,116Z"></path></svg><span class="mono" style="position:absolute; top:1px; right:1px; min-width:16px; padding:0 3px; border-radius:8px; background:var(--color-accent); color:var(--color-bg); font-size:9px; text-align:center">6</span></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M96,56H56A16,16,0,0,0,40,72v40a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V72A16,16,0,0,0,96,56Zm104,0H160a16,16,0,0,0-16,16v40a16,16,0,0,0,16,16h40a16,16,0,0,0,16-16V72A16,16,0,0,0,200,56ZM96,144H56a16,16,0,0,0-16,16v40a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V160A16,16,0,0,0,96,144Zm104,0H160a16,16,0,0,0-16,16v40a16,16,0,0,0,16,16h40a16,16,0,0,0,16-16V160A16,16,0,0,0,200,144Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-neutral-400)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M208,32H72A24,24,0,0,0,48,56V224a8,8,0,0,0,8,8H192a8,8,0,0,0,0-16H64a8,8,0,0,1,8-8H208a8,8,0,0,0,8-8V40A8,8,0,0,0,208,32Zm-8,160H72a23.84,23.84,0,0,0-8,1.37V56a8,8,0,0,1,8-8H200Z"></path></svg></div>
+        <div style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:var(--color-accent); background:color-mix(in srgb, var(--color-accent) 14%, transparent); box-shadow:inset 0 0 0 1px var(--color-accent)"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M224,152v56a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V152a8,8,0,0,1,16,0v56H208V152a8,8,0,0,1,16,0ZM93.66,85.66,120,59.31V152a8,8,0,0,0,16,0V59.31l26.34,26.35a8,8,0,0,0,11.32-11.32l-40-40a8,8,0,0,0-11.32,0l-40,40A8,8,0,0,0,93.66,85.66Z"></path></svg></div>
+        <div style="margin-top:auto; width:28px; height:28px; border-radius:50%; background:var(--color-neutral-800); color:var(--color-neutral-200); display:grid; place-items:center; font-size:10px">HT</div>
+      </nav>
+
+      <div style="flex:1; min-width:0; display:flex; flex-direction:column">
+
+        <header style="height:56px; flex:none; display:flex; align-items:center; gap:14px; padding:0 16px; background:var(--color-surface)">
+          <span style="font-size:16px; font-family:var(--font-heading)">Submission</span>
+          <span style="font-size:12px; color:var(--color-neutral-400)">chỉ một máy upload; máy khác chia sẻ pack sang</span>
+          <div style="margin-left:auto; display:flex; align-items:center; gap:10px">
+            <input class="input" value="Hạnh Trần" style="width:130px; min-height:32px; font-size:12px">
+            <button type="button" class="btn btn-secondary" style="font-size:12px">↓ Chia sẻ pack</button>
+            <button type="button" class="btn btn-secondary" style="font-size:12px">↑ Nhập pack</button>
+          </div>
+        </header>
+
+        <div style="flex:1; min-height:0; display:flex">
+
+          <div style="width:520px; flex:none; display:flex; flex-direction:column; gap:12px; padding:16px; box-shadow:inset -1px 0 0 var(--color-divider)">
+            <div style="display:flex; align-items:baseline; gap:10px">
+              <span style="font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-neutral-500)">Pack</span>
+              <span class="mono" style="font-size:12px; color:var(--color-neutral-400)">2 / 30 query</span>
+              <button type="button" class="btn btn-ghost" style="margin-left:auto; font-size:11px">Xóa pack</button>
+            </div>
+            <div style="height:6px; border-radius:3px; background:var(--color-neutral-800); overflow:hidden"><div style="width:7%; height:100%; background:var(--color-accent)"></div></div>
+
+            <div style="display:flex; flex-direction:column">
+              <div style="display:grid; grid-template-columns:70px 52px 56px 1fr 60px; align-items:center; gap:8px; padding:6px 4px; font-size:10px; letter-spacing:0.08em; text-transform:uppercase; color:var(--color-neutral-500); box-shadow:inset 0 -1px 0 var(--color-divider)">
+                <span>Query</span><span>Loại</span><span>Slot</span><span>Duyệt lúc</span><span></span>
+              </div>
+              <div style="display:grid; grid-template-columns:70px 52px 56px 1fr 60px; align-items:center; gap:8px; padding:7px 4px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+                <span class="mono" style="font-size:12px">p1-1</span><span style="font-size:11px; color:var(--color-neutral-400)">kis</span><span class="mono" style="font-size:11px; color:var(--color-neutral-400)">100</span>
+                <span style="font-size:11px; color:var(--color-neutral-400)">21:12 · Hạnh</span>
+                <button type="button" class="btn btn-secondary" style="font-size:11px">Bỏ</button>
+              </div>
+              <div style="display:grid; grid-template-columns:70px 52px 56px 1fr 60px; align-items:center; gap:8px; padding:7px 4px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+                <span class="mono" style="font-size:12px">p1-19</span><span style="font-size:11px; color:var(--color-neutral-400)">qa</span><span class="mono" style="font-size:11px; color:var(--color-neutral-400)">100</span>
+                <span style="font-size:11px; color:var(--color-accent-200)">21:41 · Minh (nhập vào)</span>
+                <button type="button" class="btn btn-secondary" style="font-size:11px">Bỏ</button>
+              </div>
+            </div>
+
+            <div style="display:flex; align-items:center; gap:10px; padding:9px 10px; border-radius:8px; background:color-mix(in srgb, var(--color-accent) 12%, transparent); box-shadow:inset 0 0 0 1px var(--color-accent-700)">
+              <span style="font-size:12px; color:var(--color-accent-200)"><span class="mono">p1-19</span> có hai bản duyệt (bạn 21:53 · Minh 21:41) — đang giữ bản của bạn.</span>
+              <button type="button" class="btn btn-secondary" style="margin-left:auto; font-size:11px">Lấy bản Minh</button>
+            </div>
+
+            <div style="height:1px; background:var(--color-divider)"></div>
+
+            <div style="display:flex; flex-direction:column; gap:9px">
+              <span style="font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-neutral-500)">Manifest &amp; đóng gói</span>
+              <div style="display:flex; align-items:center; gap:8px">
+                <span style="font-size:11px; color:var(--color-neutral-500); width:64px; flex:none">manifest</span>
+                <input class="input mono" value="data/eval/query_manifest_btc.jsonl" style="flex:1; min-height:30px; font-size:11px">
+              </div>
+              <div style="display:flex; align-items:center; gap:10px; font-size:11px; color:var(--color-neutral-400)">
+                <span style="display:flex; align-items:center; gap:6px"><svg width="11" height="11" viewBox="0 0 256 256" fill="var(--color-neutral-400)"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"></path></svg>authority từ <span class="mono">/api/aic/config</span> · official · 30 query</span>
+                <span class="mono">sha 2b90ee41c7aa…</span>
+              </div>
+              <div style="display:flex; align-items:flex-start; gap:8px; padding:7px 9px; border-radius:8px; background:var(--color-bg); box-shadow:inset 0 0 0 1px var(--color-divider); font-size:11px; color:var(--color-neutral-400)">
+                <span class="mono" style="flex:none; color:var(--color-accent-200)">config fail ⇒</span>
+                <span>MANIFEST AUTHORITY UNKNOWN — Freeze/Pack bị chặn. Giá trị compiled-in chỉ hiện dưới dạng diagnostic, không bao giờ làm đèn official xanh.</span>
+              </div>
+              <label style="display:flex; align-items:center; gap:8px; font-size:12px"><input type="checkbox" checked style="accent-color:var(--color-accent)">require complete coverage</label>
+              <label style="display:flex; align-items:center; gap:8px; font-size:12px"><input type="checkbox" style="accent-color:var(--color-accent)">debug export (gói không bao giờ upload-ready)</label>
+              <button type="button" class="btn btn-primary btn-block" disabled style="height:38px; opacity:0.45; cursor:not-allowed">Freeze + Pack + Validate</button>
+              <div style="font-size:11px; color:var(--color-accent-200)">Bị chặn: coverage 2/30 · 6 nhóm va chạm chưa giải · 4 câu Q&amp;A thiếu/stale · 2 câu TRAKE invalid · 1 slot decoded trong round mapped-only.</div>
+            </div>
+          </div>
+
+          <div style="flex:1; min-width:0; display:flex; flex-direction:column">
+
+            <div style="flex:none; display:flex; flex-direction:column; gap:10px; padding:16px 16px 12px">
+              <div style="display:flex; align-items:center; gap:10px">
+                <span style="font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-neutral-500)">Kết quả lần đóng gói trước</span>
+                <span class="tag tag-accent" style="font-size:10px">NOT UPLOAD-READY</span>
+                <span style="font-size:11px; color:var(--color-neutral-500); margin-left:auto">mọi ô dưới đây đọc thẳng từ <span class="mono">AicExportResponse</span></span>
+              </div>
+              <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:10px">
+                <div style="display:flex; flex-direction:column; gap:5px; padding:11px; border-radius:8px; background:var(--color-surface)">
+                  <span style="font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-neutral-500)">Manifest identity</span>
+                  <span class="mono" style="font-size:11px; color:var(--color-neutral-300)">query_manifest_btc.jsonl</span>
+                  <span class="mono" style="font-size:11px; color:var(--color-neutral-400)">manifest_sha256 2b90ee41…</span>
+                  <span style="font-size:11px; color:var(--color-neutral-400)">official ✓ · expected 30 · trong pack 2</span>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:5px; padding:11px; border-radius:8px; background:var(--color-surface)">
+                  <span style="font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-neutral-500)">Coverage</span>
+                  <span style="font-size:12px; color:var(--color-accent-200)">coverage_ok = false</span>
+                  <span class="mono" style="font-size:11px; color:var(--color-neutral-400)">missing_queries 28</span>
+                  <span class="mono" style="font-size:11px; color:var(--color-neutral-500)">p1-2, p1-3, p1-4, p1-5 …</span>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:5px; padding:11px; border-radius:8px; background:var(--color-surface)">
+                  <span style="font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-neutral-500)">Artifact</span>
+                  <span class="mono" style="font-size:11px; color:var(--color-neutral-300)">2 file · 200 dòng</span>
+                  <span class="mono" style="font-size:11px; color:var(--color-neutral-400)">zip_sha256 7f31c9a0b4e2…</span>
+                  <span class="mono" style="font-size:11px; color:var(--color-neutral-400)">debug_export = false</span>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:5px; padding:11px; border-radius:8px; background:var(--color-surface)">
+                  <span style="font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-neutral-500)">Validator BTC</span>
+                  <span style="font-size:12px; color:var(--color-neutral-300)">validator_valid = true</span>
+                  <span class="mono" style="font-size:11px; color:var(--color-neutral-400)">0 error · 3 warning</span>
+                  <span style="font-size:11px; color:var(--color-neutral-500)">warning: 3 slot không có keyframe trên máy</span>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:5px; padding:11px; border-radius:8px; background:var(--color-surface)">
+                  <span style="font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-neutral-500)">Profile nội bộ</span>
+                  <span style="font-size:12px; color:var(--color-accent-200)">ranked_valid = false</span>
+                  <span class="mono" style="font-size:11px; color:var(--color-neutral-400)">1 error · row 118 · frame_ids</span>
+                  <span style="font-size:11px; color:var(--color-neutral-500)">TRAKE tuple 4/5 — sửa ở 3e</span>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:5px; padding:11px; border-radius:8px; background:var(--color-surface)">
+                  <span style="font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-neutral-500)">Provenance</span>
+                  <span class="mono" style="font-size:11px; color:var(--color-neutral-400)">reviewed sha 41c0ab77e2d5…</span>
+                  <span class="mono" style="font-size:11px; color:var(--color-neutral-400)">snapshot / query: 2 khớp</span>
+                  <span class="mono" style="font-size:11px; color:var(--color-accent-200)">picked_frame_ids: 1 slot — vi phạm mapped-only</span>
+                  <span class="mono" style="font-size:11px; color:var(--color-neutral-400)">retrieval profile: Round 1 Baseline</span>
+                </div>
+              </div>
+            </div>
+
+            <div style="flex:none; display:flex; align-items:center; gap:10px; padding:0 16px 10px">
+              <span style="font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-neutral-500)">Decision Ledger</span>
+              <span style="font-size:11px; color:var(--color-neutral-500)">append-only · mỗi thay đổi đi kèm nguồn và lý do</span>
+              <button type="button" class="btn btn-ghost" style="margin-left:auto; font-size:11px">Xuất ledger .csv</button>
+            </div>
+
+            <div style="flex:1; min-height:0; overflow:hidden; display:flex; flex-direction:column; padding:0 16px 16px">
+              <div style="display:grid; grid-template-columns:50px 62px 44px 136px 128px 1fr; align-items:center; gap:10px; padding:6px 4px; font-size:10px; letter-spacing:0.08em; text-transform:uppercase; color:var(--color-neutral-500); box-shadow:inset 0 -1px 0 var(--color-divider)">
+                <span>Giờ</span><span>Query</span><span>Rank</span><span>Thay đổi</span><span>Nguồn</span><span>Lý do</span>
+              </div>
+              <div style="display:grid; grid-template-columns:50px 62px 44px 136px 128px 1fr; align-items:center; gap:10px; padding:7px 4px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+                <span class="mono" style="font-size:11px; color:var(--color-neutral-400)">21:56</span><span class="mono" style="font-size:11px">p1-7</span><span class="mono" style="font-size:11px">2</span>
+                <span class="mono" style="font-size:11px; color:var(--color-accent-200)">A 3010 → 2986</span>
+                <span style="font-size:11px; color:var(--color-neutral-400)">group_reassignment</span>
+                <span style="font-size:11px; color:var(--color-neutral-400)">nhường identity cho rank 1 (STAYER), G001</span>
+              </div>
+              <div style="display:grid; grid-template-columns:50px 62px 44px 136px 128px 1fr; align-items:center; gap:10px; padding:7px 4px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+                <span class="mono" style="font-size:11px; color:var(--color-neutral-400)">21:53</span><span class="mono" style="font-size:11px">p1-19</span><span class="mono" style="font-size:11px">—</span>
+                <span class="mono" style="font-size:11px; color:var(--color-neutral-300)">answer confirmed</span>
+                <span style="font-size:11px; color:var(--color-neutral-400)">human · frame 3010</span>
+                <span style="font-size:11px; color:var(--color-neutral-400)">xác nhận lại sau khi rank 1 đổi frame</span>
+              </div>
+              <div style="display:grid; grid-template-columns:50px 62px 44px 136px 128px 1fr; align-items:center; gap:10px; padding:7px 4px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+                <span class="mono" style="font-size:11px; color:var(--color-neutral-400)">21:44</span><span class="mono" style="font-size:11px">p1-19</span><span class="mono" style="font-size:11px">1</span>
+                <span class="mono" style="font-size:11px; color:var(--color-neutral-300)">A — → 3010</span>
+                <span style="font-size:11px; color:var(--color-neutral-400)">center_suggestion</span>
+                <span style="font-size:11px; color:var(--color-neutral-400)">nhạc cụ vào giữa khung</span>
+              </div>
+              <div style="display:grid; grid-template-columns:50px 62px 44px 136px 128px 1fr; align-items:center; gap:10px; padding:7px 4px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+                <span class="mono" style="font-size:11px; color:var(--color-neutral-400)">21:38</span><span class="mono" style="font-size:11px">p1-7</span><span class="mono" style="font-size:11px">6</span>
+                <span class="mono" style="font-size:11px; color:var(--color-neutral-300)">A 2210 → 2246</span>
+                <span style="font-size:11px; color:var(--color-neutral-400)">decoded_manual</span>
+                <span style="font-size:11px; color:var(--color-neutral-400)">frame giải mã rõ mặt người biểu diễn</span>
+              </div>
+              <div style="display:grid; grid-template-columns:50px 62px 44px 136px 128px 1fr; align-items:center; gap:10px; padding:7px 4px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+                <span class="mono" style="font-size:11px; color:var(--color-neutral-400)">21:33</span><span class="mono" style="font-size:11px">p1-7</span><span class="mono" style="font-size:11px">5</span>
+                <span class="mono" style="font-size:11px; color:var(--color-neutral-300)">exclude slot</span>
+                <span style="font-size:11px; color:var(--color-neutral-400)">human</span>
+                <span style="font-size:11px; color:var(--color-neutral-400)">sai tiết mục — đàn piano</span>
+              </div>
+              <div style="display:grid; grid-template-columns:50px 62px 44px 136px 128px 1fr; align-items:center; gap:10px; padding:7px 4px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+                <span class="mono" style="font-size:11px; color:var(--color-neutral-400)">21:31</span><span class="mono" style="font-size:11px">p1-7</span><span class="mono" style="font-size:11px">—</span>
+                <span class="mono" style="font-size:11px; color:var(--color-accent-200)">MACHINE LOCK</span>
+                <span style="font-size:11px; color:var(--color-neutral-400)">machine · snapshot 4c07b…</span>
+                <span style="font-size:11px; color:var(--color-neutral-400)">100 slot đóng băng · profile Round 1 Baseline · không degraded</span>
+              </div>
+              <div style="display:grid; grid-template-columns:50px 62px 44px 136px 128px 1fr; align-items:center; gap:10px; padding:7px 4px; box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--color-text) 7%, transparent)">
+                <span class="mono" style="font-size:11px; color:var(--color-neutral-400)">21:14</span><span class="mono" style="font-size:11px">p1-1</span><span class="mono" style="font-size:11px">—</span>
+                <span class="mono" style="font-size:11px; color:var(--color-neutral-300)">pack add</span>
+                <span style="font-size:11px; color:var(--color-neutral-400)">human · Hạnh</span>
+                <span style="font-size:11px; color:var(--color-neutral-400)">mọi gate đạt, đánh dấu READY</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <footer style="height:40px; flex:none; display:flex; align-items:center; gap:14px; padding:0 16px; background:var(--color-neutral-900); font-size:11px; color:var(--color-neutral-500)">
+          <span>workspace = authority phía server · frontend không tự tính official/provenance/validator</span>
+          <span class="mono">upload_ready là field duy nhất được phép hành động</span>
+          <span style="margin-left:auto">Hạnh Trần · 21:58</span>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+</section>
+</x-dc>
+</body>
+</html>

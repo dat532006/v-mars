@@ -44,6 +44,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from backend.aic.console import ensure_utf8_console  # noqa: E402
+
+# See console.ensure_utf8_console's docstring: Windows console streams default
+# to a legacy codepage that crashes on non-ASCII text — this module's own
+# subcommand help carries U+2194, so the crash lands before any work at all.
+ensure_utf8_console()
+
 from backend.aic.frames import (  # noqa: E402
     VIDEO_DIR_ENV,
     FrameProbeError,
@@ -53,6 +60,7 @@ from backend.aic.frames import (  # noqa: E402
     video_root,
 )
 from backend.aic.keyframe_map import DEFAULT_MAP_KEYFRAMES_DIR  # noqa: E402
+from backend.aic.keyframes import KEYFRAME_DIR_ENV  # noqa: E402
 
 #: Exit codes. 2 means "could not measure", which is not 1 ("measured, failed").
 EXIT_OK = 0
@@ -163,6 +171,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
                     search_radius=args.search_radius,
                     root=args.video_root,
                     map_dir=args.map_dir,
+                    keyframes_root=args.keyframes_root,
                 )
             except FrameProbeError as exc:
                 blocked.append(f"{video_id} n={n}: {exc}")
@@ -241,6 +250,14 @@ def main(argv: list[str] | None = None) -> int:
         type=int,
         default=3,
         help="distinct fps required for the gate to count as complete",
+    )
+    p_verify.add_argument(
+        "--keyframes-root",
+        default=None,
+        help=f"directory holding <video_id>/<n:03d>.jpg; overrides ${KEYFRAME_DIR_ENV} "
+        "(default data/keyframes). The BTC archive is ~200 GB and lives outside the "
+        "checkout, so without this the gate can only ever report BLOCKED on a machine "
+        "that keeps it on another drive.",
     )
     _add_common(p_verify)
     p_verify.set_defaults(func=cmd_verify)

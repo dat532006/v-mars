@@ -1,1211 +1,400 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AIC_API_BASE_URL, aicConfig, aicExport, aicSearch, aicStatus } from "./api";
-import type { ExportAnswer } from "./api";
-import FrameReviewPanel from "./components/FrameReviewPanel";
-import SlotRow from "./components/SlotRow";
-import { slotsToAnswers } from "./framePick";
-import { buildPack, mergePack, packFilename, parsePack } from "./packFile";
-import {
-  OFFICIAL_MANIFEST,
-  englishToSend,
-  exportBlockedReason,
-  isStaleAutoEnglish,
-  manifestBlockedReason,
-  normalisePath,
-} from "./exportGate";
-import {
-  putReviewed,
-  readReviewed,
-  removeReviewed,
-  toExportQueries,
-  type ReviewedQuery,
-} from "./reviewedStore";
-import { useOperatorRanking } from "./useOperatorRanking";
-import type {
-  AicConfig,
-  AicExportResponse,
-  AicQueryType,
-  AicSearchResponse,
-  AicStatus,
-} from "./types";
-
-const ALL_ARMS = ["arm1", "arm2", "arm3"];
-/** Where this browser remembers which operator is sitting at it (C2). */
-const OPERATOR_NAME_KEY = "vmars.aic.operator";
-// One source of truth with the gate that checks it: a second copy of this
-// string is a second thing to forget to change.
-const DEFAULT_MANIFEST = OFFICIAL_MANIFEST;
-
 /**
- * What the last successful search was run with. Compared field-by-field against
- * the live form so an edit to *any* of it disables export: the ranked list on
- * screen answers the old query, and exporting it under the new one is R01 with
- * extra steps.
+ * The AIC operator console — shell.
+ *
+ * Layout is fixed and the chrome never moves: a 56px rail of screens, a 56px
+ * header that always shows *which query is open and what it asks*, a two-row
+ * gate strip, the screen itself, and a 40px footer. On a competition evening
+ * the operator's eyes go to the same three places every time; a layout that
+ * reflows when a banner appears costs a second per query and a hundred queries
+ * of confidence.
+ *
+ * The shell owns four things and nothing else:
+ *
+ * 1. **Which screen is showing.**
+ * 2. **The gate strip**, computed from `gateLights` for the open query, so the
+ *    reason a query cannot be packed is on screen while it is being reviewed
+ *    rather than discovered at Freeze.
+ * 3. **The keyboard workflow.** Every key maps to a `useWorkspace` action; none
+ *    of them writes state the server does not see.
+ * 4. **Connection honesty.** When the API is unreachable the header says so and
+ *    the screens go read-only — a console that keeps accepting clicks into a
+ *    dead socket is how an evening's decisions disappear.
  */
-interface SearchIdentity {
-  snapshotId: string;
-  queryId: string;
-  queryType: AicQueryType;
-  queryVi: string;
-  queryEn: string;
-  events: string;
-  arms: string;
-  k: number;
-}
 
-/** TRAKE: one event description per line, blank lines ignored. */
-function parseEvents(raw: string): string[] {
-  return raw
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line !== "");
-}
+import { useCallback, useEffect, useMemo, useState } from "react";
+import "./console.css";
+import { GateChip, Icon, Num } from "./components/ConsoleBits";
+import { ICONS } from "./components/icons";
+import { blockingSentence, gateLights, gateScore } from "./queryGates";
+import CollisionScreen from "./screens/CollisionScreen";
+import LedgerScreen from "./screens/LedgerScreen";
+import OverviewScreen from "./screens/OverviewScreen";
+import ReviewScreen from "./screens/ReviewScreen";
+import SubmissionScreen from "./screens/SubmissionScreen";
+import WorkspaceScreen from "./screens/WorkspaceScreen";
+import { useWorkspace } from "./useWorkspace";
+import { AIC_API_BASE_URL } from "./api";
 
-const HELP_ROWS: [string, string][] = [
-  ["j / ↓", "focus next candidate"],
-  ["k / ↑", "focus previous candidate"],
-  ["t", "promote focused candidate to rank 1"],
-  ["Shift+↑ / Shift+↓", "nudge focused candidate one rank"],
-  ["x", "exclude / restore focused candidate"],
-  ["o", "open focused moment on YouTube"],
-  ["g / G", "jump to first / last"],
-  ["/", "focus the Vietnamese query box"],
-  ["Enter (in query box)", "run search"],
-  ["a", "add this reviewed order to the pack"],
-  ["e", "export reviewed order → official ZIP"],
-  ["r", "reset to the engine's order"],
-  ["?", "toggle this help"],
+type ScreenId = "workspace" | "review" | "collision" | "overview" | "ledger" | "submission";
+
+const SCREENS: { id: ScreenId; label: string; icon: string; hint: string }[] = [
+  { id: "workspace", label: "Round", icon: ICONS.list, hint: "1 — nhập / import query, vòng đời" },
+  { id: "review", label: "Review", icon: ICONS.search, hint: "2 — search, LOCK, duyệt frame" },
+  { id: "collision", label: "Va chạm", icon: ICONS.collision, hint: "3 — hai rank cùng một frame" },
+  { id: "overview", label: "Tổng quan", icon: ICONS.grid, hint: "4 — cả vòng, còn việc gì" },
+  { id: "ledger", label: "Sổ", icon: ICONS.ledger, hint: "5 — mọi quyết định đã ghi" },
+  { id: "submission", label: "Nộp bài", icon: ICONS.package, hint: "6 — freeze, pack, validate" },
+];
+
+const HELP: [string, string][] = [
+  ["1 – 6", "chuyển màn"],
+  ["j / k · ↓ / ↑", "chuyển dòng đang xem"],
+  ["Shift+↓ / Shift+↑", "đẩy dòng xuống / lên một bậc"],
+  ["t", "đưa dòng lên rank 1"],
+  ["x", "loại / khôi phục dòng"],
+  ["a", "duyệt frame của máy (M)"],
+  ["s", "nhận đề xuất centring (S)"],
+  ["u", "rút approval"],
+  ["g / G", "về đầu / cuối danh sách"],
+  ["[ / ]", "query trước / sau"],
+  ["?", "bật tắt bảng phím"],
 ];
 
 function isTypingTarget(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   if (!el) return false;
-  const tag = el.tagName;
-  return tag === "INPUT" || tag === "TEXTAREA" || el.isContentEditable;
+  return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable;
 }
 
 export default function AicOperatorApp() {
-  const [queryVi, setQueryVi] = useState("");
-  const [queryEn, setQueryEn] = useState("");
-  const [queryId, setQueryId] = useState("q101");
-  const [queryType, setQueryType] = useState<AicQueryType>("kis");
-  /**
-   * Q&A answers **per query id**, not one box for the whole session.
-   *
-   * As a single string it survived every query change: reviewing q101, typing
-   * its answer, then moving to q102 left q101's answer in the box, and it was
-   * the string that got exported for q102 — a wrong answer on frames that may
-   * have been perfect. Keyed like this, going back to q101 also gets its answer
-   * back instead of a blank.
-   */
-  const [answers, setAnswers] = useState<Record<string, string>>({});
-  /**
-   * Which Vietnamese text produced the English now in the box, or null when a
-   * human typed it. The English field is shared between "what the operator
-   * wrote" and "what the NMT returned", and without this the difference is
-   * invisible: editing only the Vietnamese re-ran the search with the previous
-   * query's English, and the backend then cached that pair as ground truth.
-   */
-  const [autoEnFor, setAutoEnFor] = useState<string | null>(null);
-  const [eventsText, setEventsText] = useState("");
-  const [arms, setArms] = useState<string[]>(ALL_ARMS);
-  const [k, setK] = useState(3);
-  const [allowNmt, setAllowNmt] = useState(false);
-  const [manifestPath, setManifestPath] = useState(DEFAULT_MANIFEST);
-  const [requireComplete, setRequireComplete] = useState(true);
-  /**
-   * "This pack is not being judged against the official manifest, and I know."
-   *
-   * Off by default and never remembered: the operator has to say it again for
-   * every debug export, because the state that makes a submission unsafe must
-   * not be the state the tool boots into (R4-01).
-   */
-  const [debugExport, setDebugExport] = useState(false);
-
-  const [response, setResponse] = useState<AicSearchResponse | null>(null);
-  const [status, setStatus] = useState<AicStatus | null>(null);
-  /**
-   * R5-02: the official-manifest identity from `GET /api/aic/config`, fetched
-   * once at mount. `null` before it resolves *and* if it fails — both cases
-   * fall back to the compiled-in `OFFICIAL_MANIFEST` below, with a banner
-   * (`configFetchFailed`) only for the failure case so a slow-but-successful
-   * fetch doesn't flash a warning for no reason.
-   */
-  const [serverConfig, setServerConfig] = useState<AicConfig | null>(null);
-  const [configFetchFailed, setConfigFetchFailed] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [exporting, setExporting] = useState(false);
-  const [exportResult, setExportResult] = useState<AicExportResponse | null>(null);
+  const ctrl = useWorkspace();
+  const [screen, setScreen] = useState<ScreenId>("workspace");
   const [showHelp, setShowHelp] = useState(false);
-  const [lastLatencyMs, setLastLatencyMs] = useState<number | null>(null);
-  const [lastSearch, setLastSearch] = useState<SearchIdentity | null>(null);
-  // Lazy initialiser, not an effect: the pack is read once at mount and
-  // `react-hooks/set-state-in-effect` is right that an effect would be a
-  // cascading render for no reason.
-  const [pack, setPack] = useState<ReviewedQuery[]>(() => readReviewed(window.localStorage));
-  const [assembling, setAssembling] = useState(false);
-  /** A pack write did not reach localStorage — see `ReviewedWrite.persisted`. */
-  const [packUnsaved, setPackUnsaved] = useState(false);
-  /**
-   * Who is at this keyboard (C2). Remembered per browser and written into any
-   * pack this machine shares, so a merged pack can say where each query came
-   * from. Free text — it names a seat, it does not authenticate anyone.
-   */
-  const [operatorName, setOperatorName] = useState(
-    () => window.localStorage.getItem(OPERATOR_NAME_KEY) ?? "",
-  );
-  /** Result of the last pack import/share, shown next to the buttons. */
-  const [packImportNote, setPackImportNote] = useState("");
-  /** An imported file whose conflicts the operator has not resolved yet. */
-  const [pendingPack, setPendingPack] = useState<File | null>(null);
 
-  const ranking = useOperatorRanking(queryId, queryType);
-  const queryRef = useRef<HTMLTextAreaElement | null>(null);
-  const listRef = useRef<HTMLUListElement | null>(null);
-  // Monotonic search counter: a slow response for the query the operator has
-  // already moved on from must not overwrite the list they are looking at now.
-  const searchSeq = useRef(0);
+  const { view, selected } = ctrl;
 
-  useEffect(() => {
-    aicStatus().then(setStatus).catch(() => setStatus(null));
-  }, []);
-
-  useEffect(() => {
-    aicConfig()
-      .then((cfg) => {
-        setServerConfig(cfg);
-        setConfigFetchFailed(false);
-      })
-      .catch(() => {
-        // Falls back to the compiled-in OFFICIAL_MANIFEST below. That constant
-        // can go stale the moment an operator repoints AIC_OFFICIAL_MANIFEST
-        // (R5-02) — this banner is so a fetch failure doesn't silently mean
-        // "trust the old value".
-        setServerConfig(null);
-        setConfigFetchFailed(true);
-      });
-  }, []);
-
-  /**
-   * The manifest identity actually gated on right now. Server value when the
-   * fetch succeeded; the shipped default otherwise — see `configFetchFailed`
-   * for whether that fallback is because the fetch is still in flight (fine)
-   * or because it failed (banner below).
-   */
-  const officialManifest = serverConfig?.official_manifest ?? OFFICIAL_MANIFEST;
-
-  const events = useMemo(() => parseEvents(eventsText), [eventsText]);
-
-  /** The answer for the query in the boxes right now. */
-  const answerText = answers[queryId] ?? "";
-  const setAnswerText = useCallback(
-    (value: string) => setAnswers((prev) => ({ ...prev, [queryId]: value })),
-    [queryId],
-  );
-  /**
-   * The English in the box was machine-produced for a *different* Vietnamese
-   * text. Sending it would search the new query with the old query's vector on
-   * two of the three arms.
-   */
-  const staleEnglish = isStaleAutoEnglish(autoEnFor, queryVi);
-
-  const runSearch = useCallback(async () => {
-    if (queryType === "trake" ? events.length < 2 : !queryVi.trim() && !queryEn.trim()) return;
-    const seq = searchSeq.current + 1;
-    searchSeq.current = seq;
-    setLoading(true);
-    setError("");
-    setExportResult(null);
-    const started = performance.now();
-    try {
-      const data = await aicSearch({
-        queryVi,
-        // Auto-filled English for the *previous* Vietnamese text is dropped
-        // rather than sent: the server re-translates (or says it cannot), which
-        // is always better than searching with a translation of another query.
-        queryEn: englishToSend(queryEn, autoEnFor, queryVi),
-        queryId,
-        queryType,
-        arms,
-        k,
-        top: 100,
-        allowNmt,
-        events,
-      });
-      // A newer search was fired while this one was in flight: drop this
-      // response entirely rather than paint it over the newer query's list.
-      if (seq !== searchSeq.current) return;
-      setResponse(data);
-      // Identity comes from the response, so the list is labelled with the
-      // query it was actually run for — not with whatever the boxes say now.
-      ranking.load(data.results, {
-        queryId: data.query_id,
-        queryType: data.query_type,
-        snapshotId: data.snapshot_id,
-      });
-      setLastSearch({
-        snapshotId: data.snapshot_id,
-        queryId: data.query_id,
-        queryType: data.query_type,
-        // TRAKE's identity is its event list, which the server echoes back
-        // newline-joined in query_vi.
-        queryVi: data.query_type === "trake" ? "" : data.query_vi,
-        queryEn: data.query_en,
-        events: events.join("\n"),
-        arms: [...arms].sort().join(","),
-        k,
-      });
-      setLastLatencyMs(Math.round(performance.now() - started));
-      if (queryType !== "trake" && (staleEnglish || !queryEn)) {
-        // Mirror whatever the server actually used — including the empty string
-        // when translation was unavailable. Leaving the previous query's
-        // English on screen would misreport what this ranking was built from.
-        setQueryEn(data.query_en);
-        setAutoEnFor(data.query_en ? data.query_vi : null);
-      }
-    } catch (err) {
-      if (seq !== searchSeq.current) return;
-      const detail =
-        (err as { response?: { data?: { detail?: string } }; message?: string })?.response
-          ?.data?.detail ?? (err as Error)?.message;
-      setError(String(detail ?? "search failed"));
-    } finally {
-      if (seq === searchSeq.current) setLoading(false);
-    }
-  }, [
-    queryVi,
-    queryEn,
-    autoEnFor,
-    staleEnglish,
-    queryId,
-    queryType,
-    arms,
-    k,
-    allowNmt,
-    events,
-    ranking,
-  ]);
-
-  /**
-   * The query changed after the search that produced the list on screen. Not
-   * the same thing as `ranking.stale` (which is a query id/type mismatch): this
-   * catches an edited query text, a toggled arm or a changed k.
-   */
-  const searchDrift = useMemo(() => {
-    if (lastSearch === null) return false;
-    return (
-      lastSearch.queryId !== queryId ||
-      lastSearch.queryType !== queryType ||
-      (queryType !== "trake" && lastSearch.queryVi !== queryVi.trim()) ||
-      (queryType !== "trake" && lastSearch.queryEn !== queryEn.trim()) ||
-      lastSearch.events !== events.join("\n") ||
-      lastSearch.arms !== [...arms].sort().join(",") ||
-      lastSearch.k !== k
-    );
-  }, [lastSearch, queryId, queryType, queryVi, queryEn, events, arms, k]);
-
-  /** Applies to any export, single or assembled — see `exportGate.ts`. */
-  const manifestBlocked = manifestBlockedReason(
-    requireComplete,
-    manifestPath,
-    debugExport,
-    officialManifest,
-  );
-
-  /** The Q&A answer belonging to the list on screen, which is what gets exported. */
-  const ownerAnswer = answers[ranking.owner?.queryId ?? queryId] ?? "";
-
-  /** Why export is refused right now — empty string means it is allowed. */
-  const exportBlocked = useMemo(
+  const lights = useMemo(
     () =>
-      exportBlockedReason({
-        exportableCount: ranking.exportable.length,
-        owner: ranking.owner,
-        stale: ranking.stale,
-        searchDrift,
-        formQueryId: queryId,
-        formQueryType: queryType,
-        ownerAnswer,
-        requireComplete,
-        manifestPath,
-        debugExport,
-        officialManifest,
-      }),
-    [
-      ranking.exportable.length,
-      ranking.owner,
-      ranking.stale,
-      searchDrift,
-      queryId,
-      queryType,
-      ownerAnswer,
-      requireComplete,
-      manifestPath,
-      debugExport,
-      officialManifest,
-    ],
+      selected && view
+        ? gateLights(selected, {
+            manifestAuthority: Boolean(view.config_snapshot.official_manifest),
+            mappedOnly: ctrl.mappedOnly,
+            exportableCount: ctrl.exportable.length,
+          })
+        : [],
+    [selected, view, ctrl.mappedOnly, ctrl.exportable.length],
   );
+  const score = gateScore(lights);
+  const blocking = blockingSentence(lights);
 
-  /**
-   * The reviewed order as export rows — shared by single export and the pack.
-   *
-   * The mapping itself lives in `framePick.ts` so a test can follow a frame the
-   * operator picked out of the video all the way into this payload without
-   * mounting the app (A4's export-parity gate).
-   */
-  const currentAnswers = useMemo<ExportAnswer[]>(
-    // The owner's answer, never the live box: those differ exactly when the
-    // list on screen belongs to another query, which is when it matters.
-    () => slotsToAnswers(ranking.exportable, ranking.owner?.queryType ?? queryType, ownerAnswer),
-    [ranking.exportable, ranking.owner, queryType, ownerAnswer],
-  );
-
-  const runExport = useCallback(async () => {
-    const owner = ranking.owner;
-    if (owner === null || exportBlocked !== "") return;
-    setExporting(true);
-    setError("");
-    try {
-      const data = await aicExport(
-        [
-          {
-            // Identity taken from the list's owner, never from the live boxes.
-            query_id: owner.queryId,
-            type: owner.queryType,
-            snapshot_id: owner.snapshotId,
-            answers: currentAnswers,
-          },
-        ],
-        manifestPath,
-        requireComplete,
-        owner.queryId,
-        debugExport,
-      );
-      setExportResult(data);
-    } catch (err) {
-      const detail =
-        (err as { response?: { data?: { detail?: string } }; message?: string })?.response
-          ?.data?.detail ?? (err as Error)?.message;
-      setError(String(detail ?? "export failed"));
-    } finally {
-      setExporting(false);
-    }
-  }, [ranking.owner, exportBlocked, currentAnswers, manifestPath, requireComplete, debugExport]);
-
-  /** Put the query now on screen into the pack (replacing any earlier take). */
-  const addToPack = useCallback(() => {
-    const owner = ranking.owner;
-    if (owner === null || exportBlocked !== "") return;
-    const written = putReviewed(window.localStorage, {
-      queryId: owner.queryId,
-      queryType: owner.queryType,
-      snapshotId: owner.snapshotId,
-      answers: currentAnswers,
-      reviewedAt: new Date().toISOString(),
-    });
-    setPack(written.queries);
-    // The chip must not be the only feedback: without this, a failed write in a
-    // private window looked exactly like a successful one.
-    setPackUnsaved(!written.persisted);
-  }, [ranking.owner, exportBlocked, currentAnswers]);
-
-  /** Write the pack to a file the other operators can import (C2). */
-  const downloadPack = useCallback(() => {
-    if (pack.length === 0) return;
-    const exportedAt = new Date().toISOString();
-    const text = buildPack(pack, { exportedAt, operator: operatorName });
-    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = packFilename(exportedAt, operatorName);
-    anchor.click();
-    // Deferred: revoking in the same tick cancels the download in some browsers,
-    // and a share button that silently does nothing is worse than a leaked URL.
-    setTimeout(() => URL.revokeObjectURL(url), 0);
-    setPackImportNote(`shared ${pack.length} quer${pack.length === 1 ? "y" : "ies"}`);
-  }, [pack, operatorName]);
-
-  /**
-   * Merge another operator's pack.
-   *
-   * Fail-closed on the file (one bad row imports nothing) and non-destructive
-   * on conflicts: a query both people reviewed is reported, not silently
-   * replaced. Replacing needs a second, deliberate click.
-   */
-  const importPack = useCallback(
-    async (file: File, overwrite = false) => {
-      const parsed = parsePack(await file.text());
-      if (!parsed.ok) {
-        setPackImportNote("");
-        setError(`pack rejected: ${parsed.error}`);
-        return;
-      }
-      const merged = mergePack(pack, parsed.pack.queries, { overwrite });
-      let persisted = true;
-      for (const query of [...merged.added, ...merged.replaced]) {
-        const entry = merged.queries.find((q) => q.queryId === query);
-        if (!entry) continue;
-        const written = putReviewed(window.localStorage, entry);
-        persisted = persisted && written.persisted;
-      }
-      setPack(readReviewed(window.localStorage));
-      setPackUnsaved(!persisted);
-      setError("");
-      setPendingPack(merged.conflicts.length > 0 ? file : null);
-      setPackImportNote(
-        `imported ${merged.added.length} from ${parsed.pack.operator || "(unnamed)"}` +
-          (merged.replaced.length > 0 ? ` · replaced ${merged.replaced.length}` : "") +
-          (merged.conflicts.length > 0
-            ? ` · ${merged.conflicts.length} already reviewed here, kept mine: ${merged.conflicts.join(", ")}`
-            : ""),
-      );
+  const openQuery = useCallback(
+    (queryId: string) => {
+      ctrl.setSelectedId(queryId);
+      setScreen("review");
     },
-    [pack],
+    [ctrl],
   );
 
-  /**
-   * One `/export` call for every reviewed query. This is the path that turns an
-   * evening of review into a submission; before it existed the only complete
-   * pack came from the CLI, which regenerates the machine order and discards
-   * everything the human did (R02).
-   */
-  const assembleAll = useCallback(async () => {
-    if (pack.length === 0) return;
-    if (manifestBlocked) {
-      setError(manifestBlocked);
-      return;
-    }
-    setAssembling(true);
-    setError("");
-    try {
-      const data = await aicExport(
-        toExportQueries(pack),
-        manifestPath,
-        requireComplete,
-        `pack${pack.length}`,
-        debugExport,
-      );
-      setExportResult(data);
-    } catch (err) {
-      const detail =
-        (err as { response?: { data?: { detail?: string } }; message?: string })?.response
-          ?.data?.detail ?? (err as Error)?.message;
-      setError(String(detail ?? "assemble failed"));
-    } finally {
-      setAssembling(false);
-    }
-  }, [pack, manifestPath, requireComplete, manifestBlocked, debugExport]);
+  const stepQuery = useCallback(
+    (delta: number) => {
+      if (!view || view.queries.length === 0) return;
+      const index = view.queries.findIndex((q) => q.query_id === ctrl.selectedId);
+      const next = view.queries[(index + delta + view.queries.length) % view.queries.length];
+      if (next) ctrl.setSelectedId(next.query_id);
+    },
+    [view, ctrl],
+  );
 
-  // --- keyboard workflow --------------------------------------------------
-  // Reordering must be one keystroke, not a drag: at ~10 minutes per query the
-  // mouse round-trip is the bottleneck (Plan32GB §2.3).
   useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        (document.activeElement as HTMLElement | null)?.blur();
-        setShowHelp(false);
+    function onKey(event: KeyboardEvent) {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (isTypingTarget(event.target)) return;
+
+      const digit = Number(event.key);
+      if (Number.isInteger(digit) && digit >= 1 && digit <= SCREENS.length) {
+        event.preventDefault();
+        setScreen(SCREENS[digit - 1].id);
         return;
       }
-      if (isTypingTarget(event.target)) {
-        if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+
+      switch (event.key) {
+        case "?":
           event.preventDefault();
-          void runSearch();
-        }
-        return;
+          setShowHelp((value) => !value);
+          return;
+        case "[":
+          event.preventDefault();
+          stepQuery(-1);
+          return;
+        case "]":
+          event.preventDefault();
+          stepQuery(1);
+          return;
+        default:
+          break;
       }
-      const focus = ranking.focus;
+
+      // Everything below acts on the focused row, which only exists once a
+      // machine ranking has been locked into slots.
+      if (!selected?.locked || ctrl.slots.length === 0) return;
+      const last = ctrl.slots.length - 1;
+
       switch (event.key) {
         case "j":
         case "ArrowDown":
           event.preventDefault();
-          if (event.shiftKey) ranking.nudge(focus, 1);
-          else ranking.moveFocus(1);
+          if (event.shiftKey) ctrl.nudge(ctrl.focus, 1);
+          else ctrl.setFocus(Math.min(last, ctrl.focus + 1));
           break;
         case "k":
         case "ArrowUp":
           event.preventDefault();
-          if (event.shiftKey) ranking.nudge(focus, -1);
-          else ranking.moveFocus(-1);
-          break;
-        case "t":
-          event.preventDefault();
-          ranking.promoteToTop(focus);
-          break;
-        case "x":
-          event.preventDefault();
-          ranking.toggleRemoved(focus);
+          if (event.shiftKey) ctrl.nudge(ctrl.focus, -1);
+          else ctrl.setFocus(Math.max(0, ctrl.focus - 1));
           break;
         case "g":
           event.preventDefault();
-          ranking.setFocus(0);
+          ctrl.setFocus(0);
           break;
         case "G":
           event.preventDefault();
-          ranking.setFocus(Math.max(0, ranking.slots.length - 1));
+          ctrl.setFocus(last);
           break;
-        case "o": {
-          const slot = ranking.slots[focus];
-          if (slot?.youtube_url) window.open(slot.youtube_url, "_blank", "noreferrer");
-          break;
-        }
-        case "/":
+        case "t":
           event.preventDefault();
-          queryRef.current?.focus();
+          ctrl.promoteToTop(ctrl.focus);
           break;
-        case "e":
+        case "x":
           event.preventDefault();
-          void runExport();
+          ctrl.toggleRemoved(ctrl.focus);
           break;
         case "a":
           event.preventDefault();
-          addToPack();
+          ctrl.approve(ctrl.focus, "original");
           break;
-        case "r":
+        case "s":
           event.preventDefault();
-          ranking.reset();
+          ctrl.approve(ctrl.focus, "center_suggestion");
           break;
-        case "?":
+        case "u":
           event.preventDefault();
-          setShowHelp((v) => !v);
+          ctrl.unapproveSlot(ctrl.focus);
           break;
         default:
           break;
       }
     }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [ranking, runSearch, runExport, addToPack]);
 
-  // Keep the focused row visible while navigating by keyboard.
-  useEffect(() => {
-    const el = listRef.current?.querySelector<HTMLElement>(
-      `[data-rank="${ranking.focus + 1}"]`,
-    );
-    el?.scrollIntoView({ block: "nearest" });
-  }, [ranking.focus]);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [ctrl, selected, stepQuery]);
 
-  const focusedSlot = ranking.slots[ranking.focus];
-  const armOrder = useMemo(() => response?.arms.map((a) => a.name) ?? ALL_ARMS, [response]);
+  const counts = view?.counts;
 
   return (
-    <div className="flex h-screen flex-col" style={{ background: "var(--color-neutral)" }}>
-      {/* header */}
-      <header
-        className="flex items-center gap-4 border-b px-4 py-2"
-        style={{ background: "var(--color-surface)", borderColor: "var(--border-subtle)" }}
-      >
-        <div className="font-semibold">
-          V-MARS <span style={{ color: "var(--color-tertiary)" }}>AIC Operator</span>
-        </div>
-        <div className="text-[11px] text-slate-500">
-          three-arm · RRF k={k} · mapped-only · {AIC_API_BASE_URL}
-        </div>
-        <div className="ml-auto flex items-center gap-3 text-[11px]">
-          {status ? (
-            (() => {
-              // R6-09: load_error was declared in types.ts and rendered nowhere,
-              // so the only thing the operator saw was "N/3 towers hot" — which
-              // read 3/3 even when every arm had failed to load its weights.
-              // A broken arm now says so, in amber, with the reason.
-              const hot = status.arms.filter((a) => a.encoder_loaded).length;
-              const broken = status.arms.filter((a) => a.load_error);
-              return (
-                <span className={broken.length ? "text-amber-600" : "text-slate-500"}>
-                  {hot}/{status.arms.length} towers hot
-                  {status.nmt_loaded ? " · NMT resident" : ""}
-                  {broken.length > 0 && (
-                    <>
-                      {" · "}
-                      <span title={broken.map((a) => `${a.name}: ${a.load_error}`).join("\n")}>
-                        {broken.length} failed ({broken.map((a) => a.name).join(", ")}):{" "}
-                        {broken[0].load_error}
-                      </span>
-                    </>
-                  )}
-                </span>
-              );
-            })()
+    <div className="aic-root">
+      <nav className="aic-rail" aria-label="Màn hình">
+        {SCREENS.map((item, index) => (
+          <button
+            key={item.id}
+            type="button"
+            className="aic-rail-btn"
+            aria-current={screen === item.id ? "page" : undefined}
+            onClick={() => setScreen(item.id)}
+            title={item.hint}
+          >
+            <Icon path={item.icon} size={18} />
+            <span className="aic-rail-label">{item.label}</span>
+            <span className="aic-rail-key mono">{index + 1}</span>
+            {item.id === "collision" && ctrl.unresolvedCollisions > 0 && (
+              <span className="aic-rail-badge">{ctrl.unresolvedCollisions}</span>
+            )}
+            {item.id === "overview" && counts && counts.needs_review > 0 && (
+              <span className="aic-rail-badge">{counts.needs_review}</span>
+            )}
+          </button>
+        ))}
+      </nav>
+
+      <div className="aic-main">
+        <header className="aic-header">
+          <span className="aic-brand mono">AIC · {view?.name ?? "chưa mở round nào"}</span>
+          {selected ? (
+            <>
+              <span className="mono aic-tag aic-tag-neutral">{selected.query_id}</span>
+              <span className="aic-tag aic-tag-accent">{selected.query_type.toUpperCase()}</span>
+              <span className="aic-header-query" title={selected.btc_source_text}>
+                {selected.btc_source_text}
+              </span>
+            </>
           ) : (
-            <span className="text-amber-600">API unreachable</span>
+            <span className="aic-header-query" style={{ color: "var(--color-neutral-500)" }}>
+              Chưa chọn query — mở màn Round để dán hoặc import đề bài.
+            </span>
           )}
           <button
             type="button"
-            onClick={() => setShowHelp((v) => !v)}
-            className="rounded border px-2 py-1"
-            style={{ borderColor: "var(--border-subtle)" }}
+            className="aic-btn aic-btn-sm"
+            onClick={() => stepQuery(-1)}
+            title="query trước ([)"
+            disabled={!view || view.queries.length < 2}
           >
-            ? keys
+            ‹
           </button>
-        </div>
-      </header>
+          <button
+            type="button"
+            className="aic-btn aic-btn-sm"
+            onClick={() => stepQuery(1)}
+            title="query sau (])"
+            disabled={!view || view.queries.length < 2}
+          >
+            ›
+          </button>
+          <input
+            className="aic-input aic-operator-input"
+            value={ctrl.operatorName}
+            onChange={(e) => ctrl.setOperatorName(e.target.value)}
+            placeholder="tên người vận hành"
+            title="ghi kèm mọi dòng trong sổ quyết định"
+          />
+          {ctrl.busy && (
+            <span className="aic-busy">
+              <span className="aic-spin" /> {ctrl.busy}…
+            </span>
+          )}
+        </header>
 
-      {/* query bar */}
-      <section
-        className="grid grid-cols-12 gap-3 border-b px-4 py-3"
-        style={{ background: "var(--color-surface)", borderColor: "var(--border-subtle)" }}
-      >
-        {queryType === "trake" ? (
-          <div className="col-span-10">
-            <label className="mb-1 block text-[11px] font-semibold uppercase text-slate-500">
-              TRAKE — một dòng cho mỗi khoảnh khắc, đúng thứ tự ({events.length} events)
-            </label>
-            <textarea
-              ref={queryRef}
-              value={eventsText}
-              onChange={(e) => setEventsText(e.target.value)}
-              rows={3}
-              className="w-full rounded border px-2 py-1 font-mono text-[13px]"
-              style={{ borderColor: "var(--border-subtle)" }}
-              placeholder={"vận động viên chuẩn bị xuất phát\nvận động viên bật khỏi bục\n…"}
-            />
-          </div>
-        ) : (
-          <>
-            <div className="col-span-5">
-              <label className="mb-1 block text-[11px] font-semibold uppercase text-slate-500">
-                Truy vấn tiếng Việt
-              </label>
-              <textarea
-                ref={queryRef}
-                value={queryVi}
-                onChange={(e) => setQueryVi(e.target.value)}
-                rows={3}
-                className="w-full rounded border px-2 py-1 text-sm"
-                style={{ borderColor: "var(--border-subtle)" }}
-                placeholder="Mô tả cảnh cần tìm… (Ctrl+Enter để chạy)"
-              />
-            </div>
-            <div className="col-span-5">
-              <label className="mb-1 flex items-center gap-2 text-[11px] font-semibold uppercase text-slate-500">
-                English (optional — bypasses the 11.5 s NMT)
-                {autoEnFor !== null && (
-                  <span
-                    className={`rounded px-1 py-0.5 text-[10px] font-normal normal-case ${
-                      staleEnglish
-                        ? "bg-amber-100 text-amber-800"
-                        : "bg-slate-100 text-slate-500"
-                    }`}
-                    title={
-                      staleEnglish
-                        ? `machine-translated from: “${autoEnFor}” — the Vietnamese has changed since`
-                        : `machine-translated from the Vietnamese above`
-                    }
-                  >
-                    {staleEnglish ? "stale auto-translation" : "auto-translated"}
+        <div className="aic-gate">
+          <div className="aic-gate-row">
+            {selected?.locked ? (
+              <>
+                <span className="aic-gate-label">Gate</span>
+                <span className="mono" style={{ fontSize: 12, color: "var(--color-accent-200)" }}>
+                  {score.passed} / {score.applicable}
+                </span>
+                {lights.map((light) => (
+                  <GateChip key={light.id} state={light.state} title={light.detail}>
+                    {light.label}
+                  </GateChip>
+                ))}
+              </>
+            ) : (
+              <>
+                <span className="aic-gate-label">Vòng</span>
+                {counts ? (
+                  <>
+                    <span className="aic-chip aic-chip-na">
+                      <Num value={counts.total} /> query
+                    </span>
+                    <span className={counts.not_searched ? "aic-chip aic-chip-blocked" : "aic-chip"}>
+                      chưa search <Num value={counts.not_searched} />
+                    </span>
+                    <span
+                      className={counts.locked_unreviewed ? "aic-chip aic-chip-blocked" : "aic-chip"}
+                    >
+                      LOCK chưa duyệt <Num value={counts.locked_unreviewed} />
+                    </span>
+                    <span className="aic-chip aic-chip-na">
+                      đã duyệt <Num value={counts.reviewed} />
+                    </span>
+                    <span className="aic-chip aic-chip-na">
+                      trong pack <Num value={counts.in_pack} />
+                    </span>
+                  </>
+                ) : (
+                  <span style={{ fontSize: 12, color: "var(--color-neutral-500)" }}>
+                    Chưa mở Round Workspace nào.
                   </span>
                 )}
-              </label>
-              <textarea
-                value={queryEn}
-                onChange={(e) => {
-                  setQueryEn(e.target.value);
-                  // Typed by a human from here on: it must not be discarded as
-                  // a stale machine translation when the Vietnamese changes.
-                  setAutoEnFor(null);
-                }}
-                rows={3}
-                className="w-full rounded border px-2 py-1 text-sm"
-                style={{ borderColor: "var(--border-subtle)" }}
-                placeholder="Type your own English here to skip translation entirely"
-              />
+              </>
+            )}
+            <span className="aic-gate-tail mono">
+              {ctrl.mappedOnly === null
+                ? "mapped-only UNKNOWN"
+                : ctrl.mappedOnly
+                  ? "mapped-only"
+                  : "decoded cho phép"}
+              {view?.freeze ? ` · freeze rev ${view.freeze.revision}` : ""}
+              {view?.submission?.upload_ready ? " · UPLOAD-READY" : ""}
+            </span>
+          </div>
+          <div className="aic-gate-row">
+            {ctrl.error ? (
+              <span className="aic-gate-error">
+                <span className="aic-dot" /> {ctrl.error}
+                <button
+                  type="button"
+                  className="aic-btn aic-btn-sm"
+                  onClick={() => ctrl.setError("")}
+                >
+                  bỏ qua
+                </button>
+              </span>
+            ) : ctrl.offline ? (
+              <span className="aic-gate-error">
+                <span className="aic-dot" /> Mất kết nối backend ({AIC_API_BASE_URL}). Màn hình đang
+                ở chế độ chỉ đọc — không thao tác cho tới khi kết nối lại.
+                <button
+                  type="button"
+                  className="aic-btn aic-btn-sm"
+                  onClick={() => void ctrl.refresh(ctrl.workspaceId)}
+                >
+                  thử lại
+                </button>
+              </span>
+            ) : selected?.locked && blocking ? (
+              <span style={{ fontSize: 12, color: "var(--color-neutral-400)" }}>
+                Chưa vào pack được: {blocking}
+              </span>
+            ) : (
+              <span style={{ fontSize: 12, color: "var(--color-neutral-500)" }}>
+                Gate cuối cùng vẫn là server: <span className="mono">/api/aic/export</span> chạy
+                validator official, coverage và provenance trước khi trả lời.
+              </span>
+            )}
+          </div>
+        </div>
+
+        <main className="aic-content">
+          {screen === "workspace" && <WorkspaceScreen ctrl={ctrl} onOpen={openQuery} />}
+          {screen === "review" && <ReviewScreen ctrl={ctrl} />}
+          {screen === "collision" && <CollisionScreen ctrl={ctrl} />}
+          {screen === "overview" && <OverviewScreen ctrl={ctrl} onOpen={openQuery} />}
+          {screen === "ledger" && <LedgerScreen ctrl={ctrl} />}
+          {screen === "submission" && <SubmissionScreen ctrl={ctrl} />}
+
+          {showHelp && (
+            <div className="aic-card" style={{ marginTop: 12 }}>
+              <div className="aic-card-title">Phím tắt</div>
+              <table className="aic-table">
+                <tbody>
+                  {HELP.map(([key, what]) => (
+                    <tr key={key}>
+                      <td className="mono" style={{ width: 160 }}>
+                        {key}
+                      </td>
+                      <td style={{ color: "var(--color-neutral-400)" }}>{what}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          </>
-        )}
-        <div className="col-span-2 flex flex-col gap-1 text-[12px]">
-          <div className="flex items-center gap-1">
-            <span className="w-14 text-slate-500">query id</span>
-            <input
-              value={queryId}
-              onChange={(e) => setQueryId(e.target.value)}
-              className="w-full rounded border px-1 py-0.5 font-mono"
-              style={{ borderColor: "var(--border-subtle)" }}
-            />
-          </div>
-          <div className="flex items-center gap-1">
-            <span className="w-14 text-slate-500">type</span>
-            <select
-              value={queryType}
-              onChange={(e) => setQueryType(e.target.value as AicQueryType)}
-              className="w-full rounded border px-1 py-0.5"
-              style={{ borderColor: "var(--border-subtle)" }}
-            >
-              <option value="kis">kis</option>
-              <option value="qa">qa</option>
-              <option value="trake">trake</option>
-            </select>
-          </div>
-          <div className="flex items-center gap-1">
-            <span className="w-14 text-slate-500">RRF k</span>
-            <input
-              type="number"
-              min={1}
-              max={60}
-              value={k}
-              onChange={(e) => setK(Number(e.target.value) || 3)}
-              className="w-full rounded border px-1 py-0.5 font-mono"
-              style={{ borderColor: "var(--border-subtle)" }}
-            />
-          </div>
-          <button
-            type="button"
-            onClick={() => void runSearch()}
-            disabled={loading}
-            className="mt-1 rounded px-2 py-1 text-white disabled:opacity-50"
-            style={{ background: "var(--color-tertiary)" }}
-          >
-            {loading ? "searching…" : "Search"}
-          </button>
-        </div>
-
-        <div className="col-span-12 flex flex-wrap items-center gap-4 text-[12px]">
-          {ALL_ARMS.map((arm) => (
-            <label key={arm} className="flex items-center gap-1">
-              <input
-                type="checkbox"
-                checked={arms.includes(arm)}
-                onChange={(e) =>
-                  setArms((prev) =>
-                    e.target.checked ? [...prev, arm].sort() : prev.filter((a) => a !== arm),
-                  )
-                }
-              />
-              {arm}
-            </label>
-          ))}
-          <label className="flex items-center gap-1" title="Costs ~11.5 s/query on this CPU">
-            <input
-              type="checkbox"
-              checked={allowNmt}
-              onChange={(e) => setAllowNmt(e.target.checked)}
-            />
-            allow live NMT (slow)
-          </label>
-          {qaTypeHint(queryType)}
-          {queryType === "qa" && (
-            <input
-              value={answerText}
-              onChange={(e) => setAnswerText(e.target.value)}
-              // Naming the query in the placeholder is the cheap version of the
-              // fix: the answer is per query id now, and the box should look
-              // like it belongs to one.
-              placeholder={`Q&A answer for ${queryId} (≤100 chars)`}
-              maxLength={100}
-              className="w-72 rounded border px-2 py-0.5"
-              style={{ borderColor: "var(--border-subtle)" }}
-            />
           )}
-        </div>
-      </section>
-
-      {/* banners */}
-      {error && (
-        <div
-          className="px-4 py-2 text-sm"
-          style={{
-            background: "var(--danger-bg)",
-            borderBottom: "1px solid var(--danger-border)",
-            color: "var(--danger-text)",
-          }}
-        >
-          {error}
-        </div>
-      )}
-      {configFetchFailed && (
-        <div className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
-          <strong>USING BUILT-IN MANIFEST CONFIG</strong> — <code>GET /api/aic/config</code>{" "}
-          failed, so the manifest border/coverage checks below are comparing against the
-          compiled-in default (<code>{OFFICIAL_MANIFEST}</code>), not whatever the server is
-          actually gated on right now. If <code>AIC_OFFICIAL_MANIFEST</code> was repointed
-          today, this UI does not know it — the server's own 422 is still authoritative.
-        </div>
-      )}
-      {(ranking.stale || (searchDrift && ranking.slots.length > 0)) && (
-        <div className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
-          <strong>STALE REVIEW</strong> — {exportBlocked}. The list below is still
-          {" "}
-          {ranking.owner ? `${ranking.owner.queryId}'s work` : "an earlier query's work"} and is
-          kept so nothing is lost; export stays disabled until Search is re-run.
-        </div>
-      )}
-      {(packUnsaved || ranking.persistFailed) && (
-        <div className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
-          <strong>NOT SAVED TO THIS BROWSER</strong> — localStorage refused the write
-          (private window, or storage full). {packUnsaved ? "The pack" : "The reviewed order"}{" "}
-          exists in this tab only and a reload will lose it. Export or assemble before
-          closing the tab.
-        </div>
-      )}
-      {staleEnglish && (
-        <div className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
-          <strong>ENGLISH IS FROM THE PREVIOUS QUERY</strong> — it was machine-translated
-          from “{autoEnFor}”. The next Search drops it and translates the Vietnamese
-          on screen; type your own English to keep control of it.
-        </div>
-      )}
-      {response?.degraded && (
-        <div className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
-          <strong>DEGRADED</strong> — {response.arms.filter((a) => !a.ok).map((a) => a.name).join(", ")}{" "}
-          did not contribute. This is <em>not</em> the measured 0.5240 configuration.
-          {response.arms
-            .filter((a) => !a.ok)
-            .map((a) => (
-              <div key={a.name} className="font-mono text-[11px]">
-                {a.name}: {a.error}
-              </div>
-            ))}
-        </div>
-      )}
-      {response?.warnings.map((w) => (
-        <div key={w} className="border-b border-slate-200 bg-slate-50 px-4 py-1 text-[12px] text-slate-600">
-          {w}
-        </div>
-      ))}
-
-      {/* main */}
-      <div className="flex min-h-0 flex-1">
-        <main className="flex min-w-0 flex-1 flex-col">
-          <div
-            className="flex items-center gap-4 border-b px-4 py-1.5 text-[12px]"
-            style={{ background: "var(--color-surface)", borderColor: "var(--border-subtle)" }}
-          >
-            <span>
-              <strong>{ranking.exportable.length}</strong> slots to submit
-              {ranking.slots.length !== ranking.exportable.length &&
-                ` (${ranking.slots.length - ranking.exportable.length} excluded)`}
-            </span>
-            <span className="text-slate-500">
-              {ranking.reorderedCount} reordered by hand
-              {ranking.pickedCount > 0 && ` · ${ranking.pickedCount} frame-exact`}
-            </span>
-            {response && (
-              <span className="text-slate-500">
-                engine {response.elapsed_ms} ms
-                {lastLatencyMs !== null && ` · round-trip ${lastLatencyMs} ms`} · translation:{" "}
-                {response.translation_source}
-              </span>
-            )}
-            {response?.arms.map((a) => (
-              <span
-                key={a.name}
-                className={`font-mono ${a.ok ? "text-slate-500" : "text-red-600"}`}
-                title={a.error || `${a.label} · chunking=${a.chunking}`}
-              >
-                {a.name}:{a.ok ? `${a.elapsed_ms}ms` : "FAILED"}
-              </span>
-            ))}
-            <button
-              type="button"
-              onClick={() => ranking.restore()}
-              className="ml-auto rounded border px-2 py-0.5"
-              style={{ borderColor: "var(--border-subtle)" }}
-              title="Restore the saved order for this query id"
-            >
-              restore saved
-            </button>
-            <button
-              type="button"
-              onClick={ranking.reset}
-              className="rounded border px-2 py-0.5"
-              style={{ borderColor: "var(--border-subtle)" }}
-              title="Back to the engine's order (key: r)"
-            >
-              reset (r)
-            </button>
-          </div>
-
-          <ul ref={listRef} className="min-h-0 flex-1 overflow-y-auto bg-white">
-            {ranking.slots.map((slot, index) => (
-              <SlotRow
-                key={`${slot.video_id}-${slot.frame_id}`}
-                slot={slot}
-                index={index}
-                focused={index === ranking.focus}
-                armOrder={armOrder}
-                onFocus={ranking.setFocus}
-                onPromote={ranking.promoteToTop}
-                onToggleRemoved={ranking.toggleRemoved}
-              />
-            ))}
-            {ranking.slots.length === 0 && !loading && (
-              <li className="p-8 text-center text-sm text-slate-400">
-                No results yet. Type a Vietnamese query and press Search.
-              </li>
-            )}
-          </ul>
-
-          {/* export bar */}
-          <div
-            className="flex flex-wrap items-center gap-3 border-t px-4 py-2 text-[12px]"
-            style={{ background: "var(--color-surface)", borderColor: "var(--border-subtle)" }}
-          >
-            <label className="flex items-center gap-1">
-              manifest
-              <input
-                value={manifestPath}
-                onChange={(e) => setManifestPath(e.target.value)}
-                className="w-72 rounded border px-1 py-0.5 font-mono"
-                title={`official: ${officialManifest}`}
-                style={{
-                  borderColor:
-                    normalisePath(manifestPath) === normalisePath(officialManifest)
-                      ? "var(--border-subtle)"
-                      : "var(--color-danger, #dc2626)",
-                }}
-              />
-            </label>
-            <label
-              className="flex items-center gap-1"
-              title="Refuse to call a pack upload-ready when a manifest query has no file"
-            >
-              <input
-                type="checkbox"
-                checked={requireComplete}
-                onChange={(e) => setRequireComplete(e.target.checked)}
-              />
-              require complete coverage
-            </label>
-            <label
-              className="flex items-center gap-1"
-              title={
-                "Export against something other than the official manifest. " +
-                "The pack can never be upload-ready — a small manifest is covered by a small pack."
-              }
-            >
-              <input
-                type="checkbox"
-                checked={debugExport}
-                onChange={(e) => setDebugExport(e.target.checked)}
-              />
-              debug export (never upload-ready)
-            </label>
-            <button
-              type="button"
-              onClick={() => void runExport()}
-              disabled={exporting || exportBlocked !== ""}
-              title={exportBlocked || "Pack the reviewed order into the official ZIP"}
-              className="rounded px-3 py-1 text-white disabled:opacity-50"
-              style={{ background: "var(--color-primary)" }}
-            >
-              {exporting ? "packing…" : "Export reviewed order (e)"}
-            </button>
-            <button
-              type="button"
-              onClick={addToPack}
-              disabled={exportBlocked !== ""}
-              title={
-                exportBlocked ||
-                "Keep this reviewed order in the pack (key: a), then assemble every query into one ZIP"
-              }
-              className="rounded border px-3 py-1 disabled:opacity-50"
-              style={{ borderColor: "var(--border-subtle)" }}
-            >
-              + add to pack (a)
-            </button>
-            <button
-              type="button"
-              onClick={() => void assembleAll()}
-              disabled={assembling || pack.length === 0}
-              title="One /export call with every reviewed query"
-              className="rounded px-3 py-1 text-white disabled:opacity-50"
-              style={{ background: "var(--color-tertiary)" }}
-            >
-              {assembling ? "assembling…" : `Assemble all (${pack.length})`}
-            </button>
-            {/*
-              C2: the pack lives in one browser. On competition night 2–3 people
-              review in parallel and exactly one may upload (Force_Last), so the
-              others need a way to hand their evening over.
-            */}
-            <button
-              type="button"
-              onClick={downloadPack}
-              disabled={pack.length === 0}
-              title="Write this pack to a JSON file another operator can import"
-              className="rounded border px-3 py-1 disabled:opacity-50"
-              style={{ borderColor: "var(--border-subtle)" }}
-            >
-              ↓ share pack
-            </button>
-            <label
-              className="cursor-pointer rounded border px-3 py-1"
-              style={{ borderColor: "var(--border-subtle)" }}
-              title="Merge another operator's pack. Queries you already reviewed are never overwritten silently."
-            >
-              ↑ import pack
-              <input
-                type="file"
-                accept="application/json,.json"
-                className="hidden"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = "";
-                  if (file) void importPack(file);
-                }}
-              />
-            </label>
-            <input
-              value={operatorName}
-              onChange={(e) => {
-                setOperatorName(e.target.value);
-                try {
-                  window.localStorage.setItem(OPERATOR_NAME_KEY, e.target.value);
-                } catch {
-                  /* private window: the name is a label, not state worth failing over */
-                }
-              }}
-              placeholder="operator"
-              title="Written into any pack this machine shares"
-              className="w-24 rounded border px-2 py-1 text-[11px]"
-              style={{ borderColor: "var(--border-subtle)" }}
-            />
-            {pendingPack !== null && (
-              <button
-                type="button"
-                onClick={() => void importPack(pendingPack, true)}
-                title="Take their version of every conflicting query. Yours is overwritten."
-                className="rounded border px-2 py-1 text-[11px] text-amber-800"
-                style={{ borderColor: "var(--border-subtle)" }}
-              >
-                take theirs for the conflicts
-              </button>
-            )}
-            {packImportNote && (
-              <span className="font-mono text-[11px] text-slate-600">{packImportNote}</span>
-            )}
-            {exportBlocked !== "" && ranking.slots.length > 0 && (
-              <span className="text-amber-700">export blocked: {exportBlocked}</span>
-            )}
-            {pack.length > 0 && (
-              <span className="w-full font-mono text-[11px] text-slate-500">
-                pack:{" "}
-                {pack.map((q) => (
-                  <button
-                    key={q.queryId}
-                    type="button"
-                    onClick={() => {
-                      const written = removeReviewed(window.localStorage, q.queryId);
-                      setPack(written.queries);
-                      setPackUnsaved(!written.persisted);
-                    }}
-                    title={`${q.answers.length} slots, reviewed ${q.reviewedAt.slice(0, 19)} — click to drop`}
-                    className="mr-1 rounded border px-1 hover:bg-slate-100"
-                    style={{ borderColor: "var(--border-subtle)" }}
-                  >
-                    {q.queryId}:{q.queryType}·{q.answers.length}
-                  </button>
-                ))}
-              </span>
-            )}
-            {exportResult && (
-              <span
-                className={`font-mono ${
-                  exportResult.upload_ready ? "text-emerald-700" : "text-red-600"
-                }`}
-              >
-                {exportResult.upload_ready ? "UPLOAD-READY" : "NOT UPLOAD-READY"} ·{" "}
-                {exportResult.files} file(s), {exportResult.total_rows} rows · sha
-                {exportResult.zip_sha256.slice(0, 12)}…
-                {exportResult.missing_queries.length > 0 &&
-                  ` · missing ${exportResult.missing_queries.length}: ${exportResult.missing_queries
-                    .slice(0, 5)
-                    .join(", ")}`}
-              </span>
-            )}
-            {exportResult && !exportResult.upload_ready && (
-              <span className="w-full font-mono text-[11px] text-red-600">
-                {[...exportResult.validator_errors, ...exportResult.ranked_errors]
-                  .slice(0, 4)
-                  .map((e) => `${e.field || "-"}: ${e.message}`)
-                  .join(" · ") ||
-                  (exportResult.debug_export
-                    ? "debug export — never upload-ready by construction"
-                    : !exportResult.manifest_is_official
-                      ? `not judged against the official manifest ` +
-                        `(${exportResult.manifest_queries}/${exportResult.expected_queries} queries)`
-                      : "coverage gate refused this pack")}
-              </span>
-            )}
-            {/* Which ruler produced that verdict. Runbook §9 has the operator
-                read these back before uploading, because "upload-ready" is only
-                as good as the manifest it was measured against (R4-01). */}
-            {exportResult && (
-              <span className="w-full font-mono text-[11px] text-slate-500">
-                manifest: {exportResult.manifest_queries}/{exportResult.expected_queries} queries ·
-                official={String(exportResult.manifest_is_official)}
-                {exportResult.manifest_sha256 &&
-                  ` · sha${exportResult.manifest_sha256.slice(0, 12)}…`}
-              </span>
-            )}
-            {exportResult && (
-              <span className="w-full break-all font-mono text-[11px] text-slate-500">
-                {exportResult.zip_path}
-              </span>
-            )}
-          </div>
         </main>
 
-        <aside
-          className="w-[380px] shrink-0 border-l"
-          style={{ background: "var(--color-surface)", borderColor: "var(--border-subtle)" }}
-        >
-          <FrameReviewPanel
-            slot={focusedSlot}
-            neighbors={4}
-            onJumpFrame={(videoId, frameId) => {
-              const index = ranking.slots.findIndex(
-                (s) => s.video_id === videoId && s.frame_id === frameId,
-              );
-              if (index >= 0) ranking.setFocus(index);
-            }}
-            // The frame the human picked out of the video replaces the engine's
-            // keyframe in *this* slot; `currentAnswers` reads straight off the
-            // slots, so the export carries the picked index with no second path.
-            onPickFrame={(frameId, eventIndex) =>
-              ranking.setSlotFrame(ranking.focus, frameId, eventIndex)
-            }
-          />
-        </aside>
+        <footer className="aic-footer">
+          <span className="mono">{view?.workspace_id ?? "—"}</span>
+          <span className="mono">rev {view?.revision ?? 0}</span>
+          <span className="mono">{AIC_API_BASE_URL}</span>
+          <span style={{ marginLeft: "auto" }}>
+            Round Workspace nằm trên đĩa ở phía server; trình duyệt chỉ giữ tuỳ chọn hiển thị và một
+            bản cache phòng khi mất kết nối.
+          </span>
+          <button type="button" className="aic-btn aic-btn-sm" onClick={() => setShowHelp((v) => !v)}>
+            ? phím tắt
+          </button>
+        </footer>
       </div>
-
-      {showHelp && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-          onClick={() => setShowHelp(false)}
-        >
-          <div
-            className="w-[520px] rounded-lg p-5"
-            style={{ background: "var(--color-surface)" }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-3 font-semibold">Keyboard workflow</div>
-            <table className="w-full text-sm">
-              <tbody>
-                {HELP_ROWS.map(([keys, what]) => (
-                  <tr key={keys}>
-                    <td className="w-44 py-0.5 font-mono text-[12px]">{keys}</td>
-                    <td className="py-0.5 text-slate-600">{what}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="mt-3 text-[11px] text-slate-500">
-              The submission is always the full ordered list, never a single pick.
-              Excluded slots are dropped from the export but stay visible so the
-              decision is reversible.
-            </p>
-          </div>
-        </div>
-      )}
     </div>
-  );
-}
-
-function qaTypeHint(queryType: AicQueryType) {
-  if (queryType !== "qa") return null;
-  return (
-    <span className="text-[11px] text-amber-700">
-      Q&amp;A rows carry the same answer on every slot — an empty answer scores 0.
-    </span>
   );
 }

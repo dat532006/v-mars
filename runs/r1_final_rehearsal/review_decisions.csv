@@ -1,0 +1,7 @@
+query_id,rank,video_id,review_input_frame_id,action,final_frame_id,reason
+q8,1,L30_V017,3010,accept_centered,,"centering moved 2986 -> 3010 (+0.96s); 3010 falls inside the verified answer range [2989,3089] of data/eval/gt_btc_real_kis.jsonl and 2986 does not - keep the suggestion"
+q8,2,L30_V017,3010,manual_mapped,2986,"rank 2 already held 3010, so centering rank 1 onto it made two slots identical; move rank 2 back to 2986 to recover the wasted slot (both frames are mapped keyframes of L30_V017)"
+q37,1,L30_V040,544,manual_mapped,1008,"right video, wrong moment: 544 is t=21.8s while the verified answer range is [977,1077] (t=39.0-43.1s); 1008 (t=40.32s) is a mapped keyframe inside that range"
+q39,1,L29_V019,24661,revert_original,,"rank-1 slot, centering moved it back 1.76s - the largest rank-1 shift in the run; with no way to view the two frames on this machine the conservative call is to keep the frame retrieval actually chose"
+q29,78,L29_V019,9425,revert_original,,"semantic audit flagged this move WORSE: 2.00s consumed 67% of a 3.0s shot, so the centred frame is a different moment rather than the same moment off the cut"
+q46,50,L29_V019,9425,revert_original,,"same physical move as q29 r78 (L29_V019 9375->9425), same verdict"

@@ -1,0 +1,7 @@
+{
+  "stage": "precompute_translate_vinai",
+  "rc": 0,
+  "wall_s": 1342.87,
+  "queries": 100,
+  "s_per_query": 13.429
+}

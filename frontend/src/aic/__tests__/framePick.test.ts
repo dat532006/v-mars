@@ -13,6 +13,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { pickFrame, pickedFrameCount, slotsToAnswers } from "../framePick.ts";
+import { loadMachineSlots } from "../reviewFrame.ts";
 import type { OperatorSlot } from "../types.ts";
 
 function slot(overrides: Partial<OperatorSlot> = {}): OperatorSlot {
@@ -71,6 +72,29 @@ describe("pickFrame", () => {
     assert.equal(after[0].frame_id, 100);
   });
 
+  it("claims provenance only for the moment that was picked (F-PROV-002)", () => {
+    // The bug: one boolean covered the whole row, so picking moment 2 told the
+    // server all four frames had been decoded and looked at. Three of them had
+    // not, and the export path wrote all four into the provenance log.
+    const trake = slot({ frame_id: 100, frame_ids: [100, 200, 300, 400] });
+    const after = pickFrame([trake], 0, 217, 1);
+
+    assert.deepEqual(after[0].pickedFrameIds, [217]);
+  });
+
+  it("accumulates one claim per picked moment, and drops replaced ones", () => {
+    let slots = [slot({ frame_id: 100, frame_ids: [100, 200, 300] })];
+    slots = pickFrame(slots, 0, 105, 0);
+    slots = pickFrame(slots, 0, 311, 2);
+    assert.deepEqual(slots[0].pickedFrameIds, [105, 311]);
+
+    // Re-picking moment 0 replaces its claim rather than leaving a stale frame
+    // id claiming provenance it no longer has a row to sit in.
+    slots = pickFrame(slots, 0, 106, 0);
+    assert.deepEqual(slots[0].pickedFrameIds, [311, 106]);
+    assert.deepEqual(slots[0].frame_ids, [106, 200, 311]);
+  });
+
   it("moves frame_id when the first TRAKE moment is the one replaced", () => {
     const trake = slot({ frame_id: 100, frame_ids: [100, 200] });
     const after = pickFrame([trake], 0, 111, 0);
@@ -109,8 +133,20 @@ describe("export parity", () => {
         frame_ids: [3017],
         answer_text: "",
         picked_frame: true,
+        picked_frame_ids: [3017],
       },
     ]);
+  });
+
+  it("sends per-frame provenance claims for a TRAKE tuple, not one boolean", () => {
+    let slots = [slot({ frame_id: 100, frame_ids: [100, 200, 300, 400] })];
+    slots = pickFrame(slots, 0, 217, 1);
+    const answers = slotsToAnswers(slots, "trake", "");
+
+    assert.deepEqual(answers[0].frame_ids, [100, 217, 300, 400]);
+    // The server refuses picked_frame=true on a multi-frame row that does not
+    // name its frames, so this list is what makes a TRAKE pick exportable.
+    assert.deepEqual(answers[0].picked_frame_ids, [217]);
   });
 
   it("carries the picked frame and the answer text for Q&A", () => {
@@ -134,6 +170,7 @@ describe("export parity", () => {
     const answers = slotsToAnswers([slot()], "kis", "");
     assert.equal(answers[0].frame_id, 3000);
     assert.equal(answers[0].picked_frame, false);
+    assert.deepEqual(answers[0].picked_frame_ids, []);
   });
 });
 
@@ -142,5 +179,67 @@ describe("pickedFrameCount", () => {
     const slots = pickFrame([slot(), slot({ rank: 2 }), slot({ rank: 3 })], 1, 7000);
     assert.equal(pickedFrameCount(slots), 1);
     assert.equal(pickedFrameCount([slot()]), 0);
+  });
+});
+
+/**
+ * U15 / U7 — the same gesture on a *pinned* slot.
+ *
+ * On the legacy path a pick overwrites `frame_id` and the engine's answer is
+ * gone: nothing on the screen or in the export can say what retrieval had
+ * chosen. A pinned slot keeps it, and records the pick as an approval with a
+ * source, so the row can answer "who moved this frame, from what, and why"
+ * without reopening the browser.
+ */
+describe("picking a decoded frame on a pinned slot", () => {
+  function pinned(overrides: Partial<OperatorSlot> = {}): OperatorSlot[] {
+    return loadMachineSlots([{ ...slot(), ...overrides }]);
+  }
+
+  it("keeps the machine frame and records an approval instead of overwriting", () => {
+    const after = pickFrame(pinned(), 0, 3017);
+
+    assert.equal(after[0].machine?.frameId, 3000, "the engine's frame must survive");
+    assert.equal(after[0].approvedFrameId, 3017);
+    assert.equal(after[0].approvalSource, "decoded_manual");
+    assert.equal(after[0].frame_id, 3017);
+    assert.deepEqual(after[0].frame_ids, [3017]);
+    assert.equal(after[0].pickedFrame, true);
+    assert.deepEqual(after[0].pickedFrameIds, [3017]);
+  });
+
+  it("still drops the keyframe metadata that described the engine's frame", () => {
+    const after = pickFrame(pinned(), 0, 3017);
+    assert.equal(after[0].n, null);
+    assert.equal(after[0].pts_time, null);
+    assert.equal(after[0].keyframe_url, "");
+    assert.equal(after[0].keyframe_available, false);
+    // ...but it is still on the machine record, for the panel to show.
+    assert.equal(after[0].machine?.n, 42);
+    assert.equal(after[0].machine?.keyframeUrl, "/api/aic/keyframe/L21_V001/42");
+  });
+
+  it("exports the approved frame, never the machine frame", () => {
+    const after = pickFrame(pinned(), 0, 3017);
+    const answers = slotsToAnswers(after, "kis", "");
+    assert.equal(answers[0].frame_id, 3017);
+    assert.equal(answers[0].picked_frame, true);
+    // The engine's frame appears nowhere in the payload.
+    assert.equal(JSON.stringify(answers).includes("3000"), false);
+  });
+
+  it("exports the machine frame while nothing is approved", () => {
+    const answers = slotsToAnswers(pinned(), "kis", "");
+    assert.equal(answers[0].frame_id, 3000);
+    assert.equal(answers[0].picked_frame, false);
+  });
+
+  it("leaves a later TRAKE moment on the legacy path, machine record intact", () => {
+    const after = pickFrame(pinned({ frame_id: 100, frame_ids: [100, 200, 300] }), 0, 217, 1);
+    assert.deepEqual(after[0].frame_ids, [100, 217, 300]);
+    assert.equal(after[0].machine?.frameId, 100);
+    assert.deepEqual(after[0].machine?.frameIds, [100, 200, 300]);
+    // The head is unchanged, so nothing was approved.
+    assert.equal(after[0].approvedFrameId ?? null, null);
   });
 });

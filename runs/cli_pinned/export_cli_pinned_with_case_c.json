@@ -1,0 +1,27 @@
+{
+ "label": "cli_pinned_with_case_c",
+ "upload_ready": false,
+ "zip_sha256": "4e7de58101e11189c64b8e23baf44120744edb546325032a2e57b701ea982715",
+ "files": 81,
+ "total_rows": 8100,
+ "provenance_valid": false,
+ "provenance_counts": {
+  "mapped": 8099,
+  "decoded": 0,
+  "synthetic": 1
+ },
+ "provenance_errors": [
+  {
+   "field": "frame_id",
+   "message": "q11 rank 1: L30_V095:2827 is not a mapped keyframe frame_id and is not in the decoded-frames log (never passed through A4)"
+  }
+ ],
+ "decoded_frames_count": 0,
+ "decoded_frames_refused": [],
+ "coverage_ok": true,
+ "out_dir": "runs\\ui_export_20260818-155126_cli_pinned_with_case_c",
+ "zip_path": "runs\\ui_export_20260818-155126_cli_pinned_with_case_c\\submission_NOT_READY_DO_NOT_UPLOAD.zip",
+ "zip_rows_checked": 8100,
+ "approved_to_zip_mutations": 0,
+ "sample_mutations": []
+}

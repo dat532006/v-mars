@@ -22,6 +22,7 @@ Two layers live here:
 from __future__ import annotations
 
 import csv
+import os
 import threading
 import time
 from dataclasses import dataclass, field, replace
@@ -30,7 +31,7 @@ from pathlib import Path
 import numpy as np
 
 from backend.aic.atomic_io import atomic_write_text
-from backend.aic.corpus import DEFAULT_CORPUS_DIR, Corpus, load_corpus
+from backend.aic.corpus import DEFAULT_CORPUS_DIR, Corpus, load_corpus, load_shot_map
 from backend.aic.densify import (
     MAPPED_ONLY_DENSITY_PLAN,
     NeighborSpans,
@@ -362,6 +363,28 @@ def write_review_csv(rows: list[dict], out_path: Path | str) -> Path:
 # --------------------------------------------------------------------------- #
 DEFAULT_SO400M_CORPUS_DIR = "data/aic_corpus_so400m_reshot"
 
+#: Corpus whose shot grouping the operator path diversifies and centres against.
+#: The same one the pack is validated against, and the same one the CLI passes
+#: to ``--corpus-dir``: a frame proposed from some *other* corpus's shots can be
+#: a frame the provenance gate then refuses as unmapped.
+OFFICIAL_CORPUS_ENV = "AIC_OFFICIAL_CORPUS"
+
+#: Never move a frame further than this when centring. Mirrors
+#: ``scripts/aic_center_in_shot.DEFAULT_MAX_SHIFT_S``; BTC's shortest KIS/Q&A
+#: window is ~4 s, so it has to stay well under one.
+DEFAULT_CENTER_MAX_SHIFT_S = 2.0
+
+
+def official_corpus_dir() -> str:
+    """Corpus for shot grouping: ``AIC_OFFICIAL_CORPUS`` if set, else so400m.
+
+    Read per call rather than bound at import, for the reason R6-08 gives about
+    the packer: a variable left over in a shell profile must be visible in the
+    answer this run gives, not in the answer the process gave when it started.
+    """
+    return os.environ.get(OFFICIAL_CORPUS_ENV, "").strip() or DEFAULT_SO400M_CORPUS_DIR
+
+
 #: Where an arm's vector text comes from.
 #:   "en" — the English side (operator-typed, or a precomputed VinAI column).
 #:          Skipped when no English text is available and NMT is off.
@@ -578,6 +601,11 @@ class AicSearchService:
         self._video_rows: dict[str, dict[str, list]] = {}
         self._frame_rows: dict[str, dict[tuple[str, int], object]] = {}
         self._objects: dict[str, ObjectIndex] = {}
+        # Shot grouping and shot centres, per corpus. Both read `rows.jsonl`
+        # only -- never `features.npy` -- so holding them costs a few MB and
+        # saves re-reading 177,321 rows on every search of a 24-query round.
+        self._shot_maps: dict[str, dict[tuple[str, int], int]] = {}
+        self._shot_centers: dict[tuple[str, float], dict[tuple[str, int], int]] = {}
         self._encoders: dict[tuple[str, str], object] = {}
         self._encoder_locks: dict[tuple[str, str], threading.Lock] = {}
         self._media: MediaInfoStore | None = None
@@ -619,6 +647,47 @@ class AicSearchService:
     def spans(self, corpus_dir: str) -> NeighborSpans:
         self.corpus(corpus_dir)
         return self._spans[corpus_dir]
+
+    def shot_map(self, corpus_dir: str) -> dict[tuple[str, int], int]:
+        """``{(video_id, frame_idx): shot_id}`` for one corpus, loaded once.
+
+        Deliberately not routed through :meth:`corpus`: ``load_shot_map`` reads
+        ``rows.jsonl`` alone, and asking for shot identity must not drag an
+        817 MB feature matrix into memory behind the caller's back.
+        """
+        with self._load_lock:
+            if corpus_dir not in self._shot_maps:
+                self._shot_maps[corpus_dir] = load_shot_map(corpus_dir)
+            return self._shot_maps[corpus_dir]
+
+    def shot_centers(
+        self, corpus_dir: str, *, max_shift_s: float = DEFAULT_CENTER_MAX_SHIFT_S
+    ) -> dict[tuple[str, int], int]:
+        """``{(video_id, frame_idx): safer frame_idx}`` -- the centring proposal.
+
+        Same map ``scripts/aic_center_in_shot`` writes into a CSV on the CLI
+        path. Here it stays a *map*: the UI shows it as a suggestion beside the
+        engine's frame and only a human's click can make it the exported frame,
+        which is the difference that keeps the 44 duplicate slots of Round 1
+        from being reachable at all (F3).
+        """
+        from scripts.aic_center_in_shot import shot_centers as _centers
+
+        key = (corpus_dir, float(max_shift_s))
+        with self._load_lock:
+            if key not in self._shot_centers:
+                try:
+                    self._shot_centers[key] = _centers(corpus_dir, max_shift_s=max_shift_s)
+                except SystemExit as exc:
+                    # `aic_center_in_shot` is a CLI module and reports a missing
+                    # corpus the way a CLI should — by exiting. Inside a request
+                    # that is not an error message, it is a `BaseException` that
+                    # walks past every `except Exception` between here and the
+                    # server loop. Translated at the boundary so a corpus that
+                    # is not on this machine costs a warning, not the search
+                    # path, on the one night that path matters.
+                    raise ValueError(str(exc)) from exc
+            return self._shot_centers[key]
 
     def default_corpus_dir(self) -> str:
         """Corpus used for frame lookups when the caller names none.

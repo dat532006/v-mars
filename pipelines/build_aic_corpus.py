@@ -40,7 +40,11 @@ from backend.aic.corpus import (  # noqa: E402
     concat_corpora,
     save_corpus,
 )
-from backend.aic.keyframe_map import DEFAULT_MAP_KEYFRAMES_DIR, KeyframeMap  # noqa: E402
+from backend.aic.keyframe_map import (  # noqa: E402
+    DEFAULT_MAP_KEYFRAMES_DIR,
+    FrameIndexMode,
+    KeyframeMap,
+)
 
 
 def load_manifest(path: Path | str) -> list[dict[str, str]]:
@@ -48,15 +52,37 @@ def load_manifest(path: Path | str) -> list[dict[str, str]]:
         return list(csv.DictReader(handle))
 
 
-def build_corpus_from_manifest(manifest_rows: list[dict[str, str]]) -> Corpus:
+def build_corpus_from_manifest(
+    manifest_rows: list[dict[str, str]],
+    *,
+    model_name: str = "",
+    embed_space: str = "",
+    frame_index_mode: FrameIndexMode = "btc",
+) -> Corpus:
+    """Build and concatenate one corpus per manifest row.
+
+    ``model_name``/``embed_space`` must reach every ``build_corpus`` call:
+    ``concat_corpora`` copies them off the *inputs*, so dropping them here
+    stamps a so400m multi-batch corpus as legacy CLIP in meta.json (and picks
+    the wrong calibrated shot threshold), which the query tower then silently
+    mismatches.
+    """
     corpora: list[Corpus] = []
     for row in manifest_rows:
         batch_id = row["batch_id"]
         print(f"[build] batch {batch_id}: loading keyframe map from {row['map_keyframes_dir']} ...")
-        kmap = KeyframeMap.load(row["map_keyframes_dir"])
+        kmap = KeyframeMap.load(row["map_keyframes_dir"], frame_index_mode=frame_index_mode)
         print(f"[build] batch {batch_id}: {len(kmap)} videos, {kmap.total_keyframes()} keyframes")
         print(f"[build] batch {batch_id}: assembling features from {row['features_dir']} ...")
-        corpora.append(build_corpus(kmap, features_dir=row["features_dir"], batch_id=batch_id))
+        corpora.append(
+            build_corpus(
+                kmap,
+                features_dir=row["features_dir"],
+                batch_id=batch_id,
+                model_name=model_name,
+                embed_space=embed_space,
+            )
+        )
     return concat_corpora(corpora)
 
 
@@ -79,6 +105,15 @@ def main() -> None:
         default="",
         help="Full model name/path that produced the features, for provenance.",
     )
+    parser.add_argument(
+        "--frame-index-mode",
+        choices=["btc", "decoded"],
+        default="btc",
+        help="'btc' (default) uses frame_idx verbatim from map-keyframes CSVs, unchanged "
+        "behavior. 'decoded' recomputes it as round(pts_time * fps) — see "
+        "backend/aic/keyframe_map.py module docstring and "
+        "docs/Reports/btc_questions_2026-08-16.md P1-1 before flipping this.",
+    )
     args = parser.parse_args()
 
     t0 = time.time()
@@ -86,10 +121,15 @@ def main() -> None:
     if args.manifest:
         manifest_rows = load_manifest(args.manifest)
         print(f"[build] {len(manifest_rows)} batch(es) from {args.manifest}")
-        corpus = build_corpus_from_manifest(manifest_rows)
+        corpus = build_corpus_from_manifest(
+            manifest_rows,
+            model_name=args.model_name,
+            embed_space=args.embed_space,
+            frame_index_mode=args.frame_index_mode,
+        )
     else:
         print(f"[build] loading keyframe map from {args.map_dir} ...")
-        kmap = KeyframeMap.load(args.map_dir)
+        kmap = KeyframeMap.load(args.map_dir, frame_index_mode=args.frame_index_mode)
         print(f"[build] {len(kmap)} videos, {kmap.total_keyframes()} keyframes")
         print(f"[build] assembling features from {args.features_dir} ...")
         corpus = build_corpus(

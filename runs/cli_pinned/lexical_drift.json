@@ -1,0 +1,214 @@
+{
+ "control": {
+  "queries": 12,
+  "exact_order": 0,
+  "same_set": 0,
+  "same_rank1": 12,
+  "top20_same_set": 4,
+  "mean_common_of_100": 93.2,
+  "per_query": [
+   {
+    "query_id": "q1",
+    "exact_order": false,
+    "same_set": false,
+    "same_rank1": true,
+    "common": 97,
+    "top20_same_set": true
+   },
+   {
+    "query_id": "q2",
+    "exact_order": false,
+    "same_set": false,
+    "same_rank1": true,
+    "common": 86,
+    "top20_same_set": false
+   },
+   {
+    "query_id": "q3",
+    "exact_order": false,
+    "same_set": false,
+    "same_rank1": true,
+    "common": 95,
+    "top20_same_set": true
+   },
+   {
+    "query_id": "q4",
+    "exact_order": false,
+    "same_set": false,
+    "same_rank1": true,
+    "common": 95,
+    "top20_same_set": false
+   },
+   {
+    "query_id": "q5",
+    "exact_order": false,
+    "same_set": false,
+    "same_rank1": true,
+    "common": 94,
+    "top20_same_set": false
+   },
+   {
+    "query_id": "q6",
+    "exact_order": false,
+    "same_set": false,
+    "same_rank1": true,
+    "common": 82,
+    "top20_same_set": false
+   },
+   {
+    "query_id": "q7",
+    "exact_order": false,
+    "same_set": false,
+    "same_rank1": true,
+    "common": 98,
+    "top20_same_set": false
+   },
+   {
+    "query_id": "q8",
+    "exact_order": false,
+    "same_set": false,
+    "same_rank1": true,
+    "common": 95,
+    "top20_same_set": false
+   },
+   {
+    "query_id": "q9",
+    "exact_order": false,
+    "same_set": false,
+    "same_rank1": true,
+    "common": 94,
+    "top20_same_set": true
+   },
+   {
+    "query_id": "q10",
+    "exact_order": false,
+    "same_set": false,
+    "same_rank1": true,
+    "common": 96,
+    "top20_same_set": true
+   },
+   {
+    "query_id": "q11",
+    "exact_order": false,
+    "same_set": false,
+    "same_rank1": true,
+    "common": 93,
+    "top20_same_set": false
+   },
+   {
+    "query_id": "q12",
+    "exact_order": false,
+    "same_set": false,
+    "same_rank1": true,
+    "common": 93,
+    "top20_same_set": false
+   }
+  ]
+ },
+ "treatment": {
+  "queries": 12,
+  "exact_order": 12,
+  "same_set": 12,
+  "same_rank1": 12,
+  "top20_same_set": 12,
+  "mean_common_of_100": 100.0,
+  "per_query": [
+   {
+    "query_id": "q1",
+    "exact_order": true,
+    "same_set": true,
+    "same_rank1": true,
+    "common": 100,
+    "top20_same_set": true
+   },
+   {
+    "query_id": "q2",
+    "exact_order": true,
+    "same_set": true,
+    "same_rank1": true,
+    "common": 100,
+    "top20_same_set": true
+   },
+   {
+    "query_id": "q3",
+    "exact_order": true,
+    "same_set": true,
+    "same_rank1": true,
+    "common": 100,
+    "top20_same_set": true
+   },
+   {
+    "query_id": "q4",
+    "exact_order": true,
+    "same_set": true,
+    "same_rank1": true,
+    "common": 100,
+    "top20_same_set": true
+   },
+   {
+    "query_id": "q5",
+    "exact_order": true,
+    "same_set": true,
+    "same_rank1": true,
+    "common": 100,
+    "top20_same_set": true
+   },
+   {
+    "query_id": "q6",
+    "exact_order": true,
+    "same_set": true,
+    "same_rank1": true,
+    "common": 100,
+    "top20_same_set": true
+   },
+   {
+    "query_id": "q7",
+    "exact_order": true,
+    "same_set": true,
+    "same_rank1": true,
+    "common": 100,
+    "top20_same_set": true
+   },
+   {
+    "query_id": "q8",
+    "exact_order": true,
+    "same_set": true,
+    "same_rank1": true,
+    "common": 100,
+    "top20_same_set": true
+   },
+   {
+    "query_id": "q9",
+    "exact_order": true,
+    "same_set": true,
+    "same_rank1": true,
+    "common": 100,
+    "top20_same_set": true
+   },
+   {
+    "query_id": "q10",
+    "exact_order": true,
+    "same_set": true,
+    "same_rank1": true,
+    "common": 100,
+    "top20_same_set": true
+   },
+   {
+    "query_id": "q11",
+    "exact_order": true,
+    "same_set": true,
+    "same_rank1": true,
+    "common": 100,
+    "top20_same_set": true
+   },
+   {
+    "query_id": "q12",
+    "exact_order": true,
+    "same_set": true,
+    "same_rank1": true,
+    "common": 100,
+    "top20_same_set": true
+   }
+  ]
+ }
+}

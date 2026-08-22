@@ -48,6 +48,7 @@ ensure_utf8_console()
 from backend.aic import official  # noqa: E402
 from backend.aic.frames import VIDEO_DIR_ENV, index_videos, video_root  # noqa: E402
 from backend.aic.keyframe_map import DEFAULT_MAP_KEYFRAMES_DIR  # noqa: E402
+from backend.aic.keyframes import KEYFRAME_DIR_ENV, keyframes_root  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -269,12 +270,54 @@ def check_videos(map_dir: Path, sample: int = VIDEO_SAMPLE) -> list[Check]:
         Check(
             "videos (frame-exact)",
             status,
-            f"{len(found)}/{len(ids)} sampled video ids resolve under {root}",
+            f"{len(found)}/{len(ids)} sampled video ids resolve under {root.as_posix()} "
+            f"({'$' + VIDEO_DIR_ENV if os.environ.get(VIDEO_DIR_ENV, '').strip() else 'repo default'})",
             ""
             if status == OK
             else f"set ${VIDEO_DIR_ENV} to the drive holding the BTC videos; without them "
             "/api/aic/filmstrip and scripts/aic_frame_probe.py stay BLOCKED",
             {"root": str(root), "found": len(found), "sampled": len(ids)},
+        )
+    ]
+
+
+def check_keyframes() -> list[Check]:
+    """Which keyframe archive the review screen will actually read (F1).
+
+    The Round 1 rehearsal concluded "this machine has no keyframe images" — from
+    the repo default, ``data/keyframes``, while 873 video folders sat on another
+    drive. ``keyframes_root()`` resolves ``AIC_KEYFRAME_DIR`` per call, so the
+    archive was one environment variable away the whole time and nothing on
+    screen said which path was in use. Reviewing without the images means
+    judging a same-second nudge by a deep link that only resolves to the second,
+    which for 212 of the rehearsal's 586 moves is no judgement at all.
+
+    WARN, not FAIL: the submission path itself does not need the images.
+    """
+    root = keyframes_root()
+    from_env = os.environ.get(KEYFRAME_DIR_ENV, "").strip()
+    source = f"${KEYFRAME_DIR_ENV}" if from_env else "repo default"
+    if not root.is_dir():
+        return [
+            Check(
+                "keyframes (review images)",
+                WARN,
+                f"no keyframe archive at {root.as_posix()} ({source})",
+                f"set ${KEYFRAME_DIR_ENV} to the drive holding the BTC keyframe JPEGs; "
+                f"without them the review screen judges frames by 1-second deep links",
+                {"root": root.as_posix(), "source": source, "videos": 0},
+            )
+        ]
+    videos = sum(1 for child in root.iterdir() if child.is_dir())
+    return [
+        Check(
+            "keyframes (review images)",
+            OK if videos else WARN,
+            f"{videos} video folder(s) under {root.as_posix()} ({source})",
+            ""
+            if videos
+            else f"the path exists but holds no per-video folders; check ${KEYFRAME_DIR_ENV}",
+            {"root": root.as_posix(), "source": source, "videos": videos},
         )
     ]
 
@@ -301,6 +344,7 @@ def run_checks(args: argparse.Namespace) -> list[Check]:
     checks += check_offline_flags()
     checks += check_corpora([Path(p) for p in args.corpus_dir])
     checks += check_videos(Path(args.map_dir))
+    checks += check_keyframes()
     hf = os.environ.get("HF_HOME", "").strip()
     disks = {"exports (runs/)": REPO_ROOT / "runs", "videos": video_root()}
     if hf:

@@ -1,0 +1,310 @@
+{
+  "summary": {
+    "base_url": "http://127.0.0.1:8010",
+    "queries": 20,
+    "arms": [
+      "arm1",
+      "arm2",
+      "arm3"
+    ],
+    "k": 3,
+    "top": 100,
+    "allow_nmt": true,
+    "total_wall_s": 57.78,
+    "mean_ms": 2889.0,
+    "p50_ms": 3409.8,
+    "p95_ms": 5593.6,
+    "max_ms": 5621.0,
+    "by_translation_source": {
+      "cache": {
+        "n": 20,
+        "p50_ms": 3409.8,
+        "p95_ms": 5593.6
+      }
+    },
+    "degraded_queries": [],
+    "output_csv": "runs\\latency\\bench_livenmt\\service_live_nmt.csv"
+  },
+  "per_query": [
+    {
+      "query_id": "q101",
+      "client_ms": 3772.8,
+      "server_ms": 3701,
+      "translation_source": "cache",
+      "degraded": false,
+      "slots": 100,
+      "arms": {
+        "arm1": 130,
+        "arm2": 910,
+        "arm3": 2660
+      },
+      "arms_failed": []
+    },
+    {
+      "query_id": "q102",
+      "client_ms": 3775.0,
+      "server_ms": 3694,
+      "translation_source": "cache",
+      "degraded": false,
+      "slots": 100,
+      "arms": {
+        "arm1": 185,
+        "arm2": 1022,
+        "arm3": 2486
+      },
+      "arms_failed": []
+    },
+    {
+      "query_id": "q103",
+      "client_ms": 3779.3,
+      "server_ms": 3711,
+      "translation_source": "cache",
+      "degraded": false,
+      "slots": 100,
+      "arms": {
+        "arm1": 170,
+        "arm2": 1105,
+        "arm3": 2435
+      },
+      "arms_failed": []
+    },
+    {
+      "query_id": "q104",
+      "client_ms": 3514.9,
+      "server_ms": 3434,
+      "translation_source": "cache",
+      "degraded": false,
+      "slots": 100,
+      "arms": {
+        "arm1": 157,
+        "arm2": 1006,
+        "arm3": 2269
+      },
+      "arms_failed": []
+    },
+    {
+      "query_id": "q105",
+      "client_ms": 3306.8,
+      "server_ms": 3237,
+      "translation_source": "cache",
+      "degraded": false,
+      "slots": 100,
+      "arms": {
+        "arm1": 197,
+        "arm2": 895,
+        "arm3": 2144
+      },
+      "arms_failed": []
+    },
+    {
+      "query_id": "q106",
+      "client_ms": 3750.7,
+      "server_ms": 3676,
+      "translation_source": "cache",
+      "degraded": false,
+      "slots": 100,
+      "arms": {
+        "arm1": 188,
+        "arm2": 1029,
+        "arm3": 2457
+      },
+      "arms_failed": []
+    },
+    {
+      "query_id": "q107",
+      "client_ms": 3409.8,
+      "server_ms": 3346,
+      "translation_source": "cache",
+      "degraded": false,
+      "slots": 100,
+      "arms": {
+        "arm1": 149,
+        "arm2": 980,
+        "arm3": 2216
+      },
+      "arms_failed": []
+    },
+    {
+      "query_id": "q108",
+      "client_ms": 2530.0,
+      "server_ms": 2440,
+      "translation_source": "cache",
+      "degraded": false,
+      "slots": 100,
+      "arms": {
+        "arm1": 153,
+        "arm2": 1314,
+        "arm3": 972
+      },
+      "arms_failed": []
+    },
+    {
+      "query_id": "q109",
+      "client_ms": 937.8,
+      "server_ms": 833,
+      "translation_source": "cache",
+      "degraded": false,
+      "slots": 100,
+      "arms": {
+        "arm1": 73,
+        "arm2": 271,
+        "arm3": 488
+      },
+      "arms_failed": []
+    },
+    {
+      "query_id": "q110",
+      "client_ms": 952.8,
+      "server_ms": 849,
+      "translation_source": "cache",
+      "degraded": false,
+      "slots": 100,
+      "arms": {
+        "arm1": 72,
+        "arm2": 246,
+        "arm3": 529
+      },
+      "arms_failed": []
+    },
+    {
+      "query_id": "q111",
+      "client_ms": 1077.9,
+      "server_ms": 1002,
+      "translation_source": "cache",
+      "degraded": false,
+      "slots": 100,
+      "arms": {
+        "arm1": 69,
+        "arm2": 265,
+        "arm3": 666
+      },
+      "arms_failed": []
+    },
+    {
+      "query_id": "q112",
+      "client_ms": 2505.9,
+      "server_ms": 2422,
+      "translation_source": "cache",
+      "degraded": false,
+      "slots": 100,
+      "arms": {
+        "arm1": 76,
+        "arm2": 383,
+        "arm3": 1962
+      },
+      "arms_failed": []
+    },
+    {
+      "query_id": "q113",
+      "client_ms": 4067.9,
+      "server_ms": 4005,
+      "translation_source": "cache",
+      "degraded": false,
+      "slots": 100,
+      "arms": {
+        "arm1": 241,
+        "arm2": 1135,
+        "arm3": 2627
+      },
+      "arms_failed": []
+    },
+    {
+      "query_id": "q114",
+      "client_ms": 3667.7,
+      "server_ms": 3600,
+      "translation_source": "cache",
+      "degraded": false,
+      "slots": 100,
+      "arms": {
+        "arm1": 150,
+        "arm2": 1097,
+        "arm3": 2352
+      },
+      "arms_failed": []
+    },
+    {
+      "query_id": "q115",
+      "client_ms": 5621.0,
+      "server_ms": 5547,
+      "translation_source": "cache",
+      "degraded": false,
+      "slots": 100,
+      "arms": {
+        "arm1": 182,
+        "arm2": 1207,
+        "arm3": 4157
+      },
+      "arms_failed": []
+    },
+    {
+      "query_id": "q116",
+      "client_ms": 5593.6,
+      "server_ms": 5525,
+      "translation_source": "cache",
+      "degraded": false,
+      "slots": 100,
+      "arms": {
+        "arm1": 390,
+        "arm2": 1932,
+        "arm3": 3202
+      },
+      "arms_failed": []
+    },
+    {
+      "query_id": "q117",
+      "client_ms": 2415.7,
+      "server_ms": 2316,
+      "translation_source": "cache",
+      "degraded": false,
+      "slots": 100,
+      "arms": {
+        "arm1": 145,
+        "arm2": 1139,
+        "arm3": 1030
+      },
+      "arms_failed": []
+    },
+    {
+      "query_id": "q118",
+      "client_ms": 1074.8,
+      "server_ms": 986,
+      "translation_source": "cache",
+      "degraded": false,
+      "slots": 100,
+      "arms": {
+        "arm1": 85,
+        "arm2": 307,
+        "arm3": 592
+      },
+      "arms_failed": []
+    },
+    {
+      "query_id": "q119",
+      "client_ms": 1085.9,
+      "server_ms": 983,
+      "translation_source": "cache",
+      "degraded": false,
+      "slots": 100,
+      "arms": {
+        "arm1": 77,
+        "arm2": 280,
+        "arm3": 624
+      },
+      "arms_failed": []
+    },
+    {
+      "query_id": "q120",
+      "client_ms": 938.8,
+      "server_ms": 832,
+      "translation_source": "cache",
+      "degraded": false,
+      "slots": 100,
+      "arms": {
+        "arm1": 70,
+        "arm2": 271,
+        "arm3": 490
+      },
+      "arms_failed": []
+    }
+  ]
+}

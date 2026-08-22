@@ -1,0 +1,80 @@
+{
+ "review_input": "C:/Users/Admin/Code/AI Challenge/runs/r1_final_rehearsal/fused_centered.csv",
+ "decisions_sheet": "C:/Users/Admin/Code/AI Challenge/runs/r1_final_rehearsal/review_decisions.csv",
+ "rows_in_ranking": 8100,
+ "decisions_applied": 6,
+ "rows_changed_vs_review_input": 5,
+ "by_source": {
+  "accept_centered": 1,
+  "manual_mapped": 2,
+  "revert_original": 3
+ },
+ "entries": [
+  {
+   "query_id": "q8",
+   "rank": 1,
+   "video_id": "L30_V017",
+   "machine_frame_id": "2986",
+   "center_suggested_frame_id": "3010",
+   "approved_frame_id": 3010,
+   "approval_source": "accept_centered",
+   "changed_from_review_input": false,
+   "reason": "centering moved 2986 -> 3010 (+0.96s); 3010 falls inside the verified answer range [2989,3089] of data/eval/gt_btc_real_kis.jsonl and 2986 does not - keep the suggestion"
+  },
+  {
+   "query_id": "q8",
+   "rank": 2,
+   "video_id": "L30_V017",
+   "machine_frame_id": "3010",
+   "center_suggested_frame_id": null,
+   "approved_frame_id": 2986,
+   "approval_source": "manual_mapped",
+   "changed_from_review_input": true,
+   "reason": "rank 2 already held 3010, so centering rank 1 onto it made two slots identical; move rank 2 back to 2986 to recover the wasted slot (both frames are mapped keyframes of L30_V017)"
+  },
+  {
+   "query_id": "q37",
+   "rank": 1,
+   "video_id": "L30_V040",
+   "machine_frame_id": "544",
+   "center_suggested_frame_id": null,
+   "approved_frame_id": 1008,
+   "approval_source": "manual_mapped",
+   "changed_from_review_input": true,
+   "reason": "right video, wrong moment: 544 is t=21.8s while the verified answer range is [977,1077] (t=39.0-43.1s); 1008 (t=40.32s) is a mapped keyframe inside that range"
+  },
+  {
+   "query_id": "q39",
+   "rank": 1,
+   "video_id": "L29_V019",
+   "machine_frame_id": "24705",
+   "center_suggested_frame_id": "24661",
+   "approved_frame_id": 24705,
+   "approval_source": "revert_original",
+   "changed_from_review_input": true,
+   "reason": "rank-1 slot, centering moved it back 1.76s - the largest rank-1 shift in the run; with no way to view the two frames on this machine the conservative call is to keep the frame retrieval actually chose"
+  },
+  {
+   "query_id": "q29",
+   "rank": 78,
+   "video_id": "L29_V019",
+   "machine_frame_id": "9375",
+   "center_suggested_frame_id": "9425",
+   "approved_frame_id": 9375,
+   "approval_source": "revert_original",
+   "changed_from_review_input": true,
+   "reason": "semantic audit flagged this move WORSE: 2.00s consumed 67% of a 3.0s shot, so the centred frame is a different moment rather than the same moment off the cut"
+  },
+  {
+   "query_id": "q46",
+   "rank": 50,
+   "video_id": "L29_V019",
+   "machine_frame_id": "9375",
+   "center_suggested_frame_id": "9425",
+   "approved_frame_id": 9375,
+   "approval_source": "revert_original",
+   "changed_from_review_input": true,
+   "reason": "same physical move as q29 r78 (L29_V019 9375->9425), same verdict"
+  }
+ ]
+}

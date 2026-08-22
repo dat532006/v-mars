@@ -1,0 +1,7 @@
+arm1                   rc=0  0.00 s
+arm2                   rc=0  0.00 s
+arm3_mean              rc=0  0.00 s
+arm3_plain             rc=0  0.00 s
+fuse_mean              rc=0  0.00 s
+fuse_plain             rc=0  0.00 s
+DONE

@@ -69,3 +69,9 @@ review_plan/
 
 # Cygwin/Git-bash crash dumps
 *.stackdump
+
+# Per-installation HMAC key for the frame-provenance sidecar
+# (backend/aic/provenance.py). Secret material, not evidence — and runs/ is a
+# committed evidence tree in this repo, so it needs its own rule rather than
+# inheriting one.
+runs/.aic_provenance_key

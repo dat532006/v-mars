@@ -1,0 +1,45 @@
+{
+ "reviewed_final": "C:/Users/Admin/Code/AI Challenge/runs/cli_pinned/reviewed_FINAL.csv",
+ "reviewed_final_sha256": "1d97b2e263102b8fc325925aa6a601623fb6c29abcd53b851f6901dded5a136d",
+ "approval_ledger": "C:/Users/Admin/Code/AI Challenge/runs/cli_pinned/approval_ledger.jsonl",
+ "approval_ledger_sha256": "8b34bf32f44b53971777121135b62a5f89e106959f8374f86036f7ef3bef2fbd",
+ "machine_ranking_sha256": "569eac836002647edccd221aebe91b75874226f8d8df2d575942202c2edf6b7f",
+ "rows": 8100,
+ "by_source": {
+  "original": 8098,
+  "center_suggestion": 1,
+  "decoded_manual": 1
+ },
+ "cases": [
+  {
+   "case": "A",
+   "query_id": "q1",
+   "rank": 89,
+   "video_id": "L27_V007",
+   "machine_frame_id": 986,
+   "center_suggested_frame_id": 989,
+   "approved_frame_id": 986,
+   "approval_source": "original"
+  },
+  {
+   "case": "B",
+   "query_id": "q10",
+   "rank": 9,
+   "video_id": "L26_V102",
+   "machine_frame_id": 5734,
+   "center_suggested_frame_id": 5760,
+   "approved_frame_id": 5760,
+   "approval_source": "center_suggestion"
+  },
+  {
+   "case": "C",
+   "query_id": "q11",
+   "rank": 1,
+   "video_id": "L30_V095",
+   "machine_frame_id": 2820,
+   "center_suggested_frame_id": null,
+   "approved_frame_id": 2827,
+   "approval_source": "decoded_manual"
+  }
+ ]
+}

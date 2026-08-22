@@ -1,0 +1,2 @@
+query_id,rank,video_id,review_input_frame_id,action,final_frame_id,reason
+q11,1,L30_V095,2820,manual_mapped,2827,GUARD TEST - frame typed by hand that is not a mapped keyframe; must be refused

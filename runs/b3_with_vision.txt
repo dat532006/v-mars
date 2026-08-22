@@ -1,0 +1,61 @@
+﻿=== B3 --with-vision ===
+cmd     : .\.venv\Scripts\python.exe runs\stage1_diag_b3.py --with-vision
+started : 2026-08-13T23:43:17.4470715Z
+.\.venv\Scripts\python.exe : Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to 
+enable higher rate limits and faster downloads.
+At line:8 char:1
++ .\.venv\Scripts\python.exe runs\stage1_diag_b3.py --with-vision *>&1  ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Warning: You ar...ster downloads.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[transformers] Model config: bos_token_id must be `None` or an integer within the vocabulary (between 0 and 31999), 
+got 49406. This may result in unexpected behavior.
+[transformers] Model config: eos_token_id must be `None` or an integer within the vocabulary (between 0 and 31999), 
+got 49407. This may result in unexpected behavior.
+media-info docs: 873
+
+=== r1q04 -> L26_V194 ===
+  title: MĂNG TÂY CHIÊN BIA XỐT CÁ NGỪ  MÓN NGON MỖI NGÀY  VIVU TV
+  metadata channel alone (no encoder):
+    [query_vi  (what the fix feeds)] rank 29/873   top3=['L27_V015', 'L27_V008', 'L27_V006']
+    [events_vi (joined)] rank 29/873   top3=['L27_V015', 'L27_V008', 'L27_V006']
+    [events_en (joined) -- WRONG LANGUAGE] rank 794/873   top3=['L30_V079', 'L27_V002', 'L21_V001']
+  fused stage-1 (vision + prior):
+
+Loading weights:   0%|          | 0/888 [00:00<?, ?it/s]
+Loading weights:  45%|████▍     | 396/888 [00:00<00:00, 3873.65it/s]
+Loading weights: 100%|██████████| 888/888 [00:00<00:00, 6717.23it/s]
+    prior[L26_V194] = 0.0575   n_events=4
+    weight   0.0: stage-1 rank 3   top3=['L26_V208', 'L26_V082', 'L26_V194']   
+    weight  0.05: stage-1 rank 3   top3=['L26_V208', 'L26_V082', 'L26_V194']   
+    weight   0.1: stage-1 rank 3   top3=['L26_V208', 'L26_V082', 'L26_V194']   
+    weight  0.25: stage-1 rank 3   top3=['L26_V208', 'L26_V082', 'L26_V194']   
+    weight   0.5: stage-1 rank 2   top3=['L26_V208', 'L26_V194', 'L26_V082']   SERVED
+    weight   1.0: stage-1 rank 2   top3=['L26_V208', 'L26_V194', 'L26_V313']   SERVED
+    weight   2.0: stage-1 rank 6   top3=['L27_V015', 'L27_V008', 'L26_V343']   
+    -> smallest swept weight that serves L26_V194: 0.5
+
+=== r1q18 -> L26_V012 ===
+  title: CỦ NĂNG OM NẤM CHAY  MÓN NGON MỖI NGÀY  VIVU TV
+  metadata channel alone (no encoder):
+    [query_vi  (what the fix feeds)] rank 15/873   top3=['L26_V469', 'L27_V013', 'L26_V497']
+    [context_vi (dropped on the floor today)] rank 4/873   top3=['L27_V012', 'L27_V002', 'L27_V003']
+    [events_vi (joined)] rank 22/873   top3=['L26_V469', 'L26_V249', 'L26_V497']
+    [events_en (joined) -- WRONG LANGUAGE] rank 328/873   top3=['L21_V001', 'L21_V002', 'L21_V003']
+  fused stage-1 (vision + prior):
+
+Loading weights:   0%|          | 0/888 [00:00<?, ?it/s]
+Loading weights: 100%|██████████| 888/888 [00:00<00:00, 19465.37it/s]
+    prior[L26_V012] = 0.0821   n_events=4
+    weight   0.0: stage-1 rank 129   top3=['L26_V198', 'L26_V072', 'L26_V142']   
+    weight  0.05: stage-1 rank 114   top3=['L26_V198', 'L26_V072', 'L26_V142']   
+    weight   0.1: stage-1 rank 92   top3=['L26_V198', 'L26_V072', 'L26_V142']   
+    weight  0.25: stage-1 rank 49   top3=['L26_V497', 'L26_V198', 'L26_V072']   
+    weight   0.5: stage-1 rank 26   top3=['L26_V497', 'L26_V469', 'L26_V056']   
+    weight   1.0: stage-1 rank 16   top3=['L26_V497', 'L26_V469', 'L26_V303']   
+    weight   2.0: stage-1 rank 14   top3=['L26_V497', 'L26_V469', 'L26_V249']   
+    -> NO swept weight puts L26_V012 inside the 2 served videos. The additive prior is not sufficient on its own; try rank fusion.
+finished: 2026-08-13T23:45:49.9605218Z
+wall_s  : 152.5
+exit    : 0

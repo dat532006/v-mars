@@ -38,6 +38,19 @@ export interface ExportGateInput {
    * for every existing call site and test.
    */
   officialManifest?: string;
+  /**
+   * Why the collision state blocks this list, from
+   * `collision.collisionBlockedReason` — empty when nothing collides.
+   *
+   * Passed in rather than recomputed here so that the rule and its wording live
+   * in one file and this one keeps deciding only *order*: a duplicate slot is a
+   * property of the list, so it is reported before anything about answers or
+   * manifests, which are properties of the submission around it.
+   *
+   * Optional, and empty by default, so the ordinary unpinned review path is
+   * unaffected — no ranking that came from `/search` can collide.
+   */
+  collisionBlocked?: string;
 }
 
 /**
@@ -103,6 +116,7 @@ export function exportBlockedReason(input: ExportGateInput): string {
     );
   }
   if (input.searchDrift) return "the query changed after this search — run Search again";
+  if (input.collisionBlocked) return input.collisionBlocked;
   if (input.owner.queryType === "qa" && !input.ownerAnswer.trim()) {
     return "Q&A needs a non-empty answer — an empty answer scores 0";
   }

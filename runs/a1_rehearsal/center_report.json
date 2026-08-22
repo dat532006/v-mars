@@ -1,0 +1,4455 @@
+{
+  "source": "runs\\a1_rehearsal\\fused.csv",
+  "corpus_dir": "data/aic_corpus_so400m_reshot",
+  "max_shift_s": 2.0,
+  "rows": 8100,
+  "moved": 635,
+  "trake_rows_untouched": 0,
+  "moves": [
+    {
+      "query_id": "q1",
+      "rank": "89",
+      "video_id": "L27_V007",
+      "from": 986,
+      "to": 989
+    },
+    {
+      "query_id": "q10",
+      "rank": "9",
+      "video_id": "L26_V102",
+      "from": 5734,
+      "to": 5760
+    },
+    {
+      "query_id": "q10",
+      "rank": "31",
+      "video_id": "L26_V279",
+      "from": 2816,
+      "to": 2809
+    },
+    {
+      "query_id": "q10",
+      "rank": "41",
+      "video_id": "L26_V276",
+      "from": 353,
+      "to": 384
+    },
+    {
+      "query_id": "q10",
+      "rank": "59",
+      "video_id": "L26_V397",
+      "from": 5734,
+      "to": 5760
+    },
+    {
+      "query_id": "q10",
+      "rank": "64",
+      "video_id": "L26_V200",
+      "from": 5730,
+      "to": 5760
+    },
+    {
+      "query_id": "q10",
+      "rank": "85",
+      "video_id": "L29_V006",
+      "from": 23075,
+      "to": 23085
+    },
+    {
+      "query_id": "q10",
+      "rank": "92",
+      "video_id": "L26_V017",
+      "from": 5098,
+      "to": 5130
+    },
+    {
+      "query_id": "q10",
+      "rank": "96",
+      "video_id": "L26_V275",
+      "from": 6656,
+      "to": 6667
+    },
+    {
+      "query_id": "q11",
+      "rank": "10",
+      "video_id": "L30_V095",
+      "from": 5735,
+      "to": 5724
+    },
+    {
+      "query_id": "q11",
+      "rank": "23",
+      "video_id": "L30_V095",
+      "from": 3936,
+      "to": 3911
+    },
+    {
+      "query_id": "q12",
+      "rank": "10",
+      "video_id": "L24_V018",
+      "from": 227,
+      "to": 248
+    },
+    {
+      "query_id": "q12",
+      "rank": "20",
+      "video_id": "L29_V019",
+      "from": 7547,
+      "to": 7548
+    },
+    {
+      "query_id": "q12",
+      "rank": "33",
+      "video_id": "L28_V001",
+      "from": 218,
+      "to": 219
+    },
+    {
+      "query_id": "q12",
+      "rank": "80",
+      "video_id": "L24_V002",
+      "from": 12541,
+      "to": 12544
+    },
+    {
+      "query_id": "q12",
+      "rank": "84",
+      "video_id": "L30_V096",
+      "from": 688,
+      "to": 689
+    },
+    {
+      "query_id": "q12",
+      "rank": "94",
+      "video_id": "L24_V003",
+      "from": 9344,
+      "to": 9327
+    },
+    {
+      "query_id": "q13",
+      "rank": "3",
+      "video_id": "L21_V027",
+      "from": 6432,
+      "to": 6380
+    },
+    {
+      "query_id": "q13",
+      "rank": "10",
+      "video_id": "L30_V072",
+      "from": 1520,
+      "to": 1496
+    },
+    {
+      "query_id": "q13",
+      "rank": "15",
+      "video_id": "L30_V072",
+      "from": 992,
+      "to": 965
+    },
+    {
+      "query_id": "q13",
+      "rank": "19",
+      "video_id": "L30_V092",
+      "from": 1359,
+      "to": 1316
+    },
+    {
+      "query_id": "q13",
+      "rank": "29",
+      "video_id": "L21_V016",
+      "from": 8715,
+      "to": 8748
+    },
+    {
+      "query_id": "q13",
+      "rank": "30",
+      "video_id": "L30_V072",
+      "from": 917,
+      "to": 965
+    },
+    {
+      "query_id": "q13",
+      "rank": "71",
+      "video_id": "L30_V038",
+      "from": 3173,
+      "to": 3190
+    },
+    {
+      "query_id": "q13",
+      "rank": "76",
+      "video_id": "L30_V096",
+      "from": 126,
+      "to": 128
+    },
+    {
+      "query_id": "q13",
+      "rank": "100",
+      "video_id": "L30_V007",
+      "from": 1394,
+      "to": 1346
+    },
+    {
+      "query_id": "q14",
+      "rank": "11",
+      "video_id": "L30_V092",
+      "from": 3839,
+      "to": 3815
+    },
+    {
+      "query_id": "q14",
+      "rank": "29",
+      "video_id": "L30_V092",
+      "from": 2456,
+      "to": 2443
+    },
+    {
+      "query_id": "q14",
+      "rank": "32",
+      "video_id": "L22_V025",
+      "from": 13382,
+      "to": 13322
+    },
+    {
+      "query_id": "q14",
+      "rank": "37",
+      "video_id": "L30_V092",
+      "from": 2147,
+      "to": 2171
+    },
+    {
+      "query_id": "q14",
+      "rank": "84",
+      "video_id": "L30_V072",
+      "from": 1646,
+      "to": 1627
+    },
+    {
+      "query_id": "q15",
+      "rank": "13",
+      "video_id": "L28_V013",
+      "from": 476,
+      "to": 479
+    },
+    {
+      "query_id": "q15",
+      "rank": "17",
+      "video_id": "L28_V009",
+      "from": 476,
+      "to": 479
+    },
+    {
+      "query_id": "q15",
+      "rank": "21",
+      "video_id": "L28_V018",
+      "from": 323,
+      "to": 325
+    },
+    {
+      "query_id": "q15",
+      "rank": "23",
+      "video_id": "L27_V010",
+      "from": 6172,
+      "to": 6210
+    },
+    {
+      "query_id": "q15",
+      "rank": "30",
+      "video_id": "L28_V016",
+      "from": 323,
+      "to": 325
+    },
+    {
+      "query_id": "q15",
+      "rank": "32",
+      "video_id": "L28_V024",
+      "from": 476,
+      "to": 479
+    },
+    {
+      "query_id": "q15",
+      "rank": "36",
+      "video_id": "L28_V014",
+      "from": 476,
+      "to": 479
+    },
+    {
+      "query_id": "q15",
+      "rank": "37",
+      "video_id": "L27_V010",
+      "from": 601,
+      "to": 637
+    },
+    {
+      "query_id": "q15",
+      "rank": "38",
+      "video_id": "L28_V008",
+      "from": 476,
+      "to": 479
+    },
+    {
+      "query_id": "q15",
+      "rank": "42",
+      "video_id": "L28_V023",
+      "from": 476,
+      "to": 479
+    },
+    {
+      "query_id": "q15",
+      "rank": "47",
+      "video_id": "L28_V005",
+      "from": 476,
+      "to": 479
+    },
+    {
+      "query_id": "q15",
+      "rank": "50",
+      "video_id": "L28_V012",
+      "from": 324,
+      "to": 326
+    },
+    {
+      "query_id": "q15",
+      "rank": "53",
+      "video_id": "L28_V002",
+      "from": 314,
+      "to": 316
+    },
+    {
+      "query_id": "q15",
+      "rank": "58",
+      "video_id": "L28_V011",
+      "from": 313,
+      "to": 315
+    },
+    {
+      "query_id": "q15",
+      "rank": "66",
+      "video_id": "L28_V019",
+      "from": 476,
+      "to": 479
+    },
+    {
+      "query_id": "q15",
+      "rank": "69",
+      "video_id": "L28_V017",
+      "from": 323,
+      "to": 325
+    },
+    {
+      "query_id": "q15",
+      "rank": "79",
+      "video_id": "L28_V006",
+      "from": 476,
+      "to": 479
+    },
+    {
+      "query_id": "q15",
+      "rank": "82",
+      "video_id": "L27_V007",
+      "from": 3645,
+      "to": 3618
+    },
+    {
+      "query_id": "q15",
+      "rank": "83",
+      "video_id": "L28_V006",
+      "from": 351,
+      "to": 346
+    },
+    {
+      "query_id": "q15",
+      "rank": "91",
+      "video_id": "L28_V023",
+      "from": 351,
+      "to": 346
+    },
+    {
+      "query_id": "q15",
+      "rank": "95",
+      "video_id": "L28_V020",
+      "from": 476,
+      "to": 479
+    },
+    {
+      "query_id": "q15",
+      "rank": "98",
+      "video_id": "L28_V021",
+      "from": 476,
+      "to": 479
+    },
+    {
+      "query_id": "q16",
+      "rank": "4",
+      "video_id": "L26_V004",
+      "from": 4803,
+      "to": 4848
+    },
+    {
+      "query_id": "q16",
+      "rank": "13",
+      "video_id": "L26_V351",
+      "from": 5306,
+      "to": 5355
+    },
+    {
+      "query_id": "q16",
+      "rank": "17",
+      "video_id": "L26_V296",
+      "from": 5306,
+      "to": 5355
+    },
+    {
+      "query_id": "q16",
+      "rank": "45",
+      "video_id": "L26_V102",
+      "from": 5734,
+      "to": 5760
+    },
+    {
+      "query_id": "q16",
+      "rank": "54",
+      "video_id": "L26_V351",
+      "from": 6285,
+      "to": 6334
+    },
+    {
+      "query_id": "q16",
+      "rank": "71",
+      "video_id": "L26_V221",
+      "from": 3376,
+      "to": 3421
+    },
+    {
+      "query_id": "q16",
+      "rank": "80",
+      "video_id": "L26_V288",
+      "from": 7168,
+      "to": 7128
+    },
+    {
+      "query_id": "q16",
+      "rank": "82",
+      "video_id": "L26_V251",
+      "from": 4614,
+      "to": 4608
+    },
+    {
+      "query_id": "q16",
+      "rank": "84",
+      "video_id": "L26_V296",
+      "from": 6285,
+      "to": 6334
+    },
+    {
+      "query_id": "q16",
+      "rank": "94",
+      "video_id": "L26_V052",
+      "from": 4944,
+      "to": 4992
+    },
+    {
+      "query_id": "q16",
+      "rank": "96",
+      "video_id": "L26_V482",
+      "from": 372,
+      "to": 397
+    },
+    {
+      "query_id": "q17",
+      "rank": "10",
+      "video_id": "L26_V356",
+      "from": 1664,
+      "to": 1629
+    },
+    {
+      "query_id": "q17",
+      "rank": "27",
+      "video_id": "L26_V365",
+      "from": 2899,
+      "to": 2944
+    },
+    {
+      "query_id": "q17",
+      "rank": "38",
+      "video_id": "L26_V465",
+      "from": 3240,
+      "to": 3250
+    },
+    {
+      "query_id": "q17",
+      "rank": "40",
+      "video_id": "L26_V160",
+      "from": 6286,
+      "to": 6272
+    },
+    {
+      "query_id": "q18",
+      "rank": "28",
+      "video_id": "L28_V007",
+      "from": 2814,
+      "to": 2835
+    },
+    {
+      "query_id": "q18",
+      "rank": "53",
+      "video_id": "L27_V005",
+      "from": 6328,
+      "to": 6345
+    },
+    {
+      "query_id": "q18",
+      "rank": "66",
+      "video_id": "L28_V004",
+      "from": 26880,
+      "to": 26879
+    },
+    {
+      "query_id": "q18",
+      "rank": "72",
+      "video_id": "L28_V007",
+      "from": 3603,
+      "to": 3645
+    },
+    {
+      "query_id": "q19",
+      "rank": "88",
+      "video_id": "L23_V013",
+      "from": 6447,
+      "to": 6479
+    },
+    {
+      "query_id": "q2",
+      "rank": "4",
+      "video_id": "L28_V010",
+      "from": 8072,
+      "to": 8100
+    },
+    {
+      "query_id": "q2",
+      "rank": "8",
+      "video_id": "L27_V013",
+      "from": 11312,
+      "to": 11313
+    },
+    {
+      "query_id": "q2",
+      "rank": "20",
+      "video_id": "L27_V011",
+      "from": 2288,
+      "to": 2329
+    },
+    {
+      "query_id": "q2",
+      "rank": "34",
+      "video_id": "L30_V062",
+      "from": 2404,
+      "to": 2357
+    },
+    {
+      "query_id": "q2",
+      "rank": "35",
+      "video_id": "L28_V006",
+      "from": 982,
+      "to": 983
+    },
+    {
+      "query_id": "q2",
+      "rank": "47",
+      "video_id": "L27_V004",
+      "from": 5168,
+      "to": 5130
+    },
+    {
+      "query_id": "q2",
+      "rank": "49",
+      "video_id": "L27_V004",
+      "from": 756,
+      "to": 738
+    },
+    {
+      "query_id": "q2",
+      "rank": "51",
+      "video_id": "L28_V020",
+      "from": 23335,
+      "to": 23355
+    },
+    {
+      "query_id": "q2",
+      "rank": "52",
+      "video_id": "L28_V010",
+      "from": 16155,
+      "to": 16200
+    },
+    {
+      "query_id": "q2",
+      "rank": "73",
+      "video_id": "L28_V010",
+      "from": 2700,
+      "to": 2693
+    },
+    {
+      "query_id": "q2",
+      "rank": "76",
+      "video_id": "L28_V023",
+      "from": 9007,
+      "to": 9045
+    },
+    {
+      "query_id": "q2",
+      "rank": "88",
+      "video_id": "L29_V014",
+      "from": 16713,
+      "to": 16740
+    },
+    {
+      "query_id": "q2",
+      "rank": "90",
+      "video_id": "L28_V023",
+      "from": 9450,
+      "to": 9402
+    },
+    {
+      "query_id": "q20",
+      "rank": "18",
+      "video_id": "L23_V017",
+      "from": 3863,
+      "to": 3911
+    },
+    {
+      "query_id": "q20",
+      "rank": "49",
+      "video_id": "L23_V013",
+      "from": 6447,
+      "to": 6479
+    },
+    {
+      "query_id": "q20",
+      "rank": "67",
+      "video_id": "L23_V014",
+      "from": 2246,
+      "to": 2250
+    },
+    {
+      "query_id": "q20",
+      "rank": "79",
+      "video_id": "L23_V005",
+      "from": 2958,
+      "to": 3000
+    },
+    {
+      "query_id": "q21",
+      "rank": "4",
+      "video_id": "L29_V002",
+      "from": 3629,
+      "to": 3679
+    },
+    {
+      "query_id": "q21",
+      "rank": "13",
+      "video_id": "L29_V005",
+      "from": 21171,
+      "to": 21195
+    },
+    {
+      "query_id": "q21",
+      "rank": "18",
+      "video_id": "L29_V005",
+      "from": 18495,
+      "to": 18451
+    },
+    {
+      "query_id": "q21",
+      "rank": "24",
+      "video_id": "L27_V006",
+      "from": 24,
+      "to": 31
+    },
+    {
+      "query_id": "q21",
+      "rank": "27",
+      "video_id": "L27_V013",
+      "from": 24,
+      "to": 31
+    },
+    {
+      "query_id": "q21",
+      "rank": "32",
+      "video_id": "L27_V004",
+      "from": 24,
+      "to": 31
+    },
+    {
+      "query_id": "q21",
+      "rank": "48",
+      "video_id": "L29_V005",
+      "from": 19860,
+      "to": 19845
+    },
+    {
+      "query_id": "q21",
+      "rank": "49",
+      "video_id": "L24_V004",
+      "from": 17651,
+      "to": 17664
+    },
+    {
+      "query_id": "q21",
+      "rank": "50",
+      "video_id": "L27_V011",
+      "from": 24,
+      "to": 31
+    },
+    {
+      "query_id": "q21",
+      "rank": "63",
+      "video_id": "L27_V016",
+      "from": 24,
+      "to": 31
+    },
+    {
+      "query_id": "q21",
+      "rank": "65",
+      "video_id": "L27_V007",
+      "from": 24,
+      "to": 31
+    },
+    {
+      "query_id": "q21",
+      "rank": "72",
+      "video_id": "L27_V002",
+      "from": 24,
+      "to": 31
+    },
+    {
+      "query_id": "q21",
+      "rank": "79",
+      "video_id": "L24_V038",
+      "from": 8477,
+      "to": 8511
+    },
+    {
+      "query_id": "q21",
+      "rank": "86",
+      "video_id": "L23_V008",
+      "from": 5595,
+      "to": 5625
+    },
+    {
+      "query_id": "q21",
+      "rank": "95",
+      "video_id": "L27_V001",
+      "from": 3105,
+      "to": 3101
+    },
+    {
+      "query_id": "q22",
+      "rank": "17",
+      "video_id": "L21_V019",
+      "from": 25502,
+      "to": 25442
+    },
+    {
+      "query_id": "q22",
+      "rank": "48",
+      "video_id": "L22_V019",
+      "from": 16208,
+      "to": 16167
+    },
+    {
+      "query_id": "q22",
+      "rank": "68",
+      "video_id": "L22_V010",
+      "from": 10170,
+      "to": 10135
+    },
+    {
+      "query_id": "q22",
+      "rank": "78",
+      "video_id": "L27_V001",
+      "from": 3105,
+      "to": 3101
+    },
+    {
+      "query_id": "q22",
+      "rank": "85",
+      "video_id": "L24_V044",
+      "from": 20,
+      "to": 41
+    },
+    {
+      "query_id": "q22",
+      "rank": "90",
+      "video_id": "L25_V022",
+      "from": 2215,
+      "to": 2216
+    },
+    {
+      "query_id": "q23",
+      "rank": "10",
+      "video_id": "L30_V007",
+      "from": 1221,
+      "to": 1269
+    },
+    {
+      "query_id": "q23",
+      "rank": "27",
+      "video_id": "L30_V068",
+      "from": 3593,
+      "to": 3640
+    },
+    {
+      "query_id": "q23",
+      "rank": "31",
+      "video_id": "L28_V002",
+      "from": 330,
+      "to": 329
+    },
+    {
+      "query_id": "q23",
+      "rank": "34",
+      "video_id": "L28_V020",
+      "from": 493,
+      "to": 492
+    },
+    {
+      "query_id": "q23",
+      "rank": "38",
+      "video_id": "L28_V011",
+      "from": 329,
+      "to": 328
+    },
+    {
+      "query_id": "q23",
+      "rank": "41",
+      "video_id": "L28_V007",
+      "from": 810,
+      "to": 793
+    },
+    {
+      "query_id": "q23",
+      "rank": "43",
+      "video_id": "L28_V007",
+      "from": 417,
+      "to": 416
+    },
+    {
+      "query_id": "q23",
+      "rank": "46",
+      "video_id": "L28_V003",
+      "from": 417,
+      "to": 416
+    },
+    {
+      "query_id": "q23",
+      "rank": "49",
+      "video_id": "L28_V017",
+      "from": 339,
+      "to": 338
+    },
+    {
+      "query_id": "q23",
+      "rank": "60",
+      "video_id": "L30_V003",
+      "from": 6405,
+      "to": 6366
+    },
+    {
+      "query_id": "q23",
+      "rank": "80",
+      "video_id": "L28_V013",
+      "from": 493,
+      "to": 492
+    },
+    {
+      "query_id": "q23",
+      "rank": "82",
+      "video_id": "L21_V003",
+      "from": 9951,
+      "to": 9960
+    },
+    {
+      "query_id": "q24",
+      "rank": "10",
+      "video_id": "L30_V007",
+      "from": 1221,
+      "to": 1269
+    },
+    {
+      "query_id": "q24",
+      "rank": "27",
+      "video_id": "L30_V068",
+      "from": 3593,
+      "to": 3640
+    },
+    {
+      "query_id": "q24",
+      "rank": "31",
+      "video_id": "L28_V002",
+      "from": 330,
+      "to": 329
+    },
+    {
+      "query_id": "q24",
+      "rank": "34",
+      "video_id": "L28_V020",
+      "from": 493,
+      "to": 492
+    },
+    {
+      "query_id": "q24",
+      "rank": "38",
+      "video_id": "L28_V011",
+      "from": 329,
+      "to": 328
+    },
+    {
+      "query_id": "q24",
+      "rank": "41",
+      "video_id": "L28_V007",
+      "from": 810,
+      "to": 793
+    },
+    {
+      "query_id": "q24",
+      "rank": "43",
+      "video_id": "L28_V007",
+      "from": 417,
+      "to": 416
+    },
+    {
+      "query_id": "q24",
+      "rank": "46",
+      "video_id": "L28_V003",
+      "from": 417,
+      "to": 416
+    },
+    {
+      "query_id": "q24",
+      "rank": "49",
+      "video_id": "L28_V017",
+      "from": 339,
+      "to": 338
+    },
+    {
+      "query_id": "q24",
+      "rank": "60",
+      "video_id": "L30_V003",
+      "from": 6405,
+      "to": 6366
+    },
+    {
+      "query_id": "q24",
+      "rank": "80",
+      "video_id": "L28_V013",
+      "from": 493,
+      "to": 492
+    },
+    {
+      "query_id": "q24",
+      "rank": "82",
+      "video_id": "L21_V003",
+      "from": 9951,
+      "to": 9960
+    },
+    {
+      "query_id": "q25",
+      "rank": "16",
+      "video_id": "L30_V025",
+      "from": 1607,
+      "to": 1583
+    },
+    {
+      "query_id": "q25",
+      "rank": "33",
+      "video_id": "L30_V001",
+      "from": 2739,
+      "to": 2737
+    },
+    {
+      "query_id": "q25",
+      "rank": "51",
+      "video_id": "L30_V074",
+      "from": 1930,
+      "to": 1932
+    },
+    {
+      "query_id": "q25",
+      "rank": "81",
+      "video_id": "L28_V004",
+      "from": 407,
+      "to": 408
+    },
+    {
+      "query_id": "q25",
+      "rank": "82",
+      "video_id": "L25_V086",
+      "from": 14716,
+      "to": 14700
+    },
+    {
+      "query_id": "q25",
+      "rank": "91",
+      "video_id": "L30_V074",
+      "from": 2176,
+      "to": 2177
+    },
+    {
+      "query_id": "q25",
+      "rank": "94",
+      "video_id": "L30_V096",
+      "from": 457,
+      "to": 458
+    },
+    {
+      "query_id": "q26",
+      "rank": "46",
+      "video_id": "L28_V012",
+      "from": 206,
+      "to": 208
+    },
+    {
+      "query_id": "q26",
+      "rank": "55",
+      "video_id": "L28_V010",
+      "from": 668,
+      "to": 669
+    },
+    {
+      "query_id": "q26",
+      "rank": "65",
+      "video_id": "L28_V010",
+      "from": 418,
+      "to": 419
+    },
+    {
+      "query_id": "q26",
+      "rank": "69",
+      "video_id": "L28_V015",
+      "from": 359,
+      "to": 361
+    },
+    {
+      "query_id": "q26",
+      "rank": "75",
+      "video_id": "L28_V014",
+      "from": 357,
+      "to": 358
+    },
+    {
+      "query_id": "q26",
+      "rank": "85",
+      "video_id": "L28_V010",
+      "from": 166,
+      "to": 165
+    },
+    {
+      "query_id": "q26",
+      "rank": "91",
+      "video_id": "L28_V007",
+      "from": 535,
+      "to": 534
+    },
+    {
+      "query_id": "q26",
+      "rank": "95",
+      "video_id": "L30_V026",
+      "from": 1928,
+      "to": 1957
+    },
+    {
+      "query_id": "q26",
+      "rank": "98",
+      "video_id": "L30_V002",
+      "from": 3572,
+      "to": 3535
+    },
+    {
+      "query_id": "q27",
+      "rank": "14",
+      "video_id": "L24_V038",
+      "from": 4407,
+      "to": 4356
+    },
+    {
+      "query_id": "q27",
+      "rank": "17",
+      "video_id": "L24_V024",
+      "from": 11588,
+      "to": 11589
+    },
+    {
+      "query_id": "q27",
+      "rank": "19",
+      "video_id": "L24_V014",
+      "from": 2852,
+      "to": 2817
+    },
+    {
+      "query_id": "q27",
+      "rank": "35",
+      "video_id": "L24_V011",
+      "from": 3319,
+      "to": 3347
+    },
+    {
+      "query_id": "q27",
+      "rank": "47",
+      "video_id": "L28_V014",
+      "from": 853,
+      "to": 857
+    },
+    {
+      "query_id": "q27",
+      "rank": "53",
+      "video_id": "L28_V005",
+      "from": 853,
+      "to": 857
+    },
+    {
+      "query_id": "q27",
+      "rank": "55",
+      "video_id": "L28_V008",
+      "from": 853,
+      "to": 857
+    },
+    {
+      "query_id": "q27",
+      "rank": "71",
+      "video_id": "L24_V011",
+      "from": 12251,
+      "to": 12276
+    },
+    {
+      "query_id": "q27",
+      "rank": "80",
+      "video_id": "L24_V011",
+      "from": 6542,
+      "to": 6572
+    },
+    {
+      "query_id": "q27",
+      "rank": "84",
+      "video_id": "L24_V029",
+      "from": 5972,
+      "to": 6012
+    },
+    {
+      "query_id": "q27",
+      "rank": "86",
+      "video_id": "L28_V013",
+      "from": 853,
+      "to": 856
+    },
+    {
+      "query_id": "q28",
+      "rank": "10",
+      "video_id": "L28_V001",
+      "from": 1093,
+      "to": 1095
+    },
+    {
+      "query_id": "q28",
+      "rank": "41",
+      "video_id": "L27_V007",
+      "from": 986,
+      "to": 989
+    },
+    {
+      "query_id": "q28",
+      "rank": "82",
+      "video_id": "L28_V024",
+      "from": 988,
+      "to": 986
+    },
+    {
+      "query_id": "q28",
+      "rank": "93",
+      "video_id": "L29_V023",
+      "from": 10049,
+      "to": 10050
+    },
+    {
+      "query_id": "q29",
+      "rank": "22",
+      "video_id": "L29_V021",
+      "from": 1523,
+      "to": 1485
+    },
+    {
+      "query_id": "q29",
+      "rank": "51",
+      "video_id": "L29_V019",
+      "from": 9375,
+      "to": 9425
+    },
+    {
+      "query_id": "q29",
+      "rank": "52",
+      "video_id": "L29_V016",
+      "from": 1282,
+      "to": 1283
+    },
+    {
+      "query_id": "q29",
+      "rank": "59",
+      "video_id": "L28_V014",
+      "from": 17935,
+      "to": 17955
+    },
+    {
+      "query_id": "q29",
+      "rank": "73",
+      "video_id": "L21_V007",
+      "from": 8385,
+      "to": 8355
+    },
+    {
+      "query_id": "q29",
+      "rank": "92",
+      "video_id": "L29_V004",
+      "from": 1282,
+      "to": 1283
+    },
+    {
+      "query_id": "q29",
+      "rank": "100",
+      "video_id": "L28_V016",
+      "from": 15911,
+      "to": 15930
+    },
+    {
+      "query_id": "q3",
+      "rank": "9",
+      "video_id": "L27_V015",
+      "from": 14175,
+      "to": 14131
+    },
+    {
+      "query_id": "q3",
+      "rank": "15",
+      "video_id": "L27_V014",
+      "from": 7965,
+      "to": 7940
+    },
+    {
+      "query_id": "q3",
+      "rank": "24",
+      "video_id": "L27_V014",
+      "from": 634,
+      "to": 675
+    },
+    {
+      "query_id": "q3",
+      "rank": "26",
+      "video_id": "L27_V014",
+      "from": 12420,
+      "to": 12389
+    },
+    {
+      "query_id": "q3",
+      "rank": "44",
+      "video_id": "L29_V001",
+      "from": 21150,
+      "to": 21107
+    },
+    {
+      "query_id": "q3",
+      "rank": "47",
+      "video_id": "L27_V014",
+      "from": 9084,
+      "to": 9045
+    },
+    {
+      "query_id": "q3",
+      "rank": "50",
+      "video_id": "L27_V014",
+      "from": 10617,
+      "to": 10616
+    },
+    {
+      "query_id": "q3",
+      "rank": "56",
+      "video_id": "L27_V014",
+      "from": 6461,
+      "to": 6480
+    },
+    {
+      "query_id": "q3",
+      "rank": "84",
+      "video_id": "L29_V001",
+      "from": 1324,
+      "to": 1323
+    },
+    {
+      "query_id": "q3",
+      "rank": "96",
+      "video_id": "L29_V018",
+      "from": 1322,
+      "to": 1321
+    },
+    {
+      "query_id": "q3",
+      "rank": "99",
+      "video_id": "L29_V022",
+      "from": 9838,
+      "to": 9855
+    },
+    {
+      "query_id": "q30",
+      "rank": "2",
+      "video_id": "L30_V074",
+      "from": 4557,
+      "to": 4533
+    },
+    {
+      "query_id": "q30",
+      "rank": "8",
+      "video_id": "L30_V074",
+      "from": 2768,
+      "to": 2762
+    },
+    {
+      "query_id": "q30",
+      "rank": "29",
+      "video_id": "L30_V052",
+      "from": 5271,
+      "to": 5247
+    },
+    {
+      "query_id": "q30",
+      "rank": "59",
+      "video_id": "L30_V027",
+      "from": 2996,
+      "to": 2948
+    },
+    {
+      "query_id": "q30",
+      "rank": "61",
+      "video_id": "L28_V021",
+      "from": 853,
+      "to": 856
+    },
+    {
+      "query_id": "q30",
+      "rank": "79",
+      "video_id": "L28_V014",
+      "from": 853,
+      "to": 857
+    },
+    {
+      "query_id": "q30",
+      "rank": "82",
+      "video_id": "L28_V013",
+      "from": 853,
+      "to": 856
+    },
+    {
+      "query_id": "q30",
+      "rank": "85",
+      "video_id": "L28_V016",
+      "from": 27383,
+      "to": 27405
+    },
+    {
+      "query_id": "q30",
+      "rank": "87",
+      "video_id": "L30_V083",
+      "from": 1523,
+      "to": 1524
+    },
+    {
+      "query_id": "q30",
+      "rank": "95",
+      "video_id": "L30_V074",
+      "from": 2489,
+      "to": 2465
+    },
+    {
+      "query_id": "q30",
+      "rank": "97",
+      "video_id": "L30_V052",
+      "from": 4685,
+      "to": 4733
+    },
+    {
+      "query_id": "q30",
+      "rank": "98",
+      "video_id": "L28_V002",
+      "from": 691,
+      "to": 693
+    },
+    {
+      "query_id": "q30",
+      "rank": "99",
+      "video_id": "L30_V091",
+      "from": 1581,
+      "to": 1582
+    },
+    {
+      "query_id": "q31",
+      "rank": "12",
+      "video_id": "L24_V003",
+      "from": 15872,
+      "to": 15863
+    },
+    {
+      "query_id": "q31",
+      "rank": "28",
+      "video_id": "L30_V026",
+      "from": 1928,
+      "to": 1957
+    },
+    {
+      "query_id": "q31",
+      "rank": "63",
+      "video_id": "L30_V025",
+      "from": 1607,
+      "to": 1583
+    },
+    {
+      "query_id": "q31",
+      "rank": "68",
+      "video_id": "L24_V002",
+      "from": 16424,
+      "to": 16384
+    },
+    {
+      "query_id": "q31",
+      "rank": "88",
+      "video_id": "L29_V005",
+      "from": 18090,
+      "to": 18062
+    },
+    {
+      "query_id": "q31",
+      "rank": "95",
+      "video_id": "L24_V033",
+      "from": 6057,
+      "to": 6080
+    },
+    {
+      "query_id": "q32",
+      "rank": "11",
+      "video_id": "L30_V052",
+      "from": 2309,
+      "to": 2358
+    },
+    {
+      "query_id": "q32",
+      "rank": "63",
+      "video_id": "L26_V291",
+      "from": 4878,
+      "to": 4864
+    },
+    {
+      "query_id": "q32",
+      "rank": "73",
+      "video_id": "L26_V472",
+      "from": 6094,
+      "to": 6140
+    },
+    {
+      "query_id": "q32",
+      "rank": "90",
+      "video_id": "L26_V400",
+      "from": 5565,
+      "to": 5600
+    },
+    {
+      "query_id": "q32",
+      "rank": "95",
+      "video_id": "L26_V131",
+      "from": 4397,
+      "to": 4352
+    },
+    {
+      "query_id": "q33",
+      "rank": "37",
+      "video_id": "L25_V084",
+      "from": 48312,
+      "to": 48344
+    },
+    {
+      "query_id": "q33",
+      "rank": "63",
+      "video_id": "L25_V074",
+      "from": 47260,
+      "to": 47292
+    },
+    {
+      "query_id": "q33",
+      "rank": "77",
+      "video_id": "L25_V074",
+      "from": 35153,
+      "to": 35188
+    },
+    {
+      "query_id": "q33",
+      "rank": "78",
+      "video_id": "L25_V023",
+      "from": 23924,
+      "to": 23956
+    },
+    {
+      "query_id": "q33",
+      "rank": "86",
+      "video_id": "L30_V018",
+      "from": 5417,
+      "to": 5418
+    },
+    {
+      "query_id": "q33",
+      "rank": "92",
+      "video_id": "L30_V042",
+      "from": 1905,
+      "to": 1930
+    },
+    {
+      "query_id": "q34",
+      "rank": "45",
+      "video_id": "L27_V010",
+      "from": 3645,
+      "to": 3626
+    },
+    {
+      "query_id": "q34",
+      "rank": "54",
+      "video_id": "L22_V014",
+      "from": 16989,
+      "to": 16959
+    },
+    {
+      "query_id": "q34",
+      "rank": "55",
+      "video_id": "L27_V005",
+      "from": 7862,
+      "to": 7875
+    },
+    {
+      "query_id": "q35",
+      "rank": "49",
+      "video_id": "L28_V007",
+      "from": 16716,
+      "to": 16740
+    },
+    {
+      "query_id": "q35",
+      "rank": "75",
+      "video_id": "L30_V033",
+      "from": 3665,
+      "to": 3644
+    },
+    {
+      "query_id": "q36",
+      "rank": "92",
+      "video_id": "L22_V023",
+      "from": 7579,
+      "to": 7548
+    },
+    {
+      "query_id": "q36",
+      "rank": "94",
+      "video_id": "L26_V274",
+      "from": 517,
+      "to": 512
+    },
+    {
+      "query_id": "q37",
+      "rank": "4",
+      "video_id": "L30_V040",
+      "from": 1309,
+      "to": 1310
+    },
+    {
+      "query_id": "q37",
+      "rank": "16",
+      "video_id": "L26_V456",
+      "from": 2231,
+      "to": 2197
+    },
+    {
+      "query_id": "q37",
+      "rank": "19",
+      "video_id": "L26_V361",
+      "from": 3250,
+      "to": 3200
+    },
+    {
+      "query_id": "q37",
+      "rank": "40",
+      "video_id": "L26_V260",
+      "from": 2944,
+      "to": 2925
+    },
+    {
+      "query_id": "q37",
+      "rank": "43",
+      "video_id": "L26_V447",
+      "from": 2864,
+      "to": 2816
+    },
+    {
+      "query_id": "q37",
+      "rank": "51",
+      "video_id": "L29_V016",
+      "from": 21158,
+      "to": 21195
+    },
+    {
+      "query_id": "q37",
+      "rank": "59",
+      "video_id": "L30_V062",
+      "from": 1039,
+      "to": 1063
+    },
+    {
+      "query_id": "q37",
+      "rank": "66",
+      "video_id": "L26_V479",
+      "from": 5101,
+      "to": 5084
+    },
+    {
+      "query_id": "q37",
+      "rank": "83",
+      "video_id": "L24_V024",
+      "from": 11592,
+      "to": 11591
+    },
+    {
+      "query_id": "q38",
+      "rank": "4",
+      "video_id": "L30_V033",
+      "from": 2089,
+      "to": 2043
+    },
+    {
+      "query_id": "q38",
+      "rank": "6",
+      "video_id": "L29_V009",
+      "from": 3763,
+      "to": 3779
+    },
+    {
+      "query_id": "q38",
+      "rank": "8",
+      "video_id": "L22_V011",
+      "from": 13685,
+      "to": 13629
+    },
+    {
+      "query_id": "q38",
+      "rank": "10",
+      "video_id": "L27_V004",
+      "from": 6767,
+      "to": 6750
+    },
+    {
+      "query_id": "q38",
+      "rank": "13",
+      "video_id": "L28_V010",
+      "from": 537,
+      "to": 536
+    },
+    {
+      "query_id": "q38",
+      "rank": "22",
+      "video_id": "L28_V019",
+      "from": 731,
+      "to": 730
+    },
+    {
+      "query_id": "q38",
+      "rank": "23",
+      "video_id": "L22_V004",
+      "from": 12428,
+      "to": 12488
+    },
+    {
+      "query_id": "q38",
+      "rank": "28",
+      "video_id": "L28_V002",
+      "from": 22140,
+      "to": 22117
+    },
+    {
+      "query_id": "q38",
+      "rank": "41",
+      "video_id": "L30_V033",
+      "from": 1748,
+      "to": 1773
+    },
+    {
+      "query_id": "q38",
+      "rank": "45",
+      "video_id": "L30_V033",
+      "from": 7723,
+      "to": 7725
+    },
+    {
+      "query_id": "q38",
+      "rank": "47",
+      "video_id": "L30_V033",
+      "from": 5908,
+      "to": 5909
+    },
+    {
+      "query_id": "q38",
+      "rank": "49",
+      "video_id": "L29_V009",
+      "from": 10395,
+      "to": 10426
+    },
+    {
+      "query_id": "q38",
+      "rank": "67",
+      "video_id": "L27_V004",
+      "from": 777,
+      "to": 778
+    },
+    {
+      "query_id": "q38",
+      "rank": "80",
+      "video_id": "L30_V033",
+      "from": 6307,
+      "to": 6302
+    },
+    {
+      "query_id": "q38",
+      "rank": "90",
+      "video_id": "L29_V009",
+      "from": 10530,
+      "to": 10513
+    },
+    {
+      "query_id": "q38",
+      "rank": "100",
+      "video_id": "L30_V033",
+      "from": 4669,
+      "to": 4670
+    },
+    {
+      "query_id": "q39",
+      "rank": "1",
+      "video_id": "L29_V019",
+      "from": 24705,
+      "to": 24661
+    },
+    {
+      "query_id": "q39",
+      "rank": "5",
+      "video_id": "L27_V015",
+      "from": 10773,
+      "to": 10800
+    },
+    {
+      "query_id": "q39",
+      "rank": "23",
+      "video_id": "L29_V020",
+      "from": 1350,
+      "to": 1346
+    },
+    {
+      "query_id": "q39",
+      "rank": "24",
+      "video_id": "L29_V009",
+      "from": 1350,
+      "to": 1346
+    },
+    {
+      "query_id": "q39",
+      "rank": "44",
+      "video_id": "L29_V013",
+      "from": 1350,
+      "to": 1346
+    },
+    {
+      "query_id": "q39",
+      "rank": "48",
+      "video_id": "L29_V022",
+      "from": 1350,
+      "to": 1346
+    },
+    {
+      "query_id": "q39",
+      "rank": "55",
+      "video_id": "L29_V008",
+      "from": 1350,
+      "to": 1346
+    },
+    {
+      "query_id": "q39",
+      "rank": "57",
+      "video_id": "L29_V005",
+      "from": 1350,
+      "to": 1346
+    },
+    {
+      "query_id": "q39",
+      "rank": "61",
+      "video_id": "L29_V011",
+      "from": 1350,
+      "to": 1346
+    },
+    {
+      "query_id": "q39",
+      "rank": "62",
+      "video_id": "L29_V023",
+      "from": 1350,
+      "to": 1346
+    },
+    {
+      "query_id": "q39",
+      "rank": "65",
+      "video_id": "L29_V010",
+      "from": 1350,
+      "to": 1346
+    },
+    {
+      "query_id": "q39",
+      "rank": "66",
+      "video_id": "L29_V019",
+      "from": 21503,
+      "to": 21465
+    },
+    {
+      "query_id": "q39",
+      "rank": "67",
+      "video_id": "L27_V015",
+      "from": 6242,
+      "to": 6210
+    },
+    {
+      "query_id": "q39",
+      "rank": "83",
+      "video_id": "L29_V018",
+      "from": 1350,
+      "to": 1346
+    },
+    {
+      "query_id": "q39",
+      "rank": "88",
+      "video_id": "L22_V015",
+      "from": 18546,
+      "to": 18605
+    },
+    {
+      "query_id": "q39",
+      "rank": "99",
+      "video_id": "L29_V012",
+      "from": 1350,
+      "to": 1346
+    },
+    {
+      "query_id": "q4",
+      "rank": "2",
+      "video_id": "L26_V089",
+      "from": 6114,
+      "to": 6144
+    },
+    {
+      "query_id": "q4",
+      "rank": "3",
+      "video_id": "L27_V001",
+      "from": 11571,
+      "to": 11610
+    },
+    {
+      "query_id": "q4",
+      "rank": "5",
+      "video_id": "L26_V385",
+      "from": 5776,
+      "to": 5808
+    },
+    {
+      "query_id": "q4",
+      "rank": "21",
+      "video_id": "L26_V157",
+      "from": 4736,
+      "to": 4747
+    },
+    {
+      "query_id": "q4",
+      "rank": "26",
+      "video_id": "L26_V102",
+      "from": 5734,
+      "to": 5760
+    },
+    {
+      "query_id": "q4",
+      "rank": "36",
+      "video_id": "L26_V181",
+      "from": 3472,
+      "to": 3456
+    },
+    {
+      "query_id": "q4",
+      "rank": "43",
+      "video_id": "L27_V003",
+      "from": 7313,
+      "to": 7290
+    },
+    {
+      "query_id": "q4",
+      "rank": "49",
+      "video_id": "L26_V385",
+      "from": 6316,
+      "to": 6356
+    },
+    {
+      "query_id": "q4",
+      "rank": "75",
+      "video_id": "L26_V103",
+      "from": 4736,
+      "to": 4718
+    },
+    {
+      "query_id": "q4",
+      "rank": "78",
+      "video_id": "L26_V260",
+      "from": 2944,
+      "to": 2925
+    },
+    {
+      "query_id": "q4",
+      "rank": "94",
+      "video_id": "L26_V378",
+      "from": 5053,
+      "to": 5003
+    },
+    {
+      "query_id": "q4",
+      "rank": "95",
+      "video_id": "L26_V231",
+      "from": 5206,
+      "to": 5248
+    },
+    {
+      "query_id": "q40",
+      "rank": "14",
+      "video_id": "L25_V049",
+      "from": 26511,
+      "to": 26549
+    },
+    {
+      "query_id": "q40",
+      "rank": "16",
+      "video_id": "L25_V031",
+      "from": 19028,
+      "to": 19049
+    },
+    {
+      "query_id": "q40",
+      "rank": "34",
+      "video_id": "L25_V085",
+      "from": 67562,
+      "to": 67594
+    },
+    {
+      "query_id": "q40",
+      "rank": "85",
+      "video_id": "L25_V040",
+      "from": 28345,
+      "to": 28349
+    },
+    {
+      "query_id": "q41",
+      "rank": "14",
+      "video_id": "L27_V003",
+      "from": 422,
+      "to": 421
+    },
+    {
+      "query_id": "q41",
+      "rank": "21",
+      "video_id": "L29_V015",
+      "from": 4470,
+      "to": 4502
+    },
+    {
+      "query_id": "q41",
+      "rank": "23",
+      "video_id": "L27_V013",
+      "from": 423,
+      "to": 422
+    },
+    {
+      "query_id": "q41",
+      "rank": "31",
+      "video_id": "L30_V094",
+      "from": 4247,
+      "to": 4241
+    },
+    {
+      "query_id": "q41",
+      "rank": "32",
+      "video_id": "L26_V410",
+      "from": 4261,
+      "to": 4224
+    },
+    {
+      "query_id": "q41",
+      "rank": "34",
+      "video_id": "L27_V011",
+      "from": 422,
+      "to": 421
+    },
+    {
+      "query_id": "q41",
+      "rank": "35",
+      "video_id": "L28_V019",
+      "from": 21404,
+      "to": 21405
+    },
+    {
+      "query_id": "q41",
+      "rank": "40",
+      "video_id": "L27_V008",
+      "from": 423,
+      "to": 422
+    },
+    {
+      "query_id": "q41",
+      "rank": "42",
+      "video_id": "L27_V015",
+      "from": 423,
+      "to": 422
+    },
+    {
+      "query_id": "q41",
+      "rank": "44",
+      "video_id": "L27_V006",
+      "from": 423,
+      "to": 422
+    },
+    {
+      "query_id": "q41",
+      "rank": "47",
+      "video_id": "L27_V001",
+      "from": 422,
+      "to": 421
+    },
+    {
+      "query_id": "q41",
+      "rank": "51",
+      "video_id": "L27_V008",
+      "from": 412,
+      "to": 411
+    },
+    {
+      "query_id": "q41",
+      "rank": "52",
+      "video_id": "L29_V008",
+      "from": 24318,
+      "to": 24300
+    },
+    {
+      "query_id": "q41",
+      "rank": "54",
+      "video_id": "L27_V002",
+      "from": 423,
+      "to": 422
+    },
+    {
+      "query_id": "q41",
+      "rank": "61",
+      "video_id": "L27_V009",
+      "from": 422,
+      "to": 421
+    },
+    {
+      "query_id": "q41",
+      "rank": "63",
+      "video_id": "L27_V007",
+      "from": 423,
+      "to": 422
+    },
+    {
+      "query_id": "q41",
+      "rank": "73",
+      "video_id": "L27_V010",
+      "from": 423,
+      "to": 422
+    },
+    {
+      "query_id": "q41",
+      "rank": "75",
+      "video_id": "L27_V016",
+      "from": 423,
+      "to": 422
+    },
+    {
+      "query_id": "q41",
+      "rank": "76",
+      "video_id": "L26_V283",
+      "from": 2048,
+      "to": 2039
+    },
+    {
+      "query_id": "q41",
+      "rank": "77",
+      "video_id": "L25_V034",
+      "from": 37182,
+      "to": 37199
+    },
+    {
+      "query_id": "q41",
+      "rank": "78",
+      "video_id": "L27_V012",
+      "from": 423,
+      "to": 422
+    },
+    {
+      "query_id": "q41",
+      "rank": "80",
+      "video_id": "L27_V012",
+      "from": 412,
+      "to": 411
+    },
+    {
+      "query_id": "q41",
+      "rank": "84",
+      "video_id": "L30_V001",
+      "from": 2813,
+      "to": 2812
+    },
+    {
+      "query_id": "q41",
+      "rank": "88",
+      "video_id": "L27_V004",
+      "from": 423,
+      "to": 422
+    },
+    {
+      "query_id": "q41",
+      "rank": "89",
+      "video_id": "L30_V021",
+      "from": 1205,
+      "to": 1206
+    },
+    {
+      "query_id": "q42",
+      "rank": "11",
+      "video_id": "L28_V005",
+      "from": 24134,
+      "to": 24165
+    },
+    {
+      "query_id": "q42",
+      "rank": "20",
+      "video_id": "L28_V013",
+      "from": 20669,
+      "to": 20655
+    },
+    {
+      "query_id": "q42",
+      "rank": "27",
+      "video_id": "L28_V008",
+      "from": 9720,
+      "to": 9701
+    },
+    {
+      "query_id": "q42",
+      "rank": "30",
+      "video_id": "L28_V018",
+      "from": 24833,
+      "to": 24868
+    },
+    {
+      "query_id": "q42",
+      "rank": "36",
+      "video_id": "L28_V014",
+      "from": 24300,
+      "to": 24273
+    },
+    {
+      "query_id": "q42",
+      "rank": "53",
+      "video_id": "L29_V016",
+      "from": 1282,
+      "to": 1283
+    },
+    {
+      "query_id": "q42",
+      "rank": "72",
+      "video_id": "L29_V021",
+      "from": 1523,
+      "to": 1485
+    },
+    {
+      "query_id": "q42",
+      "rank": "75",
+      "video_id": "L22_V026",
+      "from": 27309,
+      "to": 27279
+    },
+    {
+      "query_id": "q42",
+      "rank": "80",
+      "video_id": "L29_V021",
+      "from": 7277,
+      "to": 7290
+    },
+    {
+      "query_id": "q42",
+      "rank": "81",
+      "video_id": "L28_V018",
+      "from": 26442,
+      "to": 26452
+    },
+    {
+      "query_id": "q43",
+      "rank": "13",
+      "video_id": "L22_V009",
+      "from": 18342,
+      "to": 18378
+    },
+    {
+      "query_id": "q43",
+      "rank": "39",
+      "video_id": "L28_V018",
+      "from": 8228,
+      "to": 8219
+    },
+    {
+      "query_id": "q43",
+      "rank": "48",
+      "video_id": "L28_V003",
+      "from": 18900,
+      "to": 18875
+    },
+    {
+      "query_id": "q43",
+      "rank": "53",
+      "video_id": "L21_V001",
+      "from": 12510,
+      "to": 12450
+    },
+    {
+      "query_id": "q43",
+      "rank": "96",
+      "video_id": "L28_V008",
+      "from": 24799,
+      "to": 24840
+    },
+    {
+      "query_id": "q43",
+      "rank": "100",
+      "video_id": "L28_V010",
+      "from": 4279,
+      "to": 4320
+    },
+    {
+      "query_id": "q44",
+      "rank": "1",
+      "video_id": "L29_V007",
+      "from": 3872,
+      "to": 3915
+    },
+    {
+      "query_id": "q44",
+      "rank": "21",
+      "video_id": "L27_V015",
+      "from": 24,
+      "to": 31
+    },
+    {
+      "query_id": "q44",
+      "rank": "37",
+      "video_id": "L29_V005",
+      "from": 19860,
+      "to": 19845
+    },
+    {
+      "query_id": "q44",
+      "rank": "38",
+      "video_id": "L27_V006",
+      "from": 24,
+      "to": 31
+    },
+    {
+      "query_id": "q44",
+      "rank": "42",
+      "video_id": "L27_V013",
+      "from": 24,
+      "to": 31
+    },
+    {
+      "query_id": "q44",
+      "rank": "48",
+      "video_id": "L27_V011",
+      "from": 24,
+      "to": 31
+    },
+    {
+      "query_id": "q44",
+      "rank": "50",
+      "video_id": "L28_V015",
+      "from": 3188,
+      "to": 3233
+    },
+    {
+      "query_id": "q44",
+      "rank": "53",
+      "video_id": "L27_V005",
+      "from": 24,
+      "to": 31
+    },
+    {
+      "query_id": "q44",
+      "rank": "61",
+      "video_id": "L27_V012",
+      "from": 24,
+      "to": 31
+    },
+    {
+      "query_id": "q44",
+      "rank": "64",
+      "video_id": "L27_V004",
+      "from": 24,
+      "to": 31
+    },
+    {
+      "query_id": "q44",
+      "rank": "82",
+      "video_id": "L27_V016",
+      "from": 24,
+      "to": 31
+    },
+    {
+      "query_id": "q44",
+      "rank": "85",
+      "video_id": "L27_V007",
+      "from": 24,
+      "to": 31
+    },
+    {
+      "query_id": "q44",
+      "rank": "98",
+      "video_id": "L27_V002",
+      "from": 24,
+      "to": 31
+    },
+    {
+      "query_id": "q45",
+      "rank": "26",
+      "video_id": "L22_V002",
+      "from": 1764,
+      "to": 1800
+    },
+    {
+      "query_id": "q45",
+      "rank": "45",
+      "video_id": "L25_V005",
+      "from": 38947,
+      "to": 38999
+    },
+    {
+      "query_id": "q45",
+      "rank": "58",
+      "video_id": "L22_V010",
+      "from": 2705,
+      "to": 2670
+    },
+    {
+      "query_id": "q45",
+      "rank": "92",
+      "video_id": "L25_V004",
+      "from": 1499,
+      "to": 1535
+    },
+    {
+      "query_id": "q46",
+      "rank": "2",
+      "video_id": "L27_V016",
+      "from": 5940,
+      "to": 5922
+    },
+    {
+      "query_id": "q46",
+      "rank": "23",
+      "video_id": "L27_V016",
+      "from": 1720,
+      "to": 1755
+    },
+    {
+      "query_id": "q46",
+      "rank": "25",
+      "video_id": "L29_V018",
+      "from": 25785,
+      "to": 25780
+    },
+    {
+      "query_id": "q46",
+      "rank": "28",
+      "video_id": "L29_V019",
+      "from": 9375,
+      "to": 9425
+    },
+    {
+      "query_id": "q46",
+      "rank": "43",
+      "video_id": "L22_V009",
+      "from": 5820,
+      "to": 5794
+    },
+    {
+      "query_id": "q46",
+      "rank": "45",
+      "video_id": "L29_V021",
+      "from": 19575,
+      "to": 19540
+    },
+    {
+      "query_id": "q46",
+      "rank": "51",
+      "video_id": "L29_V022",
+      "from": 12247,
+      "to": 12285
+    },
+    {
+      "query_id": "q46",
+      "rank": "76",
+      "video_id": "L28_V004",
+      "from": 18085,
+      "to": 18090
+    },
+    {
+      "query_id": "q46",
+      "rank": "85",
+      "video_id": "L27_V016",
+      "from": 5871,
+      "to": 5880
+    },
+    {
+      "query_id": "q46",
+      "rank": "86",
+      "video_id": "L28_V011",
+      "from": 675,
+      "to": 685
+    },
+    {
+      "query_id": "q47",
+      "rank": "13",
+      "video_id": "L28_V017",
+      "from": 26852,
+      "to": 26864
+    },
+    {
+      "query_id": "q47",
+      "rank": "17",
+      "video_id": "L28_V001",
+      "from": 1093,
+      "to": 1095
+    },
+    {
+      "query_id": "q47",
+      "rank": "41",
+      "video_id": "L28_V015",
+      "from": 26036,
+      "to": 26048
+    },
+    {
+      "query_id": "q47",
+      "rank": "59",
+      "video_id": "L28_V014",
+      "from": 20748,
+      "to": 20790
+    },
+    {
+      "query_id": "q47",
+      "rank": "69",
+      "video_id": "L29_V021",
+      "from": 22850,
+      "to": 22815
+    },
+    {
+      "query_id": "q47",
+      "rank": "73",
+      "video_id": "L28_V024",
+      "from": 988,
+      "to": 986
+    },
+    {
+      "query_id": "q47",
+      "rank": "78",
+      "video_id": "L28_V015",
+      "from": 3188,
+      "to": 3233
+    },
+    {
+      "query_id": "q48",
+      "rank": "3",
+      "video_id": "L28_V008",
+      "from": 24799,
+      "to": 24840
+    },
+    {
+      "query_id": "q48",
+      "rank": "10",
+      "video_id": "L21_V008",
+      "from": 22430,
+      "to": 22470
+    },
+    {
+      "query_id": "q48",
+      "rank": "36",
+      "video_id": "L23_V025",
+      "from": 13601,
+      "to": 13625
+    },
+    {
+      "query_id": "q48",
+      "rank": "40",
+      "video_id": "L24_V044",
+      "from": 87,
+      "to": 86
+    },
+    {
+      "query_id": "q48",
+      "rank": "69",
+      "video_id": "L23_V012",
+      "from": 9945,
+      "to": 9904
+    },
+    {
+      "query_id": "q48",
+      "rank": "78",
+      "video_id": "L23_V004",
+      "from": 3219,
+      "to": 3250
+    },
+    {
+      "query_id": "q48",
+      "rank": "99",
+      "video_id": "L23_V025",
+      "from": 5864,
+      "to": 5875
+    },
+    {
+      "query_id": "q49",
+      "rank": "37",
+      "video_id": "L30_V054",
+      "from": 8145,
+      "to": 8123
+    },
+    {
+      "query_id": "q49",
+      "rank": "40",
+      "video_id": "L30_V052",
+      "from": 5271,
+      "to": 5247
+    },
+    {
+      "query_id": "q49",
+      "rank": "58",
+      "video_id": "L26_V183",
+      "from": 6822,
+      "to": 6865
+    },
+    {
+      "query_id": "q49",
+      "rank": "61",
+      "video_id": "L29_V004",
+      "from": 3240,
+      "to": 3229
+    },
+    {
+      "query_id": "q49",
+      "rank": "91",
+      "video_id": "L26_V168",
+      "from": 5501,
+      "to": 5504
+    },
+    {
+      "query_id": "q5",
+      "rank": "8",
+      "video_id": "L28_V010",
+      "from": 8072,
+      "to": 8100
+    },
+    {
+      "query_id": "q5",
+      "rank": "16",
+      "video_id": "L22_V007",
+      "from": 8544,
+      "to": 8580
+    },
+    {
+      "query_id": "q5",
+      "rank": "38",
+      "video_id": "L29_V004",
+      "from": 20625,
+      "to": 20626
+    },
+    {
+      "query_id": "q5",
+      "rank": "45",
+      "video_id": "L27_V002",
+      "from": 805,
+      "to": 810
+    },
+    {
+      "query_id": "q5",
+      "rank": "47",
+      "video_id": "L27_V005",
+      "from": 4905,
+      "to": 4890
+    },
+    {
+      "query_id": "q5",
+      "rank": "62",
+      "video_id": "L29_V002",
+      "from": 10790,
+      "to": 10836
+    },
+    {
+      "query_id": "q5",
+      "rank": "69",
+      "video_id": "L27_V002",
+      "from": 4455,
+      "to": 4412
+    },
+    {
+      "query_id": "q5",
+      "rank": "85",
+      "video_id": "L28_V010",
+      "from": 2985,
+      "to": 2970
+    },
+    {
+      "query_id": "q5",
+      "rank": "91",
+      "video_id": "L27_V004",
+      "from": 756,
+      "to": 738
+    },
+    {
+      "query_id": "q5",
+      "rank": "92",
+      "video_id": "L27_V013",
+      "from": 11312,
+      "to": 11313
+    },
+    {
+      "query_id": "q50",
+      "rank": "29",
+      "video_id": "L29_V002",
+      "from": 21675,
+      "to": 21676
+    },
+    {
+      "query_id": "q50",
+      "rank": "48",
+      "video_id": "L28_V002",
+      "from": 330,
+      "to": 329
+    },
+    {
+      "query_id": "q50",
+      "rank": "62",
+      "video_id": "L28_V021",
+      "from": 488,
+      "to": 487
+    },
+    {
+      "query_id": "q50",
+      "rank": "71",
+      "video_id": "L28_V006",
+      "from": 492,
+      "to": 487
+    },
+    {
+      "query_id": "q50",
+      "rank": "73",
+      "video_id": "L25_V051",
+      "from": 409,
+      "to": 450
+    },
+    {
+      "query_id": "q50",
+      "rank": "74",
+      "video_id": "L28_V005",
+      "from": 487,
+      "to": 486
+    },
+    {
+      "query_id": "q50",
+      "rank": "87",
+      "video_id": "L28_V014",
+      "from": 487,
+      "to": 486
+    },
+    {
+      "query_id": "q50",
+      "rank": "95",
+      "video_id": "L28_V023",
+      "from": 487,
+      "to": 486
+    },
+    {
+      "query_id": "q50",
+      "rank": "96",
+      "video_id": "L30_V003",
+      "from": 6405,
+      "to": 6366
+    },
+    {
+      "query_id": "q51",
+      "rank": "50",
+      "video_id": "L29_V004",
+      "from": 22835,
+      "to": 22834
+    },
+    {
+      "query_id": "q51",
+      "rank": "51",
+      "video_id": "L28_V010",
+      "from": 6142,
+      "to": 6191
+    },
+    {
+      "query_id": "q51",
+      "rank": "81",
+      "video_id": "L28_V010",
+      "from": 20743,
+      "to": 20790
+    },
+    {
+      "query_id": "q52",
+      "rank": "5",
+      "video_id": "L30_V044",
+      "from": 527,
+      "to": 575
+    },
+    {
+      "query_id": "q52",
+      "rank": "10",
+      "video_id": "L30_V038",
+      "from": 878,
+      "to": 877
+    },
+    {
+      "query_id": "q52",
+      "rank": "38",
+      "video_id": "L28_V014",
+      "from": 21347,
+      "to": 21330
+    },
+    {
+      "query_id": "q52",
+      "rank": "48",
+      "video_id": "L22_V027",
+      "from": 30516,
+      "to": 30462
+    },
+    {
+      "query_id": "q52",
+      "rank": "69",
+      "video_id": "L30_V053",
+      "from": 7277,
+      "to": 7301
+    },
+    {
+      "query_id": "q52",
+      "rank": "86",
+      "video_id": "L23_V004",
+      "from": 3219,
+      "to": 3250
+    },
+    {
+      "query_id": "q52",
+      "rank": "94",
+      "video_id": "L22_V014",
+      "from": 29735,
+      "to": 29693
+    },
+    {
+      "query_id": "q53",
+      "rank": "26",
+      "video_id": "L30_V063",
+      "from": 2843,
+      "to": 2846
+    },
+    {
+      "query_id": "q53",
+      "rank": "36",
+      "video_id": "L21_V024",
+      "from": 3071,
+      "to": 3109
+    },
+    {
+      "query_id": "q53",
+      "rank": "40",
+      "video_id": "L21_V024",
+      "from": 2370,
+      "to": 2419
+    },
+    {
+      "query_id": "q53",
+      "rank": "41",
+      "video_id": "L28_V008",
+      "from": 354,
+      "to": 353
+    },
+    {
+      "query_id": "q53",
+      "rank": "50",
+      "video_id": "L21_V031",
+      "from": 2100,
+      "to": 2093
+    },
+    {
+      "query_id": "q53",
+      "rank": "58",
+      "video_id": "L22_V008",
+      "from": 19457,
+      "to": 19470
+    },
+    {
+      "query_id": "q53",
+      "rank": "65",
+      "video_id": "L28_V011",
+      "from": 190,
+      "to": 189
+    },
+    {
+      "query_id": "q53",
+      "rank": "75",
+      "video_id": "L28_V024",
+      "from": 354,
+      "to": 353
+    },
+    {
+      "query_id": "q53",
+      "rank": "88",
+      "video_id": "L28_V009",
+      "from": 354,
+      "to": 353
+    },
+    {
+      "query_id": "q53",
+      "rank": "98",
+      "video_id": "L30_V003",
+      "from": 7797,
+      "to": 7800
+    },
+    {
+      "query_id": "q54",
+      "rank": "18",
+      "video_id": "L22_V016",
+      "from": 27330,
+      "to": 27300
+    },
+    {
+      "query_id": "q54",
+      "rank": "64",
+      "video_id": "L22_V002",
+      "from": 22177,
+      "to": 22194
+    },
+    {
+      "query_id": "q54",
+      "rank": "76",
+      "video_id": "L29_V012",
+      "from": 5474,
+      "to": 5475
+    },
+    {
+      "query_id": "q54",
+      "rank": "93",
+      "video_id": "L22_V003",
+      "from": 7277,
+      "to": 7290
+    },
+    {
+      "query_id": "q55",
+      "rank": "78",
+      "video_id": "L30_V003",
+      "from": 7797,
+      "to": 7800
+    },
+    {
+      "query_id": "q55",
+      "rank": "83",
+      "video_id": "L28_V001",
+      "from": 317,
+      "to": 318
+    },
+    {
+      "query_id": "q55",
+      "rank": "91",
+      "video_id": "L28_V015",
+      "from": 23670,
+      "to": 23667
+    },
+    {
+      "query_id": "q56",
+      "rank": "20",
+      "video_id": "L24_V002",
+      "from": 12541,
+      "to": 12544
+    },
+    {
+      "query_id": "q56",
+      "rank": "23",
+      "video_id": "L25_V085",
+      "from": 28232,
+      "to": 28223
+    },
+    {
+      "query_id": "q57",
+      "rank": "87",
+      "video_id": "L30_V047",
+      "from": 5840,
+      "to": 5864
+    },
+    {
+      "query_id": "q57",
+      "rank": "99",
+      "video_id": "L30_V058",
+      "from": 608,
+      "to": 610
+    },
+    {
+      "query_id": "q58",
+      "rank": "12",
+      "video_id": "L22_V002",
+      "from": 22468,
+      "to": 22494
+    },
+    {
+      "query_id": "q58",
+      "rank": "33",
+      "video_id": "L22_V027",
+      "from": 30516,
+      "to": 30462
+    },
+    {
+      "query_id": "q59",
+      "rank": "23",
+      "video_id": "L24_V008",
+      "from": 11160,
+      "to": 11140
+    },
+    {
+      "query_id": "q59",
+      "rank": "61",
+      "video_id": "L24_V003",
+      "from": 11729,
+      "to": 11756
+    },
+    {
+      "query_id": "q59",
+      "rank": "63",
+      "video_id": "L24_V002",
+      "from": 7040,
+      "to": 6993
+    },
+    {
+      "query_id": "q59",
+      "rank": "99",
+      "video_id": "L24_V002",
+      "from": 13533,
+      "to": 13568
+    },
+    {
+      "query_id": "q6",
+      "rank": "28",
+      "video_id": "L26_V203",
+      "from": 4494,
+      "to": 4495
+    },
+    {
+      "query_id": "q6",
+      "rank": "36",
+      "video_id": "L24_V025",
+      "from": 9980,
+      "to": 10032
+    },
+    {
+      "query_id": "q6",
+      "rank": "57",
+      "video_id": "L22_V030",
+      "from": 17755,
+      "to": 17790
+    },
+    {
+      "query_id": "q6",
+      "rank": "67",
+      "video_id": "L24_V030",
+      "from": 19004,
+      "to": 18999
+    },
+    {
+      "query_id": "q6",
+      "rank": "92",
+      "video_id": "L27_V009",
+      "from": 2835,
+      "to": 2793
+    },
+    {
+      "query_id": "q60",
+      "rank": "5",
+      "video_id": "L26_V191",
+      "from": 3840,
+      "to": 3810
+    },
+    {
+      "query_id": "q60",
+      "rank": "6",
+      "video_id": "L30_V067",
+      "from": 639,
+      "to": 640
+    },
+    {
+      "query_id": "q60",
+      "rank": "7",
+      "video_id": "L26_V297",
+      "from": 5716,
+      "to": 5753
+    },
+    {
+      "query_id": "q60",
+      "rank": "11",
+      "video_id": "L26_V377",
+      "from": 5699,
+      "to": 5741
+    },
+    {
+      "query_id": "q60",
+      "rank": "14",
+      "video_id": "L26_V490",
+      "from": 5828,
+      "to": 5807
+    },
+    {
+      "query_id": "q60",
+      "rank": "15",
+      "video_id": "L26_V291",
+      "from": 4878,
+      "to": 4864
+    },
+    {
+      "query_id": "q60",
+      "rank": "17",
+      "video_id": "L26_V243",
+      "from": 5215,
+      "to": 5248
+    },
+    {
+      "query_id": "q60",
+      "rank": "21",
+      "video_id": "L26_V407",
+      "from": 5719,
+      "to": 5756
+    },
+    {
+      "query_id": "q60",
+      "rank": "31",
+      "video_id": "L26_V302",
+      "from": 2865,
+      "to": 2816
+    },
+    {
+      "query_id": "q60",
+      "rank": "33",
+      "video_id": "L30_V067",
+      "from": 1696,
+      "to": 1670
+    },
+    {
+      "query_id": "q60",
+      "rank": "34",
+      "video_id": "L26_V291",
+      "from": 4752,
+      "to": 4795
+    },
+    {
+      "query_id": "q60",
+      "rank": "40",
+      "video_id": "L26_V337",
+      "from": 5929,
+      "to": 5973
+    },
+    {
+      "query_id": "q60",
+      "rank": "47",
+      "video_id": "L26_V331",
+      "from": 2836,
+      "to": 2816
+    },
+    {
+      "query_id": "q60",
+      "rank": "48",
+      "video_id": "L26_V302",
+      "from": 2960,
+      "to": 2988
+    },
+    {
+      "query_id": "q60",
+      "rank": "50",
+      "video_id": "L26_V460",
+      "from": 5821,
+      "to": 5853
+    },
+    {
+      "query_id": "q60",
+      "rank": "51",
+      "video_id": "L26_V490",
+      "from": 5874,
+      "to": 5911
+    },
+    {
+      "query_id": "q60",
+      "rank": "60",
+      "video_id": "L26_V331",
+      "from": 3840,
+      "to": 3793
+    },
+    {
+      "query_id": "q60",
+      "rank": "68",
+      "video_id": "L26_V337",
+      "from": 5376,
+      "to": 5361
+    },
+    {
+      "query_id": "q60",
+      "rank": "84",
+      "video_id": "L26_V291",
+      "from": 5138,
+      "to": 5120
+    },
+    {
+      "query_id": "q60",
+      "rank": "100",
+      "video_id": "L27_V003",
+      "from": 4419,
+      "to": 4455
+    },
+    {
+      "query_id": "q61",
+      "rank": "88",
+      "video_id": "L27_V010",
+      "from": 4416,
+      "to": 4455
+    },
+    {
+      "query_id": "q61",
+      "rank": "93",
+      "video_id": "L26_V377",
+      "from": 1418,
+      "to": 1408
+    },
+    {
+      "query_id": "q62",
+      "rank": "3",
+      "video_id": "L26_V170",
+      "from": 3501,
+      "to": 3456
+    },
+    {
+      "query_id": "q62",
+      "rank": "7",
+      "video_id": "L26_V239",
+      "from": 5504,
+      "to": 5465
+    },
+    {
+      "query_id": "q62",
+      "rank": "24",
+      "video_id": "L26_V370",
+      "from": 2783,
+      "to": 2816
+    },
+    {
+      "query_id": "q62",
+      "rank": "28",
+      "video_id": "L26_V239",
+      "from": 2955,
+      "to": 2998
+    },
+    {
+      "query_id": "q62",
+      "rank": "30",
+      "video_id": "L26_V401",
+      "from": 2944,
+      "to": 2904
+    },
+    {
+      "query_id": "q62",
+      "rank": "41",
+      "video_id": "L26_V227",
+      "from": 1929,
+      "to": 1920
+    },
+    {
+      "query_id": "q62",
+      "rank": "45",
+      "video_id": "L26_V099",
+      "from": 3486,
+      "to": 3522
+    },
+    {
+      "query_id": "q62",
+      "rank": "47",
+      "video_id": "L26_V323",
+      "from": 1810,
+      "to": 1792
+    },
+    {
+      "query_id": "q62",
+      "rank": "56",
+      "video_id": "L26_V224",
+      "from": 2412,
+      "to": 2432
+    },
+    {
+      "query_id": "q62",
+      "rank": "60",
+      "video_id": "L26_V362",
+      "from": 2941,
+      "to": 2944
+    },
+    {
+      "query_id": "q62",
+      "rank": "70",
+      "video_id": "L26_V125",
+      "from": 2054,
+      "to": 2048
+    },
+    {
+      "query_id": "q62",
+      "rank": "80",
+      "video_id": "L26_V224",
+      "from": 7131,
+      "to": 7168
+    },
+    {
+      "query_id": "q62",
+      "rank": "87",
+      "video_id": "L26_V224",
+      "from": 2304,
+      "to": 2265
+    },
+    {
+      "query_id": "q62",
+      "rank": "88",
+      "video_id": "L26_V449",
+      "from": 2281,
+      "to": 2304
+    },
+    {
+      "query_id": "q62",
+      "rank": "93",
+      "video_id": "L26_V017",
+      "from": 5098,
+      "to": 5130
+    },
+    {
+      "query_id": "q62",
+      "rank": "100",
+      "video_id": "L26_V017",
+      "from": 2983,
+      "to": 2970
+    },
+    {
+      "query_id": "q63",
+      "rank": "21",
+      "video_id": "L27_V013",
+      "from": 2970,
+      "to": 2937
+    },
+    {
+      "query_id": "q63",
+      "rank": "23",
+      "video_id": "L27_V013",
+      "from": 2382,
+      "to": 2430
+    },
+    {
+      "query_id": "q63",
+      "rank": "27",
+      "video_id": "L28_V001",
+      "from": 21060,
+      "to": 21028
+    },
+    {
+      "query_id": "q63",
+      "rank": "45",
+      "video_id": "L29_V019",
+      "from": 21735,
+      "to": 21730
+    },
+    {
+      "query_id": "q63",
+      "rank": "59",
+      "video_id": "L29_V013",
+      "from": 1325,
+      "to": 1326
+    },
+    {
+      "query_id": "q63",
+      "rank": "62",
+      "video_id": "L27_V016",
+      "from": 1920,
+      "to": 1921
+    },
+    {
+      "query_id": "q63",
+      "rank": "89",
+      "video_id": "L29_V008",
+      "from": 19300,
+      "to": 19305
+    },
+    {
+      "query_id": "q64",
+      "rank": "3",
+      "video_id": "L30_V036",
+      "from": 1110,
+      "to": 1103
+    },
+    {
+      "query_id": "q64",
+      "rank": "15",
+      "video_id": "L25_V056",
+      "from": 34868,
+      "to": 34871
+    },
+    {
+      "query_id": "q64",
+      "rank": "16",
+      "video_id": "L30_V036",
+      "from": 1641,
+      "to": 1623
+    },
+    {
+      "query_id": "q64",
+      "rank": "25",
+      "video_id": "L28_V006",
+      "from": 6890,
+      "to": 6884
+    },
+    {
+      "query_id": "q64",
+      "rank": "26",
+      "video_id": "L25_V065",
+      "from": 3339,
+      "to": 3343
+    },
+    {
+      "query_id": "q64",
+      "rank": "37",
+      "video_id": "L25_V064",
+      "from": 2069,
+      "to": 2070
+    },
+    {
+      "query_id": "q64",
+      "rank": "43",
+      "video_id": "L25_V042",
+      "from": 47321,
+      "to": 47325
+    },
+    {
+      "query_id": "q64",
+      "rank": "49",
+      "video_id": "L25_V087",
+      "from": 3070,
+      "to": 3071
+    },
+    {
+      "query_id": "q64",
+      "rank": "66",
+      "video_id": "L25_V055",
+      "from": 23878,
+      "to": 23882
+    },
+    {
+      "query_id": "q64",
+      "rank": "72",
+      "video_id": "L25_V069",
+      "from": 2230,
+      "to": 2231
+    },
+    {
+      "query_id": "q64",
+      "rank": "74",
+      "video_id": "L25_V059",
+      "from": 32400,
+      "to": 32391
+    },
+    {
+      "query_id": "q64",
+      "rank": "91",
+      "video_id": "L25_V007",
+      "from": 67458,
+      "to": 67462
+    },
+    {
+      "query_id": "q64",
+      "rank": "100",
+      "video_id": "L25_V003",
+      "from": 28145,
+      "to": 28149
+    },
+    {
+      "query_id": "q65",
+      "rank": "18",
+      "video_id": "L28_V011",
+      "from": 6313,
+      "to": 6345
+    },
+    {
+      "query_id": "q65",
+      "rank": "20",
+      "video_id": "L27_V015",
+      "from": 5674,
+      "to": 5670
+    },
+    {
+      "query_id": "q65",
+      "rank": "43",
+      "video_id": "L29_V019",
+      "from": 19083,
+      "to": 19082
+    },
+    {
+      "query_id": "q65",
+      "rank": "44",
+      "video_id": "L27_V015",
+      "from": 876,
+      "to": 908
+    },
+    {
+      "query_id": "q65",
+      "rank": "51",
+      "video_id": "L21_V031",
+      "from": 9030,
+      "to": 8989
+    },
+    {
+      "query_id": "q65",
+      "rank": "54",
+      "video_id": "L27_V014",
+      "from": 13769,
+      "to": 13740
+    },
+    {
+      "query_id": "q65",
+      "rank": "73",
+      "video_id": "L27_V003",
+      "from": 896,
+      "to": 922
+    },
+    {
+      "query_id": "q66",
+      "rank": "2",
+      "video_id": "L30_V026",
+      "from": 2737,
+      "to": 2703
+    },
+    {
+      "query_id": "q66",
+      "rank": "37",
+      "video_id": "L30_V037",
+      "from": 3978,
+      "to": 4002
+    },
+    {
+      "query_id": "q66",
+      "rank": "40",
+      "video_id": "L25_V063",
+      "from": 1957,
+      "to": 1950
+    },
+    {
+      "query_id": "q66",
+      "rank": "95",
+      "video_id": "L30_V094",
+      "from": 1771,
+      "to": 1723
+    },
+    {
+      "query_id": "q67",
+      "rank": "12",
+      "video_id": "L30_V074",
+      "from": 560,
+      "to": 561
+    },
+    {
+      "query_id": "q67",
+      "rank": "28",
+      "video_id": "L30_V074",
+      "from": 2176,
+      "to": 2177
+    },
+    {
+      "query_id": "q67",
+      "rank": "74",
+      "video_id": "L30_V074",
+      "from": 5426,
+      "to": 5425
+    },
+    {
+      "query_id": "q68",
+      "rank": "2",
+      "video_id": "L23_V004",
+      "from": 2609,
+      "to": 2625
+    },
+    {
+      "query_id": "q68",
+      "rank": "10",
+      "video_id": "L23_V010",
+      "from": 7644,
+      "to": 7625
+    },
+    {
+      "query_id": "q68",
+      "rank": "21",
+      "video_id": "L21_V022",
+      "from": 27201,
+      "to": 27171
+    },
+    {
+      "query_id": "q68",
+      "rank": "23",
+      "video_id": "L21_V026",
+      "from": 31391,
+      "to": 31361
+    },
+    {
+      "query_id": "q68",
+      "rank": "39",
+      "video_id": "L23_V005",
+      "from": 4247,
+      "to": 4250
+    },
+    {
+      "query_id": "q68",
+      "rank": "54",
+      "video_id": "L23_V017",
+      "from": 3863,
+      "to": 3911
+    },
+    {
+      "query_id": "q68",
+      "rank": "62",
+      "video_id": "L23_V006",
+      "from": 6034,
+      "to": 6038
+    },
+    {
+      "query_id": "q68",
+      "rank": "78",
+      "video_id": "L23_V008",
+      "from": 5595,
+      "to": 5625
+    },
+    {
+      "query_id": "q69",
+      "rank": "25",
+      "video_id": "L29_V019",
+      "from": 15385,
+      "to": 15390
+    },
+    {
+      "query_id": "q69",
+      "rank": "47",
+      "video_id": "L28_V003",
+      "from": 16047,
+      "to": 16065
+    },
+    {
+      "query_id": "q69",
+      "rank": "48",
+      "video_id": "L22_V010",
+      "from": 26773,
+      "to": 26730
+    },
+    {
+      "query_id": "q69",
+      "rank": "57",
+      "video_id": "L26_V142",
+      "from": 1792,
+      "to": 1742
+    },
+    {
+      "query_id": "q69",
+      "rank": "76",
+      "video_id": "L26_V330",
+      "from": 3097,
+      "to": 3072
+    },
+    {
+      "query_id": "q69",
+      "rank": "82",
+      "video_id": "L28_V003",
+      "from": 15216,
+      "to": 15255
+    },
+    {
+      "query_id": "q69",
+      "rank": "83",
+      "video_id": "L26_V258",
+      "from": 4451,
+      "to": 4413
+    },
+    {
+      "query_id": "q7",
+      "rank": "9",
+      "video_id": "L27_V013",
+      "from": 784,
+      "to": 810
+    },
+    {
+      "query_id": "q7",
+      "rank": "37",
+      "video_id": "L28_V022",
+      "from": 17820,
+      "to": 17816
+    },
+    {
+      "query_id": "q7",
+      "rank": "38",
+      "video_id": "L27_V013",
+      "from": 8910,
+      "to": 8876
+    },
+    {
+      "query_id": "q7",
+      "rank": "42",
+      "video_id": "L28_V022",
+      "from": 14850,
+      "to": 14807
+    },
+    {
+      "query_id": "q7",
+      "rank": "59",
+      "video_id": "L27_V013",
+      "from": 8747,
+      "to": 8775
+    },
+    {
+      "query_id": "q7",
+      "rank": "92",
+      "video_id": "L29_V010",
+      "from": 8754,
+      "to": 8775
+    },
+    {
+      "query_id": "q70",
+      "rank": "4",
+      "video_id": "L22_V014",
+      "from": 16751,
+      "to": 16781
+    },
+    {
+      "query_id": "q70",
+      "rank": "16",
+      "video_id": "L30_V005",
+      "from": 682,
+      "to": 697
+    },
+    {
+      "query_id": "q70",
+      "rank": "23",
+      "video_id": "L21_V013",
+      "from": 2844,
+      "to": 2793
+    },
+    {
+      "query_id": "q70",
+      "rank": "30",
+      "video_id": "L27_V014",
+      "from": 10617,
+      "to": 10616
+    },
+    {
+      "query_id": "q71",
+      "rank": "9",
+      "video_id": "L29_V018",
+      "from": 20790,
+      "to": 20773
+    },
+    {
+      "query_id": "q71",
+      "rank": "19",
+      "video_id": "L29_V019",
+      "from": 11475,
+      "to": 11450
+    },
+    {
+      "query_id": "q71",
+      "rank": "28",
+      "video_id": "L29_V001",
+      "from": 1350,
+      "to": 1347
+    },
+    {
+      "query_id": "q71",
+      "rank": "31",
+      "video_id": "L29_V001",
+      "from": 1339,
+      "to": 1341
+    },
+    {
+      "query_id": "q71",
+      "rank": "32",
+      "video_id": "L29_V008",
+      "from": 1350,
+      "to": 1346
+    },
+    {
+      "query_id": "q71",
+      "rank": "41",
+      "video_id": "L28_V017",
+      "from": 2043,
+      "to": 2025
+    },
+    {
+      "query_id": "q71",
+      "rank": "45",
+      "video_id": "L29_V018",
+      "from": 22499,
+      "to": 22545
+    },
+    {
+      "query_id": "q71",
+      "rank": "49",
+      "video_id": "L29_V002",
+      "from": 1348,
+      "to": 1333
+    },
+    {
+      "query_id": "q71",
+      "rank": "51",
+      "video_id": "L29_V003",
+      "from": 1339,
+      "to": 1341
+    },
+    {
+      "query_id": "q71",
+      "rank": "59",
+      "video_id": "L29_V003",
+      "from": 1350,
+      "to": 1347
+    },
+    {
+      "query_id": "q71",
+      "rank": "65",
+      "video_id": "L27_V016",
+      "from": 7242,
+      "to": 7290
+    },
+    {
+      "query_id": "q71",
+      "rank": "67",
+      "video_id": "L27_V009",
+      "from": 2647,
+      "to": 2674
+    },
+    {
+      "query_id": "q71",
+      "rank": "70",
+      "video_id": "L29_V018",
+      "from": 22823,
+      "to": 22815
+    },
+    {
+      "query_id": "q71",
+      "rank": "72",
+      "video_id": "L28_V005",
+      "from": 8662,
+      "to": 8640
+    },
+    {
+      "query_id": "q71",
+      "rank": "73",
+      "video_id": "L29_V018",
+      "from": 25785,
+      "to": 25780
+    },
+    {
+      "query_id": "q71",
+      "rank": "74",
+      "video_id": "L27_V009",
+      "from": 2714,
+      "to": 2700
+    },
+    {
+      "query_id": "q71",
+      "rank": "98",
+      "video_id": "L29_V004",
+      "from": 13259,
+      "to": 13260
+    },
+    {
+      "query_id": "q72",
+      "rank": "14",
+      "video_id": "L22_V005",
+      "from": 13583,
+      "to": 13553
+    },
+    {
+      "query_id": "q72",
+      "rank": "36",
+      "video_id": "L28_V001",
+      "from": 1093,
+      "to": 1095
+    },
+    {
+      "query_id": "q72",
+      "rank": "70",
+      "video_id": "L29_V004",
+      "from": 13266,
+      "to": 13265
+    },
+    {
+      "query_id": "q72",
+      "rank": "76",
+      "video_id": "L22_V011",
+      "from": 13685,
+      "to": 13629
+    },
+    {
+      "query_id": "q72",
+      "rank": "88",
+      "video_id": "L29_V001",
+      "from": 902,
+      "to": 905
+    },
+    {
+      "query_id": "q73",
+      "rank": "33",
+      "video_id": "L28_V014",
+      "from": 20399,
+      "to": 20385
+    },
+    {
+      "query_id": "q73",
+      "rank": "35",
+      "video_id": "L22_V014",
+      "from": 16751,
+      "to": 16781
+    },
+    {
+      "query_id": "q73",
+      "rank": "43",
+      "video_id": "L27_V010",
+      "from": 3645,
+      "to": 3626
+    },
+    {
+      "query_id": "q73",
+      "rank": "63",
+      "video_id": "L29_V009",
+      "from": 15544,
+      "to": 15591
+    },
+    {
+      "query_id": "q73",
+      "rank": "90",
+      "video_id": "L28_V004",
+      "from": 527,
+      "to": 529
+    },
+    {
+      "query_id": "q73",
+      "rank": "95",
+      "video_id": "L28_V010",
+      "from": 537,
+      "to": 536
+    },
+    {
+      "query_id": "q74",
+      "rank": "9",
+      "video_id": "L22_V021",
+      "from": 15035,
+      "to": 14975
+    },
+    {
+      "query_id": "q74",
+      "rank": "20",
+      "video_id": "L25_V039",
+      "from": 2987,
+      "to": 2999
+    },
+    {
+      "query_id": "q74",
+      "rank": "21",
+      "video_id": "L22_V010",
+      "from": 10871,
+      "to": 10890
+    },
+    {
+      "query_id": "q74",
+      "rank": "37",
+      "video_id": "L25_V032",
+      "from": 5550,
+      "to": 5532
+    },
+    {
+      "query_id": "q74",
+      "rank": "41",
+      "video_id": "L25_V072",
+      "from": 20882,
+      "to": 20864
+    },
+    {
+      "query_id": "q74",
+      "rank": "49",
+      "video_id": "L25_V048",
+      "from": 8050,
+      "to": 8099
+    },
+    {
+      "query_id": "q74",
+      "rank": "62",
+      "video_id": "L27_V013",
+      "from": 423,
+      "to": 422
+    },
+    {
+      "query_id": "q74",
+      "rank": "63",
+      "video_id": "L25_V001",
+      "from": 38652,
+      "to": 38634
+    },
+    {
+      "query_id": "q74",
+      "rank": "64",
+      "video_id": "L25_V048",
+      "from": 2518,
+      "to": 2549
+    },
+    {
+      "query_id": "q74",
+      "rank": "68",
+      "video_id": "L25_V073",
+      "from": 31986,
+      "to": 31968
+    },
+    {
+      "query_id": "q74",
+      "rank": "71",
+      "video_id": "L27_V012",
+      "from": 423,
+      "to": 422
+    },
+    {
+      "query_id": "q74",
+      "rank": "73",
+      "video_id": "L25_V039",
+      "from": 22029,
+      "to": 22049
+    },
+    {
+      "query_id": "q74",
+      "rank": "74",
+      "video_id": "L25_V033",
+      "from": 46818,
+      "to": 46800
+    },
+    {
+      "query_id": "q74",
+      "rank": "79",
+      "video_id": "L25_V021",
+      "from": 7042,
+      "to": 7049
+    },
+    {
+      "query_id": "q74",
+      "rank": "83",
+      "video_id": "L25_V079",
+      "from": 5063,
+      "to": 5045
+    },
+    {
+      "query_id": "q74",
+      "rank": "84",
+      "video_id": "L25_V021",
+      "from": 22173,
+      "to": 22199
+    },
+    {
+      "query_id": "q74",
+      "rank": "90",
+      "video_id": "L22_V009",
+      "from": 18342,
+      "to": 18378
+    },
+    {
+      "query_id": "q74",
+      "rank": "94",
+      "video_id": "L25_V054",
+      "from": 61541,
+      "to": 61524
+    },
+    {
+      "query_id": "q74",
+      "rank": "95",
+      "video_id": "L25_V007",
+      "from": 66955,
+      "to": 66937
+    },
+    {
+      "query_id": "q74",
+      "rank": "97",
+      "video_id": "L25_V049",
+      "from": 26511,
+      "to": 26549
+    },
+    {
+      "query_id": "q74",
+      "rank": "99",
+      "video_id": "L29_V006",
+      "from": 17779,
+      "to": 17820
+    },
+    {
+      "query_id": "q75",
+      "rank": "7",
+      "video_id": "L30_V037",
+      "from": 4810,
+      "to": 4834
+    },
+    {
+      "query_id": "q75",
+      "rank": "10",
+      "video_id": "L25_V017",
+      "from": 2525,
+      "to": 2549
+    },
+    {
+      "query_id": "q75",
+      "rank": "11",
+      "video_id": "L30_V055",
+      "from": 4064,
+      "to": 4088
+    },
+    {
+      "query_id": "q75",
+      "rank": "16",
+      "video_id": "L30_V037",
+      "from": 2659,
+      "to": 2635
+    },
+    {
+      "query_id": "q75",
+      "rank": "34",
+      "video_id": "L25_V048",
+      "from": 61496,
+      "to": 61499
+    },
+    {
+      "query_id": "q75",
+      "rank": "38",
+      "video_id": "L29_V008",
+      "from": 11965,
+      "to": 12015
+    },
+    {
+      "query_id": "q76",
+      "rank": "1",
+      "video_id": "L21_V006",
+      "from": 8871,
+      "to": 8841
+    },
+    {
+      "query_id": "q76",
+      "rank": "4",
+      "video_id": "L21_V006",
+      "from": 8742,
+      "to": 8799
+    },
+    {
+      "query_id": "q76",
+      "rank": "34",
+      "video_id": "L26_V102",
+      "from": 5734,
+      "to": 5760
+    },
+    {
+      "query_id": "q76",
+      "rank": "44",
+      "video_id": "L26_V436",
+      "from": 5367,
+      "to": 5376
+    },
+    {
+      "query_id": "q76",
+      "rank": "47",
+      "video_id": "L26_V490",
+      "from": 6466,
+      "to": 6506
+    },
+    {
+      "query_id": "q77",
+      "rank": "38",
+      "video_id": "L25_V048",
+      "from": 8050,
+      "to": 8099
+    },
+    {
+      "query_id": "q77",
+      "rank": "62",
+      "video_id": "L28_V001",
+      "from": 327,
+      "to": 326
+    },
+    {
+      "query_id": "q77",
+      "rank": "73",
+      "video_id": "L25_V030",
+      "from": 14386,
+      "to": 14399
+    },
+    {
+      "query_id": "q77",
+      "rank": "87",
+      "video_id": "L25_V074",
+      "from": 27917,
+      "to": 27949
+    },
+    {
+      "query_id": "q77",
+      "rank": "93",
+      "video_id": "L25_V074",
+      "from": 47260,
+      "to": 47292
+    },
+    {
+      "query_id": "q78",
+      "rank": "30",
+      "video_id": "L26_V107",
+      "from": 3478,
+      "to": 3472
+    },
+    {
+      "query_id": "q78",
+      "rank": "32",
+      "video_id": "L26_V475",
+      "from": 6289,
+      "to": 6324
+    },
+    {
+      "query_id": "q78",
+      "rank": "37",
+      "video_id": "L26_V010",
+      "from": 3375,
+      "to": 3390
+    },
+    {
+      "query_id": "q78",
+      "rank": "52",
+      "video_id": "L26_V311",
+      "from": 6272,
+      "to": 6253
+    },
+    {
+      "query_id": "q78",
+      "rank": "57",
+      "video_id": "L26_V461",
+      "from": 4887,
+      "to": 4916
+    },
+    {
+      "query_id": "q78",
+      "rank": "63",
+      "video_id": "L26_V193",
+      "from": 5498,
+      "to": 5504
+    },
+    {
+      "query_id": "q78",
+      "rank": "64",
+      "video_id": "L26_V469",
+      "from": 6813,
+      "to": 6820
+    },
+    {
+      "query_id": "q78",
+      "rank": "66",
+      "video_id": "L26_V270",
+      "from": 6303,
+      "to": 6272
+    },
+    {
+      "query_id": "q78",
+      "rank": "70",
+      "video_id": "L26_V069",
+      "from": 6695,
+      "to": 6704
+    },
+    {
+      "query_id": "q78",
+      "rank": "76",
+      "video_id": "L26_V131",
+      "from": 4397,
+      "to": 4352
+    },
+    {
+      "query_id": "q78",
+      "rank": "79",
+      "video_id": "L26_V406",
+      "from": 6113,
+      "to": 6144
+    },
+    {
+      "query_id": "q78",
+      "rank": "82",
+      "video_id": "L26_V133",
+      "from": 6400,
+      "to": 6394
+    },
+    {
+      "query_id": "q78",
+      "rank": "83",
+      "video_id": "L26_V131",
+      "from": 4992,
+      "to": 4983
+    },
+    {
+      "query_id": "q78",
+      "rank": "89",
+      "video_id": "L26_V017",
+      "from": 5098,
+      "to": 5130
+    },
+    {
+      "query_id": "q78",
+      "rank": "96",
+      "video_id": "L26_V423",
+      "from": 6062,
+      "to": 6016
+    },
+    {
+      "query_id": "q8",
+      "rank": "1",
+      "video_id": "L30_V017",
+      "from": 2986,
+      "to": 3010
+    },
+    {
+      "query_id": "q8",
+      "rank": "13",
+      "video_id": "L30_V017",
+      "from": 5373,
+      "to": 5374
+    },
+    {
+      "query_id": "q8",
+      "rank": "16",
+      "video_id": "L30_V070",
+      "from": 1948,
+      "to": 1942
+    },
+    {
+      "query_id": "q8",
+      "rank": "23",
+      "video_id": "L30_V003",
+      "from": 4670,
+      "to": 4707
+    },
+    {
+      "query_id": "q8",
+      "rank": "27",
+      "video_id": "L30_V017",
+      "from": 2353,
+      "to": 2333
+    },
+    {
+      "query_id": "q8",
+      "rank": "29",
+      "video_id": "L25_V036",
+      "from": 44100,
+      "to": 44084
+    },
+    {
+      "query_id": "q8",
+      "rank": "39",
+      "video_id": "L25_V083",
+      "from": 6783,
+      "to": 6781
+    },
+    {
+      "query_id": "q8",
+      "rank": "45",
+      "video_id": "L25_V062",
+      "from": 6900,
+      "to": 6880
+    },
+    {
+      "query_id": "q8",
+      "rank": "69",
+      "video_id": "L30_V017",
+      "from": 5943,
+      "to": 5920
+    },
+    {
+      "query_id": "q8",
+      "rank": "73",
+      "video_id": "L22_V014",
+      "from": 16431,
+      "to": 16446
+    },
+    {
+      "query_id": "q8",
+      "rank": "74",
+      "video_id": "L25_V075",
+      "from": 42328,
+      "to": 42327
+    },
+    {
+      "query_id": "q8",
+      "rank": "77",
+      "video_id": "L25_V078",
+      "from": 30995,
+      "to": 30976
+    },
+    {
+      "query_id": "q8",
+      "rank": "78",
+      "video_id": "L30_V017",
+      "from": 3743,
+      "to": 3695
+    },
+    {
+      "query_id": "q8",
+      "rank": "79",
+      "video_id": "L25_V088",
+      "from": 1586,
+      "to": 1580
+    },
+    {
+      "query_id": "q8",
+      "rank": "95",
+      "video_id": "L25_V084",
+      "from": 1441,
+      "to": 1436
+    },
+    {
+      "query_id": "q8",
+      "rank": "98",
+      "video_id": "L25_V035",
+      "from": 31418,
+      "to": 31417
+    },
+    {
+      "query_id": "q80",
+      "rank": "4",
+      "video_id": "L30_V079",
+      "from": 1522,
+      "to": 1495
+    },
+    {
+      "query_id": "q80",
+      "rank": "42",
+      "video_id": "L30_V079",
+      "from": 552,
+      "to": 586
+    },
+    {
+      "query_id": "q80",
+      "rank": "49",
+      "video_id": "L30_V028",
+      "from": 4022,
+      "to": 3993
+    },
+    {
+      "query_id": "q80",
+      "rank": "68",
+      "video_id": "L21_V009",
+      "from": 21172,
+      "to": 21210
+    },
+    {
+      "query_id": "q80",
+      "rank": "93",
+      "video_id": "L30_V094",
+      "from": 3849,
+      "to": 3821
+    },
+    {
+      "query_id": "q81",
+      "rank": "70",
+      "video_id": "L26_V036",
+      "from": 78,
+      "to": 83
+    },
+    {
+      "query_id": "q81",
+      "rank": "82",
+      "video_id": "L26_V053",
+      "from": 78,
+      "to": 83
+    },
+    {
+      "query_id": "q81",
+      "rank": "84",
+      "video_id": "L25_V039",
+      "from": 33434,
+      "to": 33450
+    },
+    {
+      "query_id": "q81",
+      "rank": "86",
+      "video_id": "L30_V009",
+      "from": 521,
+      "to": 520
+    },
+    {
+      "query_id": "q9",
+      "rank": "57",
+      "video_id": "L30_V037",
+      "from": 4866,
+      "to": 4834
+    },
+    {
+      "query_id": "q9",
+      "rank": "62",
+      "video_id": "L29_V015",
+      "from": 26058,
+      "to": 26055
+    },
+    {
+      "query_id": "q9",
+      "rank": "63",
+      "video_id": "L30_V083",
+      "from": 1277,
+      "to": 1274
+    },
+    {
+      "query_id": "q9",
+      "rank": "67",
+      "video_id": "L30_V017",
+      "from": 2353,
+      "to": 2333
+    },
+    {
+      "query_id": "q9",
+      "rank": "91",
+      "video_id": "L30_V052",
+      "from": 4685,
+      "to": 4733
+    },
+    {
+      "query_id": "q9",
+      "rank": "92",
+      "video_id": "L29_V002",
+      "from": 21625,
+      "to": 21593
+    },
+    {
+      "query_id": "q9",
+      "rank": "98",
+      "video_id": "L30_V002",
+      "from": 3572,
+      "to": 3535
+    }
+  ]
+}

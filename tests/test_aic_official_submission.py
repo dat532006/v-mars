@@ -28,7 +28,8 @@ from backend.aic.submission import (
     export_answers_aic_official,
     official_filename,
 )
-from scripts.validate_submission import validate_official_submission
+from scripts.aic_pack_submission import btc_filenames
+from scripts.validate_submission import load_btc_query_files, validate_official_submission
 
 
 def _read(zip_path: Path, name: str) -> str:
@@ -401,6 +402,25 @@ class OfficialValidatorTests(unittest.TestCase):
         self.assertFalse(result["valid"])
         self.assertIn("negative", self._messages(result))
 
+    def test_trake_frames_out_of_temporal_order_are_rejected(self):
+        """Rules: event frame ids must follow the events' time order."""
+        path = self._zip({"submission/query-160-trake.csv": b"L26_V361,300,100,200\r\n"})
+        result = validate_official_submission(path)
+        self.assertFalse(result["valid"])
+        self.assertIn("not in temporal order", self._messages(result))
+
+    def test_trake_frames_in_order_are_accepted(self):
+        path = self._zip({"submission/query-160-trake.csv": b"L26_V361,100,200,300\r\n"})
+        result = validate_official_submission(path)
+        self.assertTrue(result["valid"], self._messages(result))
+
+    def test_trake_two_events_on_the_same_frame_is_a_warning_not_an_error(self):
+        """A fast cut can genuinely put two events on one keyframe."""
+        path = self._zip({"submission/query-160-trake.csv": b"L26_V361,100,100,200\r\n"})
+        result = validate_official_submission(path)
+        self.assertTrue(result["valid"], self._messages(result))
+        self.assertTrue(any("share frame" in w for w in result["warnings"]), result["warnings"])
+
     def test_a_zip_with_two_members_of_the_same_name_is_rejected(self):
         """Two entries, one name: which one BTC scores depends on their unzip."""
         path = self.tmp / "dup.zip"
@@ -413,6 +433,183 @@ class OfficialValidatorTests(unittest.TestCase):
         result = validate_official_submission(str(path))
         self.assertFalse(result["valid"])
         self.assertIn("appears twice", self._messages(result))
+
+
+class BtcQueryFilenameTests(unittest.TestCase):
+    """`query-<N>-<type>.csv` is our reconstruction; BTC's own names are the rule.
+
+    At the 16/8/2026 session BTC said the answer file pairs with the query file
+    by name (2:11:31) and that the name carries a round prefix (2:12:06). A
+    prefix breaks the start-anchored pattern this module has always enforced, so
+    a correctly named pack would have been reported INVALID — the validator
+    telling the operator to rename a file BTC named.
+    """
+
+    def setUp(self):
+        self._tmp = TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.addCleanup(self._tmp.cleanup)
+        self.queries = self.tmp / "queries"
+        self.queries.mkdir()
+
+    def _ship(self, *names: str) -> str:
+        """Write the query .txt files BTC hands out, return the directory."""
+        for name in names:
+            (self.queries / name).write_text("mo ta truy van\n", encoding="utf-8")
+        return str(self.queries)
+
+    def _zip(self, entries: dict[str, bytes], name: str = "s.zip") -> str:
+        path = self.tmp / name
+        with zipfile.ZipFile(path, "w") as archive:
+            for entry, blob in entries.items():
+                archive.writestr(entry, blob)
+        return str(path)
+
+    def _messages(self, result: dict) -> str:
+        return " | ".join(e["message"] for e in result["errors"])
+
+    def test_round_prefixed_name_is_accepted_when_btc_shipped_it(self):
+        names = load_btc_query_files(self._ship("pack1_query-1-kis.txt"))
+        path = self._zip({"submission/pack1_query-1-kis.csv": b"L01_V028,10\r\n"})
+        result = validate_official_submission(path, btc_names=names)
+        self.assertTrue(result["valid"], self._messages(result))
+        self.assertTrue(any("BTC's name" in w for w in result["warnings"]), result["warnings"])
+
+    def test_same_prefixed_name_is_still_rejected_without_the_query_files(self):
+        """The strict default path is unchanged — the flag is what relaxes it."""
+        path = self._zip({"submission/pack1_query-1-kis.csv": b"L01_V028,10\r\n"})
+        result = validate_official_submission(path)
+        self.assertFalse(result["valid"])
+        self.assertIn("filename must be", self._messages(result))
+
+    def test_type_is_read_off_the_tail_of_a_prefixed_name(self):
+        """A prefixed TRAKE file still gets the TRAKE row checks, not KIS ones."""
+        names = load_btc_query_files(self._ship("pack1_query-160-trake.txt"))
+        path = self._zip({"submission/pack1_query-160-trake.csv": b"L26_V361,100,200\r\n"})
+        manifest = {"q160": {"type": "trake", "n_events": 3}}
+        result = validate_official_submission(path, manifest=manifest, btc_names=names)
+        self.assertFalse(result["valid"])
+        self.assertIn("requires 3", self._messages(result))
+
+    def test_a_query_with_no_answer_file_is_an_error(self):
+        names = load_btc_query_files(self._ship("query-1-kis.txt", "query-2-qa.txt"))
+        path = self._zip({"submission/query-1-kis.csv": b"L01_V028,10\r\n"})
+        result = validate_official_submission(path, btc_names=names)
+        self.assertFalse(result["valid"])
+        self.assertIn("query-2-qa.csv", self._messages(result))
+
+    def test_a_file_btc_never_asked_for_is_an_error(self):
+        names = load_btc_query_files(self._ship("query-1-kis.txt"))
+        path = self._zip(
+            {
+                "submission/query-1-kis.csv": b"L01_V028,10\r\n",
+                "submission/query-9-kis.csv": b"L01_V028,10\r\n",
+            }
+        )
+        result = validate_official_submission(path, btc_names=names)
+        self.assertFalse(result["valid"])
+        self.assertIn("matches no query file", self._messages(result))
+        # And only that: "rename it to query-<N>-<type>.csv" would be advice
+        # toward a name BTC still did not ask for.
+        self.assertNotIn("filename must be", self._messages(result))
+
+    def test_names_that_already_match_our_pattern_produce_no_warning(self):
+        names = load_btc_query_files(self._ship("query-101-kis.txt"))
+        path = self._zip({"submission/query-101-kis.csv": b"L01_V028,10\r\n"})
+        result = validate_official_submission(path, btc_names=names)
+        self.assertTrue(result["valid"], self._messages(result))
+        self.assertEqual(result["warnings"], [])
+
+    def test_a_2026_style_id_is_covered_when_query_id_equals_the_btc_stem(self):
+        """Round 1's own ids (query-p1-5-kis) skip numbers and carry a phase
+        prefix, so query_number() cannot parse them at all -- there is no "N"
+        to bridge through. The importer sets query_id equal to BTC's file
+        stem instead, and coverage must resolve through that filename bridge
+        directly rather than the numeric one.
+        """
+        names = load_btc_query_files(self._ship("query-p1-5-kis.txt"))
+        path = self._zip({"submission/query-p1-5-kis.csv": b"L21_V001,10\r\n"})
+        manifest = {"query-p1-5-kis": {"type": "kis", "n_events": None}}
+        result = validate_official_submission(path, manifest=manifest, btc_names=names)
+        self.assertTrue(result["valid"], self._messages(result))
+        self.assertEqual(result["missing_queries"], [])
+
+    def test_a_2026_style_missing_query_is_listed_without_crashing_the_sort(self):
+        """Regression: query_number() used to be the sort key for every
+        missing id, unconditionally -- crashing here since "query-p1-6-kis"
+        does not parse as one.
+        """
+        names = load_btc_query_files(self._ship("query-p1-5-kis.txt", "query-p1-6-kis.txt"))
+        path = self._zip({"submission/query-p1-5-kis.csv": b"L21_V001,10\r\n"})
+        manifest = {
+            "query-p1-5-kis": {"type": "kis", "n_events": None},
+            "query-p1-6-kis": {"type": "kis", "n_events": None},
+        }
+        result = validate_official_submission(path, manifest=manifest, btc_names=names)
+        self.assertFalse(result["valid"])
+        self.assertEqual(result["missing_queries"], ["query-p1-6-kis"])
+
+    def test_query_files_accepts_a_glob_as_well_as_a_directory(self):
+        self._ship("query-1-kis.txt", "query-2-qa.txt")
+        by_glob = load_btc_query_files(str(self.queries / "*-qa.txt"))
+        self.assertEqual(by_glob, {"query-2-qa.csv": "query-2-qa.txt"})
+
+    def test_an_empty_query_directory_raises_rather_than_passing_everything(self):
+        """Silently yielding {} would make every pack 'complete' by vacuum."""
+        with self.assertRaises(ValueError):
+            load_btc_query_files(str(self.queries))
+
+
+class PackerBtcFilenameTests(unittest.TestCase):
+    """The packer must be able to *produce* BTC's names, not only accept them.
+
+    ``validate_submission.py --query-files`` taught the validator to accept a
+    round-prefixed name; the packer could still only write our reconstruction of
+    it. That left exactly one way to ship ``pack1_query-1-kis.csv`` on the night:
+    edit code. ``aic_pack_submission.btc_filenames`` closes that by pairing each
+    manifest query to the query file BTC shipped for it.
+    """
+
+    def setUp(self):
+        self._tmp = TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.addCleanup(self._tmp.cleanup)
+        self.queries = self.tmp / "queries"
+        self.queries.mkdir()
+
+    def _ship(self, *names: str) -> str:
+        for name in names:
+            (self.queries / name).write_text("mo ta truy van\n", encoding="utf-8")
+        return str(self.queries)
+
+    def test_pairs_each_manifest_query_to_the_file_btc_shipped(self):
+        spec = self._ship("pack1_query-1-kis.txt", "pack1_query-2-qa.txt")
+        names = btc_filenames(spec, {"q1": "kis", "q2": "qa"})
+        self.assertEqual(names, {"q1": "pack1_query-1-kis.csv", "q2": "pack1_query-2-qa.csv"})
+
+    def test_type_must_match_not_just_the_number(self):
+        """A KIS answer under a Q&A query file is a silent zero, not a rename."""
+        spec = self._ship("pack1_query-1-qa.txt")
+        with self.assertRaises(ValueError) as caught:
+            btc_filenames(spec, {"q1": "kis"})
+        self.assertIn("has no query file", str(caught.exception))
+
+    def test_a_query_file_with_no_manifest_query_is_refused(self):
+        spec = self._ship("pack1_query-1-kis.txt", "pack1_query-9-kis.txt")
+        with self.assertRaises(ValueError) as caught:
+            btc_filenames(spec, {"q1": "kis"})
+        self.assertIn("no manifest query", str(caught.exception))
+
+    def test_a_manifest_query_with_no_file_is_refused(self):
+        """Falling back to the guessed name here is the failure worth avoiding."""
+        spec = self._ship("pack1_query-1-kis.txt")
+        with self.assertRaises(ValueError) as caught:
+            btc_filenames(spec, {"q1": "kis", "q2": "kis"})
+        self.assertIn("q2", str(caught.exception))
+
+    def test_leading_zeros_pair_the_same_query(self):
+        spec = self._ship("pack1_query-0007-kis.txt")
+        self.assertEqual(btc_filenames(spec, {"q7": "kis"}), {"q7": "pack1_query-0007-kis.csv"})
 
 
 if __name__ == "__main__":
