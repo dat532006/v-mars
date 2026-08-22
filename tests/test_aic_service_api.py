@@ -1112,6 +1112,12 @@ def test_export_uses_btc_shipped_filenames_when_configured(client, tmp_path, mon
 def test_export_rejects_a_manifest_outside_the_repository(client, tmp_path, monkeypatch) -> None:
     """manifest_path is client-supplied; it must not be an arbitrary file read."""
     monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    # Keep the containment assertion hermetic even when the caller deliberately
+    # places pytest's basetemp under the checkout (as the Windows contest gate
+    # does to avoid unrelated system-TEMP permission/encoding failures).
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    monkeypatch.setattr(aic_routes, "REPO_ROOT", repo)
     outside = tmp_path / "elsewhere.jsonl"
     outside.write_text('{"query_id": "q1", "type": "kis"}', encoding="utf-8")
 
