@@ -663,23 +663,12 @@ def _resolve_manifest(raw: str) -> Path:
 
 def _load_manifest_types(path: Path) -> dict[str, dict]:
     """``query_id -> {"type", "n_events"}``, with the line number on a bad row."""
-    specs: dict[str, dict] = {}
-    with path.open(encoding="utf-8") as handle:
-        for lineno, line in enumerate(handle, start=1):
-            line = line.strip()
-            if not line:
-                continue
-            record = json.loads(line)
-            try:
-                specs[record["query_id"]] = {
-                    "type": record["type"],
-                    "n_events": record.get("n_events"),
-                }
-            except KeyError as exc:
-                raise HTTPException(
-                    status_code=422, detail=f"{path}:{lineno}: missing key {exc}"
-                ) from exc
-    return specs
+    from scripts.validate_submission import load_query_manifest
+
+    try:
+        return load_query_manifest(path)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 #: R5-04: a debug export's zip is otherwise byte-identical in shape to a real
