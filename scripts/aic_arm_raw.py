@@ -30,7 +30,6 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-import subprocess
 import sys
 import time
 from dataclasses import replace
@@ -45,11 +44,20 @@ from backend.aic.console import ensure_utf8_console  # noqa: E402
 
 ensure_utf8_console()
 
+from backend.aic.official import sha256_file  # noqa: E402
 from backend.aic.service import (  # noqa: E402
     DEFAULT_ARMS,
     QUERY_CHUNKING_PROFILES,
     AicSearchService,
     arms_for_chunking_profile,
+)
+from scripts.aic_eval_common import (  # noqa: E402
+    DirtyTreeError,
+    corpus_identity,
+    effective_env,
+    git_state,
+    require_clean_tree,
+    write_hashes_txt,
 )
 
 DEFAULT_BENCHMARK = ROOT / "data" / "eval" / "benchmark_r1.jsonl"
@@ -77,29 +85,17 @@ def load_english(path: Path | None) -> dict[str, str]:
     return out
 
 
-def _git_state() -> tuple[str | None, bool | None]:
-    """(commit, dirty) so a REPORT.md can cite a SHA instead of someone typing one by hand.
+def _run_inputs(args: argparse.Namespace) -> dict[str, Path]:
+    """Every file whose bytes can change the ranking this run produces.
 
-    A number with no commit attached is not reproducible (plan §14: "Làn B ghi
-    commit SHA vào runs/<job>/meta.json -- số đo không có SHA là số vứt").
+    Recorded by hash, not by path. The historical baseline named its inputs by
+    path only, which means it can be replayed against different bytes and still
+    report the same provenance.
     """
-    try:
-        commit = subprocess.run(
-            ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True
-        ).stdout.strip()
-        dirty = (
-            subprocess.run(
-                ["git", "status", "--porcelain"],
-                cwd=ROOT,
-                capture_output=True,
-                text=True,
-                check=True,
-            ).stdout.strip()
-            != ""
-        )
-        return commit, dirty
-    except Exception:
-        return None, None
+    inputs = {"benchmark": Path(args.benchmark), "script": Path(__file__)}
+    if args.english:
+        inputs["english"] = Path(args.english)
+    return inputs
 
 
 def main() -> int:
@@ -122,10 +118,22 @@ def main() -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--label", default="")
     ap.add_argument("--no-verify-hash", action="store_true", help="skip corpus hash check")
+    ap.add_argument(
+        "--require-clean",
+        action="store_true",
+        help="refuse to run unless tracked files are unmodified. A baseline that "
+        "records git_dirty=true records a commit that cannot reproduce it",
+    )
     args = ap.parse_args()
 
     if args.chunking != "-" and args.chunking_profile:
         raise SystemExit("ERROR: --chunking and --chunking-profile are mutually exclusive")
+
+    if args.require_clean:
+        try:
+            require_clean_tree()
+        except DirtyTreeError as exc:
+            raise SystemExit(f"ERROR: {exc}") from None
 
     names = [n.strip() for n in args.arms.split(",") if n.strip()]
     bench = load_benchmark(Path(args.benchmark))
@@ -235,7 +243,7 @@ def main() -> int:
         writer.writerows(fused_rows)
     print(f"wrote {ranked_path}  ({len(fused_rows)} rows)")
 
-    git_commit, git_dirty = _git_state()
+    git_commit, git_dirty = git_state()
     meta = {
         "generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "git_commit": git_commit,
@@ -262,11 +270,28 @@ def main() -> int:
         "arm_failures": failures,
         "elapsed_s": round(time.perf_counter() - started, 1),
         "argv": sys.argv,
+        # Effective values, including where nothing was exported: a run that
+        # does not say which corpus it diversified against cannot be re-run.
+        "env": effective_env(),
+        "corpora": {
+            spec.corpus_dir: corpus_identity(spec.corpus_dir)
+            for spec in {s.corpus_dir: s for s in specs}.values()
+            if Path(spec.corpus_dir, "meta.json").exists()
+        },
+        "inputs": {
+            name: sha256_file(path) for name, path in _run_inputs(args).items() if path.is_file()
+        },
     }
     (out_dir / "RUN.json").write_text(
         json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
     print(f"wrote {out_dir / 'RUN.json'}")
+
+    hashes = write_hashes_txt(
+        out_dir / "HASHES.txt",
+        [out_dir / f"{s.name}_raw.jsonl" for s in specs] + [ranked_path, out_dir / "RUN.json"],
+    )
+    print(f"wrote {hashes}")
 
     print()
     if failures:
