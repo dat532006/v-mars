@@ -121,3 +121,17 @@ data/eval/ocr_gate_adjudication.jsonl -text -whitespace
 # Danh sách 614 nhóm trùng frame, hash trong EVIDENCE_SHA256.txt.
 runs/ocr_identity_*/**              -text -whitespace
 data/eval/ocr_gate_groups_r1.json    -text -whitespace
+
+# Eval inputs whose sha256 is recorded as provenance. RUN.json pins
+# `inputs.benchmark` and `inputs.english`, and ocr_gate_protocol.json pins
+# `benchmark_sha256` -- all raw file hashes, so with no declaration `autocrlf`
+# decides the number and the number stops being a property of the content.
+#
+# Measured on this repo: queries_p1_vi2en_vinai.jsonl hashes a0f8a1ef… as CRLF
+# and 0f54efea… as LF for identical content. That is how one baseline, one lock
+# and one cross-lane audit came to quote three different sha256 values for one
+# file and read the disagreement as drift -- the audit's efeb253e… is simply the
+# CRLF rendering of blob 20eee212…. The content did also change (the q16
+# translation fix), which is a real finding; the line endings made it unreadable.
+data/eval/benchmark_r1.jsonl            -text -whitespace
+data/eval/queries_p1_vi2en_vinai.jsonl  -text -whitespace

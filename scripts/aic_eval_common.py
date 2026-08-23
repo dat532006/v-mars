@@ -152,6 +152,17 @@ def corpus_identity(corpus_dir: Path | str) -> dict:
         "rows_sha256_actual": rows_actual,
     }
     record["meta_matches_bytes"] = record["rows_sha256"] == rows_actual
+
+    # meta.json agreeing with its own bytes says the corpus is intact, not that
+    # it is the right granularity. A corpus built before its space was calibrated
+    # is perfectly self-consistent and still wrong -- which is how a lock came to
+    # be taken on the 51 642-shot so400m build after the 0.883 threshold (-> 80 776)
+    # had already been committed.
+    from backend.aic.corpus import expected_shots_for
+
+    expected = expected_shots_for(record["embed_space"] or "", record["n_rows"] or 0)
+    record["expected_shots_calibrated"] = expected
+    record["shot_granularity_ok"] = expected is None or record["n_shots"] == expected
     return record
 
 

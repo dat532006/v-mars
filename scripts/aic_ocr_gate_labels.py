@@ -71,9 +71,18 @@ EVIDENCE_KINDS = ("rank_sheet", "contact_sheet", "keyframe_jpg", "media_info", "
 #: reaches ``verify()``'s ``ocr_corroboration`` branch.
 FORBIDDEN_KEYS = ("ocr_expect", "ocr_corroboration")
 
-#: Minimum GROUNDED labels for the gate to mean anything. Below this the report
-#: says so rather than printing a ratio over a denominator nobody agreed to.
-MIN_SCORED = 5
+
+#: The gate is **exact**: every sealed query must come back GROUNDED. An earlier
+#: version took a floor of 5, which let the gate go green while two of the seven
+#: were never grounded at all -- a ratio over a denominator nobody agreed to,
+#: which is precisely what this file exists to refuse. NOT_IN_CORPUS and
+#: UNRESOLVABLE stay honest verdicts and are still reported by name, but they are
+#: not passes: a question nobody could ground cannot testify that the OCR channel
+#: helped it. Fail-closed -- the gate is green only at 7/7.
+def gate_quorum(protocol: dict) -> int:
+    """How many GROUNDED labels the gate needs: all of them."""
+    return len(protocol["query_ids"])
+
 
 EXIT_OK, EXIT_GATE_RED, EXIT_BLOCKED = 0, 1, 2
 
@@ -219,41 +228,115 @@ def cmd_plan(args: argparse.Namespace) -> int:
 # --------------------------------------------------------------------------- #
 # check
 # --------------------------------------------------------------------------- #
-def _naive_ocr_window(qid: str, bench_row: dict) -> list[int] | None:
-    """The window a lazy OCR-grounding pass would have produced for this query.
+#: Folded Vietnamese function words. The >=4-char filter below already drops most
+#: of them; these are the ones long enough to survive it and common enough to
+#: match nearly any OCR line, which would make the detector fire everywhere.
+STOPWORDS_VI = frozenset(
+    """
+    nhung duoc trong nguoi canh hinh dang cua mau phia tren duoi sau truoc voi
+    cac nhieu khac cung lai den vao boi khi luc doan clip video phim quay thay
+    mota ghilai nham theo cai nay kia the tuong nhin xuat hien san khong phai
+    lam cho tai day mot hai chiec nhan cont thanh cuoi dang gom tren duong
+    """.split()
+)
+
+#: How many distinct content tokens an OCR line must carry before a lazy pass
+#: would have called it a hit. One token is noise; two is a coincidence worth
+#: rejecting a label over.
+NAIVE_MIN_TOKENS = 2
+
+
+def _content_tokens(text: str) -> list[str]:
+    """Folded content tokens of a query -- what a lazy OCR grep would key on.
+
+    ``fold`` squashes a whole string to bare alphanumerics *including* the
+    spaces, which is what makes it right for substring matching and wrong for
+    tokenising. So split the raw text into words first, then fold each word.
+    """
+    import re
+
+    return sorted(
+        {
+            folded
+            for word in re.split(r"\s+", text or "")
+            if (folded := fold(word)) and len(folded) >= 4 and folded not in STOPWORDS_VI
+        }
+    )
+
+
+def _naive_ocr_window(qid: str, bench_row: dict, adj_row: dict) -> tuple[list[int] | None, str]:
+    """The window a lazy OCR-grounding pass would have produced, and how it got it.
 
     Not a labelling aid -- it exists only to be compared against and rejected.
     Reuses ``fold`` from ``aic_make_silver`` so the matching is the same one the
     original q4 grounding used.
+
+    Returns ``(window, basis)``. ``basis`` is one of ``quoted`` (the query names a
+    literal string), ``tokens`` (content-word overlap), ``no_artifact`` (nothing
+    to be circular against), ``no_hits`` (a signal was formed and the artifact
+    answered nothing, so a lazy pass had nothing to copy), or ``no_query_signal``
+    (no signal could be formed at all -- the check did not run).
+
+    The basis is returned rather than folded into ``None`` because those cases
+    mean opposite things, and only the last is a failure: a check that did not
+    run must never read as a check that passed.
+
+    The quoted-string path alone was dead on the real set: none of the seven
+    text-bearing questions quotes a literal, so every call returned ``None`` and
+    every label passed a test that never executed. The token path is what makes
+    the detector fire on questions phrased as descriptions.
     """
     if not OCR_ARTIFACT.exists():
-        return None
+        return None, "no_artifact"
+
+    query_vi = bench_row.get("query_vi", "")
     quoted = [
         part.strip().lower()
-        for part in bench_row.get("query_vi", "")
-        .replace("“", '"')
-        .replace("”", '"')
-        .split('"')[1::2]
+        for part in query_vi.replace("“", '"').replace("”", '"').split('"')[1::2]
         if part.strip()
     ]
-    if not quoted:
-        return None
+    tokens = _content_tokens(query_vi)
+    if not quoted and not tokens:
+        return None, "no_query_signal"
+
+    # A lazy pass would look inside the video the label already claims, so scope
+    # there when the label names one; otherwise fall back to the whole artifact.
+    want_video = adj_row.get("expected_video")
+    basis = "quoted" if quoted else "tokens"
+    folded_quoted = [fold(term) for term in quoted]
     hits: list[int] = []
     with OCR_ARTIFACT.open(encoding="utf-8") as handle:
         for line in handle:
             if not line.strip():
                 continue
             row = json.loads(line)
+            if want_video and row.get("video_id") != want_video:
+                continue
             text = fold(row.get("text") or "")
-            if any(fold(term) in text for term in quoted):
-                hits.append(int(row["n"]))
-    return [min(hits), max(hits)] if hits else None
+            if not text:
+                continue
+            if folded_quoted:
+                if not any(term in text for term in folded_quoted):
+                    continue
+            elif sum(1 for tok in tokens if tok in text) < NAIVE_MIN_TOKENS:
+                continue
+            hits.append(int(row["n"]))
+    if not hits:
+        return None, "no_hits"
+    return [min(hits), max(hits)], basis
 
 
-def _check_rows(rows: list[dict], protocol: dict, bench_by_id: dict) -> tuple[list[str], list[str]]:
-    """``(blocking, red)`` problems. Blocking means the gate cannot be run."""
+def _check_rows(
+    rows: list[dict], protocol: dict, bench_by_id: dict
+) -> tuple[list[str], list[str], list[str]]:
+    """``(blocking, red, notes)``. Blocking means the gate cannot be run.
+
+    ``notes`` carry the things that must be visible without being failures --
+    a recorded circularity override above all, which is loud by contract.
+    """
     blocking: list[str] = []
     red: list[str] = []
+    notes: list[str] = []
     seen = set()
     allowed = set(protocol["query_ids"])
 
@@ -262,7 +345,20 @@ def _check_rows(rows: list[dict], protocol: dict, bench_by_id: dict) -> tuple[li
         if qid not in allowed:
             blocking.append(f"{qid}: not one of the sealed {len(allowed)} query ids")
             continue
+        if qid in seen:
+            # Two rows for one question: whichever the reader believes, `build`
+            # would emit both and the denominator would silently grow past the
+            # sealed set. Refuse rather than pick.
+            blocking.append(f"{qid}: appears more than once in the adjudication file")
+            continue
         seen.add(qid)
+
+        # `build` sorts by `n` and copies it into the label, so an `n` that does
+        # not belong to this query_id mislabels a row that otherwise looks sound.
+        bench_n = bench_by_id[qid].get("n")
+        if row.get("n") != bench_n:
+            blocking.append(f"{qid}: n={row.get('n')!r} but the benchmark says n={bench_n!r}")
+
         for key in FORBIDDEN_KEYS:
             if key in row:
                 blocking.append(
@@ -289,7 +385,14 @@ def _check_rows(rows: list[dict], protocol: dict, bench_by_id: dict) -> tuple[li
             path = ROOT / item.get("path", "")
             if not path.is_file():
                 blocking.append(f"{qid}: evidence {item.get('path')} does not exist")
-            elif item.get("sha256") and sha256_file(path) != item["sha256"]:
+            elif not item.get("sha256"):
+                # Citing a path without its bytes pins nothing: the file can be
+                # regenerated under the same name and the citation still "holds".
+                blocking.append(
+                    f"{qid}: evidence {item.get('path')} cites no sha256 -- "
+                    "a path alone does not pin the bytes that were looked at"
+                )
+            elif sha256_file(path) != item["sha256"]:
                 blocking.append(
                     f"{qid}: evidence {item.get('path')} has changed since it was cited"
                 )
@@ -303,28 +406,67 @@ def _check_rows(rows: list[dict], protocol: dict, bench_by_id: dict) -> tuple[li
             red.append(f"{qid}: GROUNDED needs confidence in {GATE_CONFIDENCE}")
         if not row.get("window_kf"):
             red.append(f"{qid}: GROUNDED needs window_kf (a moment the map actually contains)")
-        if not any(
-            item.get("kind") in ("rank_sheet", "contact_sheet")
+        sheets = [
+            item
             for item in row.get("evidence") or []
-        ):
+            if item.get("kind") in ("rank_sheet", "contact_sheet")
+        ]
+        if not sheets:
             red.append(f"{qid}: GROUNDED needs at least one sheet as evidence")
+        elif not any(qid in Path(item.get("path", "")).name for item in sheets):
+            # Coverage: a sheet is evidence for the question it was rendered for.
+            # Citing another question's sheet is not a look at this one.
+            red.append(
+                f"{qid}: no cited sheet belongs to this query "
+                f"(cited: {[item.get('path') for item in sheets]})"
+            )
 
-        naive = _naive_ocr_window(qid, bench_by_id[qid])
-        if naive and row.get("window_kf") == naive and not row.get("circularity_override"):
+        override = row.get("circularity_override")
+        override_reason = (override or {}).get("reason", "").strip() if override else ""
+        naive, basis = _naive_ocr_window(qid, bench_by_id[qid], row)
+
+        # An override is loud by contract, whatever the detector went on to say.
+        if override and not override_reason:
+            red.append(f"{qid}: circularity_override with no reason is not an override")
+        elif override_reason:
+            notes.append(
+                f"{qid}: circularity_override recorded -- {override_reason} (printed, never silent)"
+            )
+
+        if override and not override_reason:
+            pass  # already red above; do not also grade the detector on it
+        elif basis == "no_query_signal" and not override_reason:
+            # No signal could be formed, so there was nothing to compare against.
+            # That is not a pass -- it means the test did not run, and the old
+            # quoted-only detector was in exactly this state on all seven.
+            red.append(
+                f"{qid}: circularity check could not run (the query yields no quoted "
+                "string and no content token to key on); re-ground it against a sheet "
+                "and record circularity_override with a reason"
+            )
+        elif basis == "no_artifact":
+            notes.append(f"{qid}: no OCR artifact present, so circularity is not possible")
+        elif basis == "no_hits":
+            notes.append(
+                f"{qid}: a naive OCR pass finds nothing for this query, so there was "
+                "no OCR-derived window to copy"
+            )
+        elif naive and row.get("window_kf") == naive and not override_reason:
             red.append(
                 f"{qid}: window_kf equals what a naive OCR grounding gives ({naive}); "
                 "re-ground it or record circularity_override with a reason"
             )
-        elif row.get("circularity_override"):
-            red.append(
-                f"{qid}: circularity_override present -- "
-                f"{row['circularity_override'].get('reason', 'no reason given')} (printed, never silent)"
+        elif naive and row.get("window_kf") == naive:
+            notes.append(f"{qid}: window_kf equals the naive OCR window ({naive}), overridden")
+        elif naive:
+            notes.append(
+                f"{qid}: window_kf differs from the naive OCR window ({naive}, basis={basis})"
             )
 
     for qid in allowed:
         if qid not in seen:
             red.append(f"{qid}: missing from the adjudication file")
-    return blocking, red
+    return blocking, red, notes
 
 
 def _load_for_check(args: argparse.Namespace) -> tuple[dict, list[dict], dict] | None:
@@ -350,16 +492,26 @@ def cmd_check(args: argparse.Namespace) -> int:
     if loaded is None:
         return EXIT_BLOCKED
     protocol, rows, bench_by_id = loaded
-    blocking, red = _check_rows(rows, protocol, bench_by_id)
+    blocking, red, notes = _check_rows(rows, protocol, bench_by_id)
 
+    quorum = gate_quorum(protocol)
     grounded = [r for r in rows if r.get("verdict") == "GROUNDED"]
     other = [r for r in rows if r.get("verdict") in ("NOT_IN_CORPUS", "UNRESOLVABLE")]
     print(f"sealed queries   {len(protocol['query_ids'])}")
-    print(f"GROUNDED         {len(grounded)}")
+    print(f"GROUNDED         {len(grounded)}/{quorum}")
     for verdict in ("NOT_IN_CORPUS", "UNRESOLVABLE"):
         named = [r["query_id"] for r in other if r.get("verdict") == verdict]
         if named:
             print(f"{verdict:<16} {len(named)}  {named}")
+    if len(grounded) < quorum:
+        red.append(
+            f"gate needs {quorum}/{quorum} GROUNDED, has {len(grounded)} -- "
+            "NOT_IN_CORPUS and UNRESOLVABLE are honest verdicts but they are not passes"
+        )
+    if notes:
+        print("\nnotes (visible, not failures):")
+        for line in notes:
+            print(f"  {line}")
     if blocking:
         print("\nBLOCKED:")
         for line in blocking:
@@ -383,9 +535,17 @@ def cmd_build(args: argparse.Namespace) -> int:
     if loaded is None:
         return EXIT_BLOCKED
     protocol, rows, bench_by_id = loaded
-    blocking, red = _check_rows(rows, protocol, bench_by_id)
+    blocking, red, notes = _check_rows(rows, protocol, bench_by_id)
+    quorum = gate_quorum(protocol)
+    grounded_count = sum(1 for r in rows if r.get("verdict") == "GROUNDED")
+    if grounded_count < quorum:
+        red.append(f"gate needs {quorum}/{quorum} GROUNDED, has {grounded_count}")
+    for line in notes:
+        print(f"note: {line}")
     if blocking or red:
         print("refusing to build; run `check` and fix what it names")
+        for line in blocking or red:
+            print(f"  {line}")
         return EXIT_BLOCKED if blocking else EXIT_GATE_RED
 
     map_dir = Path(args.map_dir)
@@ -454,8 +614,8 @@ def cmd_build(args: argparse.Namespace) -> int:
         print("not scored (reported, not hidden):")
         for qid, verdict in not_grounded:
             print(f"  {qid}: {verdict}")
-    if len(out_rows) < MIN_SCORED:
-        print(f"\nGATE RED — {len(out_rows)} scored, gate needs at least {MIN_SCORED}")
+    if len(out_rows) < quorum:
+        print(f"\nGATE RED — {len(out_rows)} scored, gate needs exactly {quorum}")
         return EXIT_GATE_RED
     print("\nGATE GREEN")
     return EXIT_OK
