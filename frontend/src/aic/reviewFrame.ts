@@ -25,7 +25,7 @@
  * unchanged. `machine` is what they are derived *from*, and is never written.
  */
 
-import type { AicResultItem, OperatorSlot } from "./types";
+import type { AicOcrEvidence, AicResultItem, OperatorSlot } from "./types";
 
 /** Where an approved frame came from. Provenance of the *decision*, not of the image. */
 export type ApprovalSource =
@@ -55,6 +55,8 @@ export interface MachineFrame {
   keyframeUrl: string;
   keyframePath: string;
   keyframeAvailable: boolean;
+  /** Immutable evidence copied from the server result, never authored here. */
+  ocrEvidence?: AicOcrEvidence | null;
 }
 
 /** Keyframe metadata for a frame the caller has already looked up. */
@@ -126,6 +128,7 @@ export function loadMachineSlots(results: AicResultItem[]): OperatorSlot[] {
       keyframeUrl: r.keyframe_url,
       keyframePath: r.keyframe_path,
       keyframeAvailable: r.keyframe_available,
+      ocrEvidence: r.ocr_evidence ?? null,
     },
     // The server offers the centring proposal with the ranking, so the slot
     // carries it from the moment it is locked — no second request, and nothing

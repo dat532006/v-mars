@@ -12,8 +12,9 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from backend.aic.ocr_provenance import canonical_ocr_evidence, canonical_ocr_provenance
 from backend.aic.submission import SAFE_QUERY_ID_RE
 
 QueryType = Literal["kis", "qa", "trake"]
@@ -159,6 +160,43 @@ class AicArmStatus(BaseModel):
     warnings: list[str] = Field(default_factory=list)
 
 
+class AicOcrProvenance(BaseModel):
+    """Run-level OCR identity; populated only by a future OCR search path."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ocr_enabled: bool
+    ocr_gate_reason: str
+    ocr_gate_config: str
+    ocr_detector_version: str
+    ocr_artifact_sha256: str
+    ocr_schema_version: int | None
+    ocr_artifact_complete: bool
+    ocr_score_config: str
+
+    @model_validator(mode="after")
+    def _valid_contract(self) -> AicOcrProvenance:
+        canonical_ocr_provenance(self.model_dump())
+        return self
+
+
+class AicOcrEvidence(BaseModel):
+    """Result-level OCR evidence frozen as part of the machine answer."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ocr_score: float
+    ocr_score_contribution: float
+    ocr_text: str
+    ocr_conf: float | None
+    ocr_n_boxes: int
+
+    @model_validator(mode="after")
+    def _valid_contract(self) -> AicOcrEvidence:
+        canonical_ocr_evidence(self.model_dump())
+        return self
+
+
 class AicResultItem(BaseModel):
     """One fused slot, with the provenance an operator needs to trust it."""
 
@@ -203,6 +241,8 @@ class AicResultItem(BaseModel):
     center_suggested_pts_time: float | None = None
     center_suggested_keyframe_url: str = ""
     center_suggested_keyframe_path: str = ""
+    #: Reserved provenance seam. No current production route populates it.
+    ocr_evidence: AicOcrEvidence | None = None
 
 
 class AicSearchResponse(BaseModel):
@@ -224,6 +264,19 @@ class AicSearchResponse(BaseModel):
     arms: list[AicArmStatus] = Field(default_factory=list)
     results: list[AicResultItem] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+    #: Reserved provenance seam. No current production route populates it.
+    ocr_provenance: AicOcrProvenance | None = None
+
+    @model_validator(mode="after")
+    def _ocr_evidence_matches_run(self) -> AicSearchResponse:
+        evidence_present = any(item.ocr_evidence is not None for item in self.results)
+        if evidence_present and (
+            self.ocr_provenance is None
+            or not self.ocr_provenance.ocr_enabled
+            or not self.ocr_provenance.ocr_artifact_complete
+        ):
+            raise ValueError("OCR result evidence requires an enabled, complete OCR provenance")
+        return self
 
 
 class AicWithinVideoRequest(BaseModel):

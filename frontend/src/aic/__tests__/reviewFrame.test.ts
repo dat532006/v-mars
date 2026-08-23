@@ -104,6 +104,18 @@ describe("loading a pinned ranking", () => {
     assert.equal(slot.machine?.keyframeAvailable, true);
   });
 
+  it("freezes optional OCR evidence beside the machine frame", () => {
+    const evidence = {
+      ocr_score: 0.75,
+      ocr_score_contribution: 0.2,
+      ocr_text: "official sign",
+      ocr_conf: 0.9,
+      ocr_n_boxes: 1,
+    };
+    const [slot] = loadMachineSlots([result({ ocr_evidence: evidence })]);
+    assert.deepEqual(slot.machine?.ocrEvidence, evidence);
+  });
+
   it("leaves a legacy slot alone — no machine record, `frame_id` is the answer", () => {
     const legacy: OperatorSlot = {
       ...result(),

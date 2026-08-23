@@ -958,6 +958,34 @@ def test_lock_is_refused_when_a_slot_claims_a_frame_the_engine_never_returned(cl
     assert "not something a client may author" in response.json()["detail"]
 
 
+def test_lock_is_refused_when_client_tampers_with_stored_ocr_provenance(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    workspace = ws.load(workspace_id)
+    query = workspace.queries["query-p1-2-kis"]
+    evidence = {
+        "ocr_score": 0.75,
+        "ocr_score_contribution": 0.2,
+        "ocr_text": "official sign",
+        "ocr_conf": 0.9,
+        "ocr_n_boxes": 1,
+    }
+    query.search_meta["results"][0]["ocr_evidence"] = evidence
+    ws.save(workspace)
+
+    slots = [
+        _slot(result["rank"], result["video_id"], result["frame_id"], frame_ids=result["frame_ids"])
+        for result in query.search_meta["results"]
+    ]
+    slots[0]["machine"]["ocrEvidence"] = {**evidence, "ocr_score": 0.76}
+    response = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/lock", json={"slots": slots}
+    )
+    assert response.status_code == 422
+    assert "not something a client may author" in response.json()["detail"]
+
+
 def _lock(client, workspace_id: str, query_id: str = "query-p1-2-kis", **kwargs) -> dict:
     stored = ws.load(workspace_id).queries[query_id].search_meta["results"]
     slots = [
