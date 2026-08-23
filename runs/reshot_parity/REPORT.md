@@ -57,6 +57,34 @@ ticker đang chạy — chúng **là** một shot theo mọi định nghĩa dùn
 Đề nghị sửa cổng thành *"kf54 tách khỏi kf53"* hoặc *"≥2 shot trong kf53–55"*.
 Cả hai đều đã đạt. Ghi ra đây thay vì tự tuyên bố xanh.
 
+## Đo trên benchmark — kết quả **ngược** với giả định
+
+Chạy xong cùng ngày, sau khi T2.3 có harness. Chi tiết đầy đủ ở
+[`runs/arm_sweep/REPORT.md`](../arm_sweep/REPORT.md). Tóm tắt:
+
+arm3 trên 7 nhãn silver, ba chế độ chunking độc lập, so reshot với parity:
+**13 câu tệ hơn · 8 bằng · 0 tốt hơn** trên 21 phép so sánh hạng.
+
+Chính q12 — ca lấy làm lý do cho T1.3 — cho thấy cơ chế dự đoán *đã xảy ra* mà
+vẫn lỗ:
+
+```
+reshot : 2 slot của L22_V029 ở hạng [3, 14] · 58 video khác nhau trong top-100
+parity : 3 slot của L22_V029 ở hạng [3, 19, 31] · 51 video khác nhau
+```
+
+Video đúng được thêm một slot, đúng như phần trên lập luận. Nhưng
+`pick_diverse` cho một frame mỗi shot với **mọi** video, nên shot vụn hơn cũng
+làm các video sai dày slot lên (58 → 51 video khác nhau), và frame đáp án 6261
+bị đẩy từ hạng 14 xuống 19. Lợi ích cục bộ nhỏ hơn cái giá toàn cục.
+
+**Đề nghị: chưa promote `DEFAULT_SO400M_CORPUS_DIR`.** Đây là một arm trên 7
+nhãn, chưa phải phán quyết — nhưng promote lúc này là promote theo giả định
+trong khi số đo đang nói ngược lại.
+
 ## Chưa làm
 
-Đo trên benchmark T2 (`data/eval/benchmark_r1.jsonl`) — cần T2.3 xong trước.
+`arm1`/`arm2` chưa chạy được: cả hai đọc `query_source="en"`, máy này không có
+bản dịch gói đề p1 và không có trọng số NMT. Corpus parity ăn thua nhiều nhất ở
+**arm2** (EN → so400m) — đúng arm còn thiếu. Có `query_en` (T6.1, làn A) thì
+chạy lại là hai lệnh, và nếu arm2 lật dấu thì kết luận trên đổi.
