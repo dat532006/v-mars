@@ -135,3 +135,13 @@ data/eval/ocr_gate_groups_r1.json    -text -whitespace
 # translation fix), which is a real finding; the line endings made it unreadable.
 data/eval/benchmark_r1.jsonl            -text -whitespace
 data/eval/queries_p1_vi2en_vinai.jsonl  -text -whitespace
+
+# aic_arm_raw.py hashes itself into RUN.json as `inputs.script`, on the same
+# reproducibility claim as the two files above. Without -text here, that hash
+# is a property of the checkout's autocrlf setting, not of the commit: a
+# fresh Windows checkout gets CRLF, a Linux CI runner gets LF, and the two
+# report different "inputs.script" for the identical commit. Re-audit
+# (2026-08-24) caught this: RUN.json's recorded hash matched neither the git
+# blob at the pinned commit nor a fresh checkout of it, only the specific
+# stale working tree the run happened to execute in.
+scripts/aic_arm_raw.py                  -text -whitespace
