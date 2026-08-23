@@ -1,0 +1,38 @@
+OCR handoff summary -- 2026-08-23 09:46:44
+======================================================================
+
+## Cong doan cuoi: ghi lai meta + sha256
+Meta -> runs\ocr\ocr_meta.json
+Completed=873/873 expected=177321 got=177321 errors=0 complete=True
+
+## Cong dem theo tung video
+videos      : 873
+keyframes   : 177321 (expected 177321)
+nonempty    : 164625
+errors      : 0
+gate        : GREEN
+ocr seconds : 35557
+
+## Probe nghiem thu
+artifact: 177321 rows, 873 videos, runs/ocr
+
+[FOUND] mazut            11 hit(s)  L22_V001 n=33, L22_V008 n=77, L22_V008 n=78
+           L22_V001 n=33 conf=0.8704: HTV HD 18:31:41 Thay doi Gia moi Dầu Diesel: - 316 đồng/lít 19.878 đồng/lít Dầu hỏa: 231 đồng/lít 20.095 đồng/
+           L22_V008 n=77 conf=0.8243: 18235:13 HIP SIEUTHE4-1 THAYDAN APMAY Thay doi Gia moi Dầu Diesel: 737 đồng/lít 19.141 đồng/lít Dầu Hỏa: 684 đ
+[FOUND] 15.560            3 hit(s)  L22_V029 n=54, L22_V029 n=55, L26_V248 n=39
+           L22_V029 n=54 conf=0.8408: INTENTIVELY 18:33:29 XANG RONGE 12 Cac mat hang dau co gia moi 15.560 19.060 đồng/lít Jha nuoc se tu dong noi 
+           L22_V029 n=55 conf=0.7873: TRONSISHED Cab VIS Cac mat hang dau co gia moi. 15.560-19.060 đồng/lít Viet Nam vao top diem den hang dau hut 
+[FOUND] 15.562            5 hit(s)  L22_V029 n=51, L22_V029 n=52, L22_V029 n=164
+           L22_V029 n=51 conf=0.805: VISA napas t p 18:33:15 năm 299 đồng/lii) dầu hỏa còn 19.065 đông/lit lgiảm 84 đông/lit) dầu mozut còn 15.562 
+           L22_V029 n=52 conf=0.9153: HD 18:33:20 84 đồng/lít), dầu mazut còn 15.562 đồng/kg (giảm 194 đồng/kg) Ngan hang Nha nuoc se
+[FOUND] CAPE SHARK        1 hit(s)  L22_V022 n=149
+           L22_V022 n=149 conf=0.8448: HTVI Vhd 18:40:26 WELLFLEET KRISTINA MANTER CHÙ CỪA HÀNG CAPE SHARK g thang 7 Ca sĩ Taylor Swift lần đầu chia 
+
+L22_V029 keyframes 51..55:
+  n= 51 frame=  5841 conf=0.805 boxes=4: VISA napas t p 18:33:15 năm 299 đồng/lii) dầu hỏa còn 19.065 đông/lit lgiảm 84 đông/lit) dầu mozut còn 15.562 đông/kgly
+  n= 52 frame=  5997 conf=0.9153 boxes=4: HD 18:33:20 84 đồng/lít), dầu mazut còn 15.562 đồng/kg (giảm 194 đồng/kg) Ngan hang Nha nuoc se
+  n= 53 frame=  6167 conf=0.7812 boxes=11: HTM 18:33226 Thay doi Gia moi Xăng RON 95: 210 đồng/lít 21.100 đồng/lít Xăng E5 RON 92: 90 đồng/lít 20.330 đồng/lít ng/kg) 00 Ngan hang Nha nuoc se tu dong noi room chung khoan cho cac ngan hang
+  n= 54 frame=  6261 conf=0.8408 boxes=8: INTENTIVELY 18:33:29 XANG RONGE 12 Cac mat hang dau co gia moi 15.560 19.060 đồng/lít Jha nuoc se tu dong noi room chung khoan cho cac ngan hang Việt Nam vào top điểm đến
+  n= 55 frame=  6441 conf=0.7873 boxes=7: TRONSISHED Cab VIS Cac mat hang dau co gia moi. 15.560-19.060 đồng/lít Viet Nam vao top diem den hang dau hut du khach An Do tro lai Trên 100 tàu đó
+
+GATE GREEN
