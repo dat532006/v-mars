@@ -30,6 +30,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import subprocess
 import sys
 import time
 from dataclasses import replace
@@ -44,7 +45,12 @@ from backend.aic.console import ensure_utf8_console  # noqa: E402
 
 ensure_utf8_console()
 
-from backend.aic.service import DEFAULT_ARMS, AicSearchService  # noqa: E402
+from backend.aic.service import (  # noqa: E402
+    DEFAULT_ARMS,
+    QUERY_CHUNKING_PROFILES,
+    AicSearchService,
+    arms_for_chunking_profile,
+)
 
 DEFAULT_BENCHMARK = ROOT / "data" / "eval" / "benchmark_r1.jsonl"
 
@@ -71,11 +77,43 @@ def load_english(path: Path | None) -> dict[str, str]:
     return out
 
 
+def _git_state() -> tuple[str | None, bool | None]:
+    """(commit, dirty) so a REPORT.md can cite a SHA instead of someone typing one by hand.
+
+    A number with no commit attached is not reproducible (plan §14: "Làn B ghi
+    commit SHA vào runs/<job>/meta.json -- số đo không có SHA là số vứt").
+    """
+    try:
+        commit = (
+            subprocess.run(
+                ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True
+            )
+            .stdout.strip()
+        )
+        dirty = (
+            subprocess.run(
+                ["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True, check=True
+            )
+            .stdout.strip()
+            != ""
+        )
+        return commit, dirty
+    except Exception:
+        return None, None
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Dump per-arm raw top-N over the benchmark.")
     ap.add_argument("--benchmark", default=str(DEFAULT_BENCHMARK))
     ap.add_argument("--arms", default="arm3", help="comma list, e.g. arm1,arm2,arm3")
     ap.add_argument("--chunking", default="-", help="off|mean|max, or '-' to keep each arm's own")
+    ap.add_argument(
+        "--chunking-profile",
+        choices=sorted(QUERY_CHUNKING_PROFILES),
+        default=None,
+        help="per-arm profile from service.QUERY_CHUNKING_PROFILES (T1.1); "
+        "mutually exclusive with --chunking, which sets one mode on every selected arm",
+    )
     ap.add_argument("--corpus-so400m", default=None, help="override the so400m corpus dir")
     ap.add_argument("--english", default=None, help="JSONL supplying query_en per query_id")
     ap.add_argument("--top", type=int, default=100)
@@ -86,14 +124,21 @@ def main() -> int:
     ap.add_argument("--no-verify-hash", action="store_true", help="skip corpus hash check")
     args = ap.parse_args()
 
+    if args.chunking != "-" and args.chunking_profile:
+        raise SystemExit("ERROR: --chunking and --chunking-profile are mutually exclusive")
+
     names = [n.strip() for n in args.arms.split(",") if n.strip()]
     bench = load_benchmark(Path(args.benchmark))
     if args.limit:
         bench = bench[: args.limit]
     english = load_english(Path(args.english) if args.english else None)
 
+    base_arms = list(DEFAULT_ARMS)
+    if args.chunking_profile:
+        base_arms = arms_for_chunking_profile(base_arms, args.chunking_profile)
+
     specs = []
-    for spec in DEFAULT_ARMS:
+    for spec in base_arms:
         if spec.name not in names:
             continue
         if args.corpus_so400m and "so400m" in spec.corpus_dir:
@@ -190,14 +235,18 @@ def main() -> int:
         writer.writerows(fused_rows)
     print(f"wrote {ranked_path}  ({len(fused_rows)} rows)")
 
+    git_commit, git_dirty = _git_state()
     meta = {
         "generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "git_commit": git_commit,
+        "git_dirty": git_dirty,
         "label": args.label,
         "benchmark": str(args.benchmark),
         "questions": len(bench),
         "top": args.top,
         "rrf_k": args.k,
         "chunking_override": None if args.chunking == "-" else args.chunking,
+        "chunking_profile": args.chunking_profile,
         "arms": [
             {
                 "name": s.name,
