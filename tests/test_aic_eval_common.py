@@ -257,21 +257,45 @@ class CorpusIdentityTests(unittest.TestCase):
                 child.unlink()
             tmp.rmdir()
 
-    def test_the_two_shipped_corpora_are_distinguishable(self):
-        # The review claimed the default path had drifted to the 80 776-shot
-        # corpus. They are two directories that share a features hash and differ
-        # only in shot grouping, which is exactly why a path is not an identity.
+    #: The declared production authority (PR #65, 2026-08-24): so400m at the
+    #: calibrated 0.883 threshold, 80 776 shots. See backend/aic/corpus.py's
+    #: CALIBRATED_SHOTS_BATCH1 for the calibration itself.
+    PRODUCTION_ROWS_SHA256 = "0604b3bf5d414860688dbee7a6396eef850b9182e2048fc6090a45aa3fc74532"
+
+    def test_the_production_default_path_resolves_to_the_declared_authority(self):
+        """``data/aic_corpus_so400m_reshot`` must hold the calibrated corpus.
+
+        This directory name is what backend/aic/service.py's
+        DEFAULT_SO400M_CORPUS_DIR points at, so its *content* -- not just its
+        meta.json -- is the production contract. A corpus built before its space
+        was calibrated (0.80 inherited from CLIP -> 51 642 shots) hashes
+        perfectly against its own meta.json and is still the wrong granularity,
+        which is exactly the state a lock was once taken on (PR #65 Blocker 1):
+        meta_matches_bytes alone would have passed here too.
+        """
+        reshot = REPO_ROOT / "data" / "aic_corpus_so400m_reshot"
+        if not (reshot / "meta.json").exists():
+            self.skipTest("corpus not present on this machine")
+        record = corpus_identity(reshot)
+        self.assertTrue(record["meta_matches_bytes"])
+        self.assertTrue(
+            record["shot_granularity_ok"],
+            f"n_shots={record['n_shots']} but the calibrated granularity for "
+            f"{record['embed_space']} is {record['expected_shots_calibrated']}",
+        )
+        self.assertEqual(record["n_shots"], 80776)
+        self.assertEqual(record["rows_sha256"], self.PRODUCTION_ROWS_SHA256)
+
+    def test_reshot_and_parity_share_features_when_both_are_present(self):
+        # Not a claim that both directories must exist on every machine -- only
+        # that when they do, "parity" is siglip2-so400m re-shotted to the same
+        # granularity as reshot, from the same embeddings.
         reshot = REPO_ROOT / "data" / "aic_corpus_so400m_reshot"
         parity = REPO_ROOT / "data" / "aic_corpus_so400m_parity"
         if not (reshot / "meta.json").exists() or not (parity / "meta.json").exists():
             self.skipTest("corpora not present on this machine")
         a, b = corpus_identity(reshot), corpus_identity(parity)
-        self.assertTrue(a["meta_matches_bytes"])
-        self.assertTrue(b["meta_matches_bytes"])
         self.assertEqual(a["features_sha256"], b["features_sha256"])
-        self.assertNotEqual(a["rows_sha256"], b["rows_sha256"])
-        self.assertEqual(a["n_shots"], 51642)
-        self.assertEqual(b["n_shots"], 80776)
 
 
 if __name__ == "__main__":

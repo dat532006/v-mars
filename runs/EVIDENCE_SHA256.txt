@@ -541,9 +541,13 @@ e38b824420a024db82dea8d8de03368a7ff7a23eb4b40cc28163b74fde8157e7 *runs/b4_parity
 # Pre-T3.2 baseline lock (2026-08-23, lane B). The first baseline in this tree
 # produced from a clean worktree: RUN.json records git_dirty=false and it is
 # true, unlike runs/arm_sweep/fused_reshot_baseline which recorded a commit
-# that predates the option its own argv uses. control_lock_r1.json carries the
-# 18-control byte-equality hashes lane A verifies T3.2 against.
-19f499de2b2f79fd57f72007f6079a4692f1a5d8db6f40d5043dbd9a6cc6aee2 *data/eval/control_lock_r1.json
+# that predates the option its own argv uses. This baseline's own files
+# (below) are still what they were -- only control_lock_r1.json moved, because
+# it locked shots on a corpus granularity superseded the same day (see the
+# 2026-08-24 block). The line for it below is the CURRENT hash, not the
+# 2026-08-23 one, so `sha256sum -c` on HEAD stays green; git blame has the old
+# value for anyone auditing the supersession itself.
+a1f8817c27103d1047331d602d9f2ae1dd9bf4465cb7c64ea07c86da4a0659cd *data/eval/control_lock_r1.json
 39a2af56447cc94c4fdd6debf73c05dc7b4ab2940388b6a5ff976b96027cedf0 *runs/pre_t32_baseline_lock_20260823/RUN.json
 09df2dd313e0cb3ff75bed93dd864cf0f17d2614de2f483b723191814f485c18 *runs/pre_t32_baseline_lock_20260823/HASHES.txt
 d2b5c6fd70894c6f7eb77921bc7331bb5e0fd09ef2eb82e2b74b30bede10bd6d *runs/pre_t32_baseline_lock_20260823/arm1_raw.jsonl
@@ -551,3 +555,27 @@ f2f5a425044e25f51956b8ed669addfbb23f6559bc1d4b5cdf5e0feca7bdf618 *runs/pre_t32_b
 c45dbeabc759a8ee5d0eb7bf05fb27da9c12bd4b288f1203a0f7b28186a9d5d0 *runs/pre_t32_baseline_lock_20260823/arm3_raw.jsonl
 9b4925e44468b93103fc3b0f30d2964343985783fba47e392532a4b14a73dfb7 *runs/pre_t32_baseline_lock_20260823/ranked.csv
 d01a40a227befd4570f3ce86e38047b19997596963801f62ada77a05b2d77006 *runs/ocr_identity_20260823/duplicate_frame_groups.json
+# Pre-T3.2 baseline re-lock (2026-08-24, lane B), on the calibrated so400m
+# corpus. The 2026-08-23 baseline above locked shots on
+# data/aic_corpus_so400m_reshot at cos_threshold=0.80 (51 642 shots) --
+# backend/aic/corpus.py had already calibrated so400m to 0.883 (-> 80 776
+# shots) sixteen days earlier (ad3a025, 2026-08-07), which the lock missed.
+# raw_core was unaffected either way (identical features.npy, only shot_id
+# differs between the two granularities); only production_order moved,
+# since diversify_by_shot reads shot_id. See PR #65 for the audit.
+#
+# Built from merged HEAD (0d51a44), current query
+# bytes (incl. the q16 translation fix), --require-clean, git_dirty=false.
+# ranked_production.csv is the production_order channel materialised as a
+# CSV via `aic_control_lock.py export` -- lock/verify never read it, both
+# re-derive production_order from ranked.csv on every call; it exists so a
+# reviewer can open the production ordering without running Python.
+b3255010abea128a1caddad0136e45258e8919f5ff15f14a7072cfc2a6343584 *runs/pre_t32_baseline_lock_20260824_80776/RUN.json
+aabebe113a0f7df7a3e5ecc37b9f16e506cca9b271e9fc3b85adf5f2ac20219a *runs/pre_t32_baseline_lock_20260824_80776/HASHES.txt
+d2b5c6fd70894c6f7eb77921bc7331bb5e0fd09ef2eb82e2b74b30bede10bd6d *runs/pre_t32_baseline_lock_20260824_80776/arm1_raw.jsonl
+67716f0fcb902cade47d8691367808b213ba6b0fb1c2bfbd5ecb1a5bf4e7f5dc *runs/pre_t32_baseline_lock_20260824_80776/arm2_raw.jsonl
+6187313082abe1bbc1b780517009d9e10ed41939708231b7fd0de775f944c37b *runs/pre_t32_baseline_lock_20260824_80776/arm3_raw.jsonl
+8c17b7a06b0a2aab6cca4886d93edfdcb0d16428016d783359470578d09b46c1 *runs/pre_t32_baseline_lock_20260824_80776/ranked.csv
+ba14ce0b0b4609590034e0822fbf63b873cceeb32f8e3903decab2cffe4a217c *runs/pre_t32_baseline_lock_20260824_80776/ranked_production.csv
+e682f354656914bf3df64daabaaba0ecd1eb48769c7125963cb56cef3097c475 *runs/pre_t32_baseline_lock_20260824_80776/verify_raw_core.md
+4515f499e41edb3717b0403091d9424d5de852099bf615ab37affa4bb038eeee *runs/pre_t32_baseline_lock_20260824_80776/verify_production_order.md
