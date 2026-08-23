@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections.abc import Sequence
 from pathlib import Path
 
 from backend.aic.atomic_io import atomic_write_text
@@ -54,6 +55,7 @@ def build_query_manifest(
     query_dir: Path | str,
     *,
     n_events_overrides: dict[str, int] | None = None,
+    context_event_query_ids: set[str] | None = None,
 ) -> list[dict[str, object]]:
     """Read a query package without mutating it and return manifest rows.
 
@@ -69,9 +71,40 @@ def build_query_manifest(
         raise ValueError(f"query directory contains no .txt files: {source}")
 
     loaded: list[tuple[Path, bytes]] = []
+    for path in paths:
+        try:
+            loaded.append((path, path.read_bytes()))
+        except OSError as exc:
+            raise ValueError(f"cannot read query file {path}: {exc}") from exc
+    return build_query_manifest_from_entries(
+        loaded,
+        n_events_overrides=n_events_overrides,
+        context_event_query_ids=context_event_query_ids,
+    )
+
+
+def build_query_manifest_from_entries(
+    entries: Sequence[tuple[Path | str, bytes]],
+    *,
+    n_events_overrides: dict[str, int] | None = None,
+    context_event_query_ids: set[str] | None = None,
+) -> list[dict[str, object]]:
+    """Canonical manifest rows from already-read package entries.
+
+    ZIP importers use this entrypoint so a count observed in ``E1``/``E2``
+    labels cannot accidentally become the official ``n_events`` policy. It is
+    the same implementation as :func:`build_query_manifest`, only without a
+    requirement to extract the immutable source package to disk first.
+    """
+    if not entries:
+        raise ValueError("query package contains no files")
+    loaded = sorted(
+        [(Path(path), bytes(raw)) for path, raw in entries],
+        key=lambda item: item[0].name.casefold(),
+    )
     parsed: list[tuple[Path, str, str, str]] = []
     seen_ids: set[str] = set()
-    for path in paths:
+    for path, raw in loaded:
         match = QUERY_FILE_RE.fullmatch(path.name)
         if match is None:
             raise ValueError(
@@ -83,15 +116,14 @@ def build_query_manifest(
             raise ValueError(f"duplicate query_id {query_id!r}")
         seen_ids.add(identity)
         try:
-            raw = path.read_bytes()
             text = raw.decode("utf-8")
-        except (OSError, UnicodeDecodeError) as exc:
+        except UnicodeDecodeError as exc:
             raise ValueError(f"cannot read UTF-8 query file {path}: {exc}") from exc
-        loaded.append((path, raw))
         parsed.append((path, query_id, match.group("type").lower(), text))
 
     package_hash = package_sha256(loaded)
     overrides = n_events_overrides or {}
+    context_events = context_event_query_ids or set()
     rows: list[dict[str, object]] = []
     for (path, raw), (_same_path, query_id, query_type, text) in zip(loaded, parsed, strict=True):
         row: dict[str, object] = {
@@ -111,6 +143,22 @@ def build_query_manifest(
             if labels != list(range(1, max(labels) + 1)):
                 raise ValueError(f"{path.name}: TRAKE labels are not contiguous from E1: {labels}")
             resolved = overrides.get(query_id)
+            context_is_event = query_id in context_events
+            if context_is_event:
+                first_label = EVENT_LABEL_RE.search(text)
+                context = text[: first_label.start()].strip() if first_label else ""
+                if not context:
+                    raise ValueError(
+                        f"{path.name}: context-is-event decision requires non-empty text before E1"
+                    )
+                expected = len(labels) + 1
+                if resolved is None:
+                    resolved = expected
+                elif resolved != expected:
+                    raise ValueError(
+                        f"{path.name}: n_events override {resolved} conflicts with "
+                        f"context + {len(labels)} labelled events ({expected})"
+                    )
             row.update(
                 {
                     "observed_event_labels": [f"E{value}" for value in labels],
@@ -119,13 +167,20 @@ def build_query_manifest(
                     "n_events_status": "resolved" if resolved is not None else "unresolved",
                 }
             )
+            if context_is_event:
+                row["context_is_event"] = True
         elif query_id in overrides:
             raise ValueError(f"n_events override supplied for non-TRAKE query {query_id!r}")
+        elif query_id in context_events:
+            raise ValueError(f"context-is-event supplied for non-TRAKE query {query_id!r}")
         rows.append(row)
 
     unknown = sorted(set(overrides) - {str(row["query_id"]) for row in rows})
     if unknown:
         raise ValueError(f"n_events override refers to unknown query_id(s): {unknown}")
+    unknown_context = sorted(context_events - {str(row["query_id"]) for row in rows})
+    if unknown_context:
+        raise ValueError(f"context-is-event refers to unknown query_id(s): {unknown_context}")
     return rows
 
 

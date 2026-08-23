@@ -6,6 +6,7 @@ import {
   ROUND1_TRUNCATION_RISK,
 } from "../riskOrder.ts";
 import type { QueryView } from "../workspaceTypes";
+import { isTextBearingQuery } from "../ocrGate.ts";
 
 function query(
   queryId: string,
@@ -68,5 +69,12 @@ describe("risk-first review order", () => {
       "truncation",
       "TRAKE",
     ]);
+  });
+
+  it("uses the exact text-bearing boundary contract", () => {
+    assert(isTextBearingQuery("giá được hiển thị trên bảng"));
+    assert(!isTextBearingQuery("dùng máy quay ghi hình"));
+    assert(!isTextBearingQuery("tình huống nghiêm trọng"));
+    assert(!isTextBearingQuery("hình ảnh giáo viên"));
   });
 });

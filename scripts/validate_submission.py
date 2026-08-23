@@ -204,6 +204,8 @@ def load_query_manifest(
                 "n_events": data.get("n_events"),
                 "n_events_status": data.get("n_events_status"),
                 "observed_n_events": data.get("observed_n_events"),
+                "context_is_event": data.get("context_is_event") is True,
+                "source_sha256": data.get("source_sha256"),
             }
     return manifest
 

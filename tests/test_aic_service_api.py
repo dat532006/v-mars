@@ -282,16 +282,49 @@ def test_chunking_profiles_construct_exact_variants_without_promoting_default() 
     assert [arm.query_chunking for arm in DEFAULT_ARMS] == original == ["off", "off", "mean"]
 
 
-def test_frame_context_returns_ordered_temporal_neighbours(service) -> None:
+def test_frame_context_with_absent_root_is_hermetic(service, tmp_path, monkeypatch) -> None:
+    root = tmp_path / "absent-keyframes"
+    monkeypatch.setenv(keyframes.KEYFRAME_DIR_ENV, str(root))
+
     context = service.frame_context("L21_V001", 1250, neighbors=2)
 
     assert context["exact_match"] is True
     assert context["target"]["frame_id"] == 1250
     assert [n["n"] for n in context["neighbors"]] == [9, 10, 11, 12, 13]
     assert sum(1 for n in context["neighbors"] if n["is_target"]) == 1
-    # data/keyframes is absent in this checkout; the flag must say so rather
-    # than hand the UI a broken <img> src.
+    assert context["keyframes_dir_present"] is False
     assert context["target"]["keyframe_available"] is False
+    assert context["target"]["keyframe_url"] == ""
+
+
+def test_frame_context_with_present_root_but_absent_target_is_hermetic(
+    service, tmp_path, monkeypatch
+) -> None:
+    root = tmp_path / "empty-keyframes"
+    root.mkdir()
+    monkeypatch.setenv(keyframes.KEYFRAME_DIR_ENV, str(root))
+
+    context = service.frame_context("L21_V001", 1250, neighbors=0)
+
+    assert context["keyframes_dir_present"] is True
+    assert context["target"]["keyframe_available"] is False
+    assert context["target"]["keyframe_url"] == ""
+
+
+def test_frame_context_with_present_target_uses_the_same_dynamic_root(
+    service, tmp_path, monkeypatch
+) -> None:
+    root = tmp_path / "keyframes"
+    target = root / "L21_V001" / "011.jpg"
+    target.parent.mkdir(parents=True)
+    target.write_bytes(b"controlled fixture")
+    monkeypatch.setenv(keyframes.KEYFRAME_DIR_ENV, str(root))
+
+    context = service.frame_context("L21_V001", 1250, neighbors=0)
+
+    assert context["keyframes_dir_present"] is True
+    assert context["target"]["keyframe_available"] is True
+    assert context["target"]["keyframe_url"] == "/api/aic/keyframe/L21_V001/11"
 
 
 def test_frame_context_falls_back_to_the_nearest_keyframe(service) -> None:

@@ -120,6 +120,41 @@ def test_trake_splits_events_and_keeps_the_context_line() -> None:
     assert parsed.events[3] == "Con rồng cử động đầu."
 
 
+def test_official_manifest_policy_prepends_context_as_first_event() -> None:
+    body = "Bối cảnh mở đầu.\nE1: một.\nE2: hai.\nE3: ba.\n"
+    parsed = qi.parse_query_file("query-p1-16-trake.txt", _b(body))
+    resolved = qi.apply_manifest_event_policy(
+        parsed,
+        {
+            "type": "trake",
+            "n_events": 4,
+            "context_is_event": True,
+            "source_sha256": parsed.btc_source_sha256,
+        },
+    )
+
+    assert resolved.n_events == 4
+    assert resolved.events == ["Bối cảnh mở đầu.", "một.", "hai.", "ba."]
+
+
+def test_context_event_policy_never_applies_to_different_source_bytes() -> None:
+    body = "Bối cảnh mở đầu.\nE1: một.\nE2: hai.\nE3: ba.\n"
+    parsed = qi.parse_query_file("query-p1-16-trake.txt", _b(body))
+
+    assert (
+        qi.apply_manifest_event_policy(
+            parsed,
+            {
+                "type": "trake",
+                "n_events": 4,
+                "context_is_event": True,
+                "source_sha256": "0" * 64,
+            },
+        )
+        == parsed
+    )
+
+
 def test_trake_without_a_context_line_is_fine() -> None:
     body = "E1: một.\nE2: hai.\n"
     parsed = qi.parse_query_file("query-p1-4-trake.txt", _b(body))

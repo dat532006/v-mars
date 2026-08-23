@@ -23,6 +23,25 @@ export interface AicArmStatus {
   warnings: string[];
 }
 
+export interface AicOcrProvenance {
+  ocr_enabled: boolean;
+  ocr_gate_reason: string;
+  ocr_gate_config: string;
+  ocr_detector_version: string;
+  ocr_artifact_sha256: string;
+  ocr_schema_version: number | null;
+  ocr_artifact_complete: boolean;
+  ocr_score_config: string;
+}
+
+export interface AicOcrEvidence {
+  ocr_score: number;
+  ocr_score_contribution: number;
+  ocr_text: string;
+  ocr_conf: number | null;
+  ocr_n_boxes: number;
+}
+
 export interface AicResultItem {
   rank: number;
   video_id: string;
@@ -60,6 +79,8 @@ export interface AicResultItem {
   center_suggested_pts_time?: number | null;
   center_suggested_keyframe_url?: string;
   center_suggested_keyframe_path?: string;
+  /** Reserved for a future OCR-enabled search; absent in current production. */
+  ocr_evidence?: AicOcrEvidence | null;
 }
 
 export interface AicSearchResponse {
@@ -81,6 +102,8 @@ export interface AicSearchResponse {
   arms: AicArmStatus[];
   results: AicResultItem[];
   warnings: string[];
+  /** Reserved for a future OCR-enabled search; absent in current production. */
+  ocr_provenance?: AicOcrProvenance | null;
 }
 
 export interface AicWithinVideoItem extends AicResultItem {

@@ -34,7 +34,8 @@ from __future__ import annotations
 import hashlib
 import re
 import sys
-from dataclasses import dataclass, field
+from collections.abc import Mapping
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -227,6 +228,37 @@ def parse_query_file(filename: str, raw: bytes) -> ParsedQuery:
         btc_source_sha256=digest,
         search_text_vi=collapsed,
     )
+
+
+def apply_manifest_event_policy(
+    query: ParsedQuery, manifest_row: Mapping[str, object] | None
+) -> ParsedQuery:
+    """Apply an explicit official context-as-event decision to one parsed query.
+
+    The BTC bytes remain immutable. The policy is applied only when the
+    manifest row names the same source SHA, so a different file reusing the
+    query id cannot inherit a round-specific event decision.
+    """
+    if not manifest_row or manifest_row.get("context_is_event") is not True:
+        return query
+    if query.query_type != "trake":
+        raise ValueError("MANIFEST_POLICY: context_is_event is only valid for TRAKE")
+    source_sha256 = str(manifest_row.get("source_sha256") or "")
+    if source_sha256 and source_sha256 != query.btc_source_sha256:
+        return query
+    context = query.search_text_vi.strip()
+    if not context:
+        raise ValueError("MANIFEST_POLICY: context_is_event requires non-empty context text")
+    expected = manifest_row.get("n_events")
+    if not isinstance(expected, int) or expected < 1:
+        raise ValueError("MANIFEST_POLICY: context_is_event requires resolved n_events")
+    if expected == query.n_events and query.events and query.events[0] == context:
+        return query
+    if expected != query.n_events + 1:
+        raise ValueError(
+            "MANIFEST_POLICY: resolved n_events does not equal context + labelled events"
+        )
+    return replace(query, events=[context, *query.events])
 
 
 def _code_of(message: str) -> str:

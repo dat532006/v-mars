@@ -12,6 +12,7 @@ from backend.aic.query_manifest import (
 )
 
 ROUND1_DIR = Path("docs/De_Thi/SOTUYEN1-bo-de-thi")
+ROUND1_MANIFEST = Path("data/eval/manifest_r1.jsonl")
 
 
 def _write(path: Path, text: str = "Nội dung truy vấn") -> None:
@@ -36,13 +37,33 @@ def test_builds_dynamic_manifest_and_preserves_filename_types(tmp_path: Path) ->
 
 
 def test_human_override_resolves_only_the_named_trake_query(tmp_path: Path) -> None:
-    _write(tmp_path / "query-p2-1-trake.txt", "E1 một. E2 hai. E3 ba.")
+    _write(tmp_path / "query-p2-1-trake.txt", "Bối cảnh. E1 một. E2 hai. E3 ba.")
 
-    rows = build_query_manifest(tmp_path, n_events_overrides={"query-p2-1-trake": 4})
+    rows = build_query_manifest(
+        tmp_path,
+        n_events_overrides={"query-p2-1-trake": 4},
+        context_event_query_ids={"query-p2-1-trake"},
+    )
 
     assert rows[0]["observed_n_events"] == 3
     assert rows[0]["n_events"] == 4
     assert rows[0]["n_events_status"] == "resolved"
+    assert rows[0]["context_is_event"] is True
+
+
+def test_context_event_decision_requires_context_and_matching_width(tmp_path: Path) -> None:
+    path = tmp_path / "query-p2-1-trake.txt"
+    _write(path, "E1 một. E2 hai. E3 ba.")
+    with pytest.raises(ValueError, match="requires non-empty text before E1"):
+        build_query_manifest(tmp_path, context_event_query_ids={path.stem})
+
+    _write(path, "Bối cảnh. E1 một. E2 hai. E3 ba.")
+    with pytest.raises(ValueError, match="conflicts with context"):
+        build_query_manifest(
+            tmp_path,
+            n_events_overrides={path.stem: 3},
+            context_event_query_ids={path.stem},
+        )
 
 
 @pytest.mark.parametrize(
@@ -122,3 +143,25 @@ def test_real_round1_package_has_expected_identity_and_unresolved_trake() -> Non
     assert trake[0]["query_id"] == "query-p1-16-trake"
     assert trake[0]["observed_n_events"] == 3
     assert trake[0]["n_events_status"] == "unresolved"
+
+
+@pytest.mark.skipif(not ROUND1_DIR.is_dir(), reason="local immutable Round 1 package unavailable")
+def test_real_round1_human_context_decision_resolves_q16_to_four_events() -> None:
+    rows = build_query_manifest(
+        ROUND1_DIR,
+        n_events_overrides={"query-p1-16-trake": 4},
+        context_event_query_ids={"query-p1-16-trake"},
+    )
+    trake = next(row for row in rows if row["query_id"] == "query-p1-16-trake")
+    assert trake["observed_n_events"] == 3
+    assert trake["context_is_event"] is True
+    assert trake["n_events"] == 4
+    assert trake["n_events_status"] == "resolved"
+
+
+def test_checked_in_round1_manifest_records_the_human_context_decision() -> None:
+    rows = [json.loads(line) for line in ROUND1_MANIFEST.read_text(encoding="utf-8").splitlines()]
+    trake = next(row for row in rows if row["query_id"] == "query-p1-16-trake")
+    assert trake["context_is_event"] is True
+    assert trake["n_events"] == 4
+    assert trake["n_events_status"] == "resolved"

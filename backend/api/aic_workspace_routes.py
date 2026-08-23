@@ -43,6 +43,7 @@ from fastapi import APIRouter, HTTPException, Query
 from backend.aic import official, query_intake
 from backend.aic import workspace as ws
 from backend.aic.keyframes import VIDEO_ID_RE
+from backend.aic.ocr_provenance import OcrProvenanceError, ocr_evidence_fingerprint
 from backend.aic.scoring import KISAnswer, QAAnswer, TrakeAnswer
 from backend.aic.service import TranslationUnavailable
 from backend.aic.snapshot import snapshot_id
@@ -590,6 +591,17 @@ def import_queries(workspace_id: str, request: ImportRequest) -> ImportResponse:
     workspace = _load(workspace_id)
     files = [(f.filename, f.content.encode("utf-8")) for f in request.files]
     parsed, rejected = query_intake.parse_many(files)
+    from backend.api.aic_routes import _official_manifest_path
+    from scripts.validate_submission import load_query_manifest
+
+    try:
+        official_manifest = load_query_manifest(_official_manifest_path(), allow_unresolved=True)
+        parsed = [
+            query_intake.apply_manifest_event_policy(query, official_manifest.get(query.query_id))
+            for query in parsed
+        ]
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=f"official manifest policy: {exc}") from None
 
     replace = set(request.replace)
     verdicts: list[ImportVerdict] = []
@@ -927,6 +939,8 @@ def search_query(workspace_id: str, query_id: str, request: SearchQueryRequest) 
         "non_standard": non_standard,
         "results": results,
     }
+    if response.ocr_provenance is not None:
+        query.search_meta["ocr_provenance"] = response.ocr_provenance.model_dump()
     query.updated_at = _now()
     _save(workspace)
     ws.append_ledger(
@@ -949,6 +963,7 @@ def _machine_key(slot: dict[str, Any]) -> tuple:
         str(machine.get("videoId") or slot.get("video_id", "")),
         machine.get("frameId"),
         tuple(machine.get("frameIds") or []),
+        ocr_evidence_fingerprint(machine.get("ocrEvidence")),
     )
 
 
@@ -957,6 +972,7 @@ def _expected_machine_key(result: dict[str, Any]) -> tuple:
         str(result.get("video_id", "")),
         result.get("frame_id"),
         tuple(result.get("frame_ids") or []),
+        ocr_evidence_fingerprint(result.get("ocr_evidence")),
     )
 
 
@@ -1048,13 +1064,21 @@ def lock_query(workspace_id: str, query_id: str, request: LockRequest) -> Worksp
                 detail=f"{query_id}: slot {index + 1} carries no machine record — "
                 f"Machine LOCK must go through loadMachineSlots()",
             )
-        if _machine_key(slot) != _expected_machine_key(result):
+        try:
+            claimed_machine = _machine_key(slot)
+            expected_machine = _expected_machine_key(result)
+        except OcrProvenanceError as exc:
+            raise HTTPException(
+                status_code=422,
+                detail=f"{query_id}: slot {index + 1} has invalid OCR provenance: {exc}",
+            ) from exc
+        if claimed_machine != expected_machine:
             raise HTTPException(
                 status_code=422,
                 detail=(
                     f"{query_id}: slot {index + 1} claims machine frame "
-                    f"{_machine_key(slot)} but this server's search returned "
-                    f"{_expected_machine_key(result)}. Refusing the lock — `machine` is "
+                    f"{claimed_machine} but this server's search returned "
+                    f"{expected_machine}. Refusing the lock — `machine` is "
                     f"what the engine said, and it is not something a client may author."
                 ),
             )

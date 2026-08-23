@@ -31,7 +31,14 @@ from pathlib import Path
 import numpy as np
 
 from backend.aic.atomic_io import atomic_write_text
-from backend.aic.corpus import DEFAULT_CORPUS_DIR, Corpus, CorpusRow, load_corpus, load_shot_map
+from backend.aic.corpus import (
+    DEFAULT_CORPUS_DIR,
+    LEGACY_EMBED_SPACE,
+    Corpus,
+    CorpusRow,
+    load_corpus,
+    load_shot_map,
+)
 from backend.aic.densify import (
     MAPPED_ONLY_DENSITY_PLAN,
     NeighborSpans,
@@ -45,7 +52,7 @@ from backend.aic.encoder import (
     make_text_encoder,
 )
 from backend.aic.fusion import DEFAULT_RRF_K, DEFAULT_TOP, FusedItem, rrf_detailed
-from backend.aic.keyframes import KEYFRAMES_ROOT, btc_keyframe_path, keyframe_url
+from backend.aic.keyframes import btc_keyframe_path, keyframe_url, keyframes_root
 from backend.aic.media_info import DEFAULT_MEDIA_INFO_DIR, MediaInfoStore
 from backend.aic.objects import DEFAULT_OBJECTS_INDEX_PATH, ObjectIndex
 from backend.aic.query_chunk import split_for_context
@@ -421,6 +428,14 @@ def write_review_csv(rows: list[dict], out_path: Path | str) -> Path:
 # Hot service layer
 # --------------------------------------------------------------------------- #
 DEFAULT_SO400M_CORPUS_DIR = "data/aic_corpus_so400m_reshot"
+
+# Complete allow-list for corpora referenced by DEFAULT_ARMS. Experimental
+# parity artifacts are intentionally absent: they cannot become production
+# truth merely by existing on one machine.
+PRODUCTION_CORPUS_EMBED_SPACES = {
+    str(DEFAULT_CORPUS_DIR): LEGACY_EMBED_SPACE,
+    DEFAULT_SO400M_CORPUS_DIR: "siglip2-so400m-patch14-384",
+}
 
 #: Corpus whose shot grouping the operator path diversifies and centres against.
 #: The same one the pack is validated against, and the same one the CLI passes
@@ -1376,10 +1391,11 @@ class AicSearchService:
     ) -> dict:
         """Everything the operator needs to judge one candidate frame.
 
-        BTC keyframe images are **not** present in this checkout
-        (``data/keyframes`` is missing), so ``keyframe_available`` is false and
-        review runs on the YouTube deep link instead: ``media-info`` carries a
-        ``watch_url`` for all 873 videos, and ``pts_time`` turns it into a
+        BTC keyframe images may live outside this checkout.  Both the per-row
+        URL and the directory-presence signal resolve the dynamic
+        ``AIC_KEYFRAME_DIR`` configuration on every call.  When an image is
+        absent, review falls back to the YouTube deep link instead:
+        ``media-info`` carries a ``watch_url`` and ``pts_time`` turns it into a
         timestamped link to the exact moment.
 
         ``corpus_dir`` defaults to :meth:`default_corpus_dir` — a corpus this
@@ -1441,7 +1457,7 @@ class AicSearchService:
                 "length": info.length if info else None,
                 "description": (info.description[:600] if info else ""),
             },
-            "keyframes_dir_present": KEYFRAMES_ROOT.exists(),
+            "keyframes_dir_present": keyframes_root().is_dir(),
         }
 
     def mapped_frame_preview(
