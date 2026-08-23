@@ -20,7 +20,7 @@ from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scripts.aic_import_btc_package import main  # noqa: E402
+from scripts.aic_import_btc_package import build_rows, main  # noqa: E402
 
 
 class ImportBtcPackageTests(unittest.TestCase):
@@ -157,6 +157,40 @@ class ImportBtcPackageTests(unittest.TestCase):
         self.assertEqual(self._run(), 0)
         row = self._read_jsonl(self.out_queries)[0]
         self.assertEqual(row["source_sha256"], hashlib.sha256(text.encode("utf-8")).hexdigest())
+        self.assertEqual(row["query_vi"], text)
+
+    def test_translate_populates_every_query_and_trake_event_without_changing_vi(self) -> None:
+        kis = "một mô tả  có hai khoảng trắng\n"
+        trake = "Bối cảnh gốc.\nE1 con lân xoay\nE2: dùi chạm kẻng\n"
+        self._write("query-p1-1-kis.txt", kis)
+        self._write("query-p1-2-trake.txt", trake)
+
+        calls: list[list[str]] = []
+
+        def fake_translate(texts: list[str]) -> list[str]:
+            calls.append(list(texts))
+            return [f"EN::{text.strip()}" for text in texts]
+
+        rows = build_rows(self.source, translator=fake_translate)
+        by_id = {row["id"]: row for row in rows}
+
+        self.assertEqual(len(calls), 1, "the model should load/run as one batch")
+        self.assertEqual(by_id["query-p1-1-kis"]["query_vi"], kis)
+        self.assertTrue(by_id["query-p1-1-kis"]["query_en"])
+        self.assertEqual(
+            by_id["query-p1-2-trake"]["events_vi"],
+            [
+                "con lân xoay",
+                "dùi chạm kẻng",
+            ],
+        )
+        self.assertEqual(
+            by_id["query-p1-2-trake"]["events_en"],
+            [
+                "EN::con lân xoay",
+                "EN::dùi chạm kẻng",
+            ],
+        )
 
 
 if __name__ == "__main__":

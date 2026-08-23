@@ -85,6 +85,17 @@ def main() -> int:
     parser.add_argument("--top", type=int, default=100)
     parser.add_argument("--limit", type=int, default=0, help="0 = all queries")
     parser.add_argument("--allow-nmt", action="store_true")
+    parser.add_argument(
+        "--max-slots-per-video",
+        type=int,
+        default=0,
+        help="experimental global cap; 0 preserves the production baseline",
+    )
+    parser.add_argument(
+        "--chunking-profile",
+        choices=["baseline", "all_mean", "max_max_mean", "mean_off_mean"],
+        help="experimental per-arm profile; does not promote the service default",
+    )
     parser.add_argument("--tag", default="fused")
     args = parser.parse_args()
 
@@ -132,6 +143,8 @@ def main() -> int:
                 "k": args.k,
                 "top": args.top,
                 "allow_nmt": args.allow_nmt,
+                "chunking_profile": args.chunking_profile,
+                "max_slots_per_video": args.max_slots_per_video or None,
             },
         )
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
@@ -175,6 +188,8 @@ def main() -> int:
         "k": args.k,
         "top": args.top,
         "allow_nmt": args.allow_nmt,
+        "chunking_profile": args.chunking_profile,
+        "max_slots_per_video": args.max_slots_per_video or None,
         "started_at": datetime.fromtimestamp(started_all_epoch, tz=timezone.utc).isoformat(
             timespec="milliseconds"
         ),

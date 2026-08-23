@@ -31,7 +31,7 @@ from pathlib import Path
 import numpy as np
 
 from backend.aic.atomic_io import atomic_write_text
-from backend.aic.corpus import DEFAULT_CORPUS_DIR, Corpus, load_corpus, load_shot_map
+from backend.aic.corpus import DEFAULT_CORPUS_DIR, Corpus, CorpusRow, load_corpus, load_shot_map
 from backend.aic.densify import (
     MAPPED_ONLY_DENSITY_PLAN,
     NeighborSpans,
@@ -49,6 +49,7 @@ from backend.aic.keyframes import KEYFRAMES_ROOT, btc_keyframe_path, keyframe_ur
 from backend.aic.media_info import DEFAULT_MEDIA_INFO_DIR, MediaInfoStore
 from backend.aic.objects import DEFAULT_OBJECTS_INDEX_PATH, ObjectIndex
 from backend.aic.query_chunk import split_for_context
+from backend.aic.query_lang import event_texts
 from backend.aic.retrieval import (
     DEFAULT_LEXICAL_MODE,
     METADATA_BOOST_WEIGHT,
@@ -78,6 +79,12 @@ LONG_QUERY_WORD_WARN = 55
 # configuration sets "mean" per-arm on the raw-VI arm only (see DEFAULT_ARMS).
 QUERY_CHUNKING_MODES = ("off", "mean", "max")
 DEFAULT_QUERY_CHUNKING = "off"
+QUERY_CHUNKING_PROFILES: dict[str, dict[str, str]] = {
+    "baseline": {"arm1": "off", "arm2": "off", "arm3": "mean"},
+    "all_mean": {"arm1": "mean", "arm2": "mean", "arm3": "mean"},
+    "max_max_mean": {"arm1": "max", "arm2": "max", "arm3": "mean"},
+    "mean_off_mean": {"arm1": "mean", "arm2": "off", "arm3": "mean"},
+}
 
 REVIEW_FIELDNAMES = [
     "query_id",
@@ -144,17 +151,69 @@ def long_query_warning(qid: str, text: str, encoder=None) -> str | None:
     — an operator reading the log would calibrate against the wrong number
     (docs/Reports/_archive/tongketfinaltest.md §6.2).
     """
+    budget = getattr(encoder, "max_content_tokens", None)
+    tower = type(encoder).__name__ if encoder is not None else "CLIP"
+    count_tokens = getattr(encoder, "count_tokens", None)
+    if budget is not None and callable(count_tokens):
+        token_count = int(count_tokens(text))
+        if token_count <= budget:
+            return None
+        return (
+            f"[aic_search] WARNING: {qid} query is {token_count} content tokens; "
+            f"{tower} budget is {budget} and truncates overflow silently — the tail may "
+            "be dropped. Use an explicit query-chunking profile or shorten the query."
+        )
+
     words = len(text.split())
     if words <= LONG_QUERY_WORD_WARN:
         return None
-    budget = getattr(encoder, "max_content_tokens", None)
-    tower = type(encoder).__name__ if encoder is not None else "CLIP"
-    limit = f"{budget + 2} tokens" if budget is not None else "77 tokens"
     return (
         f"[aic_search] WARNING: {qid} query is {words} words (~>{LONG_QUERY_WORD_WARN}); "
-        f"{tower} truncates at {limit} silently — the tail may be dropped. Consider "
-        "shortening, splitting, or --query-chunking mean."
+        "tokenizer unavailable, so this is a word-count fallback; CLIP-like towers may "
+        "truncate the tail. Consider shortening or explicit query chunking."
     )
+
+
+def arms_for_chunking_profile(arms: list[ArmSpec], profile: str) -> list[ArmSpec]:
+    """Return experimental per-arm chunking variants without changing defaults."""
+    try:
+        modes = QUERY_CHUNKING_PROFILES[profile]
+    except KeyError:
+        raise ValueError(
+            f"unknown query chunking profile {profile!r}; "
+            f"use one of {tuple(QUERY_CHUNKING_PROFILES)}"
+        ) from None
+    missing = [arm.name for arm in arms if arm.name not in modes]
+    if missing:
+        raise ValueError(f"chunking profile {profile!r} has no mode for arm(s): {missing}")
+    return [replace(arm, query_chunking=modes[arm.name]) for arm in arms]
+
+
+def cap_fused_per_video(
+    items: list[FusedItem], *, max_slots_per_video: int | None, top: int
+) -> list[FusedItem]:
+    """Experimental global diversity cap with deterministic backfill.
+
+    ``None`` is the production baseline and returns the same prefix unchanged.
+    A positive cap scans the full fused union so skipped slots are backfilled
+    rather than merely shrinking a previously sliced top-100.  This helper is
+    intentionally not wired into ``DEFAULT_ARMS`` or any default profile; Làn B
+    must measure recall/regression before a non-``None`` value can be promoted.
+    """
+    if max_slots_per_video is None:
+        return items[:top]
+    if max_slots_per_video < 1:
+        raise ValueError("max_slots_per_video must be positive")
+    counts: dict[str, int] = {}
+    kept: list[FusedItem] = []
+    for item in items:
+        if counts.get(item.video_id, 0) >= max_slots_per_video:
+            continue
+        counts[item.video_id] = counts.get(item.video_id, 0) + 1
+        kept.append(item)
+        if len(kept) >= top:
+            break
+    return kept
 
 
 def warn_long_query(qid: str, text: str, encoder=None) -> None:
@@ -562,10 +621,47 @@ class TrakeOutcome:
     """
 
     query_id: str
+    #: Original Vietnamese event text. This is the lexical/metadata channel and
+    #: is never replaced by a machine translation.
     events: list[str]
+    vector_events: list[str] = field(default_factory=list)
+    vector_lang: str = ""
+    translation_source: str = "none"
     answers: list = field(default_factory=list)  # list[TrakeAnswer]
     arm: str = ""
     corpus_dir: str = ""
+    elapsed_s: float = 0.0
+    warnings: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class WithinVideoCandidate:
+    """One official corpus keyframe scored inside a selected video."""
+
+    row: CorpusRow
+    score: float
+
+
+@dataclass
+class WithinVideoOutcome:
+    """Semantic reranking of every official mapped keyframe in one video.
+
+    This is deliberately separate from :class:`SearchOutcome`: no global
+    top-100 pool, density fill, shot pruning, RRF, metadata boost or decoded
+    frame participates.  The candidate set is exactly the configured corpus
+    rows whose ``video_id`` matches the operator's selected video.
+    """
+
+    query_id: str
+    video_id: str
+    query_vi: str
+    query_en: str
+    vector_text: str
+    vector_lang: str
+    translation_source: str
+    arm: str
+    corpus_dir: str
+    candidates: list[WithinVideoCandidate] = field(default_factory=list)
     elapsed_s: float = 0.0
     warnings: list[str] = field(default_factory=list)
 
@@ -949,7 +1045,9 @@ class AicSearchService:
         top: int = DEFAULT_TOP,
         query_id: str = "q_ui",
         chunking_override: str | None = None,
+        chunking_profile: str | None = None,
         allow_nmt: bool = False,
+        max_slots_per_video: int | None = None,
     ) -> SearchOutcome:
         """Run the requested arms and fuse them — the operator's one call."""
         started = time.perf_counter()
@@ -962,10 +1060,14 @@ class AicSearchService:
         if unknown:
             raise ValueError(f"unknown arm(s): {', '.join(unknown)}")
         specs = [self.arms[n] for n in names]
+        if chunking_override is not None and chunking_profile is not None:
+            raise ValueError("chunking_override and chunking_profile are mutually exclusive")
         if chunking_override is not None:
             if chunking_override not in QUERY_CHUNKING_MODES:
                 raise ValueError(f"query_chunking must be one of {QUERY_CHUNKING_MODES}")
             specs = [replace(spec, query_chunking=chunking_override) for spec in specs]
+        elif chunking_profile is not None:
+            specs = arms_for_chunking_profile(specs, chunking_profile)
 
         translation_source = "typed" if query_en else "none"
         if not query_en and query_vi and any(s.query_source == "en" for s in specs):
@@ -993,12 +1095,19 @@ class AicSearchService:
             for spec in specs
         ]
         ok_results = [r for r in results if r.ok]
-        fused = rrf_detailed(
+        # The baseline only asks RRF for ``top`` rows.  A cap experiment needs
+        # the deeper union so removed rows can be backfilled without changing
+        # the requested submission length merely because one video was capped.
+        fused_limit = (
+            top if max_slots_per_video is None else sum(len(result.ranked) for result in ok_results)
+        )
+        fused_all = rrf_detailed(
             [r.ranked for r in ok_results],
             k=k,
-            top=top,
+            top=fused_limit,
             names=[r.name for r in ok_results],
         )
+        fused = cap_fused_per_video(fused_all, max_slots_per_video=max_slots_per_video, top=top)
         if not ok_results:
             warnings.append("no arm produced results — the fused list is empty")
         elif len(ok_results) < len(results):
@@ -1006,6 +1115,11 @@ class AicSearchService:
                 f"DEGRADED: {len(ok_results)}/{len(results)} arms contributed "
                 f"({', '.join(r.name for r in results if not r.ok)} unavailable). "
                 "This is not the 0.5240 configuration."
+            )
+        if max_slots_per_video is not None:
+            warnings.append(
+                "NON-STANDARD experiment: global fused ranking capped at "
+                f"{max_slots_per_video} slot(s) per video; no production promotion"
             )
 
         return SearchOutcome(
@@ -1024,12 +1138,17 @@ class AicSearchService:
     def trake_search(
         self,
         *,
-        events: list[str],
+        events: list[str] | None = None,
+        events_vi: list[str] | None = None,
+        events_en: list[str] | None = None,
         arm_name: str | None = None,
         query_id: str = "q_ui",
         stage1_videos: int = 50,
         hedge_second_video: bool = True,
         ranking: str = "hamming",
+        allow_nmt: bool = False,
+        prior_weight: float = 0.0,
+        fusion: str = "additive",
     ) -> TrakeOutcome:
         """Rank event tuples for a TRAKE query, on the hot corpus and tower.
 
@@ -1045,9 +1164,20 @@ class AicSearchService:
         from scripts.aic_trake import run_trake_query
 
         started = time.perf_counter()
-        events = [e.strip() for e in events if e.strip()]
-        if len(events) < 2:
+        generic_events = [e.strip() for e in (events or []) if e.strip()]
+        original_vi = [e.strip() for e in (events_vi or []) if e.strip()]
+        supplied_en = [e.strip() for e in (events_en or []) if e.strip()]
+
+        counts = {len(part) for part in (generic_events, original_vi, supplied_en) if part}
+        if len(counts) > 1:
+            raise ValueError("events, events_vi and events_en must describe the same event count")
+        n_events = next(iter(counts), 0)
+        if n_events < 2:
             raise ValueError("a TRAKE query needs at least 2 event descriptions, in order")
+        if prior_weight < 0:
+            raise ValueError("TRAKE prior_weight must be non-negative")
+        if fusion not in ("additive", "rrf"):
+            raise ValueError("TRAKE fusion must be additive or rrf")
 
         default_arm = (
             DEFAULT_TRAKE_ARM if DEFAULT_TRAKE_ARM in self.arms else next(iter(self.arms), "")
@@ -1057,19 +1187,59 @@ class AicSearchService:
         if arm is None:
             raise ValueError(f"unknown arm(s): {name}")
 
+        # ``event_texts`` is the shared EN/generic/VI provenance selector used
+        # by the offline TRAKE CLI. The service constructs only the fields that
+        # match this arm: an EN arm must never receive raw Vietnamese merely
+        # because the HTTP field used to be named ``events``.
+        translation_source = "none"
+        if arm.query_source == "en":
+            selected = event_texts({"events_en": supplied_en, "events": generic_events})
+            if selected.vector_texts:
+                translation_source = "typed" if supplied_en else "generic"
+            elif original_vi:
+                translated: list[str] = []
+                sources: set[str] = set()
+                for event in original_vi:
+                    try:
+                        english, source = self.translate(event, allow_nmt=allow_nmt)
+                    except TranslationUnavailable as exc:
+                        raise TranslationUnavailable(
+                            f"{query_id}: no English TRAKE events for an English arm; "
+                            "provide events_en or enable NMT"
+                        ) from exc
+                    translated.append(english)
+                    sources.add(source)
+                selected = event_texts({"events_en": translated})
+                translation_source = next(iter(sources)) if len(sources) == 1 else "mixed"
+            else:
+                raise TranslationUnavailable(
+                    f"{query_id}: no English TRAKE events for an English arm"
+                )
+        else:
+            selected = event_texts({"events_vi": original_vi, "events": generic_events})
+            translation_source = "original" if original_vi else "generic"
+
+        vector_events = list(selected.vector_texts)
+        lexical_events = original_vi or generic_events
+        if len(vector_events) != n_events:
+            raise ValueError(
+                f"TRAKE vector event count {len(vector_events)} does not match n_events={n_events}"
+            )
+        lexical_text = "\n".join(lexical_events)
+
         corpus = self.corpus(arm.corpus_dir)
         encoder = self.encoder(arm)
         warnings: list[str] = []
         if arm.query_source == "vi":
             require_vietnamese_capable(encoder, [query_id])
-        for index, text in enumerate(events, start=1):
+        for index, text in enumerate(vector_events, start=1):
             warning = long_query_warning(f"{query_id}[event {index}]", text, encoder)
             if warning:
                 warnings.append(warning)
 
         with self._encoder_lock(arm):
             answers = run_trake_query(
-                events,
+                vector_events,
                 encoder,
                 corpus,
                 self.video_rows(arm.corpus_dir),
@@ -1077,16 +1247,125 @@ class AicSearchService:
                 hedge_second_video=hedge_second_video,
                 ranking=ranking,
                 spans=self.spans(arm.corpus_dir),
+                media=self.media(),
+                lexical_text=lexical_text,
+                prior_weight=prior_weight,
+                fusion=fusion,
             )
         if not answers:
             warnings.append("no video aligned to this event sequence — the tuple list is empty")
 
         return TrakeOutcome(
             query_id=query_id,
-            events=events,
+            events=lexical_events,
+            vector_events=vector_events,
+            vector_lang=selected.vector_lang,
+            translation_source=translation_source,
             answers=answers,
             arm=arm.name,
             corpus_dir=arm.corpus_dir,
+            elapsed_s=time.perf_counter() - started,
+            warnings=warnings,
+        )
+
+    def search_within_video(
+        self,
+        *,
+        video_id: str,
+        query_vi: str = "",
+        query_en: str = "",
+        arm_name: str | None = None,
+        query_id: str = "q_ui",
+        chunking_override: str | None = None,
+        allow_nmt: bool = False,
+    ) -> WithinVideoOutcome:
+        """Score **all** official mapped keyframes of ``video_id`` semantically.
+
+        The global result list is intentionally irrelevant here.  Once a human
+        identifies a promising video, this method searches the complete set of
+        official rows for that video and returns every one of them, ordered by
+        cosine similarity.  There is no VLM, decoded-only frame, global
+        survivor filter or per-video cap in this path.
+        """
+        started = time.perf_counter()
+        query_vi = (query_vi or "").strip()
+        query_en = (query_en or "").strip()
+        if not video_id:
+            raise ValueError("video_id is required")
+
+        default_arm = (
+            DEFAULT_TRAKE_ARM if DEFAULT_TRAKE_ARM in self.arms else next(iter(self.arms), "")
+        )
+        name = arm_name or default_arm
+        arm = self.arms.get(name)
+        if arm is None:
+            raise ValueError(f"unknown arm(s): {name}")
+        mode = chunking_override if chunking_override is not None else arm.query_chunking
+        if mode not in QUERY_CHUNKING_MODES:
+            raise ValueError(f"query_chunking must be one of {QUERY_CHUNKING_MODES}")
+
+        translation_source = "none"
+        if arm.query_source == "en":
+            vector_text = query_en
+            vector_lang = "en"
+            if vector_text:
+                translation_source = "typed"
+                if query_vi:
+                    self.seed_translations({query_vi: query_en})
+            elif query_vi:
+                vector_text, translation_source = self.translate(query_vi, allow_nmt=allow_nmt)
+                query_en = vector_text
+            else:
+                raise TranslationUnavailable(
+                    f"{query_id}: no English text for within-video arm {arm.name}"
+                )
+        else:
+            vector_text = query_vi
+            vector_lang = "vi"
+            translation_source = "original" if vector_text else "none"
+            if not vector_text:
+                raise ValueError(f"{query_id}: no Vietnamese text for within-video arm {arm.name}")
+
+        corpus = self.corpus(arm.corpus_dir)
+        rows = self.video_rows(arm.corpus_dir).get(video_id)
+        if not rows:
+            raise KeyError(f"video {video_id!r} is not in corpus {arm.corpus_dir}")
+        encoder = self.encoder(arm)
+        if vector_lang == "vi":
+            require_vietnamese_capable(encoder, [query_id])
+        warnings: list[str] = []
+        warning = long_query_warning(query_id, vector_text, encoder)
+        if warning:
+            warnings.append(warning)
+
+        with self._encoder_lock(arm):
+            vectors = encode_chunked_query(encoder, vector_text, mode=mode)
+        row_indexes = np.asarray([row.row for row in rows], dtype=np.int64)
+        video_features = corpus.features[row_indexes]
+        if isinstance(vectors, np.ndarray):
+            scores = video_features @ vectors.astype(np.float32)
+        else:
+            # ``max`` chunking: the best matching query chunk wins per frame,
+            # exactly as it does in the global retrieval helper.
+            score_columns = [video_features @ vec.astype(np.float32) for vec in vectors]
+            scores = np.max(np.stack(score_columns, axis=1), axis=1)
+        candidates = [
+            WithinVideoCandidate(row=row, score=float(scores[index]))
+            for index, row in enumerate(rows)
+        ]
+        candidates.sort(key=lambda item: (-item.score, item.row.n, item.row.frame_idx))
+
+        return WithinVideoOutcome(
+            query_id=query_id,
+            video_id=video_id,
+            query_vi=query_vi,
+            query_en=query_en,
+            vector_text=vector_text,
+            vector_lang=vector_lang,
+            translation_source=translation_source,
+            arm=arm.name,
+            corpus_dir=arm.corpus_dir,
+            candidates=candidates,
             elapsed_s=time.perf_counter() - started,
             warnings=warnings,
         )
@@ -1164,3 +1443,86 @@ class AicSearchService:
             },
             "keyframes_dir_present": KEYFRAMES_ROOT.exists(),
         }
+
+    def mapped_frame_preview(
+        self,
+        video_id: str,
+        *,
+        timestamp: float | None = None,
+        keyframe_n: int | None = None,
+        frame_idx: int | None = None,
+        neighbors: int = 2,
+        corpus_dir: str | None = None,
+    ) -> dict:
+        """Resolve an operator request to the nearest official mapped frame.
+
+        Exactly one locator is accepted.  The returned target is always a row
+        from the configured corpus; a decoded-only frame can never cross this
+        boundary and masquerade as an official keyframe.
+        """
+        locators = [timestamp is not None, keyframe_n is not None, frame_idx is not None]
+        if sum(locators) != 1:
+            raise ValueError("give exactly one of timestamp, keyframe_n, or frame_idx")
+        if timestamp is not None and timestamp < 0:
+            raise ValueError("timestamp must be non-negative")
+        if keyframe_n is not None and keyframe_n < 1:
+            raise ValueError("keyframe_n starts at 1")
+        if frame_idx is not None and frame_idx < 0:
+            raise ValueError("frame_idx starts at 0")
+
+        corpus_dir = corpus_dir or self.default_corpus_dir()
+        rows = self.video_rows(corpus_dir).get(video_id)
+        if not rows:
+            raise KeyError(f"video {video_id!r} is not in corpus {corpus_dir}")
+        if timestamp is not None:
+            target = min(rows, key=lambda row: abs(row.pts_time - timestamp))
+            requested_time = timestamp
+            requested_frame = None
+            requested_n = None
+        elif keyframe_n is not None:
+            target = next((row for row in rows if row.n == keyframe_n), None)
+            if target is None:
+                raise KeyError(f"video {video_id!r} has no official keyframe n={keyframe_n}")
+            requested_time = target.pts_time
+            requested_frame = None
+            requested_n = keyframe_n
+        else:
+            assert frame_idx is not None
+            target = min(rows, key=lambda row: abs(row.frame_idx - frame_idx))
+            # Corpus rows do not carry FPS.  Estimate the requested timestamp
+            # from the authoritative frame_idx<->pts_time mapping instead of
+            # returning an unhelpful unknown delta for this locator mode.
+            by_frame = sorted(rows, key=lambda row: row.frame_idx)
+            left = next((row for row in reversed(by_frame) if row.frame_idx <= frame_idx), None)
+            right = next((row for row in by_frame if row.frame_idx >= frame_idx), None)
+            if left is None:
+                left, right = by_frame[0], by_frame[min(1, len(by_frame) - 1)]
+            elif right is None:
+                left, right = by_frame[max(0, len(by_frame) - 2)], by_frame[-1]
+            if left.frame_idx == right.frame_idx:
+                requested_time = left.pts_time
+            else:
+                ratio = (frame_idx - left.frame_idx) / (right.frame_idx - left.frame_idx)
+                requested_time = left.pts_time + ratio * (right.pts_time - left.pts_time)
+            requested_frame = frame_idx
+            requested_n = None
+
+        context = self.frame_context(
+            video_id, target.frame_idx, neighbors=neighbors, corpus_dir=corpus_dir
+        )
+        context.update(
+            {
+                "requested_timestamp": requested_time,
+                "requested_frame_idx": requested_frame,
+                "requested_keyframe_n": requested_n,
+                "snapped_frame_idx": target.frame_idx,
+                "snapped_keyframe_n": target.n,
+                "snap_delta_seconds": (
+                    round(abs(target.pts_time - requested_time), 3)
+                    if requested_time is not None
+                    else None
+                ),
+                "official_mapped": True,
+            }
+        )
+        return context

@@ -16,7 +16,11 @@
  * can follow a picked frame all the way to the payload without a DOM.
  */
 
-import { approveDecodedFrame, exportFrameId } from "./reviewFrame.ts";
+import {
+  approveDecodedFrame,
+  exportFrameId,
+  exportVideoId,
+} from "./reviewFrame.ts";
 import type { ExportAnswer } from "./api";
 import type { AicQueryType, OperatorSlot } from "./types";
 
@@ -61,7 +65,8 @@ export function pickFrame(
     return next;
   }
   const isTrake = slot.frame_ids.length > 1;
-  if (isTrake && (eventIndex < 0 || eventIndex >= slot.frame_ids.length)) return slots;
+  if (isTrake && (eventIndex < 0 || eventIndex >= slot.frame_ids.length))
+    return slots;
 
   const frameIds = isTrake
     ? slot.frame_ids.map((f, i) => (i === eventIndex ? frameId : f))
@@ -71,7 +76,9 @@ export function pickFrame(
   // in the row — replacing moment 2 does not un-pick moment 1, and it does not
   // pick moments 3 and 4 either (F-PROV-002).
   const pickedFrameIds = [
-    ...(slot.pickedFrameIds ?? []).filter((f) => frameIds.includes(f) && f !== frameId),
+    ...(slot.pickedFrameIds ?? []).filter(
+      (f) => frameIds.includes(f) && f !== frameId,
+    ),
     frameId,
   ];
   const next = slots.slice();
@@ -107,7 +114,7 @@ export function slotsToAnswers(
   answerText: string,
 ): ExportAnswer[] {
   return slots.map((slot) => ({
-    video_id: slot.video_id,
+    video_id: exportVideoId(slot),
     // Derived, never the machine frame: `approved ?? machine` for a pinned
     // slot, and plain `frame_id` for a legacy one. The engine's own answer
     // travels nowhere near the submission — it exists so a rerun can be

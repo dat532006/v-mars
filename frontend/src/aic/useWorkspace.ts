@@ -34,8 +34,12 @@ import { readSavedRanking, writeSavedRanking } from "./rankingStorage.ts";
 import {
   approvalCounts,
   approveGroupFrame,
+  approveMappedFrame,
   approveOriginal,
   approveSuggested,
+  exportFrameId,
+  exportVideoId,
+  injectMappedFrame,
   loadMachineSlots,
   unapprove,
   type ApprovalSource,
@@ -77,16 +81,20 @@ export type ReviewMutation = {
 
 export function useWorkspace() {
   const [view, setView] = useState<WorkspaceView | null>(null);
-  const [workspaceId, setWorkspaceId] = useState<string>(() => pref(LAST_WORKSPACE_KEY));
+  const [workspaceId, setWorkspaceId] = useState<string>(() =>
+    pref(LAST_WORKSPACE_KEY),
+  );
   const [selectedId, setSelectedId] = useState<string>("");
   const [busy, setBusy] = useState<string>("");
   const [error, setError] = useState<string>("");
   const [notice, setNotice] = useState<string>("");
   /** True when the last load failed and the screen is showing a cached copy. */
   const [offline, setOffline] = useState(false);
-  const [operatorName, setOperatorNameState] = useState(() => pref(OPERATOR_KEY));
-  const [thumbWidth, setThumbWidthState] = useState(() =>
-    Number(pref(THUMB_KEY, "92")) || 92,
+  const [operatorName, setOperatorNameState] = useState(() =>
+    pref(OPERATOR_KEY),
+  );
+  const [thumbWidth, setThumbWidthState] = useState(
+    () => Number(pref(THUMB_KEY, "92")) || 92,
   );
   /**
    * Local working copy of the selected query's slots.
@@ -114,7 +122,7 @@ export function useWorkspace() {
   }, []);
 
   const run = useCallback(
-    async <T,>(label: string, task: () => Promise<T>): Promise<T | null> => {
+    async <T>(label: string, task: () => Promise<T>): Promise<T | null> => {
       const mine = ++seq.current;
       setBusy(label);
       setError("");
@@ -206,7 +214,10 @@ export function useWorkspace() {
    * table a new `move`, `approve` and `toggleRemoved`, and a hundred-row list
    * re-renders on every keystroke in an unrelated box.
    */
-  const slots = useMemo(() => draft ?? selected?.slots ?? [], [draft, selected]);
+  const slots = useMemo(
+    () => draft ?? selected?.slots ?? [],
+    [draft, selected],
+  );
 
   /** Mirror the accepted slots so a dead API still shows the last good state. */
   const cache = useCallback((query: QueryView, next: OperatorSlot[]) => {
@@ -255,7 +266,9 @@ export function useWorkspace() {
         }),
       );
       if (saved) {
-        const query = saved.queries.find((q) => q.query_id === selected.query_id);
+        const query = saved.queries.find(
+          (q) => q.query_id === selected.query_id,
+        );
         if (query) cache(query, query.slots);
       } else {
         // The save was refused — a stale revision, or a machine record the
@@ -299,7 +312,9 @@ export function useWorkspace() {
     (index: number) => {
       const slot = slots[index];
       if (!slot) return;
-      const next = slots.map((s, i) => (i === index ? { ...s, removed: !s.removed } : s));
+      const next = slots.map((s, i) =>
+        i === index ? { ...s, removed: !s.removed } : s,
+      );
       void commit(next, {
         kind: "exclude",
         rank: slot.originalRank,
@@ -312,12 +327,18 @@ export function useWorkspace() {
   );
 
   const approve = useCallback(
-    (index: number, source: ApprovalSource, frameId?: number, meta?: FrameMeta) => {
+    (
+      index: number,
+      source: ApprovalSource,
+      frameId?: number,
+      meta?: FrameMeta,
+    ) => {
       const slot = slots[index];
       if (!slot) return;
       let next = slots;
       if (source === "original") next = approveOriginal(slots, index);
-      else if (source === "center_suggestion") next = approveSuggested(slots, index, meta);
+      else if (source === "center_suggestion")
+        next = approveSuggested(slots, index, meta);
       else if (source === "group_reassignment" && frameId !== undefined) {
         next = approveGroupFrame(slots, index, frameId, meta);
       }
@@ -357,7 +378,10 @@ export function useWorkspace() {
       const next = pickFrame(slots, index, frameId, eventIndex);
       if (next === slots) return;
       void commit(next, {
-        kind: eventIndex > 0 || (slot?.frame_ids.length ?? 1) > 1 ? "trake_event" : "approval",
+        kind:
+          eventIndex > 0 || (slot?.frame_ids.length ?? 1) > 1
+            ? "trake_event"
+            : "approval",
         rank: slot?.originalRank,
         from: String(slot?.frame_ids[eventIndex] ?? ""),
         to: String(frameId),
@@ -367,11 +391,64 @@ export function useWorkspace() {
     [slots, commit],
   );
 
+  /** Insert one backend-verified mapped frame at a chosen destination rank. */
+  const injectMapped = useCallback(
+    (
+      videoId: string,
+      frameId: number,
+      destination: number,
+      meta: FrameMeta,
+    ) => {
+      const next = injectMappedFrame(
+        slots,
+        destination,
+        videoId,
+        frameId,
+        meta,
+      );
+      if (next === slots) return;
+      void commit(next, {
+        kind: "manual_injection",
+        rank: destination + 1,
+        from: `outside ranking; displaced rank ${slots.length}`,
+        to: `${videoId}:${frameId}`,
+        source: "manual_injection",
+      });
+    },
+    [slots, commit],
+  );
+
+  /** Approve a frame chosen from the complete official timeline of this video. */
+  const approveWithinVideo = useCallback(
+    (index: number, videoId: string, frameId: number, meta: FrameMeta) => {
+      const slot = slots[index];
+      const next = approveMappedFrame(
+        slots,
+        index,
+        videoId,
+        frameId,
+        meta,
+        "within_video_search",
+      );
+      if (next === slots) return;
+      void commit(next, {
+        kind: "within_video_search",
+        rank: slot?.originalRank,
+        from: slot ? `${exportVideoId(slot)}:${exportFrameId(slot)}` : "",
+        to: `${videoId}:${frameId}`,
+        source: "within_video_search",
+      });
+    },
+    [slots, commit],
+  );
+
   // --- workspace-level actions --------------------------------------------
 
   const createWorkspace = useCallback(
     async (name: string) => {
-      const next = await mutate("creating", () => api.createWorkspace(name, operatorName));
+      const next = await mutate("creating", () =>
+        api.createWorkspace(name, operatorName),
+      );
       if (next) setSelectedId("");
       return next;
     },
@@ -419,8 +496,21 @@ export function useWorkspace() {
     [view, mutate, selectedId],
   );
 
+  const copyDuplicateReview = useCallback(
+    async (queryId: string, sourceQueryId: string) => {
+      if (!view) return null;
+      return mutate("saving", () =>
+        api.copyDuplicateReview(view.workspace_id, queryId, sourceQueryId),
+      );
+    },
+    [view, mutate],
+  );
+
   const search = useCallback(
-    async (queryId: string, advanced?: Parameters<typeof api.searchQuery>[2]) => {
+    async (
+      queryId: string,
+      advanced?: Parameters<typeof api.searchQuery>[2],
+    ) => {
       if (!view) return null;
       return mutate("searching", () =>
         api.searchQuery(view.workspace_id, queryId, advanced),
@@ -438,7 +528,10 @@ export function useWorkspace() {
    * something the browser asserts.
    */
   const lock = useCallback(
-    async (query: QueryView, options?: { debugLock?: boolean; reason?: string }) => {
+    async (
+      query: QueryView,
+      options?: { debugLock?: boolean; reason?: string },
+    ) => {
       if (!view) return null;
       const results = query.search_meta.results ?? [];
       if (results.length === 0) {
@@ -458,7 +551,9 @@ export function useWorkspace() {
   const discardLock = useCallback(
     async (queryId: string) => {
       if (!view) return null;
-      return mutate("discarding", () => api.discardLock(view.workspace_id, queryId));
+      return mutate("discarding", () =>
+        api.discardLock(view.workspace_id, queryId),
+      );
     },
     [view, mutate],
   );
@@ -467,7 +562,13 @@ export function useWorkspace() {
     async (queryId: string, confirmed: boolean, reason = "") => {
       if (!view) return null;
       return mutate("confirming", () =>
-        api.confirmReview(view.workspace_id, queryId, confirmed, operatorName, reason),
+        api.confirmReview(
+          view.workspace_id,
+          queryId,
+          confirmed,
+          operatorName,
+          reason,
+        ),
       );
     },
     [view, mutate, operatorName],
@@ -508,7 +609,13 @@ export function useWorkspace() {
     let last: WorkspaceView | null = null;
     for (const query of pending) {
       last = await mutate("updating pack", () =>
-        api.setPack(view.workspace_id, query.query_id, true, "safety pack", true),
+        api.setPack(
+          view.workspace_id,
+          query.query_id,
+          true,
+          "safety pack",
+          true,
+        ),
       );
       if (!last) return null;
     }
@@ -572,10 +679,19 @@ export function useWorkspace() {
     [slots],
   );
   const pickedCount = useMemo(() => pickedFrameCount(slots), [slots]);
-  const groups = useMemo(() => groupsWithRoles(collisionGroups(slots)), [slots]);
-  const unresolvedCollisions = useMemo(() => unresolvedCollisionCount(slots), [slots]);
+  const groups = useMemo(
+    () => groupsWithRoles(collisionGroups(slots)),
+    [slots],
+  );
+  const unresolvedCollisions = useMemo(
+    () => unresolvedCollisionCount(slots),
+    [slots],
+  );
   const duplicateSlots = useMemo(() => duplicateSlotCount(slots), [slots]);
-  const collisionBlocked = useMemo(() => collisionBlockedReason(slots), [slots]);
+  const collisionBlocked = useMemo(
+    () => collisionBlockedReason(slots),
+    [slots],
+  );
   const approvals = useMemo(() => approvalCounts(slots), [slots]);
   const imagesAvailable = useMemo(
     () => slots.filter((slot) => slot.keyframe_available).length,
@@ -623,6 +739,7 @@ export function useWorkspace() {
     createQuery,
     updateQuery,
     removeQuery,
+    copyDuplicateReview,
     importFiles,
     // query lifecycle
     search,
@@ -642,6 +759,8 @@ export function useWorkspace() {
     approve,
     unapproveSlot,
     setSlotFrame,
+    injectMapped,
+    approveWithinVideo,
     // derived
     exportable,
     reorderedCount,

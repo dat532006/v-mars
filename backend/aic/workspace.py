@@ -45,6 +45,7 @@ What this module refuses to do
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -137,6 +138,8 @@ class RoundQuery:
     search_text_en: str = ""
     #: TRAKE only, in order. Empty for KIS/Q&A.
     events: list[str] = field(default_factory=list)
+    #: Optional English vector variant, positionally aligned with ``events``.
+    events_en: list[str] = field(default_factory=list)
     #: TRAKE only. ``None`` elsewhere. Dynamic — never assumed to be 4.
     n_events: int | None = None
     #: The file this query was imported from, "" when it was pasted.
@@ -185,6 +188,7 @@ class RoundQuery:
             "search_text_vi": self.search_text_vi,
             "search_text_en": self.search_text_en,
             "events": list(self.events),
+            "events_en": list(self.events_en),
             "n_events": self.n_events,
             "source_filename": self.source_filename,
             "created_at": self.created_at,
@@ -226,6 +230,7 @@ class RoundQuery:
             search_text_vi=str(raw.get("search_text_vi", "")),
             search_text_en=str(raw.get("search_text_en", "")),
             events=[str(e) for e in raw.get("events", [])],
+            events_en=[str(e) for e in raw.get("events_en", [])],
             n_events=raw.get("n_events"),
             source_filename=str(raw.get("source_filename", "")),
             created_at=str(raw.get("created_at", "")),
@@ -339,6 +344,17 @@ def export_frame_id(slot: dict[str, Any]) -> int:
     return int(slot.get("frame_id", 0))
 
 
+def export_video_id(slot: dict[str, Any]) -> str:
+    """``approvedVideoId ?? machine.videoId ?? video_id`` for submission."""
+    approved = slot.get("approvedVideoId")
+    if approved:
+        return str(approved)
+    machine = slot.get("machine")
+    if isinstance(machine, dict) and machine.get("videoId"):
+        return str(machine["videoId"])
+    return str(slot.get("video_id", ""))
+
+
 def _machine_of(slot: dict[str, Any]) -> dict[str, Any] | None:
     machine = slot.get("machine")
     return machine if isinstance(machine, dict) else None
@@ -362,7 +378,7 @@ def duplicate_slot_count(slots: Iterable[dict[str, Any]], query_type: str) -> in
     seen: dict[tuple[str, int], int] = {}
     wasted = 0
     for slot in exportable_slots(slots):
-        key = (str(slot.get("video_id", "")), export_frame_id(slot))
+        key = (export_video_id(slot), export_frame_id(slot))
         seen[key] = seen.get(key, 0) + 1
         if seen[key] > 1:
             wasted += 1
@@ -438,7 +454,7 @@ def qa_status(query: RoundQuery) -> tuple[str, str]:
     if not rows:
         return "missing", "there is no rank 1 to bind the answer to"
     rank1 = rows[0]
-    current_video = str(rank1.get("video_id", ""))
+    current_video = export_video_id(rank1)
     current_frame = export_frame_id(rank1)
     locked_snapshot = str((query.lock or {}).get("snapshot_id", ""))
     reasons: list[str] = []
@@ -547,6 +563,35 @@ def query_badges(query: RoundQuery) -> list[str]:
     if lock.get("degraded") or query.search_state == MACHINE_RESULT_DEGRADED:
         badges.append("DEGRADED")
     return badges
+
+
+def normalized_query_sha256(query: RoundQuery) -> str:
+    """Whitespace-insensitive identity used only to flag duplicated prompts."""
+    text = query.btc_source_text or query.search_text_vi or "\n".join(query.events)
+    normalized = " ".join(text.split())
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest() if normalized else ""
+
+
+def duplicate_peers(workspace: Workspace) -> dict[str, str]:
+    """Map each duplicate query to the most natural other id in its group."""
+    groups: dict[tuple[str, str], list[str]] = {}
+    for query in workspace.queries.values():
+        digest = normalized_query_sha256(query)
+        if digest:
+            groups.setdefault((query.query_type, digest), []).append(query.query_id)
+
+    def key(query_id: str) -> tuple[int, str]:
+        match = re.search(r"-(\d+)-(?:kis|qa|trake)$", query_id, re.IGNORECASE)
+        return (int(match.group(1)) if match else 10**9, query_id)
+
+    peers: dict[str, str] = {}
+    for ids in groups.values():
+        if len(ids) < 2:
+            continue
+        ordered = sorted(ids, key=key)
+        for query_id in ordered:
+            peers[query_id] = next(candidate for candidate in ordered if candidate != query_id)
+    return peers
 
 
 # --------------------------------------------------------------------------
@@ -680,6 +725,8 @@ LEDGER_KINDS = (
     "exclude",
     "answer",
     "trake_event",
+    "manual_injection",
+    "within_video_search",
     "review_confirmed",
     "pack",
     "freeze",
@@ -738,7 +785,7 @@ def _machine_fingerprint(slots: Iterable[dict[str, Any]]) -> dict[int, tuple]:
             continue
         rank = int(slot.get("originalRank", slot.get("rank", 0)))
         out[rank] = (
-            str(slot.get("video_id", "")),
+            str(machine.get("videoId") or slot.get("video_id", "")),
             machine.get("frameId"),
             tuple(machine.get("frameIds") or []),
         )

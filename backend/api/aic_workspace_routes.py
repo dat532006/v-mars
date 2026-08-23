@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -41,9 +42,18 @@ from fastapi import APIRouter, HTTPException, Query
 
 from backend.aic import official, query_intake
 from backend.aic import workspace as ws
+from backend.aic.keyframes import VIDEO_ID_RE
 from backend.aic.scoring import KISAnswer, QAAnswer, TrakeAnswer
+from backend.aic.service import TranslationUnavailable
+from backend.aic.snapshot import snapshot_id
 from backend.aic.submission import MAX_ANSWER_CHARS, export_answers_aic_ranked_csv
-from backend.api.aic_models import AicExportRequest, AicSearchRequest
+from backend.api.aic_models import (
+    AicExportRequest,
+    AicSearchRequest,
+    AicWithinVideoItem,
+    AicWithinVideoRequest,
+    AicWithinVideoResponse,
+)
 from backend.api.aic_workspace_models import (
     AnswerRequest,
     BlockerModel,
@@ -138,6 +148,7 @@ def retrieval_profile() -> dict[str, Any]:
         "k": defaults.k,
         "top": defaults.top,
         "allow_nmt": defaults.allow_nmt,
+        "max_slots_per_video": defaults.max_slots_per_video,
         # Published, not hidden: these two change the bytes of every ranking the
         # round produces, and an operator comparing tonight's list against a
         # rehearsal has to be able to see which configuration made it.
@@ -160,7 +171,9 @@ def _policy_flag() -> tuple[bool | None, bool]:
         return None, False
 
 
-def _query_view(query: ws.RoundQuery, *, mapped_only: bool | None) -> QueryView:
+def _query_view(
+    query: ws.RoundQuery, *, mapped_only: bool | None, duplicate_of: str = ""
+) -> QueryView:
     status, message = ws.qa_status(query)
     return QueryView(
         query_id=query.query_id,
@@ -170,12 +183,15 @@ def _query_view(query: ws.RoundQuery, *, mapped_only: bool | None) -> QueryView:
         search_text_vi=query.search_text_vi,
         search_text_en=query.search_text_en,
         events=list(query.events),
+        events_en=list(query.events_en),
         n_events=query.n_events,
+        normalized_query_sha256=ws.normalized_query_sha256(query),
+        duplicate_of=duplicate_of,
         source_filename=query.source_filename,
         created_at=query.created_at,
         updated_at=query.updated_at,
         state=ws.query_state(query, mapped_only=mapped_only),
-        badges=ws.query_badges(query),
+        badges=ws.query_badges(query) + ([f"TRÙNG {duplicate_of}"] if duplicate_of else []),
         blockers=[
             BlockerModel(code=b.code, message=b.message)
             for b in ws.query_blockers(query, mapped_only=mapped_only)
@@ -213,6 +229,7 @@ def _query_view(query: ws.RoundQuery, *, mapped_only: bool | None) -> QueryView:
 
 def _view(workspace: ws.Workspace) -> WorkspaceView:
     mapped_only, readable = _policy_flag()
+    peers = ws.duplicate_peers(workspace)
     return WorkspaceView(
         schema_version=ws.SCHEMA_VERSION,
         workspace_id=workspace.workspace_id,
@@ -222,7 +239,10 @@ def _view(workspace: ws.Workspace) -> WorkspaceView:
         revision=workspace.revision,
         operator=workspace.operator,
         config_snapshot=workspace.config_snapshot,
-        queries=[_query_view(q, mapped_only=mapped_only) for q in workspace.queries.values()],
+        queries=[
+            _query_view(q, mapped_only=mapped_only, duplicate_of=peers.get(q.query_id, ""))
+            for q in workspace.queries.values()
+        ],
         counts=ws.round_counts(workspace, mapped_only=mapped_only),
         freeze=workspace.freeze,
         submission=workspace.submission,
@@ -346,6 +366,10 @@ def create_query(workspace_id: str, request: QueryCreateRequest) -> WorkspaceVie
             detail="a TRAKE query needs at least one event — n_events is the tuple width "
             "every answer row must carry",
         )
+    if request.events_en and len(request.events_en) != len(request.events):
+        raise HTTPException(
+            status_code=422, detail="events_en must have the same event count as events"
+        )
     source = request.btc_source_text or request.search_text_vi
     replaced = query_id in workspace.queries
     query = ws.RoundQuery(
@@ -356,6 +380,7 @@ def create_query(workspace_id: str, request: QueryCreateRequest) -> WorkspaceVie
         search_text_vi=request.search_text_vi or source,
         search_text_en=request.search_text_en,
         events=list(request.events),
+        events_en=list(request.events_en),
         n_events=len(request.events) if request.query_type == "trake" else None,
     )
     workspace.queries[query_id] = query
@@ -400,8 +425,24 @@ def update_query(workspace_id: str, query_id: str, request: QueryUpdateRequest) 
             raise HTTPException(status_code=422, detail="a TRAKE query needs at least one event")
         if list(request.events) != list(query.events):
             changed.append(f"events (n_events {query.n_events} → {len(request.events)})")
+            if request.events_en is None and query.events_en:
+                query.events_en = []
+                changed.append("events_en cleared because the Vietnamese events changed")
         query.events = list(request.events)
         query.n_events = len(request.events)
+    if request.events_en is not None:
+        if query.query_type != "trake":
+            raise HTTPException(
+                status_code=422, detail=f"{query_id} is {query.query_type}, not TRAKE"
+            )
+        expected = len(request.events) if request.events is not None else len(query.events)
+        if request.events_en and len(request.events_en) != expected:
+            raise HTTPException(
+                status_code=422, detail="events_en must have the same event count as events"
+            )
+        if list(request.events_en) != list(query.events_en):
+            changed.append("events_en")
+            query.events_en = list(request.events_en)
     query.updated_at = _now()
     _save(workspace)
     if changed:
@@ -419,6 +460,104 @@ def update_query(workspace_id: str, query_id: str, request: QueryUpdateRequest) 
                 "reason": (query.search_text_en or query.search_text_vi)[:120],
             },
         )
+    return _view(workspace)
+
+
+@router.post(
+    "/workspace/{workspace_id}/query/{query_id}/copy-review/{source_query_id}",
+    response_model=WorkspaceView,
+)
+def copy_duplicate_review(workspace_id: str, query_id: str, source_query_id: str) -> WorkspaceView:
+    """Reuse an explicitly reviewed ranking for a whitespace-identical query."""
+    workspace = _load(workspace_id)
+    target = _query(workspace, query_id)
+    source = _query(workspace, source_query_id)
+    if query_id == source_query_id:
+        raise HTTPException(status_code=422, detail="source and target must be different queries")
+    if target.query_type != source.query_type or not ws.normalized_query_sha256(target):
+        raise HTTPException(status_code=422, detail="queries do not have the same typed prompt")
+    if ws.normalized_query_sha256(target) != ws.normalized_query_sha256(source):
+        raise HTTPException(
+            status_code=422, detail="queries are not whitespace-normalized duplicates"
+        )
+    if not source.locked or not source.human_review_confirmed or not source.slots:
+        raise HTTPException(
+            status_code=409,
+            detail=f"{source_query_id} has no completed human-reviewed ranking to copy",
+        )
+    if target.human_touched or target.human_review_confirmed or target.in_pack:
+        raise HTTPException(
+            status_code=409,
+            detail=f"{query_id} already has human work — refusing to overwrite it",
+        )
+
+    source_meta = deepcopy(source.search_meta)
+    profile = dict((source.lock or {}).get("profile") or source_meta.get("profile_used") or {})
+    arms = list(profile.get("arms") or [arm.get("name", "") for arm in source_meta.get("arms", [])])
+    query_vi = "\n".join(target.events) if target.query_type == "trake" else target.search_text_vi
+    query_en = (
+        "\n".join(target.events_en) if target.query_type == "trake" else target.search_text_en
+    )
+    copied_snapshot = snapshot_id(
+        query_id=target.query_id,
+        query_type=target.query_type,
+        query_vi=query_vi,
+        query_en=query_en,
+        arms=arms,
+        k=int(profile.get("k") or source_meta.get("k") or 0),
+        top=int(profile.get("top") or source_meta.get("top") or len(source.slots)),
+        chunking="duplicate-review-copy",
+    )
+    source_meta.update(
+        {
+            "snapshot_id": copied_snapshot,
+            "query_vi": query_vi,
+            "query_en": query_en,
+            "copied_from_duplicate": source_query_id,
+            "copied_at": _now(),
+        }
+    )
+    source_meta.pop("results", None)
+    target.search_meta = source_meta
+    target.search_state = source.search_state
+    target.search_error = ""
+    target.locked = True
+    target.lock = deepcopy(source.lock) or {}
+    target.lock.update(
+        {
+            "locked_at": _now(),
+            "snapshot_id": copied_snapshot,
+            "operator": workspace.operator,
+            "slots": len(source.slots),
+            "copied_from_duplicate": source_query_id,
+        }
+    )
+    target.slots = deepcopy(source.slots)
+    target.human_touched = True
+    # Copying saves the ordering work, but the target still needs one explicit
+    # REVIEWED click so the operator sees which query is being submitted.
+    target.human_review_confirmed = False
+    target.review_confirmed_at = ""
+    target.review_confirmed_by = ""
+    target.answer = ""
+    target.answer_confirmation = None
+    target.in_pack = False
+    target.packed_at = ""
+    target.updated_at = _now()
+    _save(workspace)
+    ws.append_ledger(
+        workspace_id,
+        {
+            "kind": "duplicate_review_copy",
+            "query_id": query_id,
+            "from": source_query_id,
+            "to": query_id,
+            "source": "human",
+            "reason": "whitespace-normalized SHA256 matched",
+            "snapshot_id": copied_snapshot,
+            "slots": len(source.slots),
+        },
+    )
     return _view(workspace)
 
 
@@ -560,6 +699,90 @@ def import_queries(workspace_id: str, request: ImportRequest) -> ImportResponse:
 # --------------------------------------------------------------------------
 
 
+@router.post("/search-in-video", response_model=AicWithinVideoResponse)
+def search_in_video(request: AicWithinVideoRequest) -> AicWithinVideoResponse:
+    """Rerank every official mapped keyframe of one selected video.
+
+    Text comes from the named workspace query.  This prevents a client from
+    searching one sentence and later recording the choice against a different
+    query identity.  The response is read-only; the explicit human choice goes
+    through the ordinary review-save route as ``within_video_search`` and is
+    therefore subject to the same mapped-provenance and review invalidation
+    gates as every other approval.
+    """
+    from backend.api.aic_routes import _result_item, get_service
+
+    if not VIDEO_ID_RE.match(request.video_id):
+        raise HTTPException(
+            status_code=422, detail=f"video_id {request.video_id!r} is not a video id"
+        )
+    workspace = _load(request.workspace_id)
+    query = _query(workspace, request.query_id)
+    if query.query_type == "trake":
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"{query.query_id} is TRAKE: within-video semantic search currently accepts "
+                "one KIS/Q&A search text, not an event sequence"
+            ),
+        )
+
+    service = get_service()
+    try:
+        outcome = service.search_within_video(
+            video_id=request.video_id,
+            query_vi=query.search_text_vi,
+            query_en=query.search_text_en,
+            arm_name=request.arm or None,
+            query_id=query.query_id,
+            chunking_override=request.chunking,
+            allow_nmt=request.allow_nmt,
+        )
+    except (ValueError, TranslationUnavailable) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    media = service.media()
+    results: list[AicWithinVideoItem] = []
+    for rank, candidate in enumerate(outcome.candidates, start=1):
+        item = _result_item(
+            service,
+            outcome.corpus_dir,
+            media,
+            rank=rank,
+            video_id=candidate.row.video_id,
+            frame_ids=[candidate.row.frame_idx],
+            score=candidate.score,
+            arms=[outcome.arm],
+            arm_ranks={outcome.arm: rank - 1},
+        )
+        results.append(
+            AicWithinVideoItem(
+                **item.model_dump(),
+                image_identity=f"{candidate.row.video_id}:{candidate.row.n}",
+            )
+        )
+
+    return AicWithinVideoResponse(
+        workspace_id=workspace.workspace_id,
+        query_id=query.query_id,
+        query_type=query.query_type,
+        video_id=outcome.video_id,
+        query_vi=outcome.query_vi,
+        query_en=outcome.query_en,
+        vector_text=outcome.vector_text,
+        vector_lang=outcome.vector_lang,
+        translation_source=outcome.translation_source,
+        arm=outcome.arm,
+        corpus_dir=outcome.corpus_dir,
+        candidate_count=len(results),
+        elapsed_ms=int(outcome.elapsed_s * 1000),
+        results=results,
+        warnings=outcome.warnings,
+    )
+
+
 @router.post("/workspace/{workspace_id}/query/{query_id}/search", response_model=WorkspaceView)
 def search_query(workspace_id: str, query_id: str, request: SearchQueryRequest) -> WorkspaceView:
     """Run the round's retrieval profile for one query and store what came back.
@@ -587,6 +810,9 @@ def search_query(workspace_id: str, query_id: str, request: SearchQueryRequest) 
     k = int(profile["k"])
     top = int(profile["top"])
     allow_nmt = bool(profile["allow_nmt"])
+    trake_prior_weight = 0.0
+    trake_fusion = "additive"
+    max_slots_per_video = None
     if request.advanced:
         # Every departure from the baseline is recorded on the query itself, so
         # a ranking produced this way carries the mark for the rest of its life
@@ -598,11 +824,22 @@ def search_query(workspace_id: str, query_id: str, request: SearchQueryRequest) 
         if request.top is not None:
             top = request.top
         allow_nmt = request.allow_nmt
+        trake_prior_weight = request.trake_prior_weight
+        trake_fusion = request.trake_fusion
+        max_slots_per_video = request.max_slots_per_video
         non_standard = (
             arms != list(profile["arms"])
             or k != int(profile["k"])
             or top != int(profile["top"])
             or allow_nmt != bool(profile["allow_nmt"])
+            or trake_prior_weight != 0.0
+            or trake_fusion != "additive"
+            or max_slots_per_video is not None
+        )
+    if query.query_type == "trake" and max_slots_per_video is not None:
+        raise HTTPException(
+            status_code=422,
+            detail="max_slots_per_video is a KIS/Q&A experiment, not a TRAKE setting",
         )
 
     payload = AicSearchRequest(
@@ -614,8 +851,12 @@ def search_query(workspace_id: str, query_id: str, request: SearchQueryRequest) 
         k=k,
         top=top,
         allow_nmt=allow_nmt,
-        events=list(query.events) if query.query_type == "trake" else [],
+        events_vi=list(query.events) if query.query_type == "trake" else [],
+        events_en=list(query.events_en) if query.query_type == "trake" else [],
         n_events=query.n_events if query.query_type == "trake" else None,
+        trake_prior_weight=trake_prior_weight,
+        trake_fusion=trake_fusion,
+        max_slots_per_video=max_slots_per_video,
     )
     try:
         response = aic_search(payload)
@@ -674,7 +915,15 @@ def search_query(workspace_id: str, query_id: str, request: SearchQueryRequest) 
         "warnings": list(response.warnings),
         "searched_at": _now(),
         "profile": profile,
-        "profile_used": {"arms": arms, "k": k, "top": top, "allow_nmt": allow_nmt},
+        "profile_used": {
+            "arms": arms,
+            "k": k,
+            "top": top,
+            "allow_nmt": allow_nmt,
+            "trake_prior_weight": trake_prior_weight,
+            "trake_fusion": trake_fusion,
+            "max_slots_per_video": max_slots_per_video,
+        },
         "non_standard": non_standard,
         "results": results,
     }
@@ -697,7 +946,7 @@ def search_query(workspace_id: str, query_id: str, request: SearchQueryRequest) 
 def _machine_key(slot: dict[str, Any]) -> tuple:
     machine = slot.get("machine") or {}
     return (
-        str(slot.get("video_id", "")),
+        str(machine.get("videoId") or slot.get("video_id", "")),
         machine.get("frameId"),
         tuple(machine.get("frameIds") or []),
     )
@@ -709,6 +958,41 @@ def _expected_machine_key(result: dict[str, Any]) -> tuple:
         result.get("frame_id"),
         tuple(result.get("frame_ids") or []),
     )
+
+
+_MAPPED_HUMAN_SOURCES = {"manual_injection", "within_video_search"}
+
+
+def _validate_mapped_human_slots(slots: list[dict[str, Any]]) -> None:
+    """Refuse client-authored mapped approvals that are not in the corpus."""
+    candidates = [
+        slot for slot in slots if str(slot.get("approvalSource", "")) in _MAPPED_HUMAN_SOURCES
+    ]
+    if not candidates:
+        return
+    from backend.api.aic_routes import get_service
+
+    service = get_service()
+    corpus_dir = service.default_corpus_dir()
+    for slot in candidates:
+        video_id = ws.export_video_id(slot)
+        frame_id = ws.export_frame_id(slot)
+        if service.frame_row(corpus_dir, video_id, frame_id) is None:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"{slot.get('approvalSource')}: {video_id}:{frame_id} is not an "
+                    "official mapped frame in the configured corpus"
+                ),
+            )
+        if slot.get("pickedFrame") or slot.get("pickedFrameIds"):
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"{slot.get('approvalSource')}: mapped approval must not carry "
+                    "decoded-frame provenance"
+                ),
+            )
 
 
 @router.post("/workspace/{workspace_id}/query/{query_id}/lock", response_model=WorkspaceView)
@@ -856,12 +1140,17 @@ def save_review(workspace_id: str, query_id: str, request: ReviewSaveRequest) ->
     query = _query(workspace, query_id)
     mapped_only, _ = _policy_flag()
     before = ws.query_state(query, mapped_only=mapped_only)
+    _validate_mapped_human_slots(list(request.slots))
     try:
         ws.save_review(query, list(request.slots), touched=request.kind != "reset")
     except ws.WorkspaceError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     after_blockers = ws.query_blockers(query, mapped_only=mapped_only)
-    if after_blockers:
+    if request.kind != "suggestion":
+        ws.invalidate_review_confirmation(
+            query, reason=f"{request.kind}: the reviewed ranking changed"
+        )
+    elif after_blockers:
         ws.invalidate_review_confirmation(
             query, reason=f"{after_blockers[0].code}: {after_blockers[0].message}"
         )
@@ -973,7 +1262,7 @@ def set_answer(workspace_id: str, query_id: str, request: AnswerRequest) -> Work
         rank1 = rows[0]
         query.answer_confirmation = {
             "answer": query.answer,
-            "video_id": str(rank1.get("video_id", "")),
+            "video_id": ws.export_video_id(rank1),
             "frame_id": ws.export_frame_id(rank1),
             "snapshot_id": str((query.lock or {}).get("snapshot_id", "")),
             "confirmed_at": _now(),
@@ -1123,15 +1412,13 @@ def _answers_for(query: ws.RoundQuery) -> list[Any]:
     """The scoring-model answers for one reviewed query, in submission order."""
     rows = ws.exportable_slots(query.slots)
     if query.query_type == "qa":
-        return [
-            QAAnswer(str(s.get("video_id", "")), ws.export_frame_id(s), query.answer) for s in rows
-        ]
+        return [QAAnswer(ws.export_video_id(s), ws.export_frame_id(s), query.answer) for s in rows]
     if query.query_type == "trake":
         return [
-            TrakeAnswer(str(s.get("video_id", "")), tuple(int(f) for f in s.get("frame_ids") or []))
+            TrakeAnswer(ws.export_video_id(s), tuple(int(f) for f in s.get("frame_ids") or []))
             for s in rows
         ]
-    return [KISAnswer(str(s.get("video_id", "")), ws.export_frame_id(s)) for s in rows]
+    return [KISAnswer(ws.export_video_id(s), ws.export_frame_id(s)) for s in rows]
 
 
 @router.post("/workspace/{workspace_id}/freeze", response_model=WorkspaceView)
@@ -1305,7 +1592,7 @@ def pack_workspace(workspace_id: str, request: PackSubmissionRequest) -> Workspa
                 "source_sha256": q.btc_source_sha256,
                 "answers": [
                     {
-                        "video_id": str(s.get("video_id", "")),
+                        "video_id": ws.export_video_id(s),
                         "frame_id": ws.export_frame_id(s),
                         "frame_ids": [int(f) for f in (s.get("frame_ids") or [])],
                         "answer_text": q.answer if q.query_type == "qa" else "",

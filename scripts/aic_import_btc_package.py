@@ -53,6 +53,7 @@ import re
 import sys
 import zipfile
 from pathlib import Path
+from typing import Callable
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
@@ -66,7 +67,7 @@ ensure_utf8_console()
 # Reused, not reimplemented: this is the same event-splitting logic the 2025
 # importer already validated against real BTC TRAKE bodies (E1:/E2:/... heads,
 # ``(?m)`` line-anchored so it does not fire on stray "E1:" inside prose).
-from scripts.aic_import_btc_real import _collapse, parse_events  # noqa: E402
+from scripts.aic_import_btc_real import parse_events  # noqa: E402
 
 #: BTC's filename convention: ``query-<id>-<type>.txt``, ``<id>`` unconstrained
 #: (round 1 alone has both bare numbers and phase-prefixed ones). Only the
@@ -103,7 +104,38 @@ def _load_entries(source: Path) -> list[tuple[str, bytes]]:
     return entries
 
 
-def build_rows(source: Path) -> list[dict]:
+Translator = Callable[[list[str]], list[str]]
+
+
+def _attach_translations(rows: list[dict], translator: Translator) -> None:
+    """Translate every query and TRAKE event in one model call, fail closed."""
+    texts: list[str] = []
+    destinations: list[tuple[dict, str, int | None]] = []
+    for row in rows:
+        texts.append(row["query_vi"])
+        destinations.append((row, "query_en", None))
+        for index, event in enumerate(row.get("events_vi", [])):
+            texts.append(event)
+            destinations.append((row, "events_en", index))
+
+    translated = translator(texts)
+    if len(translated) != len(texts):
+        raise SystemExit(
+            f"[import] translator returned {len(translated)} texts for {len(texts)} inputs"
+        )
+    cleaned = [str(text).strip() for text in translated]
+    missing = [index for index, text in enumerate(cleaned) if not text]
+    if missing:
+        raise SystemExit(f"[import] translator returned empty text at position(s) {missing[:5]}")
+
+    for text, (row, field, index) in zip(cleaned, destinations, strict=True):
+        if index is None:
+            row[field] = text
+        else:
+            row.setdefault(field, []).append(text)
+
+
+def build_rows(source: Path, *, translator: Translator | None = None) -> list[dict]:
     rows: list[dict] = []
     seen_stems: dict[str, str] = {}
     for filename, raw in _load_entries(source):
@@ -132,7 +164,9 @@ def build_rows(source: Path) -> list[dict]:
         row: dict = {
             "id": stem,
             "type": qtype,
-            "query_vi": _collapse(text),
+            # T6.1: preserve BTC's Vietnamese byte-for-byte after UTF-8 decode.
+            # Retrieval strips at its own boundary; the importer is evidence.
+            "query_vi": text,
             "raw": text,
             "source": filename,
             "source_sha256": hashlib.sha256(raw).hexdigest(),
@@ -141,7 +175,7 @@ def build_rows(source: Path) -> list[dict]:
         if qtype == "trake":
             context, events, labels = parse_events(text)
             if not events:
-                raise SystemExit(f"[import] {filename}: TRAKE file has no E<n>: event heads")
+                raise SystemExit(f"[import] {filename}: TRAKE file has no E<n> event heads")
             row["context_vi"] = context
             row["events_vi"] = events
             row["event_labels"] = labels
@@ -151,7 +185,19 @@ def build_rows(source: Path) -> list[dict]:
                     "kept verbatim, order is the order on the sheet"
                 ]
         rows.append(row)
+    if translator is not None:
+        _attach_translations(rows, translator)
     return rows
+
+
+def _translator(model: str, device: str, beams: int) -> Translator:
+    """Build the existing local translator only when ``--translate`` is set."""
+    from backend.aic.translate import BACKENDS, resolve_device
+
+    resolved = resolve_device(device)
+    backend = BACKENDS[model]
+    print(f"[import] translating with {model} on {resolved} ...", flush=True)
+    return lambda texts: backend(texts, resolved, beams)
 
 
 def main() -> int:
@@ -166,9 +212,22 @@ def main() -> int:
         help="query_id/type[/n_events] JSONL -- feeds --manifest on "
         "aic_pack_submission.py and validate_submission.py",
     )
+    parser.add_argument(
+        "--translate",
+        action="store_true",
+        help="translate query_vi and TRAKE events_vi with the existing local VI->EN model",
+    )
+    parser.add_argument("--translation-model", choices=("vinai", "nllb"), default="vinai")
+    parser.add_argument("--translation-device", default="auto", help="cuda | cpu | auto")
+    parser.add_argument("--translation-beams", type=int, default=5)
     args = parser.parse_args()
 
-    rows = build_rows(Path(args.source))
+    translator = (
+        _translator(args.translation_model, args.translation_device, args.translation_beams)
+        if args.translate
+        else None
+    )
+    rows = build_rows(Path(args.source), translator=translator)
 
     out_queries = Path(args.out_queries)
     out_queries.parent.mkdir(parents=True, exist_ok=True)

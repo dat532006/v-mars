@@ -10,6 +10,7 @@ never meets.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -19,6 +20,7 @@ from backend.aic import workspace as ws
 from backend.aic.corpus import Corpus, CorpusRow, save_corpus
 from backend.aic.service import AicSearchService, ArmSpec
 from backend.api import aic_routes
+from scripts.aic_import_btc_package import build_rows
 
 
 @pytest.fixture(autouse=True)
@@ -168,6 +170,26 @@ def test_the_ledger_is_append_only_across_saves(workspace_root) -> None:
     assert [e["kind"] for e in entries] == ["lock", "approval"]
 
 
+def test_duplicate_peers_use_whitespace_normalized_sha_and_natural_query_order() -> None:
+    workspace = ws.Workspace(workspace_id="ws-test", name="t")
+    workspace.queries = {
+        "query-p1-14-kis": ws.RoundQuery(
+            query_id="query-p1-14-kis", query_type="kis", btc_source_text="cảnh   giống nhau\n"
+        ),
+        "query-p1-8-kis": ws.RoundQuery(
+            query_id="query-p1-8-kis", query_type="kis", btc_source_text="cảnh giống nhau"
+        ),
+        "query-p1-9-qa": ws.RoundQuery(
+            query_id="query-p1-9-qa", query_type="qa", btc_source_text="cảnh giống nhau"
+        ),
+    }
+
+    assert ws.duplicate_peers(workspace) == {
+        "query-p1-8-kis": "query-p1-14-kis",
+        "query-p1-14-kis": "query-p1-8-kis",
+    }
+
+
 # --------------------------------------------------------------------------- #
 # machine immutability
 # --------------------------------------------------------------------------- #
@@ -181,6 +203,46 @@ def test_saving_a_reordered_list_is_allowed(workspace_root) -> None:
 
     assert [s["originalRank"] for s in query.slots] == [2, 1]
     assert query.human_touched is True
+
+
+def test_mapped_human_identity_keeps_machine_immutable_and_changes_export() -> None:
+    query = _locked_query(slots=[_slot(1, "V1", 10), _slot(2, "V2", 20)])
+    injected = {
+        **query.slots[1],
+        "approvedVideoId": "V9",
+        "approvedFrameId": 90,
+        "approvalSource": "manual_injection",
+        "frame_id": 90,
+        "frame_ids": [90],
+    }
+    reviewed = [injected, query.slots[0]]
+
+    ws.save_review(query, reviewed, touched=True)
+
+    assert ws.export_video_id(query.slots[0]) == "V9"
+    assert ws.export_frame_id(query.slots[0]) == 90
+    assert query.slots[0]["machine"]["frameId"] == 20
+
+
+def test_qa_confirmation_becomes_stale_when_mapped_injection_changes_rank1() -> None:
+    query = _locked_query(query_type="qa")
+    query.answer = "một"
+    query.answer_confirmation = {
+        "answer": "một",
+        "video_id": "L21_V001",
+        "frame_id": 100,
+        "snapshot_id": "snap-1",
+    }
+    query.slots[0].update(
+        {
+            "approvedVideoId": "L21_V002",
+            "approvedFrameId": 1000,
+            "approvalSource": "manual_injection",
+        }
+    )
+
+    assert ws.qa_status(query)[0] == "stale"
+    assert "rank 1 is now video L21_V002" in ws.qa_status(query)[1]
 
 
 def test_a_save_that_edits_a_machine_frame_is_refused_whole(workspace_root) -> None:
@@ -574,6 +636,7 @@ def test_config_publishes_the_round_policy_and_retrieval_profile(client) -> None
     assert body["retrieval_profile"]["arms"] == ["arm1", "arm3"]
     assert body["retrieval_profile"]["k"] == 3
     assert body["retrieval_profile"]["top"] == 100
+    assert body["retrieval_profile"]["max_slots_per_video"] is None
 
 
 def test_mapped_only_follows_the_environment_not_a_constant(client, monkeypatch) -> None:
@@ -589,6 +652,51 @@ def test_a_pasted_query_needs_no_file(client) -> None:
     assert query["state"] == ws.NOT_SEARCHED
     assert query["btc_source_text"] == "đàn hổ ở miền Nam"
     assert query["btc_source_sha256"]
+
+
+def test_search_in_video_is_bound_to_workspace_query_and_returns_all_mapped_rows(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+
+    response = client.post(
+        "/api/aic/search-in-video",
+        json={
+            "workspace_id": workspace_id,
+            "query_id": "query-p1-2-kis",
+            "video_id": "L21_V002",
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["workspace_id"] == workspace_id
+    assert body["query_id"] == "query-p1-2-kis"
+    assert body["video_id"] == "L21_V002"
+    assert body["candidate_count"] == len(body["results"]) == 30
+    assert {item["n"] for item in body["results"]} == set(range(1, 31))
+    assert all(item["video_id"] == "L21_V002" for item in body["results"])
+    assert all(item["official_mapped"] is True for item in body["results"])
+    assert all(item["provenance"] == "official_corpus_keyframe" for item in body["results"])
+    assert body["results"][0]["image_identity"] == "L21_V002:1"
+
+
+def test_search_in_video_refuses_text_not_owned_by_named_workspace_query(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+
+    response = client.post(
+        "/api/aic/search-in-video",
+        json={
+            "workspace_id": workspace_id,
+            "query_id": "different-query",
+            "video_id": "L21_V001",
+            "query_vi": "unbound text must not be accepted",
+        },
+    )
+
+    # Extra fields are ignored by Pydantic's compatibility default, but the
+    # missing authoritative query identity still fails closed.
+    assert response.status_code == 404
 
 
 def test_a_pasted_query_survives_a_backend_restart(client, tiny_corpus_dir) -> None:
@@ -761,6 +869,52 @@ def _search(client, workspace_id: str, query_id: str = "query-p1-2-kis") -> dict
     return client.post(f"/api/aic/workspace/{workspace_id}/query/{query_id}/search", json={}).json()
 
 
+def test_duplicate_badge_and_copy_reuse_the_reviewed_order(client) -> None:
+    workspace_id = _new_workspace(client)
+    prompt = "cùng một mô tả  có khoảng trắng"
+    for query_id, text in (
+        ("query-p1-8-kis", prompt),
+        ("query-p1-14-kis", "cùng một mô tả có khoảng trắng\n"),
+    ):
+        _paste(
+            client,
+            workspace_id,
+            query_id=query_id,
+            btc_source_text=text,
+            search_text_vi=text,
+            search_text_en="the same description",
+        )
+
+    view = client.get(f"/api/aic/workspace/{workspace_id}").json()
+    q8 = _query_of(view, "query-p1-8-kis")
+    q14 = _query_of(view, "query-p1-14-kis")
+    assert q8["duplicate_of"] == "query-p1-14-kis"
+    assert q14["duplicate_of"] == "query-p1-8-kis"
+    assert "TRÙNG query-p1-8-kis" in q14["badges"]
+
+    _search(client, workspace_id, "query-p1-8-kis")
+    _lock(client, workspace_id, "query-p1-8-kis")
+    confirmed = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-8-kis/confirm-review",
+        json={"confirmed": True},
+    )
+    assert confirmed.status_code == 200, confirmed.json()
+
+    copied = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-14-kis/copy-review/query-p1-8-kis"
+    )
+    assert copied.status_code == 200, copied.json()
+    source = _query_of(copied.json(), "query-p1-8-kis")
+    target = _query_of(copied.json(), "query-p1-14-kis")
+    assert target["slots"] == source["slots"]
+    assert target["human_review_confirmed"] is False
+    assert target["lock"]["copied_from_duplicate"] == "query-p1-8-kis"
+    assert target["lock"]["snapshot_id"] != source["lock"]["snapshot_id"]
+
+    ledger = client.get(f"/api/aic/workspace/{workspace_id}/ledger").json()["entries"]
+    assert ledger[-1]["kind"] == "duplicate_review_copy"
+
+
 def test_search_stores_the_machine_result_on_the_query(client) -> None:
     workspace_id = _new_workspace(client)
     _paste(client, workspace_id)
@@ -930,6 +1084,104 @@ def test_a_mutation_that_reopens_a_gate_sends_the_query_back_to_needs_review(cli
     assert any(b["code"] == "collision" for b in query["blockers"])
 
 
+def test_manual_injection_accepts_only_mapped_identity_and_records_ledger(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    _lock(client, workspace_id)
+    client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/confirm-review",
+        json={"confirmed": True},
+    )
+    current = client.get(f"/api/aic/workspace/{workspace_id}").json()
+    query = _query_of(current, "query-p1-2-kis")
+    slots = query["slots"]
+    carrier = {
+        **slots[-1],
+        "approvedVideoId": "L21_V002",
+        "approvedFrameId": 1725,
+        "approvalSource": "manual_injection",
+        "frame_id": 1725,
+        "frame_ids": [1725],
+    }
+    injected = [carrier, *slots[:-1]]
+
+    response = client.put(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/review",
+        json={
+            "slots": injected,
+            "kind": "manual_injection",
+            "rank": 1,
+            "source": "manual_injection",
+            "revision": current["revision"],
+        },
+    )
+
+    assert response.status_code == 200, response.json()
+    saved = _query_of(response.json(), "query-p1-2-kis")
+    assert saved["slots"][0]["approvalSource"] == "manual_injection"
+    assert saved["human_review_confirmed"] is False
+    entries = client.get(f"/api/aic/workspace/{workspace_id}/ledger").json()["entries"]
+    assert entries[-1]["kind"] == "manual_injection"
+    assert entries[-1]["source"] == "manual_injection"
+
+
+def test_within_video_choice_records_source_and_invalidates_review_confirmation(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    _lock(client, workspace_id)
+    client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/confirm-review",
+        json={"confirmed": True},
+    )
+    current = client.get(f"/api/aic/workspace/{workspace_id}").json()
+    slots = _query_of(current, "query-p1-2-kis")["slots"]
+    slots[0] = {
+        **slots[0],
+        "approvedVideoId": slots[0]["video_id"],
+        "approvedFrameId": slots[0]["frame_id"],
+        "approvalSource": "within_video_search",
+    }
+
+    response = client.put(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/review",
+        json={
+            "slots": slots,
+            "kind": "within_video_search",
+            "rank": 1,
+            "source": "within_video_search",
+            "revision": current["revision"],
+        },
+    )
+
+    assert response.status_code == 200, response.json()
+    saved = _query_of(response.json(), "query-p1-2-kis")
+    assert saved["slots"][0]["approvalSource"] == "within_video_search"
+    assert saved["human_review_confirmed"] is False
+    entries = client.get(f"/api/aic/workspace/{workspace_id}/ledger").json()["entries"]
+    assert entries[-1]["kind"] == "within_video_search"
+    assert entries[-1]["source"] == "within_video_search"
+
+    bad = [dict(slot) for slot in saved["slots"]]
+    bad[0] = {
+        **bad[0],
+        "approvedFrameId": int(bad[0]["approvedFrameId"]) + 1,
+        "frame_id": int(bad[0]["approvedFrameId"]) + 1,
+    }
+    rejected = client.put(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/review",
+        json={
+            "slots": bad,
+            "kind": "manual_injection",
+            "source": "manual_injection",
+            "revision": response.json()["revision"],
+        },
+    )
+    assert rejected.status_code == 422
+    assert "not an official mapped frame" in rejected.json()["detail"]
+
+
 def test_confirming_a_query_that_still_has_blockers_is_refused(client) -> None:
     workspace_id = _new_workspace(client)
     _paste(client, workspace_id, query_id="query-p1-19-qa", query_type="qa")
@@ -961,6 +1213,77 @@ def test_a_qa_answer_confirms_against_rank_1_identity(client) -> None:
     assert query["answer_confirmation"]["video_id"] == rank1["video_id"]
     assert query["answer_confirmation"]["frame_id"] == rank1["frame_id"]
     assert query["answer_confirmation"]["snapshot_id"] == query["lock"]["snapshot_id"]
+
+
+def test_qa_rank1_timeline_change_requires_reconfirm_before_pack(client) -> None:
+    """E2E 4: changing rank 1 makes Q&A stale until the human confirms again."""
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id, query_id="q9", query_type="qa")
+    service = aic_routes.get_service()
+    _expand_temporary_corpus_past_global_top(service)
+    _search(client, workspace_id, "q9")
+    _lock(client, workspace_id, "q9")
+    answered = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/q9/answer",
+        json={"answer": "hai câu thơ", "confirm": True},
+    )
+    assert answered.status_code == 200, answered.json()
+    confirmed = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/q9/confirm-review",
+        json={"confirmed": True},
+    )
+    assert confirmed.status_code == 200, confirmed.json()
+    current = confirmed.json()
+    slots = _query_of(current, "q9")["slots"]
+    occupied = {(slot["video_id"], slot["frame_id"]) for slot in slots}
+    video_id = slots[0]["video_id"]
+    target = next(
+        row
+        for row in service.video_rows(service.default_corpus_dir())[video_id]
+        if (video_id, row.frame_idx) not in occupied
+    )
+    slots[0] = {
+        **slots[0],
+        "approvedVideoId": video_id,
+        "approvedFrameId": target.frame_idx,
+        "approvalSource": "within_video_search",
+        "frame_id": target.frame_idx,
+        "frame_ids": [target.frame_idx],
+        "n": target.n,
+        "pts_time": target.pts_time,
+    }
+    changed = client.put(
+        f"/api/aic/workspace/{workspace_id}/query/q9/review",
+        json={
+            "slots": slots,
+            "kind": "within_video_search",
+            "rank": 1,
+            "source": "within_video_search",
+            "revision": current["revision"],
+        },
+    )
+    assert changed.status_code == 200, changed.json()
+    changed_query = _query_of(changed.json(), "q9")
+    assert changed_query["qa_status"] == "stale"
+    assert changed_query["human_review_confirmed"] is False
+
+    refused = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/q9/pack", json={"in_pack": True}
+    )
+    assert refused.status_code == 409
+
+    reconfirmed = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/q9/answer",
+        json={"confirm": True},
+    )
+    assert reconfirmed.status_code == 200, reconfirmed.json()
+    reviewed_again = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/q9/confirm-review",
+        json={"confirmed": True},
+    )
+    assert reviewed_again.status_code == 200, reviewed_again.json()
+    packed = client.post(f"/api/aic/workspace/{workspace_id}/query/q9/pack", json={"in_pack": True})
+    assert packed.status_code == 200, packed.json()
 
 
 def test_an_answer_over_the_official_ceiling_is_refused(client) -> None:
@@ -1055,6 +1378,29 @@ def test_an_advanced_search_marks_the_ranking_non_standard(client) -> None:
     assert "NON-STANDARD" in _query_of(locked, "query-p1-2-kis")["badges"]
 
 
+def test_video_cap_experiment_is_recorded_and_cannot_enter_official_pack(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    response = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/search",
+        json={"advanced": True, "max_slots_per_video": 3},
+    )
+
+    assert response.status_code == 200, response.json()
+    query = _query_of(response.json(), "query-p1-2-kis")
+    assert query["search_meta"]["non_standard"] is True
+    assert query["search_meta"]["profile_used"]["max_slots_per_video"] == 3
+    counts: dict[str, int] = {}
+    for item in query["search_meta"]["results"]:
+        counts[item["video_id"]] = counts.get(item["video_id"], 0) + 1
+    assert max(counts.values()) <= 3
+
+    locked = _lock(client, workspace_id)
+    locked_query = _query_of(locked, "query-p1-2-kis")
+    assert "NON-STANDARD" in locked_query["badges"]
+    assert any(blocker["code"] == "non_standard" for blocker in locked_query["blockers"])
+
+
 # --- freeze / pack --------------------------------------------------------- #
 
 
@@ -1074,6 +1420,7 @@ def one_query_round(tmp_path, monkeypatch):
     monkeypatch.setattr(aic_routes, "REPO_ROOT", tmp_path.resolve())
     monkeypatch.setattr(aic_routes, "OFFICIAL_MANIFEST", path)
     monkeypatch.setattr(aic_routes, "EXPECTED_QUERY_COUNT", 1)
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
     return path
 
 
@@ -1112,6 +1459,18 @@ def two_query_round(tmp_path, monkeypatch):
     monkeypatch.setattr(aic_routes, "OFFICIAL_MANIFEST", path)
     monkeypatch.setattr(aic_routes, "EXPECTED_QUERY_COUNT", 2)
     monkeypatch.setattr(aic_routes, "BTC_QUERY_FILES_DIR", str(files))
+    return path
+
+
+@pytest.fixture
+def one_query_pack_round(tmp_path, monkeypatch):
+    """Canonical query id plus isolated export root for an upload-ready E2E."""
+    path = tmp_path / "manifest-pack.jsonl"
+    path.write_text(json.dumps({"query_id": "q1", "type": "kis"}) + "\n", encoding="utf-8")
+    monkeypatch.setattr(aic_routes, "REPO_ROOT", tmp_path.resolve())
+    monkeypatch.setattr(aic_routes, "OFFICIAL_MANIFEST", path)
+    monkeypatch.setattr(aic_routes, "EXPECTED_QUERY_COUNT", 1)
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
     return path
 
 
@@ -1328,6 +1687,216 @@ def test_freeze_writes_the_reviewed_rows_and_hashes_them_server_side(
 
     assert official.sha256_file(Path(freeze["ranked_csv"])) == freeze["reviewed_sha256"]
     assert Path(freeze["freeze_json"]).exists()
+
+
+def _expand_temporary_corpus_past_global_top(service) -> None:
+    """Give one test's synthetic two-video corpus more than 100 official rows."""
+    corpus_path = next(iter(service.arms.values())).corpus_dir
+    rows = [
+        CorpusRow(
+            row=index,
+            video_id="L21_V001" if index < 120 else "L21_V002",
+            n=(index % 120) + 1,
+            frame_idx=1000 + (index % 120) * 25,
+            pts_time=float(index % 120),
+            shot_id=(index % 120) // 3,
+        )
+        for index in range(240)
+    ]
+    features = np.zeros((len(rows), 2), dtype=np.float32)
+    features[:, 0] = np.linspace(1.0, 0.2, len(rows))
+    save_corpus(Corpus(features=features, rows=rows), corpus_path)
+
+
+def _finish_reviewed_pack(client, workspace_id: str, query_id: str) -> dict:
+    confirmed = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/{query_id}/confirm-review",
+        json={"confirmed": True, "operator": "e2e"},
+    )
+    assert confirmed.status_code == 200, confirmed.json()
+    picked = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/{query_id}/pack",
+        json={"in_pack": True},
+    )
+    assert picked.status_code == 200, picked.json()
+    frozen = client.post(f"/api/aic/workspace/{workspace_id}/freeze", json={})
+    assert frozen.status_code == 200, frozen.json()
+    freeze = frozen.json()["freeze"]
+    packed = client.post(
+        f"/api/aic/workspace/{workspace_id}/pack",
+        json={
+            "expect_reviewed_sha256": freeze["reviewed_sha256"],
+            "require_complete": True,
+        },
+    )
+    assert packed.status_code == 200, packed.json()
+    return packed.json()["submission"]
+
+
+def test_normal_kis_import_translation_to_upload_ready_pack(client, tmp_path, monkeypatch) -> None:
+    """E2E 1: package import -> generated EN -> search/review/freeze/pack."""
+    source = tmp_path / "btc-package"
+    source.mkdir()
+    original_vi = "một người dẫn chương trình đứng trước bản tin\n"
+    (source / "query-p1-1-kis.txt").write_text(original_vi, encoding="utf-8", newline="")
+    imported = build_rows(source, translator=lambda texts: ["a news anchor" for _ in texts])
+    assert len(imported) == 1
+    row = imported[0]
+    assert row["query_vi"] == original_vi
+    assert row["query_en"] == "a news anchor"
+
+    from backend.aic.query_manifest import build_query_manifest
+
+    manifest = tmp_path / "manifest-imported.jsonl"
+    manifest.write_text(
+        "".join(
+            json.dumps(item, ensure_ascii=False, sort_keys=True) + "\n"
+            for item in build_query_manifest(source)
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(aic_routes, "REPO_ROOT", tmp_path.resolve())
+    monkeypatch.setattr(aic_routes, "OFFICIAL_MANIFEST", manifest)
+    monkeypatch.setattr(aic_routes, "EXPECTED_QUERY_COUNT", 1)
+    monkeypatch.setattr(aic_routes, "BTC_QUERY_FILES_DIR", str(source))
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+
+    workspace_id = _new_workspace(client)
+    _expand_temporary_corpus_past_global_top(aic_routes.get_service())
+    _paste(
+        client,
+        workspace_id,
+        query_id=row["id"],
+        btc_source_text=row["query_vi"],
+        search_text_vi=row["query_vi"],
+        search_text_en=row["query_en"],
+    )
+    _search(client, workspace_id, row["id"])
+    _lock(client, workspace_id, row["id"])
+    submission = _finish_reviewed_pack(client, workspace_id, row["id"])
+
+    assert submission["validator_valid"] is True
+    assert submission["ranked_valid"] is True
+    assert submission["upload_ready"] is True, submission
+
+
+def test_manual_mapped_rescue_reaches_valid_upload_ready_pack(client, one_query_pack_round) -> None:
+    """E2E 2: locator -> official snap -> manual injection -> valid pack."""
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id, query_id="q1")
+    service = aic_routes.get_service()
+    _expand_temporary_corpus_past_global_top(service)
+    _search(client, workspace_id, "q1")
+    locked = _lock(client, workspace_id, "q1")
+    slots = _query_of(locked, "q1")["slots"]
+    global_identities = {(slot["video_id"], slot["frame_id"]) for slot in slots}
+    selected_video = slots[0]["video_id"]
+    official_rows = service.video_rows(service.default_corpus_dir())[selected_video]
+    target = next(
+        row for row in official_rows if (row.video_id, row.frame_idx) not in global_identities
+    )
+
+    preview = client.get(
+        f"/api/aic/mapped-preview/{selected_video}",
+        params={"timestamp": target.pts_time},
+    )
+    assert preview.status_code == 200, preview.json()
+    mapped = preview.json()["data"]
+    assert mapped["official_mapped"] is True
+    assert mapped["snapped_frame_idx"] == target.frame_idx
+
+    carrier = {
+        **slots[-1],
+        "approvedVideoId": selected_video,
+        "approvedFrameId": target.frame_idx,
+        "approvalSource": "manual_injection",
+        "frame_id": target.frame_idx,
+        "frame_ids": [target.frame_idx],
+        "n": mapped["target"]["n"],
+        "pts_time": mapped["target"]["pts_time"],
+        "keyframe_path": mapped["target"]["keyframe_path"],
+        "keyframe_url": mapped["target"]["keyframe_url"],
+        "keyframe_available": mapped["target"]["keyframe_available"],
+    }
+    injected = [carrier, *slots[:-1]]
+    reviewed = client.put(
+        f"/api/aic/workspace/{workspace_id}/query/q1/review",
+        json={
+            "slots": injected,
+            "kind": "manual_injection",
+            "rank": 1,
+            "source": "manual_injection",
+            "revision": locked["revision"],
+        },
+    )
+    assert reviewed.status_code == 200, reviewed.json()
+
+    submission = _finish_reviewed_pack(client, workspace_id, "q1")
+    assert submission["validator_valid"] is True
+    assert submission["ranked_valid"] is True
+    assert submission["upload_ready"] is True
+    assert Path(submission["zip_path"]).exists()
+
+
+def test_within_video_rescue_reaches_valid_upload_ready_pack(client, one_query_pack_round) -> None:
+    """E2E 3: a frame outside global survivors can still become official bytes."""
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id, query_id="q1")
+    # This test needs more official frames than the global submission ceiling.
+    # Expand only this test's temporary corpus before its first load.
+    service = aic_routes.get_service()
+    _expand_temporary_corpus_past_global_top(service)
+    _search(client, workspace_id, "q1")
+    locked = _lock(client, workspace_id, "q1")
+    query = _query_of(locked, "q1")
+    slots = query["slots"]
+    global_identities = {(slot["video_id"], slot["frame_id"]) for slot in slots}
+    selected_video = slots[0]["video_id"]
+
+    local = client.post(
+        "/api/aic/search-in-video",
+        json={
+            "workspace_id": workspace_id,
+            "query_id": "q1",
+            "video_id": selected_video,
+        },
+    )
+    assert local.status_code == 200, local.json()
+    candidate = next(
+        item
+        for item in local.json()["results"]
+        if (item["video_id"], item["frame_id"]) not in global_identities
+    )
+
+    slots[0] = {
+        **slots[0],
+        "approvedVideoId": candidate["video_id"],
+        "approvedFrameId": candidate["frame_id"],
+        "approvalSource": "within_video_search",
+        "frame_id": candidate["frame_id"],
+        "frame_ids": [candidate["frame_id"]],
+        "n": candidate["n"],
+        "pts_time": candidate["pts_time"],
+        "keyframe_path": candidate["keyframe_path"],
+        "keyframe_url": candidate["keyframe_url"],
+        "keyframe_available": candidate["keyframe_available"],
+    }
+    reviewed = client.put(
+        f"/api/aic/workspace/{workspace_id}/query/q1/review",
+        json={
+            "slots": slots,
+            "kind": "within_video_search",
+            "rank": 1,
+            "source": "within_video_search",
+            "revision": locked["revision"],
+        },
+    )
+    assert reviewed.status_code == 200, reviewed.json()
+    submission = _finish_reviewed_pack(client, workspace_id, "q1")
+    assert submission["validator_valid"] is True
+    assert submission["ranked_valid"] is True
+    assert submission["upload_ready"] is True
+    assert Path(submission["zip_path"]).exists()
 
 
 def test_pack_refuses_a_sha_that_is_not_the_frozen_one(client, one_query_round) -> None:

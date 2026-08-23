@@ -169,7 +169,9 @@ AIC_RANKED_CSV_MAX_SLOTS = 100
 DECODED_FRAME_WARNING = "is a decoded (non-keyframe) frame_id"
 
 
-def load_query_manifest(path: str | Path) -> dict[str, dict[str, Any]]:
+def load_query_manifest(
+    path: str | Path, *, allow_unresolved: bool = False
+) -> dict[str, dict[str, Any]]:
     """Load a JSONL query manifest: one ``{query_id, type, n_events?}`` per line.
 
     ``type`` is ``kis`` | ``qa`` | ``trake``. ``n_events`` is required for TRAKE
@@ -189,10 +191,20 @@ def load_query_manifest(path: str | Path) -> dict[str, dict[str, Any]]:
             if qtype not in {"kis", "qa", "trake"}:
                 raise ValueError(f"{path}:{line_no}: unknown query type {qtype!r}")
             if qtype == "trake" and data.get("n_events") is None:
-                raise ValueError(f"{path}:{line_no}: trake query {qid!r} needs n_events")
+                status = data.get("n_events_status")
+                if not allow_unresolved or status != "unresolved":
+                    raise ValueError(
+                        f"{path}:{line_no}: trake query {qid!r} has unresolved n_events; "
+                        "official validation must stop until BTC/human resolves it"
+                    )
             if qid in manifest:
                 raise ValueError(f"{path}:{line_no}: duplicate query_id {qid!r}")
-            manifest[qid] = {"type": qtype, "n_events": data.get("n_events")}
+            manifest[qid] = {
+                "type": qtype,
+                "n_events": data.get("n_events"),
+                "n_events_status": data.get("n_events_status"),
+                "observed_n_events": data.get("observed_n_events"),
+            }
     return manifest
 
 
@@ -610,7 +622,15 @@ def _check_type_and_corpus(
         qtype = spec["type"]
         if qtype == "trake":
             n_events = spec["n_events"]
-            if n_events is not None and len(frame_ids) != n_events:
+            if n_events is None:
+                errors.append(
+                    {
+                        "row": row_no,
+                        "field": "frame_id",
+                        "message": f"{qid}: trake n_events is unresolved; official validation must stop",
+                    }
+                )
+            elif len(frame_ids) != n_events:
                 errors.append(
                     {
                         "row": row_no,
@@ -1067,6 +1087,15 @@ def validate_official_submission(
                         }
                     )
                 expected_events = entry.get("n_events")
+                if qtype == "trake" and expected_events is None:
+                    errors.append(
+                        {
+                            "row": 0,
+                            "field": name,
+                            "message": f"{query_id}: trake n_events is unresolved; "
+                            "official validation must stop",
+                        }
+                    )
 
         for idx, row in enumerate(rows, start=1):
             video = row[0].strip() if row else ""
@@ -1265,6 +1294,17 @@ def main() -> None:
         help="aic_ranked_csv only: JSONL {query_id, type, n_events?} enabling "
         "coverage + per-type (empty-qa / trake-cardinality) checks",
     )
+    manifest_mode = parser.add_mutually_exclusive_group()
+    manifest_mode.add_argument(
+        "--require-manifest",
+        action="store_true",
+        help="require --query-manifest; official_zip does this by default",
+    )
+    manifest_mode.add_argument(
+        "--diagnostic-no-manifest",
+        action="store_true",
+        help="official_zip only: run format diagnostics without claiming official validation",
+    )
     parser.add_argument(
         "--corpus-dir",
         help="aic_ranked_csv only: built corpus to check video_id membership",
@@ -1331,6 +1371,8 @@ def main() -> None:
     aic_only_flags = {
         "--query-files": args.query_files is not None,
         "--query-manifest": args.query_manifest is not None,
+        "--require-manifest": args.require_manifest,
+        "--diagnostic-no-manifest": args.diagnostic_no_manifest,
         "--corpus-dir": args.corpus_dir is not None,
         "--mapped-only": args.mapped_only,
         "--allow-decoded-frames": args.allow_decoded_frames,
@@ -1349,7 +1391,15 @@ def main() -> None:
         used = [
             flag
             for flag, enabled in aic_only_flags.items()
-            if enabled and flag not in {"--query-manifest", "--allow-partial", "--query-files"}
+            if enabled
+            and flag
+            not in {
+                "--query-manifest",
+                "--require-manifest",
+                "--diagnostic-no-manifest",
+                "--allow-partial",
+                "--query-files",
+            }
         ]
         if used:
             parser.error(f"{', '.join(used)} not valid with --format official_zip")
@@ -1358,6 +1408,8 @@ def main() -> None:
             parser.error("--allow-partial only valid with --format official_zip")
         if args.query_files:
             parser.error("--query-files only valid with --format official_zip")
+        if args.diagnostic_no_manifest:
+            parser.error("--diagnostic-no-manifest only valid with --format official_zip")
     if args.mapped_only and not args.corpus_dir:
         parser.error("--mapped-only requires --corpus-dir")
     if args.allow_decoded_frames and not (args.mapped_only or args.prequal):
@@ -1371,11 +1423,19 @@ def main() -> None:
             parser.error("--prequal requires --query-manifest")
         if not args.corpus_dir:
             parser.error("--prequal requires --corpus-dir")
+    require_manifest = args.require_manifest or (
+        args.format == "official_zip" and not args.diagnostic_no_manifest
+    )
+    if require_manifest and not args.query_manifest:
+        parser.error("official validation requires --query-manifest")
 
     print(f"[validate] Checking: {args.file} (format: {args.format})")
     result: dict[str, Any]
     if args.format == "official_zip":
-        manifest = load_query_manifest(args.query_manifest) if args.query_manifest else None
+        try:
+            manifest = load_query_manifest(args.query_manifest) if args.query_manifest else None
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            parser.error(str(exc))
         try:
             btc_names = load_btc_query_files(args.query_files) if args.query_files else None
         except ValueError as exc:
@@ -1387,7 +1447,10 @@ def main() -> None:
             btc_names=btc_names,
         )
     elif args.format == "aic_ranked_csv":
-        manifest = load_query_manifest(args.query_manifest) if args.query_manifest else None
+        try:
+            manifest = load_query_manifest(args.query_manifest) if args.query_manifest else None
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            parser.error(str(exc))
         if args.prequal:
             result = validate_aic_prequal_csv(
                 args.file,

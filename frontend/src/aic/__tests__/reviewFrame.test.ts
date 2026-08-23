@@ -23,10 +23,13 @@ import {
   approvalCounts,
   approveDecodedFrame,
   approveGroupFrame,
+  approveMappedFrame,
   approveOriginal,
   approveSuggested,
   centerMovesFor,
   exportFrameId,
+  exportVideoId,
+  injectMappedFrame,
   isReviewSlot,
   loadMachineSlots,
   machineFrameId,
@@ -61,7 +64,13 @@ function result(overrides: Partial<AicResultItem> = {}): AicResultItem {
 function q8(): OperatorSlot[] {
   return loadMachineSlots([
     result({ rank: 1, frame_id: 2986, frame_ids: [2986] }),
-    result({ rank: 2, frame_id: 3010, frame_ids: [3010], n: 121, pts_time: 120.4 }),
+    result({
+      rank: 2,
+      frame_id: 3010,
+      frame_ids: [3010],
+      n: 121,
+      pts_time: 120.4,
+    }),
   ]);
 }
 
@@ -96,17 +105,76 @@ describe("loading a pinned ranking", () => {
   });
 
   it("leaves a legacy slot alone — no machine record, `frame_id` is the answer", () => {
-    const legacy: OperatorSlot = { ...result(), originalRank: 1, removed: false };
+    const legacy: OperatorSlot = {
+      ...result(),
+      originalRank: 1,
+      removed: false,
+    };
     assert.equal(isReviewSlot(legacy), false);
     assert.equal(machineFrameId(legacy), null);
     assert.equal(exportFrameId(legacy), 2986);
   });
 });
 
+describe("official mapped manual injection", () => {
+  it("inserts at rank 1, preserves list size, and leaves every machine record intact", () => {
+    const before = loadMachineSlots([
+      result({ rank: 1, video_id: "L1_V001", frame_id: 100, frame_ids: [100] }),
+      result({ rank: 2, video_id: "L1_V002", frame_id: 200, frame_ids: [200] }),
+      result({ rank: 3, video_id: "L1_V003", frame_id: 300, frame_ids: [300] }),
+    ]);
+
+    const after = injectMappedFrame(before, 0, "L9_V009", 999, {
+      n: 77,
+      ptsTime: 12.5,
+      keyframeUrl: "/api/aic/keyframe/L9_V009/77",
+    });
+
+    assert.equal(after.length, before.length);
+    assert.deepEqual(
+      after.map((slot) => slot.originalRank),
+      [3, 1, 2],
+    );
+    assert.equal(after[0].machine?.frameId, 300);
+    assert.equal(exportVideoId(after[0]), "L9_V009");
+    assert.equal(exportFrameId(after[0]), 999);
+    assert.equal(after[0].approvalSource, "manual_injection");
+    assert.equal(after[0].pickedFrame, undefined);
+  });
+
+  it("records a within-video choice without reordering or mutating machine identity", () => {
+    const before = loadMachineSlots([
+      result({ rank: 1, video_id: "L1_V001", frame_id: 100, frame_ids: [100] }),
+      result({ rank: 2, video_id: "L1_V002", frame_id: 200, frame_ids: [200] }),
+    ]);
+
+    const after = approveMappedFrame(
+      before,
+      1,
+      "L1_V002",
+      225,
+      { n: 8, ptsTime: 9.5, keyframePath: "Keyframes/L1_V002/008.jpg" },
+      "within_video_search",
+    );
+
+    assert.deepEqual(
+      after.map((slot) => slot.originalRank),
+      [1, 2],
+    );
+    assert.equal(after[1].machine?.frameId, 200);
+    assert.equal(exportFrameId(after[1]), 225);
+    assert.equal(after[1].approvalSource, "within_video_search");
+    assert.equal(approvalCounts(after).bySource.within_video_search, 1);
+  });
+});
+
 describe("Case A — loading suggestions changes nothing that gets exported", () => {
   it("records the suggestion and moves no frame at all", () => {
     const before = q8();
-    const { slots, applied, mismatched } = applyCenterSuggestions(before, q8Moves());
+    const { slots, applied, mismatched } = applyCenterSuggestions(
+      before,
+      q8Moves(),
+    );
 
     assert.equal(applied, 2);
     assert.equal(mismatched, 0);
@@ -218,7 +286,9 @@ describe("Case D — group reassignment", () => {
   it("refuses an index outside the list, and a slot with no machine record", () => {
     const slots = q8();
     assert.equal(approveGroupFrame(slots, 9, 2986), slots);
-    const legacy: OperatorSlot[] = [{ ...result(), originalRank: 1, removed: false }];
+    const legacy: OperatorSlot[] = [
+      { ...result(), originalRank: 1, removed: false },
+    ];
     assert.equal(approveGroupFrame(legacy, 0, 2986), legacy);
   });
 });
@@ -231,7 +301,11 @@ describe("Case E — q8 regression", () => {
     after = approveGroupFrame(after, 1, 2986);
 
     assert.deepEqual(after.map(exportFrameId), [3010, 2986]);
-    assert.equal(new Set(after.map(exportFrameId)).size, 2, "still a duplicate");
+    assert.equal(
+      new Set(after.map(exportFrameId)).size,
+      2,
+      "still a duplicate",
+    );
     // Machine frames are exactly what retrieval said, both of them.
     assert.deepEqual(after.map(machineFrameId), [2986, 3010]);
     assert.deepEqual(
@@ -247,7 +321,10 @@ describe("Case E — q8 regression", () => {
 describe("machine immutability", () => {
   const actions: [string, (slots: OperatorSlot[]) => OperatorSlot[]][] = [
     ["approve original", (s) => approveOriginal(s, 0)],
-    ["approve suggested", (s) => approveSuggested(applyCenterSuggestions(s, q8Moves()).slots, 0)],
+    [
+      "approve suggested",
+      (s) => approveSuggested(applyCenterSuggestions(s, q8Moves()).slots, 0),
+    ],
     ["group reassignment", (s) => approveGroupFrame(s, 0, 3050)],
     ["decoded pick", (s) => approveDecodedFrame(s, 0, 3017)],
     ["unapprove", (s) => unapprove(approveGroupFrame(s, 0, 3050), 0)],
@@ -367,7 +444,10 @@ describe("suggested-frame metadata", () => {
 
   it("is recorded with the suggestion, keyed by video and frame", () => {
     const { slots } = applyCenterSuggestions(q8(), q8Moves(), meta);
-    assert.equal(slots[0].centerSuggestedMeta?.keyframeUrl, "/api/aic/keyframe/L30_V017/62");
+    assert.equal(
+      slots[0].centerSuggestedMeta?.keyframeUrl,
+      "/api/aic/keyframe/L30_V017/62",
+    );
     assert.equal(slots[0].centerSuggestedMeta?.n, 62);
     // Both rows are sent to the same picture, so both get the same record —
     // which is the whole reason they are about to be a collision group.
@@ -393,7 +473,11 @@ describe("suggested-frame metadata", () => {
     assert.equal(after[0].pts_time, 120.4);
     assert.equal(after[0].keyframe_url, "/api/aic/keyframe/L30_V017/62");
     assert.equal(after[0].keyframe_available, true);
-    assert.equal(after[0].machine?.n, 120, "the engine's own record is untouched");
+    assert.equal(
+      after[0].machine?.n,
+      120,
+      "the engine's own record is untouched",
+    );
   });
 
   it("is overridden by metadata the caller passes explicitly", () => {

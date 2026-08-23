@@ -91,20 +91,11 @@ def _default_decoded_log(submission: Path) -> Path | None:
 
 def load_manifest(path: Path) -> dict[str, str]:
     """Read ``{"query_id": ..., "type": ...}`` lines into a query_id -> type map."""
-    types: dict[str, str] = {}
-    with path.open(encoding="utf-8") as handle:
-        for lineno, line in enumerate(handle, start=1):
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                record = json.loads(line)
-            except json.JSONDecodeError as exc:
-                raise SystemExit(f"{path}:{lineno}: bad JSON: {exc}") from exc
-            try:
-                types[record["query_id"]] = record["type"]
-            except KeyError as exc:
-                raise SystemExit(f"{path}:{lineno}: missing key {exc}") from exc
+    try:
+        specs = load_query_manifest(path)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        raise SystemExit(str(exc)) from exc
+    types = {query_id: str(spec["type"]) for query_id, spec in specs.items()}
     if not types:
         raise SystemExit(f"{path}: manifest is empty")
     return types

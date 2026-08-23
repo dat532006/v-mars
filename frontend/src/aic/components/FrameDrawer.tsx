@@ -22,25 +22,52 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { aicAssetUrl, aicFilmstrip, aicFrame } from "../api";
-import type { AicFilmstrip, AicFrameContext, OperatorSlot } from "../types";
-import { exportFrameId } from "../reviewFrame";
+import {
+  aicAssetUrl,
+  aicFilmstrip,
+  aicFrame,
+  aicMappedPreview,
+  aicSearchInVideo,
+  type MappedLocator,
+} from "../api";
+import { parseTimestamp } from "../mappedRescue";
+import { exportFrameId, exportVideoId, type FrameMeta } from "../reviewFrame";
+import type {
+  AicFilmstrip,
+  AicFrameContext,
+  AicMappedPreview,
+  AicWithinVideoResponse,
+  OperatorSlot,
+} from "../types";
 import { BlockedButton, Icon } from "./ConsoleBits";
 import { ICONS } from "./icons";
 
-const FILMSTRIP_RADIUS_S = 2.0;
-
 export interface FrameDrawerProps {
+  workspaceId: string;
+  queryId: string;
   slot: OperatorSlot;
   index: number;
   /** Frames other members of this slot's collision group have vacated. */
   groupCandidates: { frameId: number; fromRank: number; keyframeUrl: string }[];
   /** `true` blocks decoded picks; `null` means the policy is unknown — also blocks. */
   mappedOnly: boolean | null;
+  slotCount: number;
   onApproveOriginal: (index: number) => void;
   onApproveSuggested: (index: number) => void;
   onApproveGroupFrame: (index: number, frameId: number) => void;
   onPickDecoded: (index: number, frameId: number, eventIndex: number) => void;
+  onInjectMapped: (
+    videoId: string,
+    frameId: number,
+    destination: number,
+    meta: FrameMeta,
+  ) => void;
+  onApproveWithinVideo: (
+    index: number,
+    videoId: string,
+    frameId: number,
+    meta: FrameMeta,
+  ) => void;
   onUnapprove: (index: number) => void;
   onReason: (reason: string) => void;
   /** TRAKE: which moment of the tuple a pick replaces. */
@@ -49,14 +76,19 @@ export interface FrameDrawerProps {
 }
 
 export default function FrameDrawer({
+  workspaceId,
+  queryId,
   slot,
   index,
   groupCandidates,
   mappedOnly,
+  slotCount,
   onApproveOriginal,
   onApproveSuggested,
   onApproveGroupFrame,
   onPickDecoded,
+  onInjectMapped,
+  onApproveWithinVideo,
   onUnapprove,
   onReason,
   eventIndex,
@@ -70,23 +102,50 @@ export default function FrameDrawer({
    * on the wrong row. Keyed state cannot: what does not match the row on screen
    * simply is not shown.
    */
-  const [context, setContext] = useState<{ key: string; data: AicFrameContext | null }>({
+  const [context, setContext] = useState<{
+    key: string;
+    data: AicFrameContext | null;
+  }>({
     key: "",
     data: null,
   });
-  const [strip, setStrip] = useState<{ key: string; data: AicFilmstrip | null; error: string }>({
+  const [strip, setStrip] = useState<{
+    key: string;
+    data: AicFilmstrip | null;
+    error: string;
+  }>({
     key: "",
     data: null,
     error: "",
   });
   const [stripLoading, setStripLoading] = useState("");
   const [reason, setReason] = useState("");
+  const [stripRadius, setStripRadius] = useState(2);
+  const [rescueVideo, setRescueVideo] = useState("");
+  const [rescueMode, setRescueMode] = useState<
+    "timestamp" | "keyframe_n" | "frame_idx"
+  >("timestamp");
+  const [rescueTime, setRescueTime] = useState("");
+  const [destination, setDestination] = useState("1");
+  const [mappedPreview, setMappedPreview] = useState<AicMappedPreview | null>(
+    null,
+  );
+  const [mappedBusy, setMappedBusy] = useState(false);
+  const [mappedError, setMappedError] = useState("");
+  const [timeline, setTimeline] = useState<{
+    key: string;
+    data: AicWithinVideoResponse | null;
+    error: string;
+  }>({ key: "", data: null, error: "" });
+  const [timelineBusy, setTimelineBusy] = useState("");
+  const [timelineOrder, setTimelineOrder] = useState<"score" | "time">("score");
 
-  const key = `${slot.video_id}:${slot.frame_id}`;
+  const activeVideo = exportVideoId(slot);
+  const key = `${activeVideo}:${slot.frame_id}`;
 
   useEffect(() => {
     let cancelled = false;
-    aicFrame(slot.video_id, slot.frame_id, 4)
+    aicFrame(activeVideo, slot.frame_id, 4)
       .then((data) => {
         if (!cancelled) setContext({ key, data });
       })
@@ -96,26 +155,99 @@ export default function FrameDrawer({
     return () => {
       cancelled = true;
     };
-  }, [key, slot.video_id, slot.frame_id]);
+  }, [key, activeVideo, slot.frame_id]);
 
   // The filmstrip opens the video and seeks, so it is asked for on demand
   // rather than on every focus move.
   const loadStrip = useCallback(async () => {
     setStripLoading(key);
     try {
-      const data = await aicFilmstrip(slot.video_id, slot.frame_id, FILMSTRIP_RADIUS_S);
+      const data = await aicFilmstrip(
+        exportVideoId(slot),
+        slot.frame_id,
+        stripRadius,
+      );
       setStrip({ key, data, error: "" });
     } catch (err) {
-      setStrip({ key, data: null, error: (err as Error)?.message ?? "filmstrip failed" });
+      setStrip({
+        key,
+        data: null,
+        error: (err as Error)?.message ?? "filmstrip failed",
+      });
     } finally {
       setStripLoading("");
     }
-  }, [key, slot.video_id, slot.frame_id]);
+  }, [key, slot, stripRadius]);
+
+  const previewMapped = useCallback(async () => {
+    let locator: MappedLocator | null = null;
+    if (rescueMode === "timestamp") {
+      const timestamp = parseTimestamp(rescueTime);
+      if (timestamp !== null) locator = { timestamp };
+    } else {
+      const value = Number(rescueTime);
+      if (
+        Number.isInteger(value) &&
+        value >= (rescueMode === "keyframe_n" ? 1 : 0)
+      ) {
+        locator =
+          rescueMode === "keyframe_n"
+            ? { keyframe_n: value }
+            : { frame_idx: value };
+      }
+    }
+    if (!rescueVideo.trim() || locator === null) {
+      setMappedError(
+        "Nhập video_id và locator hợp lệ; timestamp nhận giây, mm:ss hoặc hh:mm:ss.",
+      );
+      setMappedPreview(null);
+      return;
+    }
+    setMappedBusy(true);
+    setMappedError("");
+    try {
+      setMappedPreview(await aicMappedPreview(rescueVideo.trim(), locator, 2));
+    } catch (err) {
+      setMappedPreview(null);
+      setMappedError((err as Error)?.message ?? "mapped preview failed");
+    } finally {
+      setMappedBusy(false);
+    }
+  }, [rescueMode, rescueTime, rescueVideo]);
+
+  const timelineKey = `${workspaceId}:${queryId}:${activeVideo}`;
+  const openTimeline = useCallback(async () => {
+    setTimelineBusy(timelineKey);
+    try {
+      const data = await aicSearchInVideo(workspaceId, queryId, activeVideo);
+      setTimeline({ key: timelineKey, data, error: "" });
+    } catch (err) {
+      setTimeline({
+        key: timelineKey,
+        data: null,
+        error: (err as Error)?.message ?? "within-video search failed",
+      });
+    } finally {
+      setTimelineBusy("");
+    }
+  }, [activeVideo, queryId, timelineKey, workspaceId]);
 
   const frameContext = context.key === key ? context.data : null;
   const filmstrip = strip.key === key ? strip.data : null;
   const filmstripError = strip.key === key ? strip.error : "";
   const loading = stripLoading === key;
+  const timelineData = timeline.key === timelineKey ? timeline.data : null;
+  const timelineError = timeline.key === timelineKey ? timeline.error : "";
+  const searchingTimeline = timelineBusy === timelineKey;
+  const timelineResults = timelineData
+    ? [...timelineData.results].sort((left, right) =>
+        timelineOrder === "score"
+          ? left.rank - right.rank
+          : (left.pts_time ?? Number.POSITIVE_INFINITY) -
+              (right.pts_time ?? Number.POSITIVE_INFINITY) ||
+            (left.n ?? 0) - (right.n ?? 0),
+      )
+    : [];
 
   const machine = slot.machine;
   const suggested = slot.centerSuggestedFrameId;
@@ -141,12 +273,15 @@ export default function FrameDrawer({
   );
 
   return (
-    <div className="aic-drawer" style={{ display: "flex", gap: 16, height: 260 }}>
+    <div
+      className="aic-drawer"
+      style={{ display: "flex", gap: 16, minHeight: 260 }}
+    >
       <div style={{ flex: "none", width: 320 }}>
         {slot.keyframe_url ? (
           <img
             src={aicAssetUrl(slot.keyframe_url)}
-            alt={`${slot.video_id} frame ${submitted}`}
+            alt={`${exportVideoId(slot)} frame ${submitted}`}
             style={{
               width: 320,
               aspectRatio: "16 / 9",
@@ -177,23 +312,49 @@ export default function FrameDrawer({
             </span>
           </div>
         )}
-        <div className="mono" style={{ fontSize: 11, marginTop: 6, color: "var(--color-accent-100)" }}>
-          A {submitted} · {slot.video_id}
+        <div
+          className="mono"
+          style={{
+            fontSize: 11,
+            marginTop: 6,
+            color: "var(--color-accent-100)",
+          }}
+        >
+          A {submitted} · {exportVideoId(slot)}
           {slot.shot_id !== null && ` · shot ${slot.shot_id}`}
           {slot.n !== null && ` · n=${slot.n}`}
         </div>
         {frameContext && !frameContext.exact_match && (
-          <div style={{ fontSize: 10, color: "var(--color-accent-200)", marginTop: 3 }}>
-            nearest mapped keyframe shown — {submitted} is not itself on the grid
+          <div
+            style={{
+              fontSize: 10,
+              color: "var(--color-accent-200)",
+              marginTop: 3,
+            }}
+          >
+            nearest mapped keyframe shown — {submitted} is not itself on the
+            grid
           </div>
         )}
       </div>
 
-      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+      <div
+        style={{
+          flex: 1,
+          minWidth: 0,
+          display: "flex",
+          flexDirection: "column",
+          gap: 8,
+        }}
+      >
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           <BlockedButton
             small
-            blockedReason={machine ? "" : "this slot has no machine record — lock the ranking first"}
+            blockedReason={
+              machine
+                ? ""
+                : "this slot has no machine record — lock the ranking first"
+            }
             onClick={() => commitReason(() => onApproveOriginal(index))}
             title="the engine was right — approve its own frame"
           >
@@ -201,7 +362,9 @@ export default function FrameDrawer({
           </BlockedButton>
           <BlockedButton
             small
-            blockedReason={suggested == null ? "centring proposed nothing for this row" : ""}
+            blockedReason={
+              suggested == null ? "centring proposed nothing for this row" : ""
+            }
             onClick={() => commitReason(() => onApproveSuggested(index))}
             title="accept the centring proposal for this row"
           >
@@ -209,7 +372,11 @@ export default function FrameDrawer({
           </BlockedButton>
           <BlockedButton
             small
-            blockedReason={slot.approvedFrameId == null ? "nothing has been approved on this row" : ""}
+            blockedReason={
+              slot.approvedFrameId == null
+                ? "nothing has been approved on this row"
+                : ""
+            }
             onClick={() => commitReason(() => onUnapprove(index))}
             title="withdraw the approval; the engine's frame comes back with its own metadata"
           >
@@ -218,7 +385,14 @@ export default function FrameDrawer({
         </div>
 
         {groupCandidates.length > 0 && (
-          <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+          <div
+            style={{
+              display: "flex",
+              gap: 6,
+              alignItems: "center",
+              flexWrap: "wrap",
+            }}
+          >
             <span style={{ fontSize: 10, color: "var(--color-neutral-500)" }}>
               Lấy identity của:
             </span>
@@ -226,19 +400,37 @@ export default function FrameDrawer({
               <BlockedButton
                 key={candidate.frameId}
                 small
-                blockedReason={candidate.frameId === submitted ? "this row already submits that frame" : ""}
-                onClick={() => commitReason(() => onApproveGroupFrame(index, candidate.frameId))}
+                blockedReason={
+                  candidate.frameId === submitted
+                    ? "this row already submits that frame"
+                    : ""
+                }
+                onClick={() =>
+                  commitReason(() =>
+                    onApproveGroupFrame(index, candidate.frameId),
+                  )
+                }
                 title={`take ${candidate.frameId}, rank ${candidate.fromRank}'s machine frame`}
               >
-                rank {candidate.fromRank} → <span className="mono">{candidate.frameId}</span>
+                rank {candidate.fromRank} →{" "}
+                <span className="mono">{candidate.frameId}</span>
               </BlockedButton>
             ))}
           </div>
         )}
 
         {isTrake && (
-          <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-            <span style={{ fontSize: 10, color: "var(--color-neutral-500)" }}>Sửa moment:</span>
+          <div
+            style={{
+              display: "flex",
+              gap: 6,
+              alignItems: "center",
+              flexWrap: "wrap",
+            }}
+          >
+            <span style={{ fontSize: 10, color: "var(--color-neutral-500)" }}>
+              Sửa moment:
+            </span>
             <div className="aic-seg">
               {slot.frame_ids.map((frameId, i) => (
                 <button
@@ -255,6 +447,311 @@ export default function FrameDrawer({
           </div>
         )}
 
+        {!isTrake && (
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1.2fr 1fr 72px auto",
+              gap: 6,
+              alignItems: "end",
+            }}
+          >
+            <div className="aic-seg" style={{ gridColumn: "1 / -1" }}>
+              {(
+                [
+                  ["timestamp", "timestamp"],
+                  ["keyframe_n", "keyframe n"],
+                  ["frame_idx", "frame_idx"],
+                ] as const
+              ).map(([mode, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={rescueMode === mode}
+                  onClick={() => {
+                    setRescueMode(mode);
+                    setRescueTime("");
+                    setMappedPreview(null);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="aic-field">
+              <label htmlFor="aic-rescue-video">
+                Official mapped rescue · video_id
+              </label>
+              <input
+                id="aic-rescue-video"
+                className="aic-input mono"
+                value={rescueVideo}
+                onChange={(event) => {
+                  setRescueVideo(event.target.value);
+                  setMappedPreview(null);
+                }}
+                placeholder="L26_V041"
+              />
+            </div>
+            <div className="aic-field">
+              <label htmlFor="aic-rescue-time">{rescueMode}</label>
+              <input
+                id="aic-rescue-time"
+                className="aic-input mono"
+                value={rescueTime}
+                onChange={(event) => {
+                  setRescueTime(event.target.value);
+                  setMappedPreview(null);
+                }}
+                placeholder={rescueMode === "timestamp" ? "01:23.5" : "123"}
+              />
+            </div>
+            <div className="aic-field">
+              <label htmlFor="aic-rescue-rank">Rank</label>
+              <input
+                id="aic-rescue-rank"
+                className="aic-input mono"
+                type="number"
+                min={1}
+                max={slotCount}
+                value={destination}
+                onChange={(event) => setDestination(event.target.value)}
+              />
+            </div>
+            <BlockedButton
+              small
+              blockedReason=""
+              onClick={() => void previewMapped()}
+            >
+              Preview mapped
+            </BlockedButton>
+          </div>
+        )}
+        {mappedBusy && <span className="aic-spin" />}
+        {mappedError && (
+          <span style={{ fontSize: 10, color: "var(--color-accent-200)" }}>
+            {mappedError}
+          </span>
+        )}
+        {mappedPreview && (
+          <div
+            style={{
+              display: "flex",
+              gap: 8,
+              alignItems: "center",
+              flexWrap: "wrap",
+            }}
+          >
+            {mappedPreview.target.keyframe_url && (
+              <img
+                src={aicAssetUrl(mappedPreview.target.keyframe_url)}
+                alt={`${mappedPreview.video_id} mapped preview`}
+                style={{
+                  width: 112,
+                  aspectRatio: "16 / 9",
+                  objectFit: "cover",
+                }}
+              />
+            )}
+            <span className="mono" style={{ fontSize: 10 }}>
+              requested {mappedPreview.requested_timestamp?.toFixed(3)}s → n=
+              {mappedPreview.snapped_keyframe_n} / frame{" "}
+              {mappedPreview.snapped_frame_idx} · Δ
+              {mappedPreview.snap_delta_seconds?.toFixed(3)}s
+            </span>
+            <BlockedButton
+              small
+              blockedReason={
+                Number.isInteger(Number(destination)) &&
+                Number(destination) >= 1 &&
+                Number(destination) <= slotCount
+                  ? ""
+                  : "destination rank is invalid"
+              }
+              onClick={() => {
+                const rank = Number(destination) - 1;
+                onInjectMapped(
+                  mappedPreview.video_id,
+                  mappedPreview.snapped_frame_idx,
+                  rank,
+                  {
+                    n: mappedPreview.target.n,
+                    ptsTime: mappedPreview.target.pts_time,
+                    keyframeUrl: mappedPreview.target.keyframe_url,
+                    keyframePath: mappedPreview.target.keyframe_path,
+                  },
+                );
+                setMappedPreview(null);
+              }}
+              title="explicitly confirm this previewed official mapped frame"
+            >
+              Confirm chèn rank {destination}
+            </BlockedButton>
+          </div>
+        )}
+
+        {!isTrake && (
+          <div
+            style={{
+              borderTop: "1px solid var(--color-neutral-800)",
+              paddingTop: 8,
+              display: "flex",
+              flexDirection: "column",
+              gap: 7,
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                gap: 7,
+                alignItems: "center",
+                flexWrap: "wrap",
+              }}
+            >
+              <BlockedButton
+                small
+                blockedReason={activeVideo ? "" : "slot has no video identity"}
+                onClick={() => void openTimeline()}
+                title="semantic rerank over every official keyframe in this video, including frames absent from global top-100"
+              >
+                Open/Search this video
+              </BlockedButton>
+              {searchingTimeline && <span className="aic-spin" />}
+              {timelineData && (
+                <>
+                  <span className="mono" style={{ fontSize: 10 }}>
+                    {timelineData.candidate_count} official frames ·{" "}
+                    {timelineData.arm}/{timelineData.vector_lang} ·{" "}
+                    {timelineData.elapsed_ms} ms
+                  </span>
+                  <div className="aic-seg">
+                    <button
+                      type="button"
+                      aria-pressed={timelineOrder === "score"}
+                      onClick={() => setTimelineOrder("score")}
+                      title="semantic local rerank"
+                    >
+                      score
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={timelineOrder === "time"}
+                      onClick={() => setTimelineOrder("time")}
+                      title="temporal order exposes the official neighbours"
+                    >
+                      timeline/neighbours
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+            {timelineError && (
+              <span style={{ fontSize: 10, color: "var(--color-accent-200)" }}>
+                {timelineError}
+              </span>
+            )}
+            {timelineData && (
+              <div
+                style={{
+                  display: "flex",
+                  gap: 6,
+                  overflowX: "auto",
+                  padding: "2px 1px 7px",
+                }}
+              >
+                {timelineResults.map((item) => (
+                  <div
+                    key={item.image_identity}
+                    style={{
+                      flex: "0 0 142px",
+                      border: "1px solid var(--color-neutral-800)",
+                      borderRadius: "var(--radius-sm)",
+                      padding: 5,
+                    }}
+                  >
+                    {item.keyframe_url ? (
+                      <img
+                        src={aicAssetUrl(item.keyframe_url)}
+                        alt={`${item.image_identity} within-video candidate`}
+                        style={{
+                          width: "100%",
+                          aspectRatio: "16 / 9",
+                          objectFit: "cover",
+                          display: "block",
+                        }}
+                      />
+                    ) : (
+                      <div
+                        className="mono"
+                        style={{
+                          width: "100%",
+                          aspectRatio: "16 / 9",
+                          display: "grid",
+                          placeItems: "center",
+                          background: "var(--color-neutral-900)",
+                          color: "var(--color-neutral-500)",
+                          fontSize: 9,
+                        }}
+                      >
+                        {item.image_identity}
+                      </div>
+                    )}
+                    <div className="mono" style={{ fontSize: 9, marginTop: 4 }}>
+                      semantic #{item.rank} · n={item.n ?? "—"}
+                      <br />
+                      frame {item.frame_id} · {item.pts_time?.toFixed(3) ?? "—"}
+                      s
+                      <br />
+                      score {item.score.toFixed(5)}
+                    </div>
+                    <div
+                      style={{
+                        display: "flex",
+                        gap: 4,
+                        alignItems: "center",
+                        marginTop: 4,
+                      }}
+                    >
+                      {item.youtube_url && (
+                        <a
+                          href={item.youtube_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          style={{ fontSize: 9 }}
+                        >
+                          raw video
+                        </a>
+                      )}
+                      <BlockedButton
+                        small
+                        blockedReason=""
+                        onClick={() =>
+                          commitReason(() =>
+                            onApproveWithinVideo(
+                              index,
+                              item.video_id,
+                              item.frame_id,
+                              {
+                                n: item.n,
+                                ptsTime: item.pts_time,
+                                keyframeUrl: item.keyframe_url,
+                                keyframePath: item.keyframe_path,
+                              },
+                            ),
+                          )
+                        }
+                        title="human approval of this official mapped frame; records within_video_search provenance"
+                      >
+                        Chọn frame
+                      </BlockedButton>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <BlockedButton
             small
@@ -262,27 +759,55 @@ export default function FrameDrawer({
             onClick={() => void loadStrip()}
             title="decode real frames around this keyframe and pick one"
           >
-            <Icon path={ICONS.image} size={12} /> Giải mã ±{FILMSTRIP_RADIUS_S}s
+            <Icon path={ICONS.image} size={12} /> Giải mã ±{stripRadius}s
           </BlockedButton>
+          {[2, 5, 15].map((radius) => (
+            <button
+              key={radius}
+              type="button"
+              className="aic-mini-button"
+              aria-pressed={stripRadius === radius}
+              onClick={() => setStripRadius(radius)}
+            >
+              ±{radius}s
+            </button>
+          ))}
           {loading && <span className="aic-spin" />}
           {decodedBlocked && (
-            <span style={{ fontSize: 10, color: "var(--color-accent-200)" }}>{decodedBlocked}</span>
+            <span style={{ fontSize: 10, color: "var(--color-accent-200)" }}>
+              {decodedBlocked}
+            </span>
           )}
           {filmstripError && (
-            <span style={{ fontSize: 10, color: "var(--color-accent-200)" }}>{filmstripError}</span>
+            <span style={{ fontSize: 10, color: "var(--color-accent-200)" }}>
+              {filmstripError}
+            </span>
           )}
         </div>
 
         {filmstrip && !filmstrip.available && (
-          <div style={{ fontSize: 11, color: "var(--color-neutral-400)" }}>{filmstrip.reason}</div>
+          <div style={{ fontSize: 11, color: "var(--color-neutral-400)" }}>
+            {filmstrip.reason}
+          </div>
         )}
         {filmstrip?.available && (
-          <div style={{ display: "flex", gap: 4, overflowX: "auto", paddingBottom: 4 }}>
+          <div
+            style={{
+              display: "flex",
+              gap: 4,
+              overflowX: "auto",
+              paddingBottom: 4,
+            }}
+          >
             {filmstrip.frames.map((frame) => (
               <button
                 key={frame.frame_idx}
                 type="button"
-                onClick={() => commitReason(() => onPickDecoded(index, frame.frame_idx, eventIndex))}
+                onClick={() =>
+                  commitReason(() =>
+                    onPickDecoded(index, frame.frame_idx, eventIndex),
+                  )
+                }
                 disabled={decodedBlocked !== ""}
                 title={
                   decodedBlocked ||
@@ -304,11 +829,16 @@ export default function FrameDrawer({
                     aspectRatio: "16 / 9",
                     objectFit: "cover",
                     borderRadius: "var(--radius-sm)",
-                    boxShadow: frame.is_center ? "0 0 0 1px var(--color-accent)" : undefined,
+                    boxShadow: frame.is_center
+                      ? "0 0 0 1px var(--color-accent)"
+                      : undefined,
                     display: "block",
                   }}
                 />
-                <span className="mono" style={{ fontSize: 9, color: "var(--color-neutral-500)" }}>
+                <span
+                  className="mono"
+                  style={{ fontSize: 9, color: "var(--color-neutral-500)" }}
+                >
                   {frame.frame_idx}
                 </span>
               </button>
@@ -317,7 +847,9 @@ export default function FrameDrawer({
         )}
 
         <div className="aic-field" style={{ marginTop: "auto" }}>
-          <label htmlFor="aic-reason">Lý do (ghi vào ledger cùng hành động tiếp theo)</label>
+          <label htmlFor="aic-reason">
+            Lý do (ghi vào ledger cùng hành động tiếp theo)
+          </label>
           <input
             id="aic-reason"
             className="aic-input"

@@ -13,30 +13,44 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Badge, BlockedButton, Icon, Kicker, Num, StateTag } from "../components/ConsoleBits";
+import {
+  Badge,
+  BlockedButton,
+  Icon,
+  Kicker,
+  Num,
+  StateTag,
+} from "../components/ConsoleBits";
 import { ICONS } from "../components/icons";
 import type { AicQueryType } from "../types";
 import type { WorkspaceController } from "../useWorkspace";
 import { listWorkspaces } from "../workspaceApi";
-import type { ImportVerdict, QueryView, WorkspaceSummary } from "../workspaceTypes";
+import type {
+  ImportVerdict,
+  QueryView,
+  WorkspaceSummary,
+} from "../workspaceTypes";
 
 const TYPES: AicQueryType[] = ["kis", "qa", "trake"];
 
-/** `E1: …` per line — the shape BTC writes and the shape the parser expects. */
+/** BTC has shipped both `E1: …` and `E1 …`; accept either without changing text. */
 function parseEventLines(raw: string): string[] {
   return raw
     .split("\n")
-    .map((line) => line.replace(/^\s*E\d+\s*:\s*/i, "").trim())
+    .map((line) => line.replace(/^\s*E\d+\s*:?\s*/i, "").trim())
     .filter((line) => line !== "");
 }
 
 function shortState(query: QueryView): string {
   if (query.state === "search_failed") return query.search_error.slice(0, 60);
-  if (query.locked && !query.human_review_confirmed) return "LOCKED · nobody has reviewed it";
-  if (query.duplicate_slots > 0) return `${query.duplicate_slots} wasted slot(s)`;
+  if (query.locked && !query.human_review_confirmed)
+    return "LOCKED · nobody has reviewed it";
+  if (query.duplicate_slots > 0)
+    return `${query.duplicate_slots} wasted slot(s)`;
   if (query.qa_status === "stale") return "Q&A_STALE";
   if (query.qa_status === "missing" && query.locked) return "answer missing";
-  if (query.trake_problems.length > 0) return query.trake_problems[0].slice(0, 60);
+  if (query.trake_problems.length > 0)
+    return query.trake_problems[0].slice(0, 60);
   if (query.state === "machine_result_degraded") {
     const arms = query.search_meta.arms ?? [];
     return `${arms.filter((a) => a.ok).length}/${arms.length} arms`;
@@ -54,7 +68,13 @@ function shortState(query: QueryView): string {
  * A workspace that cannot be read is listed anyway, with its error. Hiding it
  * would present a round that exists on disk as one that never happened.
  */
-function WorkspaceChooser({ ctrl, onBack }: { ctrl: WorkspaceController; onBack?: () => void }) {
+function WorkspaceChooser({
+  ctrl,
+  onBack,
+}: {
+  ctrl: WorkspaceController;
+  onBack?: () => void;
+}) {
   const [name, setName] = useState("");
   const [rounds, setRounds] = useState<WorkspaceSummary[] | null>(null);
   const [error, setError] = useState("");
@@ -66,7 +86,8 @@ function WorkspaceChooser({ ctrl, onBack }: { ctrl: WorkspaceController; onBack?
         if (!cancelled) setRounds(list);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError((err as Error)?.message ?? "could not list workspaces");
+        if (!cancelled)
+          setError((err as Error)?.message ?? "could not list workspaces");
       });
     return () => {
       cancelled = true;
@@ -74,13 +95,21 @@ function WorkspaceChooser({ ctrl, onBack }: { ctrl: WorkspaceController; onBack?
   }, []);
 
   return (
-    <div style={{ display: "flex", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
+    <div
+      style={{
+        display: "flex",
+        gap: 12,
+        alignItems: "flex-start",
+        flexWrap: "wrap",
+      }}
+    >
       <div className="aic-card" style={{ flex: "1 1 320px", minWidth: 300 }}>
         <div className="aic-card-title">Mở một Round Workspace</div>
         <div style={{ fontSize: 12, color: "var(--color-neutral-400)" }}>
-          Round Workspace là chỗ duy nhất giữ trạng thái vòng thi, và nó nằm trên đĩa ở phía
-          server (<span className="mono">runs/workspaces/</span>). Đóng trình duyệt, khởi động lại
-          backend, hay đổi máy đều không mất — nên không thao tác nào phải làm lại từ đầu.
+          Round Workspace là chỗ duy nhất giữ trạng thái vòng thi, và nó nằm
+          trên đĩa ở phía server (<span className="mono">runs/workspaces/</span>
+          ). Đóng trình duyệt, khởi động lại backend, hay đổi máy đều không mất
+          — nên không thao tác nào phải làm lại từ đầu.
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
           <div className="aic-field" style={{ flex: 1 }}>
@@ -113,7 +142,10 @@ function WorkspaceChooser({ ctrl, onBack }: { ctrl: WorkspaceController; onBack?
         )}
       </div>
 
-      <div className="aic-card" style={{ flex: "1 1 320px", minWidth: 300, padding: 0 }}>
+      <div
+        className="aic-card"
+        style={{ flex: "1 1 320px", minWidth: 300, padding: 0 }}
+      >
         <div style={{ padding: "10px 12px" }}>
           <span className="aic-card-title">Round đã có trên server</span>
         </div>
@@ -131,7 +163,10 @@ function WorkspaceChooser({ ctrl, onBack }: { ctrl: WorkspaceController; onBack?
               <tr key={round.workspace_id}>
                 <td>
                   <div>{round.name || round.workspace_id}</div>
-                  <div className="mono" style={{ fontSize: 10, color: "var(--color-neutral-500)" }}>
+                  <div
+                    className="mono"
+                    style={{ fontSize: 10, color: "var(--color-neutral-500)" }}
+                  >
                     {round.workspace_id}
                     {!round.readable && ` · ${round.error}`}
                   </div>
@@ -191,15 +226,21 @@ export default function WorkspaceScreen({
   const [searchVi, setSearchVi] = useState("");
   const [searchEn, setSearchEn] = useState("");
   const [eventsText, setEventsText] = useState("");
+  const [eventsEnText, setEventsEnText] = useState("");
   const [replaceExisting, setReplaceExisting] = useState(false);
-  const [importVerdicts, setImportVerdicts] = useState<ImportVerdict[] | null>(null);
-  const [importFiles, setImportFiles] = useState<{ filename: string; content: string }[]>([]);
+  const [importVerdicts, setImportVerdicts] = useState<ImportVerdict[] | null>(
+    null,
+  );
+  const [importFiles, setImportFiles] = useState<
+    { filename: string; content: string }[]
+  >([]);
   const [importNote, setImportNote] = useState("");
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [switching, setSwitching] = useState(false);
 
   const profile = view?.config_snapshot.retrieval_profile;
   const events = useMemo(() => parseEventLines(eventsText), [eventsText]);
+  const eventsEn = useMemo(() => parseEventLines(eventsEnText), [eventsEnText]);
 
   const savePaste = useCallback(async () => {
     if (!queryId.trim()) return;
@@ -211,6 +252,7 @@ export default function WorkspaceScreen({
       searchTextVi: searchVi.trim() || source,
       searchTextEn: searchEn.trim(),
       events: queryType === "trake" ? events : [],
+      eventsEn: queryType === "trake" ? eventsEn : [],
       onConflict: replaceExisting ? "replace" : "reject",
     });
     if (next) {
@@ -219,6 +261,7 @@ export default function WorkspaceScreen({
       setSearchVi("");
       setSearchEn("");
       setEventsText("");
+      setEventsEnText("");
       setReplaceExisting(false);
     }
   }, [
@@ -229,6 +272,7 @@ export default function WorkspaceScreen({
     searchVi,
     searchEn,
     events,
+    eventsEn,
     replaceExisting,
   ]);
 
@@ -280,9 +324,11 @@ export default function WorkspaceScreen({
       }
       setImportFiles(payload);
       const result = await ctrl.importFiles(payload, { commit: false });
-      setImportVerdicts([...(result?.verdicts ?? []), ...local].sort((a, b) =>
-        a.filename.localeCompare(b.filename),
-      ));
+      setImportVerdicts(
+        [...(result?.verdicts ?? []), ...local].sort((a, b) =>
+          a.filename.localeCompare(b.filename),
+        ),
+      );
       setImportNote("");
     },
     [ctrl, view],
@@ -290,11 +336,16 @@ export default function WorkspaceScreen({
 
   const commitImport = useCallback(
     async (replace: string[]) => {
-      const result = await ctrl.importFiles(importFiles, { commit: true, replace });
+      const result = await ctrl.importFiles(importFiles, {
+        commit: true,
+        replace,
+      });
       if (!result) return;
       setImportNote(
         `imported ${result.imported.length}` +
-          (result.replaced.length ? ` · replaced ${result.replaced.length}` : "") +
+          (result.replaced.length
+            ? ` · replaced ${result.replaced.length}`
+            : "") +
           (result.rejected ? ` · ${result.rejected} left unresolved` : ""),
       );
       setImportVerdicts(result.verdicts);
@@ -305,7 +356,8 @@ export default function WorkspaceScreen({
   );
 
   if (!view) return <WorkspaceChooser ctrl={ctrl} />;
-  if (switching) return <WorkspaceChooser ctrl={ctrl} onBack={() => setSwitching(false)} />;
+  if (switching)
+    return <WorkspaceChooser ctrl={ctrl} onBack={() => setSwitching(false)} />;
 
   const okCount = (importVerdicts ?? []).filter((v) => v.ok).length;
   const replaceable = (importVerdicts ?? [])
@@ -315,7 +367,15 @@ export default function WorkspaceScreen({
   return (
     <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
       {/* left: intake */}
-      <div style={{ flex: "1 1 0", minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>
+      <div
+        style={{
+          flex: "1 1 0",
+          minWidth: 0,
+          display: "flex",
+          flexDirection: "column",
+          gap: 12,
+        }}
+      >
         <div className="aic-card">
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span className="aic-card-title">Dán đề bài BTC</span>
@@ -369,19 +429,32 @@ export default function WorkspaceScreen({
           </div>
 
           {queryType === "trake" ? (
-            <div className="aic-field">
-              <label htmlFor="aic-events">
-                Sự kiện — mỗi dòng một khoảnh khắc (
-                <span className="mono">n_events = {events.length}</span>)
-              </label>
-              <textarea
-                id="aic-events"
-                className="aic-input mono"
-                rows={4}
-                value={eventsText}
-                onChange={(e) => setEventsText(e.target.value)}
-                placeholder={"E1: khoảnh khắc đầu tiên…\nE2: …"}
-              />
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <div className="aic-field" style={{ flex: "1 1 320px" }}>
+                <label htmlFor="aic-events">
+                  Sự kiện VI — mỗi dòng một khoảnh khắc (
+                  <span className="mono">n_events = {events.length}</span>)
+                </label>
+                <textarea
+                  id="aic-events"
+                  className="aic-input mono"
+                  rows={4}
+                  value={eventsText}
+                  onChange={(e) => setEventsText(e.target.value)}
+                  placeholder={"E1 khoảnh khắc đầu tiên…\nE2 …"}
+                />
+              </div>
+              <div className="aic-field" style={{ flex: "1 1 320px" }}>
+                <label htmlFor="aic-events-en">Sự kiện EN — cùng số dòng</label>
+                <textarea
+                  id="aic-events-en"
+                  className="aic-input mono"
+                  rows={4}
+                  value={eventsEnText}
+                  onChange={(e) => setEventsEnText(e.target.value)}
+                  placeholder={"E1 the first moment…\nE2 …"}
+                />
+              </div>
             </div>
           ) : (
             <div style={{ display: "flex", gap: 8 }}>
@@ -396,7 +469,9 @@ export default function WorkspaceScreen({
                 />
               </div>
               <div className="aic-field" style={{ flex: 1 }}>
-                <label htmlFor="aic-en">Search EN (tuỳ chọn — bỏ qua NMT)</label>
+                <label htmlFor="aic-en">
+                  Search EN (tuỳ chọn — bỏ qua NMT)
+                </label>
                 <textarea
                   id="aic-en"
                   className="aic-input"
@@ -416,16 +491,25 @@ export default function WorkspaceScreen({
                   ? "a query needs an id — BTC's own file stem is the safest one"
                   : queryType === "trake" && events.length === 0
                     ? "a TRAKE query needs at least one event line"
-                    : !sourceText.trim() && !searchVi.trim()
-                      ? "paste the query text first"
-                      : ""
+                    : queryType === "trake" &&
+                        eventsEn.length > 0 &&
+                        eventsEn.length !== events.length
+                      ? "events EN must have the same number of lines as events VI"
+                      : !sourceText.trim() && !searchVi.trim()
+                        ? "paste the query text first"
+                        : ""
               }
               onClick={() => void savePaste()}
             >
               Lưu vào workspace
             </BlockedButton>
             <label
-              style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11 }}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                fontSize: 11,
+              }}
               title="Replacing an existing query is never automatic — this says it out loud."
             >
               <input
@@ -443,8 +527,10 @@ export default function WorkspaceScreen({
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span className="aic-card-title">Import .txt của BTC</span>
             <span style={{ fontSize: 11, color: "var(--color-neutral-500)" }}>
-              <span className="mono">query-p&lt;phase&gt;-&lt;n&gt;-&lt;type&gt;.txt</span> · nhiều
-              file · xem trước rồi mới nhập
+              <span className="mono">
+                query-p&lt;phase&gt;-&lt;n&gt;-&lt;type&gt;.txt
+              </span>{" "}
+              · nhiều file · xem trước rồi mới nhập
             </span>
             <button
               type="button"
@@ -464,7 +550,9 @@ export default function WorkspaceScreen({
             onChange={(e) => void readFiles(e.target.files)}
           />
           {importNote && (
-            <div style={{ fontSize: 11, color: "var(--color-accent-200)" }}>{importNote}</div>
+            <div style={{ fontSize: 11, color: "var(--color-accent-200)" }}>
+              {importNote}
+            </div>
           )}
           {importVerdicts && importVerdicts.length > 0 && (
             <>
@@ -489,12 +577,15 @@ export default function WorkspaceScreen({
                         <td>
                           {v.ok ? (
                             <span style={{ color: "var(--color-neutral-400)" }}>
-                              {v.conflict === "will_replace" ? "sẽ ghi đè" : "sẵn sàng"}
+                              {v.conflict === "will_replace"
+                                ? "sẽ ghi đè"
+                                : "sẵn sàng"}
                               {v.preview ? ` — ${v.preview}` : ""}
                             </span>
                           ) : (
                             <span style={{ color: "var(--color-accent-200)" }}>
-                              <span className="mono">{v.code}</span> — {v.message}
+                              <span className="mono">{v.code}</span> —{" "}
+                              {v.message}
                             </span>
                           )}
                         </td>
@@ -504,10 +595,21 @@ export default function WorkspaceScreen({
                 </table>
               </div>
               {importFiles.length > 0 && (
-                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    flexWrap: "wrap",
+                  }}
+                >
                   <BlockedButton
                     variant="primary"
-                    blockedReason={okCount === 0 ? "no file in this drop can be imported" : ""}
+                    blockedReason={
+                      okCount === 0
+                        ? "no file in this drop can be imported"
+                        : ""
+                    }
                     onClick={() => void commitImport([])}
                   >
                     Import {okCount} file hợp lệ
@@ -524,7 +626,9 @@ export default function WorkspaceScreen({
                       Ghi đè {replaceable.length} query đã có
                     </BlockedButton>
                   )}
-                  <span style={{ fontSize: 11, color: "var(--color-neutral-500)" }}>
+                  <span
+                    style={{ fontSize: 11, color: "var(--color-neutral-500)" }}
+                  >
                     File lỗi không bị bỏ im lặng — sửa bằng Copy/Paste ở trên.
                   </span>
                 </div>
@@ -535,24 +639,53 @@ export default function WorkspaceScreen({
       </div>
 
       {/* right: the round */}
-      <div style={{ width: 460, flex: "none", display: "flex", flexDirection: "column", gap: 12 }}>
+      <div
+        style={{
+          width: 460,
+          flex: "none",
+          display: "flex",
+          flexDirection: "column",
+          gap: 12,
+        }}
+      >
         <div className="aic-card">
           <Kicker>Retrieval profile</Kicker>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <span className="aic-tag aic-tag-neutral">{profile?.name ?? "unknown"}</span>
-            <span className="mono" style={{ fontSize: 11, color: "var(--color-neutral-400)" }}>
-              {(profile?.arms ?? []).join(" · ")} · RRF k {profile?.k ?? "?"} · top{" "}
-              {profile?.top ?? "?"} · NMT {profile?.allow_nmt ? "on" : "off"}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              flexWrap: "wrap",
+            }}
+          >
+            <span className="aic-tag aic-tag-neutral">
+              {profile?.name ?? "unknown"}
+            </span>
+            <span
+              className="mono"
+              style={{ fontSize: 11, color: "var(--color-neutral-400)" }}
+            >
+              {(profile?.arms ?? []).join(" · ")} · RRF k {profile?.k ?? "?"} ·
+              top {profile?.top ?? "?"} · NMT{" "}
+              {profile?.allow_nmt ? "on" : "off"}
             </span>
           </div>
           <div style={{ fontSize: 11, color: "var(--color-neutral-500)" }}>
             Read-only trong normal mode. Ranking sinh từ profile khác mang badge{" "}
-            <span className="mono">NON-STANDARD</span> và không vào được pack official.
+            <span className="mono">NON-STANDARD</span> và không vào được pack
+            official.
           </div>
         </div>
 
         <div className="aic-card" style={{ padding: 0, overflow: "hidden" }}>
-          <div style={{ padding: "10px 12px", display: "flex", alignItems: "center", gap: 8 }}>
+          <div
+            style={{
+              padding: "10px 12px",
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+            }}
+          >
             <span className="aic-card-title">Query trong round</span>
             <button
               type="button"
@@ -562,8 +695,12 @@ export default function WorkspaceScreen({
             >
               Round khác…
             </button>
-            <span className="mono" style={{ fontSize: 11, color: "var(--color-neutral-500)" }}>
-              {view.counts.total} / {view.config_snapshot.expected_queries ?? "?"} theo manifest
+            <span
+              className="mono"
+              style={{ fontSize: 11, color: "var(--color-neutral-500)" }}
+            >
+              {view.counts.total} /{" "}
+              {view.config_snapshot.expected_queries ?? "?"} theo manifest
             </span>
           </div>
           <div style={{ maxHeight: "56vh", overflow: "auto" }}>
@@ -586,15 +723,29 @@ export default function WorkspaceScreen({
                     <td className="mono">{query.query_id}</td>
                     <td>{query.query_type}</td>
                     <td>
-                      <div style={{ display: "flex", gap: 5, alignItems: "center", flexWrap: "wrap" }}>
+                      <div
+                        style={{
+                          display: "flex",
+                          gap: 5,
+                          alignItems: "center",
+                          flexWrap: "wrap",
+                        }}
+                      >
                         <StateTag state={query.state} />
                         {query.badges
-                          .filter((b) => b === "NON-STANDARD" || b === "DEGRADED")
+                          .filter(
+                            (b) => b === "NON-STANDARD" || b === "DEGRADED",
+                          )
                           .map((b) => (
                             <Badge key={b} label={b} />
                           ))}
                         {shortState(query) && (
-                          <span style={{ fontSize: 10, color: "var(--color-neutral-500)" }}>
+                          <span
+                            style={{
+                              fontSize: 10,
+                              color: "var(--color-neutral-500)",
+                            }}
+                          >
                             {shortState(query)}
                           </span>
                         )}
@@ -604,8 +755,12 @@ export default function WorkspaceScreen({
                 ))}
                 {view.queries.length === 0 && (
                   <tr>
-                    <td colSpan={3} style={{ color: "var(--color-neutral-500)" }}>
-                      Chưa có query nào. Dán đề bài bên trái, hoặc import file .txt.
+                    <td
+                      colSpan={3}
+                      style={{ color: "var(--color-neutral-500)" }}
+                    >
+                      Chưa có query nào. Dán đề bài bên trái, hoặc import file
+                      .txt.
                     </td>
                   </tr>
                 )}
@@ -616,12 +771,23 @@ export default function WorkspaceScreen({
 
         <div className="aic-card">
           <Kicker>Vòng đời</Kicker>
-          <div style={{ fontSize: 11, color: "var(--color-neutral-400)", lineHeight: 1.7 }}>
-            <span className="mono">NOT_SEARCHED → MACHINE_RESULT → LOCK → NEEDS_REVIEW →
-            REVIEWED → READY</span>
+          <div
+            style={{
+              fontSize: 11,
+              color: "var(--color-neutral-400)",
+              lineHeight: 1.7,
+            }}
+          >
+            <span className="mono">
+              NOT_SEARCHED → MACHINE_RESULT → LOCK → NEEDS_REVIEW → REVIEWED →
+              READY
+            </span>
             <br />
-            <strong>LOCK không đưa query ra khỏi hàng chờ người duyệt.</strong> Một KIS máy trả
-            đúng vẫn là <span className="mono">NEEDS_REVIEW</span> cho tới khi có người bấm
+            <strong>
+              LOCK không đưa query ra khỏi hàng chờ người duyệt.
+            </strong>{" "}
+            Một KIS máy trả đúng vẫn là{" "}
+            <span className="mono">NEEDS_REVIEW</span> cho tới khi có người bấm
             “Đánh dấu REVIEWED” — và <em>không</em> cần sửa gì để bấm được.
           </div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -631,7 +797,8 @@ export default function WorkspaceScreen({
             <Badge label="NON-STANDARD" />
           </div>
           <div style={{ fontSize: 11, color: "var(--color-neutral-500)" }}>
-            Đã có <Num value={view.counts.locked_unreviewed} /> query locked mà chưa ai duyệt.
+            Đã có <Num value={view.counts.locked_unreviewed} /> query locked mà
+            chưa ai duyệt.
           </div>
         </div>
       </div>

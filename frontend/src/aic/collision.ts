@@ -22,7 +22,7 @@
  * refusal to choose.
  */
 
-import { exportFrameId } from "./reviewFrame.ts";
+import { exportFrameId, exportVideoId } from "./reviewFrame.ts";
 import type { ApprovalSource } from "./reviewFrame";
 import type { OperatorSlot } from "./types";
 
@@ -67,7 +67,7 @@ export interface CollisionGroup {
 }
 
 function identity(slot: OperatorSlot): string {
-  return `${slot.video_id}#${exportFrameId(slot)}`;
+  return `${exportVideoId(slot)}#${exportFrameId(slot)}`;
 }
 
 /**
@@ -150,19 +150,22 @@ export function assignCollisionGroups(slots: OperatorSlot[]): OperatorSlot[] {
  */
 export function collisionGroups(slots: OperatorSlot[]): CollisionGroup[] {
   const counts = identityCounts(slots);
-  const byId = new Map<string, { videoId: string; members: CollisionMember[] }>();
+  const byId = new Map<
+    string,
+    { videoId: string; members: CollisionMember[] }
+  >();
   slots.forEach((slot, index) => {
     const id = slot.collisionGroupId;
     if (!id) return;
     let group = byId.get(id);
     if (!group) {
-      group = { videoId: slot.video_id, members: [] };
+      group = { videoId: exportVideoId(slot), members: [] };
       byId.set(id, group);
     }
     group.members.push({
       index,
       rank: slot.originalRank,
-      videoId: slot.video_id,
+      videoId: exportVideoId(slot),
       machineFrameId: slot.machine ? slot.machine.frameId : null,
       suggestedFrameId: slot.centerSuggestedFrameId ?? null,
       approvedFrameId: slot.approvedFrameId ?? null,
@@ -181,7 +184,8 @@ export function collisionGroups(slots: OperatorSlot[]): CollisionGroup[] {
     .map(([id, group]) => {
       const dropped = group.members.some((member) => member.removed);
       const clean = group.members.every(
-        (member) => (counts.get(`${member.videoId}#${member.exportFrameId}`) ?? 0) === 1,
+        (member) =>
+          (counts.get(`${member.videoId}#${member.exportFrameId}`) ?? 0) === 1,
       );
       return {
         id,

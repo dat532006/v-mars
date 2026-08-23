@@ -83,6 +83,32 @@ export interface AicSearchResponse {
   warnings: string[];
 }
 
+export interface AicWithinVideoItem extends AicResultItem {
+  official_mapped: true;
+  /** Stable image identity in the official map: `${video_id}:${n}`. */
+  image_identity: string;
+  provenance: "official_corpus_keyframe";
+}
+
+export interface AicWithinVideoResponse {
+  workspace_id: string;
+  query_id: string;
+  query_type: AicQueryType;
+  video_id: string;
+  mode: "semantic";
+  query_vi: string;
+  query_en: string;
+  vector_text: string;
+  vector_lang: string;
+  translation_source: string;
+  arm: string;
+  corpus_dir: string;
+  candidate_count: number;
+  elapsed_ms: number;
+  results: AicWithinVideoItem[];
+  warnings: string[];
+}
+
 export interface AicFrameRow {
   video_id: string;
   frame_id: number;
@@ -113,6 +139,17 @@ export interface AicFrameContext {
     description: string;
   };
   keyframes_dir_present: boolean;
+}
+
+/** A human locator snapped to one official mapped keyframe. */
+export interface AicMappedPreview extends AicFrameContext {
+  requested_timestamp: number | null;
+  requested_frame_idx: number | null;
+  requested_keyframe_n: number | null;
+  snapped_frame_idx: number;
+  snapped_keyframe_n: number;
+  snap_delta_seconds: number | null;
+  official_mapped: true;
 }
 
 export interface AicExportResponse {
@@ -173,7 +210,13 @@ export interface AicStatus {
   }[];
   corpora: Record<
     string,
-    { rows: number; dim: number; embed_space: string; model_name: string; videos: number }
+    {
+      rows: number;
+      dim: number;
+      embed_space: string;
+      model_name: string;
+      videos: number;
+    }
   >;
   objects_loaded: string[];
   media_videos: number;
@@ -256,6 +299,8 @@ export interface OperatorSlot extends AicResultItem {
   centerSuggestedMeta?: FrameMeta | null;
   /** The frame a person chose. `null` until they do. */
   approvedFrameId?: number | null;
+  /** Video paired with an official mapped human approval. */
+  approvedVideoId?: string | null;
   /** Which kind of human decision produced `approvedFrameId`. */
   approvalSource?: ApprovalSource | null;
   /** `G001…` when this row shares an identity with another rank of this query. */
