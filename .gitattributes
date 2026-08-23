@@ -110,3 +110,10 @@ runs/ocr/**  -text -whitespace
 # stream -- but ranked_sha256 in the lock is a raw file hash and is not.
 runs/pre_t32_baseline_lock_*/**   -text -whitespace
 data/eval/control_lock_r1.json     -text -whitespace
+
+# OCR-gate adjudication kit. ocr_gate_protocol.json seals the sha256 of each
+# rank-sheet index next to it, so a checkout that rewrote their line endings
+# would silently invalidate the seal the whole independence argument rests on.
+runs/ocr_gate/**                    -text -whitespace
+data/eval/ocr_gate_protocol.json    -text -whitespace
+data/eval/ocr_gate_adjudication.jsonl -text -whitespace
