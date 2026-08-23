@@ -31,7 +31,14 @@ from pathlib import Path
 import numpy as np
 
 from backend.aic.atomic_io import atomic_write_text
-from backend.aic.corpus import DEFAULT_CORPUS_DIR, Corpus, CorpusRow, load_corpus, load_shot_map
+from backend.aic.corpus import (
+    DEFAULT_CORPUS_DIR,
+    LEGACY_EMBED_SPACE,
+    Corpus,
+    CorpusRow,
+    load_corpus,
+    load_shot_map,
+)
 from backend.aic.densify import (
     MAPPED_ONLY_DENSITY_PLAN,
     NeighborSpans,
@@ -421,6 +428,14 @@ def write_review_csv(rows: list[dict], out_path: Path | str) -> Path:
 # Hot service layer
 # --------------------------------------------------------------------------- #
 DEFAULT_SO400M_CORPUS_DIR = "data/aic_corpus_so400m_reshot"
+
+# Complete allow-list for corpora referenced by DEFAULT_ARMS. Experimental
+# parity artifacts are intentionally absent: they cannot become production
+# truth merely by existing on one machine.
+PRODUCTION_CORPUS_EMBED_SPACES = {
+    str(DEFAULT_CORPUS_DIR): LEGACY_EMBED_SPACE,
+    DEFAULT_SO400M_CORPUS_DIR: "siglip2-so400m-patch14-384",
+}
 
 #: Corpus whose shot grouping the operator path diversifies and centres against.
 #: The same one the pack is validated against, and the same one the CLI passes

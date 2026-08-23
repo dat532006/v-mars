@@ -78,6 +78,22 @@ SHOT_COS_BY_EMBED_SPACE = {
     "siglip2-so400m-patch14-384": 0.883,  # -> 80 776 shots; C' 0.2540 -> 0.2860
 }
 
+PRODUCTION_SHOT_RATIO_MIN = 0.40
+PRODUCTION_SHOT_RATIO_MAX = 0.50
+
+
+def production_shot_ratio(n_rows: int, n_shots: int) -> float:
+    """Validate and return the production shot/frame granularity ratio."""
+    if n_rows < 1:
+        raise ValueError("n_rows must be positive")
+    ratio = n_shots / n_rows
+    if not PRODUCTION_SHOT_RATIO_MIN <= ratio <= PRODUCTION_SHOT_RATIO_MAX:
+        raise ValueError(
+            f"shot granularity {ratio:.4f} is outside production range "
+            f"[{PRODUCTION_SHOT_RATIO_MIN:.2f}, {PRODUCTION_SHOT_RATIO_MAX:.2f}]"
+        )
+    return ratio
+
 
 def shot_cos_threshold_for(embed_space: str) -> float:
     """Return the calibrated shot cosine threshold for an embedding space.
