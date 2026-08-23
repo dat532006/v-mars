@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections.abc import Sequence
 from pathlib import Path
 
 from backend.aic.atomic_io import atomic_write_text
@@ -69,9 +70,35 @@ def build_query_manifest(
         raise ValueError(f"query directory contains no .txt files: {source}")
 
     loaded: list[tuple[Path, bytes]] = []
+    for path in paths:
+        try:
+            loaded.append((path, path.read_bytes()))
+        except OSError as exc:
+            raise ValueError(f"cannot read query file {path}: {exc}") from exc
+    return build_query_manifest_from_entries(loaded, n_events_overrides=n_events_overrides)
+
+
+def build_query_manifest_from_entries(
+    entries: Sequence[tuple[Path | str, bytes]],
+    *,
+    n_events_overrides: dict[str, int] | None = None,
+) -> list[dict[str, object]]:
+    """Canonical manifest rows from already-read package entries.
+
+    ZIP importers use this entrypoint so a count observed in ``E1``/``E2``
+    labels cannot accidentally become the official ``n_events`` policy. It is
+    the same implementation as :func:`build_query_manifest`, only without a
+    requirement to extract the immutable source package to disk first.
+    """
+    if not entries:
+        raise ValueError("query package contains no files")
+    loaded = sorted(
+        [(Path(path), bytes(raw)) for path, raw in entries],
+        key=lambda item: item[0].name.casefold(),
+    )
     parsed: list[tuple[Path, str, str, str]] = []
     seen_ids: set[str] = set()
-    for path in paths:
+    for path, raw in loaded:
         match = QUERY_FILE_RE.fullmatch(path.name)
         if match is None:
             raise ValueError(
@@ -83,11 +110,9 @@ def build_query_manifest(
             raise ValueError(f"duplicate query_id {query_id!r}")
         seen_ids.add(identity)
         try:
-            raw = path.read_bytes()
             text = raw.decode("utf-8")
-        except (OSError, UnicodeDecodeError) as exc:
+        except UnicodeDecodeError as exc:
             raise ValueError(f"cannot read UTF-8 query file {path}: {exc}") from exc
-        loaded.append((path, raw))
         parsed.append((path, query_id, match.group("type").lower(), text))
 
     package_hash = package_sha256(loaded)

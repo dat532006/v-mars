@@ -84,7 +84,10 @@ class ImportBtcPackageTests(unittest.TestCase):
         self.assertEqual(
             queries["query-p1-4-trake"]["events_vi"], ["bat dau", "giua chung", "ket thuc"]
         )
-        self.assertEqual(manifest["query-p1-4-trake"]["n_events"], 3)
+        trake = manifest["query-p1-4-trake"]
+        self.assertEqual(trake["observed_n_events"], 3)
+        self.assertIsNone(trake["n_events"])
+        self.assertEqual(trake["n_events_status"], "unresolved")
 
     def test_query_id_equals_the_btc_filename_stem(self) -> None:
         """Load-bearing for --query-files: the importer must not invent a

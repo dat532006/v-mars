@@ -59,6 +59,10 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from backend.aic.console import ensure_utf8_console  # noqa: E402
+from backend.aic.query_manifest import (  # noqa: E402
+    build_query_manifest_from_entries,
+    write_query_manifest,
+)
 
 # See console.ensure_utf8_console's docstring: the per-type audit below prints
 # Vietnamese query text, which crashes a legacy-codepage console.
@@ -106,6 +110,8 @@ def _load_entries(source: Path) -> list[tuple[str, bytes]]:
 
 Translator = Callable[[list[str]], list[str]]
 
+DIAGNOSTIC_MANIFEST_SCHEMA = "aic-query-import-diagnostic/v1"
+
 
 def _attach_translations(rows: list[dict], translator: Translator) -> None:
     """Translate every query and TRAKE event in one model call, fail closed."""
@@ -136,9 +142,15 @@ def _attach_translations(rows: list[dict], translator: Translator) -> None:
 
 
 def build_rows(source: Path, *, translator: Translator | None = None) -> list[dict]:
+    return _build_rows(_load_entries(source), translator=translator)
+
+
+def _build_rows(
+    entries: list[tuple[str, bytes]], *, translator: Translator | None = None
+) -> list[dict]:
     rows: list[dict] = []
     seen_stems: dict[str, str] = {}
-    for filename, raw in _load_entries(source):
+    for filename, raw in entries:
         match = NAME_RE.match(filename)
         if not match:
             raise SystemExit(
@@ -190,6 +202,32 @@ def build_rows(source: Path, *, translator: Translator | None = None) -> list[di
     return rows
 
 
+def _diagnostic_manifest(rows: list[dict], problem: str) -> list[dict[str, object]]:
+    """Non-official evidence for a package the canonical generator rejects."""
+    manifest: list[dict[str, object]] = []
+    for row in rows:
+        entry: dict[str, object] = {
+            "schema": DIAGNOSTIC_MANIFEST_SCHEMA,
+            "official_source_of_truth": False,
+            "diagnostic_reason": problem,
+            "query_id": row["id"],
+            "type": row["type"],
+            "source_filename": row["source"],
+            "source_sha256": row["source_sha256"],
+        }
+        if row["type"] == "trake":
+            entry.update(
+                {
+                    "observed_event_labels": list(row.get("event_labels", [])),
+                    "observed_n_events": len(row.get("events_vi", [])),
+                    "n_events": None,
+                    "n_events_status": "unresolved",
+                }
+            )
+        manifest.append(entry)
+    return manifest
+
+
 def _translator(model: str, device: str, beams: int) -> Translator:
     """Build the existing local translator only when ``--translate`` is set."""
     from backend.aic.translate import BACKENDS, resolve_device
@@ -227,7 +265,12 @@ def main() -> int:
         if args.translate
         else None
     )
-    rows = build_rows(Path(args.source), translator=translator)
+    source = Path(args.source)
+    entries = _load_entries(source)
+    # The retrieval rows and manifest see the same immutable source bytes. The
+    # canonical manifest keeps observed TRAKE labels diagnostic-only: E1..E3 is
+    # not permission to decide that BTC's policy n_events is 3.
+    rows = _build_rows(entries, translator=translator)
 
     out_queries = Path(args.out_queries)
     out_queries.parent.mkdir(parents=True, exist_ok=True)
@@ -236,13 +279,16 @@ def main() -> int:
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")
 
     out_manifest = Path(args.out_manifest)
-    out_manifest.parent.mkdir(parents=True, exist_ok=True)
-    with out_manifest.open("w", encoding="utf-8", newline="\n") as handle:
-        for row in rows:
-            entry: dict = {"query_id": row["id"], "type": row["type"]}
-            if row["type"] == "trake":
-                entry["n_events"] = len(row["events_vi"])
-            handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    try:
+        manifest_rows = build_query_manifest_from_entries(entries)
+    except ValueError as exc:
+        manifest_rows = _diagnostic_manifest(rows, str(exc))
+        print(
+            f"[import] canonical manifest refused this package: {exc}; "
+            "wrote diagnostic/non-official manifest only",
+            file=sys.stderr,
+        )
+    write_query_manifest(manifest_rows, out_manifest)
 
     counts: dict[str, int] = {}
     for row in rows:
@@ -255,7 +301,10 @@ def main() -> int:
     )
     for row in rows:
         if row["type"] == "trake":
-            print(f"  {row['id']}: {len(row['events_vi'])} events")
+            print(
+                f"  {row['id']}: observed {len(row['events_vi'])} event labels; "
+                "official n_events remains unresolved"
+            )
     return 0
 
 
