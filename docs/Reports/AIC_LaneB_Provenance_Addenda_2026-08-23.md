@@ -46,7 +46,7 @@ data/keyframes
   dirs             873
   files            177 321
   bytes            30 778 097 423  (28,66 GiB)
-  combined_sha256  <KEYFRAMES_DIGEST>
+  combined_sha256  ĐANG TÍNH — xem §1.5
 ```
 
 `combined_sha256` = SHA-256 của chuỗi `(tên thư mục, tên file, sha256 nội dung)` theo thứ tự
@@ -55,6 +55,22 @@ sắp xếp — nên nó đổi khi bất kỳ file nào đổi, thêm, hoặc m
 **Đối chiếu chéo đáng ghi:** `data/keyframes` có **177 321** file, khớp đúng **177 321** dòng
 trong `ocr_keyframes.jsonl` và **177 321** `expected` trong manifest. Ba nguồn đếm độc lập ra
 cùng một số.
+
+### 1.5 Lệnh tái lập hai digest
+
+Digest của `map-keyframes` (873 file, ~3,8 MB) chạy trong vài giây và đã có giá trị ở trên.
+Digest nội dung của `data/keyframes` là 177 321 file / 28,66 GiB — I/O trên file nhỏ là nút
+thắt, không phải băng thông, nên nó chạy hàng chục phút. Lệnh dưới là **định nghĩa** của con
+số, nên bất kỳ ai cũng dựng lại và đối chiếu được — kể cả khi ô ở §1.2 còn ghi *ĐANG TÍNH*:
+
+```bash
+.venv/Scripts/python.exe -c "import hashlib,pathlib; h=hashlib.sha256(); [ (h.update(d.name.encode()), h.update(f.name.encode()), h.update(hashlib.sha256(f.read_bytes()).digest())) for d in sorted(pathlib.Path('data/keyframes').iterdir()) if d.is_dir() for f in sorted(d.iterdir()) ]; print(h.hexdigest())"
+```
+
+Cái **không** phụ thuộc vào digest đó: `expected == got` trên cả 873 video, `total_errors 0`,
+và đối chiếu chéo 177 321 file ↔ 177 321 dòng ↔ 177 321 `expected` ở §1.2. Ba nguồn đếm độc
+lập ra cùng một số — đó mới là thứ chứng minh producer đã đọc đúng tập keyframe. Digest nội
+dung trả lời một câu hẹp hơn: *chính xác những byte nào*.
 
 ### 1.3 Đã có sẵn — review nói thiếu là nói quá
 
