@@ -8,6 +8,8 @@ removed immediately. It never opens or mutates a workspace.
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import json
 import os
 import sys
@@ -20,14 +22,12 @@ from typing import Mapping
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from backend.aic.query_manifest import build_query_manifest  # noqa: E402
-from backend.aic.scoring import KISAnswer  # noqa: E402
+from backend.aic import official  # noqa: E402
+from backend.aic.corpus import production_shot_ratio  # noqa: E402
+from backend.aic.query_manifest import MANIFEST_SCHEMA, build_query_manifest  # noqa: E402
+from backend.aic.scoring import KISAnswer, QAAnswer, TrakeAnswer  # noqa: E402
 from backend.aic.service import DEFAULT_SO400M_CORPUS_DIR  # noqa: E402
-from backend.aic.submission import (  # noqa: E402
-    export_answers_aic_official,
-    export_answers_aic_ranked_csv,
-)
-from scripts.validate_submission import validate_aic_ranked_csv  # noqa: E402
+from backend.aic.submission import export_answers_aic_ranked_csv  # noqa: E402
 
 
 @dataclass(frozen=True)
@@ -64,6 +64,15 @@ def _manifest_check(query_dir: Path, manifest_path: Path) -> tuple[Check, list[d
         current_by_id = {str(row["query_id"]): row for row in current}
         if "" in by_id or len(by_id) != len(manifest):
             raise ValueError("query_id is empty or duplicated")
+        diagnostic = [
+            query_id
+            for query_id, row in by_id.items()
+            if row.get("schema") != MANIFEST_SCHEMA or row.get("official_source_of_truth") is False
+        ]
+        if diagnostic:
+            raise ValueError(
+                f"diagnostic/non-official manifest rows cannot authorize preflight: {diagnostic[:3]}"
+            )
         if set(by_id) != set(current_by_id):
             missing = sorted(set(current_by_id) - set(by_id))
             extra = sorted(set(by_id) - set(current_by_id))
@@ -117,25 +126,25 @@ def _queries_en_check(path: Path, manifest: list[dict]) -> Check:
 
 def _corpus_checks(
     corpus_dir: Path, keyframe_root: Path
-) -> tuple[list[Check], tuple[str, int] | None]:
+) -> tuple[list[Check], list[tuple[str, int]]]:
     meta_path = corpus_dir / "meta.json"
     rows_path = corpus_dir / "rows.jsonl"
     if not meta_path.is_file() or not rows_path.is_file():
-        return [Check("corpus", False, "corpus meta.json/rows.jsonl is missing")], None
+        return [Check("corpus", False, "corpus meta.json/rows.jsonl is missing")], []
     try:
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
         n_rows = int(meta["n_rows"])
         n_shots = int(meta["n_shots"])
         if n_rows < 1:
             raise ValueError("n_rows must be positive")
-        ratio = n_shots / n_rows
+        ratio = production_shot_ratio(n_rows, n_shots)
         corpus_check = Check(
             "corpus",
-            0.40 <= ratio <= 0.50,
+            True,
             f"n_rows={n_rows}, n_shots={n_shots}, ratio={ratio:.4f}",
         )
         videos: set[str] = set()
-        first: tuple[str, int] | None = None
+        frames_by_video: dict[str, list[tuple[int, int]]] = {}
         counted = 0
         for row in _jsonl(rows_path):
             video_id = str(row.get("video_id", ""))
@@ -144,7 +153,7 @@ def _corpus_checks(
                 raise ValueError("corpus row has empty video_id")
             videos.add(video_id)
             counted += 1
-            first = first or (video_id, frame_idx)
+            frames_by_video.setdefault(video_id, []).append((int(row.get("n")), frame_idx))
         if counted != n_rows:
             raise ValueError(f"meta n_rows={n_rows}, rows.jsonl has {counted}")
         if not keyframe_root.is_dir():
@@ -159,39 +168,168 @@ def _corpus_checks(
                 f"{len(videos) - len(missing)}/{len(videos)} corpus video directories present"
                 + (f"; missing {missing[:3]}" if missing else ""),
             )
-        return [corpus_check, keyframe_check], first
+        for video_id, frames in frames_by_video.items():
+            frames.sort()
+            # TRAKE requires strictly increasing frame ids. BTC can map two
+            # neighbouring ordinals to the same rounded frame index, so use a
+            # monotonic mapped subsequence rather than assuming n implies a
+            # unique integer frame.
+            monotonic: list[tuple[int, int]] = []
+            for item in frames:
+                if not monotonic or item[1] > monotonic[-1][1]:
+                    monotonic.append(item)
+            frames_by_video[video_id] = monotonic
+        sample = max(frames_by_video.items(), key=lambda item: len(item[1]))
+        return [corpus_check, keyframe_check], [
+            (sample[0], frame_idx) for _n, frame_idx in sample[1]
+        ]
     except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
-        return [Check("corpus", False, f"invalid corpus authority: {exc}")], None
+        return [Check("corpus", False, f"invalid corpus authority: {exc}")], []
 
 
-def _pack_smoke(scratch_root: Path, sample: tuple[str, int] | None) -> Check:
-    if sample is None:
+def _pack_smoke(
+    scratch_root: Path,
+    sample_frames: list[tuple[str, int]],
+    *,
+    manifest_path: Path,
+    manifest: list[dict],
+    query_dir: Path,
+    corpus_dir: Path,
+    official_env: Mapping[str, str],
+    expected_ranked_sha256: str | None = None,
+) -> Check:
+    """Run the canonical CLI packer and inspect its machine-readable verdict."""
+    if not sample_frames:
         return Check("export/pack smoke", False, "no authoritative corpus row is available")
     scratch_root.mkdir(parents=True, exist_ok=True)
     try:
         with tempfile.TemporaryDirectory(prefix="smoke-", dir=scratch_root) as tmp:
             root = Path(tmp)
-            query_id = "query-preflight-1-kis"
-            answers = {query_id: [KISAnswer(sample[0], sample[1])]}
+            answers: dict[str, list[KISAnswer | QAAnswer | TrakeAnswer]] = {}
+            for row in manifest:
+                query_id = str(row["query_id"])
+                query_type = str(row["type"])
+                video_id, frame_id = sample_frames[0]
+                if query_type == "kis":
+                    answer = KISAnswer(video_id, frame_id)
+                elif query_type == "qa":
+                    answer = QAAnswer(video_id, frame_id, "preflight answer")
+                else:
+                    n_events = row.get("n_events")
+                    if not isinstance(n_events, int) or n_events < 1:
+                        raise ValueError(f"{query_id}: TRAKE n_events policy is unresolved")
+                    if len(sample_frames) < n_events:
+                        raise ValueError(
+                            f"{query_id}: corpus sample has {len(sample_frames)} ordered frames, "
+                            f"needs {n_events} for TRAKE smoke"
+                        )
+                    answer = TrakeAnswer(
+                        video_id, tuple(frame for _video, frame in sample_frames[:n_events])
+                    )
+                answers[query_id] = [answer]
             ranked = export_answers_aic_ranked_csv(answers, root / "reviewed_ranked.csv")
-            report = validate_aic_ranked_csv(
-                str(ranked), manifest={query_id: {"query_id": query_id, "type": "kis"}}
-            )
-            if not report.get("valid"):
-                raise ValueError(f"ranked validator rejected smoke: {report.get('errors', [])[:1]}")
+            ranked_sha = official.sha256_file(ranked)
+            frozen_sha = expected_ranked_sha256 or ranked_sha
             archive = root / "submission.zip"
-            export_answers_aic_official(
-                answers,
-                {query_id: "kis"},
-                root / "official",
-                filenames={query_id: "query-preflight-1-kis.csv"},
-                zip_path=archive,
-            )
+            out_dir = root / "pack"
+
+            from scripts.aic_pack_submission import main as pack_main
+
+            argv = [
+                "aic_pack_submission.py",
+                str(ranked),
+                "--manifest",
+                str(manifest_path),
+                "--out-dir",
+                str(out_dir),
+                "--zip",
+                str(archive),
+                "--corpus-dir",
+                str(corpus_dir),
+                "--expect-ranked-sha256",
+                frozen_sha,
+                "--query-files",
+                str(query_dir),
+            ]
+            pack_env = {
+                "AIC_OFFICIAL_MANIFEST": official_env.get(
+                    "AIC_OFFICIAL_MANIFEST", str(manifest_path)
+                ),
+                "AIC_EXPECTED_QUERIES": official_env.get(
+                    "AIC_EXPECTED_QUERIES", str(len(manifest))
+                ),
+                "AIC_OFFICIAL_MANIFEST_SHA256": official_env.get(
+                    "AIC_OFFICIAL_MANIFEST_SHA256", ""
+                ),
+                "AIC_OFFICIAL_CORPUS": str(corpus_dir),
+            }
+            previous = {key: os.environ.get(key) for key in pack_env}
+            original_argv = sys.argv
+            stdout, stderr = io.StringIO(), io.StringIO()
+            try:
+                os.environ.update(pack_env)
+                sys.argv = argv
+                with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                    try:
+                        exit_code = pack_main()
+                    except SystemExit as exc:
+                        exit_code = int(exc.code) if isinstance(exc.code, int) else 2
+                        print(str(exc), file=stderr)
+            finally:
+                sys.argv = original_argv
+                for key, value in previous.items():
+                    if value is None:
+                        os.environ.pop(key, None)
+                    else:
+                        os.environ[key] = value
+            if exit_code != 0:
+                reason = stderr.getvalue().strip().splitlines()
+                raise ValueError(
+                    f"canonical packer exit {exit_code}: "
+                    f"{' | '.join(reason) if reason else 'no detail'}"
+                )
+
+            verdict_path = root / "pack_verdict.json"
+            if not verdict_path.is_file():
+                raise ValueError("canonical packer did not write pack_verdict.json")
+            verdict = json.loads(verdict_path.read_text(encoding="utf-8"))
+            if not verdict.get("upload_ready"):
+                errors = verdict.get("provenance_errors") or verdict.get("validator_errors") or []
+                raise ValueError(f"upload_ready=false: {errors[:1]}")
+            required = {
+                "manifest_is_official": True,
+                "coverage_ok": True,
+                "validator_valid": True,
+                "provenance_checked": True,
+                "provenance_valid": True,
+                "ranked_sha256": ranked_sha,
+                "expect_ranked_sha256": ranked_sha,
+            }
+            mismatched = {
+                key: (expected, verdict.get(key))
+                for key, expected in required.items()
+                if verdict.get(key) != expected
+            }
+            if mismatched:
+                raise ValueError(f"pack verdict mismatch: {mismatched}")
+            if verdict.get("manifest_sha256") != official.sha256_file(manifest_path):
+                raise ValueError("pack verdict manifest SHA does not match official manifest bytes")
             with zipfile.ZipFile(archive) as package:
-                names = package.namelist()
-            if names != ["submission/query-preflight-1-kis.csv"]:
-                raise ValueError(f"unexpected ZIP members: {names}")
-        return Check("export/pack smoke", True, "1 query x 1 mapped row; validator + ZIP PASS")
+                names = sorted(package.namelist())
+            expected_names = sorted(
+                f"submission/{Path(str(row['source_filename'])).with_suffix('.csv').name}"
+                for row in manifest
+            )
+            if names != expected_names:
+                raise ValueError(
+                    f"manifest/pack correspondence failed: {names} != {expected_names}"
+                )
+        return Check(
+            "export/pack smoke",
+            True,
+            f"upload_ready=true; {len(manifest)} manifest query(s); identity/provenance/"
+            "reviewed SHA/ZIP members verified",
+        )
     except (OSError, ValueError, zipfile.BadZipFile) as exc:
         return Check("export/pack smoke", False, str(exc))
 
@@ -233,9 +371,20 @@ def run_preflight(
         checks.append(Check("expected count", True, f"derived from manifest: {len(manifest)}"))
 
     checks.append(_queries_en_check(queries_jsonl, manifest))
-    corpus_checks, sample = _corpus_checks(corpus_dir, keyframe_root)
+    corpus_checks, sample_frames = _corpus_checks(corpus_dir, keyframe_root)
     checks.extend(corpus_checks)
-    checks.append(_pack_smoke(scratch_root, sample))
+    if all(check.ok for check in corpus_checks):
+        checks.append(
+            _pack_smoke(
+                scratch_root,
+                sample_frames,
+                manifest_path=Path(raw_manifest),
+                manifest=manifest,
+                query_dir=query_dir,
+                corpus_dir=corpus_dir,
+                official_env=env,
+            )
+        )
     return checks
 
 
