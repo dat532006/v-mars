@@ -37,6 +37,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.aic.console import ensure_utf8_console  # noqa: E402
+from scripts.aic_eval_common import is_text_bearing  # noqa: E402
 
 DEFAULT_SILVER = ROOT / "data" / "eval" / "silver_r1.jsonl"
 DEFAULT_BENCHMARK = ROOT / "data" / "eval" / "benchmark_r1.jsonl"
@@ -164,7 +165,9 @@ def classify(label: dict, bench: dict, rows: list[dict], accepted: set[int]) -> 
         return "NO_EXACT_MAPPED_FRAME"
     if "trake" in capability:
         return "TRAKE_EVENT_FAILURE"
-    if "text_on_screen" in capability:
+    # Same predicate the OCR-gate fixture and the 18-control byte gate use, so
+    # the scorer and the channel cannot disagree about which questions need OCR.
+    if is_text_bearing(bench):
         return f"{base}+OCR_TEXT_FAILURE"
     if "counting" in capability:
         return f"{base}+COUNT_ATTRIBUTE_FAILURE"
@@ -187,6 +190,13 @@ def main() -> int:
         action="store_true",
         help="score only HIGH/MEDIUM labels (default also scores LOW, flagged)",
     )
+    ap.add_argument(
+        "--acceptance",
+        action="store_true",
+        help="fail closed instead of shrinking the denominator: every label must "
+        "score, no label may carry a FAIL check, and ranks must be contiguous. "
+        "Diagnostic mode (the default) keeps the old skip-and-continue behaviour",
+    )
     args = ap.parse_args()
 
     map_dir = Path(args.map_dir)
@@ -195,14 +205,35 @@ def main() -> int:
     bench = {r["query_id"]: r for r in load_jsonl(Path(args.benchmark))}
 
     scored = []
+    # Every label that does not reach `scored`, and why. The report used to state
+    # only the surviving count, so a --graded-only run and a full run printed the
+    # same-shaped table over different populations with nothing to tell them
+    # apart (LB-P102). Two of the three skips below were silent.
+    skipped: list[dict] = []
     for qid, label in sorted(silver.items(), key=lambda kv: kv[1]["n"]):
         if not label.get("expected_video"):
+            skipped.append({"query_id": qid, "reason": "no expected_video"})
             continue
         if args.graded_only and label["confidence"] not in GRADED:
+            skipped.append({"query_id": qid, "reason": f"confidence {label['confidence']}"})
             continue
         rows = ranked.get(qid, [])
         if not rows:
             print(f"[warn] {qid}: no rows in the ranked file, skipping")
+            skipped.append({"query_id": qid, "reason": "no rows in the ranked file"})
+            continue
+        ranks = [r["rank"] for r in rows]
+        if ranks != list(range(1, len(ranks) + 1)):
+            skipped.append({"query_id": qid, "reason": f"ranks not 1..{len(ranks)} contiguous"})
+            if args.acceptance:
+                continue
+        # LB-P105: aic_make_silver demotes only labels already in HIGH/MEDIUM, so
+        # a LOW label whose own check reads FAIL still ships and is still scored
+        # by default. q3 is exactly that. In acceptance mode a FAIL is fatal at
+        # every tier -- the label claims to have been verified.
+        failed = [k for k, v in (label.get("verification") or {}).items() if v.startswith("FAIL")]
+        if failed and args.acceptance:
+            skipped.append({"query_id": qid, "reason": f"verification FAIL: {failed}"})
             continue
 
         accepted = window_frames(label, {}, map_dir)
@@ -264,7 +295,18 @@ def main() -> int:
     emit(
         f"labels      : {n} scored ({sum(1 for s in scored if s['confidence'] in GRADED)} HIGH/MEDIUM)"
     )
+    emit(f"labels      : {len(silver)} in the silver file, {len(skipped)} not scored")
+    emit(f"mode        : {'acceptance (fail-closed)' if args.acceptance else 'diagnostic'}")
     emit()
+    if skipped:
+        # Named, so a table over 7 labels is never mistaken for a table over 9.
+        emit("## Nhãn không được chấm")
+        emit()
+        emit("| câu | lý do |")
+        emit("|---|---|")
+        for item in skipped:
+            emit(f"| `{item['query_id']}` | {item['reason']} |")
+        emit()
 
     emit("## Video@k / Moment@k")
     emit()
@@ -354,10 +396,24 @@ def main() -> int:
             "frame đơn lẻ vì đó là con số đợt 1 đã đo được độc lập."
         )
 
+    if args.acceptance and skipped:
+        emit()
+        emit("**ACCEPTANCE RED** — chế độ nghiệm thu không cho co mẫu số:")
+        for item in skipped:
+            emit(f"- `{item['query_id']}`: {item['reason']}")
+
     (out_dir / "REPORT.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (out_dir / "skipped.jsonl").write_text(
+        "".join(json.dumps(item, ensure_ascii=False) + "\n" for item in skipped),
+        encoding="utf-8",
+        newline="\n",
+    )
     print()
     print(f"wrote {out_dir / 'REPORT.md'}")
     print(f"wrote {out_dir / 'per_query.jsonl'}")
+    print(f"wrote {out_dir / 'skipped.jsonl'}  ({len(skipped)} not scored)")
+    if args.acceptance and skipped:
+        return 1
     return 1 if problems else 0
 
 

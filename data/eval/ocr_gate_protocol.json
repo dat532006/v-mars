@@ -1,0 +1,167 @@
+{
+  "schema_version": 1,
+  "sealed_utc": "2026-08-23T10:16:40+00:00",
+  "seed": 20260823,
+  "git_commit": "11e394a6b820c72e3542926d8c098a7a4d8c584a",
+  "git_dirty": false,
+  "query_ids": [
+    "query-p1-3-qa",
+    "query-p1-4-kis",
+    "query-p1-9-qa",
+    "query-p1-12-kis",
+    "query-p1-15-qa",
+    "query-p1-17-qa",
+    "query-p1-23-kis"
+  ],
+  "query_source": "benchmark_r1.jsonl capability contains text_on_screen",
+  "benchmark_path": "data/eval/benchmark_r1.jsonl",
+  "benchmark_sha256": "045b1ae255087dc78422199f367bd577e08c00fa5eeb27dc0e89807b0ff52c92",
+  "ranked_path": "runs/pre_t32_baseline_lock_20260823/ranked.csv",
+  "ranked_sha256": "9b4925e44468b93103fc3b0f30d2964343985783fba47e392532a4b14a73dfb7",
+  "sheets": {
+    "query-p1-3-qa": {
+      "jpg": "runs/ocr_gate/sheets/query-p1-3-qa_rank.jpg",
+      "jpg_sha256": "42f4d3ad4295f986a5721023b7e95d35717bb7e330c0eb5c6a47e8727b91ebdc",
+      "index": "runs/ocr_gate/sheets/query-p1-3-qa_rank.json",
+      "index_sha256": "8094c99fb038ce25bf4c866ceba992d932815ee0fff4ab16f69739fa7f28f842",
+      "argv": [
+        "D:\\V-mars\\v-mars-laneb-handoff\\scripts\\aic_rank_sheet.py",
+        "runs/pre_t32_baseline_lock_20260823/ranked.csv",
+        "--query",
+        "query-p1-3-qa",
+        "--top",
+        "30",
+        "-o",
+        "D:\\V-mars\\v-mars-laneb-handoff\\runs\\ocr_gate\\sheets\\query-p1-3-qa_rank.jpg",
+        "--json-out",
+        "D:\\V-mars\\v-mars-laneb-handoff\\runs\\ocr_gate\\sheets\\query-p1-3-qa_rank.json"
+      ]
+    },
+    "query-p1-4-kis": {
+      "jpg": "runs/ocr_gate/sheets/query-p1-4-kis_rank.jpg",
+      "jpg_sha256": "19024647c26a3e02a4d8300ff05d8be66f76173441d134a4750faad29cb97115",
+      "index": "runs/ocr_gate/sheets/query-p1-4-kis_rank.json",
+      "index_sha256": "ed06b2ea6211f454a7512883d7071c863768e3dd7801219d80deb2e70f9a32b2",
+      "argv": [
+        "D:\\V-mars\\v-mars-laneb-handoff\\scripts\\aic_rank_sheet.py",
+        "runs/pre_t32_baseline_lock_20260823/ranked.csv",
+        "--query",
+        "query-p1-4-kis",
+        "--top",
+        "30",
+        "-o",
+        "D:\\V-mars\\v-mars-laneb-handoff\\runs\\ocr_gate\\sheets\\query-p1-4-kis_rank.jpg",
+        "--json-out",
+        "D:\\V-mars\\v-mars-laneb-handoff\\runs\\ocr_gate\\sheets\\query-p1-4-kis_rank.json"
+      ]
+    },
+    "query-p1-9-qa": {
+      "jpg": "runs/ocr_gate/sheets/query-p1-9-qa_rank.jpg",
+      "jpg_sha256": "3089753f110e15b7f01f9b77931d305328934a6622e86ba2760aa444df3c93d3",
+      "index": "runs/ocr_gate/sheets/query-p1-9-qa_rank.json",
+      "index_sha256": "6216359d1902024505659d99d74836522c921ee247f583106f32da75b2d259b3",
+      "argv": [
+        "D:\\V-mars\\v-mars-laneb-handoff\\scripts\\aic_rank_sheet.py",
+        "runs/pre_t32_baseline_lock_20260823/ranked.csv",
+        "--query",
+        "query-p1-9-qa",
+        "--top",
+        "30",
+        "-o",
+        "D:\\V-mars\\v-mars-laneb-handoff\\runs\\ocr_gate\\sheets\\query-p1-9-qa_rank.jpg",
+        "--json-out",
+        "D:\\V-mars\\v-mars-laneb-handoff\\runs\\ocr_gate\\sheets\\query-p1-9-qa_rank.json"
+      ]
+    },
+    "query-p1-12-kis": {
+      "jpg": "runs/ocr_gate/sheets/query-p1-12-kis_rank.jpg",
+      "jpg_sha256": "222a1e412e552d9da47e87df8e8a4c609ef0cc5ab0ac2763967f3af7e5a258e4",
+      "index": "runs/ocr_gate/sheets/query-p1-12-kis_rank.json",
+      "index_sha256": "fc5631e08ab4dc1c55f6709fdf47bb6c06665b8d1b9fe036dca0e566f330edef",
+      "argv": [
+        "D:\\V-mars\\v-mars-laneb-handoff\\scripts\\aic_rank_sheet.py",
+        "runs/pre_t32_baseline_lock_20260823/ranked.csv",
+        "--query",
+        "query-p1-12-kis",
+        "--top",
+        "30",
+        "-o",
+        "D:\\V-mars\\v-mars-laneb-handoff\\runs\\ocr_gate\\sheets\\query-p1-12-kis_rank.jpg",
+        "--json-out",
+        "D:\\V-mars\\v-mars-laneb-handoff\\runs\\ocr_gate\\sheets\\query-p1-12-kis_rank.json"
+      ]
+    },
+    "query-p1-15-qa": {
+      "jpg": "runs/ocr_gate/sheets/query-p1-15-qa_rank.jpg",
+      "jpg_sha256": "74eee73928d3194b915a2f15f2f7e0cdbd23eaf31a93c16484dea416075e2845",
+      "index": "runs/ocr_gate/sheets/query-p1-15-qa_rank.json",
+      "index_sha256": "1bed9260ffe236f40612f815ddd91e8fd5f1ad24915db93e46159d7bcf4c0772",
+      "argv": [
+        "D:\\V-mars\\v-mars-laneb-handoff\\scripts\\aic_rank_sheet.py",
+        "runs/pre_t32_baseline_lock_20260823/ranked.csv",
+        "--query",
+        "query-p1-15-qa",
+        "--top",
+        "30",
+        "-o",
+        "D:\\V-mars\\v-mars-laneb-handoff\\runs\\ocr_gate\\sheets\\query-p1-15-qa_rank.jpg",
+        "--json-out",
+        "D:\\V-mars\\v-mars-laneb-handoff\\runs\\ocr_gate\\sheets\\query-p1-15-qa_rank.json"
+      ]
+    },
+    "query-p1-17-qa": {
+      "jpg": "runs/ocr_gate/sheets/query-p1-17-qa_rank.jpg",
+      "jpg_sha256": "62277bcc7d389764ce0d0280b8b5a5466d8031dafa6d7291bd884b6529fcf263",
+      "index": "runs/ocr_gate/sheets/query-p1-17-qa_rank.json",
+      "index_sha256": "60717c383e2d8089eb1941ed921254c2698d6d91353cc1f4416d6a2b6afff7b5",
+      "argv": [
+        "D:\\V-mars\\v-mars-laneb-handoff\\scripts\\aic_rank_sheet.py",
+        "runs/pre_t32_baseline_lock_20260823/ranked.csv",
+        "--query",
+        "query-p1-17-qa",
+        "--top",
+        "30",
+        "-o",
+        "D:\\V-mars\\v-mars-laneb-handoff\\runs\\ocr_gate\\sheets\\query-p1-17-qa_rank.jpg",
+        "--json-out",
+        "D:\\V-mars\\v-mars-laneb-handoff\\runs\\ocr_gate\\sheets\\query-p1-17-qa_rank.json"
+      ]
+    },
+    "query-p1-23-kis": {
+      "jpg": "runs/ocr_gate/sheets/query-p1-23-kis_rank.jpg",
+      "jpg_sha256": "5efc611b5810926c711b4cdda3080b17ebfc59fefab8b30c5fe393a6df1c86b1",
+      "index": "runs/ocr_gate/sheets/query-p1-23-kis_rank.json",
+      "index_sha256": "4ab914e65e14a271e7101a5162a090a5ad7590328280a2687d9394e12930758a",
+      "argv": [
+        "D:\\V-mars\\v-mars-laneb-handoff\\scripts\\aic_rank_sheet.py",
+        "runs/pre_t32_baseline_lock_20260823/ranked.csv",
+        "--query",
+        "query-p1-23-kis",
+        "--top",
+        "30",
+        "-o",
+        "D:\\V-mars\\v-mars-laneb-handoff\\runs\\ocr_gate\\sheets\\query-p1-23-kis_rank.jpg",
+        "--json-out",
+        "D:\\V-mars\\v-mars-laneb-handoff\\runs\\ocr_gate\\sheets\\query-p1-23-kis_rank.json"
+      ]
+    }
+  },
+  "evidence_kinds": [
+    "rank_sheet",
+    "contact_sheet",
+    "keyframe_jpg",
+    "media_info",
+    "map_keyframes"
+  ],
+  "excluded_inputs": [
+    {
+      "path": "runs/ocr/ocr_keyframes.jsonl",
+      "sha256": "afee009ca0b5c8014a1942025eda52101ab5e5bb88d1850285cbc836f92e0b24",
+      "reason": "the OCR artifact may not ground the OCR gate (LB-04, LB-P101)"
+    }
+  ],
+  "notes": [
+    "q4 must be re-grounded WITHOUT LONDON ZOO / ZSL: its silver_r1 label came from the OCR artifact (aic_make_silver.py:117-135).",
+    "q3 must be re-adjudicated: silver_r1 records 'window: FAIL: no mapped keyframe inside 866.9-868.6s' and still ships as LOW."
+  ]
+}

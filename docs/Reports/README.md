@@ -14,6 +14,9 @@ là lỗi — báo lại để gộp về một chủ sở hữu.
 | **Muốn trích một con số điểm (0.4880/0.5040/0.5240/…)** | [`BTC_Real_88_Eval_Final_Report.md`](BTC_Real_88_Eval_Final_Report.md) **§10** trước — mọi con số điểm trong repo đều truy được phả hệ GT ở đó. Đừng trích số từ file khác mà không kiểm lại ở đây |
 | **Cách viết query Q&A/TRAKE** | [`HuongDanViet30Query.md`](HuongDanViet30Query.md) |
 | **Việc gì đang mở, thứ tự làm, ngân sách thuê máy** | [`KeHoach_SoTuyen.md`](KeHoach_SoTuyen.md) |
+| **Làn B đã vá findings trước T3.2 tới đâu, GO hay NO-GO** | [`AIC_LaneB_PreT32_Remediation_2026-08-23.md`](AIC_LaneB_PreT32_Remediation_2026-08-23.md) — chủ sở hữu của trạng thái vá **và** của hợp đồng byte-equality 18 câu giao cho Làn A |
+| **Vì sao cổng A2 chỉ bắt được một trong hai chuỗi** | [`AIC_OCR_A2_Amendment_2026-08-23.md`](AIC_OCR_A2_Amendment_2026-08-23.md) |
+| **Provenance producer OCR / GPU thật / model dịch** | [`AIC_LaneB_Provenance_Addenda_2026-08-23.md`](AIC_LaneB_Provenance_Addenda_2026-08-23.md) — gồm cả những mục `UNKNOWN` không recover được |
 | **Vì sao một việc chưa làm được (blocker)** | [`Problem.md`](Problem.md) — sổ append-only |
 | **Thư định gửi BTC** | [`btc_email_questions_2026-08-09.md`](btc_email_questions_2026-08-09.md) — chưa gửi |
 | **Báo cáo tuần Phase 1 (trước khi có AIC), OCR W2** | [`phase1/`](phase1/) |

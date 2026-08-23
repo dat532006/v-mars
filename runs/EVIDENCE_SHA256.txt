@@ -538,3 +538,16 @@ e38b824420a024db82dea8d8de03368a7ff7a23eb4b40cc28163b74fde8157e7 *runs/b4_parity
 437759d2a518a70960e91ad72ce5ac838eb846df29519e34245888edc907da35 *runs/blind_r1/clean_sensitivity_manifest.json
 699fb35d1e20887ce2b73c2a194c0d27630ad7e616b337d2bfeb8e0f866e69c0 *runs/latency/b9_live_probe/latency_live_nmt.json
 8775908d4e7efd83f285c3f4cc40c030ffe0800cc25ea3ac9b4ee00e585dd0c8 *runs/latency/b9_live_probe/service_live_nmt.csv
+# Pre-T3.2 baseline lock (2026-08-23, lane B). The first baseline in this tree
+# produced from a clean worktree: RUN.json records git_dirty=false and it is
+# true, unlike runs/arm_sweep/fused_reshot_baseline which recorded a commit
+# that predates the option its own argv uses. control_lock_r1.json carries the
+# 18-control byte-equality hashes lane A verifies T3.2 against.
+19f499de2b2f79fd57f72007f6079a4692f1a5d8db6f40d5043dbd9a6cc6aee2 *data/eval/control_lock_r1.json
+39a2af56447cc94c4fdd6debf73c05dc7b4ab2940388b6a5ff976b96027cedf0 *runs/pre_t32_baseline_lock_20260823/RUN.json
+09df2dd313e0cb3ff75bed93dd864cf0f17d2614de2f483b723191814f485c18 *runs/pre_t32_baseline_lock_20260823/HASHES.txt
+d2b5c6fd70894c6f7eb77921bc7331bb5e0fd09ef2eb82e2b74b30bede10bd6d *runs/pre_t32_baseline_lock_20260823/arm1_raw.jsonl
+f2f5a425044e25f51956b8ed669addfbb23f6559bc1d4b5cdf5e0feca7bdf618 *runs/pre_t32_baseline_lock_20260823/arm2_raw.jsonl
+c45dbeabc759a8ee5d0eb7bf05fb27da9c12bd4b288f1203a0f7b28186a9d5d0 *runs/pre_t32_baseline_lock_20260823/arm3_raw.jsonl
+9b4925e44468b93103fc3b0f30d2964343985783fba47e392532a4b14a73dfb7 *runs/pre_t32_baseline_lock_20260823/ranked.csv
+d01a40a227befd4570f3ce86e38047b19997596963801f62ada77a05b2d77006 *runs/ocr_identity_20260823/duplicate_frame_groups.json

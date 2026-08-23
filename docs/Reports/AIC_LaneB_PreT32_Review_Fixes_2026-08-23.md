@@ -449,3 +449,27 @@ Nếu còn bất kỳ P0 OPEN, final handoff phải ghi:
 ```text
 NO-GO FOR T3.2 OCR INTEGRATION
 ```
+
+---
+
+## Đính chính 2026-08-23 (thêm vào, không sửa phần trên)
+
+Làn B đã xác minh lại từng finding trên artifact thật rồi vá. **13/14 finding đúng**; một số
+bị *nói nhẹ* so với thực tế. Sáu chỗ cần đính chính, và một defect thứ 15 lộ ra trong lúc vá.
+Chi tiết, số đo và lệnh tái lập nằm ở
+[`AIC_LaneB_PreT32_Remediation_2026-08-23.md`](AIC_LaneB_PreT32_Remediation_2026-08-23.md) §4 —
+file đó là chủ sở hữu của trạng thái vá, mục này chỉ trỏ sang.
+
+| Finding | Đính chính |
+|---|---|
+| **LB-01** | Evidence gán nhầm thư mục: bytes 80.776 shots nằm ở `…_parity`, default path không drift. Hạ **P0→P1**. Root cause (`data/*` gitignored) vẫn đúng. Hướng sửa #2 nếu làm theo chữ sẽ ghi đè production — phạm chính §8 của chính tài liệu này. |
+| **LB-02** | Cùng gốc nhầm lẫn: SHA được gọi là "replay với current default corpus" thực ra là output đã lưu của `fused_parity_baseline`. Finding chính **vẫn đúng**, và đã vá. |
+| **LB-03** | Con số trích là của corpus parity; trên default corpus thật thì **nặng hơn**. |
+| **LB-04** | Nhóm control còn tệ hơn chữ "một phần". |
+| **LB-05** | Tagger tinh chỉnh **đã tồn tại** trong code và đã đóng dấu vào benchmark; chỉ thiếu fixture xuất ra. |
+| **LB-07** | Ngưỡng/config recognizer **đã có sẵn** trong `ocr_meta.json`; thiếu thật là hash trọng số + working-tree state của producer. |
+| **LB-P103** | Không có chuyện làm mờ discrepancy: báo cáo triển khai **đã** ghi q12 "ĐỎ theo chữ" và "chưa promote". |
+| **LB-P105** *(mới)* | Nhãn có check `FAIL` ở tier ngoài `GRADED` vẫn xuất và **vẫn được chấm** — q3 đúng hình dạng đó. Đã vá bằng `aic_bench.py --acceptance`. |
+
+Kết luận cổng ra Làn B: **`NO-GO FOR T3.2 OCR INTEGRATION`** — đúng một cổng đỏ (7 câu
+text-bearing chờ người chấm), 13 cổng còn lại xanh.

@@ -97,3 +97,27 @@ runs/thunghiem_p1/** -text -whitespace
 # disk, so a checkout that "fixed" the line endings would change every hash the
 # handoff is checked by. Same reasoning as the evidence trees above.
 runs/ocr/**  -text -whitespace
+
+# Pre-T3.2 baseline lock. ranked.csv is CRLF (csv writes text mode on Windows)
+# and data/eval/control_lock_r1.json records its sha256 as evidence, so a
+# checkout that "fixed" the line endings would invalidate the recorded
+# provenance for a reason that has nothing to do with the ranking. Same
+# reasoning as every evidence tree above; declaring it before the first commit
+# is what keeps the stored bytes equal to the measured ones.
+#
+# The byte-equality gate itself is immune either way -- aic_control_lock.py
+# compares a canonical projection that reads utf-8-sig and emits its own LF
+# stream -- but ranked_sha256 in the lock is a raw file hash and is not.
+runs/pre_t32_baseline_lock_*/**   -text -whitespace
+data/eval/control_lock_r1.json     -text -whitespace
+
+# OCR-gate adjudication kit. ocr_gate_protocol.json seals the sha256 of each
+# rank-sheet index next to it, so a checkout that rewrote their line endings
+# would silently invalidate the seal the whole independence argument rests on.
+runs/ocr_gate/**                    -text -whitespace
+data/eval/ocr_gate_protocol.json    -text -whitespace
+data/eval/ocr_gate_adjudication.jsonl -text -whitespace
+
+# Danh sách 614 nhóm trùng frame, hash trong EVIDENCE_SHA256.txt.
+runs/ocr_identity_*/**              -text -whitespace
+data/eval/ocr_gate_groups_r1.json    -text -whitespace
