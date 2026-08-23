@@ -108,4 +108,5 @@ runs/ocr/**  -text -whitespace
 # The byte-equality gate itself is immune either way -- aic_control_lock.py
 # compares a canonical projection that reads utf-8-sig and emits its own LF
 # stream -- but ranked_sha256 in the lock is a raw file hash and is not.
-runs/pre_t32_baseline_lock_*/** -text -whitespace
+runs/pre_t32_baseline_lock_*/**   -text -whitespace
+data/eval/control_lock_r1.json     -text -whitespace
