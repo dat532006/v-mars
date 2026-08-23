@@ -90,3 +90,10 @@ runs/blind_r1_sheets.py -text -whitespace
 # checkout lại trên Windows biến LF trong btc_pkg thành CRLF, importer chạy lại
 # ra "raw"/"source_sha256" khác bản đã commit — im lặng, không lỗi gì báo cả.
 runs/thunghiem_p1/** -text -whitespace
+
+# OCR handoff (runs/ocr): ocr_meta.json records the sha256 of ocr_keyframes.jsonl
+# and ocr_manifest.jsonl, and lane A verifies the index it builds against those
+# hashes. Both files are written in text mode on Windows and are already CRLF on
+# disk, so a checkout that "fixed" the line endings would change every hash the
+# handoff is checked by. Same reasoning as the evidence trees above.
+runs/ocr/**  -text -whitespace

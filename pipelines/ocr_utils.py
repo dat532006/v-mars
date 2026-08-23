@@ -8,6 +8,7 @@ Fixes:
 - m.2: lazy import numpy/PIL (--mock không đòi lib nặng)
 """
 
+import csv
 import json
 import os
 import re
@@ -52,21 +53,50 @@ def has_vietnamese_diacritic(text):
 
 
 def load_frame_index(video_id, metadata_dir="data/metadata/"):
-    """Map basename(frame_path) -> (frame_id, timestamp) từ metadata M01.
+    """Map basename(frame_path) -> (frame_id, timestamp), from either layout.
 
-    Returns dict: {"frame_0000_3.871s.jpg": ("video_001_f0000", 3.871), ...}
-    Trả {} nếu file metadata không tồn tại.
+    Two sources, tried in order:
+
+    1. **M01 sidecar** ``{metadata_dir}/{video_id}_frames.json`` — the W2
+       pipeline's own layout: ``{"frame_0000_3.871s.jpg": ("video_001_f0000",
+       3.871), ...}``.
+    2. **BTC map-keyframes** ``{metadata_dir}/{video_id}.csv`` — the AIC layout
+       (``scripts/aic_ocr_handoff.py``). ``n`` is the 1-indexed keyframe
+       ordinal that *names* the shipped JPEG (``001.jpg``, same convention
+       ``backend/aic/objects.py`` documents for ``{n:03d}.json``), ``frame_idx``
+       is the frame number inside the source video and is what downstream joins
+       on, ``pts_time`` the timestamp.
+
+    Returns ``{}`` when neither exists, which makes every frame log
+    "frame_id not in metadata" and be skipped. That is the correct behaviour for
+    a genuinely missing index, but it is *silent* at the per-video counting gate
+    — ``frames_scanned`` still equals the file count — so a caller running the
+    BTC layout without this second source produces a full-length OCR artifact
+    in which every ``text`` is empty. Both spellings of the ordinal are keyed
+    (``001.jpg`` and ``1.jpg``) so a differently zero-padded dump still matches.
     """
     meta_path = os.path.join(metadata_dir, f"{video_id}_frames.json")
-    if not os.path.exists(meta_path):
+    if os.path.exists(meta_path):
+        with open(meta_path, encoding="utf-8") as f:
+            frames = json.load(f).get("frames", [])
+        return {
+            os.path.basename(fr["frame_path"]): (fr["frame_id"], fr.get("timestamp", 0.0))
+            for fr in frames
+            if fr.get("frame_path")
+        }
+
+    csv_path = os.path.join(metadata_dir, f"{video_id}.csv")
+    if not os.path.exists(csv_path):
         return {}
-    with open(meta_path, encoding="utf-8") as f:
-        frames = json.load(f).get("frames", [])
-    return {
-        os.path.basename(fr["frame_path"]): (fr["frame_id"], fr.get("timestamp", 0.0))
-        for fr in frames
-        if fr.get("frame_path")
-    }
+
+    index = {}
+    with open(csv_path, encoding="utf-8-sig", newline="") as f:
+        for row in csv.DictReader(f):
+            n = int(row["n"])
+            entry = (int(row["frame_idx"]), float(row["pts_time"]))
+            index[f"{n:03d}.jpg"] = entry
+            index[f"{n}.jpg"] = entry
+    return index
 
 
 def polygon_to_xywh(box, img_w, img_h):
