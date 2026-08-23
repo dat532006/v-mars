@@ -1,0 +1,157 @@
+{
+  "schema_version": 1,
+  "generated_utc": "2026-08-23T10:27:07+00:00",
+  "git_commit": "48bf7bf48407583c79efcc06ea5f6a248d6b4b55",
+  "git_dirty": true,
+  "benchmark_path": "data/eval/benchmark_r1.jsonl",
+  "benchmark_sha256": "045b1ae255087dc78422199f367bd577e08c00fa5eeb27dc0e89807b0ff52c92",
+  "detector": {
+    "version": "text_on_screen/2026-08-23",
+    "owner": "scripts/aic_make_benchmark.py CAPABILITY_PATTERNS['text_on_screen']",
+    "input": "normalized query_vi (NFC, collapsed whitespace)",
+    "note": "the contract is the resulting id set, not the regex; a detector that reproduces the set by another means is conforming"
+  },
+  "enabled": [
+    {
+      "query_id": "query-p1-3-qa",
+      "n": 3,
+      "source_sha256": "f237c85e350348852fd9c115657a84b355452b05524a2e4ce9f3e21e478c026a"
+    },
+    {
+      "query_id": "query-p1-4-kis",
+      "n": 4,
+      "source_sha256": "4daf2ca0fcdd4fba3a9753e6ac49ff2ad960804bd48bc61d6803ca29384aef3f"
+    },
+    {
+      "query_id": "query-p1-9-qa",
+      "n": 9,
+      "source_sha256": "ae1ccb7cc9779d2c0457c216a8357bb3ccd4784c8e80f07c1d82139bb12e643a"
+    },
+    {
+      "query_id": "query-p1-12-kis",
+      "n": 12,
+      "source_sha256": "6ec9be33b0ae5cb4c181e58f35de6729922b9e57e56b696e4a3c2580fb27d43b"
+    },
+    {
+      "query_id": "query-p1-15-qa",
+      "n": 15,
+      "source_sha256": "f4678072b92a852f85dec7abb412192609f1eca137aedf5f70116f1a6808551e"
+    },
+    {
+      "query_id": "query-p1-17-qa",
+      "n": 17,
+      "source_sha256": "b579d882e731aefa8bbc94c852be30cfdfe48bb321cf145ca1f148538cf0f093"
+    },
+    {
+      "query_id": "query-p1-23-kis",
+      "n": 23,
+      "source_sha256": "1df1b973722ffd543539ab20c0b4fe2b538bcfc30b61b672c5858163a1e110ce"
+    }
+  ],
+  "disabled": [
+    {
+      "query_id": "query-p1-1-kis",
+      "n": 1,
+      "source_sha256": "1579455bb7f5b2138e7887f3f7bb401951ddc74e44f72adfa72843ff1ddd453d"
+    },
+    {
+      "query_id": "query-p1-2-kis",
+      "n": 2,
+      "source_sha256": "d66b15c11d2f152ba64f2d89925fa300ce40846b0774d4a852fabaf37614add0"
+    },
+    {
+      "query_id": "query-p1-5-kis",
+      "n": 5,
+      "source_sha256": "fc49ba8d25ebcdd43d0e2389205ec8f4dab5f80ef25263fad0cd5ffb37ac2e4f"
+    },
+    {
+      "query_id": "query-p1-6-kis",
+      "n": 6,
+      "source_sha256": "33a53c2765030cacf0fd1b7cd4e68b5c9240b621b8f9eedeaccc1381050ccb7e"
+    },
+    {
+      "query_id": "query-p1-7-kis",
+      "n": 7,
+      "source_sha256": "7e109aff997367cd6277bdabf2a3d695073846210d544a72fa3d09e614c03008"
+    },
+    {
+      "query_id": "query-p1-8-kis",
+      "n": 8,
+      "source_sha256": "cb50ee9f704444519042b1e5dd85851cff08f354b2a2b15cc1a1200e92b5ca90"
+    },
+    {
+      "query_id": "query-p1-10-kis",
+      "n": 10,
+      "source_sha256": "cf6f4637d24efb830553f551a01cce83934dc57d414c6a1cb1ea9b6aedfc23de"
+    },
+    {
+      "query_id": "query-p1-11-kis",
+      "n": 11,
+      "source_sha256": "9a9c3d63b723f36894b9ba6d7c8f8ed4b285b2a9278888baa365b29bce7cfbdc"
+    },
+    {
+      "query_id": "query-p1-13-kis",
+      "n": 13,
+      "source_sha256": "9f4b16307a2cf0a2991052bb10eb6ca831d177e38a410841b0136ab54c8f3c3f"
+    },
+    {
+      "query_id": "query-p1-14-kis",
+      "n": 14,
+      "source_sha256": "cb50ee9f704444519042b1e5dd85851cff08f354b2a2b15cc1a1200e92b5ca90"
+    },
+    {
+      "query_id": "query-p1-16-trake",
+      "n": 16,
+      "source_sha256": "710b61e475b326677880718b7d38a3761eee56feeb81603e1db2c85fef304dfe"
+    },
+    {
+      "query_id": "query-p1-18-kis",
+      "n": 18,
+      "source_sha256": "1060001e7d9e9761ca4814f5193ce96b55d227fd49dfb6ea0ed10a4e4bc93f97"
+    },
+    {
+      "query_id": "query-p1-19-kis",
+      "n": 19,
+      "source_sha256": "89a6b325e40c58a4446aa46f2cb6a0ee4ee0170e18be9f2e4a36e46ef04571d8"
+    },
+    {
+      "query_id": "query-p1-20-kis",
+      "n": 20,
+      "source_sha256": "404a7fcfd32bc98a19730998b0dd75fd575635119e9abb6b4c6ed2a591d119cd"
+    },
+    {
+      "query_id": "query-p1-21-kis",
+      "n": 21,
+      "source_sha256": "2bee64693d59d3846d265ccff3f655a809e6f0c479b099c247d6a99ab1a3c103"
+    },
+    {
+      "query_id": "query-p1-22-kis",
+      "n": 22,
+      "source_sha256": "1231aba463169a537b43e0353ac0c8ba0376e19a2f9c1e88c50d460d72198ea5"
+    },
+    {
+      "query_id": "query-p1-24-kis",
+      "n": 24,
+      "source_sha256": "5dfe200499a91493c6fb27cf41d5fe360fe883dc0fc7c1021612ebb0d9530452"
+    },
+    {
+      "query_id": "query-p1-25-kis",
+      "n": 25,
+      "source_sha256": "aa9eec58dce5a8debeba82340342f8fce2334acfbf3776637b0532cd1316620f"
+    }
+  ],
+  "negative_test": {
+    "pattern": "tên|chữ|biển|bảng|số|bao nhiêu|hiển thị|ghi|địa danh|giá",
+    "source": "PlanSauDot1.md section 7.4",
+    "matches": 8,
+    "expected_matches": 7,
+    "false_positives": [
+      "query-p1-13-kis"
+    ],
+    "why": "q13: 'ghi' inside 'dùng máy quay ghi hình' -- to film, not to write. Vietnamese syllable boundaries do not separate the senses, so word-boundary matching does not fix it either. A detector that fires on q13 is not conforming."
+  },
+  "gate": {
+    "enabled": "Video@1 and Moment@1 must rise on these 7",
+    "disabled": "the ranking must come back byte-identical on these 18 -- see data/eval/control_lock_r1.json, verified by scripts/aic_control_lock.py"
+  }
+}

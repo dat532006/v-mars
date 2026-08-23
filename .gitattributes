@@ -120,3 +120,4 @@ data/eval/ocr_gate_adjudication.jsonl -text -whitespace
 
 # Danh sách 614 nhóm trùng frame, hash trong EVIDENCE_SHA256.txt.
 runs/ocr_identity_*/**              -text -whitespace
+data/eval/ocr_gate_groups_r1.json    -text -whitespace

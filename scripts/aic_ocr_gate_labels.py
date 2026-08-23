@@ -461,6 +461,80 @@ def cmd_build(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+#: The trigger PlanSauDot1 section 7.4 writes for the OCR channel. Applied
+#: mechanically to the real 25 it fires on 8, not 7 -- q13's ``ghi`` sits inside
+#: "dùng máy quay ghi hình", to film rather than to write. Kept here only as the
+#: negative test in the fixture, never as the detector.
+PLAN_BARE_PATTERN = r"tên|chữ|biển|bảng|số|bao nhiêu|hiển thị|ghi|địa danh|giá"
+
+
+def cmd_fixture(args: argparse.Namespace) -> int:
+    """Write the exact 7/18 contract lane A's detector must reproduce."""
+    import re
+
+    bench = load_jsonl(Path(args.benchmark))
+    text_ids, control_ids = split_by_capability(bench)
+    by_id = {row["query_id"]: row for row in bench}
+
+    bare = re.compile(PLAN_BARE_PATTERN, re.IGNORECASE)
+    bare_hits = [row["query_id"] for row in bench if bare.search(row.get("query_vi", ""))]
+    extra = [qid for qid in bare_hits if qid not in text_ids]
+
+    commit, dirty = git_state()
+    fixture = {
+        "schema_version": 1,
+        "generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "git_commit": commit,
+        "git_dirty": dirty,
+        "benchmark_path": rel(args.benchmark),
+        "benchmark_sha256": sha256_file(Path(args.benchmark)),
+        "detector": {
+            "version": "text_on_screen/2026-08-23",
+            "owner": "scripts/aic_make_benchmark.py CAPABILITY_PATTERNS['text_on_screen']",
+            "input": "normalized query_vi (NFC, collapsed whitespace)",
+            "note": "the contract is the resulting id set, not the regex; a detector that "
+            "reproduces the set by another means is conforming",
+        },
+        "enabled": [
+            {
+                "query_id": qid,
+                "n": by_id[qid]["n"],
+                "source_sha256": by_id[qid].get("sha256"),
+            }
+            for qid in text_ids
+        ],
+        "disabled": [
+            {"query_id": qid, "n": by_id[qid]["n"], "source_sha256": by_id[qid].get("sha256")}
+            for qid in control_ids
+        ],
+        "negative_test": {
+            "pattern": PLAN_BARE_PATTERN,
+            "source": "PlanSauDot1.md section 7.4",
+            "matches": len(bare_hits),
+            "expected_matches": len(text_ids),
+            "false_positives": extra,
+            "why": "q13: 'ghi' inside 'dùng máy quay ghi hình' -- to film, not to write. "
+            "Vietnamese syllable boundaries do not separate the senses, so word-boundary "
+            "matching does not fix it either. A detector that fires on q13 is not conforming.",
+        },
+        "gate": {
+            "enabled": "Video@1 and Moment@1 must rise on these 7",
+            "disabled": "the ranking must come back byte-identical on these 18 -- see "
+            "data/eval/control_lock_r1.json, verified by scripts/aic_control_lock.py",
+        },
+    }
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(
+        json.dumps(fixture, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
+    print(f"enabled  {len(text_ids)}: {text_ids}")
+    print(f"disabled {len(control_ids)}")
+    print(f"bare plan regex fires on {len(bare_hits)}, false positives {extra}")
+    print(f"wrote {out}")
+    return EXIT_OK if len(text_ids) == 7 and len(control_ids) == 18 else EXIT_GATE_RED
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -477,6 +551,11 @@ def main() -> int:
     plan.add_argument("--template", default=str(DEFAULT_ADJUDICATION))
     plan.add_argument("--overwrite", action="store_true")
     plan.set_defaults(func=cmd_plan)
+
+    fixture = sub.add_parser("fixture", help="write the 7/18 contract for lane A")
+    fixture.add_argument("--benchmark", default=str(DEFAULT_BENCHMARK))
+    fixture.add_argument("--out", default=str(ROOT / "data" / "eval" / "ocr_gate_groups_r1.json"))
+    fixture.set_defaults(func=cmd_fixture)
 
     check = sub.add_parser("check", help="validate the adjudication file, fail closed")
     check.add_argument("--adjudication", default=str(DEFAULT_ADJUDICATION))
