@@ -12,7 +12,7 @@ from backend.aic.query_manifest import (
     build_query_manifest_from_entries,
     write_query_manifest,
 )
-from scripts.aic_preflight import _corpus_checks, _pack_smoke, run_preflight
+from scripts.aic_preflight import _corpus_checks, _pack_smoke, _queries_en_check, run_preflight
 
 
 def _fixture(tmp_path: Path) -> dict:
@@ -207,6 +207,33 @@ def test_unresolved_q16_remains_red_even_when_three_events_are_observed(tmp_path
     q16_row = next(row for row in manifest if row["query_id"] == "query-p1-16-trake")
     assert q16_row["observed_n_events"] == 3
     assert q16_row["n_events"] is None
+
+
+def test_resolved_q16_requires_four_translated_event_descriptions(tmp_path) -> None:
+    queries = tmp_path / "queries.jsonl"
+    row = {
+        "id": "query-p1-16-trake",
+        "type": "trake",
+        "query_en": "lion dance sequence",
+        "events_en": ["dragon", "turn", "gong"],
+    }
+    queries.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    manifest = [
+        {
+            "query_id": "query-p1-16-trake",
+            "type": "trake",
+            "n_events": 4,
+            "context_is_event": True,
+        }
+    ]
+
+    check = _queries_en_check(queries, manifest)
+    assert not check.ok
+    assert "expected 4, got 3" in check.detail
+
+    row["events_en"].insert(0, "white lion close-up beside a red-bordered flag")
+    queries.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    assert _queries_en_check(queries, manifest).ok
 
 
 def test_diagnostic_import_manifest_cannot_authorize_preflight(tmp_path) -> None:

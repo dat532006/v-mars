@@ -29,6 +29,13 @@ def main() -> int:
         metavar="QUERY_ID=N",
         help="record a human/BTC decision for one TRAKE query; repeatable",
     )
+    parser.add_argument(
+        "--context-is-event",
+        action="append",
+        default=[],
+        metavar="QUERY_ID",
+        help="record that the text before E1 is the first TRAKE event; repeatable",
+    )
     args = parser.parse_args()
 
     source = Path(args.query_dir).resolve()
@@ -42,7 +49,13 @@ def main() -> int:
 
     try:
         overrides = parse_n_events_overrides(args.resolve_n_events)
-        rows = build_query_manifest(source, n_events_overrides=overrides)
+        if len(set(args.context_is_event)) != len(args.context_is_event):
+            raise ValueError("duplicate --context-is-event query_id")
+        rows = build_query_manifest(
+            source,
+            n_events_overrides=overrides,
+            context_event_query_ids=set(args.context_is_event),
+        )
         write_query_manifest(rows, output)
     except (OSError, ValueError) as exc:
         print(f"[aic_make_manifest] ERROR: {exc}", file=sys.stderr)

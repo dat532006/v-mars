@@ -591,6 +591,17 @@ def import_queries(workspace_id: str, request: ImportRequest) -> ImportResponse:
     workspace = _load(workspace_id)
     files = [(f.filename, f.content.encode("utf-8")) for f in request.files]
     parsed, rejected = query_intake.parse_many(files)
+    from backend.api.aic_routes import _official_manifest_path
+    from scripts.validate_submission import load_query_manifest
+
+    try:
+        official_manifest = load_query_manifest(_official_manifest_path(), allow_unresolved=True)
+        parsed = [
+            query_intake.apply_manifest_event_policy(query, official_manifest.get(query.query_id))
+            for query in parsed
+        ]
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=f"official manifest policy: {exc}") from None
 
     replace = set(request.replace)
     verdicts: list[ImportVerdict] = []

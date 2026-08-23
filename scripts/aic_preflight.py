@@ -119,6 +119,21 @@ def _queries_en_check(path: Path, manifest: list[dict]) -> Check:
         ]
         if trake_missing:
             raise ValueError(f"TRAKE events_en is empty: {trake_missing[:3]}")
+        trake_width_mismatch: list[str] = []
+        for manifest_row in manifest:
+            if manifest_row["type"] != "trake":
+                continue
+            query_id = str(manifest_row["query_id"])
+            expected = manifest_row.get("n_events")
+            events_en = by_id[query_id].get("events_en")
+            actual = len(events_en) if isinstance(events_en, list) else 0
+            if not isinstance(expected, int) or actual != expected:
+                trake_width_mismatch.append(f"{query_id}: expected {expected}, got {actual}")
+        if trake_width_mismatch:
+            raise ValueError(
+                "TRAKE events_en cardinality differs from official n_events: "
+                + "; ".join(trake_width_mismatch[:3])
+            )
         return Check("query EN", True, f"{len(required)}/{len(required)} query_en ready")
     except (OSError, ValueError) as exc:
         return Check("query EN", False, str(exc))

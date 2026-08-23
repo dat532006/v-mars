@@ -7,8 +7,10 @@
 Toàn bộ gate P0 và P1 do Làn A sở hữu đã được sửa hoặc khóa bằng contract/test.
 OCR chưa được nối vào production search, không có OCR arm/routing/fusion/default
 mới. Trạng thái chưa phải sẵn sàng pre-T3.2 toàn cục vì handoff Làn B còn thiếu
-corpus/baseline sạch, nhãn 7/18 độc lập, A2 và producer provenance; q16 TRAKE
-vẫn chủ ý chặn official preflight.
+corpus/baseline sạch, nhãn 7/18 độc lập, A2 và producer provenance. Human đã
+resolve q16 TRAKE ngày 2026-08-23: bối cảnh mở đầu là event thứ nhất, nên
+`n_events=4`; preflight hiện fail closed vì translation artifact read-only vẫn
+chỉ có ba `events_en`, không còn vì policy chưa rõ.
 
 ## 2. Git state
 
@@ -17,11 +19,12 @@ vẫn chủ ý chặn official preflight.
 - Remediation branch: `local/lane-a-pre-t32-remediation`.
 - Worktree: `C:\Users\Admin\Code\AI Challenge-lane-a-pre-t32-remediation`.
 - Final implementation HEAD trước commit report: `d535459`.
-- Commit chứa chính report này là HEAD cuối phiên; object ID chính xác được ghi
-  trong final session response vì một Git commit không thể tự chứa object ID của
-  chính nó.
-- Dirty status trước khi tạo report: sạch. Report là file duy nhất được thêm ở
-  commit bàn giao cuối.
+- Commit `b0260df` chứa bản report ban đầu. Follow-up q16 do human quyết định và
+  bản report cập nhật nằm ở HEAD cuối; object ID chính xác được ghi trong final
+  session response vì một Git commit không thể tự chứa object ID của chính nó.
+- Dirty status trước bản report đầu tiên: sạch; `b0260df` chỉ thêm report.
+  Follow-up sau quyết định q16 thay đổi đúng 11 file manifest/intake/preflight,
+  regression và report; không có artifact Làn B trong delta.
 - Original dirty worktree `C:\Users\Admin\Code\AI Challenge` không bị sửa;
   `runs/d1/manifest.jsonl` và `runs/d1/queries.jsonl` vẫn dirty như trước.
 
@@ -36,6 +39,11 @@ Local implementation commits, theo thứ tự:
 7. `af8f4cb` — `test(aic): add T2.4 regression invariants`
 8. `b367aff` — `fix(aic): preserve unresolved TRAKE manifest semantics`
 9. `d535459` — `test(aic): harden official preflight upload-ready smoke`
+10. `b0260df` — `docs(aic): record pre-T3.2 remediation verdict`
+
+Follow-up q16 chỉ ghi explicit human policy, nối policy đó vào official query
+intake, khóa cardinality preflight và cập nhật report; final commit được ghi ở
+session response.
 
 Không push, không mở PR, không merge và không rewrite history trong phiên này.
 
@@ -53,7 +61,7 @@ Không push, không mở PR, không merge và không rewrite history trong phiê
 | LA-P102 | `keyframes_dir_present` dùng constant import-time, lệch dynamic URL root. | Dùng `keyframes_root().is_dir()` cùng authority với URL helper. | Targeted service/API suite | PASS |
 | LA-P103 | Thiếu no-silent-truncation, manifest/pack correspondence và all-production-corpus shot granularity. | Thêm ba invariant; production corpus allow-list không chứa parity; canonical pack replay kiểm manifest members. | `test_aic_regression_invariants.py`, `test_aic_preflight.py` | PASS |
 | LA-P104 | Preflight smoke chỉ tự ghi ZIP, chưa chứng minh final `upload_ready`. | Gọi canonical CLI packer trong temp dir; kiểm verdict, manifest SHA, provenance, reviewed SHA và ZIP members; thêm đủ RED fixtures. | `test_aic_preflight.py` | PASS |
-| LA-P105 | Importer suy observed event count thành official `n_events`. | Importer gọi canonical generator; fallback chỉ sinh manifest diagnostic/non-official. Observed E1–E3 vẫn để `n_events=null`, unresolved. | Import/manifest/preflight suites | PASS |
+| LA-P105 | Importer suy observed event count thành official `n_events`. | Importer không tự suy từ E labels. Sau quyết định human ngày 2026-08-23, generator ghi tường minh `context_is_event=true`, `n_events=4`; official intake chỉ áp dụng khi source SHA khớp. | Import/manifest/preflight suites | PASS |
 | LA-P201 | Manual/within-video display metadata vẫn có phần do client mang lên. | Không mở rộng P2: server hiện vẫn revalidate official mapped identity và machine immutability; rehydrate toàn bộ display metadata cần một scope riêng. | Existing mapped rescue/within-video E2E | NOT_APPLICABLE — P2 deferred |
 | LA-P202 | TRAKE/within-video mới có plumbing và fixture evidence. | Chạy lại fixture E2E, giữ claim đúng giới hạn; không suy thành real retrieval correctness. | TRAKE round trip và within-video E2E | BLOCKED_EXTERNAL — cần real gate |
 
@@ -87,6 +95,10 @@ Không push, không mở PR, không merge và không rewrite history trong phiê
   Future gate on + artifact missing/corrupt phải degraded với warning tường minh,
   không được silent fallback. Việc degraded OCR có chặn official preflight hay
   không vẫn là cross-lane release decision.
+- **q16 TRAKE:** immutable BTC file vẫn giữ nguyên. Manifest tái sinh bằng
+  `--resolve-n-events query-p1-16-trake=4 --context-is-event
+  query-p1-16-trake`; official intake prepend context vào ba event có nhãn chỉ
+  khi source SHA khớp. Preflight yêu cầu `events_en` có đúng bốn phần tử.
 
 Không có module nào đọc `runs/ocr/ocr_keyframes.jsonl` trong production service,
 không có OCR candidate generation, OCR arm, OCR fusion/routing hay default mới.
@@ -116,21 +128,23 @@ không có OCR candidate generation, OCR arm, OCR fusion/routing hay default m�
   Search logic/default values không đổi; service chỉ dùng dynamic keyframe root
   và khai báo allow-list corpus production cho validation.
 - Manifest/preflight:
-  `backend/aic/query_manifest.py`, `scripts/aic_import_btc_package.py`,
-  `scripts/aic_preflight.py` và ba test suite tương ứng. Canonical packer được
-  tái sử dụng, không có pack implementation thứ hai.
+  `backend/aic/query_manifest.py`, `backend/aic/query_intake.py`,
+  `data/eval/manifest_r1.jsonl`, `scripts/aic_make_manifest.py`,
+  `scripts/aic_import_btc_package.py`, `scripts/aic_preflight.py`,
+  `scripts/validate_submission.py` và các test suite tương ứng. Canonical
+  packer được tái sử dụng, không có pack implementation thứ hai.
 - Contract documentation:
   `docs/Design/AIC_PRE_T32_CANDIDATE_CONTRACT.md` ghi decision chưa được phép
   biến thành production integration.
 
-Tổng delta trước report: 35 files, 1.764 insertions, 114 deletions. Không có
-file Lane B artifact/corpus/index trong delta.
+Không có file Lane B artifact/corpus/index trong delta. Gói BTC gốc và query
+translation artifact hiện có không bị sửa.
 
 ## 6. Test matrix
 
 | Hạng mục | Lệnh/phạm vi | Kết quả thực tế |
 |---|---|---|
-| Backend full | `pytest -q -p no:cacheprovider --basetemp <external>` | 1.255 passed; 0 failed; 4 skipped; 404 subtests passed; 1 environment warning; 78,54 s |
+| Backend full | `pytest -q -p no:cacheprovider --basetemp <external>` | 1.260 passed; 0 failed; 5 skipped; 404 subtests passed; 1 environment warning; 78,13 s |
 | Frontend tests | `npm test` | 168 passed; 0 failed; 0 skipped |
 | Python lint | `ruff check backend scripts tests pipelines` | Exit 0, all checks passed |
 | Python format | `ruff format --check backend scripts tests pipelines` | Exit 0, 239 files formatted |
@@ -138,8 +152,9 @@ file Lane B artifact/corpus/index trong delta.
 | Typecheck | `npx tsc -b --force` | Exit 0 |
 | Production build | `npm run build` | Exit 0; Vite emitted existing CommonJS/chunk-size warnings |
 | E2E trọng yếu | normal KIS, manual mapped rescue, within-video rescue, Q&A stale/reconfirm, resolved TRAKE fixture, duplicate review reuse, preflight green | 7 passed; 0 failed |
-| Preflight fixture matrix | `tests/test_aic_preflight.py` | 12 passed; 0 failed |
-| Live Round 1 preflight | canonical `manifest_r1.jsonl`, immutable query package | Exit 1 như thiết kế: source GREEN; q16 unresolved RED |
+| Preflight fixture matrix | `tests/test_aic_preflight.py` | 13 passed; 0 failed |
+| q16 follow-up targeted | manifest/intake/preflight/validator/workspace | 166 passed; 0 failed; 2 skipped do clean worktree không chứa local BTC directory |
+| Live Round 1 preflight | canonical manifest + immutable query package + existing translation | Manifest GREEN với `n_events=4`; query EN RED đúng contract: expected 4, got 3; invocation cũng báo keyframe root chưa cấu hình |
 | Diff hygiene | `git diff --check 8816f006...HEAD` | Exit 0 |
 | Gate generator | `aic_generate_ocr_gate_contract.py --check` | Exit 0, generated contract current |
 
@@ -190,9 +205,9 @@ Hai probe ngoài canonical gate được chạy và không dùng để sửa unr
 - A2 chưa được resolve/formally amend: `CAPE SHARK` có hit, phrase
   `Trao kinh phí hỗ trợ` không có exact hit trong full artifact.
 - Producer code/config/model/input provenance của OCR run chưa đủ để reproduce.
-- q16 `query-p1-16-trake` có observed E1–E3 nhưng official `n_events` vẫn
-  `null/unresolved`. Nó không chặn remediation/gate-off comparison, nhưng tiếp
-  tục chặn official release/preflight.
+- q16 policy đã resolve: context + E1–E3 = 4 events. Query translation artifact
+  read-only hiện chỉ có ba `events_en`, nên preflight chủ ý RED cho tới khi Làn B
+  tái sinh/duyệt event translation thứ nhất và cung cấp keyframe root hợp lệ.
 - LA-P202 chỉ có fixture evidence; chưa có real TRAKE/within-video correctness
   gate đủ để mở rộng claim.
 
@@ -214,7 +229,7 @@ và query translation
 | Score/dedupe/fallback contract documented | PASS | Bound/dedupe/gate-off/degraded semantics có test/doc |
 | OCR provenance bound vào result/snapshot/review contract | PASS | Snapshot variation, gate-off refusal, machine-lock tamper, stale Q&A tests |
 | B handoff: corpus + clean baseline + independent labels + A2 resolved | BLOCKED_EXTERNAL | Corpus/baseline/labels/A2/provenance còn mở |
-| Full regression matrix green | PASS | 1.255 backend + 404 subtests; 168 frontend; lint/typecheck/build; 7 E2E |
+| Full regression matrix green | PASS | 1.260 backend + 404 subtests; 168 frontend; lint/typecheck/build; 7 E2E |
 | Production defaults unchanged | PASS | Base/HEAD default dump và ranking SHA comparison giống nhau |
 
 Không còn Làn A-owned P0/P1 fail. Exit gate toàn cục chưa thể đạt vì mục Làn B
@@ -223,8 +238,8 @@ Không còn Làn A-owned P0/P1 fail. Exit gate toàn cục chưa thể đạt v�
 ## 10. Exact handoff
 
 - Branch: `local/lane-a-pre-t32-remediation`.
-- Implementation HEAD: `d535459`; commit kế tiếp chỉ mang report này. Final
-  session response ghi object ID cuối.
+- Pre-q16 report HEAD: `b0260df`. Follow-up hiện tại mã hóa quyết định human,
+  regression và report; final session response ghi object ID cuối.
 - Contract bắt buộc cho một phiên T3.2 riêng sau này:
   `(video_id,n)` là OCR key; resolve canonical `frame_idx`; union Option B;
   dedupe final identity; explicit bound; benchmark chọn score contribution;
@@ -240,6 +255,7 @@ Không còn Làn A-owned P0/P1 fail. Exit gate toàn cục chưa thể đạt v�
   `runs/d1/manifest.jsonl`, `runs/d1/queries.jsonl`.
 - Cross-lane review còn phải chạy: seal corpus/producers; clean baseline cả raw
   core và production ordering; independent 7/18 labels; A2 amendment/evidence;
-  aggregation của 614 duplicate-frame groups; q16 policy; sau đó review lại
-  missing/corrupt degradation và official preflight policy.
+  aggregation của 614 duplicate-frame groups; align q16 translation thành bốn
+  event theo human decision; sau đó review lại missing/corrupt degradation và
+  official preflight policy.
 - Không có quyền bắt đầu T3.2 từ riêng handoff Làn A này.
