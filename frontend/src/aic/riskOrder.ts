@@ -1,4 +1,5 @@
 import type { QueryView } from "./workspaceTypes";
+import { isTextBearingQuery } from "./ocrGate.ts";
 
 /** Real Round-1 tokenizer audit (SigLIP budget 63), not a word-count guess. */
 export const ROUND1_TRUNCATION_RISK = new Set([
@@ -20,9 +21,6 @@ export const ROUND1_TRUNCATION_RISK = new Set([
   "query-p1-23-kis",
   "query-p1-24-kis",
 ]);
-
-const TEXT_BEARING =
-  /(?:tên|chữ|biển|bảng|số|bao nhiêu|hiển thị|ghi|địa danh|giá)/iu;
 
 export interface QueryRisk {
   score: number;
@@ -46,7 +44,7 @@ export function queryRisk(query: QueryView): QueryRisk {
     score += 5_000;
     reasons.push("TRAKE");
   }
-  if (TEXT_BEARING.test(text)) {
+  if (isTextBearingQuery(text)) {
     score += 3_000;
     reasons.push("text/OCR");
   }

@@ -33,6 +33,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.aic.console import ensure_utf8_console  # noqa: E402
+from backend.aic.ocr_gate import is_text_bearing_query  # noqa: E402
 
 DEFAULT_OUT = ROOT / "data" / "eval" / "benchmark_r1.jsonl"
 
@@ -46,24 +47,10 @@ EXPECTED_QUERIES = 25
 
 #: Capability tags. Each is a claim that can be checked against the text, so a
 #: reader can disagree with a tag by reading the question -- unlike a taxonomy
-#: assigned by feel. ``text_on_screen`` is deliberately the same trigger the OCR
-#: channel is specified to use (PlanSauDot1 section 7.4), so the benchmark and
-#: the channel cannot drift apart in their idea of which questions need OCR.
+#: assigned by feel. ``text_on_screen`` comes from the versioned contract in
+#: ``backend/aic/contracts/ocr_text_gate_v1.json`` rather than another copy of
+#: the predicate.
 CAPABILITY_PATTERNS = {
-    # PlanSauDot1 section 7.4 writes this trigger with a bare ``ghi``. Applied
-    # mechanically to the real 25 questions that yields 8, not the 7 the plan
-    # verified by reading them: the extra one is q13, where ``ghi`` sits inside
-    # "dùng máy quay ghi hình" -- to film, not to write. Vietnamese syllable
-    # boundaries do not separate the two senses, so word-boundary matching does
-    # not fix it either (checked). Requiring ``ghi`` to name something written
-    # reproduces the verified set exactly. This matters beyond the tag: the same
-    # trigger gates the OCR channel, and firing it on a question with no
-    # on-screen text is a chance to lose ground on one of the 18 the channel is
-    # supposed to leave alone.
-    "text_on_screen": (
-        r"tên|chữ|biển|bảng|số|bao nhiêu|hiển thị|địa danh|giá"
-        r"|ghi (chữ|dòng|trên biển|trên bảng)"
-    ),
     "counting": r"bao nhiêu|mấy|số lượng|đếm|có \d+",
     "multi_scene": r"sau đó|tiếp theo|đầu tiên|cuối cùng|kết thúc|khoảnh khắc|E\d\s*:",
     "person_attribute": r"mặc|áo|quần|mũ|tóc|đeo|cầm",
@@ -120,6 +107,8 @@ def group_duplicates(rows: list[dict]) -> None:
 def tag_capabilities(row: dict, over_budget: bool | None) -> list[str]:
     tags = [row["type"]]
     text = row["query_vi"].lower()
+    if is_text_bearing_query(row["query_vi"]):
+        tags.append("text_on_screen")
     for tag, pattern in CAPABILITY_PATTERNS.items():
         if re.search(pattern, text):
             tags.append(tag)
