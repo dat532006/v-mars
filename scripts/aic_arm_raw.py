@@ -84,17 +84,17 @@ def _git_state() -> tuple[str | None, bool | None]:
     commit SHA vào runs/<job>/meta.json -- số đo không có SHA là số vứt").
     """
     try:
-        commit = (
-            subprocess.run(
-                ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True
-            )
-            .stdout.strip()
-        )
+        commit = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True
+        ).stdout.strip()
         dirty = (
             subprocess.run(
-                ["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True, check=True
-            )
-            .stdout.strip()
+                ["git", "status", "--porcelain"],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.strip()
             != ""
         )
         return commit, dirty
