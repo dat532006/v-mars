@@ -39,7 +39,7 @@ class ImportBtcPackageTests(unittest.TestCase):
         # off the sha256-of-raw-bytes assertion below.
         (self.source / name).write_text(text, encoding="utf-8", newline="")
 
-    def _run(self, source: Path | None = None) -> int:
+    def _run(self, source: Path | None = None, *extra: str) -> int:
         argv = [
             "aic_import_btc_package.py",
             str(source if source is not None else self.source),
@@ -47,6 +47,7 @@ class ImportBtcPackageTests(unittest.TestCase):
             str(self.out_queries),
             "--out-manifest",
             str(self.out_manifest),
+            *extra,
         ]
         original, sys.argv = sys.argv, argv
         try:
@@ -194,6 +195,41 @@ class ImportBtcPackageTests(unittest.TestCase):
                 "EN::dùi chạm kẻng",
             ],
         )
+
+    def test_context_event_decision_updates_queries_and_manifest_together(self) -> None:
+        self._write(
+            "query-p1-16-trake.txt",
+            "Bối cảnh mở đầu.\nE1: một.\nE2: hai.\nE3: ba.\n",
+        )
+
+        self.assertEqual(
+            self._run(
+                None,
+                "--resolve-n-events",
+                "query-p1-16-trake=4",
+                "--context-is-event",
+                "query-p1-16-trake",
+            ),
+            0,
+        )
+
+        query = self._read_jsonl(self.out_queries)[0]
+        manifest = self._read_jsonl(self.out_manifest)[0]
+        self.assertTrue(query["context_is_event"])
+        self.assertEqual(query["event_labels"], ["E1", "E2", "E3"])
+        self.assertEqual(query["events_vi"], ["Bối cảnh mở đầu.", "một.", "hai.", "ba."])
+        self.assertTrue(manifest["context_is_event"])
+        self.assertEqual(manifest["observed_n_events"], 3)
+        self.assertEqual(manifest["n_events"], 4)
+
+        translated = build_rows(
+            self.source,
+            translator=lambda texts: [f"EN::{text.strip()}" for text in texts],
+            context_event_query_ids={"query-p1-16-trake"},
+        )[0]
+        self.assertEqual(translated["context_en"], "EN::Bối cảnh mở đầu.")
+        self.assertEqual(translated["events_en"][0], translated["context_en"])
+        self.assertEqual(len(translated["events_en"]), 4)
 
 
 if __name__ == "__main__":

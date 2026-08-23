@@ -236,6 +236,22 @@ def test_resolved_q16_requires_four_translated_event_descriptions(tmp_path) -> N
     assert _queries_en_check(queries, manifest).ok
 
 
+def test_checked_in_round1_translation_matches_resolved_q16_cardinality() -> None:
+    manifest = [
+        json.loads(line)
+        for line in Path("data/eval/manifest_r1.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    queries_path = Path("data/eval/queries_p1_vi2en_vinai.jsonl")
+    queries = [json.loads(line) for line in queries_path.read_text(encoding="utf-8").splitlines()]
+    q16 = next(row for row in queries if row["id"] == "query-p1-16-trake")
+
+    assert q16["context_is_event"] is True
+    assert q16["events_vi"][0] == q16["context_vi"]
+    assert q16["events_en"][0] == q16["context_en"]
+    assert len(q16["events_vi"]) == len(q16["events_en"]) == 4
+    assert _queries_en_check(queries_path, manifest).ok
+
+
 def test_diagnostic_import_manifest_cannot_authorize_preflight(tmp_path) -> None:
     config = _fixture(tmp_path)
     diagnostic = build_query_manifest_from_entries([("query-p1-1-kis.txt", b"street")])[0]
