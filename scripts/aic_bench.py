@@ -37,6 +37,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.aic.console import ensure_utf8_console  # noqa: E402
+from scripts.aic_eval_common import is_text_bearing  # noqa: E402
 
 DEFAULT_SILVER = ROOT / "data" / "eval" / "silver_r1.jsonl"
 DEFAULT_BENCHMARK = ROOT / "data" / "eval" / "benchmark_r1.jsonl"
@@ -164,7 +165,9 @@ def classify(label: dict, bench: dict, rows: list[dict], accepted: set[int]) -> 
         return "NO_EXACT_MAPPED_FRAME"
     if "trake" in capability:
         return "TRAKE_EVENT_FAILURE"
-    if "text_on_screen" in capability:
+    # Same predicate the OCR-gate fixture and the 18-control byte gate use, so
+    # the scorer and the channel cannot disagree about which questions need OCR.
+    if is_text_bearing(bench):
         return f"{base}+OCR_TEXT_FAILURE"
     if "counting" in capability:
         return f"{base}+COUNT_ATTRIBUTE_FAILURE"
