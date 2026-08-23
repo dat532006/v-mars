@@ -258,6 +258,42 @@ def cmd_verify(args: argparse.Namespace) -> int:
     corpus_dir = Path(args.corpus_dir) if args.corpus_dir else None
     if corpus_dir is None and channel.get("corpus"):
         corpus_dir = Path(channel["corpus"]["corpus_dir"])
+
+    # Establish corpus identity BEFORE any ranking is compared. A control ratio
+    # taken across two corpora compares nothing: production_order is re-derived
+    # through diversify_by_shot, so a different shot grouping moves the ranking
+    # by itself and the ratio reads as a ranking regression that never happened.
+    # Reporting "4/18" in that state is worse than reporting nothing.
+    corpus_note = "not pinned"
+    corpus_ok = True
+    locked = channel.get("corpus")
+    if locked and corpus_dir:
+        now = corpus_identity(corpus_dir)
+        corpus_ok = now["rows_sha256_actual"] == locked["rows_sha256_actual"]
+        drift = "matches lock" if corpus_ok else "DIFFERS FROM LOCK"
+        off_calibration = (
+            ""
+            if now.get("shot_granularity_ok", True)
+            else (
+                f"; NOT the calibrated granularity for {now['embed_space']} "
+                f"(calibrated: {now['expected_shots_calibrated']} shots)"
+            )
+        )
+        corpus_note = f"{now['corpus_dir']} {now['n_shots']} shots ({drift}){off_calibration}"
+        if not corpus_ok and not args.allow_corpus_drift:
+            print(f"channel        {args.channel}")
+            print(f"corpus         {corpus_note}")
+            print("BLOCKED: the corpus under test is not the one the lock was taken on.")
+            print(
+                f"  lock: {locked['corpus_dir']} {locked.get('n_shots')} shots "
+                f"rows={locked['rows_sha256_actual'][:16]}…"
+            )
+            print(
+                f"  here: {now['corpus_dir']} {now['n_shots']} shots "
+                f"rows={now['rows_sha256_actual'][:16]}…"
+            )
+            print("  Re-lock on this corpus, or pass --allow-corpus-drift to see the diff.")
+            return EXIT_BLOCKED
     try:
         rows = channel_rows(Path(args.ranked), args.channel, corpus_dir)
     except RankedFormatError as exc:
@@ -289,23 +325,24 @@ def cmd_verify(args: argparse.Namespace) -> int:
         if canonical_sha256(canonical_lines(rows, [qid])) != channel["per_query"][qid]
     ]
 
-    corpus_note = "not pinned"
-    corpus_ok = True
-    if channel.get("corpus") and corpus_dir:
-        now = corpus_identity(corpus_dir)
-        corpus_ok = now["rows_sha256_actual"] == channel["corpus"]["rows_sha256_actual"]
-        corpus_note = (
-            f"{now['corpus_dir']} {now['n_shots']} shots "
-            f"({'matches lock' if corpus_ok else 'DIFFERS FROM LOCK'})"
-        )
-
     # Row-level diffs need the bytes the lock was taken from. Fall back to the
     # path the lock recorded, which is usually still in the evidence tree.
+    #
+    # The baseline must be re-derived through the corpus the LOCK used, not the
+    # one under test. Passing the corpus under test put both sides of the diff
+    # through the same wrong shot map, so they matched and every differing
+    # control reported "0 positions changed — no row-level difference": the diff
+    # was comparing the run against itself in exactly the case it was needed.
     baseline_path = Path(args.baseline) if args.baseline else Path(channel["ranked_path"])
+    baseline_corpus = corpus_dir
+    if locked and locked.get("corpus_dir"):
+        candidate = Path(locked["corpus_dir"])
+        if candidate.exists():
+            baseline_corpus = candidate
     baseline = None
     if differing and baseline_path.exists():
         try:
-            baseline = channel_rows(baseline_path, args.channel, corpus_dir)
+            baseline = channel_rows(baseline_path, args.channel, baseline_corpus)
         except RankedFormatError:
             baseline = None
 
@@ -431,6 +468,14 @@ def main() -> int:
         "(defaults to the path recorded in the lock)",
     )
     verify.add_argument("--report", default=None)
+    verify.add_argument(
+        "--allow-corpus-drift",
+        action="store_true",
+        help=(
+            "compare anyway when the corpus differs from the lock. Diagnostic only: "
+            "the control ratio it prints is not a statement about the ranking code."
+        ),
+    )
     verify.set_defaults(func=cmd_verify)
 
     canon = sub.add_parser("canon", help="print the canonical lines for external diffing")

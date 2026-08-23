@@ -41,8 +41,18 @@ PROTOCOL = {
 }
 
 BENCH = [
-    {"n": 1, "query_id": "q-t1", "query_vi": "một câu", "capability": ["qa", "text_on_screen"]},
-    {"n": 2, "query_id": "q-t2", "query_vi": "câu nữa", "capability": ["kis", "text_on_screen"]},
+    {
+        "n": 1,
+        "query_id": "q-t1",
+        "query_vi": "biển hiệu zzzzqqqq wwwwvvvv trong khung hình",
+        "capability": ["qa", "text_on_screen"],
+    },
+    {
+        "n": 2,
+        "query_id": "q-t2",
+        "query_vi": "bảng chữ xxxxyyyy uuuutttt trong khung hình",
+        "capability": ["kis", "text_on_screen"],
+    },
 ]
 
 
@@ -67,6 +77,11 @@ class GateLabelTests(unittest.TestCase):
         )
         self.sheet = self.tmp / "sheet.jpg"
         self.sheet.write_bytes(b"not really a jpeg")
+        self.sheets = {}
+        for qid in ("q-t1", "q-t2"):
+            path = self.tmp / f"{qid}_rank.jpg"
+            path.write_bytes(f"not really a jpeg for {qid}".encode())
+            self.sheets[qid] = path
 
         import hashlib
 
@@ -99,12 +114,21 @@ class GateLabelTests(unittest.TestCase):
             "window_kf": [203, 206],
             "confidence": "HIGH",
             "answer_text": "5",
-            "evidence": [
-                {"kind": "rank_sheet", "path": self.sheet.relative_to(REPO_ROOT).as_posix()}
-            ],
+            "evidence": [self.sheet_evidence(qid)],
             "adjudicator": "tester",
             "adjudicated_utc": "2026-08-23T14:00:00Z",
             "protocol_seed": 4242,
+        }
+
+    def sheet_evidence(self, qid="q-t1") -> dict:
+        """A sheet citation that names the query and pins the bytes."""
+        import hashlib
+
+        path = self.sheets[qid]
+        return {
+            "kind": "rank_sheet",
+            "path": path.relative_to(REPO_ROOT).as_posix(),
+            "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
         }
 
     def check(self, path: Path) -> subprocess.CompletedProcess:
@@ -212,23 +236,99 @@ class GateLabelTests(unittest.TestCase):
         proc = self.check(self.adj([row, self.good_row("q-t2", 2)]))
         self.assertEqual(proc.returncode, EXIT_BLOCKED, proc.stdout)
 
-    # -- the not-found verdicts are reported, not hidden --------------------- #
-    def test_not_in_corpus_is_a_named_outcome_not_a_hole(self):
+    # -- the not-found verdicts are reported, but they are not passes -------- #
+    def test_not_in_corpus_is_named_but_does_not_pass_the_gate(self):
+        """NOT_IN_CORPUS is an honest verdict and still not a green light.
+
+        The earlier contract took a floor of 5 of 7, so a run could go green
+        while two questions were never grounded at all. The gate is exact now:
+        the verdict is still printed by name -- never a silent hole in the
+        denominator -- but it keeps the gate red.
+        """
         row = {
             "n": 2,
             "query_id": "q-t2",
             "verdict": "NOT_IN_CORPUS",
-            "evidence": [
-                {"kind": "rank_sheet", "path": self.sheet.relative_to(REPO_ROOT).as_posix()}
-            ],
+            "evidence": [self.sheet_evidence("q-t2")],
             "adjudicator": "tester",
             "adjudicated_utc": "2026-08-23T14:00:00Z",
             "protocol_seed": 4242,
         }
         proc = self.check(self.adj([self.good_row(), row]))
-        self.assertEqual(proc.returncode, EXIT_OK, proc.stdout)
+        self.assertEqual(proc.returncode, EXIT_GATE_RED, proc.stdout)
         self.assertIn("NOT_IN_CORPUS", proc.stdout)
         self.assertIn("q-t2", proc.stdout)
+        self.assertIn("not passes", proc.stdout)
+
+    # -- what the pre-T3.2 audit found missing ------------------------------- #
+    def test_a_duplicate_row_blocks_instead_of_growing_the_denominator(self):
+        """Two rows for one question: refuse rather than pick one."""
+        proc = self.check(self.adj([self.good_row(), self.good_row(), self.good_row("q-t2", 2)]))
+        self.assertEqual(proc.returncode, EXIT_BLOCKED, proc.stdout)
+        self.assertIn("appears more than once", proc.stdout)
+
+    def test_an_n_that_disagrees_with_the_benchmark_blocks(self):
+        """``build`` copies ``n`` into the label, so a wrong ``n`` mislabels."""
+        row = self.good_row()
+        row["n"] = 99
+        proc = self.check(self.adj([row, self.good_row("q-t2", 2)]))
+        self.assertEqual(proc.returncode, EXIT_BLOCKED, proc.stdout)
+        self.assertIn("but the benchmark says", proc.stdout)
+
+    def test_evidence_without_a_sha256_blocks(self):
+        """A path alone does not pin the bytes the adjudicator looked at."""
+        row = self.good_row()
+        row["evidence"] = [
+            {"kind": "rank_sheet", "path": self.sheets["q-t1"].relative_to(REPO_ROOT).as_posix()}
+        ]
+        proc = self.check(self.adj([row, self.good_row("q-t2", 2)]))
+        self.assertEqual(proc.returncode, EXIT_BLOCKED, proc.stdout)
+        self.assertIn("cites no sha256", proc.stdout)
+
+    def test_citing_another_questions_sheet_is_red(self):
+        """A sheet is evidence for the question it was rendered for."""
+        row = self.good_row()
+        row["evidence"] = [self.sheet_evidence("q-t2")]
+        proc = self.check(self.adj([row, self.good_row("q-t2", 2)]))
+        self.assertEqual(proc.returncode, EXIT_GATE_RED, proc.stdout)
+        self.assertIn("no cited sheet belongs to this query", proc.stdout)
+
+    def test_a_circularity_check_that_cannot_run_is_red_not_silent(self):
+        """A query with nothing to key on leaves the check unrun -- so, red.
+
+        The quoted-string-only detector returned ``None`` for every real
+        question and that ``None`` read as a pass. A check that did not run must
+        not be indistinguishable from one that did.
+        """
+        bench = [dict(row) for row in BENCH]
+        bench[0]["query_vi"] = "một ai đó"  # every token folds under 4 chars
+        self.bench.write_text(
+            "\n".join(json.dumps(r, ensure_ascii=False) for r in bench) + "\n", encoding="utf-8"
+        )
+        import hashlib
+
+        protocol = json.loads(self.protocol.read_text(encoding="utf-8"))
+        protocol["benchmark_sha256"] = hashlib.sha256(self.bench.read_bytes()).hexdigest()
+        self.protocol.write_text(json.dumps(protocol), encoding="utf-8", newline="\n")
+
+        proc = self.check(self.adj([self.good_row(), self.good_row("q-t2", 2)]))
+        self.assertEqual(proc.returncode, EXIT_GATE_RED, proc.stdout)
+        self.assertIn("circularity check could not run", proc.stdout)
+
+    def test_an_override_with_a_reason_is_loud_but_not_fatal(self):
+        """The override exists to be usable; without a reason it is not one."""
+        row = self.good_row()
+        row["circularity_override"] = {"reason": "re-grounded from the contact sheet"}
+        proc = self.check(self.adj([row, self.good_row("q-t2", 2)]))
+        self.assertEqual(proc.returncode, EXIT_OK, proc.stdout)
+        self.assertIn("re-grounded from the contact sheet", proc.stdout)
+
+    def test_an_override_without_a_reason_is_red(self):
+        row = self.good_row()
+        row["circularity_override"] = {"reason": "   "}
+        proc = self.check(self.adj([row, self.good_row("q-t2", 2)]))
+        self.assertEqual(proc.returncode, EXIT_GATE_RED, proc.stdout)
+        self.assertIn("no reason is not an override", proc.stdout)
 
     def test_a_fully_adjudicated_file_is_green(self):
         proc = self.check(self.adj([self.good_row(), self.good_row("q-t2", 2)]))
