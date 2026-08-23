@@ -33,6 +33,7 @@ gitignored, so git pins the path string and nothing behind it.
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import sys
 from datetime import datetime, timezone
@@ -426,6 +427,36 @@ def _write_report(path: Path, **kw) -> None:
     path.write_text("\n".join(lines), encoding="utf-8", newline="\n")
 
 
+def cmd_export(args: argparse.Namespace) -> int:
+    """Materialise the production_order channel as a CSV, for human review.
+
+    ``lock`` and ``verify`` never read this file -- both re-derive
+    production_order from raw ``ranked.csv`` on every call, so the gate cannot
+    drift from the transform. This exists only so a reviewer can open the
+    production ordering with ordinary tools instead of trusting an in-memory
+    diversify_by_shot pass, and so its bytes can be hashed into the evidence
+    tree alongside the raw arms.
+    """
+    corpus_dir = Path(args.corpus_dir)
+    rows = channel_rows(Path(args.ranked), "production_order", corpus_dir)
+    out_rows = [
+        {"query_id": qid, "rank": rank, "video_id": video_id, "frame_id": frame, "answer_text": ""}
+        for qid, items in rows.items()
+        for rank, video_id, frame in items
+    ]
+    out_path = Path(args.out)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with out_path.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(
+            handle, fieldnames=["query_id", "rank", "video_id", "frame_id", "answer_text"]
+        )
+        writer.writeheader()
+        writer.writerows(out_rows)
+    print(f"wrote {out_path}  ({len(out_rows)} rows)")
+    print(f"  sha256 {sha256_file(out_path)}")
+    return EXIT_OK
+
+
 def cmd_canon(args: argparse.Namespace) -> int:
     """Print canonical lines so lane A can diff two runs with ordinary tools."""
     bench_rows = load_benchmark(Path(args.benchmark))
@@ -477,6 +508,12 @@ def main() -> int:
         ),
     )
     verify.set_defaults(func=cmd_verify)
+
+    export = sub.add_parser("export", help="write the production_order channel as a CSV for review")
+    export.add_argument("--ranked", required=True, help="raw ranked.csv (not pre-diversified)")
+    export.add_argument("--corpus-dir", required=True)
+    export.add_argument("--out", required=True)
+    export.set_defaults(func=cmd_export)
 
     canon = sub.add_parser("canon", help="print the canonical lines for external diffing")
     canon.add_argument("--ranked", required=True)
