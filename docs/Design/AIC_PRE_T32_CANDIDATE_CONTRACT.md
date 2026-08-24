@@ -1,10 +1,13 @@
 # AIC pre-T3.2 candidate contract
 
-Status: **contract locked; OCR production integration absent**.
+Status: **contract locked; experimental opt-in implementation present;
+production default still absent**.
 
-This record resolves LA-C01 and the design portion of LA-C06. It does not load
-`runs/ocr/ocr_keyframes.jsonl`, call lexical search from production, add an arm,
-or alter `DEFAULT_ARMS`, RRF, corpus defaults, slot filling, or result ordering.
+This record originally resolved LA-C01 and the design portion of LA-C06 without
+loading OCR. The follow-up implementation now loads
+`runs/ocr/ocr_keyframes.jsonl` only when the request explicitly sets
+`experimental_ocr=true`. It does not add an RRF arm or alter `DEFAULT_ARMS`,
+corpus defaults, slot filling, or the gate-off result order.
 
 ## Decision: candidate-generating channel (Option B)
 
@@ -12,7 +15,7 @@ T3.2 is intended to rescue an on-screen-text hit even when that frame is
 outside the visual top-N. Therefore an implementation restricted to reranking
 the existing visual pool (Option A) cannot meet the intent.
 
-The future order is:
+The experimental order is:
 
 ```text
 ranked supplemental top-K keyed by (video_id, n)
@@ -24,8 +27,10 @@ ranked supplemental top-K keyed by (video_id, n)
 → existing slot filling
 ```
 
-`backend/aic/candidate_pool.py` implements only the channel-neutral union step.
-It has no OCR dependency or production caller.
+`backend/aic/candidate_pool.py` remains channel-neutral. The opt-in caller and
+OCR-specific identity/evidence rules live in `backend/aic/ocr_channel.py` and
+`backend/aic/ocr_index.py`; `backend/aic/service.py` keeps the old byte-exact
+fast path when the flag is false.
 
 ## Score contract
 
@@ -35,16 +40,19 @@ It has no OCR dependency or production caller.
 - The supplemental contribution is applied after identity union/dedupe and
   before existing slot filling, inside each configured arm. It is not a fourth
   RRF arm.
-- Weight, top-K and any score calibration belong to a versioned T3.2 config and
-  require Lane B benchmark evidence. This branch defines no production weight.
+- Weight, top-K and score calibration belong to a versioned T3.2 config. The
+  experimental hypothesis is `top_k=300`, `weight=0.10`, `video=20`, `shot=2`,
+  `target=arm2`; it is not a production weight and cannot be promoted without
+  acceptance evidence.
 
 ## Bounds and duplicate identity
 
 - Lexical search requires explicit `top_k`; candidate union requires explicit
   `max_candidates`.
-- No new per-video or per-shot cap is introduced before slot filling: current
-  production diversity remains authoritative until benchmark evidence supports
-  another cap.
+- Production diversity remains authoritative. The experimental OCR lexical
+  list has explicit resource/duplicate bounds (`20` per video and `2` per
+  authoritative shot) before union; these do not filter the visual candidates,
+  are recorded in `RUN.json`, and remain non-production hypotheses.
 - Final candidate identity is `(video_id, frame_idx)`. Multiple ordinals `n`
   that resolve to one shipped frame collapse to one final candidate. Visual
   identity wins a cross-channel tie; otherwise the earlier supplemental rank
@@ -59,8 +67,8 @@ preparation cannot silently clean up or reorder the existing baseline.
 
 ## Missing/corrupt artifact policy
 
-The future T3.2 implementation must follow the service's existing first-class
-degraded semantics:
+The experimental T3.2 implementation follows the service's existing
+first-class degraded semantics:
 
 - gate off: do not open the artifact; emit no OCR warning; preserve baseline;
 - gate on with missing/corrupt/incomplete artifact: continue visual retrieval
@@ -69,6 +77,7 @@ degraded semantics:
 - never report an OCR contribution or successful OCR gate in that state;
 - never silently fall back.
 
-This policy follows current `AicSearchService` arm-failure behavior. Whether an
-official contest preflight should additionally reject a degraded OCR-enabled
-review remains a cross-lane release decision and is not implemented here.
+This policy follows current `AicSearchService` arm-failure behavior. The
+versioned benchmark CLI rejects an OCR-enabled degraded run; whether the live
+official contest preflight should additionally reject one remains a cross-lane
+release decision and is not implemented here.

@@ -1,0 +1,161 @@
+{
+  "generated_utc": "2026-08-24T04:44:21+00:00",
+  "git_commit": "2bc04408d9d0a416f8efb47267d7e19a359d5196",
+  "git_dirty": false,
+  "label": "opt-in OCR sweep k300 weight0.10 video20 shot2",
+  "benchmark": "C:\\Users\\Admin\\Code\\AI Challenge-pr65-r3\\data\\eval\\benchmark_r1.jsonl",
+  "questions": 25,
+  "top": 100,
+  "rrf_k": 3,
+  "chunking_override": null,
+  "chunking_profile": "baseline",
+  "arms": [
+    {
+      "name": "arm1",
+      "corpus_dir": "C:\\Users\\Admin\\Code\\AI Challenge\\data\\aic_corpus",
+      "encoder": "clip",
+      "query_source": "en",
+      "lexical_source": "vector",
+      "query_chunking": "off",
+      "use_objects": true
+    },
+    {
+      "name": "arm2",
+      "corpus_dir": "C:\\Users\\Admin\\Code\\AI Challenge\\data\\aic_corpus_so400m_reshot",
+      "encoder": "auto",
+      "query_source": "en",
+      "lexical_source": "vector",
+      "query_chunking": "off",
+      "use_objects": false
+    },
+    {
+      "name": "arm3",
+      "corpus_dir": "C:\\Users\\Admin\\Code\\AI Challenge\\data\\aic_corpus_so400m_reshot",
+      "encoder": "auto",
+      "query_source": "vi",
+      "lexical_source": "vi",
+      "query_chunking": "mean",
+      "use_objects": false
+    }
+  ],
+  "arm_failures": [],
+  "experimental_ocr": true,
+  "ocr": {
+    "artifact": "runs\\ocr\\ocr_keyframes.jsonl",
+    "meta": "runs\\ocr\\ocr_meta.json",
+    "score_config": "bm25-v1:aic-ocr-lexical-v1:aic-ocr-query-focus-v1:top300:weight0.1:video20:shot2:max_by_final_frame_v1:target=arm2",
+    "expected_artifact_sha256": "afee009ca0b5c8014a1942025eda52101ab5e5bb88d1850285cbc836f92e0b24",
+    "loaded_identity": {
+      "artifact_sha256": "afee009ca0b5c8014a1942025eda52101ab5e5bb88d1850285cbc836f92e0b24",
+      "detector_version": "paddleocr+vietocr:cascade",
+      "schema_version": 1,
+      "rows": 177321,
+      "nonempty": 164625
+    }
+  },
+  "elapsed_s": 76.2,
+  "argv": [
+    "scripts\\aic_arm_raw.py",
+    "--arms",
+    "arm1,arm2,arm3",
+    "--chunking-profile",
+    "baseline",
+    "--corpus-clip",
+    "C:\\Users\\Admin\\Code\\AI Challenge\\data\\aic_corpus",
+    "--corpus-so400m",
+    "C:\\Users\\Admin\\Code\\AI Challenge\\data\\aic_corpus_so400m_reshot",
+    "--media-dir",
+    "C:\\Users\\Admin\\Code\\AI Challenge\\data\\media-info-aic25-b1\\media-info",
+    "--objects-index",
+    "C:\\Users\\Admin\\Code\\AI Challenge\\data\\aic_corpus\\objects.jsonl",
+    "--english",
+    "data\\eval\\queries_p1_vi2en_vinai.jsonl",
+    "--top",
+    "100",
+    "--k",
+    "3",
+    "--require-clean",
+    "--experimental-ocr",
+    "--ocr-top-k",
+    "300",
+    "--ocr-max-candidates",
+    "3300",
+    "--ocr-weight",
+    "0.10",
+    "--ocr-max-per-video",
+    "20",
+    "--ocr-max-per-shot",
+    "2",
+    "--ocr-target-arm",
+    "arm2",
+    "--out",
+    "runs\\t32_ocr_sweep_20260824_80776_k300_w010_v20_s2_r1",
+    "--label",
+    "opt-in OCR sweep k300 weight0.10 video20 shot2"
+  ],
+  "env": {
+    "AIC_DIVERSIFY": null,
+    "AIC_OFFICIAL_CORPUS": null,
+    "AIC_CENTER_MAX_RANK": null,
+    "AIC_MAPPED_ONLY": null
+  },
+  "corpora": {
+    "C:\\Users\\Admin\\Code\\AI Challenge\\data\\aic_corpus": {
+      "corpus_dir": "C:/Users/Admin/Code/AI Challenge/data/aic_corpus",
+      "n_rows": 177321,
+      "n_shots": 80760,
+      "n_videos": 873,
+      "embed_space": null,
+      "model_name": null,
+      "rows_sha256": "debaed2ab0c2d30e2b59dee63bd9bc6a9d9373946ac1f17b711026dbf2170f4c",
+      "features_sha256": "b906a7ecf47c42ca3fb725bde5b4dfdc2f6d79140e90ba102c639c2fb17fb933",
+      "rows_sha256_actual": "debaed2ab0c2d30e2b59dee63bd9bc6a9d9373946ac1f17b711026dbf2170f4c",
+      "meta_matches_bytes": true,
+      "expected_shots_calibrated": null,
+      "shot_granularity_ok": true
+    },
+    "C:\\Users\\Admin\\Code\\AI Challenge\\data\\aic_corpus_so400m_reshot": {
+      "corpus_dir": "C:/Users/Admin/Code/AI Challenge/data/aic_corpus_so400m_reshot",
+      "n_rows": 177321,
+      "n_shots": 80776,
+      "n_videos": 873,
+      "embed_space": "siglip2-so400m-patch14-384",
+      "model_name": "google/siglip2-so400m-patch14-384",
+      "rows_sha256": "0604b3bf5d414860688dbee7a6396eef850b9182e2048fc6090a45aa3fc74532",
+      "features_sha256": "34c698e0ed4f9eb8374bd305a984e4661d6778134fe7e153d325c4cfcac9686f",
+      "rows_sha256_actual": "0604b3bf5d414860688dbee7a6396eef850b9182e2048fc6090a45aa3fc74532",
+      "meta_matches_bytes": true,
+      "expected_shots_calibrated": 80776,
+      "shot_granularity_ok": true
+    }
+  },
+  "media": {
+    "path": "C:\\Users\\Admin\\Code\\AI Challenge\\data\\media-info-aic25-b1\\media-info",
+    "files": 873,
+    "tree_sha256": "d995e05ccd231493be71fbfd49ca59ff0873ddc293e14a76f4676f9b67e0fdd3"
+  },
+  "inputs": {
+    "benchmark": "615331ba50d3172ab6a029141441a15bb4c5ba33b7733390b67a285cdb425563",
+    "script": "b612d3f45ddc299db018a795ce1bc951501fd5930065a51abdc450377d6a3321",
+    "english": "20eee212d55df3d968030eb17fcffa724051093dedbd452fe687062d0170245f",
+    "ocr_artifact": "afee009ca0b5c8014a1942025eda52101ab5e5bb88d1850285cbc836f92e0b24",
+    "ocr_meta": "fef5a09edc3d5b62d39850e4f4d59afbf4eabb5b12822d9b1963dc561d4c9ca6",
+    "objects_index": "67d17af839460bd75ff82e2ac879c3e11f05ab970ad84eea5d9940007feb28d5"
+  },
+  "inputs_blob_sha256": {
+    "benchmark": "615331ba50d3172ab6a029141441a15bb4c5ba33b7733390b67a285cdb425563",
+    "script": "b612d3f45ddc299db018a795ce1bc951501fd5930065a51abdc450377d6a3321",
+    "english": "20eee212d55df3d968030eb17fcffa724051093dedbd452fe687062d0170245f",
+    "ocr_artifact": "afee009ca0b5c8014a1942025eda52101ab5e5bb88d1850285cbc836f92e0b24",
+    "ocr_meta": "fef5a09edc3d5b62d39850e4f4d59afbf4eabb5b12822d9b1963dc561d4c9ca6",
+    "objects_index": null
+  },
+  "inputs_match_commit": {
+    "benchmark": true,
+    "script": true,
+    "english": true,
+    "ocr_artifact": true,
+    "ocr_meta": true,
+    "objects_index": null
+  }
+}

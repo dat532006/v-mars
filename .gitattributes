@@ -167,3 +167,9 @@ runs/ocr_gate_20260824_80776_r3/**             -text -whitespace
 data/eval/ocr_gate_protocol_r3.json            -text -whitespace
 data/eval/ocr_gate_adjudication_r3.jsonl       -text -whitespace
 data/eval/ocr_gate_q3_manual_authority_r3.json -text -whitespace
+
+# Versioned T3.2 OCR benchmark evidence. RUN.json and HASHES.txt bind the raw
+# arm outputs and the production-order exports byte-for-byte; keep them stable
+# across Windows/Linux checkouts before these runs are first committed.
+runs/t32_ocr_baseline_20260824_80776_codex_r2/** -text -whitespace
+runs/t32_ocr_sweep_20260824_80776_*/**           -text -whitespace
