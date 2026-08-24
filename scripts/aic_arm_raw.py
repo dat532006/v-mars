@@ -44,6 +44,13 @@ from backend.aic.console import ensure_utf8_console  # noqa: E402
 
 ensure_utf8_console()
 
+from backend.aic.ocr_index import (  # noqa: E402
+    CANONICAL_OCR_ARTIFACT_SHA256,
+    DEFAULT_OCR_ARTIFACT,
+    DEFAULT_OCR_MAX_CANDIDATES,
+    DEFAULT_OCR_META,
+    OcrSearchConfig,
+)
 from backend.aic.official import sha256_file  # noqa: E402
 from backend.aic.service import (  # noqa: E402
     DEFAULT_ARMS,
@@ -96,6 +103,9 @@ def _run_inputs(args: argparse.Namespace) -> dict[str, Path]:
     inputs = {"benchmark": Path(args.benchmark), "script": Path(__file__)}
     if args.english:
         inputs["english"] = Path(args.english)
+    if args.experimental_ocr:
+        inputs["ocr_artifact"] = Path(args.ocr_artifact)
+        inputs["ocr_meta"] = Path(args.ocr_meta)
     return inputs
 
 
@@ -112,6 +122,7 @@ def main() -> int:
         "mutually exclusive with --chunking, which sets one mode on every selected arm",
     )
     ap.add_argument("--corpus-so400m", default=None, help="override the so400m corpus dir")
+    ap.add_argument("--corpus-clip", default=None, help="override the arm1 CLIP corpus dir")
     ap.add_argument("--english", default=None, help="JSONL supplying query_en per query_id")
     ap.add_argument("--top", type=int, default=100)
     ap.add_argument("--k", type=int, default=3, help="RRF k")
@@ -119,6 +130,24 @@ def main() -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--label", default="")
     ap.add_argument("--no-verify-hash", action="store_true", help="skip corpus hash check")
+    ap.add_argument(
+        "--experimental-ocr",
+        action="store_true",
+        help="enable the opt-in Option-B OCR channel on canonical text-bearing queries",
+    )
+    ap.add_argument("--ocr-artifact", default=str(DEFAULT_OCR_ARTIFACT))
+    ap.add_argument("--ocr-meta", default=str(DEFAULT_OCR_META))
+    ap.add_argument("--ocr-top-k", type=int, default=300)
+    ap.add_argument("--ocr-max-candidates", type=int, default=DEFAULT_OCR_MAX_CANDIDATES)
+    ap.add_argument("--ocr-weight", type=float, default=0.10)
+    ap.add_argument("--ocr-max-per-video", type=int, default=20, help="0 disables the bound")
+    ap.add_argument("--ocr-max-per-shot", type=int, default=2, help="0 disables the bound")
+    ap.add_argument("--ocr-target-arm", default="arm2")
+    ap.add_argument(
+        "--ocr-expected-sha256",
+        default=CANONICAL_OCR_ARTIFACT_SHA256,
+        help="independent authority pin; changing meta+artifact together must still fail",
+    )
     ap.add_argument(
         "--require-clean",
         action="store_true",
@@ -152,6 +181,8 @@ def main() -> int:
             continue
         if args.corpus_so400m and "so400m" in spec.corpus_dir:
             spec = replace(spec, corpus_dir=args.corpus_so400m)
+        if args.corpus_clip and spec.name == "arm1":
+            spec = replace(spec, corpus_dir=args.corpus_clip)
         if args.chunking != "-":
             spec = replace(spec, query_chunking=args.chunking)
         specs.append(spec)
@@ -177,9 +208,26 @@ def main() -> int:
             )
 
     out_dir = Path(args.out)
-    out_dir.mkdir(parents=True, exist_ok=True)
+    if out_dir.exists():
+        raise SystemExit(f"ERROR: output path already exists; refusing overwrite: {out_dir}")
+    out_dir.mkdir(parents=True)
 
-    service = AicSearchService(arms=tuple(specs), verify_hash=not args.no_verify_hash)
+    ocr_config = OcrSearchConfig(
+        top_k=args.ocr_top_k,
+        weight=args.ocr_weight,
+        max_candidates=args.ocr_max_candidates,
+        max_per_video=args.ocr_max_per_video or None,
+        max_per_shot=args.ocr_max_per_shot or None,
+        target_arm=args.ocr_target_arm,
+        expected_artifact_sha256=args.ocr_expected_sha256,
+    )
+    service = AicSearchService(
+        arms=tuple(specs),
+        verify_hash=not args.no_verify_hash,
+        ocr_artifact_path=args.ocr_artifact,
+        ocr_meta_path=args.ocr_meta,
+        ocr_config=ocr_config,
+    )
 
     per_arm: dict[str, list[dict]] = {s.name: [] for s in specs}
     fused_rows: list[dict] = []
@@ -196,7 +244,10 @@ def main() -> int:
             k=args.k,
             top=args.top,
             query_id=qid,
+            enable_ocr=args.experimental_ocr,
         )
+        if outcome.supplemental_degraded:
+            failures.append(f"{qid}/ocr: {'; '.join(outcome.warnings)}")
         for arm in outcome.arms:
             if not arm.ok:
                 failures.append(f"{qid}/{arm.name}: {arm.error or arm.skipped_reason}")
@@ -245,6 +296,7 @@ def main() -> int:
     print(f"wrote {ranked_path}  ({len(fused_rows)} rows)")
 
     git_commit, git_dirty = git_state()
+    ocr_identity = service.loaded_ocr_identity()
     meta = {
         "generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "git_commit": git_commit,
@@ -269,6 +321,28 @@ def main() -> int:
             for s in specs
         ],
         "arm_failures": failures,
+        "experimental_ocr": args.experimental_ocr,
+        "ocr": (
+            {
+                "artifact": args.ocr_artifact,
+                "meta": args.ocr_meta,
+                "score_config": ocr_config.score_config,
+                "expected_artifact_sha256": ocr_config.expected_artifact_sha256,
+                "loaded_identity": (
+                    {
+                        "artifact_sha256": ocr_identity.artifact_sha256,
+                        "detector_version": ocr_identity.detector_version,
+                        "schema_version": ocr_identity.schema_version,
+                        "rows": ocr_identity.rows,
+                        "nonempty": ocr_identity.nonempty,
+                    }
+                    if ocr_identity is not None
+                    else None
+                ),
+            }
+            if args.experimental_ocr
+            else None
+        ),
         "elapsed_s": round(time.perf_counter() - started, 1),
         "argv": sys.argv,
         # Effective values, including where nothing was exported: a run that

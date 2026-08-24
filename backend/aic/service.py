@@ -64,6 +64,7 @@ from backend.aic.ocr_gate import (
 from backend.aic.ocr_index import (
     DEFAULT_OCR_ARTIFACT,
     DEFAULT_OCR_META,
+    OcrArtifactIdentity,
     OcrHit,
     OcrIndex,
     OcrIndexError,
@@ -902,6 +903,10 @@ class AicSearchService:
                     expected_sha256=self.ocr_config.expected_artifact_sha256,
                 )
             return self._ocr_index
+
+    def loaded_ocr_identity(self) -> OcrArtifactIdentity | None:
+        """Identity of the validated in-memory OCR index, or ``None``."""
+        return self._ocr_index.identity if self._ocr_index is not None else None
 
     def encoder(self, arm: ArmSpec):
         key = (arm.encoder, arm.corpus_dir)
