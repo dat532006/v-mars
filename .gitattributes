@@ -145,3 +145,17 @@ data/eval/queries_p1_vi2en_vinai.jsonl  -text -whitespace
 # blob at the pinned commit nor a fresh checkout of it, only the specific
 # stale working tree the run happened to execute in.
 scripts/aic_arm_raw.py                  -text -whitespace
+
+# Versioned r2 packet (2026-08-24). Same rule as every evidence block above,
+# declared BEFORE these files are first committed rather than after: the r1
+# round learned that adding -text later does not rematerialize a working tree
+# git already considers clean, so the recorded hash and the checked-out bytes
+# can disagree indefinitely.
+#
+# runs/pre_t32_baseline_lock_20260824_80776_v2/** is already covered by the
+# runs/pre_t32_baseline_lock_*/** pattern above; the sheets directory is not,
+# because it carries a dated name rather than the bare runs/ocr_gate/.
+runs/ocr_gate_20260824_80776_v2/**        -text -whitespace
+data/eval/control_lock_r2.json            -text -whitespace
+data/eval/ocr_gate_protocol_r2.json       -text -whitespace
+data/eval/ocr_gate_adjudication_r2.jsonl  -text -whitespace

@@ -579,3 +579,55 @@ d2b5c6fd70894c6f7eb77921bc7331bb5e0fd09ef2eb82e2b74b30bede10bd6d *runs/pre_t32_b
 ba14ce0b0b4609590034e0822fbf63b873cceeb32f8e3903decab2cffe4a217c *runs/pre_t32_baseline_lock_20260824_80776/ranked_production.csv
 e682f354656914bf3df64daabaaba0ecd1eb48769c7125963cb56cef3097c475 *runs/pre_t32_baseline_lock_20260824_80776/verify_raw_core.md
 4515f499e41edb3717b0403091d9424d5de852099bf615ab37affa4bb038eeee *runs/pre_t32_baseline_lock_20260824_80776/verify_production_order.md
+# Pre-T3.2 packet r2 (2026-08-24, lane B). SUPERSEDES, does not replace: every
+# 2026-08-23 and earlier line above stays exactly as it was, and the artifacts
+# they hash are untouched. The previous round rewrote the control_lock_r1.json
+# line in place, which the cross-lane re-audit correctly rejected -- a sealed
+# manifest line is history, and history is append-only.
+#
+# What r2 changes, and why a new set of paths rather than an edit:
+#   - baseline rebuilt on the calibrated 80 776-shot corpus from a clean tree,
+#     with every pinned input verified equal to its committed blob
+#     (inputs_match_commit true for benchmark, script and english). The r1
+#     baseline recorded working-tree hashes that no fresh checkout reproduced.
+#   - packet re-rendered from ranked_production.csv, and the protocol now
+#     states corpus_authority and ranked_authority instead of leaving both
+#     implicit. The r1 protocol still pinned the superseded 51 642-shot run,
+#     so its seven sheets showed a ranking the production path no longer
+#     produces.
+#   - adjudication template is new and empty; no verdict, expected_video or
+#     window was carried across from r1.
+#
+# Superseded, retained, still verifying against their own recorded bytes:
+#   data/eval/control_lock_r1.json
+#   data/eval/ocr_gate_protocol.json
+#   data/eval/ocr_gate_adjudication.jsonl
+#   runs/pre_t32_baseline_lock_20260823/**
+#   runs/pre_t32_baseline_lock_20260824_80776/**
+#   runs/ocr_gate/**
+c6334b180368063016dec80bd9dee18bd0b9aa80e862d643a81e367d4316a285 *data/eval/control_lock_r2.json
+dded9e02fa149e74d2e98695bc26aba24139b3c58ee0e2c21912897d8b34133e *data/eval/ocr_gate_protocol_r2.json
+140568ca1c186c1d2a8a460ebda711acee83e21959e2e2e546e40ac24ba910e7 *data/eval/ocr_gate_adjudication_r2.jsonl
+b7a42d8059b4b66f1ebb792606a07857defb759b8d85911ef9301075dfb2fb5b *runs/pre_t32_baseline_lock_20260824_80776_v2/RUN.json
+d821484885010bfaf722a0be0642193eb17be93fb7574b2a0dae5cc2f1dbb5fa *runs/pre_t32_baseline_lock_20260824_80776_v2/HASHES.txt
+d2b5c6fd70894c6f7eb77921bc7331bb5e0fd09ef2eb82e2b74b30bede10bd6d *runs/pre_t32_baseline_lock_20260824_80776_v2/arm1_raw.jsonl
+67716f0fcb902cade47d8691367808b213ba6b0fb1c2bfbd5ecb1a5bf4e7f5dc *runs/pre_t32_baseline_lock_20260824_80776_v2/arm2_raw.jsonl
+6187313082abe1bbc1b780517009d9e10ed41939708231b7fd0de775f944c37b *runs/pre_t32_baseline_lock_20260824_80776_v2/arm3_raw.jsonl
+8c17b7a06b0a2aab6cca4886d93edfdcb0d16428016d783359470578d09b46c1 *runs/pre_t32_baseline_lock_20260824_80776_v2/ranked.csv
+ba14ce0b0b4609590034e0822fbf63b873cceeb32f8e3903decab2cffe4a217c *runs/pre_t32_baseline_lock_20260824_80776_v2/ranked_production.csv
+df362831eb54db01ee3963be8fd3620d24d1c74af882c1531a8214e642ad8a85 *runs/pre_t32_baseline_lock_20260824_80776_v2/verify_raw_core.md
+9873d375b3cefc1e3464a4e96f579b2d8e04008a58f238efd1957e7dc27c3a07 *runs/pre_t32_baseline_lock_20260824_80776_v2/verify_production_order.md
+5495156246dadb9237dedcad4d6c188aa37ea40e456861134687fe0e8923e1d1 *runs/ocr_gate_20260824_80776_v2/sheets/query-p1-12-kis_rank.jpg
+fbbbabdfaa8732619dd5234dd9e922afdf0187e58dae6af8f84e76030be87443 *runs/ocr_gate_20260824_80776_v2/sheets/query-p1-12-kis_rank.json
+9b20931c024a3a837237d502fcfd24c54a3121c9d53280d5fc2a48c0b913ab06 *runs/ocr_gate_20260824_80776_v2/sheets/query-p1-15-qa_rank.jpg
+1e91260b8584465db82c0cfc9badeff97b2b1e54a322ad15b087f6d96ee74848 *runs/ocr_gate_20260824_80776_v2/sheets/query-p1-15-qa_rank.json
+7b025d35599031fe4b9f172fab3e0cf773fb8bf1e274c0c03f9bfe02fe71c971 *runs/ocr_gate_20260824_80776_v2/sheets/query-p1-17-qa_rank.jpg
+2b5e99af7b360988feb16b298c4fd697a03d45cfd8bdb21c88f2676140bb4d71 *runs/ocr_gate_20260824_80776_v2/sheets/query-p1-17-qa_rank.json
+5a24ab6a0acd9cf94947dc016d7408585cbbc440b7a1b04b7c840742773788cc *runs/ocr_gate_20260824_80776_v2/sheets/query-p1-23-kis_rank.jpg
+724f4d41290eb58b8180cb41a41c37f4406a754fccd6e3b47c7dc7a31c622f6a *runs/ocr_gate_20260824_80776_v2/sheets/query-p1-23-kis_rank.json
+5fc6d52468f716c3b33d27ee7719f904cf998afe7c9c844435d6047fbdb55219 *runs/ocr_gate_20260824_80776_v2/sheets/query-p1-3-qa_rank.jpg
+3a74d736685e3fff5c3347b8eb5c08893c6f88cd3fac3ae03ede65856babf916 *runs/ocr_gate_20260824_80776_v2/sheets/query-p1-3-qa_rank.json
+c0502e67d8156b7990722236f24bce53472781c4d98f18a6d53b75f194bb3926 *runs/ocr_gate_20260824_80776_v2/sheets/query-p1-4-kis_rank.jpg
+2cfc7c5d57f55446231350e28a7a55d9c83cf7c5267b77a6c9ae11048da6a705 *runs/ocr_gate_20260824_80776_v2/sheets/query-p1-4-kis_rank.json
+cae23b65490eab9fa0fa9c0f1b5d02e7c89afc84af1556fc40222da35ebb4790 *runs/ocr_gate_20260824_80776_v2/sheets/query-p1-9-qa_rank.jpg
+bc64e4c4192b9c542202eff6c0e5004508d1714f306038d02e4cf37b7fb822a7 *runs/ocr_gate_20260824_80776_v2/sheets/query-p1-9-qa_rank.json

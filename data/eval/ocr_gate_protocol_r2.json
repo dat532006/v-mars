@@ -1,0 +1,170 @@
+{
+  "schema_version": 2,
+  "sealed_utc": "2026-08-24T02:26:52+00:00",
+  "seed": 80776,
+  "git_commit": "4d3cb6aa22d7814166929dbf5c4222b288d52cc2",
+  "git_dirty": false,
+  "query_ids": [
+    "query-p1-3-qa",
+    "query-p1-4-kis",
+    "query-p1-9-qa",
+    "query-p1-12-kis",
+    "query-p1-15-qa",
+    "query-p1-17-qa",
+    "query-p1-23-kis"
+  ],
+  "query_source": "benchmark_r1.jsonl capability contains text_on_screen",
+  "corpus_authority": "80776 shots / rows_sha256=0604b3bf5d414860688dbee7a6396eef850b9182e2048fc6090a45aa3fc74532 / data/aic_corpus_so400m_reshot",
+  "ranked_authority": "production_order",
+  "benchmark_path": "data/eval/benchmark_r1.jsonl",
+  "benchmark_sha256": "615331ba50d3172ab6a029141441a15bb4c5ba33b7733390b67a285cdb425563",
+  "ranked_path": "runs/pre_t32_baseline_lock_20260824_80776_v2/ranked_production.csv",
+  "ranked_sha256": "ba14ce0b0b4609590034e0822fbf63b873cceeb32f8e3903decab2cffe4a217c",
+  "sheets": {
+    "query-p1-3-qa": {
+      "jpg": "runs/ocr_gate_20260824_80776_v2/sheets/query-p1-3-qa_rank.jpg",
+      "jpg_sha256": "5fc6d52468f716c3b33d27ee7719f904cf998afe7c9c844435d6047fbdb55219",
+      "index": "runs/ocr_gate_20260824_80776_v2/sheets/query-p1-3-qa_rank.json",
+      "index_sha256": "3a74d736685e3fff5c3347b8eb5c08893c6f88cd3fac3ae03ede65856babf916",
+      "argv": [
+        "D:\\V-mars\\v-mars\\scripts\\aic_rank_sheet.py",
+        "runs/pre_t32_baseline_lock_20260824_80776_v2/ranked_production.csv",
+        "--query",
+        "query-p1-3-qa",
+        "--top",
+        "30",
+        "-o",
+        "runs\\ocr_gate_20260824_80776_v2\\sheets\\query-p1-3-qa_rank.jpg",
+        "--json-out",
+        "runs\\ocr_gate_20260824_80776_v2\\sheets\\query-p1-3-qa_rank.json"
+      ]
+    },
+    "query-p1-4-kis": {
+      "jpg": "runs/ocr_gate_20260824_80776_v2/sheets/query-p1-4-kis_rank.jpg",
+      "jpg_sha256": "c0502e67d8156b7990722236f24bce53472781c4d98f18a6d53b75f194bb3926",
+      "index": "runs/ocr_gate_20260824_80776_v2/sheets/query-p1-4-kis_rank.json",
+      "index_sha256": "2cfc7c5d57f55446231350e28a7a55d9c83cf7c5267b77a6c9ae11048da6a705",
+      "argv": [
+        "D:\\V-mars\\v-mars\\scripts\\aic_rank_sheet.py",
+        "runs/pre_t32_baseline_lock_20260824_80776_v2/ranked_production.csv",
+        "--query",
+        "query-p1-4-kis",
+        "--top",
+        "30",
+        "-o",
+        "runs\\ocr_gate_20260824_80776_v2\\sheets\\query-p1-4-kis_rank.jpg",
+        "--json-out",
+        "runs\\ocr_gate_20260824_80776_v2\\sheets\\query-p1-4-kis_rank.json"
+      ]
+    },
+    "query-p1-9-qa": {
+      "jpg": "runs/ocr_gate_20260824_80776_v2/sheets/query-p1-9-qa_rank.jpg",
+      "jpg_sha256": "cae23b65490eab9fa0fa9c0f1b5d02e7c89afc84af1556fc40222da35ebb4790",
+      "index": "runs/ocr_gate_20260824_80776_v2/sheets/query-p1-9-qa_rank.json",
+      "index_sha256": "bc64e4c4192b9c542202eff6c0e5004508d1714f306038d02e4cf37b7fb822a7",
+      "argv": [
+        "D:\\V-mars\\v-mars\\scripts\\aic_rank_sheet.py",
+        "runs/pre_t32_baseline_lock_20260824_80776_v2/ranked_production.csv",
+        "--query",
+        "query-p1-9-qa",
+        "--top",
+        "30",
+        "-o",
+        "runs\\ocr_gate_20260824_80776_v2\\sheets\\query-p1-9-qa_rank.jpg",
+        "--json-out",
+        "runs\\ocr_gate_20260824_80776_v2\\sheets\\query-p1-9-qa_rank.json"
+      ]
+    },
+    "query-p1-12-kis": {
+      "jpg": "runs/ocr_gate_20260824_80776_v2/sheets/query-p1-12-kis_rank.jpg",
+      "jpg_sha256": "5495156246dadb9237dedcad4d6c188aa37ea40e456861134687fe0e8923e1d1",
+      "index": "runs/ocr_gate_20260824_80776_v2/sheets/query-p1-12-kis_rank.json",
+      "index_sha256": "fbbbabdfaa8732619dd5234dd9e922afdf0187e58dae6af8f84e76030be87443",
+      "argv": [
+        "D:\\V-mars\\v-mars\\scripts\\aic_rank_sheet.py",
+        "runs/pre_t32_baseline_lock_20260824_80776_v2/ranked_production.csv",
+        "--query",
+        "query-p1-12-kis",
+        "--top",
+        "30",
+        "-o",
+        "runs\\ocr_gate_20260824_80776_v2\\sheets\\query-p1-12-kis_rank.jpg",
+        "--json-out",
+        "runs\\ocr_gate_20260824_80776_v2\\sheets\\query-p1-12-kis_rank.json"
+      ]
+    },
+    "query-p1-15-qa": {
+      "jpg": "runs/ocr_gate_20260824_80776_v2/sheets/query-p1-15-qa_rank.jpg",
+      "jpg_sha256": "9b20931c024a3a837237d502fcfd24c54a3121c9d53280d5fc2a48c0b913ab06",
+      "index": "runs/ocr_gate_20260824_80776_v2/sheets/query-p1-15-qa_rank.json",
+      "index_sha256": "1e91260b8584465db82c0cfc9badeff97b2b1e54a322ad15b087f6d96ee74848",
+      "argv": [
+        "D:\\V-mars\\v-mars\\scripts\\aic_rank_sheet.py",
+        "runs/pre_t32_baseline_lock_20260824_80776_v2/ranked_production.csv",
+        "--query",
+        "query-p1-15-qa",
+        "--top",
+        "30",
+        "-o",
+        "runs\\ocr_gate_20260824_80776_v2\\sheets\\query-p1-15-qa_rank.jpg",
+        "--json-out",
+        "runs\\ocr_gate_20260824_80776_v2\\sheets\\query-p1-15-qa_rank.json"
+      ]
+    },
+    "query-p1-17-qa": {
+      "jpg": "runs/ocr_gate_20260824_80776_v2/sheets/query-p1-17-qa_rank.jpg",
+      "jpg_sha256": "7b025d35599031fe4b9f172fab3e0cf773fb8bf1e274c0c03f9bfe02fe71c971",
+      "index": "runs/ocr_gate_20260824_80776_v2/sheets/query-p1-17-qa_rank.json",
+      "index_sha256": "2b5e99af7b360988feb16b298c4fd697a03d45cfd8bdb21c88f2676140bb4d71",
+      "argv": [
+        "D:\\V-mars\\v-mars\\scripts\\aic_rank_sheet.py",
+        "runs/pre_t32_baseline_lock_20260824_80776_v2/ranked_production.csv",
+        "--query",
+        "query-p1-17-qa",
+        "--top",
+        "30",
+        "-o",
+        "runs\\ocr_gate_20260824_80776_v2\\sheets\\query-p1-17-qa_rank.jpg",
+        "--json-out",
+        "runs\\ocr_gate_20260824_80776_v2\\sheets\\query-p1-17-qa_rank.json"
+      ]
+    },
+    "query-p1-23-kis": {
+      "jpg": "runs/ocr_gate_20260824_80776_v2/sheets/query-p1-23-kis_rank.jpg",
+      "jpg_sha256": "5a24ab6a0acd9cf94947dc016d7408585cbbc440b7a1b04b7c840742773788cc",
+      "index": "runs/ocr_gate_20260824_80776_v2/sheets/query-p1-23-kis_rank.json",
+      "index_sha256": "724f4d41290eb58b8180cb41a41c37f4406a754fccd6e3b47c7dc7a31c622f6a",
+      "argv": [
+        "D:\\V-mars\\v-mars\\scripts\\aic_rank_sheet.py",
+        "runs/pre_t32_baseline_lock_20260824_80776_v2/ranked_production.csv",
+        "--query",
+        "query-p1-23-kis",
+        "--top",
+        "30",
+        "-o",
+        "runs\\ocr_gate_20260824_80776_v2\\sheets\\query-p1-23-kis_rank.jpg",
+        "--json-out",
+        "runs\\ocr_gate_20260824_80776_v2\\sheets\\query-p1-23-kis_rank.json"
+      ]
+    }
+  },
+  "evidence_kinds": [
+    "rank_sheet",
+    "contact_sheet",
+    "keyframe_jpg",
+    "media_info",
+    "map_keyframes"
+  ],
+  "override_authorities": {},
+  "excluded_inputs": [
+    {
+      "path": "runs/ocr/ocr_keyframes.jsonl",
+      "sha256": "afee009ca0b5c8014a1942025eda52101ab5e5bb88d1850285cbc836f92e0b24",
+      "reason": "the OCR artifact may not ground the OCR gate (LB-04, LB-P101)"
+    }
+  ],
+  "notes": [
+    "q4 must be re-grounded WITHOUT LONDON ZOO / ZSL: its silver_r1 label came from the OCR artifact (aic_make_silver.py:117-135).",
+    "q3 must be re-adjudicated: silver_r1 records 'window: FAIL: no mapped keyframe inside 866.9-868.6s' and still ships as LOW."
+  ]
+}
