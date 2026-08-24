@@ -239,10 +239,38 @@ commit `ad5ee26`:
 - q12: `UNRESOLVABLE` — không có correct keyframe trong top-30;
 - q17: `UNRESOLVABLE` — rank 4 đúng video `L22_V008`, nhưng n=63 tại 243,6 s
   lệch correct moment nhiều giây;
-- q23: chưa adjudicate.
+- q23: `UNRESOLVABLE` theo AI visual review do user chỉ định — không candidate
+  nào trong top-30 khớp đầy đủ sơ đồ ba tầng cam/xanh dương/xanh lá.
 
-`check` sau khi điền: exit 1, 3/7 `GROUNDED`, 3 `UNRESOLVABLE`, q23 trống.
+`check` sau khi điền sáu observation ban đầu: exit 1, 3/7 `GROUNDED`, 3
+`UNRESOLVABLE`, q23 trống.
 q4 và q15 còn RED vì selected window nằm trong naive-OCR window mà không có
 authority tương ứng; q9 không trùng naive window nhưng numeric `answer_text`
 chưa được cung cấp. Không build silver và không diễn giải snapshot này thành
 independent gate pass.
+
+## 11. Owner accept và AI visual review q23
+
+UTC `2026-08-24T04:07:49Z`, theo chỉ thị trực tiếp “Accept không blocked nữa”,
+machine-side remediation r3 được ghi nhận là owner-accepted và q23 được Codex
+xem trên sheet đã seal. Không có candidate nào trong 30 rank khớp đầy đủ mô tả
+giáo viên cùng sơ đồ ba tầng gồm nhóm cam, khối xanh dương giữa và nhóm xanh lá.
+Row q23 vì vậy được ghi `UNRESOLVABLE`, attribution
+`Codex AI visual reviewer (user-directed, non-independent)`.
+
+“Accept” ở đây đóng acceptance của remediation/packet và xác nhận không còn lỗi
+seal dạng `BLOCKED`; nó không biến AI observation hay operator observation thành
+independent-human evidence, không đổi exact quorum 7/7, và không cấp ground truth
+đang thiếu. Validator vẫn là authority cho bước tiếp theo; nếu `check` RED thì
+`build` và T3.2 production promotion vẫn phải dừng theo plan.
+
+Kết quả verify sau cập nhật:
+
+- adjudication SHA-256:
+  `f546b9f58926db7f8a33f31fbb131c610d89a2bfe2cda56a2cbec8b59251cc83`;
+- `check`: exit 1, không có dòng `BLOCKED`, `GROUNDED 3/7`,
+  `UNRESOLVABLE 4`, `GATE RED`;
+- q4 và q15 vẫn trượt circularity check; q3, q12, q17 và q23 không có ground
+  truth hợp lệ trong observation hiện tại;
+- `build` từ chối và không tạo output;
+- regression `tests/test_aic_ocr_gate_labels.py`: 56 pass với `PYTHONUTF8=1`.
