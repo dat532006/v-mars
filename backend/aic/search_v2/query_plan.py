@@ -1,0 +1,451 @@
+"""Pure Search V2 Query Plan Envelope v1.
+
+Phase 1A deliberately stops at an exact raw-source envelope.  This module has
+no caller in the production search path and uses only the Python standard
+library.  Semantic clues, capability intents, retrieval, evidence and temporal
+reasoning belong to later, independently approved phases.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
+from typing import Any
+
+SCHEMA_VERSION = 1
+SPAN_UNIT = "unicode_codepoint_v1"
+STRUCTURER_VERSION = "raw-envelope-v1"
+RAW_CLUE_ID = "raw-1"
+RAW_CLUE_ORIGIN = "raw_source"
+
+COMPLETE = "complete"
+FAILED = "failed"
+QUERY_TYPES = frozenset({"kis", "qa", "trake"})
+
+EMPTY_SOURCE = "EMPTY_SOURCE"
+INVALID_QUERY_ID = "INVALID_QUERY_ID"
+INVALID_QUERY_TYPE = "INVALID_QUERY_TYPE"
+INVALID_SOURCE_SHA256 = "INVALID_SOURCE_SHA256"
+
+_FAILURE_CODE_ORDER = (
+    INVALID_QUERY_ID,
+    INVALID_QUERY_TYPE,
+    INVALID_SOURCE_SHA256,
+    EMPTY_SOURCE,
+)
+_LOWER_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+_WARNING_CODE_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
+
+_CLUE_FIELDS = {
+    "clue_id",
+    "clue_text",
+    "source_span",
+    "excerpt_sha256",
+    "required",
+    "origin",
+}
+_PLAN_FIELDS = {
+    "schema_version",
+    "query_id",
+    "query_type",
+    "source_sha256",
+    "source_text",
+    "span_unit",
+    "structurer_version",
+    "status",
+    "raw_only",
+    "clues",
+    "warnings",
+    "canonical_digest",
+}
+
+
+class QueryPlanValidationError(ValueError):
+    """A manually constructed Query Plan Envelope violates the v1 contract."""
+
+
+def _sha256_utf8(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def canonical_json_bytes(payload: Mapping[str, Any]) -> bytes:
+    """Return deterministic compact UTF-8 JSON without ASCII escaping."""
+
+    try:
+        encoded = json.dumps(
+            payload,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+            allow_nan=False,
+        )
+    except (TypeError, ValueError) as exc:
+        raise QueryPlanValidationError(f"payload is not canonical-JSON compatible: {exc}") from exc
+    return encoded.encode("utf-8")
+
+
+def canonical_payload_sha256(record: Mapping[str, Any]) -> str:
+    """Hash every top-level field except ``canonical_digest``.
+
+    The input mapping is copied; callers never lose or mutate the digest field.
+    Unknown fields are intentionally retained in the hash and are rejected by
+    the schema validator rather than being silently omitted.
+    """
+
+    payload = dict(record)
+    payload.pop("canonical_digest", None)
+    return hashlib.sha256(canonical_json_bytes(payload)).hexdigest()
+
+
+@dataclass(frozen=True)
+class QueryPlanClueV1:
+    """The sole raw-source clue allowed by Phase 1A."""
+
+    clue_id: str
+    clue_text: str
+    source_span: tuple[int, int]
+    excerpt_sha256: str
+    required: bool
+    origin: str
+
+    def to_record(self) -> dict[str, Any]:
+        return {
+            "clue_id": self.clue_id,
+            "clue_text": self.clue_text,
+            "source_span": list(self.source_span),
+            "excerpt_sha256": self.excerpt_sha256,
+            "required": self.required,
+            "origin": self.origin,
+        }
+
+    @classmethod
+    def from_record(cls, record: Mapping[str, Any]) -> QueryPlanClueV1:
+        fields = set(record)
+        if fields != _CLUE_FIELDS:
+            raise QueryPlanValidationError(
+                f"clue fields mismatch: missing={sorted(_CLUE_FIELDS - fields)}, "
+                f"extra={sorted(fields - _CLUE_FIELDS)}"
+            )
+        span = record["source_span"]
+        if not isinstance(span, Sequence) or isinstance(span, (str, bytes)):
+            raise QueryPlanValidationError("source_span must be a two-item sequence")
+        return cls(
+            clue_id=record["clue_id"],
+            clue_text=record["clue_text"],
+            source_span=tuple(span),  # type: ignore[arg-type]
+            excerpt_sha256=record["excerpt_sha256"],
+            required=record["required"],
+            origin=record["origin"],
+        )
+
+
+@dataclass(frozen=True)
+class QueryPlanEnvelopeV1:
+    """Canonical raw-only Query Plan Envelope v1."""
+
+    schema_version: int
+    query_id: str
+    query_type: str
+    source_sha256: str
+    source_text: str
+    span_unit: str
+    structurer_version: str
+    status: str
+    raw_only: bool
+    clues: tuple[QueryPlanClueV1, ...]
+    warnings: tuple[str, ...]
+    canonical_digest: str
+
+    def to_record(self, *, include_digest: bool = True) -> dict[str, Any]:
+        record = {
+            "schema_version": self.schema_version,
+            "query_id": self.query_id,
+            "query_type": self.query_type,
+            "source_sha256": self.source_sha256,
+            "source_text": self.source_text,
+            "span_unit": self.span_unit,
+            "structurer_version": self.structurer_version,
+            "status": self.status,
+            "raw_only": self.raw_only,
+            "clues": [clue.to_record() for clue in self.clues],
+            "warnings": list(self.warnings),
+        }
+        if include_digest:
+            record["canonical_digest"] = self.canonical_digest
+        return record
+
+    def canonical_bytes(self, *, include_digest: bool = True) -> bytes:
+        """Serialize the full record, or its digest input, canonically."""
+
+        return canonical_json_bytes(self.to_record(include_digest=include_digest))
+
+    def validate(self) -> None:
+        validate_query_plan_envelope_v1(self)
+
+    @classmethod
+    def from_record(cls, record: Mapping[str, Any]) -> QueryPlanEnvelopeV1:
+        """Load and validate an exact v1 record without normalizing it."""
+
+        fields = set(record)
+        if fields != _PLAN_FIELDS:
+            raise QueryPlanValidationError(
+                f"plan fields mismatch: missing={sorted(_PLAN_FIELDS - fields)}, "
+                f"extra={sorted(fields - _PLAN_FIELDS)}"
+            )
+        raw_clues = record["clues"]
+        if not isinstance(raw_clues, Sequence) or isinstance(raw_clues, (str, bytes)):
+            raise QueryPlanValidationError("clues must be a sequence")
+        clues: list[QueryPlanClueV1] = []
+        for raw_clue in raw_clues:
+            if isinstance(raw_clue, QueryPlanClueV1):
+                clues.append(raw_clue)
+            elif isinstance(raw_clue, Mapping):
+                clues.append(QueryPlanClueV1.from_record(raw_clue))
+            else:
+                raise QueryPlanValidationError("each clue must be an object")
+        raw_warnings = record["warnings"]
+        if not isinstance(raw_warnings, Sequence) or isinstance(raw_warnings, (str, bytes)):
+            raise QueryPlanValidationError("warnings must be a sequence")
+        plan = cls(
+            schema_version=record["schema_version"],
+            query_id=record["query_id"],
+            query_type=record["query_type"],
+            source_sha256=record["source_sha256"],
+            source_text=record["source_text"],
+            span_unit=record["span_unit"],
+            structurer_version=record["structurer_version"],
+            status=record["status"],
+            raw_only=record["raw_only"],
+            clues=tuple(clues),
+            warnings=tuple(raw_warnings),
+            canonical_digest=record["canonical_digest"],
+        )
+        plan.validate()
+        return plan
+
+
+def _safe_string(value: object) -> str:
+    """Keep valid strings exact and give non-strings a stable failed shape."""
+
+    return value if isinstance(value, str) else ""
+
+
+def _input_failure_codes(
+    *, query_id: object, query_type: object, source_text: object, source_sha256: object
+) -> tuple[str, ...]:
+    failed: set[str] = set()
+    if not isinstance(query_id, str) or not query_id.strip():
+        failed.add(INVALID_QUERY_ID)
+    if not isinstance(query_type, str) or query_type not in QUERY_TYPES:
+        failed.add(INVALID_QUERY_TYPE)
+    if not isinstance(source_sha256, str) or _LOWER_SHA256_RE.fullmatch(source_sha256) is None:
+        failed.add(INVALID_SOURCE_SHA256)
+    if not isinstance(source_text, str) or not source_text.strip():
+        failed.add(EMPTY_SOURCE)
+    return tuple(code for code in _FAILURE_CODE_ORDER if code in failed)
+
+
+def build_query_plan_envelope_v1(
+    *, query_id: object, query_type: object, source_text: object, source_sha256: object
+) -> QueryPlanEnvelopeV1:
+    """Build a complete raw envelope or an explicit failed/raw-only plan.
+
+    Ordinary invalid values do not escape as exceptions.  The returned failed
+    record carries stable codes and no clue; structural tampering is handled by
+    the separate fail-loud validator.
+    """
+
+    warning_codes = _input_failure_codes(
+        query_id=query_id,
+        query_type=query_type,
+        source_text=source_text,
+        source_sha256=source_sha256,
+    )
+    exact_query_id = _safe_string(query_id)
+    exact_query_type = _safe_string(query_type)
+    exact_source_text = _safe_string(source_text)
+    exact_source_sha256 = _safe_string(source_sha256)
+
+    clues: tuple[QueryPlanClueV1, ...] = ()
+    status = FAILED
+    if not warning_codes:
+        clues = (
+            QueryPlanClueV1(
+                clue_id=RAW_CLUE_ID,
+                clue_text=exact_source_text,
+                source_span=(0, len(exact_source_text)),
+                excerpt_sha256=_sha256_utf8(exact_source_text),
+                required=True,
+                origin=RAW_CLUE_ORIGIN,
+            ),
+        )
+        status = COMPLETE
+
+    plan = QueryPlanEnvelopeV1(
+        schema_version=SCHEMA_VERSION,
+        query_id=exact_query_id,
+        query_type=exact_query_type,
+        source_sha256=exact_source_sha256,
+        source_text=exact_source_text,
+        span_unit=SPAN_UNIT,
+        structurer_version=STRUCTURER_VERSION,
+        status=status,
+        raw_only=True,
+        clues=clues,
+        warnings=warning_codes,
+        canonical_digest="",
+    )
+    digest = canonical_payload_sha256(plan.to_record())
+    plan = replace(plan, canonical_digest=digest)
+    plan.validate()
+    return plan
+
+
+def build_query_plan(
+    *, query_id: object, query_type: object, source_text: object, source_sha256: object
+) -> QueryPlanEnvelopeV1:
+    """Concise public alias for the Phase 1A builder."""
+
+    return build_query_plan_envelope_v1(
+        query_id=query_id,
+        query_type=query_type,
+        source_text=source_text,
+        source_sha256=source_sha256,
+    )
+
+
+def _validate_top_level_types(plan: QueryPlanEnvelopeV1) -> None:
+    if type(plan.schema_version) is not int:
+        raise QueryPlanValidationError("schema_version must be an integer")
+    for name in (
+        "query_id",
+        "query_type",
+        "source_sha256",
+        "source_text",
+        "span_unit",
+        "structurer_version",
+        "status",
+        "canonical_digest",
+    ):
+        if not isinstance(getattr(plan, name), str):
+            raise QueryPlanValidationError(f"{name} must be a string")
+    if type(plan.raw_only) is not bool:
+        raise QueryPlanValidationError("raw_only must be a boolean")
+    if not isinstance(plan.clues, tuple):
+        raise QueryPlanValidationError("clues must be stored as a tuple")
+    if not isinstance(plan.warnings, tuple):
+        raise QueryPlanValidationError("warnings must be stored as a tuple")
+
+
+def _validate_clue(clue: QueryPlanClueV1, source_text: str) -> None:
+    if not isinstance(clue.clue_id, str) or not clue.clue_id:
+        raise QueryPlanValidationError("clue_id must be a non-empty string")
+    if not isinstance(clue.clue_text, str):
+        raise QueryPlanValidationError("clue_text must be a string")
+    if not isinstance(clue.source_span, tuple) or len(clue.source_span) != 2:
+        raise QueryPlanValidationError("source_span must contain exactly start and end")
+    start, end = clue.source_span
+    if type(start) is not int or type(end) is not int:
+        raise QueryPlanValidationError("source_span offsets must be integers")
+    if start < 0 or end < start or end > len(source_text):
+        raise QueryPlanValidationError(
+            f"source_span [{start},{end}) is outside source length {len(source_text)}"
+        )
+    if source_text[start:end] != clue.clue_text:
+        raise QueryPlanValidationError("source span does not reproduce clue_text exactly")
+    if (
+        not isinstance(clue.excerpt_sha256, str)
+        or _LOWER_SHA256_RE.fullmatch(clue.excerpt_sha256) is None
+    ):
+        raise QueryPlanValidationError("excerpt_sha256 must be lowercase 64-hex")
+    if clue.excerpt_sha256 != _sha256_utf8(clue.clue_text):
+        raise QueryPlanValidationError("excerpt_sha256 does not match UTF-8 clue_text")
+    if clue.required is not True:
+        raise QueryPlanValidationError("Phase 1A raw clue must be required=true")
+    if clue.origin != RAW_CLUE_ORIGIN:
+        raise QueryPlanValidationError(f"unsupported clue origin: {clue.origin!r}")
+
+
+def validate_query_plan_envelope_v1(
+    plan_or_record: QueryPlanEnvelopeV1 | Mapping[str, Any],
+) -> None:
+    """Fail loudly when a constructed plan violates the exact v1 contract."""
+
+    if isinstance(plan_or_record, Mapping):
+        QueryPlanEnvelopeV1.from_record(plan_or_record)
+        return
+    if not isinstance(plan_or_record, QueryPlanEnvelopeV1):
+        raise QueryPlanValidationError("plan must be QueryPlanEnvelopeV1 or a mapping")
+    plan = plan_or_record
+    _validate_top_level_types(plan)
+
+    if plan.schema_version != SCHEMA_VERSION:
+        raise QueryPlanValidationError(f"unsupported schema_version: {plan.schema_version!r}")
+    if plan.span_unit != SPAN_UNIT:
+        raise QueryPlanValidationError(f"unsupported span_unit: {plan.span_unit!r}")
+    if plan.structurer_version != STRUCTURER_VERSION:
+        raise QueryPlanValidationError(
+            f"unsupported structurer_version: {plan.structurer_version!r}"
+        )
+    if plan.status not in {COMPLETE, FAILED}:
+        raise QueryPlanValidationError(f"unsupported status: {plan.status!r}")
+    if plan.raw_only is not True:
+        raise QueryPlanValidationError("Phase 1A plans must have raw_only=true")
+
+    if any(
+        not isinstance(code, str) or _WARNING_CODE_RE.fullmatch(code) is None
+        for code in plan.warnings
+    ):
+        raise QueryPlanValidationError("warnings must contain uppercase stable codes")
+    if len(set(plan.warnings)) != len(plan.warnings):
+        raise QueryPlanValidationError("warning codes must be unique")
+
+    clue_ids: set[str] = set()
+    for clue in plan.clues:
+        if not isinstance(clue, QueryPlanClueV1):
+            raise QueryPlanValidationError("clues must contain QueryPlanClueV1 values")
+        _validate_clue(clue, plan.source_text)
+        if clue.clue_id in clue_ids:
+            raise QueryPlanValidationError(f"duplicate clue_id: {clue.clue_id!r}")
+        clue_ids.add(clue.clue_id)
+
+    detected_failures = _input_failure_codes(
+        query_id=plan.query_id,
+        query_type=plan.query_type,
+        source_text=plan.source_text,
+        source_sha256=plan.source_sha256,
+    )
+    if plan.status == COMPLETE:
+        if detected_failures:
+            raise QueryPlanValidationError(
+                f"complete plan has invalid input fields: {', '.join(detected_failures)}"
+            )
+        if plan.warnings:
+            raise QueryPlanValidationError("complete Phase 1A plan cannot carry warnings")
+        if len(plan.clues) != 1:
+            raise QueryPlanValidationError("complete Phase 1A plan must contain exactly one clue")
+        clue = plan.clues[0]
+        if clue.clue_id != RAW_CLUE_ID:
+            raise QueryPlanValidationError(f"Phase 1A clue_id must be {RAW_CLUE_ID!r}")
+        if clue.source_span != (0, len(plan.source_text)):
+            raise QueryPlanValidationError("Phase 1A clue must span the entire exact source_text")
+        if clue.clue_text != plan.source_text:
+            raise QueryPlanValidationError("Phase 1A clue_text must equal the exact source_text")
+    else:
+        if plan.clues:
+            raise QueryPlanValidationError("failed plan must not carry clues")
+        if not detected_failures:
+            raise QueryPlanValidationError("failed plan must describe at least one invalid input")
+        if plan.warnings != detected_failures:
+            raise QueryPlanValidationError(
+                "failed plan warning codes must exactly describe its invalid inputs"
+            )
+
+    if _LOWER_SHA256_RE.fullmatch(plan.canonical_digest) is None:
+        raise QueryPlanValidationError("canonical_digest must be lowercase 64-hex")
+    expected_digest = canonical_payload_sha256(plan.to_record())
+    if plan.canonical_digest != expected_digest:
+        raise QueryPlanValidationError("canonical_digest does not match the canonical payload")
