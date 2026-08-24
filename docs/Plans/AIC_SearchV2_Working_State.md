@@ -4,7 +4,7 @@
 > This document summarizes current state but does not override exact code,
 > pinned Git SHAs, frozen fixture hashes, approved authority, or test evidence.
 
-Last updated: `2026-08-25 01:41:40 +07:00`
+Last updated: `2026-08-25 02:07:29 +07:00`
 
 ## Authority hierarchy
 
@@ -22,11 +22,11 @@ SEARCH_V2_STATUS=IN_PROGRESS
 
 LAST_COMPLETED_PHASE=PHASE_1C
 LAST_SELF_VALIDATED_PHASE=PHASE_1C
-LAST_INDEPENDENTLY_VERIFIED_PHASE=PHASE_1B
+LAST_INDEPENDENTLY_VERIFIED_PHASE=PHASE_1C
 
-CURRENT_ACTIVE_PHASE=PHASE_1C_IMPLEMENTATION_REVIEW
+CURRENT_ACTIVE_PHASE=PHASE_2A_GATE
 NEXT_PLANNED_PHASE=PHASE_2A
-NEXT_ACTION=INDEPENDENT_REVIEW_PHASE_1C_IMPLEMENTATION
+NEXT_ACTION=START_PHASE_2A_AUTHORITY_OR_IMPLEMENTATION_GATE
 
 PHASE_1B_STATUS=VERIFIED
 
@@ -35,9 +35,9 @@ PHASE_1B_SELF_VALIDATION_PASS=true
 PHASE_1B_INDEPENDENTLY_VERIFIED=true
 
 READY_FOR_PHASE_1C=false
-READY_FOR_PHASE_1C_INDEPENDENT_REVIEW=true
+READY_FOR_PHASE_1C_INDEPENDENT_REVIEW=false
 
-PHASE_1C_STATUS=IMPLEMENTED_SELF_VALIDATED
+PHASE_1C_STATUS=VERIFIED
 PHASE_1C_AUTHORITY_CANDIDATE_SHA=a88459671832744fb9ce4804aae0d44865a96919
 PHASE_1C_AUTHORITY_DRAFT_SHA=a988eff9b242e6e012629eba121b2c84a1cbb783
 PHASE_1C_AUTHORITY_CANDIDATE_PARENT_SHA=a988eff9b242e6e012629eba121b2c84a1cbb783
@@ -55,10 +55,10 @@ PHASE_1C_EXECUTABLE=true
 PHASE_1C_IMPLEMENTATION_STARTED=true
 PHASE_1C_IMPLEMENTATION_COMPLETE=true
 PHASE_1C_SELF_VALIDATION_PASS=true
-PHASE_1C_INDEPENDENTLY_VERIFIED=false
+PHASE_1C_INDEPENDENTLY_VERIFIED=true
 READY_FOR_PHASE_1C_AUTHORITY_FREEZE=false
 READY_FOR_PHASE_1C_IMPLEMENTATION=false
-READY_FOR_PHASE_2A=false
+READY_FOR_PHASE_2A=true
 
 FINAL_INDEPENDENT_AUTHORITY_REVIEW_SKIPPED_BY_HUMAN=true
 ```
@@ -80,6 +80,7 @@ PHASE1C_AUTHORITY_LOCK_RECORD_SHA=4224118ca7143d0cf97fa8080c090eade4f452d2
 PHASE1C_LOCKED_REVIEW_JSONL_SHA256=e6d5a492e3cff80b7237247626b218c45c90f3004189d986c82f45e270ac9df4
 PHASE1C_IMPLEMENTATION_SHA=4b14e9fdfe2ec62b23d8455b716b08beccad81d5
 PHASE1C_PROMOTED_FIXTURE_SHA256=737bf2aa9964d4f1e7a905d10bcac341b03c41a648270fbb7cfe53ba92dcf996
+PHASE1C_INDEPENDENT_REVIEW_REPORT=docs/Reports/AIC_SearchV2_Phase1C_Independent_Review_2026-08-25.md
 ```
 
 The Phase 1B implementation commit has parent `71d720601a2fda92433b31c7dafbe17feb2b426c`. Its authority fixture and promoted fixture have the same Git blob and the same approved SHA-256. The Phase 1C implementation commit has exact parent `4224118ca7143d0cf97fa8080c090eade4f452d2`; its promoted fixture is a deterministic fixed-record expansion and therefore has a new hash.
@@ -91,9 +92,9 @@ The Phase 1B implementation commit has parent `71d720601a2fda92433b31c7dafbe17fe
 | 1A | Raw Query Plan Envelope | DONE | Independent PASS | GO | VERIFIED |
 | 1B Authority | Lossless semantic authority | DONE | Final independent authority review skipped by human | HUMAN LOCK | HUMAN_LOCKED |
 | 1B | Lossless Semantic Structurer | DONE | Independent implementation review PASS | GO | VERIFIED |
-| 1C Authority | Capability-intent contract and candidate labels | HUMAN REVIEW COMPLETE | Human-reviewed; exact-byte lock recorded | HUMAN LOCK | HUMAN_LOCKED |
-| 1C Implementation | Capability Intents | DONE | Independent review pending | GO | IMPLEMENTED_SELF_VALIDATED |
-| 2A | Execution Budget | NOT STARTED | — | — | BLOCKED_BY_REVIEW |
+| 1C Authority | Capability-intent contract and candidate labels | DONE | Human locked | HUMAN LOCK | HUMAN_LOCKED |
+| 1C Implementation | Capability Intents | DONE | Independent implementation review PASS | GO | VERIFIED |
+| 2A | Execution Budget | NOT STARTED | — | — | NEXT |
 | 2B | Per-Clue Retrieval | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 | 3 | Candidate/Evidence Bundle | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 | 4 | Video Aggregation/Coarse Temporal | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
@@ -277,6 +278,51 @@ PHASE2A_IMPLEMENTED=false
 
 The default Windows checkout rewrote the already-frozen Phase 1B fixture to CRLF, causing its byte-hash assertion to report `1 failed, 59 passed` before the exact-blob replay. No out-of-allowlist fixture was modified. The exact-LF test clone reproduced the locked Phase 1B SHA-256 and passed `60/60`; the same clone was used for the full backend result above. This is the known open `CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL` P2, not a Phase 1B semantic regression.
 
+## Phase 1C independent implementation review — 2026-08-25
+
+This evidence is independent from the implementation self-validation above. The
+review started from exact checkpoint `4ddac4c65958333210677d3b25fd2e084c7eeaae`
+in `codex/search-v2-phase1c-review` and replayed the locked Git blobs, detector,
+promotion, FN gate, canonicalization and regressions without modifying code,
+tests, fixtures, authority or Phase 1B.
+
+```text
+INDEPENDENT_IMPLEMENTATION_REVIEW=PASS
+REVIEW_START_SHA=4ddac4c65958333210677d3b25fd2e084c7eeaae
+REVIEWED_IMPLEMENTATION_SHA=4b14e9fdfe2ec62b23d8455b716b08beccad81d5
+PHASE1C_INDEPENDENT_REVIEW_REPORT=docs/Reports/AIC_SearchV2_Phase1C_Independent_Review_2026-08-25.md
+
+FROZEN_AUTHORITY_BLOB_AUDIT=PASS — blob 3cdb9f9585ca328d94c7828eb77856252daa89f4; SHA-256 e6d5a492e3cff80b7237247626b218c45c90f3004189d986c82f45e270ac9df4
+PROMOTION_AUDIT=PASS — independently reconstructed 48/48 records; semantic and byte match
+PHASE1C_FN_GATE=PASS — only OCR FN P1C-U001; no non-OCR FN; no denominator shrink
+SYNTHETIC_CONTRACT_TESTS=PASS — 18/18
+ADVERSARIAL_PROBES=PASS — 15 malformed-envelope rejects; 7 matching negatives; iteration-order stable
+CANONICAL_DETERMINISM_TESTS=PASS — 900 repeat classifications; one canonical result per exact input
+PHASE1C_PURITY_REPEAT=PASS — 10000/10000 repeated classifications; one digest
+
+PHASE1A_TESTS=PASS — 37 passed in 0.52s
+PHASE1B_TESTS=PASS — 60 passed in 0.41s using an exact-LF checkout
+PHASE1C_TARGETED_TESTS=PASS — 86 passed in 1.00s
+FULL_BACKEND_TESTS=PASS — 1577 passed, 7 skipped, 407 subtests passed, 1 warning in 118.01s
+LINT=PASS — ruff check backend scripts pipelines tests
+FORMAT_CHECK=PASS — 260 files already formatted
+DIFF_CHECK=PASS
+
+BLOCKER_COUNT=0
+P0_COUNT=0
+P1_COUNT=0
+P2_COUNT=1
+
+PHASE_1C_INDEPENDENTLY_VERIFIED=true
+READY_FOR_PHASE_2A=true
+PHASE_1C_AUTHORITY_INDEPENDENTLY_VERIFIED=false
+```
+
+The one P2 remains `CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL`: exact Git blobs and
+the LF-only replay are correct, while a default Windows checkout can materialize
+the hashed JSONL files with CRLF because no narrow `.gitattributes` rules cover
+them. The review did not change `.gitattributes`.
+
 ## Known limitations
 
 - Phase 1B does not perform retrieval.
@@ -284,7 +330,7 @@ The default Windows checkout rewrote the already-frozen Phase 1B fixture to CRLF
 - ASR intent may be positive, but ASR execution authority/artifact remains unavailable.
 - Symbolic has a zero current-year positive denominator and remains `UNRESOLVED_NOT_ZERO_ERROR`.
 - Phase 1C remains pure/offline and has no production runtime wiring.
-- Phase 1C implementation independent review has not run; `PHASE_1C_INDEPENDENTLY_VERIFIED=false`.
+- Phase 1C implementation has been independently verified at exact SHA `4b14e9fdfe2ec62b23d8455b716b08beccad81d5`; this does not change the separate authority-review flag.
 - Checkout EOL hygiene for hashed JSONL remains an open P2; exact provenance and regression use Git-blob LF bytes.
 - C007/unlabelled TRAKE prologue remains intentionally unresolved/partial according to locked authority.
 - R2_NEW/R3_NEW current-year authority is not available.
@@ -315,11 +361,28 @@ These are intentional contract boundaries and are not evidence of an implementat
 
 Immediate next action in a new session:
 
-`INDEPENDENTLY REVIEW PHASE 1C IMPLEMENTATION`
+`START PHASE 2A AUTHORITY OR IMPLEMENTATION GATE`
 
-Pin exact implementation SHA `4b14e9fdfe2ec62b23d8455b716b08beccad81d5` and independently review it against the authority lock, content commit, and frozen review blob. Recompute the promoted-fixture provenance/hash, current-year FN gate, q12 behavior, canonical bytes/digest, detector-failure fallback, exact-LF Phase 1A/1B regressions, and full backend suite. Phase 2A remains blocked until that separate review reports no blocker/P0/P1 and updates this state to `PHASE_1C_STATUS=VERIFIED` plus `READY_FOR_PHASE_2A=true`. Do not implement Phase 2A or runtime wiring during the independent review.
+Use the verified Phase 1C implementation and its independent report as the input
+to a separate Phase 2A authority or implementation gate. Phase 2A is not started
+by this checkpoint. Preserve advisory-only intents, the raw baseline, exact
+authority identities and the no-production-default-change boundary.
 
 ## Change log
+
+### 2026-08-25 — Phase 1C independent implementation review
+
+```text
+Review start=4ddac4c65958333210677d3b25fd2e084c7eeaae
+Reviewed implementation=4b14e9fdfe2ec62b23d8455b716b08beccad81d5
+Independent implementation review=PASS
+Report=docs/Reports/AIC_SearchV2_Phase1C_Independent_Review_2026-08-25.md
+State=VERIFIED
+Authority independently verified=false
+Ready for Phase 2A=true
+Next=Phase 2A authority or implementation gate
+P2=CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL
+```
 
 ### 2026-08-25 — Phase 1C implementation checkpoint
 
