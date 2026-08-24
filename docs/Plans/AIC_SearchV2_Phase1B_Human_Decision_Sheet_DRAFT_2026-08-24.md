@@ -1,16 +1,21 @@
 # AIC Search V2 Phase 1B Human Decision Sheet — DRAFT — 2026-08-24
 
-> **DRAFT / CANDIDATE / UNREVIEWED**
-> Không checkbox nào được pre-select. Điền sheet chưa tự động khóa authority; vẫn cần independent re-review.
+> **DRAFT / ROUND_1_REVISED / PENDING_INDEPENDENT_REREVIEW**
+> Human Review Round 1 outcomes đã được ghi bên dưới. Mọi checkbox `[ ]` còn lại là **FINAL_AUTHORITY_SIGNOFF**, chưa được pre-select và không tự động khóa authority.
 
 ## Fast status
 
 ```text
 BASE_SHA=90455e5facc88c12bfc78d303391a628c57270c8
+PREVIOUS_AUTHORITY_HEAD=9cb604bba08ec1cfcc10ab54f2e772f3051e74b6
+HUMAN_REVIEW_ROUND_1_APPLIED=true
 CURRENT_YEAR_CORE_FIXTURE_COUNT=11
 SYNTHETIC_CONTRACT_FIXTURE_COUNT=6
 HISTORICAL_REFERENCE_FIXTURE_COUNT=6
 UNRESOLVED_FIXTURE_COUNT=11
+CURRENT_YEAR_COMPLETE_COUNT=6
+CURRENT_YEAR_PARTIAL_COUNT=5
+CURRENT_YEAR_RAW_ONLY_COUNT=0
 HUMAN_DECISION_COUNT=12
 HUMAN_APPROVAL_COMPLETE=false
 PHASE_1B_AUTHORITY_LOCKED=false
@@ -23,25 +28,26 @@ PHASE_1B_EXECUTABLE=false
 
 ## A. Structural decisions
 
-| ID | Decision | Recommended choice | Alternatives | Why | Risk if wrong | Human status |
-|---|---|---|---|---|---|---|
-| P1B-D001 | Envelope/version/raw-1 | V2 wrapper contains exact V1; raw-1 distinct | mutate v1; sidecar | V1 validator has exact fields | broken compatibility/lineage | [ ] APPROVE<br>[ ] MODIFY<br>[ ] REJECT |
-| P1B-D002 | Status/`raw_only` | complete/partial/raw_only/failed; bool derived | V1 status only; free strings | explicit fallback needed | ambiguity appears complete | [ ] APPROVE<br>[ ] MODIFY<br>[ ] REJECT |
-| P1B-D003 | Parser scope | R000-R003 + literal R005 | generic sentences; NLP | current R1_NEW evidence limited | over-segmentation/overfit | [ ] APPROVE<br>[ ] MODIFY<br>[ ] REJECT |
-| P1B-D004 | `temporal_role` | none/context/event | large enum; omit | structural only | phase leakage | [ ] APPROVE<br>[ ] MODIFY<br>[ ] REJECT |
-| P1B-D005 | Constraints | exact current-year temporal + quantity markers only | graph; none | smallest supported structure | invented ontology | [ ] APPROVE<br>[ ] MODIFY<br>[ ] REJECT |
-| P1B-D006 | `parser_confidence` | closed `{rule_exact}` | numeric; omit | no calibration authority | fake probability | [ ] APPROVE<br>[ ] MODIFY<br>[ ] REJECT |
-| P1B-D007 | `required` | all emitted true; no optional v1 | heuristic optional; execution duty | avoids hidden dropping | recall/budget coupling | [ ] APPROVE<br>[ ] MODIFY<br>[ ] REJECT |
-| P1B-D008 | IDs/order/duplicates | sem-NNN source order; preserve different spans | text hash; merge | deterministic/source-bound | evidence collapse | [ ] APPROVE<br>[ ] MODIFY<br>[ ] REJECT |
-| P1B-D009 | Overlap | forbid v1 | allow any; nested | no current need | double count | [ ] APPROVE<br>[ ] MODIFY<br>[ ] REJECT |
-| P1B-D010 | Partial/failure | emit independent prefix then stop; raw survives | resume; fail whole | conservative | detached/dropped source | [ ] APPROVE<br>[ ] MODIFY<br>[ ] REJECT |
-| P1B-D011 | TRAKE context/E-label | q16 raw-only; OLD colon rule historical | pass manifest; infer text | q16 bytes/policy conflict | wrong cardinality/OLD overfit | [ ] APPROVE<br>[ ] MODIFY<br>[ ] REJECT |
-| P1B-D012 | Allowlist/promotion | pure modules/tests; separately promote approved bytes | runtime wiring; load draft | draft cannot self-authorize | unreviewed authority in code | [ ] APPROVE<br>[ ] MODIFY<br>[ ] REJECT |
+| ID | Decision | Revised candidate | HUMAN_REVIEW_ROUND_1_OUTCOME | FINAL_AUTHORITY_SIGNOFF |
+|---|---|---|---|---|
+| P1B-D001 | Envelope/version/raw-1 | V2 wrapper contains exact V1; raw-1 distinct | **APPROVE** | [ ] PENDING |
+| P1B-D002 | Status/`raw_only` | complete/partial/raw_only/failed; bool derived | **APPROVE** | [ ] PENDING |
+| P1B-D003 | Parser scope/order | boundary discovery → exact blocks → dependency safety → emit → literal annotation | **MODIFY_APPLIED** | [ ] PENDING |
+| P1B-D004 | `temporal_role` | closed `{none,context,event}` | **APPROVE** | [ ] PENDING |
+| P1B-D005 | Constraints | exact current-year temporal + quantity markers only | **APPROVE** | [ ] PENDING |
+| P1B-D006 | `parser_confidence` | closed `{rule_exact}`; not semantic probability | **APPROVE** | [ ] PENDING |
+| P1B-D007 | `required` | all emitted true; no optional/execution meaning | **APPROVE** | [ ] PENDING |
+| P1B-D008 | IDs/order/duplicates | sem-NNN source order; preserve different spans | **APPROVE** | [ ] PENDING |
+| P1B-D009 | Overlap | forbid v1; boundary equality allowed | **APPROVE** | [ ] PENDING |
+| P1B-D010 | Partial/failure | preserve every independently safe block; ambiguity is local | **MODIFY_APPLIED** | [ ] PENDING |
+| P1B-D011 | TRAKE context/E-label | current-year non-colon E-lines narrow rule; prologue policy unresolved; OLD colon form historical | **MODIFY_APPLIED** | [ ] PENDING |
+| P1B-D012 | Allowlist/promotion | pure modules/tests; promote only after re-review/lock | **APPROVE** | [ ] PENDING |
 
 ## B. CURRENT-YEAR CORE fixture decisions — R1_NEW only
 
 ### P1B-C001 — R1_NEW / query-p1-25-kis
 
+- HUMAN_REVIEW_ROUND_1_OUTCOME: **APPROVE_UNCHANGED**
 - Candidate status: `complete`; raw-only: `false`
 - Source SHA authority: `authoritative`; source SHA: `aa9eec58dce5a8debeba82340342f8fce2334acfbf3776637b0532cd1316620f`
 - Source reference: `docs/De_Thi/SOTUYEN1-bo-de-thi/query-p1-25-kis.txt`
@@ -66,6 +72,7 @@ Proposed semantic clues:
 
 ### P1B-C002 — R1_NEW / query-p1-1-kis
 
+- HUMAN_REVIEW_ROUND_1_OUTCOME: **APPROVE_UNCHANGED**
 - Candidate status: `complete`; raw-only: `false`
 - Source SHA authority: `authoritative`; source SHA: `1579455bb7f5b2138e7887f3f7bb401951ddc74e44f72adfa72843ff1ddd453d`
 - Source reference: `docs/De_Thi/SOTUYEN1-bo-de-thi/query-p1-1-kis.txt`
@@ -93,6 +100,7 @@ Proposed semantic clues:
 
 ### P1B-C003 — R1_NEW / query-p1-2-kis
 
+- HUMAN_REVIEW_ROUND_1_OUTCOME: **APPROVE_UNCHANGED**
 - Candidate status: `complete`; raw-only: `false`
 - Source SHA authority: `authoritative`; source SHA: `d66b15c11d2f152ba64f2d89925fa300ce40846b0774d4a852fabaf37614add0`
 - Source reference: `docs/De_Thi/SOTUYEN1-bo-de-thi/query-p1-2-kis.txt`
@@ -122,6 +130,7 @@ Proposed semantic clues:
 
 ### P1B-C004 — R1_NEW / query-p1-3-qa
 
+- HUMAN_REVIEW_ROUND_1_OUTCOME: **APPROVE_UNCHANGED**
 - Candidate status: `complete`; raw-only: `false`
 - Source SHA authority: `authoritative`; source SHA: `f237c85e350348852fd9c115657a84b355452b05524a2e4ce9f3e21e478c026a`
 - Source reference: `docs/De_Thi/SOTUYEN1-bo-de-thi/query-p1-3-qa.txt`
@@ -149,6 +158,7 @@ Proposed semantic clues:
 
 ### P1B-C005 — R1_NEW / query-p1-5-kis
 
+- HUMAN_REVIEW_ROUND_1_OUTCOME: **APPROVE_UNCHANGED**
 - Candidate status: `complete`; raw-only: `false`
 - Source SHA authority: `authoritative`; source SHA: `fc49ba8d25ebcdd43d0e2389205ec8f4dab5f80ef25263fad0cd5ffb37ac2e4f`
 - Source reference: `docs/De_Thi/SOTUYEN1-bo-de-thi/query-p1-5-kis.txt`
@@ -176,6 +186,7 @@ Proposed semantic clues:
 
 ### P1B-C006 — R1_NEW / query-p1-12-kis
 
+- HUMAN_REVIEW_ROUND_1_OUTCOME: **APPROVE_UNCHANGED**
 - Candidate status: `partial`; raw-only: `false`
 - Source SHA authority: `authoritative`; source SHA: `6ec9be33b0ae5cb4c181e58f35de6729922b9e57e56b696e4a3c2580fb27d43b`
 - Source reference: `docs/De_Thi/SOTUYEN1-bo-de-thi/query-p1-12-kis.txt`
@@ -203,7 +214,8 @@ Proposed semantic clues:
 
 ### P1B-C007 — R1_NEW / query-p1-16-trake
 
-- Candidate status: `raw_only`; raw-only: `true`
+- HUMAN_REVIEW_ROUND_1_OUTCOME: **MODIFY_APPLIED**
+- Candidate status: `partial`; raw-only: `false`
 - Source SHA authority: `authoritative`; source SHA: `637623310fdd62b7b927cfa2c71e84fecb31a383c7b6270584662a995bd3f075`
 - Source reference: `docs/De_Thi/SOTUYEN1-bo-de-thi/query-p1-16-trake.txt`
 
@@ -215,10 +227,13 @@ Exact source text (visible newline markers where needed):
 
 Proposed semantic clues:
 
-- None; raw-1 remains the only usable clue.
+- `sem-001` span `[94,168)`, role `event`, required=`true`, confidence=`rule_exact`: `E1 Khoảnh khắc đầu tiên xuất hiện đầy đủ hai con rồng vàng đang xoay vòng.`
+- `sem-002` span `[170,308)`, role `event`, required=`true`, confidence=`rule_exact`: `E2 Khoảnh khắc đầu tiên con lân hoàn tất cú xoay người trên các thanh trụ (thời điểm đâu tiên các chân của lân đặt trên trụ sau khi xoay).`
+- `sem-003` span `[310,365)`, role `event`, required=`true`, confidence=`rule_exact`: `E3 Khoảnh khắc đầu tiên dùi chạm vào kẻng đồng múa lân.`
+- Constraints: none; không tạo first-marker semantics.
 - Warnings: `EXTERNAL_CONTEXT_EVENT_POLICY_REQUIRED`
-- Short rationale: The pure source-bound structurer cannot decide whether the unlabelled prologue is context or event 1.
-- Ambiguity: manifest_r1.jsonl sets context_is_event=true; another imported copy also differs by E-label colons and bytes.
+- Short rationale: Current-year TRAKE non-colon E-lines are exact source-bound event blocks.
+- Ambiguity: Unlabelled prologue không được emit; pure structurer không import manifest `context_is_event=true`. OLD colon form vẫn historical-only.
 
 - [ ] APPROVE
 - [ ] MODIFY
@@ -227,7 +242,8 @@ Proposed semantic clues:
 
 ### P1B-C008 — R1_NEW / query-p1-15-qa
 
-- Candidate status: `raw_only`; raw-only: `true`
+- HUMAN_REVIEW_ROUND_1_OUTCOME: **MODIFY_APPLIED**
+- Candidate status: `partial`; raw-only: `false`
 - Source SHA authority: `authoritative`; source SHA: `f4678072b92a852f85dec7abb412192609f1eca137aedf5f70116f1a6808551e`
 - Source reference: `docs/De_Thi/SOTUYEN1-bo-de-thi/query-p1-15-qa.txt`
 
@@ -239,10 +255,12 @@ Bản đồ phân bố động đất tại một vùng trên thế giới, vớ
 
 Proposed semantic clues:
 
-- None; raw-1 remains the only usable clue.
+- `sem-001` span `[0,181)`, role `none`, required=`true`, confidence=`rule_exact`: `Bản đồ phân bố động đất tại một vùng trên thế giới, với một bảng chú giải phía bên trái gồm các kí hiệu nhiều màu sắc tương ứng với các vị trí tâm chấn có cấp độ động đất khác nhau.`
+- `sem-002` span `[182,255)`, role `none`, required=`true`, confidence=`rule_exact`: `Không tính bảng chú giải, có bao nhiêu vị trí ghi nhận động đất cấp độ 4?`
+- Constraints: none; không tạo negation operator.
 - Warnings: `UNSUPPORTED_NEGATION_SCOPE`
-- Short rationale: Conservative raw-only fallback avoids deciding the scope of 'Không tính bảng chú giải'.
-- Ambiguity: Exclusion semantics need later verifier/solver authority.
+- Short rationale: Sentence segmentation is exact and safe; exclusion text is preserved verbatim.
+- Ambiguity: Negation/exclusion semantics remain unresolved and keep plan `partial`.
 
 - [ ] APPROVE
 - [ ] MODIFY
@@ -251,7 +269,8 @@ Proposed semantic clues:
 
 ### P1B-C009 — R1_NEW / query-p1-20-kis
 
-- Candidate status: `raw_only`; raw-only: `true`
+- HUMAN_REVIEW_ROUND_1_OUTCOME: **MODIFY_APPLIED**
+- Candidate status: `partial`; raw-only: `false`
 - Source SHA authority: `authoritative`; source SHA: `404a7fcfd32bc98a19730998b0dd75fd575635119e9abb6b4c6ed2a591d119cd`
 - Source reference: `docs/De_Thi/SOTUYEN1-bo-de-thi/query-p1-20-kis.txt`
 
@@ -263,10 +282,12 @@ Ba người đang đi bộ xuống một con dốc trong cơn mưa, có 2 ngư�
 
 Proposed semantic clues:
 
-- None; raw-1 remains the only usable clue.
+- `sem-001` span `[0,156)`, role `event`, required=`true`, confidence=`rule_exact`: `Ba người đang đi bộ xuống một con dốc trong cơn mưa, có 2 người cầm dù, trong đó người cầm dù đi sau lại mặc một chiếc áo mưa có in hình con gấu ở sau lưng.`
+- `sem-002` span `[157,277)`, role `event`, required=`true`, confidence=`rule_exact`: `Sau đó ta thấy nhiều người đang cùng nhau bước về hướng một căn nhà thông qua một con đường đất, bên cạnh là một cái ao.`
+  - `sem-002-k001` `temporal_marker/after_marker` span `[157,163)`: `Sau đó`
 - Warnings: `UNRESOLVED_COREFERENCE`
-- Short rationale: The proposed rules do not bind 'trong đó' or the later group reference.
-- Ambiguity: Splitting could detach clothing and destination facts from their antecedents.
+- Short rationale: Two exact sentence blocks are source-safe while local referents remain unresolved.
+- Ambiguity: `trong đó` and group references are retained verbatim; no referent is claimed resolved.
 
 - [ ] APPROVE
 - [ ] MODIFY
@@ -275,6 +296,7 @@ Proposed semantic clues:
 
 ### P1B-C010 — R1_NEW / query-p1-24-kis
 
+- HUMAN_REVIEW_ROUND_1_OUTCOME: **APPROVE_UNCHANGED**
 - Candidate status: `complete`; raw-only: `false`
 - Source SHA authority: `authoritative`; source SHA: `5dfe200499a91493c6fb27cf41d5fe360fe883dc0fc7c1021612ebb0d9530452`
 - Source reference: `docs/De_Thi/SOTUYEN1-bo-de-thi/query-p1-24-kis.txt`
@@ -304,7 +326,8 @@ Proposed semantic clues:
 
 ### P1B-C011 — R1_NEW / query-p1-8-kis
 
-- Candidate status: `raw_only`; raw-only: `true`
+- HUMAN_REVIEW_ROUND_1_OUTCOME: **MODIFY_APPLIED**
+- Candidate status: `partial`; raw-only: `false`
 - Source SHA authority: `authoritative`; source SHA: `17b72e59d780a085dd1056e891c8ec683245eba2e8a7ff3435445bbfea0708ff`
 - Source reference: `docs/De_Thi/SOTUYEN1-bo-de-thi/query-p1-8-kis.txt`
 
@@ -316,10 +339,12 @@ Người đầu bếp lần lượt đặt các miếng nguyên liệu dạng th
 
 Proposed semantic clues:
 
-- None; raw-1 remains the only usable clue.
+- `sem-001` span `[0,212)`, role `event`, required=`true`, confidence=`rule_exact`: `Người đầu bếp lần lượt đặt các miếng nguyên liệu dạng thanh và những lát cắt hình hoa vào một đĩa đang được hấp trong nồi.␍␊Các nguyên liệu được dùng đũa sắp xếp xen kẽ xung quanh phần thức ăn đã có sẵn trên đĩa.`
+- `sem-002` span `[214,409)`, role `event`, required=`true`, confidence=`rule_exact`: `Sau đó, đầu bếp dùng muỗng lấy thêm một loại nguyên liệu mềm từ tô thủy tinh.␍␊Phần nguyên liệu này được đặt vào giữa đĩa, xung quanh là các miếng dạng thanh và hình hoa đã được sắp xếp trước đó.`
+  - `sem-002-k001` `temporal_marker/after_marker` span `[214,220)`: `Sau đó`
 - Warnings: `UNRESOLVED_COREFERENCE`
-- Short rationale: Multiline paragraphs remain raw-only because each later block depends on prior referents.
-- Ambiguity: 'Các nguyên liệu', 'Phần nguyên liệu này', and 'trước đó' require coreference/scope decisions.
+- Short rationale: Exactly two multiline blocks preserve immediate antecedents and original CRLF.
+- Ambiguity: `trước đó` remains an unresolved cross-block reference; no four-clue split is authorized.
 
 - [ ] APPROVE
 - [ ] MODIFY
@@ -330,14 +355,16 @@ Proposed semantic clues:
 
 Synthetic rows không phải contest GT và không thuộc current-year parser accuracy denominator.
 
-| Fixture | Contract edge | Candidate expectation | Human status |
-|---|---|---|---|
-| P1B-E001 | precomposed Vietnamese | exact full-source clue/span/hash | [ ] APPROVE EDGE<br>[ ] MODIFY<br>[ ] REJECT |
-| P1B-E002 | combining marks | no normalization; differs from E001 | [ ] APPROVE EDGE<br>[ ] MODIFY<br>[ ] REJECT |
-| P1B-E003 | emoji/non-BMP | Python code-point span | [ ] APPROVE EDGE<br>[ ] MODIFY<br>[ ] REJECT |
-| P1B-E004 | CRLF | CRLF retained; exact block spans | [ ] APPROVE EDGE<br>[ ] MODIFY<br>[ ] REJECT |
-| P1B-E005 | edge whitespace | whitespace remains inside clue | [ ] APPROVE EDGE<br>[ ] MODIFY<br>[ ] REJECT |
-| P1B-E006 | duplicate substring | distinct IDs/spans; same hash allowed | [ ] APPROVE EDGE<br>[ ] MODIFY<br>[ ] REJECT |
+| Fixture | Contract edge | Candidate expectation | HUMAN_REVIEW_ROUND_1_OUTCOME | FINAL_AUTHORITY_SIGNOFF |
+|---|---|---|---|---|
+| P1B-E001 | precomposed Vietnamese | exact full-source clue/span/hash | **APPROVE_EDGE** | [ ] PENDING |
+| P1B-E002 | combining marks | no normalization; differs from E001 | **APPROVE_EDGE** | [ ] PENDING |
+| P1B-E003 | emoji/non-BMP | Python code-point span | **APPROVE_EDGE** | [ ] PENDING |
+| P1B-E004 | CRLF | CRLF retained; exact approved transition blocks | **APPROVE_EDGE** | [ ] PENDING |
+| P1B-E005 | edge whitespace | whitespace remains inside clue | **APPROVE_EDGE** | [ ] PENDING |
+| P1B-E006 | duplicate substring | manually constructed duplicate clues at validator/schema level; arbitrary newline split not authorized | **MODIFY_APPLIED** | [ ] PENDING |
+
+P1B-E006 machine-readable scope: `fixture_class=synthetic_contract_validator_edge`, `authority_scope=validator_contract_only`, `current_year_gt=false`.
 
 ## D. Historical-reference review — not current-year authority
 
@@ -350,26 +377,49 @@ current_year_gt=false
 expected_plan_status=raw_only
 ```
 
-| Fixture | OLD source/pattern | Why retained | Human status |
-|---|---|---|---|
-| P1B-H001 | R3_OLD q24 E1..E4 | stress conservative fallback; R004 is historical hypothesis | [ ] KEEP HISTORICAL ONLY<br>[ ] MODIFY<br>[ ] REMOVE |
-| P1B-H002 | R3_OLD q30 symbolic arrows | unsupported-symbolic stress | [ ] KEEP HISTORICAL ONLY<br>[ ] MODIFY<br>[ ] REMOVE |
-| P1B-H003 | R2_OLD q22 duplicate E2 | malformed-label stress without renumbering | [ ] KEEP HISTORICAL ONLY<br>[ ] MODIFY<br>[ ] REMOVE |
-| P1B-H004 | R3_OLD q31 comparison/negation | complex-scope fallback stress | [ ] KEEP HISTORICAL ONLY<br>[ ] MODIFY<br>[ ] REMOVE |
-| P1B-H005 | R2_OLD q8 approximate gap | future hypothesis only; no current operator | [ ] KEEP HISTORICAL ONLY<br>[ ] MODIFY<br>[ ] REMOVE |
-| P1B-H006 | R3_OLD q15 last/count | robustness probe; no denominator use | [ ] KEEP HISTORICAL ONLY<br>[ ] MODIFY<br>[ ] REMOVE |
+| Fixture | OLD source/pattern | Why retained | HUMAN_REVIEW_ROUND_1_OUTCOME | FINAL_AUTHORITY_SIGNOFF |
+|---|---|---|---|---|
+| P1B-H001 | R3_OLD q24 E1..E4 | stress conservative fallback; colon rule historical hypothesis | **KEEP_HISTORICAL_ONLY** | [ ] PENDING |
+| P1B-H002 | R3_OLD q30 symbolic arrows | unsupported-symbolic stress | **KEEP_HISTORICAL_ONLY** | [ ] PENDING |
+| P1B-H003 | R2_OLD q22 duplicate E2 | malformed-label stress without renumbering | **KEEP_HISTORICAL_ONLY** | [ ] PENDING |
+| P1B-H004 | R3_OLD q31 comparison/negation | complex-scope fallback stress | **KEEP_HISTORICAL_ONLY** | [ ] PENDING |
+| P1B-H005 | R2_OLD q8 approximate gap | future hypothesis only; no current operator | **KEEP_HISTORICAL_ONLY** | [ ] PENDING |
+| P1B-H006 | R3_OLD q15 last/count | robustness probe; no denominator use | **KEEP_HISTORICAL_ONLY** | [ ] PENDING |
 
-- [ ] OLD rows are excluded from current-year fixtures/GT/accuracy/promotion.
-- [ ] No current-year R2/R3 distribution claim is inferred from OLD.
-- [ ] Promoting a historical hypothesis requires new human/current-year authority.
+- [x] ROUND 1: OLD rows remain excluded from current-year fixtures/GT/accuracy/promotion.
+- [x] ROUND 1: No current-year R2/R3 distribution claim is inferred from OLD.
+- [x] ROUND 1: Historical hypotheses require new current-year/human authority before promotion.
 
-## E. Final human sign-off
+## E. Human Review Round-1 audit trail
 
-- [ ] All 12 structural decisions have one recorded outcome.
-- [ ] Every P1B-C001..C011 has one recorded outcome.
-- [ ] Tier B/Tier C scope separation is accepted.
-- [ ] Requested modifications are incorporated into new candidate bytes.
-- [ ] Final candidate JSONL SHA is recorded after modification.
+```text
+review_round=1
+review_type=human_requested_authority_revision
+previous_candidate_head=9cb604bba08ec1cfcc10ab54f2e772f3051e74b6
+structural_approve_unchanged=9
+structural_modify_applied=3
+current_year_approve_unchanged=7
+current_year_modify_applied=4
+synthetic_approve_edge=5
+synthetic_modify_applied=1
+historical_keep_only=6
+round_1_candidate_jsonl_sha256=1d28e8d75e7bbfab0c44d7e73f8ae2ce196d7d6fe13dd94dfe800ae800a419e5
+final_authority_signoff=PENDING
+```
+
+## F. Final human sign-off
+
+Round 1 completion record:
+
+- [x] All 12 structural outcomes recorded.
+- [x] Every P1B-C001..C011 Round 1 outcome recorded.
+- [x] Tier B/Tier C separation retained and E006 validator-only scope recorded.
+- [x] Requested modifications incorporated into candidate bytes.
+- [x] Round 1 candidate JSONL SHA recorded: `1d28e8d75e7bbfab0c44d7e73f8ae2ce196d7d6fe13dd94dfe800ae800a419e5`.
+
+Final authority gates:
+
+- [ ] Independent reviewer confirms the exact JSONL SHA and all contract checks.
 - [ ] Independent authority re-review is complete.
 - [ ] Human explicitly authorizes lock in a later action.
 
