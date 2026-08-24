@@ -4,7 +4,7 @@
 > This document summarizes current state but does not override exact code,
 > pinned Git SHAs, frozen fixture hashes, approved authority, or test evidence.
 
-Last updated: `2026-08-25 00:52:45 +07:00`
+Last updated: `2026-08-25 01:05:39 +07:00`
 
 ## Authority hierarchy
 
@@ -24,9 +24,9 @@ LAST_COMPLETED_PHASE=PHASE_1B
 LAST_SELF_VALIDATED_PHASE=PHASE_1B
 LAST_INDEPENDENTLY_VERIFIED_PHASE=PHASE_1B
 
-CURRENT_ACTIVE_PHASE=PHASE_1C_AUTHORITY_FREEZE
+CURRENT_ACTIVE_PHASE=PHASE_1C_IMPLEMENTATION_GATE
 NEXT_PLANNED_PHASE=PHASE_1C_IMPLEMENTATION
-NEXT_ACTION=FREEZE_AND_HUMAN_LOCK_PHASE_1C_AUTHORITY
+NEXT_ACTION=IMPLEMENT_PHASE_1C
 
 PHASE_1B_STATUS=VERIFIED
 
@@ -36,17 +36,24 @@ PHASE_1B_INDEPENDENTLY_VERIFIED=true
 
 READY_FOR_PHASE_1C=true
 
-PHASE_1C_STATUS=HUMAN_REVIEWED_AUTHORITY_CANDIDATE
-PHASE_1C_AUTHORITY_CANDIDATE_SHA=SELF — resolve as the Git commit containing this Working State
+PHASE_1C_STATUS=HUMAN_LOCKED
+PHASE_1C_AUTHORITY_CANDIDATE_SHA=a88459671832744fb9ce4804aae0d44865a96919
 PHASE_1C_AUTHORITY_DRAFT_SHA=a988eff9b242e6e012629eba121b2c84a1cbb783
 PHASE_1C_AUTHORITY_CANDIDATE_PARENT_SHA=a988eff9b242e6e012629eba121b2c84a1cbb783
 PHASE_1C_HUMAN_REVIEWED_INTENT_JSONL_SHA256=e6d5a492e3cff80b7237247626b218c45c90f3004189d986c82f45e270ac9df4
+PHASE_1C_LOCKED_AUTHORITY_CONTENT_SHA=a88459671832744fb9ce4804aae0d44865a96919
+PHASE_1C_LOCKED_INTENT_JSONL_GIT_BLOB=3cdb9f9585ca328d94c7828eb77856252daa89f4
+PHASE_1C_LOCKED_INTENT_JSONL_SHA256=e6d5a492e3cff80b7237247626b218c45c90f3004189d986c82f45e270ac9df4
+PHASE_1C_AUTHORITY_LOCK_RECORD=docs/Plans/AIC_SearchV2_Phase1C_Authority_Lock_2026-08-25.md
+HUMAN_APPROVAL_COMPLETE=true
 PHASE_1C_HUMAN_REVIEW_COMPLETE=true
-PHASE_1C_AUTHORITY_LOCKED=false
-PHASE_1C_EXECUTABLE=false
+PHASE_1C_AUTHORITY_LOCKED=true
+PHASE_1C_AUTHORITY_LOCKED_BY_HUMAN=true
+PHASE_1C_AUTHORITY_INDEPENDENTLY_VERIFIED=false
+PHASE_1C_EXECUTABLE=true
 PHASE_1C_IMPLEMENTATION_STARTED=false
-READY_FOR_PHASE_1C_AUTHORITY_FREEZE=true
-READY_FOR_PHASE_1C_IMPLEMENTATION=false
+READY_FOR_PHASE_1C_AUTHORITY_FREEZE=false
+READY_FOR_PHASE_1C_IMPLEMENTATION=true
 
 FINAL_INDEPENDENT_AUTHORITY_REVIEW_SKIPPED_BY_HUMAN=true
 ```
@@ -73,8 +80,8 @@ The implementation commit has parent `71d720601a2fda92433b31c7dafbe17feb2b426c`.
 | 1A | Raw Query Plan Envelope | DONE | Independent PASS | GO | VERIFIED |
 | 1B Authority | Lossless semantic authority | DONE | Final independent authority review skipped by human | HUMAN LOCK | HUMAN_LOCKED |
 | 1B | Lossless Semantic Structurer | DONE | Independent implementation review PASS | GO | VERIFIED |
-| 1C Authority | Capability-intent contract and candidate labels | HUMAN REVIEW COMPLETE | Human-reviewed; freeze/lock pending | READY_FOR_FREEZE | HUMAN_REVIEWED_AUTHORITY_CANDIDATE |
-| 1C | Capability Intents | NOT STARTED | — | BLOCKED_BY_AUTHORITY | BLOCKED_BY_SEQUENCE |
+| 1C Authority | Capability-intent contract and candidate labels | HUMAN REVIEW COMPLETE | Human-reviewed; exact-byte lock recorded | HUMAN LOCK | HUMAN_LOCKED |
+| 1C Implementation | Capability Intents | NOT STARTED | — | GO / NEXT | NOT STARTED / NEXT |
 | 2A | Execution Budget | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 | 2B | Per-Clue Retrieval | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 | 3 | Candidate/Evidence Bundle | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
@@ -151,7 +158,7 @@ The non-blocking P2 is fixture EOL portability: exact Git blobs and the LF revie
 BASE_DRAFT_SHA=a988eff9b242e6e012629eba121b2c84a1cbb783
 BASE_CHECKPOINT_SHA=0e481346a74da8f87756ffeae98b72e187fd9758
 PHASE1B_VERIFIED_STATE_CONFIRMED=true
-PHASE_1C_STATUS=HUMAN_REVIEWED_AUTHORITY_CANDIDATE
+PHASE_1C_STATUS=HUMAN_LOCKED
 DETECTOR_VERSION=capability-intents-v1
 INTENT_SCHEMA_VERSION=capability-intent-schema-v1
 
@@ -181,28 +188,42 @@ SYMBOLIC_HUMAN_POSITIVE=0
 
 PHASE_1C_HUMAN_REVIEWED_INTENT_JSONL_SHA256=e6d5a492e3cff80b7237247626b218c45c90f3004189d986c82f45e270ac9df4
 PHASE_1C_HUMAN_REVIEWED_INTENT_JSONL_GIT_BLOB=3cdb9f9585ca328d94c7828eb77856252daa89f4
+PHASE_1C_LOCKED_AUTHORITY_CONTENT_SHA=a88459671832744fb9ce4804aae0d44865a96919
+PHASE_1C_LOCKED_INTENT_JSONL_GIT_BLOB=3cdb9f9585ca328d94c7828eb77856252daa89f4
+PHASE_1C_LOCKED_INTENT_JSONL_SHA256=e6d5a492e3cff80b7237247626b218c45c90f3004189d986c82f45e270ac9df4
+PHASE_1C_AUTHORITY_LOCK_RECORD=docs/Plans/AIC_SearchV2_Phase1C_Authority_Lock_2026-08-25.md
 Q12_OCR_AUTHORITY=HUMAN_POSITIVE_UNRESOLVED_COVERAGE_OPTION_A
 Q12_REMAINS_IN_FN_DENOMINATOR=true
-CANDIDATE_IS_FROZEN_AUTHORITY=false
+Q12_RUNTIME_CLUE_BINDING=NONE
+Q12_FAKE_CLUE_CREATED=false
+CANDIDATE_IS_FROZEN_AUTHORITY=true
+HUMAN_APPROVAL_COMPLETE=true
 PHASE_1C_HUMAN_REVIEW_COMPLETE=true
-PHASE_1C_AUTHORITY_LOCKED=false
-PHASE_1C_EXECUTABLE=false
+PHASE_1C_AUTHORITY_LOCKED=true
+PHASE_1C_AUTHORITY_LOCKED_BY_HUMAN=true
+PHASE_1C_AUTHORITY_INDEPENDENTLY_VERIFIED=false
+PHASE_1C_EXECUTABLE=true
 PHASE_1C_IMPLEMENTATION_STARTED=false
-READY_FOR_PHASE_1C_AUTHORITY_FREEZE=true
-READY_FOR_PHASE_1C_IMPLEMENTATION=false
+READY_FOR_PHASE_1C_AUTHORITY_FREEZE=false
+READY_FOR_PHASE_1C_IMPLEMENTATION=true
+
+P0_REMAINING=0
+P1_REMAINING=0
+P2_REMAINING=1
+P2_DETAIL=CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL
 ```
 
-The human-reviewed candidate covers every current-year Phase 1B semantic clue and separately retains q12's OCR-positive unresolved suffix. Human review approved 30 clue rows unchanged, modified/approved 11 rows, and kept q12 as one explicit unresolved FN. Labels are not frozen GT until the separate freeze/human-lock action. No intent may prune, suppress, replace, or otherwise disable the raw baseline.
+The exact human-reviewed content at `a88459671832744fb9ce4804aae0d44865a96919` is frozen and human-locked by the separate authority manifest. It covers every current-year Phase 1B semantic clue and separately retains q12's OCR-positive unresolved suffix. Human review approved 30 clue rows unchanged, modified/approved 11 rows, and kept q12 as one explicit unresolved FN. No intent may prune, suppress, replace, or otherwise disable the raw baseline. Phase 1C implementation is authorized but has not started.
 
 ## Known limitations
 
 - Phase 1B does not perform retrieval.
-- Phase 1B does not implement capability intents; Phase 1C currently has a human-reviewed authority candidate only.
+- Phase 1B does not implement capability intents; Phase 1C authority is human-locked and its implementation has not started.
 - C007/unlabelled TRAKE prologue remains intentionally unresolved/partial according to locked authority.
 - R2_NEW/R3_NEW current-year authority is not available.
 - OLD datasets remain historical reference only.
 - Phase 1B implementation has been independently verified at exact SHA `4e443e0a0d7c8f9deedaaaa8a6daff7646f6334f`.
-- Final independent authority review was explicitly skipped by human.
+- Phase 1B final independent authority review was explicitly skipped by human. Phase 1C authority was human-locked without an independent authority review in this action.
 
 These are intentional contract boundaries and are not evidence of an implementation defect.
 
@@ -221,17 +242,33 @@ These are intentional contract boundaries and are not evidence of an implementat
 - Do not reset, clean, stash, rebase, or merge the dirty primary worktree.
 - Do not add AI/model attribution to new commits.
 - Keep capability intents advisory-only; uncertain, low-confidence, missing, or failed intent output cannot disable raw-baseline retrieval.
-- Do not treat the Phase 1C human-reviewed candidate hash as frozen authority before the separate final byte freeze and human lock.
+- Treat only exact Phase 1C authority content SHA `a88459671832744fb9ce4804aae0d44865a96919` and intent Git blob `3cdb9f9585ca328d94c7828eb77856252daa89f4` as frozen authority; the docs-only lock-record commit does not replace either identity.
 
 # Next Agent Handoff
 
-Immediate next action:
+Immediate next action in a new session:
 
-`FREEZE AND HUMAN-LOCK PHASE 1C AUTHORITY`
+`IMPLEMENT PHASE 1C PURE/OFFLINE`
 
-Human review is complete. The next action must pin the exact human-review commit, verify the JSONL Git-blob SHA-256/LF bytes in an EOL-robust way, run an independent authority check if requested, and obtain a separate human lock. Only after that lock may a new session authorize Phase 1C implementation. Do not jump directly to implementation or Phase 2A from this candidate state.
+Base the new session on the docs-only authority-lock commit containing this Working State. Read `docs/Plans/AIC_SearchV2_Phase1C_Authority_Lock_2026-08-25.md` first, resolve the exact frozen authority content at `a88459671832744fb9ce4804aae0d44865a96919`, and verify the locked intent JSONL through Git blob bytes. Stay within the four-path implementation allowlist; deterministically promote the human-review projection according to the locked authority, pin the promoted fixture hash, test the human-reviewed FN gate, self-validate, checkpoint Working State, and obtain an independent implementation review before Phase 2A. Do not implement Phase 2A or runtime wiring in the Phase 1C implementation session.
 
 ## Change log
+
+### 2026-08-25 — Phase 1C exact-byte authority freeze and human lock
+
+```text
+Locked authority content=a88459671832744fb9ce4804aae0d44865a96919
+Locked intent Git blob=3cdb9f9585ca328d94c7828eb77856252daa89f4
+Locked intent SHA-256=e6d5a492e3cff80b7237247626b218c45c90f3004189d986c82f45e270ac9df4
+State=HUMAN_LOCKED
+Human approval complete=true
+Authority locked by human=true
+Independent Phase 1C authority verification=false
+Executable=true
+Implementation started=false
+Next=Implement Phase 1C pure/offline in a new session
+P2=CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL
+```
 
 ### 2026-08-25 — Phase 1C human intent review complete
 
