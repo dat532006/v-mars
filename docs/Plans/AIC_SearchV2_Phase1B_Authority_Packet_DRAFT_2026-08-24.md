@@ -1,6 +1,6 @@
 # AIC Search V2 Phase 1B Authority Packet — DRAFT — 2026-08-24
 
-> **Trạng thái:** `DRAFT / ROUND_3_CANONICAL_DETERMINISM_CLOSED / PENDING_FINAL_INDEPENDENT_REREVIEW`
+> **Trạng thái:** `DRAFT / ROUND_4_HARD_STOP_PRECEDENCE_CLOSED / PENDING_FINAL_INDEPENDENT_REREVIEW`
 > **Không phải authority đã khóa. Không phải implementation ticket.**
 
 ## 1. Executive status
@@ -11,6 +11,7 @@ FIXTURE_CANDIDATES_CREATED=true
 HUMAN_REVIEW_ROUND_1_APPLIED=true
 HUMAN_REVIEW_ROUND_2_APPLIED=true
 HUMAN_REVIEW_ROUND_3_APPLIED=true
+HUMAN_REVIEW_ROUND_4_APPLIED=true
 HUMAN_APPROVAL_COMPLETE=false
 PHASE_1B_AUTHORITY_LOCKED=false
 PHASE_1B_EXECUTABLE=false
@@ -19,7 +20,7 @@ PRODUCTION_ORDER_REPLAY=NOT_APPLICABLE_AUTHORITY_ONLY
 BENCHMARK=NOT_APPLICABLE_AUTHORITY_ONLY
 ```
 
-Packet này là candidate đã áp dụng Human Review Round 1, Round 2 determinism remediation và Round 3 canonical determinism closure. Đây chưa phải final approval hoặc authority lock: exact Round-3 bytes vẫn phải qua final independent re-review và final human lock. Không có source code, test, API, frontend, runtime, ranking, OCR hoặc default nào được sửa.
+Packet này là candidate đã áp dụng Human Review Round 1, Round 2 determinism remediation, Round 3 canonical determinism closure và Round 4 hard-stop precedence closure. Đây chưa phải final approval hoặc authority lock: exact Round-4 bytes vẫn phải qua final independent re-review và final human lock. Không có source code, test, API, frontend, runtime, ranking, OCR hoặc default nào được sửa.
 
 ## 2. Exact base SHA và state đã ghi nhận
 
@@ -33,6 +34,8 @@ PREVIOUS_AUTHORITY_HEAD=9cb604bba08ec1cfcc10ab54f2e772f3051e74b6
 ROUND1_AUTHORITY_HEAD=f1e77f90e272250699076308a73bfbdd52a92fd8
 ROUND2_AUTHORITY_HEAD=8ccc53096f6b7a5d3100d593c6ed1aca26183581
 ROUND_3_START_STATUS=clean
+ROUND3_AUTHORITY_HEAD=420326560e8efde6983b4ee8bac3010a1275891f
+ROUND_4_START_STATUS=clean
 ROUND_1_START_STATUS=clean
 MERGE_BASE_IS_ANCESTOR=true
 EXACT_BASE_AT_START=true
@@ -205,30 +208,38 @@ Scan exact source left-to-right theo Python Unicode code points, không normaliz
 
 Newline đơn thuần không phải terminator; comma và generic clause không split. E007 khóa negative case này. Beginning-of-source leading whitespace không bị trim và thuộc first unit, nên prefix detector không bỏ qua nó. Inter-unit separator không thuộc later unit cho prefix matching, nhưng được preserve exact khi merge cùng block. Không `strip()` call nào authority-equivalent. Future abbreviation ambiguity cần authority version/fixture mới.
 
-### STEP 3 — Closed block-start registry
+### STEP 3 — Per-unit H001 precedence gate
 
-Unit đầu tiên luôn mở block đầu qua B003. Mỗi later unit chỉ mở block mới khi một condition sau đúng:
+Sau khi derive lexical units, process từng unit theo source order. **Trước khi mở, append hoặc emit bất kỳ block nào cho current unit, kể cả unit đầu tiên, test hard-stop registry.** H001 là exact case-sensitive unit-start prefix `Trước đó` với `LITERAL_BOUNDARY_V1`.
+
+Precedence total order bắt buộc:
+
+1. test H001 cho current unit;
+2. nếu H001 fires, execute H001 và **không evaluate B001, B002 hoặc B003** cho unit đó;
+3. chỉ nếu H001 không fire mới evaluate block-start registry tại STEP 4.
+
+H001 do đó có precedence trên từng rule `B001`, `B002` và `B003`, bao gồm H001 ở first lexical unit. Khi fires:
+
+1. finalize block đang tích lũy trước boundary, nếu có; không tạo empty block;
+2. không emit unit H001 và không tạo whole-source clue từ unit đó;
+3. không process hoặc resume bất kỳ later unit nào, kể cả later `Sau đó`;
+4. phần từ separator trước H001 đến end-of-source chỉ còn trong exact valid complete V1 `base_plan`, bao gồm raw-1;
+5. control flow add `AMBIGUOUS_TEMPORAL_LINK` và `UNSTRUCTURED_SUFFIX`; independent whole-source pre-scan tại mục 9 vẫn có thể add W002/W004 từ bất kỳ text nào, kể cả suffix sau H001;
+6. zero emitted clues → `status=raw_only`, `raw_only=true`; one or more emitted clues → `status=partial`, `raw_only=false`.
+
+Đây là lexical stop policy, không phải warning-scan stop hoặc semantic reasoning. E008 khóa no-resume; E012 khóa later W002; E018 khóa source-initial H001 trước B003.
+
+### STEP 4 — Closed block-start registry after H001
+
+Chỉ chạy cho current unit khi STEP 3 xác nhận H001 không fire. First lexical unit mở block đầu qua B003 **chỉ khi không có higher-precedence hard-stop rule fire cho unit đó**. Mỗi later unit chỉ mở block mới khi một condition sau đúng:
 
 | Rule | Exact observable condition |
 |---|---|
 | B001 | Unit starts exactly với một trong `Đầu tiên`, `Sau đó`, `Ngay sau`, `Đoạn clip kết thúc`, `Đoạn phim kết thúc`, và right boundary của prefix pass `LITERAL_BOUNDARY_V1` |
 | B002 | Unit là final lexical unit, không phải first lexical unit, không phải current block's first unit, và final character sau khi right-trim chỉ `WHITESPACE_V1` là `?` |
-| B003 | Beginning of source; chỉ áp dụng unit đầu |
+| B003 | Beginning of source; chỉ áp dụng unit đầu **sau khi H001 đã không fire** |
 
-Single final QA sentence vẫn là một whole-source block; B002 không tạo empty preceding block. Không lowercase, accent normalization, punctuation rewrite, arbitrary newline/comma/clause split. Prefix ngoài registry không tạo boundary trong v1. Lowercase `sau đó` không match uppercase B001 `Sau đó`, dù lowercase literal riêng vẫn có thể tạo internal temporal constraint tại STEP 7.
-
-### STEP 4 — Closed hard-stop registry
-
-H001 là exact case-sensitive unit-start prefix `Trước đó`. Trước khi xét B001/B002 cho unit hiện tại, nếu H001 fires:
-
-1. finalize block đang tích lũy trước boundary;
-2. không emit unit H001;
-3. không process hoặc resume bất kỳ later unit nào, kể cả later `Sau đó`;
-4. phần từ separator trước H001 đến end-of-source chỉ còn trong raw-1;
-5. control flow add `AMBIGUOUS_TEMPORAL_LINK` và `UNSTRUCTURED_SUFFIX`; independent whole-source pre-scan tại mục 9 vẫn có thể add W002/W004 từ bất kỳ text nào, kể cả suffix sau H001;
-6. status=`partial` nếu đã có clue, ngược lại `raw_only`.
-
-Đây là lexical stop policy, không phải warning-scan stop hoặc semantic reasoning. E008 khóa no-resume; E012 khóa later W002 vẫn được detect.
+Single final QA sentence vẫn là một whole-source block nếu H001 không fire; B002 không tạo empty preceding block. Không lowercase, accent normalization, punctuation rewrite, arbitrary newline/comma/clause split. Prefix ngoài registry không tạo boundary trong v1. Lowercase `sau đó` không match uppercase B001 `Sau đó`, dù lowercase literal riêng vẫn có thể tạo internal temporal constraint tại STEP 7.
 
 ### STEP 5 — Build blocks left-to-right
 
@@ -504,19 +515,19 @@ Candidate set chọn theo structural coverage, không theo số lượng hoặc 
 
 ```text
 CURRENT_YEAR_CORE_FIXTURE_COUNT=11
-SYNTHETIC_CONTRACT_FIXTURE_COUNT=17
+SYNTHETIC_CONTRACT_FIXTURE_COUNT=18
 SYNTHETIC_REPRESENTATION_EDGE_COUNT=5
 SYNTHETIC_VALIDATOR_EDGE_COUNT=1
-SYNTHETIC_RULE_EDGE_COUNT=8
+SYNTHETIC_RULE_EDGE_COUNT=9
 SYNTHETIC_INPUT_CONTRACT_EDGE_COUNT=3
 HISTORICAL_REFERENCE_FIXTURE_COUNT=6
-TOTAL_FIXTURE_RECORD_COUNT=34
+TOTAL_FIXTURE_RECORD_COUNT=35
 UNRESOLVED_FIXTURE_COUNT=11
 ```
 
 `UNRESOLVED_FIXTURE_COUNT=11` chỉ là union của 5 current-year candidate `partial` và 6 historical references `raw_only`; synthetic edges không nhập metric này. Current-year status vẫn `complete=6`, `partial=5`, `raw_only=0`. Synthetic records không nằm trong contest denominator. Không aggregate 17 real-query records thành current-year accuracy denominator.
 
-Normal-plan JSONL records tách fixture metadata khỏi runtime schema, gồm `input_query_type` để rule fixtures không suy type từ ID. E013-E015 dùng explicit input-contract variant với `phase1a_input`, validation class và expected outcome; invalid cases không fake V2 plan. 27 pre-Round-3 rows giữ provenance state trước đó; E011-E017 mang Round-3 candidate state. Mọi row vẫn candidate/non-frozen; `human_review_status` không có nghĩa final-approved.
+Normal-plan JSONL records tách fixture metadata khỏi runtime schema, gồm `input_query_type` để rule fixtures không suy type từ ID. E013-E015 dùng explicit input-contract variant với `phase1a_input`, validation class và expected outcome; invalid cases không fake V2 plan. 27 pre-Round-3 rows giữ provenance state trước đó; E011-E017 mang Round-3 candidate state; E018 mang Round-4 candidate state. Mọi row vẫn candidate/non-frozen; `human_review_status` không có nghĩa final-approved.
 
 ## 19. CURRENT-YEAR CORE candidate fixtures — R1_NEW only
 
@@ -558,8 +569,9 @@ Các rows này là current-year **candidates**, chưa phải GT/frozen labels v�
 | P1B-E015 | valid failed V1 envelope | `synthetic_input_contract_edge`; exact deterministic failed V2; digest `622ae02200c2512105b1aed0c74a23809ec142c8a8bb661df5f027199f52ca62` |
 | P1B-E016 | `Sau đóX` + lowercase `sau đó` | `synthetic_rule_contract_edge`; invalid uppercase boundary/no B001; lowercase registry constraint only |
 | P1B-E017 | `abc.def abc!def` | `synthetic_rule_contract_edge`; non-whitespace adjacency prevents terminators |
+| P1B-E018 | source-initial `Trước đó` | `synthetic_rule_contract_edge`; H001 wins before B003; zero clues, raw-only, exact two warnings |
 
-E001-E005 là representation edges, E006 là validator-only edge, E007-E012/E016-E017 là parser-contract rule edges, E013-E015 là input-contract edges. Cả 17 có `current_year_gt=false`; không synthetic row nào authorize contest GT hoặc enter current-year denominator. E006 không authorize newline split; E007 chứng minh newline đơn thuần không split. E013/E014 metadata explicitly says `NO_V2_RECORD`; E015 embeds an exact valid failed V1 and its pinned failed V2 output.
+E001-E005 là representation edges, E006 là validator-only edge, E007-E012/E016-E018 là parser-contract rule edges, E013-E015 là input-contract edges. Cả 18 có `current_year_gt=false`; không synthetic row nào authorize contest GT hoặc enter current-year denominator. E006 không authorize newline split; E007 chứng minh newline đơn thuần không split. E013/E014 metadata explicitly says `NO_V2_RECORD`; E015 embeds an exact valid failed V1 and its pinned failed V2 output; E018 trực tiếp chứng minh `H001_BEFORE_B003=true`.
 
 ### Tier C — historical reference, architecture stress only
 
@@ -649,6 +661,23 @@ final_authority_signoff=PENDING
 
 R3-D01..R3-D07 là exact human-directed candidate decisions, không phải independent re-review hoặc final human authority lock.
 
+### Human Review Round 4 — Single-P1 Hard-Stop Precedence Closure
+
+```text
+review_round=4
+review_type=human_requested_single_p1_precedence_closure
+previous_candidate_head=420326560e8efde6983b4ee8bac3010a1275891f
+R4-D01=H001_PRECEDES_B001_B002_B003_INCLUDING_FIRST_LEXICAL_UNIT
+source_initial_h001_fixture=P1B-E018
+source_initial_h001_clues=0
+source_initial_h001_status=raw_only
+source_initial_h001_warnings=AMBIGUOUS_TEMPORAL_LINK,UNSTRUCTURED_SUFFIX
+round_4_candidate_jsonl_sha256=bd85da0ba27fc77e9e008b5535e686b23b2d8a0fb06f2a1be9a175eb6c296b11
+final_authority_signoff=PENDING
+```
+
+R4-D01 chỉ đóng precedence contradiction còn lại. Constraint/warning/input/terminator/whitespace/TRAKE/canonical contracts của Round 3 không đổi; đây chưa phải final human authority lock.
+
 ## 24. Proposed future Phase 1B implementation allowlist
 
 Chỉ sau human approval + independent authority re-review:
@@ -680,6 +709,8 @@ Không sửa existing Phase 1A test file. Không API/service/routes/frontend/wor
 | P1B-BND008 | E008 | H001 emits prefix only and never resumes at later `Sau đó` | hard-stop no-resume |
 | P1B-BND009 | q16 as `trake` vs same text as `kis` | E-lines only on `trake` special path | query-type precedence |
 | P1B-BND010 | OLD colon E-label | does not match current TRAKE regex or enter current parser authority | OLD separation |
+| P1B-BND011 | SOURCE_INITIAL_HARD_STOP / E018 | H001 evaluated before B003; zero clues; `raw_only`; warnings exactly W003, W005 | source-initial precedence |
+| P1B-BND012 | E018 vs C006/E008 | H001 before any clue → raw-only; H001 after prior clue → partial; each repeats to identical canonical bytes/digest | hard-stop status determinism |
 | P1B-POL001 | C006 | U2 `Trước đó`; one prefix event clue; exact three-warning canonical array | finite C006 policy |
 | P1B-POL002 | C009 | U2 `Sau đó`; two event clues; W004 only | finite C009 policy |
 | P1B-POL003 | C011 | U1+CRLF+U2 and U3+CRLF+U4; W004 only | finite C011 policy |
@@ -719,8 +750,9 @@ Không sửa existing Phase 1A test file. Không API/service/routes/frontend/wor
 | A7 | `ABC. Trước đó, cảnh cũ.` | 2 lexical units; parser stops at unit 2 | 1 prefix block `ABC.` | no suffix constraint emitted | exactly W003 + W005 | `partial` | repeat-stable |
 | A8 | `  Sau đó, cảnh mới.` at source start | 1 including leading spaces | B003 only; prefix detector does not trim | internal `Sau đó` is boundary-valid after whitespace and may emit constraint | none | `complete` | exact-whitespace lineage stable |
 | A9 | `ABC.  Sau đó, DEF.` | 2; separator exactly two spaces | 2 because later B001 | `after_marker/Sau đó` | none | `complete` | separator/span stable |
+| A10 | `Trước đó, cảnh cũ.` | 1; H001 tested before block open | zero blocks/clues; B003 not evaluated | none | exactly W003 + W005 | `raw_only` | repeat-stable canonical bytes/digest |
 
-A4 explicitly distinguishes segmentation from the already-approved lowercase constraint literal. A7's W003/W005 names mean `AMBIGUOUS_TEMPORAL_LINK` and `UNSTRUCTURED_SUFFIX` in canonical total order. A8 preserves source-leading whitespace in clue/span; no `strip()` is allowed.
+A4 explicitly distinguishes segmentation from the already-approved lowercase constraint literal. A7/A10's W003/W005 names mean `AMBIGUOUS_TEMPORAL_LINK` and `UNSTRUCTURED_SUFFIX` in canonical total order. A7 preserves the after-prior-clue `partial` case; A10 locks source-initial `raw_only`. A8 preserves source-leading whitespace in clue/span; no `strip()` is allowed.
 
 ### Sentence terminator matrix
 
@@ -734,14 +766,14 @@ A4 explicitly distinguishes segmentation from the already-approved lowercase con
 | T6 | `abc!` | exclamation at EOS; 1 unit | one whole-source block | none | `complete` | repeat-stable |
 | T7 | `abc?` | question at EOS; 1 final unit | one whole-source block; no empty prior block | none | `complete` | repeat-stable |
 
-Canonical equivalence requirements across this matrix: repeated same input gives same bytes/digest; matcher registry permutation gives same selected constraints/IDs/digest; warning detector scheduling permutation gives same warning array/digest; invalid input repetition gives same typed outcome and no V2 digest; valid failed V1 repetition gives same failed V2 bytes/digest; CRLF/LF remain distinct exact lineages where source differs.
+Canonical equivalence requirements across this matrix: repeated same input gives same bytes/digest; matcher registry permutation gives same selected constraints/IDs/digest; warning detector scheduling permutation gives same warning array/digest; invalid input repetition gives same typed outcome and no V2 digest; valid failed V1 repetition gives same failed V2 bytes/digest; CRLF/LF remain distinct exact lineages where source differs. Source-initial H001 and H001-after-prior-clue are separate deterministic inputs; each must repeat to its own identical canonical bytes/digest with zero-clue raw-only versus prefix-clue partial status respectively.
 
 Historical H001-H006 chỉ test fail-closed/raw retention và class separation; không được tính parser accuracy hoặc current-year pass denominator.
 
 ## 26. Future Phase 1B done criteria — DRAFT
 
 1. Human Review Round 1/2 outcomes và Round 3 canonical closure remain faithfully applied; không item nào bị gọi final lock.
-2. Final independent re-review validates exact Round-3 fixture bytes/hash, finite grammar và Tier A/B/C separation.
+2. Final independent re-review validates exact Round-4 authority commit/fixture bytes/hash, finite grammar và Tier A/B/C separation.
 3. Only approved allowlist files change.
 4. Phase 1A code behavior/tests remain byte/behavior compatible.
 5. Every approved clue/constraint exact-slice/hash test passes.
@@ -802,6 +834,8 @@ Structural decisions:
 - [x] ROUND 3: valid-complete, valid-failed and invalid/tampered V1 outcomes separated; V1 passthrough removed.
 - [x] ROUND 3: total status derivation and exact V2 canonicalizer/digest input locked.
 - [x] ROUND 3: prefix/terminator/canonical acceptance matrices completed.
+- [x] ROUND 4: H001 precedence over B001/B002/B003, including first lexical unit, locked.
+- [x] ROUND 4: source-initial H001 raw-only and after-prior-clue partial acceptance paths both explicit.
 
 Fixtures:
 
@@ -810,10 +844,11 @@ Fixtures:
 - [x] ROUND 1: H001..H006 kept stress-test-only and excluded from denominator.
 - [x] ROUND 2: E007-E010 added as parser-contract-only rule edges.
 - [x] ROUND 3: E011-E017 added as rule/input-contract edges; no synthetic enters current-year denominator.
-- [ ] Final independent re-review records exact Round-3 fixture JSONL SHA `ae64fc7caa8ed59ffe2f29af5d911b92a537c41bfd86bd886f1770d0598bd509`.
+- [x] ROUND 4: E018 added as parser-contract-only source-initial H001 edge; no denominator change.
+- [ ] Final independent re-review records exact Round-4 fixture JSONL SHA `bd85da0ba27fc77e9e008b5535e686b23b2d8a0fb06f2a1be9a175eb6c296b11`.
 - [ ] Final independent authority re-review completes with P0=0/P1=0 before setting locked/executable.
 
-Checked boxes above record Human Review Round 1/2/3 directions only. They are not final authority sign-off.
+Checked boxes above record Human Review Round 1/2/3/4 directions only. They are not final authority sign-off.
 
 ## 30. Final readiness status
 
@@ -837,6 +872,15 @@ GLOBAL_AMBIGUITY_STOP_REMOVED=true
 FINITE_BOUNDARY_GRAMMAR_LOCKED=true
 GENERIC_DEPENDENCY_REASONING_REMOVED=true
 HARD_STOP_NO_RESUME_LOCKED=true
+P1_SOURCE_INITIAL_HARD_STOP_CLOSED=true
+H001_PRECEDENCE_OVER_B001=true
+H001_PRECEDENCE_OVER_B002=true
+H001_PRECEDENCE_OVER_B003=true
+SOURCE_INITIAL_H001_CLUE_COUNT=0
+SOURCE_INITIAL_H001_STATUS=raw_only
+SOURCE_INITIAL_H001_RAW_ONLY=true
+SOURCE_INITIAL_H001_WARNINGS=AMBIGUOUS_TEMPORAL_LINK,UNSTRUCTURED_SUFFIX
+H001_AFTER_PRIOR_CLUE_STATUS=partial
 WARNING_REGISTRY_CLOSED=true
 WARNING_TOTAL_ORDER_LOCKED=true
 WARNING_DEDUP_LOCKED=true
@@ -873,14 +917,15 @@ E012_HARD_STOP_LATE_WARNING_VALID=true
 E013_INVALID_DIGEST_CONTRACT_VALID=true
 E014_MISSING_RAW1_CONTRACT_VALID=true
 E015_VALID_FAILED_V1_CONTRACT_VALID=true
+E018_SOURCE_INITIAL_H001_VALID=true
 IMPLEMENTABILITY_GATE=true
 
-FINAL_FIXTURE_JSONL_SHA256=ae64fc7caa8ed59ffe2f29af5d911b92a537c41bfd86bd886f1770d0598bd509
+FINAL_FIXTURE_JSONL_SHA256=bd85da0ba27fc77e9e008b5535e686b23b2d8a0fb06f2a1be9a175eb6c296b11
 
-HUMAN_DECISION_COUNT=19
+HUMAN_DECISION_COUNT=20
 HUMAN_APPROVAL_COMPLETE=false
 PHASE_1B_AUTHORITY_LOCKED=false
 PHASE_1B_EXECUTABLE=false
 ```
 
-Packet này đã đóng bốn Round-3 P1 canonical determinism gaps ở candidate level và sẵn sàng cho final independent re-review trên exact Round-3 SHA, nhưng chưa trao authority implementation. Workflow tiếp theo là final independent re-review P0=0/P1=0 → final human lock → retry Phase 1B.
+Packet này đã đóng single Round-4 H001-vs-B003 precedence gap ở candidate level và sẵn sàng cho final independent re-review trên exact Round-4 SHA, nhưng chưa trao authority implementation. Workflow tiếp theo là final independent re-review P0=0/P1=0 → final human lock → retry Phase 1B.
