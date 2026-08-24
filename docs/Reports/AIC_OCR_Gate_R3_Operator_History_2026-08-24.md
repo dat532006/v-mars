@@ -207,3 +207,20 @@ cross-lane reviewer trả GO thì mới tiếp tục acceptance/T3.2. Trước c
   có lỗi seal/BLOCKED. Đây là kết quả đúng trước human adjudication.
 - Regression sau route reuse: 56 targeted pass; full suite 1.358 pass, 7 skip,
   407 subtests pass; một warning `faster-whisper` optional.
+
+## 9. Lane A operator observation sau khi mở q3 sheet
+
+Ghi nhận UTC `2026-08-24T03:56:08Z`: Lane A operator báo đã xem đủ top-30
+trong `runs/ocr_gate_20260824_80776_r3/sheets/query-p1-3-qa_rank.jpg`
+(SHA-256 `5fc6d52468f716c3b33d27ee7719f904cf998afe7c9c844435d6047fbdb55219`)
+và không thấy candidate nào khớp đầy đủ sự kiện cá đặt lên cân rồi cá cùng loại
+được cầm đuôi.
+
+Phân loại operator-only: **preliminary `UNRESOLVABLE` / retrieval miss trong
+top-30**. Không phân loại `NOT_IN_CORPUS`, vì top-30 không chứng minh sự kiện
+vắng khỏi toàn bộ corpus. Observation này không phải independent adjudication:
+operator đã tiếp xúc history và không cung cấp named reviewer identity. Do đó
+không chép nó vào `ocr_gate_adjudication_r3.jsonl`, không giao mục này cho
+reviewer mới và không dùng nó để build silver. Packet r3 pristine vẫn ở commit
+`ad5ee26`; kết quả này giữ gate RED và yêu cầu retrieval remediation versioned
+tiếp theo thay vì ép q3 thành `GROUNDED`.
