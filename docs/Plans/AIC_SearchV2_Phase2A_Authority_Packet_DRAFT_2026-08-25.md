@@ -1,19 +1,22 @@
-# AIC Search V2 Phase 2A Authority Packet — DRAFT — 2026-08-25
+# AIC Search V2 Phase 2A Authority Packet — HUMAN-REVIEWED CANDIDATE — 2026-08-25
 
-> Trạng thái: `AUTHORITY_DRAFT / READY_FOR_HUMAN_BUDGET_REVIEW`.
+> Trạng thái: `HUMAN_REVIEWED_AUTHORITY_CANDIDATE / READY_FOR_PHASE_2A_AUTHORITY_FREEZE`.
 >
 > Đây không phải authority lock, implementation approval, runtime wiring hay
-> production promotion. Tất cả số trong profile vẫn là `CANDIDATE` chờ human
-> review. P95/RSS promotion ceilings vẫn `UNRESOLVED`.
+> production promotion. Profile đã được human review như một bounded experimental
+> planning profile; exact-byte freeze và human lock vẫn phải diễn ra trong phiên
+> riêng. P95/RSS promotion ceilings vẫn `UNRESOLVED` theo chủ đích.
 
 ## 1. Exact checkpoint, lineage và scope
 
 ```text
 BASE_CHECKPOINT_SHA=fec8c517513ac9b81f0ea40ffa885fa414486e4e
+BASE_DRAFT_SHA=f43c8d1b07c43850061125f08ca414c5ea4892cc
 WORKTREE=C:/Users/Admin/Code/AI Challenge-search-v2-phase2a-authority
 BRANCH=codex/search-v2-phase2a-authority
-HEAD_AT_START=fec8c517513ac9b81f0ea40ffa885fa414486e4e
-BASE_HEAD_EXACT=true
+HEAD_AT_HUMAN_REVIEW_START=f43c8d1b07c43850061125f08ca414c5ea4892cc
+HEAD_EXACT=true
+PHASE2A_SOURCE_PIN_COMMIT_SHA=0e4a006eac3b9228d25905525bebd1bdf9b3b5a3
 
 PHASE1C_AUTHORITY_CONTENT_SHA=a88459671832744fb9ce4804aae0d44865a96919
 PHASE1C_AUTHORITY_LOCK_SHA=4224118ca7143d0cf97fa8080c090eade4f452d2
@@ -28,18 +31,24 @@ PHASE_1C_AUTHORITY_INDEPENDENTLY_VERIFIED=false
 Phase 1C authority vẫn là human-locked; chỉ implementation được independent
 review. Lịch sử này không bị viết lại.
 
-Ba nguồn master/architecture/gap được yêu cầu không có trong Git tree tại base,
-nhưng tồn tại read-only dưới dạng untracked user files trong primary. Exact bytes
-đã đọc và pin trong draft này:
+Ba nguồn master/architecture/gap không có trong Git tree tại base nhưng tồn tại
+read-only dưới dạng untracked user files trong primary. Exact bytes đã được kiểm
+tra, copy byte-for-byte và pin trong source-pin commit riêng:
 
-| Source | Git state tại base | SHA-256 bytes đã đọc |
+| Source | Trạng thái sau human review | SHA-256 exact bytes |
 |---|---|---|
-| `docs/Plans/AIC_SearchV2_Implementation_Plan_REVIEWED_2026-08-24.md` | absent/untracked primary | `599d81c7860dba868dbb76ccf3def1b9b081249d902ec215434c48bc52675dc7` |
-| `docs/Reports/AIC_Current_Architecture_PostT32_Audit_2026-08-24.md` | absent/untracked primary | `a7cf20fd7aafa62e412897a48ce7de53cd35f245dbc301cce7e54d798b7f5c28` |
-| `docs/Reports/AIC_SearchV2_Current_Target_Gap_2026-08-24.md` | absent/untracked primary | `264e09a2e2cbc3ae3c36d80cd4e71f3ecdc2d85f8cb7303961979c2997e9a340` |
+| `docs/Plans/AIC_SearchV2_Implementation_Plan_REVIEWED_2026-08-24.md` | Git-pinned at `0e4a006e`; input evidence | `599d81c7860dba868dbb76ccf3def1b9b081249d902ec215434c48bc52675dc7` |
+| `docs/Reports/AIC_Current_Architecture_PostT32_Audit_2026-08-24.md` | Git-pinned at `0e4a006e`; historical snapshot | `a7cf20fd7aafa62e412897a48ce7de53cd35f245dbc301cce7e54d798b7f5c28` |
+| `docs/Reports/AIC_SearchV2_Current_Target_Gap_2026-08-24.md` | Git-pinned at `0e4a006e`; historical snapshot | `264e09a2e2cbc3ae3c36d80cd4e71f3ecdc2d85f8cb7303961979c2997e9a340` |
 
-Draft có thể human-review theo exact byte identity trên. Trước authority lock,
-human phải pin/commit hoặc thay bằng một nguồn Git-authoritative tương đương.
+Pinning không biến mọi historical claim thành current truth. Master plan còn
+ghi preferred base `b23483b`; architecture audit và gap report còn mô tả
+`0cf6576` là local pre-T3.2, remote PR #65 ở `b23483b` và chưa merge. Các claim
+này là snapshot đúng theo scope ngày 2026-08-24 nhưng đã stale đối với lineage
+hiện tại: T3.2 remediation đã nằm trong ancestry, Phase 1A–1C đã được triển khai,
+và Phase 1C implementation đã independent-verified tại exact checkpoint bên
+trên. Exact code/verified authority ở checkpoint hiện tại luôn override ba
+snapshot; source bytes không bị sửa để che drift.
 
 Scope phiên này chỉ gồm contract, simulation và docs. Không retrieval, model,
 OCR/ASR execution, production code, test, API, ranking, frontend hoặc default.
@@ -114,7 +123,7 @@ Mặc dù OCR evidence được merge qua arm2 seam và không phải RRF arm th
 `1` OCR call và tối đa `300` returned source rows/evidence occurrences khi OCR
 được authorize. Đây là accounting contract độc lập với chi tiết merge.
 
-## 4. Exact `ExecutionBudgetProfileV1` proposal
+## 4. Exact `ExecutionBudgetProfileV1` human-approved contract
 
 Version:
 
@@ -168,7 +177,7 @@ Exact candidate bytes:
 {"budget_schema_version":"execution-budget-schema-v1","budget_scope":"SEARCH_V2_SUPPLEMENTAL_BUDGET_V1","canonical_digest":"035b691e0b4e65f0b9db53217c1fb7d85d92572426ec928996de612ba8167756","max_clues":3,"max_clues_per_video":3,"max_evidence_bytes":4194304,"max_evidence_records":1800,"max_optional_channels_per_clue":1,"max_rows_scored":9480,"max_total_retrieval_calls":12,"max_total_returned_rows":1800,"max_unique_candidates":1800,"max_videos_for_refinement":5,"max_visual_arms_per_clue":3,"optional_channel_order":["ocr_b"],"per_channel_timeout_ms":10000,"profile_id":"P2A-PROFILE-SAFE-CANDIDATE-V1","schema_version":1,"top_k_per_channel":{"arm1":100,"arm2":100,"arm3":100,"ocr_b":300},"total_deadline_ms":120000,"visual_arm_order":["arm1","arm2","arm3"]}
 ```
 
-## 5. Exact `ExecutionPlanEnvelopeV1` proposal
+## 5. Exact `ExecutionPlanEnvelopeV1` human-approved contract
 
 Version:
 
@@ -421,9 +430,13 @@ Query counts with enabled intent: visual 25, multi_shot 18, temporal 20, OCR 6,
 ASR 1, count 13, relation 17, comparison 2, negation 1, QA 4, TRAKE 1,
 symbolic 0.
 
-## 14. Candidate profile and evidence for every number
+## 14. Human-reviewed profile and evidence for every number
 
-Profile state: `CANDIDATE`, not frozen/approved.
+Profile state: `HUMAN_APPROVED_EXPERIMENTAL_PLANNING_PROFILE`, not frozen,
+not a production default and not Phase 2B runtime promotion. Human review
+approved every value unchanged. Canonical profile fields therefore did not
+change; the digest was independently recomputed and remains
+`035b691e0b4e65f0b9db53217c1fb7d85d92572426ec928996de612ba8167756`.
 
 | Field | Candidate | Evidence / authority class | Why / lower / higher trade-off |
 |---|---:|---|---|
@@ -443,11 +456,15 @@ Profile state: `CANDIDATE`, not frozen/approved.
 | `per_channel_timeout_ms` | 10000 | rounds above historical non-authoritative arm/route tails; `HUMAN_POLICY_PROPOSAL` | Lower may time out known heavy arm3; higher delays stop. Not P95 authority. |
 | `total_deadline_ms` | 120000 | `12×10000`; `MATHEMATICAL_POLICY_DERIVED` | Lower requires concurrency/early-stop policy; higher increases worst wait. |
 
-Every value requires human approval. The exact current corpus identity used only
+Every value above has final decision `APPROVE`. Values classified
+`HUMAN_POLICY_PROPOSAL` are bounded policy choices, not measurements. In
+particular 4 MiB, 5 refinement videos, 10 s per invocation and 120 s supplemental
+deadline do not establish serialized byte use, P95, RSS, expected latency or a
+production SLO. The exact current corpus identity used only
 for the 9,480 derivation is 177,321 rows/873 videos/80,776 shots, rows SHA
 `0604b3...`, features SHA `34c698...`; any corpus change requires re-review.
 
-## 15. Current-year fit under candidate profile
+## 15. Current-year fit under human-reviewed profile
 
 Nearest-rank percentile convention is used for discrete call counts.
 
@@ -536,14 +553,23 @@ Future pure/offline implementation must prove without retrieval:
 
 ## 18. Candidate fixtures and validation contract
 
-Candidate JSONL contains one manifest, 25 current-year simulations and 30
-synthetic cases; no historical case. It is not frozen GT or latency/quality GT.
+Human-reviewed candidate JSONL contains one manifest, 25 current-year
+simulations and 30 synthetic cases; no historical case. It is not frozen GT or
+latency/quality GT.
 
 ```text
-PHASE2A_CANDIDATE_JSONL_SHA256=029b005690152b9c0580255cd1b9ab171feb1335b2d27006ea2a5ca413612346
-PHASE2A_CANDIDATE_JSONL_BYTES=66737
+PHASE2A_HUMAN_REVIEWED_JSONL_SHA256=33ed9c35e490f232e6b4ad7121ec413e538d8b23b196aee97e4b95c0627f8a26
+PHASE2A_HUMAN_REVIEWED_JSONL_BYTES=68491
 PHASE2A_CANDIDATE_JSONL_LINES=56
 CANDIDATE_NOT_FROZEN=true
+CURRENT_YEAR_ROWS_REVIEWED=25
+CURRENT_YEAR_ROWS_MODIFIED=0
+CURRENT_YEAR_ROWS_REJECTED=0
+CURRENT_YEAR_ROWS_UNRESOLVED=0
+SYNTHETIC_ROWS_REVIEWED=30
+SYNTHETIC_ROWS_MODIFIED=5
+SYNTHETIC_ROWS_REJECTED=0
+SYNTHETIC_ROWS_UNRESOLVED=0
 ```
 
 Required validation: UTF-8/no BOM/LF/final LF, compact sorted-key JSON per line,
@@ -551,7 +577,40 @@ unique IDs, canonical row order, exact 25 source/intent bindings, valid profile
 digest, strict numeric types/no negative/no bool-as-int outside the intentional
 rejection case, tier separation and cap consistency.
 
-## 19. Future implementation allowlist proposal
+Năm synthetic rows được human-modified-approved để làm contract boundary đủ
+chặt, không làm profile hoặc current-year result thay đổi:
+
+| Row | Final reviewed edge |
+|---|---|
+| `P2A-E003` | `required_clues == max_clues` vẫn giữ đủ required work; một optional clue vượt clue cap tạo `partial / OPTIONAL_CLUES_OMITTED`. |
+| `P2A-E018` | Required visual work fit chính xác đồng thời call/returned-row/unique/evidence caps. |
+| `P2A-E019` | Required visual work vượt mỗi global cap đúng một đơn vị: refuse toàn bộ structured work với bốn cap reasons theo canonical order. |
+| `P2A-E020` | Optional OCR fit chính xác sau required visual reservation. |
+| `P2A-E021` | Chỉ optional OCR làm vượt bốn global caps: bỏ OCR, giữ required visual, status `partial`, không refuse. |
+
+## 19. Human-review decision result
+
+```text
+D001_D030_REVIEW_COMPLETE=true
+D001_D030_FINAL_DECISION=APPROVE
+D025_NUMERIC_PROFILE_REVIEW_COMPLETE=true
+PROFILE_CANONICAL_FIELDS_CHANGED=false
+PROFILE_DIGEST_RECOMPUTED=true
+D026_P95_EXPLICITLY_UNRESOLVED=true
+D027_RSS_EXPLICITLY_UNRESOLVED=true
+D028_PHASE0B_PREREQUISITE_APPROVED=true
+ALL_25_CURRENT_YEAR_ROWS_REVIEWED=true
+ALL_30_SYNTHETIC_ROWS_REVIEWED=true
+CURRENT_YEAR_BINDINGS_EXACT=true
+CURRENT_YEAR_PROFILE_FIT_RECOMPUTED=true
+```
+
+Mọi schema, enum, registry, allocation order, capability mapping, all-arm/OCR/
+ASR policy, formulas, canonical serialization và raw-baseline invariant trong
+packet này là Phase 2A lock-candidate contract. D026–D028 intentionally giữ P95,
+RSS và Phase0B ở downstream blocker; đó không còn là Phase 2A authority P1.
+
+## 20. Future implementation allowlist
 
 Only after human review, exact-byte freeze and human lock:
 
@@ -563,54 +622,59 @@ Only after human review, exact-byte freeze and human lock:
 No `service.py`, API, retrieval/OCR loader, frontend, workspace, ranking,
 Phase 1B/1C or runtime wiring. Any additional path requires authority expansion.
 
-## 20. Findings and gate state
+## 21. Findings and gate state
 
 ```text
-P0=0
-P1=2
-P1_UNTRACKED_MASTER_SOURCES_MUST_BE_PINNED_BEFORE_AUTHORITY_LOCK=true
-P1_PHASE2B_MEASUREMENT_AND_RESOURCE_CEILINGS_UNRESOLVED=true
-P2=1
+PHASE2A_BLOCKER_COUNT=0
+PHASE2A_P0_COUNT=0
+PHASE2A_P1_COUNT=0
+PHASE2A_P2_COUNT=1
 P2_CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL=true
+
+PHASE2B_RUNTIME_BLOCKER_COUNT=2
+PHASE2B_RUNTIME_BLOCKER_1=NO_EXACT_PHASE0B_MEASUREMENT_AUTHORITY
+PHASE2B_RUNTIME_BLOCKER_2=NO_HUMAN_APPROVED_P95_RSS_CEILINGS
 ```
 
-Hai P1 không ngăn human review của draft/pure schema; chúng ngăn lock/runtime GO
-cho tới khi được human xử lý. P2 EOL cũ vẫn giữ nguyên; draft không sửa
-`.gitattributes`.
+Source-pin P1 đã được resolve bằng exact commit `0e4a006e`. Measurement/P95/RSS
+được human approve là unresolved-by-design và reclassify thành hai Phase 2B
+runtime blockers riêng; không được dùng chúng để tuyên bố Phase 2B ready. P2 EOL
+cũ vẫn giữ nguyên và không block freeze; phiên này không sửa `.gitattributes`.
 
 ```text
-EXECUTION_BUDGET_PROFILE_SCHEMA_PROPOSED=true
-EXECUTION_PLAN_SCHEMA_PROPOSED=true
-REQUIRED_CLUE_POLICY_PROPOSED=true
-CAPABILITY_EXECUTION_MAPPING_PROPOSED=true
-VISUAL_ARM_POLICY_PROPOSED=true
-OCR_POLICY_PROPOSED=true
-ASR_UNAVAILABLE_POLICY_PROPOSED=true
-CALL_BOUND_FORMULA_DEFINED=true
-CANDIDATE_BOUND_FORMULA_DEFINED=true
-EVIDENCE_BOUND_SEMANTICS_DEFINED=true
-REFINEMENT_CAP_SEMANTICS_DEFINED=true
-STATUS_REGISTRY_PROPOSED=true
-STOP_REASON_REGISTRY_PROPOSED=true
-CANONICAL_SERIALIZATION_PROPOSED=true
+EXECUTION_BUDGET_PROFILE_SCHEMA_DETERMINISTIC=true
+EXECUTION_PLAN_SCHEMA_DETERMINISTIC=true
+REQUIRED_CLUE_POLICY_DETERMINISTIC=true
+OPTIONAL_WORK_PRIORITY_DETERMINISTIC=true
+CAPABILITY_EXECUTION_MAPPING_DETERMINISTIC=true
+VISUAL_ARM_POLICY_DETERMINISTIC=true
+OCR_POLICY_DETERMINISTIC=true
+ASR_POLICY_DETERMINISTIC=true
+CALL_ROW_EVIDENCE_FORMULAS_DETERMINISTIC=true
+EVIDENCE_BOUND_SEMANTICS_DETERMINISTIC=true
+REFINEMENT_CAP_SEMANTICS_DETERMINISTIC=true
+STATUS_REGISTRY_DETERMINISTIC=true
+STOP_REASON_REGISTRY_DETERMINISTIC=true
+CANONICAL_SERIALIZATION_DETERMINISTIC=true
 PROPERTY_TEST_CONTRACT_DEFINED=true
 CURRENT_YEAR_DEMAND_ANALYSIS_COMPLETE=true
 CURRENT_YEAR_25_25_ACCOUNTED=true
 NUMERIC_CAP_EVIDENCE_CLASSES_COMPLETE=true
-PHASE_2A_HUMAN_REVIEW_COMPLETE=false
+PHASE_2A_HUMAN_REVIEW_COMPLETE=true
 PHASE_2A_AUTHORITY_LOCKED=false
 PHASE_2A_IMPLEMENTATION_STARTED=false
+READY_FOR_PHASE_2A_AUTHORITY_FREEZE=true
 READY_FOR_PHASE_2A_IMPLEMENTATION=false
 PHASE_2B_IMPLEMENTATION_STARTED=false
 READY_FOR_PHASE_2B_RUNTIME_GO=false
 ```
 
-## 21. Recommended next action
+## 22. Recommended next action
 
-`READY_FOR_PHASE_2A_HUMAN_REVIEW`.
+`READY_FOR_PHASE_2A_AUTHORITY_FREEZE`.
 
-Human review must decide P2A-D001..D030, pin the three untracked source documents
-or replace their authority, approve/modify every profile number, explicitly keep
-P95/RSS unresolved or provide a Phase0B lock, then freeze exact authority bytes
-and human-lock in a separate action. No implementation should start from this
-draft.
+Phiên mới phải verify exact human-review commit và exact Git-blob bytes, freeze
+authority content, rồi tạo human lock riêng. Chỉ sau lock mới được đặt
+`READY_FOR_PHASE_2A_IMPLEMENTATION=true`. Phase 2B vẫn blocked bởi Phase0B và
+P95/RSS bất kể Phase 2A lock. Không implementation nào được bắt đầu từ candidate
+chưa freeze này.
