@@ -120,6 +120,7 @@ python scripts/aic_ocr_gate_labels.py plan `
   --benchmark data/eval/benchmark_r1.jsonl `
   --seed 80776 `
   --top 30 `
+  --reuse-sheets-protocol data/eval/ocr_gate_protocol_r2.json `
   --out runs/ocr_gate_20260824_80776_r3 `
   --protocol data/eval/ocr_gate_protocol_r3.json `
   --template data/eval/ocr_gate_adjudication_r3.jsonl `
@@ -127,6 +128,13 @@ python scripts/aic_ocr_gate_labels.py plan `
   --ranked-authority production_order `
   --override-authority q3_manual_non_ocr_fallback_r3=data/eval/ocr_gate_q3_manual_authority_r3.json
 ```
+
+`--reuse-sheets-protocol` là fallback có kiểm chứng cho máy không có archive
+keyframe ~200 GB. Tool rehash toàn bộ r2 seal, yêu cầu cùng benchmark/ranked/
+corpus/order/query set, kiểm tra đủ 30 ảnh mỗi query, `answer_text` rỗng và không
+có history marker; sau đó chỉ copy JPG byte-identical và tái ghi index với path
+r3. Protocol/template r2 và ghi chú lịch sử của chúng không đi vào reviewer
+packet.
 
 Không dùng `--allow-dirty` cho production packet. Không dùng `--overwrite` sau
 khi reviewer đã bắt đầu chấm. Sau khi sinh packet, verify toàn bộ SHA từ fresh

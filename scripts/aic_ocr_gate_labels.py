@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -339,6 +340,111 @@ def _seal_override_authorities(
     return sealed, problems
 
 
+def _reviewer_index_problems(index: object, qid: str, *, top: int) -> list[str]:
+    """Reject stale/history-bearing indexes before they enter a reviewer packet."""
+    if not isinstance(index, dict):
+        return [f"{qid}: rank index must be a JSON object"]
+
+    problems: list[str] = []
+    if index.get("query_id") != qid:
+        problems.append(f"{qid}: rank index query_id does not match")
+    rows = index.get("rows")
+    if not isinstance(rows, list) or len(rows) != top or index.get("tiles") != top:
+        problems.append(f"{qid}: rank index must contain exactly {top} rows/tiles")
+        rows = []
+    missing = index.get("missing_images")
+    if missing != []:
+        problems.append(f"{qid}: rank index has missing images: {missing!r}")
+    for position, row in enumerate(rows, start=1):
+        if not isinstance(row, dict):
+            problems.append(f"{qid}: rank index row {position} is not an object")
+            continue
+        if row.get("answer_text") not in (None, ""):
+            problems.append(f"{qid}: rank index row {position} leaks non-empty answer_text")
+        if row.get("image") is not True:
+            problems.append(f"{qid}: rank index row {position} has no reviewer image")
+    reviewer_text = json.dumps(index, ensure_ascii=False, sort_keys=True).casefold()
+    leaked = [marker for marker in REVIEWER_HISTORY_MARKERS if marker in reviewer_text]
+    if leaked:
+        problems.append(f"{qid}: rank index contains operator history: {leaked}")
+    return problems
+
+
+def _reuse_sealed_sheets(
+    source_protocol_path: str,
+    *,
+    out_dir: Path,
+    query_ids: list[str],
+    top: int,
+    benchmark_sha256: str,
+    ranked_path: Path,
+    ranked_sha256: str,
+    corpus_authority: str,
+    ranked_authority: str,
+) -> tuple[dict[str, dict], list[str]]:
+    """Copy only validated sheet bytes from an older seal into a clean r3 path."""
+    source_path = safe_sealed_path(source_protocol_path)
+    if source_path is None or not source_path.is_file():
+        return {}, ["reuse-sheets protocol path is missing or unsafe"]
+    source = _read_json_object(source_path)
+    if source is None:
+        return {}, ["reuse-sheets protocol is not a JSON object"]
+
+    problems = [f"reuse-sheets source: {problem}" for problem in verify_sealed_inputs(source)]
+    if source.get("query_ids") != query_ids:
+        problems.append("reuse-sheets source query_ids do not exactly match the r3 query set/order")
+    if source.get("benchmark_sha256") != benchmark_sha256:
+        problems.append("reuse-sheets source benchmark_sha256 does not match r3")
+    if source.get("ranked_sha256") != ranked_sha256:
+        problems.append("reuse-sheets source ranked_sha256 does not match r3")
+    if source.get("corpus_authority") != corpus_authority:
+        problems.append("reuse-sheets source corpus authority does not match r3")
+    if source.get("ranked_authority") != ranked_authority:
+        problems.append("reuse-sheets source ranked authority does not match r3")
+    if problems:
+        return {}, problems
+
+    prepared: list[tuple[str, Path, dict]] = []
+    for qid in query_ids:
+        sealed = source["sheets"][qid]
+        source_jpg = safe_sealed_path(sealed.get("jpg", ""))
+        source_index = safe_sealed_path(sealed.get("index", ""))
+        if source_jpg is None or source_index is None:
+            problems.append(f"{qid}: reuse source has an unsafe sheet/index path")
+            continue
+        index = _read_json_object(source_index)
+        problems.extend(_reviewer_index_problems(index, qid, top=top))
+        if isinstance(index, dict) and index.get("ranked_csv") != rel(ranked_path):
+            problems.append(f"{qid}: reuse source index names a different ranked CSV")
+        if isinstance(index, dict):
+            prepared.append((qid, source_jpg, index))
+    if problems:
+        return {}, problems
+
+    sheets_dir = out_dir / "sheets"
+    sheets_dir.mkdir(parents=True, exist_ok=True)
+    sheets: dict[str, dict] = {}
+    for qid, source_jpg, index in prepared:
+        jpg = sheets_dir / f"{qid}_rank.jpg"
+        index_path = sheets_dir / f"{qid}_rank.json"
+        shutil.copyfile(source_jpg, jpg)
+        index["sheet"] = rel(jpg)
+        index_path.write_text(
+            json.dumps(index, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+        sheets[qid] = {
+            "jpg": rel(jpg),
+            "jpg_sha256": sha256_file(jpg),
+            "index": rel(index_path),
+            "index_sha256": sha256_file(index_path),
+            "generation": "validated_copy_of_previously_sealed_sheet",
+        }
+        print(f"  {qid}: {jpg.name} (validated copy)")
+    return sheets, []
+
+
 # --------------------------------------------------------------------------- #
 # plan
 # --------------------------------------------------------------------------- #
@@ -374,37 +480,63 @@ def cmd_plan(args: argparse.Namespace) -> int:
     sheets_dir = out_dir / "sheets"
     sheets_dir.mkdir(parents=True, exist_ok=True)
 
-    sheets: dict[str, dict] = {}
-    for qid in text_ids:
-        jpg = sheets_dir / f"{qid}_rank.jpg"
-        index = sheets_dir / f"{qid}_rank.json"
-        cmd = [
-            sys.executable,
-            str(ROOT / "scripts" / "aic_rank_sheet.py"),
-            str(args.ranked),
-            "--query",
-            qid,
-            "--top",
-            str(args.top),
-            "-o",
-            str(jpg),
-            "--json-out",
-            str(index),
-        ]
-        proc = subprocess.run(
-            cmd, capture_output=True, text=True, encoding="utf-8", errors="replace"
+    sheet_generation = "rendered_from_ranked_input"
+    if args.reuse_sheets_protocol:
+        sheet_generation = "validated_copy_of_previously_sealed_sheets"
+        sheets, sheet_problems = _reuse_sealed_sheets(
+            args.reuse_sheets_protocol,
+            out_dir=out_dir,
+            query_ids=text_ids,
+            top=args.top,
+            benchmark_sha256=benchmark_sha256,
+            ranked_path=ranked_path,
+            ranked_sha256=ranked_sha256,
+            corpus_authority=args.corpus_authority,
+            ranked_authority=args.ranked_authority,
         )
-        if proc.returncode != 0 or not index.exists():
-            print(f"BLOCKED: rank sheet failed for {qid}: {proc.stderr.strip()[:200]}")
+        if sheet_problems:
+            print("BLOCKED: reusable sheets are not safe for the r3 reviewer packet:")
+            for problem in sheet_problems:
+                print(f"  {problem}")
             return EXIT_BLOCKED
-        sheets[qid] = {
-            "jpg": rel(jpg),
-            "jpg_sha256": sha256_file(jpg),
-            "index": rel(index),
-            "index_sha256": sha256_file(index),
-            "argv": cmd[1:],
-        }
-        print(f"  {qid}: {jpg.name}")
+    else:
+        sheets = {}
+        for qid in text_ids:
+            jpg = sheets_dir / f"{qid}_rank.jpg"
+            index = sheets_dir / f"{qid}_rank.json"
+            cmd = [
+                sys.executable,
+                str(ROOT / "scripts" / "aic_rank_sheet.py"),
+                str(args.ranked),
+                "--query",
+                qid,
+                "--top",
+                str(args.top),
+                "-o",
+                str(jpg),
+                "--json-out",
+                str(index),
+            ]
+            proc = subprocess.run(
+                cmd, capture_output=True, text=True, encoding="utf-8", errors="replace"
+            )
+            if proc.returncode != 0 or not index.exists():
+                print(f"BLOCKED: rank sheet failed for {qid}: {proc.stderr.strip()[:200]}")
+                return EXIT_BLOCKED
+            index_problems = _reviewer_index_problems(_read_json_object(index), qid, top=args.top)
+            if index_problems:
+                print(f"BLOCKED: generated rank index is unsafe for {qid}:")
+                for problem in index_problems:
+                    print(f"  {problem}")
+                return EXIT_BLOCKED
+            sheets[qid] = {
+                "jpg": rel(jpg),
+                "jpg_sha256": sha256_file(jpg),
+                "index": rel(index),
+                "index_sha256": sha256_file(index),
+                "argv": cmd[1:],
+            }
+            print(f"  {qid}: {jpg.name}")
 
     if not OCR_ARTIFACT.exists():
         # Sealing sha256=null would make the independence claim unfalsifiable:
@@ -441,6 +573,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
         "benchmark_sha256": benchmark_sha256,
         "ranked_path": rel(ranked_path),
         "ranked_sha256": ranked_sha256,
+        "sheet_generation": sheet_generation,
         "sheets": sheets,
         "evidence_kinds": list(EVIDENCE_KINDS),
         # Pre-approved, scoped policy artifacts. The authority is committed and
@@ -1288,6 +1421,15 @@ def main() -> int:
     plan.add_argument("--protocol", default=str(DEFAULT_PROTOCOL))
     plan.add_argument("--template", default=str(DEFAULT_ADJUDICATION))
     plan.add_argument("--overwrite", action="store_true")
+    plan.add_argument(
+        "--reuse-sheets-protocol",
+        default=None,
+        metavar="REPO_PATH",
+        help=(
+            "copy only hash-valid, answer-free sheets/indexes from an older sealed "
+            "protocol into the r3 output path; the older protocol is never reviewer material"
+        ),
+    )
     plan.add_argument(
         "--corpus-authority",
         required=True,

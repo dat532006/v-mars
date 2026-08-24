@@ -291,6 +291,28 @@ class GateLabelTests(unittest.TestCase):
         protocol["override_authorities"][authority_id]["sha256"] = sha256_bytes(path.read_bytes())
         self.protocol.write_text(json.dumps(protocol), encoding="utf-8", newline="\n")
 
+    def write_reusable_indexes(self, *, answer_text="", title="clean reviewer title") -> None:
+        for qid in ("q-t1", "q-t2"):
+            index = {
+                "query_id": qid,
+                "ranked_csv": self.rel(self.ranked),
+                "sheet": self.rel(self.sheets[qid]),
+                "tiles": 1,
+                "missing_images": [],
+                "rows": [
+                    {
+                        "rank": 1,
+                        "video_id": "L21_V023",
+                        "frame_id": 123,
+                        "image": True,
+                        "title": title,
+                        "answer_text": answer_text,
+                    }
+                ],
+            }
+            self.indexes[qid].write_text(json.dumps(index), encoding="utf-8", newline="\n")
+        self.write_protocol()
+
     def check(self, path: Path) -> subprocess.CompletedProcess:
         return run(
             "check",
@@ -696,6 +718,66 @@ class GateLabelTests(unittest.TestCase):
         proc = self.check(self.adj([]))
         self.assertEqual(proc.returncode, EXIT_BLOCKED, proc.stdout)
         self.assertIn("is missing", proc.stdout)
+
+    def test_hash_valid_clean_sheets_can_be_copied_into_an_r3_path(self):
+        from scripts.aic_ocr_gate_labels import _reuse_sealed_sheets
+
+        self.write_reusable_indexes()
+        out_dir = self.tmp / "r3_packet"
+        sheets, problems = _reuse_sealed_sheets(
+            self.rel(self.protocol),
+            out_dir=out_dir,
+            query_ids=["q-t1", "q-t2"],
+            top=1,
+            benchmark_sha256=sha256_bytes(self.bench.read_bytes()),
+            ranked_path=self.ranked,
+            ranked_sha256=sha256_bytes(self.ranked.read_bytes()),
+            corpus_authority="test-corpus",
+            ranked_authority="production_order",
+        )
+        self.assertEqual(problems, [])
+        self.assertEqual(set(sheets), {"q-t1", "q-t2"})
+        for qid in sheets:
+            copied_jpg = REPO_ROOT / sheets[qid]["jpg"]
+            copied_index = REPO_ROOT / sheets[qid]["index"]
+            self.assertEqual(copied_jpg.read_bytes(), self.sheets[qid].read_bytes())
+            self.assertEqual(json.loads(copied_index.read_text())["sheet"], self.rel(copied_jpg))
+
+    def test_reused_sheet_index_with_an_answer_is_blocked_before_copy(self):
+        from scripts.aic_ocr_gate_labels import _reuse_sealed_sheets
+
+        self.write_reusable_indexes(answer_text="leaked answer")
+        _, problems = _reuse_sealed_sheets(
+            self.rel(self.protocol),
+            out_dir=self.tmp / "r3_answer_leak",
+            query_ids=["q-t1", "q-t2"],
+            top=1,
+            benchmark_sha256=sha256_bytes(self.bench.read_bytes()),
+            ranked_path=self.ranked,
+            ranked_sha256=sha256_bytes(self.ranked.read_bytes()),
+            corpus_authority="test-corpus",
+            ranked_authority="production_order",
+        )
+        self.assertTrue(any("leaks non-empty answer_text" in problem for problem in problems))
+        self.assertFalse((self.tmp / "r3_answer_leak" / "sheets").exists())
+
+    def test_reused_sheet_index_with_operator_history_is_blocked_before_copy(self):
+        from scripts.aic_ocr_gate_labels import _reuse_sealed_sheets
+
+        self.write_reusable_indexes(title="old ZSL history")
+        _, problems = _reuse_sealed_sheets(
+            self.rel(self.protocol),
+            out_dir=self.tmp / "r3_history_leak",
+            query_ids=["q-t1", "q-t2"],
+            top=1,
+            benchmark_sha256=sha256_bytes(self.bench.read_bytes()),
+            ranked_path=self.ranked,
+            ranked_sha256=sha256_bytes(self.ranked.read_bytes()),
+            corpus_authority="test-corpus",
+            ranked_authority="production_order",
+        )
+        self.assertTrue(any("contains operator history" in problem for problem in problems))
+        self.assertFalse((self.tmp / "r3_history_leak" / "sheets").exists())
 
     # -- sealed inputs are rehashed, not trusted ----------------------------- #
     def test_a_missing_ranked_file_blocks(self):
