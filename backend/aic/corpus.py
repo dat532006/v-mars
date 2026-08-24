@@ -78,6 +78,39 @@ SHOT_COS_BY_EMBED_SPACE = {
     "siglip2-so400m-patch14-384": 0.883,  # -> 80 776 shots; C' 0.2540 -> 0.2860
 }
 
+PRODUCTION_SHOT_RATIO_MIN = 0.40
+PRODUCTION_SHOT_RATIO_MAX = 0.50
+
+
+def production_shot_ratio(n_rows: int, n_shots: int) -> float:
+    """Validate and return the production shot/frame granularity ratio."""
+    if n_rows < 1:
+        raise ValueError("n_rows must be positive")
+    ratio = n_shots / n_rows
+    if not PRODUCTION_SHOT_RATIO_MIN <= ratio <= PRODUCTION_SHOT_RATIO_MAX:
+        raise ValueError(
+            f"shot granularity {ratio:.4f} is outside production range "
+            f"[{PRODUCTION_SHOT_RATIO_MIN:.2f}, {PRODUCTION_SHOT_RATIO_MAX:.2f}]"
+        )
+    return ratio
+
+
+#: Frame count of the batch-1 corpus the thresholds above were calibrated on.
+BATCH1_N_ROWS = 177321
+
+#: Shot counts the calibrated thresholds produce on batch-1. The comment on
+#: SHOT_COS_BY_EMBED_SPACE already carried these numbers; they are data here so a
+#: corpus can be checked against the granularity its space is *supposed* to have.
+#:
+#: meta.json self-consistency is not enough on its own: a corpus built before the
+#: space was calibrated hashes perfectly against its own meta and is still the
+#: wrong granularity. so400m at the inherited CLIP 0.80 gives 51 642 shots, which
+#: over-merges and measured worse (C' 0.2540 vs 0.2860) — see the WARNING above.
+CALIBRATED_SHOTS_BATCH1 = {
+    "openai-clip-vit-b32": 80760,
+    "siglip2-so400m-patch14-384": 80776,
+}
+
 
 def shot_cos_threshold_for(embed_space: str) -> float:
     """Return the calibrated shot cosine threshold for an embedding space.
@@ -87,6 +120,17 @@ def shot_cos_threshold_for(embed_space: str) -> float:
     inheriting 0.80 silently — see the WARNING on SHOT_COS_THRESHOLD.
     """
     return SHOT_COS_BY_EMBED_SPACE.get(embed_space, SHOT_COS_THRESHOLD)
+
+
+def expected_shots_for(embed_space: str, n_rows: int) -> int | None:
+    """Shots the calibrated threshold gives for ``embed_space`` on this corpus.
+
+    ``None`` when there is nothing to compare against — an uncalibrated space, or
+    a corpus that is not the batch-1 population the calibration was measured on.
+    """
+    if n_rows != BATCH1_N_ROWS:
+        return None
+    return CALIBRATED_SHOTS_BATCH1.get(embed_space)
 
 
 @dataclass

@@ -65,7 +65,7 @@ def process_cascade_batch(
     vt_crops = []
     vt_indices = []
 
-    for i, item in enumerate(boxes_and_texts):
+    for item in boxes_and_texts:
         box = item[0]
         text, conf = item[1]
         bbox_xywh = polygon_to_xywh(box, img.shape[1], img.shape[0])
@@ -86,7 +86,12 @@ def process_cascade_batch(
             if cropped_pil is not None:
                 processed = preprocess_crop_fn(cropped_pil, upscale=upscale)
                 vt_crops.append(processed)
-                vt_indices.append(i)
+                # Index into the *retained* lists, not into boxes_and_texts.
+                # Every skipped small box shifts the two apart, and the drift
+                # either crashes the frame ("list assignment index out of
+                # range") or -- worse, when it stays in range -- writes the
+                # VietOCR reading of one box over a different box's text.
+                vt_indices.append(len(paddle_texts) - 1)
 
     engine_sources = ["paddleocr_rec"] * len(paddle_texts)
 

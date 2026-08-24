@@ -236,6 +236,33 @@ def test_cli_flag_misuse_exits_two(tmp_path: Path, extra_args: list[str]) -> Non
     assert result.returncode == 2, result.stdout + result.stderr
 
 
+def test_official_zip_cli_requires_manifest_by_default(tmp_path: Path) -> None:
+    result = subprocess.run(
+        [sys.executable, str(VALIDATOR), str(tmp_path), "--format", "official_zip"],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 2
+    assert "requires --query-manifest" in result.stderr
+
+
+def test_official_zip_cli_allows_explicit_format_only_diagnostic(tmp_path: Path) -> None:
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(VALIDATOR),
+            str(tmp_path),
+            "--format",
+            "official_zip",
+            "--diagnostic-no-manifest",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 1
+    assert "requires --query-manifest" not in result.stderr
+
+
 def _build_corpus_span(path: Path) -> None:
     """A video whose keyframes span frames 100..200 — two shipped pictures.
 

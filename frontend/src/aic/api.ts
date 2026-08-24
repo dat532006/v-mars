@@ -4,9 +4,11 @@ import type {
   AicExportResponse,
   AicFilmstrip,
   AicFrameContext,
+  AicMappedPreview,
   AicQueryType,
   AicSearchResponse,
   AicStatus,
+  AicWithinVideoResponse,
 } from "./types";
 
 /**
@@ -39,6 +41,8 @@ export interface SearchArgs {
   k: number;
   top: number;
   allowNmt: boolean;
+  /** Experimental only; undefined preserves the production baseline. */
+  maxSlotsPerVideo?: number | null;
   /** TRAKE only: one description per event moment, in order. */
   events?: string[];
 }
@@ -53,8 +57,27 @@ export async function aicSearch(args: SearchArgs): Promise<AicSearchResponse> {
     k: args.k,
     top: args.top,
     allow_nmt: args.allowNmt,
+    max_slots_per_video: args.maxSlotsPerVideo ?? null,
     events: args.events ?? [],
   });
+  return data;
+}
+
+/** Semantic rerank over every official mapped keyframe of one selected video. */
+export async function aicSearchInVideo(
+  workspaceId: string,
+  queryId: string,
+  videoId: string,
+): Promise<AicWithinVideoResponse> {
+  const { data } = await aicApi.post<AicWithinVideoResponse>(
+    "/api/aic/search-in-video",
+    {
+      workspace_id: workspaceId,
+      query_id: queryId,
+      video_id: videoId,
+      mode: "semantic",
+    },
+  );
   return data;
 }
 
@@ -66,6 +89,24 @@ export async function aicFrame(
   const { data } = await aicApi.get<{ data: AicFrameContext }>(
     `/api/aic/frame/${encodeURIComponent(videoId)}/${frameIdx}`,
     { params: { neighbors } },
+  );
+  return data.data;
+}
+
+export type MappedLocator =
+  | { timestamp: number }
+  | { keyframe_n: number }
+  | { frame_idx: number };
+
+/** Resolve one timestamp/ordinal/frame request to an official mapped frame. */
+export async function aicMappedPreview(
+  videoId: string,
+  locator: MappedLocator,
+  neighbors = 2,
+): Promise<AicMappedPreview> {
+  const { data } = await aicApi.get<{ data: AicMappedPreview }>(
+    `/api/aic/mapped-preview/${encodeURIComponent(videoId)}`,
+    { params: { ...locator, neighbors } },
   );
   return data.data;
 }

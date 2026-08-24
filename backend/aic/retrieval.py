@@ -156,6 +156,58 @@ def _search_hits(
     return ranked[:top_k]
 
 
+def score_candidate_rows(
+    query_vec: np.ndarray | Sequence[np.ndarray],
+    corpus: Corpus,
+    rows: Sequence[CorpusRow],
+    *,
+    query_text: str = "",
+    media: MediaInfoStore | None = None,
+    boost_weight: float = METADATA_BOOST_WEIGHT,
+    objects: ObjectIndex | None = None,
+    object_boost_weight: float = OBJECT_BOOST_WEIGHT,
+    lexical_mode: str = DEFAULT_LEXICAL_MODE,
+) -> list[Candidate]:
+    """Score an explicit authoritative row set with the ordinary visual path.
+
+    Supplemental channels may widen the candidate pool, but they do not get to
+    invent a visual score.  This helper evaluates those resolved rows against
+    the same vector and metadata/object boosts as :func:`retrieve_candidates`.
+    It is deliberately separate from that function so the baseline top-k path
+    and its numeric ordering remain byte-for-byte untouched when no
+    supplemental rows are supplied.
+    """
+    vectors = [query_vec] if isinstance(query_vec, np.ndarray) else list(query_vec)
+    if not vectors:
+        raise ValueError("query_vec must contain at least one vector")
+    query_tokens = _tokenize(query_text) if query_text else set()
+    metadata_cache: dict[str, float] = {}
+    candidates: list[Candidate] = []
+    for row in rows:
+        if row.row < 0 or row.row >= len(corpus.rows):
+            raise ValueError(f"candidate row index {row.row} is outside the corpus")
+        authoritative = corpus.rows[row.row]
+        if (authoritative.video_id, authoritative.n, authoritative.frame_idx) != (
+            row.video_id,
+            row.n,
+            row.frame_idx,
+        ):
+            raise ValueError(
+                f"candidate row {row.row} does not match the authoritative corpus identity"
+            )
+        score = max(float(corpus.features[row.row] @ vec.astype(np.float32)) for vec in vectors)
+        if media is not None and query_tokens:
+            if row.video_id not in metadata_cache:
+                metadata_cache[row.video_id] = metadata_boost(
+                    query_tokens, media, row.video_id, mode=lexical_mode
+                )
+            score += boost_weight * metadata_cache[row.video_id]
+        if objects is not None and query_tokens:
+            score += object_boost_weight * object_boost(query_tokens, objects, row.video_id, row.n)
+        candidates.append(Candidate(row=row, score=score))
+    return candidates
+
+
 def retrieve_candidates(
     query_vec: np.ndarray | Sequence[np.ndarray],
     corpus: Corpus,

@@ -103,6 +103,28 @@ class ManifestTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_query_manifest(m)
 
+    def test_explicit_unresolved_trake_loads_only_for_diagnostics(self) -> None:
+        with TemporaryDirectory() as tmp:
+            m = Path(tmp) / "m.jsonl"
+            m.write_text(
+                '{"query_id":"t1","type":"trake","n_events":null,'
+                '"n_events_status":"unresolved","observed_n_events":3}\n',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "unresolved n_events"):
+                load_query_manifest(m)
+            loaded = load_query_manifest(m, allow_unresolved=True)
+            self.assertEqual(loaded["t1"]["observed_n_events"], 3)
+
+    def test_unresolved_trake_manifest_dict_fails_ranked_validation(self) -> None:
+        with TemporaryDirectory() as tmp:
+            p = Path(tmp) / "s.csv"
+            _write(p, [{"query_id": "t1", "rank": 1, "video_id": "V1", "frame_id": "10,20,30"}])
+            manifest = {"t1": {"type": "trake", "n_events": None}}
+            result = validate_aic_ranked_csv(str(p), manifest=manifest)
+            self.assertFalse(result["valid"])
+            self.assertTrue(any("unresolved" in error["message"] for error in result["errors"]))
+
 
 class SlotCountTests(unittest.TestCase):
     def test_expect_slots_warns_by_default(self) -> None:

@@ -51,7 +51,10 @@ QUESTION_HEAD = re.compile(
 
 #: TRAKE moment label, e.g. ``E1:``. BTC's own numbering is not always distinct
 #: (see R1-18), so the label text is preserved and never used as an index.
-EVENT_HEAD = re.compile(r"(?m)^[ \t]*(?P<label>E\d+)[ \t]*:[ \t]*")
+# BTC has shipped both ``E1: text`` and ``E1 text``. The line anchor plus the
+# mandatory whitespace/colon after the numeric label keeps this from matching
+# words that merely begin with E1 inside prose.
+EVENT_HEAD = re.compile(r"(?m)^[ \t]*(?P<label>E\d+)(?:[ \t]*:[ \t]*|[ \t]+)")
 
 #: A whole interrogative word close to a question mark. The proximity bound is
 #: what keeps R3-30 out: that KIS paragraph uses bare ``?`` as a placeholder for

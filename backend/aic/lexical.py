@@ -35,6 +35,7 @@ import math
 import re
 import unicodedata
 from collections.abc import Iterable
+from dataclasses import dataclass
 
 # Okapi BM25 parameters. k1 controls term-frequency saturation, b controls how
 # strongly document length is normalized. These are the standard defaults; the
@@ -44,6 +45,31 @@ BM25_K1 = 1.5
 BM25_B = 0.75
 
 _TOKEN_RE = re.compile(r"\w+", re.UNICODE)
+
+# This normalization is intentionally separate from ``tokenize``.  Metadata
+# scoring is already production behavior; changing its tokens in the name of a
+# future OCR channel would change existing ranking defaults before benchmark.
+OCR_LEXICAL_NORMALIZATION_VERSION = "aic-ocr-lexical-v1"
+
+
+def normalize_ocr_text(text: str) -> str:
+    """Lowercase and accent-fold text under the explicit OCR v1 contract."""
+    decomposed = unicodedata.normalize("NFD", text.lower()).replace("đ", "d")
+    folded = "".join(char for char in decomposed if unicodedata.category(char) != "Mn")
+    return unicodedata.normalize("NFC", folded)
+
+
+def tokenize_ocr(text: str) -> list[str]:
+    """Tokens for a future OCR index; does not alter metadata tokenization."""
+    return _TOKEN_RE.findall(normalize_ocr_text(text))
+
+
+@dataclass(frozen=True)
+class LexicalHit:
+    """One deterministic ranked-search result."""
+
+    doc_id: str
+    score: float
 
 
 def tokenize(text: str) -> list[str]:
@@ -120,3 +146,28 @@ class BM25Index:
                 total += idf * (tf * (BM25_K1 + 1.0)) / (tf + norm)
 
         return total / ceiling if ceiling else 0.0
+
+    def search(self, query_tokens: Iterable[str], *, top_k: int) -> list[LexicalHit]:
+        """Return at most ``top_k`` positive BM25 hits in deterministic order.
+
+        Only documents in a query term's posting list are scored.  Callers do
+        not need access to ``term_freq`` and an empty/OOV query therefore
+        returns immediately.  Exact-score ties break by ``doc_id`` ascending,
+        which is stable across input dictionary order and Python processes.
+        """
+        if top_k < 1:
+            raise ValueError("top_k must be positive")
+        terms = sorted({term for term in query_tokens if term in self.idf})
+        if not terms:
+            return []
+
+        candidate_ids: set[str] = set()
+        for term in terms:
+            candidate_ids.update(self.term_freq[term])
+
+        ranked = [
+            LexicalHit(doc_id=doc_id, score=self.score(terms, doc_id)) for doc_id in candidate_ids
+        ]
+        ranked = [hit for hit in ranked if hit.score > 0.0]
+        ranked.sort(key=lambda hit: (-hit.score, hit.doc_id))
+        return ranked[:top_k]

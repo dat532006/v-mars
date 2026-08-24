@@ -38,7 +38,7 @@ from backend.aic.keyframes import (
 )
 from backend.aic.provenance import DECODE_LEDGER, FRAME_DECODED, FRAME_MAPPED
 from backend.aic.scoring import KISAnswer, QAAnswer, TrakeAnswer
-from backend.aic.service import AicSearchService, official_corpus_dir
+from backend.aic.service import AicSearchService, TranslationUnavailable, official_corpus_dir
 from backend.aic.snapshot import matches_identity, snapshot_id
 from backend.aic.submission import (
     export_answers_aic_official,
@@ -195,6 +195,7 @@ def _result_item(
     arms: list[str],
     arm_ranks: dict[str, int],
     center_to: int | None = None,
+    ocr_evidence: dict | None = None,
 ) -> AicResultItem:
     """One review row: the slot plus the metadata an operator needs to judge it.
 
@@ -244,6 +245,7 @@ def _result_item(
         center_suggested_keyframe_path=(
             btc_keyframe_path(video_id, center_row.n) if center_row else ""
         ),
+        ocr_evidence=ocr_evidence,
     )
 
 
@@ -269,10 +271,15 @@ def _trake_search(service: AicSearchService, request: AicSearchRequest) -> AicSe
     try:
         outcome = service.trake_search(
             events=request.events,
+            events_vi=request.events_vi,
+            events_en=request.events_en,
             arm_name=picked,
             query_id=request.query_id,
+            allow_nmt=request.allow_nmt,
+            prior_weight=request.trake_prior_weight,
+            fusion=request.trake_fusion,
         )
-    except ValueError as exc:
+    except (ValueError, TranslationUnavailable) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     profile_note: list[str] = []
@@ -306,12 +313,17 @@ def _trake_search(service: AicSearchService, request: AicSearchRequest) -> AicSe
             query_id=outcome.query_id,
             query_type="trake",
             query_vi="\n".join(outcome.events),
+            query_en="\n".join(outcome.vector_events)
+            if outcome.vector_lang in ("en", "generic")
+            else "",
             arms=[outcome.arm],
             top=request.top,
         ),
         query_vi="\n".join(outcome.events),
-        query_en="",
-        translation_source="events",
+        query_en=(
+            "\n".join(outcome.vector_events) if outcome.vector_lang in ("en", "generic") else ""
+        ),
+        translation_source=outcome.translation_source,
         k=request.k,
         top=request.top,
         # TRAKE runs on one arm by design (stage 1 picks a single video); it is
@@ -325,7 +337,7 @@ def _trake_search(service: AicSearchService, request: AicSearchRequest) -> AicSe
                 ok=bool(results),
                 slots=len(outcome.answers),
                 elapsed_ms=int(outcome.elapsed_s * 1000),
-                vector_lang=arm.query_source,
+                vector_lang=outcome.vector_lang,
                 chunking="off",
             )
         ],
@@ -358,7 +370,10 @@ def aic_search(request: AicSearchRequest) -> AicSearchResponse:
             top=request.top,
             query_id=request.query_id,
             chunking_override=request.chunking,
+            chunking_profile=request.chunking_profile,
             allow_nmt=request.allow_nmt,
+            max_slots_per_video=request.max_slots_per_video,
+            enable_ocr=request.experimental_ocr,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -437,6 +452,7 @@ def aic_search(request: AicSearchRequest) -> AicSearchResponse:
                 center_to=(
                     centers.get((item.video_id, frame_ids[0])) if rank <= max_rank else None
                 ),
+                ocr_evidence=outcome.ocr_evidence.get((item.video_id, frame_ids[0])),
             )
         )
 
@@ -451,7 +467,19 @@ def aic_search(request: AicSearchRequest) -> AicSearchResponse:
             arms=[arm.name for arm in outcome.arms],
             k=outcome.k,
             top=outcome.top,
-            chunking=request.chunking or "",
+            chunking=";".join(
+                part
+                for part in (
+                    request.chunking or request.chunking_profile or "",
+                    (
+                        f"max_slots_per_video={request.max_slots_per_video}"
+                        if request.max_slots_per_video is not None
+                        else ""
+                    ),
+                )
+                if part
+            ),
+            ocr_provenance=outcome.ocr_provenance,
         ),
         query_vi=outcome.query_vi,
         query_en=outcome.query_en,
@@ -476,6 +504,7 @@ def aic_search(request: AicSearchRequest) -> AicSearchResponse:
         ],
         results=results,
         warnings=outcome.warnings,
+        ocr_provenance=outcome.ocr_provenance,
     )
 
 
@@ -537,6 +566,32 @@ async def aic_keyframe(video_id: str, n: int) -> FileResponse:
         # a hundred of them per query.
         headers={"Cache-Control": "public, max-age=604800, immutable"},
     )
+
+
+@router.get("/mapped-preview/{video_id}")
+def aic_mapped_preview(
+    video_id: str,
+    timestamp: float | None = Query(None, ge=0),
+    keyframe_n: int | None = Query(None, ge=1),
+    frame_idx: int | None = Query(None, ge=0),
+    neighbors: int = Query(2, ge=0, le=25),
+) -> dict:
+    """Preview and snap one human locator to an official mapped keyframe."""
+    if not VIDEO_ID_RE.match(video_id):
+        raise HTTPException(status_code=422, detail=f"video_id {video_id!r} is not a video id")
+    try:
+        data = get_service().mapped_frame_preview(
+            video_id,
+            timestamp=timestamp,
+            keyframe_n=keyframe_n,
+            frame_idx=frame_idx,
+            neighbors=neighbors,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"success": True, "data": data}
 
 
 @router.get("/filmstrip/{video_id}")
@@ -663,23 +718,12 @@ def _resolve_manifest(raw: str) -> Path:
 
 def _load_manifest_types(path: Path) -> dict[str, dict]:
     """``query_id -> {"type", "n_events"}``, with the line number on a bad row."""
-    specs: dict[str, dict] = {}
-    with path.open(encoding="utf-8") as handle:
-        for lineno, line in enumerate(handle, start=1):
-            line = line.strip()
-            if not line:
-                continue
-            record = json.loads(line)
-            try:
-                specs[record["query_id"]] = {
-                    "type": record["type"],
-                    "n_events": record.get("n_events"),
-                }
-            except KeyError as exc:
-                raise HTTPException(
-                    status_code=422, detail=f"{path}:{lineno}: missing key {exc}"
-                ) from exc
-    return specs
+    from scripts.validate_submission import load_query_manifest
+
+    try:
+        return load_query_manifest(path)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 #: R5-04: a debug export's zip is otherwise byte-identical in shape to a real

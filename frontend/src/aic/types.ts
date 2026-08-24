@@ -23,6 +23,48 @@ export interface AicArmStatus {
   warnings: string[];
 }
 
+export interface AicOcrProvenance {
+  ocr_enabled: boolean;
+  ocr_gate_reason: string;
+  ocr_gate_config: string;
+  ocr_detector_version: string;
+  ocr_artifact_sha256: string;
+  ocr_schema_version: number | null;
+  ocr_artifact_complete: boolean;
+  ocr_score_config: string;
+}
+
+export interface AicOcrEvidenceOccurrence {
+  source_video_id: string;
+  source_n: number;
+  resolved_frame_idx: number;
+  /** 1-based rank in the deterministic OCR lexical result. */
+  ocr_rank: number;
+  ocr_score: number;
+  /** Zero unless this occurrence won max-by-final-frame aggregation. */
+  ocr_score_contribution: number;
+  ocr_text: string;
+  ocr_conf: number | null;
+  ocr_n_boxes: number;
+  selected_for_candidate_score: boolean;
+}
+
+export interface AicOcrEvidence {
+  schema_version: 2;
+  candidate_video_id: string;
+  candidate_frame_idx: number;
+  /** Actual pre-OCR visual score used for this candidate. */
+  visual_score: number;
+  ocr_score: number;
+  ocr_score_contribution: number;
+  ocr_text: string;
+  ocr_conf: number | null;
+  ocr_n_boxes: number;
+  ocr_provenance_digest: string;
+  /** Canonically ordered, one-to-many source evidence. */
+  occurrences: AicOcrEvidenceOccurrence[];
+}
+
 export interface AicResultItem {
   rank: number;
   video_id: string;
@@ -60,6 +102,8 @@ export interface AicResultItem {
   center_suggested_pts_time?: number | null;
   center_suggested_keyframe_url?: string;
   center_suggested_keyframe_path?: string;
+  /** Present only for the opt-in OCR experiment; absent in production defaults. */
+  ocr_evidence?: AicOcrEvidence | null;
 }
 
 export interface AicSearchResponse {
@@ -80,6 +124,34 @@ export interface AicSearchResponse {
   elapsed_ms: number;
   arms: AicArmStatus[];
   results: AicResultItem[];
+  warnings: string[];
+  /** Present only for the opt-in OCR experiment; absent in production defaults. */
+  ocr_provenance?: AicOcrProvenance | null;
+}
+
+export interface AicWithinVideoItem extends AicResultItem {
+  official_mapped: true;
+  /** Stable image identity in the official map: `${video_id}:${n}`. */
+  image_identity: string;
+  provenance: "official_corpus_keyframe";
+}
+
+export interface AicWithinVideoResponse {
+  workspace_id: string;
+  query_id: string;
+  query_type: AicQueryType;
+  video_id: string;
+  mode: "semantic";
+  query_vi: string;
+  query_en: string;
+  vector_text: string;
+  vector_lang: string;
+  translation_source: string;
+  arm: string;
+  corpus_dir: string;
+  candidate_count: number;
+  elapsed_ms: number;
+  results: AicWithinVideoItem[];
   warnings: string[];
 }
 
@@ -113,6 +185,17 @@ export interface AicFrameContext {
     description: string;
   };
   keyframes_dir_present: boolean;
+}
+
+/** A human locator snapped to one official mapped keyframe. */
+export interface AicMappedPreview extends AicFrameContext {
+  requested_timestamp: number | null;
+  requested_frame_idx: number | null;
+  requested_keyframe_n: number | null;
+  snapped_frame_idx: number;
+  snapped_keyframe_n: number;
+  snap_delta_seconds: number | null;
+  official_mapped: true;
 }
 
 export interface AicExportResponse {
@@ -173,7 +256,13 @@ export interface AicStatus {
   }[];
   corpora: Record<
     string,
-    { rows: number; dim: number; embed_space: string; model_name: string; videos: number }
+    {
+      rows: number;
+      dim: number;
+      embed_space: string;
+      model_name: string;
+      videos: number;
+    }
   >;
   objects_loaded: string[];
   media_videos: number;
@@ -256,6 +345,8 @@ export interface OperatorSlot extends AicResultItem {
   centerSuggestedMeta?: FrameMeta | null;
   /** The frame a person chose. `null` until they do. */
   approvedFrameId?: number | null;
+  /** Video paired with an official mapped human approval. */
+  approvedVideoId?: string | null;
   /** Which kind of human decision produced `approvedFrameId`. */
   approvalSource?: ApprovalSource | null;
   /** `G001…` when this row shares an identity with another rank of this query. */

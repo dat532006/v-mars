@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "authority_id": "q3_manual_non_ocr_fallback_r3",
+  "decision": "ALLOW_MANUAL_NON_OCR_FALLBACK",
+  "scope": {
+    "query_ids": [
+      "query-p1-3-qa"
+    ],
+    "allowed_bases": [
+      "no_query_signal"
+    ],
+    "forbidden_bases": [
+      "no_artifact",
+      "quoted",
+      "tokens",
+      "ocr_window_equal",
+      "ocr_window_subset"
+    ]
+  },
+  "benchmark_sha256": "615331ba50d3172ab6a029141441a15bb4c5ba33b7733390b67a285cdb425563",
+  "ranked_sha256": "ba14ce0b0b4609590034e0822fbf63b873cceeb32f8e3903decab2cffe4a217c",
+  "requirements": [
+    "new named reviewer",
+    "exact sealed q3 sheet cited",
+    "official keyframes/map/full context reviewed",
+    "no runs/ocr input",
+    "no old silver/history/expected answer"
+  ],
+  "independence": {
+    "approver_must_differ_from_adjudicator": true,
+    "approval_precedes_protocol_seal": true
+  },
+  "approved_by": "github:TienPhus",
+  "approved_utc": "2026-08-24T03:35:52Z",
+  "approval_profile": "https://github.com/TienPhus",
+  "rationale": "Authorise a manual non-OCR circularity path only for real q3 because its query shape yields no usable OCR comparison signal."
+}

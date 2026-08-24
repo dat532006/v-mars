@@ -1,0 +1,33 @@
+{
+  "generated_utc": "2026-08-23T04:19:09+00:00",
+  "label": "arm3 · so400m-reshot · chunking=max",
+  "benchmark": "D:\\V-mars\\v-mars\\data\\eval\\benchmark_r1.jsonl",
+  "questions": 25,
+  "top": 100,
+  "rrf_k": 3,
+  "chunking_override": "max",
+  "arms": [
+    {
+      "name": "arm3",
+      "corpus_dir": "data/aic_corpus_so400m_reshot",
+      "encoder": "auto",
+      "query_source": "vi",
+      "lexical_source": "vi",
+      "query_chunking": "max",
+      "use_objects": false
+    }
+  ],
+  "arm_failures": [],
+  "elapsed_s": 25.8,
+  "argv": [
+    "scripts/aic_arm_raw.py",
+    "--arms",
+    "arm3",
+    "--chunking",
+    "max",
+    "--out",
+    "runs/arm_sweep/reshot_max",
+    "--label",
+    "arm3 · so400m-reshot · chunking=max"
+  ]
+}

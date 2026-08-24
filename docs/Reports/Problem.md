@@ -441,3 +441,57 @@ Artifact BTC batch 1 (`map-keyframes`, `clip-features-32`, `media-info`) đã c�
 **Ghi chú P3-01/P3-04:** provenance/runbook vẫn phụ thuộc câu trả lời BTC (Q-03/Q-04) để tránh overclaim. P3-03 đã được đóng ở B7 bằng việc thống nhất comment, docstring và regression test với gate Final Score đang chạy.
 
 **NEW-6 (rác repo):** 11 file `probe_*.db` + `ffmpeg.exe` ở root — đã kiểm tra `.gitignore` (dòng `ffmpeg.exe`, `*.db`) và `git ls-files`: chúng **không** được track, nên không ảnh hưởng PR. Không cần hành động.
+
+---
+
+## Cập nhật 2026-08-23 (Làn B — chặn trước T3.2)
+
+Nguồn: [`AIC_LaneB_PreT32_Review_Fixes_2026-08-23.md`](AIC_LaneB_PreT32_Review_Fixes_2026-08-23.md),
+xác minh lại trên artifact thật. Số đo và hash nằm ở
+[`AIC_LaneB_Provenance_Addenda_2026-08-23.md`](AIC_LaneB_Provenance_Addenda_2026-08-23.md)
+và [`AIC_OCR_A2_Amendment_2026-08-23.md`](AIC_OCR_A2_Amendment_2026-08-23.md) — file này chỉ
+ghi *vì sao chưa đóng được*, không lặp lại giá trị.
+
+### LB-07r · Working-tree state của producer OCR
+- **Chặn bởi gì:** không ai chụp trạng thái cây trong 9,88 giờ producer chạy. `ocr_meta.json`
+  ghi `git_commit 156e938` + `git_dirty false`, nhưng đó là trạng thái của lần
+  `--finalize-only` lúc 10:23:26, còn producer đã kết thúc 09:45:25 — 38 phút trước commit đó,
+  và commit đó có tiêu đề *"hai bản vá OCR đã mất"*. Không có patch lưu lại.
+- **Ai gỡ được:** không ai. Thông tin đã mất, không tái tạo được bằng suy luận.
+- **Acceptance khi gỡ xong:** không áp dụng. Đóng bằng cách **ghi `UNKNOWN` có ghi nhận** và
+  không để báo cáo nào tuyên bố producer là reproducible. Input (map + keyframes) đã hash nên
+  phần *dữ liệu vào* thì truy được; phần *code sinh ra* thì không.
+
+### LB-07w · Hash trọng số model OCR, và `versions.vietocr = null`
+- **Chặn bởi gì:** `versions` chỉ ghi phiên bản thư viện, không ghi revision/hash trọng số.
+  Riêng `vietocr` là `null` dù `engine` khai `paddleocr+vietocr` và `recognizer_strategy` là
+  `cascade` — mâu thuẫn nội tại chưa giải được từ artifact.
+- **Ai gỡ được:** người giữ máy đã chạy, nếu môi trường còn nguyên (`pip freeze`, cache model).
+- **Acceptance khi gỡ xong:** ghi revision + sha256 trọng số vào addenda; **không** OCR lại chỉ
+  để lấy metadata, và **không** ghi đè `runs/ocr/*`.
+
+### LB-P201r · GPU/VRAM thật của máy Làn B
+- **Chặn bởi gì:** `runs/ocr/README.md:5` ghi RTX 4060 Laptop 8 GB; tiêu đề hai báo cáo kia ghi
+  24GB + RTX 5060. `ocr_meta.json` chỉ có `device: cuda:0`, không phân xử được.
+- **Ai gỡ được:** người giữ máy.
+- **Acceptance khi gỡ xong:** một dòng xác nhận trong addenda. **Không sửa hai file gốc** —
+  đính chính là thêm vào. Không chặn payload; chỉ chặn việc ngoại suy thời gian chạy sang máy khác.
+
+### LB-P202r · Revision model dịch và human review của `query_en`
+- **Chặn bởi gì:** `queries_p1_vi2en_vinai.jsonl` có `source_sha256` + `provenance` cho phía
+  tiếng Việt, nhưng không có key nào về model dịch, config, hay review. Tên model chỉ suy được
+  từ **tên file**.
+- **Ai gỡ được:** người đã chạy bản dịch.
+- **Acceptance khi gỡ xong:** sidecar ghi revision + config + trạng thái review. Đây là P2 về
+  mức độ nhưng **chặn tái lập hết đường**: `query_en` là input của arm1 và arm2 trong mọi
+  baseline, nên baseline chỉ tái lập được tới ranh giới bản dịch.
+
+### LB-04h · Nhãn độc lập cho 7 câu text-bearing
+- **Chặn bởi gì:** cần người chấm. Máy đã dựng sẵn 7 sheet + protocol niêm phong
+  (`data/eval/ocr_gate_protocol.json`, seed 20260823) và khung
+  `data/eval/ocr_gate_adjudication.jsonl`; `check` đang đỏ đúng vì chưa ai chấm.
+- **Ai gỡ được:** người — khoảng 7 × 10–20 phút. q4 phải ground lại **không mở `runs/ocr/`**;
+  q3 phải adjudicate lại vì cửa sổ 866,9–868,6 s hiện không có mapped keyframe nào.
+- **Acceptance khi gỡ xong:** `aic_ocr_gate_labels.py check` xanh, `build` xanh, 0 verdict rỗng,
+  0 nhãn dẫn artifact OCR. Cho tới lúc đó, báo cáo bàn giao ghi
+  `ACCEPTANCE GATE INCOMPLETE` cho riêng phần 7 câu.

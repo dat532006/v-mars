@@ -28,7 +28,10 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from backend.aic.ocr_provenance import canonical_ocr_provenance
 
 #: Hex characters kept from each half. 12 hex = 48 bits of identity, which is
 #: about collision-proofing a typo, not defending against an adversary — the API
@@ -57,20 +60,24 @@ def snapshot_id(
     k: int = 0,
     top: int = 0,
     chunking: str = "",
+    ocr_provenance: Mapping[str, Any] | None = None,
 ) -> str:
     """Token identifying one search run, bound to the query it was run for."""
-    context = _digest(
-        {
-            "query_id": query_id,
-            "query_type": query_type,
-            "query_vi": query_vi,
-            "query_en": query_en,
-            "arms": sorted(arms),
-            "k": k,
-            "top": top,
-            "chunking": chunking,
-        }
-    )[:CONTEXT_LEN]
+    payload = {
+        "query_id": query_id,
+        "query_type": query_type,
+        "query_vi": query_vi,
+        "query_en": query_en,
+        "arms": sorted(arms),
+        "k": k,
+        "top": top,
+        "chunking": chunking,
+    }
+    # Omission is intentional: every non-OCR call retains its exact legacy
+    # snapshot bytes. A future OCR path must opt in with the complete contract.
+    if ocr_provenance is not None:
+        payload["ocr_provenance"] = canonical_ocr_provenance(ocr_provenance)
+    context = _digest(payload)[:CONTEXT_LEN]
     return f"{identity_digest(query_id, query_type)}-{context}"
 
 

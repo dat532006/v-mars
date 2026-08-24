@@ -1,0 +1,98 @@
+{
+  "generated_utc": "2026-08-23T17:09:05+00:00",
+  "git_commit": "0d51a442ffe5d8a535dfae55399b039f5a2ab67d",
+  "git_dirty": false,
+  "label": "pre-T3.2 baseline on calibrated so400m corpus (80776 shots), merged HEAD incl. q16 fix",
+  "benchmark": "D:\\V-mars\\v-mars\\data\\eval\\benchmark_r1.jsonl",
+  "questions": 25,
+  "top": 100,
+  "rrf_k": 3,
+  "chunking_override": null,
+  "chunking_profile": "baseline",
+  "arms": [
+    {
+      "name": "arm1",
+      "corpus_dir": "data\\aic_corpus",
+      "encoder": "clip",
+      "query_source": "en",
+      "lexical_source": "vector",
+      "query_chunking": "off",
+      "use_objects": true
+    },
+    {
+      "name": "arm2",
+      "corpus_dir": "data/aic_corpus_so400m_reshot",
+      "encoder": "auto",
+      "query_source": "en",
+      "lexical_source": "vector",
+      "query_chunking": "off",
+      "use_objects": false
+    },
+    {
+      "name": "arm3",
+      "corpus_dir": "data/aic_corpus_so400m_reshot",
+      "encoder": "auto",
+      "query_source": "vi",
+      "lexical_source": "vi",
+      "query_chunking": "mean",
+      "use_objects": false
+    }
+  ],
+  "arm_failures": [],
+  "elapsed_s": 80.2,
+  "argv": [
+    "scripts/aic_arm_raw.py",
+    "--arms",
+    "arm1,arm2,arm3",
+    "--chunking-profile",
+    "baseline",
+    "--english",
+    "data/eval/queries_p1_vi2en_vinai.jsonl",
+    "--require-clean",
+    "--out",
+    "runs/pre_t32_baseline_lock_20260824_80776",
+    "--label",
+    "pre-T3.2 baseline on calibrated so400m corpus (80776 shots), merged HEAD incl. q16 fix"
+  ],
+  "env": {
+    "AIC_DIVERSIFY": null,
+    "AIC_OFFICIAL_CORPUS": null,
+    "AIC_CENTER_MAX_RANK": null,
+    "AIC_MAPPED_ONLY": null
+  },
+  "corpora": {
+    "data\\aic_corpus": {
+      "corpus_dir": "data/aic_corpus",
+      "n_rows": 177321,
+      "n_shots": 80760,
+      "n_videos": 873,
+      "embed_space": null,
+      "model_name": null,
+      "rows_sha256": "debaed2ab0c2d30e2b59dee63bd9bc6a9d9373946ac1f17b711026dbf2170f4c",
+      "features_sha256": "b906a7ecf47c42ca3fb725bde5b4dfdc2f6d79140e90ba102c639c2fb17fb933",
+      "rows_sha256_actual": "debaed2ab0c2d30e2b59dee63bd9bc6a9d9373946ac1f17b711026dbf2170f4c",
+      "meta_matches_bytes": true,
+      "expected_shots_calibrated": null,
+      "shot_granularity_ok": true
+    },
+    "data/aic_corpus_so400m_reshot": {
+      "corpus_dir": "data/aic_corpus_so400m_reshot",
+      "n_rows": 177321,
+      "n_shots": 80776,
+      "n_videos": 873,
+      "embed_space": "siglip2-so400m-patch14-384",
+      "model_name": "google/siglip2-so400m-patch14-384",
+      "rows_sha256": "0604b3bf5d414860688dbee7a6396eef850b9182e2048fc6090a45aa3fc74532",
+      "features_sha256": "34c698e0ed4f9eb8374bd305a984e4661d6778134fe7e153d325c4cfcac9686f",
+      "rows_sha256_actual": "0604b3bf5d414860688dbee7a6396eef850b9182e2048fc6090a45aa3fc74532",
+      "meta_matches_bytes": true,
+      "expected_shots_calibrated": 80776,
+      "shot_granularity_ok": true
+    }
+  },
+  "inputs": {
+    "benchmark": "045b1ae255087dc78422199f367bd577e08c00fa5eeb27dc0e89807b0ff52c92",
+    "script": "06af09711fbe34be51d7b0c92b4ee10a09aebb62063b8b847e482f57a16f0f39",
+    "english": "20eee212d55df3d968030eb17fcffa724051093dedbd452fe687062d0170245f"
+  }
+}

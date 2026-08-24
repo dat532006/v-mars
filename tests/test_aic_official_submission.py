@@ -240,6 +240,13 @@ class OfficialValidatorTests(unittest.TestCase):
         self.assertFalse(result["valid"])
         self.assertIn("requires 3", self._messages(result))
 
+    def test_unresolved_trake_manifest_is_an_error(self):
+        path = self._zip({"submission/query-160-trake.csv": b"L26_V361,100,200,300\r\n"})
+        manifest = {"q160": {"type": "trake", "n_events": None}}
+        result = validate_official_submission(path, manifest=manifest)
+        self.assertFalse(result["valid"])
+        self.assertIn("unresolved", self._messages(result))
+
     def test_bad_filename_rejected(self):
         path = self._zip({"submission/answers.csv": b"L01_V028,1\r\n"})
         result = validate_official_submission(path)

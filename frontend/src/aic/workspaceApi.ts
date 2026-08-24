@@ -36,8 +36,12 @@ export async function createWorkspace(
   return data;
 }
 
-export async function getWorkspace(workspaceId: string): Promise<WorkspaceView> {
-  const { data } = await aicApi.get<WorkspaceView>(`${BASE}/workspace/${workspaceId}`);
+export async function getWorkspace(
+  workspaceId: string,
+): Promise<WorkspaceView> {
+  const { data } = await aicApi.get<WorkspaceView>(
+    `${BASE}/workspace/${workspaceId}`,
+  );
   return data;
 }
 
@@ -48,6 +52,7 @@ export interface CreateQueryArgs {
   searchTextVi: string;
   searchTextEn?: string;
   events?: string[];
+  eventsEn?: string[];
   /** Never "replace" unless the operator said so in as many words. */
   onConflict?: "reject" | "replace";
 }
@@ -65,6 +70,7 @@ export async function createQuery(
       search_text_vi: args.searchTextVi,
       search_text_en: args.searchTextEn ?? "",
       events: args.events ?? [],
+      events_en: args.eventsEn ?? [],
       on_conflict: args.onConflict ?? "reject",
     },
   );
@@ -81,6 +87,7 @@ export interface UpdateQueryArgs {
   searchTextVi?: string;
   searchTextEn?: string;
   events?: string[];
+  eventsEn?: string[];
 }
 
 export async function updateQuery(
@@ -94,7 +101,19 @@ export async function updateQuery(
       search_text_vi: patch.searchTextVi,
       search_text_en: patch.searchTextEn,
       events: patch.events,
+      events_en: patch.eventsEn,
     },
+  );
+  return data;
+}
+
+export async function copyDuplicateReview(
+  workspaceId: string,
+  queryId: string,
+  sourceQueryId: string,
+): Promise<WorkspaceView> {
+  const { data } = await aicApi.post<WorkspaceView>(
+    `${BASE}/workspace/${workspaceId}/query/${encodeURIComponent(queryId)}/copy-review/${encodeURIComponent(sourceQueryId)}`,
   );
   return data;
 }
@@ -136,7 +155,15 @@ export async function importQueries(
 export async function searchQuery(
   workspaceId: string,
   queryId: string,
-  advanced?: { arms?: string[]; k?: number; top?: number; allowNmt?: boolean },
+  advanced?: {
+    arms?: string[];
+    k?: number;
+    top?: number;
+    allowNmt?: boolean;
+    trakePriorWeight?: number;
+    trakeFusion?: "additive" | "rrf";
+    maxSlotsPerVideo?: number | null;
+  },
 ): Promise<WorkspaceView> {
   const { data } = await aicApi.post<WorkspaceView>(
     `${BASE}/workspace/${workspaceId}/query/${encodeURIComponent(queryId)}/search`,
@@ -147,6 +174,9 @@ export async function searchQuery(
           k: advanced.k ?? null,
           top: advanced.top ?? null,
           allow_nmt: advanced.allowNmt ?? false,
+          trake_prior_weight: advanced.trakePriorWeight ?? 0,
+          trake_fusion: advanced.trakeFusion ?? "additive",
+          max_slots_per_video: advanced.maxSlotsPerVideo ?? null,
         }
       : { advanced: false },
   );
@@ -197,6 +227,8 @@ export type ReviewKind =
   | "exclude"
   | "trake_event"
   | "suggestion"
+  | "manual_injection"
+  | "within_video_search"
   | "reset";
 
 export interface ReviewSaveArgs {
@@ -338,13 +370,14 @@ export async function packWorkspace(
 
 /** The message an axios failure is actually carrying, or a readable fallback. */
 export function apiErrorMessage(err: unknown): string {
-  const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data
-    ?.detail;
+  const detail = (err as { response?: { data?: { detail?: unknown } } })
+    ?.response?.data?.detail;
   if (typeof detail === "string" && detail) return detail;
   if (Array.isArray(detail) && detail.length > 0) {
     // FastAPI validation errors arrive as a list of {loc, msg, type}.
     const first = detail[0] as { msg?: string; loc?: unknown[] };
-    if (first?.msg) return `${(first.loc ?? []).slice(1).join(".")}: ${first.msg}`;
+    if (first?.msg)
+      return `${(first.loc ?? []).slice(1).join(".")}: ${first.msg}`;
   }
   if (isOffline(err)) {
     return (

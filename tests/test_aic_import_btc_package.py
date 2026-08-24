@@ -20,7 +20,7 @@ from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scripts.aic_import_btc_package import main  # noqa: E402
+from scripts.aic_import_btc_package import build_rows, main  # noqa: E402
 
 
 class ImportBtcPackageTests(unittest.TestCase):
@@ -39,7 +39,7 @@ class ImportBtcPackageTests(unittest.TestCase):
         # off the sha256-of-raw-bytes assertion below.
         (self.source / name).write_text(text, encoding="utf-8", newline="")
 
-    def _run(self, source: Path | None = None) -> int:
+    def _run(self, source: Path | None = None, *extra: str) -> int:
         argv = [
             "aic_import_btc_package.py",
             str(source if source is not None else self.source),
@@ -47,6 +47,7 @@ class ImportBtcPackageTests(unittest.TestCase):
             str(self.out_queries),
             "--out-manifest",
             str(self.out_manifest),
+            *extra,
         ]
         original, sys.argv = sys.argv, argv
         try:
@@ -84,7 +85,10 @@ class ImportBtcPackageTests(unittest.TestCase):
         self.assertEqual(
             queries["query-p1-4-trake"]["events_vi"], ["bat dau", "giua chung", "ket thuc"]
         )
-        self.assertEqual(manifest["query-p1-4-trake"]["n_events"], 3)
+        trake = manifest["query-p1-4-trake"]
+        self.assertEqual(trake["observed_n_events"], 3)
+        self.assertIsNone(trake["n_events"])
+        self.assertEqual(trake["n_events_status"], "unresolved")
 
     def test_query_id_equals_the_btc_filename_stem(self) -> None:
         """Load-bearing for --query-files: the importer must not invent a
@@ -157,6 +161,75 @@ class ImportBtcPackageTests(unittest.TestCase):
         self.assertEqual(self._run(), 0)
         row = self._read_jsonl(self.out_queries)[0]
         self.assertEqual(row["source_sha256"], hashlib.sha256(text.encode("utf-8")).hexdigest())
+        self.assertEqual(row["query_vi"], text)
+
+    def test_translate_populates_every_query_and_trake_event_without_changing_vi(self) -> None:
+        kis = "một mô tả  có hai khoảng trắng\n"
+        trake = "Bối cảnh gốc.\nE1 con lân xoay\nE2: dùi chạm kẻng\n"
+        self._write("query-p1-1-kis.txt", kis)
+        self._write("query-p1-2-trake.txt", trake)
+
+        calls: list[list[str]] = []
+
+        def fake_translate(texts: list[str]) -> list[str]:
+            calls.append(list(texts))
+            return [f"EN::{text.strip()}" for text in texts]
+
+        rows = build_rows(self.source, translator=fake_translate)
+        by_id = {row["id"]: row for row in rows}
+
+        self.assertEqual(len(calls), 1, "the model should load/run as one batch")
+        self.assertEqual(by_id["query-p1-1-kis"]["query_vi"], kis)
+        self.assertTrue(by_id["query-p1-1-kis"]["query_en"])
+        self.assertEqual(
+            by_id["query-p1-2-trake"]["events_vi"],
+            [
+                "con lân xoay",
+                "dùi chạm kẻng",
+            ],
+        )
+        self.assertEqual(
+            by_id["query-p1-2-trake"]["events_en"],
+            [
+                "EN::con lân xoay",
+                "EN::dùi chạm kẻng",
+            ],
+        )
+
+    def test_context_event_decision_updates_queries_and_manifest_together(self) -> None:
+        self._write(
+            "query-p1-16-trake.txt",
+            "Bối cảnh mở đầu.\nE1: một.\nE2: hai.\nE3: ba.\n",
+        )
+
+        self.assertEqual(
+            self._run(
+                None,
+                "--resolve-n-events",
+                "query-p1-16-trake=4",
+                "--context-is-event",
+                "query-p1-16-trake",
+            ),
+            0,
+        )
+
+        query = self._read_jsonl(self.out_queries)[0]
+        manifest = self._read_jsonl(self.out_manifest)[0]
+        self.assertTrue(query["context_is_event"])
+        self.assertEqual(query["event_labels"], ["E1", "E2", "E3"])
+        self.assertEqual(query["events_vi"], ["Bối cảnh mở đầu.", "một.", "hai.", "ba."])
+        self.assertTrue(manifest["context_is_event"])
+        self.assertEqual(manifest["observed_n_events"], 3)
+        self.assertEqual(manifest["n_events"], 4)
+
+        translated = build_rows(
+            self.source,
+            translator=lambda texts: [f"EN::{text.strip()}" for text in texts],
+            context_event_query_ids={"query-p1-16-trake"},
+        )[0]
+        self.assertEqual(translated["context_en"], "EN::Bối cảnh mở đầu.")
+        self.assertEqual(translated["events_en"][0], translated["context_en"])
+        self.assertEqual(len(translated["events_en"]), 4)
 
 
 if __name__ == "__main__":

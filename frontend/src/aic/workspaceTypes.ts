@@ -64,7 +64,15 @@ export interface SearchMeta {
   warnings?: string[];
   searched_at?: string;
   profile?: RetrievalProfile;
-  profile_used?: { arms: string[]; k: number; top: number; allow_nmt: boolean };
+  profile_used?: {
+    arms: string[];
+    k: number;
+    top: number;
+    allow_nmt: boolean;
+    trake_prior_weight?: number;
+    trake_fusion?: "additive" | "rrf";
+    max_slots_per_video?: number | null;
+  };
   /** The ranking came from something other than the round's baseline profile. */
   non_standard?: boolean;
   failed_at?: string;
@@ -110,7 +118,10 @@ export interface QueryView {
   search_text_vi: string;
   search_text_en: string;
   events: string[];
+  events_en?: string[];
   n_events: number | null;
+  normalized_query_sha256?: string;
+  duplicate_of?: string;
   source_filename: string;
   created_at: string;
   updated_at: string;
@@ -143,6 +154,7 @@ export interface RetrievalProfile {
   k: number;
   top: number;
   allow_nmt: boolean;
+  max_slots_per_video?: number | null;
 }
 
 export interface RoundPolicy {

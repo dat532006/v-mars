@@ -18,10 +18,18 @@
  */
 
 import { useState } from "react";
-import { Badge, Banner, BlockedButton, Icon, Num, StateTag, Thumb } from "../components/ConsoleBits";
+import {
+  Badge,
+  Banner,
+  BlockedButton,
+  Icon,
+  Num,
+  StateTag,
+  Thumb,
+} from "../components/ConsoleBits";
 import { ICONS } from "../components/icons";
 import ReviewTable, { MachineTable } from "../components/ReviewTable";
-import { exportFrameId } from "../reviewFrame";
+import { exportFrameId, exportVideoId } from "../reviewFrame";
 import type { WorkspaceController } from "../useWorkspace";
 import type { QueryView } from "../workspaceTypes";
 
@@ -30,7 +38,14 @@ function ArmStrip({ query }: { query: QueryView }) {
   if (arms.length === 0) return null;
   const degraded = query.search_meta.degraded;
   return (
-    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+    <div
+      style={{
+        display: "flex",
+        gap: 8,
+        alignItems: "center",
+        flexWrap: "wrap",
+      }}
+    >
       {arms.map((arm) => (
         <span
           key={arm.name}
@@ -40,17 +55,26 @@ function ArmStrip({ query }: { query: QueryView }) {
           {!arm.ok && <span className="aic-dot" />}
           <span className="mono">{arm.name}</span>
           <span style={{ color: "var(--color-neutral-500)" }}>
-            {arm.ok ? `${arm.slots} slot · ${arm.elapsed_ms} ms` : arm.error.slice(0, 60)}
+            {arm.ok
+              ? `${arm.slots} slot · ${arm.elapsed_ms} ms`
+              : arm.error.slice(0, 60)}
           </span>
         </span>
       ))}
       {degraded && (
-        <span className="aic-chip aic-chip-blocked" title="at least one arm failed">
+        <span
+          className="aic-chip aic-chip-blocked"
+          title="at least one arm failed"
+        >
           <span className="aic-dot" />
-          DEGRADED — fused từ {arms.filter((a) => a.ok).length}/{arms.length} arm
+          DEGRADED — fused từ {arms.filter((a) => a.ok).length}/{arms.length}{" "}
+          arm
         </span>
       )}
-      <span style={{ fontSize: 11, color: "var(--color-neutral-500)" }} className="mono">
+      <span
+        style={{ fontSize: 11, color: "var(--color-neutral-500)" }}
+        className="mono"
+      >
         {query.search_meta.elapsed_ms ?? 0} ms · snapshot{" "}
         {(query.search_meta.snapshot_id ?? "").slice(0, 12)}…
       </span>
@@ -58,12 +82,18 @@ function ArmStrip({ query }: { query: QueryView }) {
   );
 }
 
-function QaPanel({ ctrl, query }: { ctrl: WorkspaceController; query: QueryView }) {
+function QaPanel({
+  ctrl,
+  query,
+}: {
+  ctrl: WorkspaceController;
+  query: QueryView;
+}) {
   const [draft, setDraft] = useState(query.answer);
   const rows = query.slots.filter((s) => !s.removed);
   const rank1 = rows[0];
   const identity = rank1
-    ? `${rank1.video_id} / ${exportFrameId(rank1)}`
+    ? `${exportVideoId(rank1)} / ${exportFrameId(rank1)}`
     : "chưa có rank 1";
   const confirmation = query.answer_confirmation;
 
@@ -72,12 +102,19 @@ function QaPanel({ ctrl, query }: { ctrl: WorkspaceController; query: QueryView 
       <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="aic-card-title">Đáp án</div>
-          <div style={{ fontSize: 12, color: "var(--color-neutral-400)", marginBottom: 8 }}>
+          <div
+            style={{
+              fontSize: 12,
+              color: "var(--color-neutral-400)",
+              marginBottom: 8,
+            }}
+          >
             {query.btc_source_text}
           </div>
           <div className="aic-field">
             <label htmlFor="aic-answer">
-              Tối đa 100 ký tự · <span className="mono">{draft.length}/100</span>
+              Tối đa 100 ký tự ·{" "}
+              <span className="mono">{draft.length}/100</span>
             </label>
             <input
               id="aic-answer"
@@ -86,11 +123,19 @@ function QaPanel({ ctrl, query }: { ctrl: WorkspaceController; query: QueryView 
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onBlur={() => {
-                if (draft !== query.answer) void ctrl.setAnswer(query.query_id, { answer: draft });
+                if (draft !== query.answer)
+                  void ctrl.setAnswer(query.query_id, { answer: draft });
               }}
             />
           </div>
-          <div style={{ display: "flex", gap: 8, marginTop: 8, alignItems: "center" }}>
+          <div
+            style={{
+              display: "flex",
+              gap: 8,
+              marginTop: 8,
+              alignItems: "center",
+            }}
+          >
             <BlockedButton
               variant="primary"
               small
@@ -102,7 +147,10 @@ function QaPanel({ ctrl, query }: { ctrl: WorkspaceController; query: QueryView 
                     : ""
               }
               onClick={() =>
-                void ctrl.setAnswer(query.query_id, { answer: draft, confirm: true })
+                void ctrl.setAnswer(query.query_id, {
+                  answer: draft,
+                  confirm: true,
+                })
               }
               title="bind this answer to rank 1's (video_id, frame_id) and the locked snapshot"
             >
@@ -135,15 +183,18 @@ function QaPanel({ ctrl, query }: { ctrl: WorkspaceController; query: QueryView 
         <Banner>
           <div>
             <strong>Q&amp;A_STALE</strong> — {query.qa_message}
-            <div style={{ marginTop: 4, color: "var(--color-neutral-400)" }} className="mono">
+            <div
+              style={{ marginTop: 4, color: "var(--color-neutral-400)" }}
+              className="mono"
+            >
               đã xác nhận: {confirmation.video_id} / {confirmation.frame_id} ·{" "}
               {confirmation.confirmed_at}
               <br />
               hiện tại: {identity}
             </div>
             <div style={{ marginTop: 4, color: "var(--color-neutral-400)" }}>
-              Identity là <strong>cặp</strong> — hai video khác nhau vẫn có thể cùng số frame,
-              nên chỉ so frame_id sẽ coi đây là hợp lệ.
+              Identity là <strong>cặp</strong> — hai video khác nhau vẫn có thể
+              cùng số frame, nên chỉ so frame_id sẽ coi đây là hợp lệ.
             </div>
           </div>
         </Banner>
@@ -161,11 +212,21 @@ function TrakePanel({ query }: { query: QueryView }) {
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
         <span className="aic-card-title">TRAKE</span>
         <span className="aic-tag aic-tag-accent mono">n_events = {width}</span>
-        <span className="mono" style={{ fontSize: 11, color: "var(--color-neutral-500)" }}>
+        <span
+          className="mono"
+          style={{ fontSize: 11, color: "var(--color-neutral-500)" }}
+        >
           {complete}/{rows.length} dòng đủ tuple
         </span>
       </div>
-      <ol style={{ margin: 0, paddingLeft: 20, fontSize: 12, color: "var(--color-neutral-400)" }}>
+      <ol
+        style={{
+          margin: 0,
+          paddingLeft: 20,
+          fontSize: 12,
+          color: "var(--color-neutral-400)",
+        }}
+      >
         {query.events.map((event, i) => (
           <li key={i}>
             <span className="mono" style={{ color: "var(--color-accent-300)" }}>
@@ -182,15 +243,17 @@ function TrakePanel({ query }: { query: QueryView }) {
               <div key={i}>{problem}</div>
             ))}
             <div style={{ marginTop: 4, color: "var(--color-neutral-400)" }}>
-              Số frame ≠ <span className="mono">n_events</span> là <strong>error</strong>, không
-              phải warning: một dòng sai cardinality làm cả query bằng 0.
+              Số frame ≠ <span className="mono">n_events</span> là{" "}
+              <strong>error</strong>, không phải warning: một dòng sai
+              cardinality làm cả query bằng 0.
             </div>
           </div>
         </Banner>
       ) : (
         <Banner tone="quiet">
-          Mọi dòng mang đúng {width} frame. Chọn một dòng rồi dùng ô <span className="mono">E1…E{width}</span>{" "}
-          trong drawer để sửa từng khoảnh khắc.
+          Mọi dòng mang đúng {width} frame. Chọn một dòng rồi dùng ô{" "}
+          <span className="mono">E1…E{width}</span> trong drawer để sửa từng
+          khoảnh khắc.
         </Banner>
       )}
     </div>
@@ -213,10 +276,17 @@ function TrakePanel({ query }: { query: QueryView }) {
  * live NMT, which is why typing is the default path and NMT is behind the
  * advanced door.
  */
-function SearchTextCard({ ctrl, query }: { ctrl: WorkspaceController; query: QueryView }) {
+function SearchTextCard({
+  ctrl,
+  query,
+}: {
+  ctrl: WorkspaceController;
+  query: QueryView;
+}) {
   const [vi, setVi] = useState(query.search_text_vi);
   const [en, setEn] = useState(query.search_text_en);
   const [events, setEvents] = useState(query.events.join("\n"));
+  const [eventsEn, setEventsEn] = useState((query.events_en ?? []).join("\n"));
   const [saved, setSaved] = useState("");
 
   const key = `${query.query_id}|${query.updated_at}`;
@@ -226,16 +296,25 @@ function SearchTextCard({ ctrl, query }: { ctrl: WorkspaceController; query: Que
     setVi(query.search_text_vi);
     setEn(query.search_text_en);
     setEvents(query.events.join("\n"));
+    setEventsEn((query.events_en ?? []).join("\n"));
   }
 
   const eventLines = events
     .split("\n")
-    .map((line) => line.replace(/^\s*E\d+\s*:\s*/i, "").trim())
+    .map((line) => line.replace(/^\s*E\d+\s*:?\s*/i, "").trim())
+    .filter((line) => line !== "");
+  const eventLinesEn = eventsEn
+    .split("\n")
+    .map((line) => line.replace(/^\s*E\d+\s*:?\s*/i, "").trim())
     .filter((line) => line !== "");
   const dirty =
     vi !== query.search_text_vi ||
     en !== query.search_text_en ||
-    (query.query_type === "trake" && eventLines.join("\n") !== query.events.join("\n"));
+    (query.query_type === "trake" &&
+      eventLines.join("\n") !== query.events.join("\n"));
+  const eventsEnDirty =
+    query.query_type === "trake" &&
+    eventLinesEn.join("\n") !== (query.events_en ?? []).join("\n");
 
   const armsNeedingEnglish = (query.search_meta.arms ?? []).filter(
     (arm) => !arm.ok && /english/i.test(arm.error),
@@ -261,21 +340,44 @@ function SearchTextCard({ ctrl, query }: { ctrl: WorkspaceController; query: Que
           />
         </div>
         {query.query_type === "trake" ? (
-          <div className="aic-field" style={{ flex: "1 1 320px", minWidth: 260 }}>
-            <label htmlFor="aic-sev">
-              Sự kiện · <span className="mono">n_events = {eventLines.length}</span>
-            </label>
-            <textarea
-              id="aic-sev"
-              className="aic-input"
-              rows={3}
-              value={events}
-              onChange={(e) => setEvents(e.target.value)}
-              placeholder="E1: …&#10;E2: …"
-            />
-          </div>
+          <>
+            <div
+              className="aic-field"
+              style={{ flex: "1 1 320px", minWidth: 260 }}
+            >
+              <label htmlFor="aic-sev">
+                Sự kiện VI ·{" "}
+                <span className="mono">n_events = {eventLines.length}</span>
+              </label>
+              <textarea
+                id="aic-sev"
+                className="aic-input"
+                rows={3}
+                value={events}
+                onChange={(e) => setEvents(e.target.value)}
+                placeholder="E1 …&#10;E2 …"
+              />
+            </div>
+            <div
+              className="aic-field"
+              style={{ flex: "1 1 320px", minWidth: 260 }}
+            >
+              <label htmlFor="aic-seven">Sự kiện EN · cùng số dòng</label>
+              <textarea
+                id="aic-seven"
+                className="aic-input"
+                rows={3}
+                value={eventsEn}
+                onChange={(e) => setEventsEn(e.target.value)}
+                placeholder="E1 the first moment…&#10;E2 …"
+              />
+            </div>
+          </>
         ) : (
-          <div className="aic-field" style={{ flex: "1 1 320px", minWidth: 260 }}>
+          <div
+            className="aic-field"
+            style={{ flex: "1 1 320px", minWidth: 260 }}
+          >
             <label htmlFor="aic-sen">
               Search EN — arm1 và arm2 tìm trên vector tiếng Anh
             </label>
@@ -290,32 +392,54 @@ function SearchTextCard({ ctrl, query }: { ctrl: WorkspaceController; query: Que
           </div>
         )}
       </div>
-      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+      <div
+        style={{
+          display: "flex",
+          gap: 8,
+          alignItems: "center",
+          flexWrap: "wrap",
+        }}
+      >
         <BlockedButton
           variant={dirty ? "primary" : "secondary"}
-          blockedReason={dirty ? "" : "nothing has changed"}
+          blockedReason={
+            eventLinesEn.length > 0 && eventLinesEn.length !== eventLines.length
+              ? "events EN must have the same number of lines as events VI"
+              : dirty || eventsEnDirty
+                ? ""
+                : "nothing has changed"
+          }
           onClick={() => {
             void ctrl
               .updateQuery(query.query_id, {
                 searchTextVi: vi,
                 searchTextEn: en,
                 events: query.query_type === "trake" ? eventLines : undefined,
+                eventsEn:
+                  query.query_type === "trake" ? eventLinesEn : undefined,
               })
-              .then((next) => setSaved(next ? "đã lưu — Search lại để dùng text mới" : ""));
+              .then((next) =>
+                setSaved(next ? "đã lưu — Search lại để dùng text mới" : ""),
+              );
           }}
         >
           Lưu text
         </BlockedButton>
         {saved && (
-          <span style={{ fontSize: 11, color: "var(--color-neutral-400)" }}>{saved}</span>
-        )}
-        {armsNeedingEnglish > 0 && !en.trim() && query.query_type !== "trake" && (
-          <span style={{ fontSize: 11, color: "var(--color-accent-200)" }}>
-            {armsNeedingEnglish} arm bỏ qua lần chạy vừa rồi vì không có tiếng Anh. Profile của
-            vòng tắt NMT: gõ tiếng Anh vào đây rồi Search lại — hoặc nạp sẵn cache dịch phía
-            server. Bật NMT là đi lệch profile, và ranking sẽ mang badge NON-STANDARD.
+          <span style={{ fontSize: 11, color: "var(--color-neutral-400)" }}>
+            {saved}
           </span>
         )}
+        {armsNeedingEnglish > 0 &&
+          !en.trim() &&
+          query.query_type !== "trake" && (
+            <span style={{ fontSize: 11, color: "var(--color-accent-200)" }}>
+              {armsNeedingEnglish} arm bỏ qua lần chạy vừa rồi vì không có tiếng
+              Anh. Profile của vòng tắt NMT: gõ tiếng Anh vào đây rồi Search lại
+              — hoặc nạp sẵn cache dịch phía server. Bật NMT là đi lệch profile,
+              và ranking sẽ mang badge NON-STANDARD.
+            </span>
+          )}
       </div>
     </div>
   );
@@ -326,7 +450,11 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
   const [reason, setReason] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [advK, setAdvK] = useState(3);
-
+  const [trakePriorWeight, setTrakePriorWeight] = useState(0);
+  const [trakeFusion, setTrakeFusion] = useState<"additive" | "rrf">(
+    "additive",
+  );
+  const [maxSlotsPerVideo, setMaxSlotsPerVideo] = useState("");
 
   if (!view) return null;
   if (!selected) {
@@ -340,17 +468,48 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
   const query = selected;
   const results = query.search_meta.results ?? [];
   const degraded = query.state === "machine_result_degraded";
+  const duplicateSource = query.duplicate_of
+    ? view.queries.find(
+        (candidate) => candidate.query_id === query.duplicate_of,
+      )
+    : undefined;
 
   // --- before the lock -----------------------------------------------------
   if (!query.locked) {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <div className="aic-card">
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <span className="mono aic-tag aic-tag-neutral">{query.query_id}</span>
-            <span className="aic-tag aic-tag-accent">{query.query_type.toUpperCase()}</span>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              flexWrap: "wrap",
+            }}
+          >
+            <span className="mono aic-tag aic-tag-neutral">
+              {query.query_id}
+            </span>
+            <span className="aic-tag aic-tag-accent">
+              {query.query_type.toUpperCase()}
+            </span>
             <StateTag state={query.state} />
             <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
+              {duplicateSource?.human_review_confirmed && (
+                <BlockedButton
+                  variant="secondary"
+                  blockedReason=""
+                  onClick={() =>
+                    void ctrl.copyDuplicateReview(
+                      query.query_id,
+                      duplicateSource.query_id,
+                    )
+                  }
+                  title="copy the reviewed ordering; this query still needs its own REVIEWED confirmation"
+                >
+                  Dùng thứ tự đã duyệt từ {duplicateSource.query_id}
+                </BlockedButton>
+              )}
               <BlockedButton
                 variant={degraded ? "secondary" : "primary"}
                 blockedReason=""
@@ -387,15 +546,79 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
                   onChange={(e) => setAdvK(Number(e.target.value) || 3)}
                 />
               </div>
+              {query.query_type === "trake" && (
+                <>
+                  <div className="aic-field" style={{ width: 130 }}>
+                    <label htmlFor="aic-trake-weight">Metadata weight</label>
+                    <input
+                      id="aic-trake-weight"
+                      className="aic-input mono"
+                      type="number"
+                      min={0}
+                      step={0.01}
+                      value={trakePriorWeight}
+                      onChange={(e) =>
+                        setTrakePriorWeight(
+                          Math.max(0, Number(e.target.value) || 0),
+                        )
+                      }
+                    />
+                  </div>
+                  <div className="aic-field" style={{ width: 120 }}>
+                    <label htmlFor="aic-trake-fusion">Stage-1 fusion</label>
+                    <select
+                      id="aic-trake-fusion"
+                      className="aic-input mono"
+                      value={trakeFusion}
+                      onChange={(e) =>
+                        setTrakeFusion(e.target.value as "additive" | "rrf")
+                      }
+                    >
+                      <option value="additive">additive</option>
+                      <option value="rrf">rrf</option>
+                    </select>
+                  </div>
+                </>
+              )}
+              {query.query_type !== "trake" && (
+                <div className="aic-field" style={{ width: 150 }}>
+                  <label htmlFor="aic-video-cap">Cap/video (experiment)</label>
+                  <input
+                    id="aic-video-cap"
+                    className="aic-input mono"
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={maxSlotsPerVideo}
+                    onChange={(e) => setMaxSlotsPerVideo(e.target.value)}
+                    placeholder="off"
+                    title="unbenchmarked Lane B experiment; blank preserves production baseline"
+                  />
+                </div>
+              )}
               <BlockedButton
                 blockedReason=""
-                onClick={() => void ctrl.search(query.query_id, { k: advK })}
+                onClick={() =>
+                  void ctrl.search(query.query_id, {
+                    k: advK,
+                    trakePriorWeight,
+                    trakeFusion,
+                    maxSlotsPerVideo:
+                      query.query_type !== "trake" && maxSlotsPerVideo
+                        ? Math.max(
+                            1,
+                            Math.min(100, Number(maxSlotsPerVideo) || 1),
+                          )
+                        : null,
+                  })
+                }
                 title="the resulting ranking carries NON-STANDARD everywhere and can never enter an official pack"
               >
                 Search (NON-STANDARD)
               </BlockedButton>
               <span style={{ fontSize: 11, color: "var(--color-accent-200)" }}>
-                Ranking sinh ra sẽ mang badge NON-STANDARD ở mọi màn và trong ledger.
+                Ranking sinh ra sẽ mang badge NON-STANDARD ở mọi màn và trong
+                ledger.
               </span>
             </div>
           )}
@@ -414,15 +637,25 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
 
         {results.length > 0 && (
           <>
-            <div className="aic-card" style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <div
+              className="aic-card"
+              style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
+            >
               {degraded ? (
                 <>
                   <span className="aic-chip aic-chip-blocked">
                     <span className="aic-dot" /> LOCK BỊ CHẶN
                   </span>
-                  <span style={{ fontSize: 12, color: "var(--color-neutral-300)", flex: 1 }}>
-                    Ranking này fuse từ một lần chạy thiếu arm. Một câu trả lời official không
-                    dựng trên một lần retrieval chưa chạy xong — Search lại.
+                  <span
+                    style={{
+                      fontSize: 12,
+                      color: "var(--color-neutral-300)",
+                      flex: 1,
+                    }}
+                  >
+                    Ranking này fuse từ một lần chạy thiếu arm. Một câu trả lời
+                    official không dựng trên một lần retrieval chưa chạy xong —
+                    Search lại.
                   </span>
                   <BlockedButton
                     variant="primary"
@@ -446,16 +679,23 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
                 </>
               ) : (
                 <>
-                  <span style={{ fontSize: 12, color: "var(--color-neutral-300)", flex: 1 }}>
-                    Đóng băng kết quả máy trước khi con người chạm vào. Sau LOCK, Search bị khoá
-                    cho query này.
+                  <span
+                    style={{
+                      fontSize: 12,
+                      color: "var(--color-neutral-300)",
+                      flex: 1,
+                    }}
+                  >
+                    Đóng băng kết quả máy trước khi con người chạm vào. Sau
+                    LOCK, Search bị khoá cho query này.
                   </span>
                   <BlockedButton
                     variant="primary"
                     blockedReason=""
                     onClick={() => void ctrl.lock(query)}
                   >
-                    <Icon path={ICONS.lock} size={13} /> Machine LOCK · {results.length} slot
+                    <Icon path={ICONS.lock} size={13} /> Machine LOCK ·{" "}
+                    {results.length} slot
                   </BlockedButton>
                 </>
               )}
@@ -474,10 +714,17 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div
         className="aic-card"
-        style={{ flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" }}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 10,
+          flexWrap: "wrap",
+        }}
       >
         <span className="mono aic-tag aic-tag-neutral">{query.query_id}</span>
-        <span className="aic-tag aic-tag-accent">{query.query_type.toUpperCase()}</span>
+        <span className="aic-tag aic-tag-accent">
+          {query.query_type.toUpperCase()}
+        </span>
         <StateTag state={query.state} />
         {query.badges.map((badge) => (
           <Badge key={badge} label={badge} />
@@ -496,29 +743,37 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
         >
           {query.btc_source_text}
         </span>
-        <span className="mono" style={{ fontSize: 11, color: "var(--color-neutral-500)" }}>
-          {ctrl.exportable.length} slot · sắp lại {ctrl.reorderedCount} · approved{" "}
-          {ctrl.approvals.approved} (original {ctrl.approvals.bySource.original} · centring{" "}
+        <span
+          className="mono"
+          style={{ fontSize: 11, color: "var(--color-neutral-500)" }}
+        >
+          {ctrl.exportable.length} slot · sắp lại {ctrl.reorderedCount} ·
+          approved {ctrl.approvals.approved} (original{" "}
+          {ctrl.approvals.bySource.original} · centring{" "}
           {ctrl.approvals.bySource.center_suggestion} · group{" "}
           {ctrl.approvals.bySource.group_reassignment} · decoded{" "}
-          {ctrl.approvals.bySource.decoded_manual}) · suggested {ctrl.approvals.suggested} · ảnh{" "}
-          {ctrl.imagesAvailable}/{ctrl.slots.length}
+          {ctrl.approvals.bySource.decoded_manual} · mapped{" "}
+          {ctrl.approvals.bySource.manual_injection +
+            ctrl.approvals.bySource.within_video_search}
+          ) · suggested {ctrl.approvals.suggested} · ảnh {ctrl.imagesAvailable}/
+          {ctrl.slots.length}
         </span>
-        {query.human_review_confirmed && query.updated_at > query.review_confirmed_at && (
-          <span
-            className="aic-tag aic-tag-outline"
-            title={
-              "confirmed at " +
-              query.review_confirmed_at +
-              ", last edited at " +
-              query.updated_at +
-              " — the confirmation stands because no gate went red, but it was given " +
-              "about the list as it was then"
-            }
-          >
-            có thay đổi sau khi duyệt
-          </span>
-        )}
+        {query.human_review_confirmed &&
+          query.updated_at > query.review_confirmed_at && (
+            <span
+              className="aic-tag aic-tag-outline"
+              title={
+                "confirmed at " +
+                query.review_confirmed_at +
+                ", last edited at " +
+                query.updated_at +
+                " — the confirmation stands because no gate went red, but it was given " +
+                "about the list as it was then"
+              }
+            >
+              có thay đổi sau khi duyệt
+            </span>
+          )}
         <BlockedButton
           variant={query.human_review_confirmed ? "secondary" : "primary"}
           blockedReason={
@@ -531,7 +786,11 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
                 : ""
           }
           onClick={() =>
-            void ctrl.confirmReview(query.query_id, !query.human_review_confirmed, reason)
+            void ctrl.confirmReview(
+              query.query_id,
+              !query.human_review_confirmed,
+              reason,
+            )
           }
           title={
             query.human_review_confirmed
@@ -539,7 +798,9 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
               : "no edit is required first: a query the engine got right is confirmed, not fiddled with"
           }
         >
-          {query.human_review_confirmed ? "Bỏ đánh dấu REVIEWED" : "Đánh dấu REVIEWED"}
+          {query.human_review_confirmed
+            ? "Bỏ đánh dấu REVIEWED"
+            : "Đánh dấu REVIEWED"}
         </BlockedButton>
         <BlockedButton
           blockedReason={
@@ -574,8 +835,9 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
 
       {ctrl.mappedOnly === null && (
         <Banner>
-          <strong>MANIFEST AUTHORITY UNKNOWN</strong> — server chưa trả được round policy. Hành
-          động decoded bị tắt và official Freeze/Pack bị chặn cho tới khi đọc được.
+          <strong>MANIFEST AUTHORITY UNKNOWN</strong> — server chưa trả được
+          round policy. Hành động decoded bị tắt và official Freeze/Pack bị chặn
+          cho tới khi đọc được.
         </Banner>
       )}
 
@@ -605,6 +867,8 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
 
       <div className="aic-card" style={{ padding: 0 }}>
         <ReviewTable
+          workspaceId={view.workspace_id}
+          queryId={query.query_id}
           slots={ctrl.slots}
           focus={ctrl.focus}
           thumbWidth={ctrl.thumbWidth}
@@ -614,13 +878,17 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
           onMoveToRank={(index, rank) => ctrl.move(index, rank)}
           onToggleRemoved={ctrl.toggleRemoved}
           onApproveOriginal={(index) => ctrl.approve(index, "original")}
-          onApproveSuggested={(index) => ctrl.approve(index, "center_suggestion")}
+          onApproveSuggested={(index) =>
+            ctrl.approve(index, "center_suggestion")
+          }
           onApproveGroupFrame={(index, frameId) =>
             ctrl.approve(index, "group_reassignment", frameId)
           }
           onPickDecoded={(index, frameId, eventIndex) =>
             ctrl.setSlotFrame(index, frameId, eventIndex)
           }
+          onInjectMapped={ctrl.injectMapped}
+          onApproveWithinVideo={ctrl.approveWithinVideo}
           onUnapprove={ctrl.unapproveSlot}
           onReason={setReason}
         />

@@ -36,8 +36,10 @@ from backend.aic.console import ensure_utf8_console  # noqa: E402
 
 ensure_utf8_console()
 
+from backend.aic.official import sha256_file  # noqa: E402
 from backend.aic.scoring import KISAnswer  # noqa: E402
 from backend.aic.submission import export_answers_aic_ranked_csv  # noqa: E402
+from scripts.aic_eval_common import effective_env, git_state  # noqa: E402
 
 DEFAULT_BASE = "http://127.0.0.1:8010"
 
@@ -85,6 +87,17 @@ def main() -> int:
     parser.add_argument("--top", type=int, default=100)
     parser.add_argument("--limit", type=int, default=0, help="0 = all queries")
     parser.add_argument("--allow-nmt", action="store_true")
+    parser.add_argument(
+        "--max-slots-per-video",
+        type=int,
+        default=0,
+        help="experimental global cap; 0 preserves the production baseline",
+    )
+    parser.add_argument(
+        "--chunking-profile",
+        choices=["baseline", "all_mean", "max_max_mean", "mean_off_mean"],
+        help="experimental per-arm profile; does not promote the service default",
+    )
     parser.add_argument("--tag", default="fused")
     args = parser.parse_args()
 
@@ -132,6 +145,8 @@ def main() -> int:
                 "k": args.k,
                 "top": args.top,
                 "allow_nmt": args.allow_nmt,
+                "chunking_profile": args.chunking_profile,
+                "max_slots_per_video": args.max_slots_per_video or None,
             },
         )
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
@@ -168,13 +183,23 @@ def main() -> int:
     for r in records:
         by_source.setdefault(r["translation_source"], []).append(r["client_ms"])
 
+    git_commit, git_dirty = git_state()
     summary = {
+        # Provenance, so a service run can be used as a cross-check of the
+        # offline production-order transform rather than just as a latency
+        # number. Without these a CSV from here is unattributable.
+        "git_commit": git_commit,
+        "git_dirty": git_dirty,
+        "argv": sys.argv,
+        "env": effective_env(),
         "base_url": args.base,
         "queries": len(records),
         "arms": arms,
         "k": args.k,
         "top": args.top,
         "allow_nmt": args.allow_nmt,
+        "chunking_profile": args.chunking_profile,
+        "max_slots_per_video": args.max_slots_per_video or None,
         "started_at": datetime.fromtimestamp(started_all_epoch, tz=timezone.utc).isoformat(
             timespec="milliseconds"
         ),
@@ -196,6 +221,12 @@ def main() -> int:
         },
         "degraded_queries": [r["query_id"] for r in records if r["degraded"]],
         "output_csv": str(csv_path),
+        "output_csv_sha256": sha256_file(csv_path),
+        "inputs": {
+            name: sha256_file(Path(value))
+            for name, value in (("queries", args.queries), ("english", args.english))
+            if value and Path(value).is_file()
+        },
     }
     (out_dir / f"latency_{args.tag}.json").write_text(
         json.dumps({"summary": summary, "per_query": records}, ensure_ascii=False, indent=2),

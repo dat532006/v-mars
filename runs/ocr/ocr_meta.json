@@ -1,0 +1,56 @@
+{
+  "created_at": "2026-08-23T03:23:26.883858+00:00",
+  "engine": "paddleocr+vietocr",
+  "recognizer_strategy": "cascade",
+  "device": "cuda:0",
+  "argv": [
+    "scripts/aic_ocr_handoff.py",
+    "--output-dir",
+    "runs/ocr",
+    "--finalize-only"
+  ],
+  "params": {
+    "frames_dir": "data/keyframes",
+    "metadata_dir": "data/map-keyframes-aic25-b1/map-keyframes",
+    "min_confidence": 0.3,
+    "upscale": 2.0,
+    "batch_size": 16,
+    "recognizer": "cascade",
+    "priority_batches": [],
+    "gpu_dll_dirs": []
+  },
+  "git_commit": "156e938d88224f61ee27c99f99bffe546cb728bd",
+  "git_dirty": false,
+  "versions": {
+    "python": "3.11.9",
+    "torch": "2.11.0+cu128",
+    "paddle": "2.6.2",
+    "paddleocr": "2.10.0",
+    "vietocr": null,
+    "cv2": "5.0.0"
+  },
+  "schema": {
+    "video_id": "str",
+    "n": "int, BTC keyframe ordinal",
+    "frame_idx": "int, original video frame index",
+    "text": "str, concatenated OCR text; empty allowed",
+    "conf": "mean confidence across retained OCR boxes; null allowed",
+    "n_boxes": "number of retained OCR boxes"
+  },
+  "manifest_schema": {
+    "bytes_after": "size of ocr_keyframes.jsonl once this video's rows are durable"
+  },
+  "videos_available": 873,
+  "videos_completed": 873,
+  "total_expected_keyframes": 177321,
+  "total_got": 177321,
+  "total_nonempty": 164625,
+  "total_errors": 0,
+  "ocr_seconds_all_runs": 35557.41,
+  "elapsed_this_run_sec": 0.0,
+  "complete": true,
+  "sha256": {
+    "ocr_keyframes.jsonl": "afee009ca0b5c8014a1942025eda52101ab5e5bb88d1850285cbc836f92e0b24",
+    "ocr_manifest.jsonl": "1a17c56a52d2a9ddb0def717aeb4eff7dbaaec2685f1d77d03b2978e751f93e8"
+  }
+}

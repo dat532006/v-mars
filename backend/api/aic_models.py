@@ -12,12 +12,18 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from backend.aic.ocr_provenance import (
+    canonical_ocr_evidence,
+    canonical_ocr_provenance,
+    ocr_provenance_digest,
+)
 from backend.aic.submission import SAFE_QUERY_ID_RE
 
 QueryType = Literal["kis", "qa", "trake"]
 ChunkingMode = Literal["off", "mean", "max"]
+ChunkingProfile = Literal["baseline", "all_mean", "max_max_mean", "mean_off_mean"]
 
 #: Ceiling on a TRAKE query's event count. ``depth_plan`` degenerates to depth 1
 #: per event past ~6 moments (2^7 > 100 tuples), so a larger N is a typo.
@@ -56,6 +62,8 @@ class AicSearchRequest(BaseModel):
     k: int = 3
     top: int = 100
     chunking: ChunkingMode | None = None
+    #: Experimental per-arm variants. Never changes ``DEFAULT_ARMS``.
+    chunking_profile: ChunkingProfile | None = None
     #: Opt-in live translation. Off by default: on this CPU it costs ~11.5 s and
     #: would silently turn a 1 s interactive search into a 13 s one.
     allow_nmt: bool = False
@@ -64,10 +72,23 @@ class AicSearchRequest(BaseModel):
     #: input from KIS/Q&A and runs the two-stage pipeline in
     #: ``scripts/aic_trake.py`` rather than the three-arm fusion.
     events: list[str] = Field(default_factory=list, max_length=MAX_TRAKE_EVENTS)
+    #: Explicit language variants for TRAKE. ``events`` remains the legacy,
+    #: language-unspecified path; a workspace/importer should use these fields.
+    events_vi: list[str] = Field(default_factory=list, max_length=MAX_TRAKE_EVENTS)
+    events_en: list[str] = Field(default_factory=list, max_length=MAX_TRAKE_EVENTS)
+    trake_prior_weight: float = Field(0.0, ge=0.0, le=10.0)
+    trake_fusion: Literal["additive", "rrf"] = "additive"
+    #: Experimental global cap. ``None`` preserves the production baseline;
+    #: any value marks a workspace search NON-STANDARD and needs Lane B proof
+    #: before promotion.
+    max_slots_per_video: int | None = Field(None, ge=1, le=MAX_SLOTS)
+    #: Opt-in T3.2 experiment. False preserves the production baseline and
+    #: does not even load the OCR artifact. Promotion remains benchmark-gated.
+    experimental_ocr: bool = False
     #: TRAKE only: the frame count each answer row must have (from the manifest).
     n_events: int | None = Field(None, ge=1, le=MAX_TRAKE_EVENTS)
 
-    @field_validator("events")
+    @field_validator("events", "events_vi", "events_en")
     @classmethod
     def _events_are_bounded(cls, value: list[str]) -> list[str]:
         for text in value:
@@ -86,18 +107,34 @@ class AicSearchRequest(BaseModel):
 
     @model_validator(mode="after")
     def _trake_needs_events(self) -> AicSearchRequest:
+        if self.chunking is not None and self.chunking_profile is not None:
+            raise ValueError("chunking and chunking_profile are mutually exclusive")
         if self.query_type != "trake":
-            if self.events:
-                raise ValueError("events is only meaningful for query_type='trake'")
+            if self.events or self.events_vi or self.events_en:
+                raise ValueError("event fields are only meaningful for query_type='trake'")
+            if self.trake_prior_weight or self.trake_fusion != "additive":
+                raise ValueError("TRAKE knobs are only meaningful for query_type='trake'")
             return self
-        events = [e for e in self.events if e.strip()]
-        if len(events) < 2:
+        if self.max_slots_per_video is not None:
+            raise ValueError("max_slots_per_video is only meaningful for KIS/Q&A")
+        if self.experimental_ocr:
+            raise ValueError("experimental_ocr is only meaningful for KIS/Q&A")
+        variants = [
+            [e for e in values if e.strip()]
+            for values in (self.events, self.events_vi, self.events_en)
+            if values
+        ]
+        counts = {len(values) for values in variants}
+        if len(counts) > 1:
+            raise ValueError("events, events_vi and events_en must have the same length")
+        count = next(iter(counts), 0)
+        if count < 2:
             raise ValueError("a TRAKE query needs at least 2 event descriptions, in order")
-        if len(events) > MAX_TRAKE_EVENTS:
-            raise ValueError(f"{len(events)} events exceeds the {MAX_TRAKE_EVENTS}-event ceiling")
-        if self.n_events is not None and self.n_events != len(events):
+        if count > MAX_TRAKE_EVENTS:
+            raise ValueError(f"{count} events exceeds the {MAX_TRAKE_EVENTS}-event ceiling")
+        if self.n_events is not None and self.n_events != count:
             raise ValueError(
-                f"n_events={self.n_events} but {len(events)} event description(s) were given"
+                f"n_events={self.n_events} but {count} event description(s) were given"
             )
         return self
 
@@ -130,6 +167,66 @@ class AicArmStatus(BaseModel):
     chunking: str = "off"
     error: str = ""
     warnings: list[str] = Field(default_factory=list)
+
+
+class AicOcrProvenance(BaseModel):
+    """Run-level OCR identity for an opt-in T3.2 search."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ocr_enabled: bool
+    ocr_gate_reason: str
+    ocr_gate_config: str
+    ocr_detector_version: str
+    ocr_artifact_sha256: str
+    ocr_schema_version: int | None
+    ocr_artifact_complete: bool
+    ocr_score_config: str
+
+    @model_validator(mode="after")
+    def _valid_contract(self) -> AicOcrProvenance:
+        canonical_ocr_provenance(self.model_dump())
+        return self
+
+
+class AicOcrEvidenceOccurrence(BaseModel):
+    """One source ``(video_id, n)`` contributing to a final candidate."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_video_id: str
+    source_n: int
+    resolved_frame_idx: int
+    ocr_rank: int
+    ocr_score: float
+    ocr_score_contribution: float
+    ocr_text: str
+    ocr_conf: float | None
+    ocr_n_boxes: int
+    selected_for_candidate_score: bool
+
+
+class AicOcrEvidence(BaseModel):
+    """Canonical one-to-many OCR evidence frozen with the machine answer."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_version: Literal[2]
+    candidate_video_id: str
+    candidate_frame_idx: int
+    visual_score: float
+    ocr_score: float
+    ocr_score_contribution: float
+    ocr_text: str
+    ocr_conf: float | None
+    ocr_n_boxes: int
+    ocr_provenance_digest: str
+    occurrences: list[AicOcrEvidenceOccurrence]
+
+    @model_validator(mode="after")
+    def _valid_contract(self) -> AicOcrEvidence:
+        canonical_ocr_evidence(self.model_dump())
+        return self
 
 
 class AicResultItem(BaseModel):
@@ -176,6 +273,8 @@ class AicResultItem(BaseModel):
     center_suggested_pts_time: float | None = None
     center_suggested_keyframe_url: str = ""
     center_suggested_keyframe_path: str = ""
+    #: Present only when the opt-in OCR channel contributed this identity.
+    ocr_evidence: AicOcrEvidence | None = None
 
 
 class AicSearchResponse(BaseModel):
@@ -196,6 +295,71 @@ class AicSearchResponse(BaseModel):
     elapsed_ms: int
     arms: list[AicArmStatus] = Field(default_factory=list)
     results: list[AicResultItem] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    #: Present only for an activated OCR gate or its explicit degraded state.
+    ocr_provenance: AicOcrProvenance | None = None
+
+    @model_validator(mode="after")
+    def _ocr_evidence_matches_run(self) -> AicSearchResponse:
+        evidence_present = any(item.ocr_evidence is not None for item in self.results)
+        if evidence_present and (
+            self.ocr_provenance is None
+            or not self.ocr_provenance.ocr_enabled
+            or not self.ocr_provenance.ocr_artifact_complete
+        ):
+            raise ValueError("OCR result evidence requires an enabled, complete OCR provenance")
+        if evidence_present and self.ocr_provenance is not None:
+            expected_digest = ocr_provenance_digest(self.ocr_provenance.model_dump())
+            if any(
+                item.ocr_evidence is not None
+                and item.ocr_evidence.ocr_provenance_digest != expected_digest
+                for item in self.results
+            ):
+                raise ValueError("OCR result evidence does not match run-level provenance")
+        return self
+
+
+class AicWithinVideoRequest(BaseModel):
+    """POST /api/aic/search-in-video.
+
+    Query text is resolved from the named workspace/query on the server.  The
+    client supplies identity, not an unbound string that could be searched and
+    then written into some other query's review ledger.
+    """
+
+    workspace_id: str = Field(..., min_length=1, max_length=128)
+    query_id: str = Field(..., min_length=1, max_length=MAX_QUERY_ID_CHARS)
+    video_id: str = Field(..., min_length=1, max_length=64)
+    arm: str = Field("", max_length=64)
+    mode: Literal["semantic"] = "semantic"
+    chunking: ChunkingMode | None = None
+    allow_nmt: bool = False
+
+
+class AicWithinVideoItem(AicResultItem):
+    """One official keyframe from the selected video's complete timeline."""
+
+    official_mapped: Literal[True] = True
+    image_identity: str
+    provenance: Literal["official_corpus_keyframe"] = "official_corpus_keyframe"
+
+
+class AicWithinVideoResponse(BaseModel):
+    workspace_id: str
+    query_id: str
+    query_type: QueryType
+    video_id: str
+    mode: Literal["semantic"] = "semantic"
+    query_vi: str
+    query_en: str
+    vector_text: str
+    vector_lang: str
+    translation_source: str
+    arm: str
+    corpus_dir: str
+    candidate_count: int
+    elapsed_ms: int
+    results: list[AicWithinVideoItem] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
 
 

@@ -25,24 +25,29 @@
  * unchanged. `machine` is what they are derived *from*, and is never written.
  */
 
-import type { AicResultItem, OperatorSlot } from "./types";
+import type { AicOcrEvidence, AicResultItem, OperatorSlot } from "./types";
 
 /** Where an approved frame came from. Provenance of the *decision*, not of the image. */
 export type ApprovalSource =
   | "original"
   | "center_suggestion"
   | "group_reassignment"
-  | "decoded_manual";
+  | "decoded_manual"
+  | "manual_injection"
+  | "within_video_search";
 
 export const APPROVAL_SOURCES: ApprovalSource[] = [
   "original",
   "center_suggestion",
   "group_reassignment",
   "decoded_manual",
+  "manual_injection",
+  "within_video_search",
 ];
 
 /** The engine's answer for one slot, frozen at pin time. */
 export interface MachineFrame {
+  videoId?: string;
   frameId: number;
   frameIds: number[];
   n: number | null;
@@ -50,6 +55,8 @@ export interface MachineFrame {
   keyframeUrl: string;
   keyframePath: string;
   keyframeAvailable: boolean;
+  /** Immutable evidence copied from the server result, never authored here. */
+  ocrEvidence?: AicOcrEvidence | null;
 }
 
 /** Keyframe metadata for a frame the caller has already looked up. */
@@ -89,6 +96,13 @@ export function exportFrameId(slot: OperatorSlot): number {
   return slot.frame_id;
 }
 
+/** The video half of the active submission identity. */
+export function exportVideoId(slot: OperatorSlot): string {
+  if (slot.approvedVideoId) return slot.approvedVideoId;
+  if (slot.machine?.videoId) return slot.machine.videoId;
+  return slot.video_id;
+}
+
 /**
  * Turn a locked ranking into review slots. The one place `machine` is written.
  *
@@ -106,6 +120,7 @@ export function loadMachineSlots(results: AicResultItem[]): OperatorSlot[] {
     originalRank: r.rank,
     removed: false,
     machine: {
+      videoId: r.video_id,
       frameId: r.frame_id,
       frameIds: [...r.frame_ids],
       n: r.n,
@@ -113,6 +128,7 @@ export function loadMachineSlots(results: AicResultItem[]): OperatorSlot[] {
       keyframeUrl: r.keyframe_url,
       keyframePath: r.keyframe_path,
       keyframeAvailable: r.keyframe_available,
+      ocrEvidence: r.ocr_evidence ?? null,
     },
     // The server offers the centring proposal with the ranking, so the slot
     // carries it from the moment it is locked — no second request, and nothing
@@ -129,6 +145,7 @@ export function loadMachineSlots(results: AicResultItem[]): OperatorSlot[] {
             keyframePath: r.center_suggested_keyframe_path ?? "",
           },
     approvedFrameId: null,
+    approvedVideoId: null,
     approvalSource: null,
     collisionGroupId: null,
   }));
@@ -180,23 +197,31 @@ function withApproval(
   frameId: number | null,
   source: ApprovalSource | null,
   meta?: FrameMeta,
+  videoId?: string,
 ): OperatorSlot {
   const approved = frameId;
   const active = approved ?? machine.frameId;
   const isMachine = active === machine.frameId;
   const frameIds =
-    machine.frameIds.length > 1 ? [active, ...machine.frameIds.slice(1)] : [active];
+    machine.frameIds.length > 1
+      ? [active, ...machine.frameIds.slice(1)]
+      : [active];
   return {
     ...slot,
     approvedFrameId: approved,
+    approvedVideoId: approved == null ? null : (videoId ?? machine.videoId),
     approvalSource: approved == null ? null : source,
     frame_id: active,
     frame_ids: frameIds,
     n: isMachine ? machine.n : (meta?.n ?? null),
     pts_time: isMachine ? machine.ptsTime : (meta?.ptsTime ?? null),
     keyframe_url: isMachine ? machine.keyframeUrl : (meta?.keyframeUrl ?? ""),
-    keyframe_path: isMachine ? machine.keyframePath : (meta?.keyframePath ?? ""),
-    keyframe_available: isMachine ? machine.keyframeAvailable : Boolean(meta?.keyframeUrl),
+    keyframe_path: isMachine
+      ? machine.keyframePath
+      : (meta?.keyframePath ?? ""),
+    keyframe_available: isMachine
+      ? machine.keyframeAvailable
+      : Boolean(meta?.keyframeUrl),
   };
 }
 
@@ -215,7 +240,10 @@ function replace(
 }
 
 /** "The engine was right." Approves the machine frame explicitly. */
-export function approveOriginal(slots: OperatorSlot[], index: number): OperatorSlot[] {
+export function approveOriginal(
+  slots: OperatorSlot[],
+  index: number,
+): OperatorSlot[] {
   return replace(slots, index, (slot, machine) =>
     withApproval(slot, machine, machine.frameId, "original"),
   );
@@ -271,9 +299,55 @@ export function approveDecodedFrame(
   );
 }
 
+/** Approve an official mapped identity a human previewed. */
+export function approveMappedFrame(
+  slots: OperatorSlot[],
+  index: number,
+  videoId: string,
+  frameId: number,
+  meta: FrameMeta,
+  source: "manual_injection" | "within_video_search",
+): OperatorSlot[] {
+  if (!videoId || !Number.isInteger(frameId) || frameId < 0) return slots;
+  return replace(slots, index, (slot, machine) =>
+    withApproval(slot, machine, frameId, source, meta, videoId),
+  );
+}
+
+/** Insert a previewed mapped identity and preserve the locked list size. */
+export function injectMappedFrame(
+  slots: OperatorSlot[],
+  destination: number,
+  videoId: string,
+  frameId: number,
+  meta: FrameMeta,
+): OperatorSlot[] {
+  if (slots.length === 0 || destination < 0 || destination >= slots.length)
+    return slots;
+  if (slots.some((slot) => slot.frame_ids.length > 1)) return slots;
+  const carrier = slots[slots.length - 1];
+  const approved = approveMappedFrame(
+    [carrier],
+    0,
+    videoId,
+    frameId,
+    meta,
+    "manual_injection",
+  )[0];
+  if (approved === carrier) return slots;
+  const next = slots.slice(0, -1);
+  next.splice(destination, 0, approved);
+  return next;
+}
+
 /** Withdraw an approval. The machine frame comes back, with its own metadata. */
-export function unapprove(slots: OperatorSlot[], index: number): OperatorSlot[] {
-  return replace(slots, index, (slot, machine) => withApproval(slot, machine, null, null));
+export function unapprove(
+  slots: OperatorSlot[],
+  index: number,
+): OperatorSlot[] {
+  return replace(slots, index, (slot, machine) =>
+    withApproval(slot, machine, null, null),
+  );
 }
 
 /** How many slots a person has ruled on, by source. Header material. */
@@ -287,6 +361,8 @@ export function approvalCounts(slots: OperatorSlot[]): {
     center_suggestion: 0,
     group_reassignment: 0,
     decoded_manual: 0,
+    manual_injection: 0,
+    within_video_search: 0,
   };
   let approved = 0;
   let suggested = 0;
@@ -305,7 +381,10 @@ export function approvalCounts(slots: OperatorSlot[]): {
  * The report writes `rank` as a string and the slot holds a number, so the
  * conversion happens here rather than at four call sites.
  */
-export function centerMovesFor(report: unknown, queryId: string): Map<number, CenterMove> {
+export function centerMovesFor(
+  report: unknown,
+  queryId: string,
+): Map<number, CenterMove> {
   const out = new Map<number, CenterMove>();
   if (report === null || typeof report !== "object") return out;
   const moves = (report as { moves?: unknown }).moves;
@@ -317,7 +396,12 @@ export function centerMovesFor(report: unknown, queryId: string): Map<number, Ce
     const rank = Number(move.rank);
     const from = Number(move.from);
     const to = Number(move.to);
-    if (!Number.isInteger(rank) || !Number.isInteger(from) || !Number.isInteger(to)) continue;
+    if (
+      !Number.isInteger(rank) ||
+      !Number.isInteger(from) ||
+      !Number.isInteger(to)
+    )
+      continue;
     out.set(rank, { rank, videoId: String(move.video_id ?? ""), from, to });
   }
   return out;

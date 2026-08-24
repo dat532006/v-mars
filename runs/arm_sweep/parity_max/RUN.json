@@ -1,0 +1,35 @@
+{
+  "generated_utc": "2026-08-23T04:20:26+00:00",
+  "label": "arm3 · so400m-parity · chunking=max",
+  "benchmark": "D:\\V-mars\\v-mars\\data\\eval\\benchmark_r1.jsonl",
+  "questions": 25,
+  "top": 100,
+  "rrf_k": 3,
+  "chunking_override": "max",
+  "arms": [
+    {
+      "name": "arm3",
+      "corpus_dir": "data/aic_corpus_so400m_parity",
+      "encoder": "auto",
+      "query_source": "vi",
+      "lexical_source": "vi",
+      "query_chunking": "max",
+      "use_objects": false
+    }
+  ],
+  "arm_failures": [],
+  "elapsed_s": 25.3,
+  "argv": [
+    "scripts/aic_arm_raw.py",
+    "--arms",
+    "arm3",
+    "--chunking",
+    "max",
+    "--corpus-so400m",
+    "data/aic_corpus_so400m_parity",
+    "--out",
+    "runs/arm_sweep/parity_max",
+    "--label",
+    "arm3 · so400m-parity · chunking=max"
+  ]
+}

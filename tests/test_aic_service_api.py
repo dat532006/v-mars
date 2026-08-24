@@ -21,7 +21,14 @@ from backend.aic import keyframes, official, provenance
 from backend.aic.corpus import Corpus, CorpusRow, save_corpus
 from backend.aic.fusion import fuse_loaded, rrf, rrf_detailed
 from backend.aic.provenance import DECODE_LEDGER
-from backend.aic.service import AicSearchService, ArmSpec, TranslationUnavailable
+from backend.aic.service import (
+    DEFAULT_ARMS,
+    AicSearchService,
+    ArmSpec,
+    TranslationUnavailable,
+    arms_for_chunking_profile,
+    long_query_warning,
+)
 from backend.aic.snapshot import matches_identity, snapshot_id
 from backend.api import aic_routes
 
@@ -185,6 +192,22 @@ def test_search_fuses_both_arms_and_reports_provenance(service) -> None:
     assert outcome.fused[0].arms == ("arm1", "arm3")
 
 
+def test_per_video_cap_is_opt_in_backfilled_and_leaves_default_unchanged(service) -> None:
+    baseline = service.search(query_vi="người dẫn", query_en="anchor", top=10)
+    explicit_baseline = service.search(
+        query_vi="người dẫn", query_en="anchor", top=10, max_slots_per_video=None
+    )
+    capped = service.search(query_vi="người dẫn", query_en="anchor", top=10, max_slots_per_video=3)
+
+    assert [item.item for item in explicit_baseline.fused] == [item.item for item in baseline.fused]
+    counts: dict[str, int] = {}
+    for item in capped.fused:
+        counts[item.video_id] = counts.get(item.video_id, 0) + 1
+    assert counts and max(counts.values()) <= 3
+    assert len(capped.fused) == 6  # all two-video backfill available under this cap
+    assert any("NON-STANDARD experiment" in warning for warning in capped.warnings)
+
+
 def test_typed_english_never_touches_the_translator(service) -> None:
     outcome = service.search(query_vi="cau hoi", query_en="typed by the operator")
 
@@ -229,16 +252,79 @@ def test_arm_spec_rejects_an_invalid_chunking_mode(tiny_corpus_dir) -> None:
         ArmSpec(name="bad", corpus_dir=tiny_corpus_dir, query_chunking="nope")
 
 
-def test_frame_context_returns_ordered_temporal_neighbours(service) -> None:
+def test_long_query_warning_uses_actual_tokenizer_budget_not_word_count() -> None:
+    encoder = _StubEncoder()
+    encoder.max_content_tokens = 8
+    encoder.count_tokens = lambda text: 9 if text == "q5 short words" else 7
+
+    warning = long_query_warning("q5", "q5 short words", encoder)
+
+    assert warning is not None
+    assert "9 content tokens" in warning
+    assert "budget is 8" in warning
+    assert long_query_warning("short", "many " * 100, encoder) is None
+
+
+def test_chunking_profiles_construct_exact_variants_without_promoting_default() -> None:
+    expected = {
+        "baseline": ["off", "off", "mean"],
+        "all_mean": ["mean", "mean", "mean"],
+        "max_max_mean": ["max", "max", "mean"],
+        "mean_off_mean": ["mean", "off", "mean"],
+    }
+    original = [arm.query_chunking for arm in DEFAULT_ARMS]
+
+    for profile, modes in expected.items():
+        assert [
+            arm.query_chunking for arm in arms_for_chunking_profile(list(DEFAULT_ARMS), profile)
+        ] == modes
+
+    assert [arm.query_chunking for arm in DEFAULT_ARMS] == original == ["off", "off", "mean"]
+
+
+def test_frame_context_with_absent_root_is_hermetic(service, tmp_path, monkeypatch) -> None:
+    root = tmp_path / "absent-keyframes"
+    monkeypatch.setenv(keyframes.KEYFRAME_DIR_ENV, str(root))
+
     context = service.frame_context("L21_V001", 1250, neighbors=2)
 
     assert context["exact_match"] is True
     assert context["target"]["frame_id"] == 1250
     assert [n["n"] for n in context["neighbors"]] == [9, 10, 11, 12, 13]
     assert sum(1 for n in context["neighbors"] if n["is_target"]) == 1
-    # data/keyframes is absent in this checkout; the flag must say so rather
-    # than hand the UI a broken <img> src.
+    assert context["keyframes_dir_present"] is False
     assert context["target"]["keyframe_available"] is False
+    assert context["target"]["keyframe_url"] == ""
+
+
+def test_frame_context_with_present_root_but_absent_target_is_hermetic(
+    service, tmp_path, monkeypatch
+) -> None:
+    root = tmp_path / "empty-keyframes"
+    root.mkdir()
+    monkeypatch.setenv(keyframes.KEYFRAME_DIR_ENV, str(root))
+
+    context = service.frame_context("L21_V001", 1250, neighbors=0)
+
+    assert context["keyframes_dir_present"] is True
+    assert context["target"]["keyframe_available"] is False
+    assert context["target"]["keyframe_url"] == ""
+
+
+def test_frame_context_with_present_target_uses_the_same_dynamic_root(
+    service, tmp_path, monkeypatch
+) -> None:
+    root = tmp_path / "keyframes"
+    target = root / "L21_V001" / "011.jpg"
+    target.parent.mkdir(parents=True)
+    target.write_bytes(b"controlled fixture")
+    monkeypatch.setenv(keyframes.KEYFRAME_DIR_ENV, str(root))
+
+    context = service.frame_context("L21_V001", 1250, neighbors=0)
+
+    assert context["keyframes_dir_present"] is True
+    assert context["target"]["keyframe_available"] is True
+    assert context["target"]["keyframe_url"] == "/api/aic/keyframe/L21_V001/11"
 
 
 def test_frame_context_falls_back_to_the_nearest_keyframe(service) -> None:
@@ -246,6 +332,57 @@ def test_frame_context_falls_back_to_the_nearest_keyframe(service) -> None:
 
     assert context["exact_match"] is False
     assert context["target"]["frame_id"] == 1250
+
+
+def test_mapped_preview_snaps_timestamp_to_official_row(service) -> None:
+    preview = service.mapped_frame_preview("L21_V001", timestamp=10.4, neighbors=2)
+
+    assert preview["official_mapped"] is True
+    assert preview["requested_timestamp"] == 10.4
+    assert preview["snapped_keyframe_n"] == 11
+    assert preview["snapped_frame_idx"] == 1250
+    assert preview["snap_delta_seconds"] == 0.4
+    assert [row["n"] for row in preview["neighbors"]] == [9, 10, 11, 12, 13]
+
+
+def test_mapped_preview_accepts_ordinal_and_refuses_ambiguous_locator(service) -> None:
+    assert service.mapped_frame_preview("L21_V001", keyframe_n=3)["snapped_frame_idx"] == 1050
+    with pytest.raises(ValueError, match="exactly one"):
+        service.mapped_frame_preview("L21_V001", timestamp=1, frame_idx=1000)
+
+
+def test_mapped_preview_estimates_frame_locator_delta_from_official_mapping(service) -> None:
+    preview = service.mapped_frame_preview("L21_V001", frame_idx=1260)
+
+    assert preview["requested_timestamp"] == 10.4
+    assert preview["snapped_frame_idx"] == 1250
+    assert preview["snap_delta_seconds"] == 0.4
+
+
+def test_within_video_search_scores_every_official_row_not_global_survivors(service) -> None:
+    global_frames = {
+        int(item.frame_id)
+        for item in service.search(query_vi="người dẫn", query_en="anchor", top=5).fused
+        if item.video_id == "L21_V001"
+    }
+
+    outcome = service.search_within_video(
+        video_id="L21_V001",
+        query_vi="người dẫn",
+        query_en="anchor",
+        query_id="query-p1-2-kis",
+    )
+
+    assert len(outcome.candidates) == 30
+    assert {candidate.row.n for candidate in outcome.candidates} == set(range(1, 31))
+    assert all(candidate.row.video_id == "L21_V001" for candidate in outcome.candidates)
+    assert [candidate.score for candidate in outcome.candidates] == sorted(
+        (candidate.score for candidate in outcome.candidates), reverse=True
+    )
+    # The last official frame is absent from global top-5 but remains reachable
+    # inside the selected video's complete candidate set.
+    assert 1725 not in global_frames
+    assert any(candidate.row.frame_idx == 1725 for candidate in outcome.candidates)
 
 
 # --------------------------------------------------------------------------- #
@@ -261,6 +398,16 @@ def client(service):
     with TestClient(aic_app.app) as test_client:
         yield test_client
     aic_routes.set_service(None)
+
+
+def test_mapped_preview_endpoint_is_timestamp_first_and_mapped(client) -> None:
+    response = client.get("/api/aic/mapped-preview/L21_V001", params={"timestamp": "10.4"})
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["target"]["frame_id"] == 1250
+    assert data["official_mapped"] is True
+    assert client.get("/api/aic/mapped-preview/L21_V001").status_code == 422
 
 
 @pytest.fixture(autouse=True)
@@ -285,6 +432,52 @@ def test_search_endpoint_returns_ranked_slots_with_arm_contribution(client) -> N
     assert body["results"][0]["arm_ranks"] == {"arm1": 0, "arm3": 0}
     assert body["results"][0]["pts_time"] is not None
     assert body["translation_source"] == "typed"
+
+
+def test_search_endpoint_exposes_cap_only_when_explicitly_requested(client) -> None:
+    baseline = client.post(
+        "/api/aic/search",
+        json={"query_vi": "người dẫn", "query_en": "anchor", "top": 10},
+    ).json()
+    capped = client.post(
+        "/api/aic/search",
+        json={
+            "query_vi": "người dẫn",
+            "query_en": "anchor",
+            "top": 10,
+            "max_slots_per_video": 2,
+        },
+    ).json()
+
+    assert len(baseline["results"]) == 10
+    counts: dict[str, int] = {}
+    for item in capped["results"]:
+        counts[item["video_id"]] = counts.get(item["video_id"], 0) + 1
+    assert max(counts.values()) <= 2
+    assert any("NON-STANDARD experiment" in warning for warning in capped["warnings"])
+
+
+def test_search_endpoint_exposes_experimental_chunking_profile(client) -> None:
+    response = client.post(
+        "/api/aic/search",
+        json={
+            "query_vi": "mot hai ba bon nam sau bay tam chin",
+            "query_en": "one two three four five six seven eight nine",
+            "chunking_profile": "all_mean",
+            "top": 3,
+        },
+    )
+
+    assert response.status_code == 200, response.json()
+    assert {arm["chunking"] for arm in response.json()["arms"]} == {"mean"}
+
+
+def test_search_endpoint_refuses_two_chunking_controls(client) -> None:
+    response = client.post(
+        "/api/aic/search",
+        json={"query_en": "x", "chunking": "mean", "chunking_profile": "baseline"},
+    )
+    assert response.status_code == 422
 
 
 def test_search_endpoint_requires_some_query_text(client) -> None:
@@ -948,6 +1141,12 @@ def test_export_uses_btc_shipped_filenames_when_configured(client, tmp_path, mon
 def test_export_rejects_a_manifest_outside_the_repository(client, tmp_path, monkeypatch) -> None:
     """manifest_path is client-supplied; it must not be an arbitrary file read."""
     monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    # Keep the containment assertion hermetic even when the caller deliberately
+    # places pytest's basetemp under the checkout (as the Windows contest gate
+    # does to avoid unrelated system-TEMP permission/encoding failures).
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    monkeypatch.setattr(aic_routes, "REPO_ROOT", repo)
     outside = tmp_path / "elsewhere.jsonl"
     outside.write_text('{"query_id": "q1", "type": "kis"}', encoding="utf-8")
 
@@ -1875,6 +2074,69 @@ def test_trake_defaults_to_the_so400m_arm_not_whichever_arm_is_first(
     assert outcome.arm == "arm2", "TRAKE fell back to insertion order instead of the measured arm"
     # An explicit request still wins over the default.
     assert svc.trake_search(events=["a", "b"], arm_name="arm1").arm == "arm1"
+
+
+def test_trake_routes_en_vectors_and_original_vi_metadata(service, monkeypatch) -> None:
+    captured: dict = {}
+
+    def fake_run(events, encoder, corpus, by_video, **kwargs):
+        captured["events"] = list(events)
+        captured["kwargs"] = kwargs
+        return []
+
+    monkeypatch.setattr("scripts.aic_trake.run_trake_query", fake_run)
+    outcome = service.trake_search(
+        events_vi=["con lân xoay người", "dùi chạm kẻng đồng"],
+        events_en=["a lion dancer spins", "the mallet hits a bronze gong"],
+        arm_name="arm1",
+        prior_weight=0.05,
+        fusion="additive",
+    )
+
+    assert captured["events"] == [
+        "a lion dancer spins",
+        "the mallet hits a bronze gong",
+    ]
+    assert captured["kwargs"]["lexical_text"] == "con lân xoay người\ndùi chạm kẻng đồng"
+    assert captured["kwargs"]["media"] is service.media()
+    assert captured["kwargs"]["prior_weight"] == 0.05
+    assert captured["kwargs"]["fusion"] == "additive"
+    assert outcome.events == ["con lân xoay người", "dùi chạm kẻng đồng"]
+    assert outcome.vector_lang == "en"
+    assert outcome.translation_source == "typed"
+
+
+def test_trake_routes_vi_vectors_for_a_vi_arm(service, monkeypatch) -> None:
+    captured: dict = {}
+
+    def fake_run(events, encoder, corpus, by_video, **kwargs):
+        captured["events"] = list(events)
+        return []
+
+    monkeypatch.setattr("scripts.aic_trake.run_trake_query", fake_run)
+    outcome = service.trake_search(
+        events_vi=["con lân xoay người", "dùi chạm kẻng đồng"],
+        events_en=["a lion dancer spins", "the mallet hits a bronze gong"],
+        arm_name="arm3",
+    )
+
+    assert captured["events"] == ["con lân xoay người", "dùi chạm kẻng đồng"]
+    assert outcome.vector_lang == "vi"
+    assert outcome.translation_source == "original"
+
+
+def test_trake_en_arm_fails_closed_without_en_events_or_translation(client) -> None:
+    response = client.post(
+        "/api/aic/search",
+        json={
+            "query_id": "q160",
+            "query_type": "trake",
+            "events_vi": ["con lân xoay người", "dùi chạm kẻng đồng"],
+            "arms": ["arm1"],
+        },
+    )
+    assert response.status_code == 422
+    assert "provide events_en or enable NMT" in response.json()["detail"]
 
 
 def test_trake_falls_back_to_the_first_arm_when_the_default_is_absent(service) -> None:
