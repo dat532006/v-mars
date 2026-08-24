@@ -1,51 +1,64 @@
 # AIC Search V2 Phase 1B Human Decision Sheet — DRAFT — 2026-08-24
 
-> **DRAFT / ROUND_2_DETERMINISM_REMEDIATED / PENDING_INDEPENDENT_REREVIEW**
-> Human Review Round 1/2 directions đã được ghi bên dưới. Mọi checkbox `[ ]` còn lại là **FINAL_AUTHORITY_SIGNOFF**, chưa được pre-select và không tự động khóa authority.
+> **DRAFT / ROUND_3_CANONICAL_DETERMINISM_CLOSED / PENDING_FINAL_INDEPENDENT_REREVIEW**
+> Human Review Round 1/2/3 directions đã được ghi bên dưới. Mọi checkbox `[ ]` còn lại là **FINAL_AUTHORITY_SIGNOFF**, chưa được pre-select và không tự động khóa authority.
 
 ## Fast status
 
 ```text
 BASE_SHA=90455e5facc88c12bfc78d303391a628c57270c8
 ROUND1_AUTHORITY_HEAD=f1e77f90e272250699076308a73bfbdd52a92fd8
+ROUND2_AUTHORITY_HEAD=8ccc53096f6b7a5d3100d593c6ed1aca26183581
 HUMAN_REVIEW_ROUND_1_APPLIED=true
 HUMAN_REVIEW_ROUND_2_APPLIED=true
+HUMAN_REVIEW_ROUND_3_APPLIED=true
 CURRENT_YEAR_CORE_FIXTURE_COUNT=11
-SYNTHETIC_CONTRACT_FIXTURE_COUNT=10
+SYNTHETIC_CONTRACT_FIXTURE_COUNT=17
 SYNTHETIC_REPRESENTATION_EDGE_COUNT=5
 SYNTHETIC_VALIDATOR_EDGE_COUNT=1
-SYNTHETIC_RULE_EDGE_COUNT=4
+SYNTHETIC_RULE_EDGE_COUNT=8
+SYNTHETIC_INPUT_CONTRACT_EDGE_COUNT=3
 HISTORICAL_REFERENCE_FIXTURE_COUNT=6
 UNRESOLVED_FIXTURE_COUNT=11
 CURRENT_YEAR_COMPLETE_COUNT=6
 CURRENT_YEAR_PARTIAL_COUNT=5
 CURRENT_YEAR_RAW_ONLY_COUNT=0
-FINAL_FIXTURE_JSONL_SHA256=fcae8d1708be336cb6fc66a527a75e0b484f6c4545420c4e6e5765569778d996
+FINAL_FIXTURE_JSONL_SHA256=ae64fc7caa8ed59ffe2f29af5d911b92a537c41bfd86bd886f1770d0598bd509
+P1_CONSTRAINT_COLLISION_CLOSED=true
+P1_WARNING_SCOPE_CLOSED=true
+P1_INVALID_BASE_CONTRACT_CLOSED=true
+P1_ACCEPTANCE_MATRIX_CLOSED=true
+STATUS_DERIVATION_OPERATIONAL=true
+WARNING_REGISTRY_CLOSED=true
+CONSTRAINT_ORDERING_DETERMINISTIC=true
+V2_CANONICAL_SERIALIZATION_OPERATIONAL=true
+V2_DIGEST_DETERMINISTIC=true
+ACCEPTANCE_MATRIX_COMPLETE=true
 IMPLEMENTABILITY_GATE=true
-HUMAN_DECISION_COUNT=12
+HUMAN_DECISION_COUNT=19
 HUMAN_APPROVAL_COMPLETE=false
 PHASE_1B_AUTHORITY_LOCKED=false
 PHASE_1B_EXECUTABLE=false
 ```
 
 - **Tier A:** R1_NEW current-year candidates; individually reviewable nhưng chưa là GT/frozen.
-- **Tier B:** 5 representation edges + 1 validator-only edge + 4 parser-rule edges; tất cả `current_year_gt=false`.
+- **Tier B:** 5 representation edges + 1 validator-only edge + 8 parser-rule edges + 3 input-contract edges; tất cả `current_year_gt=false`.
 - **Tier C:** R1_OLD/R2_OLD/R3_OLD; `architecture_stress_test_only`, `current_year_gt=false`.
 
 ## A. Structural decisions
 
 | ID | Decision | Current deterministic candidate | HUMAN_REVIEW_HISTORY | FINAL_AUTHORITY_SIGNOFF |
 |---|---|---|---|---|
-| P1B-D001 | Envelope/version/raw-1 | V2 wrapper contains exact V1; raw-1 distinct | **APPROVE** | [ ] PENDING |
-| P1B-D002 | Status/`raw_only` | complete/partial/raw_only/failed; bool derived | **APPROVE** | [ ] PENDING |
+| P1B-D001 | Envelope/version/raw-1 | validated complete V1 preserves raw-1; valid failed maps to failed V2; invalid has no V2 | **R1 APPROVE; R3 INPUT CONTRACT CLOSED** | [ ] PENDING |
+| P1B-D002 | Status/`raw_only` | exact total derivation; invalid input has no V2 status; bool derived | **R1 APPROVE; R3 OPERATIONALIZED** | [ ] PENDING |
 | P1B-D003 | Parser scope/order | finite STEP 0-7 lexical/block grammar; no semantic boundary classifier | **R1 MODIFY; R2 DETERMINISM REMEDIATED** | [ ] PENDING |
 | P1B-D004 | `temporal_role` | closed roles + total observable priority table | **R1 APPROVE; R2 OPERATIONALIZED** | [ ] PENDING |
-| P1B-D005 | Constraints | closed temporal literals + exact authorized quantity occurrences | **R1 APPROVE; R2 OPERATIONALIZED** | [ ] PENDING |
+| P1B-D005 | Constraints | closed literals/quantity tuples; canonical overlap selection; IDs assigned after selection | **R1 APPROVE; R2 OPERATIONALIZED; R3 COLLISION CLOSED** | [ ] PENDING |
 | P1B-D006 | `parser_confidence` | closed `{rule_exact}`; not semantic probability | **APPROVE** | [ ] PENDING |
 | P1B-D007 | `required` | all emitted true; no optional/execution meaning | **APPROVE** | [ ] PENDING |
 | P1B-D008 | IDs/order/duplicates | sem-NNN source order; preserve different spans | **APPROVE** | [ ] PENDING |
-| P1B-D009 | Overlap | forbid v1; boundary equality allowed | **APPROVE** | [ ] PENDING |
-| P1B-D010 | Partial/failure | exact H001 `Trước đó` hard stop; prefix-only, no resume | **R1 MODIFY; R2 DETERMINISM REMEDIATED** | [ ] PENDING |
+| P1B-D009 | Overlap | extraction greedily prevents constraint overlap; low-level serialized overlap rejected | **R1 APPROVE; R3 CANONICALIZED** | [ ] PENDING |
+| P1B-D010 | Partial/failure | H001 hard stop/no resume; whole-source W002/W004 unaffected; valid failed V1 only serialized failed path | **R1 MODIFY; R2 REMEDIATED; R3 SCOPE CLOSED** | [ ] PENDING |
 | P1B-D011 | TRAKE context/E-label | query-type-gated precedence path; non-colon lines only; prologue unresolved; OLD colon historical | **R1 MODIFY; R2 DETERMINISM REMEDIATED** | [ ] PENDING |
 | P1B-D012 | Allowlist/promotion | pure modules/tests; promote only after re-review/lock | **APPROVE** | [ ] PENDING |
 
@@ -375,10 +388,19 @@ Synthetic rows không phải contest GT và không thuộc current-year parser a
 | P1B-E008 | H001 then later B001 | prefix clue only; no resume; canonical warnings | **ROUND_2_ADDED_RULE_EDGE** | [ ] PENDING |
 | P1B-E009 | terminal negation QA | two exact blocks; plan-level negation warning only | **ROUND_2_ADDED_RULE_EDGE** | [ ] PENDING |
 | P1B-E010 | duplicate/opposite-order warnings | dedupe logical set and serialize registry order | **ROUND_2_ADDED_RULE_EDGE** | [ ] PENDING |
+| P1B-E011 | overlapping `Ngay sau` / `sau đó` | only `next_marker/Ngay sau`; rejected overlap consumes no ID | **ROUND_3_ADDED_RULE_EDGE** | [ ] PENDING |
+| P1B-E012 | H001 then later `Không tính` | prefix only; W002 still emitted after hard stop | **ROUND_3_ADDED_RULE_EDGE** | [ ] PENDING |
+| P1B-E013 | wrong V1 digest | invalid input; typed `INVALID_BASE_PLAN`; no V2 bytes/digest | **ROUND_3_ADDED_INPUT_CONTRACT_EDGE** | [ ] PENDING |
+| P1B-E014 | complete V1 missing raw-1 | invalid input; typed `INVALID_BASE_PLAN`; no V2 bytes/digest | **ROUND_3_ADDED_INPUT_CONTRACT_EDGE** | [ ] PENDING |
+| P1B-E015 | valid failed V1 | deterministic failed/raw-only V2 with pinned digest | **ROUND_3_ADDED_INPUT_CONTRACT_EDGE** | [ ] PENDING |
+| P1B-E016 | `Sau đóX` + lowercase `sau đó` | no uppercase boundary/B001; one approved lowercase internal constraint | **ROUND_3_ADDED_RULE_EDGE** | [ ] PENDING |
+| P1B-E017 | non-whitespace terminator adjacency | period/exclamation not terminators; one whole-source clue | **ROUND_3_ADDED_RULE_EDGE** | [ ] PENDING |
 
 P1B-E006 machine-readable scope: `fixture_class=synthetic_contract_validator_edge`, `authority_scope=validator_contract_only`, `current_year_gt=false`.
 
-P1B-E007-E010 machine-readable scope: `fixture_class=synthetic_rule_contract_edge`, `authority_scope=parser_contract_only`, `current_year_gt=false`.
+P1B-E007-E012/E016-E017 machine-readable scope: `fixture_class=synthetic_rule_contract_edge`, `authority_scope=parser_contract_only`, `current_year_gt=false`.
+
+P1B-E013-E015 machine-readable scope: `fixture_class=synthetic_input_contract_edge`, `authority_scope=input_contract_only`, `current_year_gt=false`. E013/E014 explicitly expect no V2; E015 embeds exact valid failed V1 and exact failed V2.
 
 ## D. Historical-reference review — not current-year authority
 
@@ -444,7 +466,35 @@ Human-directed Round 2 decisions:
 4. Fix stale P1B-D007 wording to `ROUND_1_APPROVE / FINAL_LOCK_PENDING`.
 5. Fix Markdown table status-pipe ambiguity.
 
-## G. Final human sign-off
+## G. Human Review Round 3 — Canonical Determinism Closure
+
+| ID | Human Round-3 decision | Candidate implementation contract | FINAL_AUTHORITY_SIGNOFF |
+|---|---|---|---|
+| R3-D01 | canonical constraint overlap resolution | sort leftmost/longest/kind/operator/end/registry-index; greedy accept; assign IDs after collision | [ ] PENDING |
+| R3-D02 | whole-source warning pre-scan | W002/W004 inspect entire exact source, including suffix after future H001 hard stop | [ ] PENDING |
+| R3-D03 | invalid/tampered V1 | typed `INVALID_BASE_PLAN`; no V2 record, bytes or digest; no repair/passthrough | [ ] PENDING |
+| R3-D04 | valid failed V1 | exact failed base maps to deterministic failed/raw-only V2 with digest | [ ] PENDING |
+| R3-D05 | prefix/token boundaries | exact case + closed whitespace/punctuation boundaries; source-leading whitespace is not trimmed | [ ] PENDING |
+| R3-D06 | terminator edges | exact T1-T7 unit/separator/block outcomes locked | [ ] PENDING |
+| R3-D07 | material acceptance coverage | constraints, warnings, invalid base, prefix, terminator and canonical permutations all direct rows | [ ] PENDING |
+
+```text
+review_round=3
+previous_candidate_head=8ccc53096f6b7a5d3100d593c6ed1aca26183581
+constraint_match_selection=LOCKED
+whole_source_warning_scope=LOCKED
+invalid_vs_valid_failed_v1_contract=LOCKED
+status_derivation=OPERATIONAL
+v2_canonical_serialization_and_digest=OPERATIONAL
+acceptance_matrix=COMPLETE
+synthetic_edges_added=P1B-E011,P1B-E012,P1B-E013,P1B-E014,P1B-E015,P1B-E016,P1B-E017
+round_3_candidate_jsonl_sha256=ae64fc7caa8ed59ffe2f29af5d911b92a537c41bfd86bd886f1770d0598bd509
+final_authority_signoff=PENDING
+```
+
+R3-D01..R3-D07 record human directions only. `HUMAN_APPROVAL_COMPLETE=false`; no final lock or implementation authority is implied.
+
+## H. Final human sign-off
 
 Round 1 completion record:
 
@@ -455,11 +505,13 @@ Round 1 completion record:
 - [x] Round 1 candidate JSONL SHA recorded: `1d28e8d75e7bbfab0c44d7e73f8ae2ce196d7d6fe13dd94dfe800ae800a419e5`.
 - [x] Round 2 determinism directions and E007-E010 recorded.
 - [x] Round 2 candidate JSONL SHA recorded: `fcae8d1708be336cb6fc66a527a75e0b484f6c4545420c4e6e5765569778d996`.
+- [x] Round 3 canonical determinism directions and E011-E017 recorded.
+- [x] Round 3 candidate JSONL SHA recorded: `ae64fc7caa8ed59ffe2f29af5d911b92a537c41bfd86bd886f1770d0598bd509`.
 
 Final authority gates:
 
-- [ ] Independent reviewer confirms exact Round-2 JSONL SHA and deterministic grammar.
-- [ ] Independent authority re-review Round 2 is complete.
+- [ ] Final independent reviewer confirms exact Round-3 JSONL SHA and all four P1 closures.
+- [ ] Final independent authority re-review records P0=0/P1=0.
 - [ ] Human explicitly authorizes lock in a later action.
 
 Until all applicable steps complete:
