@@ -4,7 +4,7 @@
 > This document summarizes current state but does not override exact code,
 > pinned Git SHAs, frozen fixture hashes, approved authority, or test evidence.
 
-Last updated: `2026-08-25 02:07:29 +07:00`
+Last updated: `2026-08-25 02:33:52 +07:00`
 
 ## Authority hierarchy
 
@@ -24,9 +24,9 @@ LAST_COMPLETED_PHASE=PHASE_1C
 LAST_SELF_VALIDATED_PHASE=PHASE_1C
 LAST_INDEPENDENTLY_VERIFIED_PHASE=PHASE_1C
 
-CURRENT_ACTIVE_PHASE=PHASE_2A_GATE
+CURRENT_ACTIVE_PHASE=PHASE_2A_AUTHORITY
 NEXT_PLANNED_PHASE=PHASE_2A
-NEXT_ACTION=START_PHASE_2A_AUTHORITY_OR_IMPLEMENTATION_GATE
+NEXT_ACTION=HUMAN_REVIEW_PHASE_2A_BUDGET_AUTHORITY
 
 PHASE_1B_STATUS=VERIFIED
 
@@ -59,6 +59,26 @@ PHASE_1C_INDEPENDENTLY_VERIFIED=true
 READY_FOR_PHASE_1C_AUTHORITY_FREEZE=false
 READY_FOR_PHASE_1C_IMPLEMENTATION=false
 READY_FOR_PHASE_2A=true
+
+PHASE_2A_STATUS=AUTHORITY_DRAFT
+PHASE_2A_AUTHORITY_PACKET=docs/Plans/AIC_SearchV2_Phase2A_Authority_Packet_DRAFT_2026-08-25.md
+PHASE_2A_DECISION_SHEET=docs/Plans/AIC_SearchV2_Phase2A_Human_Decision_Sheet_DRAFT_2026-08-25.md
+PHASE_2A_CANDIDATE_FIXTURES=docs/Plans/AIC_SearchV2_Phase2A_Budget_Fixtures_CANDIDATE_2026-08-25.jsonl
+PHASE_2A_CANDIDATE_FIXTURES_SHA256=029b005690152b9c0580255cd1b9ab171feb1335b2d27006ea2a5ca413612346
+PHASE_2A_CANDIDATE_PROFILE_ID=P2A-PROFILE-SAFE-CANDIDATE-V1
+PHASE_2A_CANDIDATE_PROFILE_DIGEST=035b691e0b4e65f0b9db53217c1fb7d85d92572426ec928996de612ba8167756
+PHASE_2A_HUMAN_REVIEW_COMPLETE=false
+PHASE_2A_AUTHORITY_LOCKED=false
+PHASE_2A_IMPLEMENTATION_STARTED=false
+READY_FOR_PHASE_2A_IMPLEMENTATION=false
+
+PHASE0B_MEASUREMENT_AUTHORITY_PRESENT=false
+P95_LATENCY_CEILING_MS=UNRESOLVED
+PEAK_RSS_CEILING_MB=UNRESOLVED
+PHASE2B_RUNTIME_GO_BLOCKED_BY_MEASUREMENT_AUTHORITY=true
+PHASE2B_RUNTIME_GO_BLOCKED_BY_RESOURCE_CEILINGS=true
+PHASE_2B_IMPLEMENTATION_STARTED=false
+READY_FOR_PHASE_2B_RUNTIME_GO=false
 
 FINAL_INDEPENDENT_AUTHORITY_REVIEW_SKIPPED_BY_HUMAN=true
 ```
@@ -94,11 +114,35 @@ The Phase 1B implementation commit has parent `71d720601a2fda92433b31c7dafbe17fe
 | 1B | Lossless Semantic Structurer | DONE | Independent implementation review PASS | GO | VERIFIED |
 | 1C Authority | Capability-intent contract and candidate labels | DONE | Human locked | HUMAN LOCK | HUMAN_LOCKED |
 | 1C Implementation | Capability Intents | DONE | Independent implementation review PASS | GO | VERIFIED |
-| 2A | Execution Budget | NOT STARTED | — | — | NEXT |
+| 2A Authority | Execution Budget contract/profile | NOT STARTED | Draft ready for human review | PENDING | AUTHORITY_DRAFT |
+| 2A Implementation | Pure pre-execution planner | NOT STARTED | — | BLOCKED_BY_AUTHORITY | BLOCKED_BY_SEQUENCE |
 | 2B | Per-Clue Retrieval | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 | 3 | Candidate/Evidence Bundle | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 | 4 | Video Aggregation/Coarse Temporal | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 | 5 | Within-Video/Rematch | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
+
+## Phase 2A authority draft — 2026-08-25
+
+The docs-only draft proposes `execution-budget-schema-v1`,
+`execution-plan-schema-v1` and `execution-planner-v1`. It keeps raw baseline
+outside the supplemental per-clue budget, preserves all required clues, binds
+the exact Phase 1B/1C digests, authorizes the exact current visual arm order,
+treats OCR-B as one optional logical channel and preserves ASR as
+requested-unavailable with zero executable calls.
+
+Exact replay over R1_NEW accounted for 25 raw query identities, 24 unique
+semantic queries and 41 required semantic clues. The single candidate profile
+fits all current-year required visual/OCR work; 24 simulations are `complete`
+and q22 is `partial` solely because ASR execution authority is absent. The
+candidate JSONL contains one manifest, 25 current-year simulation rows and 30
+synthetic contract edges. It is not frozen GT or runtime authority.
+
+There is no exact-current Phase 0B measurement lock and no human-approved P95
+or RSS ceiling. These facts do not block human review of the pure Phase 2A
+schema, but they keep Phase 2B runtime GO blocked. Three requested master/
+architecture/gap source documents were read as exact SHA-pinned untracked
+primary bytes; they must be pinned or superseded before a future authority
+lock.
 
 ## Phase 1B implementation summary
 
@@ -361,14 +405,36 @@ These are intentional contract boundaries and are not evidence of an implementat
 
 Immediate next action in a new session:
 
-`START PHASE 2A AUTHORITY OR IMPLEMENTATION GATE`
+`HUMAN REVIEW PHASE 2A BUDGET AUTHORITY`
 
-Use the verified Phase 1C implementation and its independent report as the input
-to a separate Phase 2A authority or implementation gate. Phase 2A is not started
-by this checkpoint. Preserve advisory-only intents, the raw baseline, exact
-authority identities and the no-production-default-change boundary.
+Review P2A-D001..D030, every candidate profile number and all 25+30 candidate
+fixture rows. Pin or supersede the three untracked design-source byte identities.
+Either provide Phase0B/P95/RSS authority or explicitly retain both runtime
+blockers. Then freeze exact authority bytes and human-lock them in a separate
+action. Do not implement Phase 2A from this mutable draft.
 
 ## Change log
+
+### 2026-08-25 — Phase 2A execution-budget authority draft
+
+```text
+Base checkpoint=fec8c517513ac9b81f0ea40ffa885fa414486e4e
+State=AUTHORITY_DRAFT
+Budget schema=execution-budget-schema-v1
+Plan schema=execution-plan-schema-v1
+Planner=execution-planner-v1
+Candidate profile=P2A-PROFILE-SAFE-CANDIDATE-V1
+Candidate profile digest=035b691e0b4e65f0b9db53217c1fb7d85d92572426ec928996de612ba8167756
+Candidate JSONL SHA-256=029b005690152b9c0580255cd1b9ab171feb1335b2d27006ea2a5ca413612346
+Current-year=25 queries, 41 required clues, 24 complete, 1 partial, 0 raw_only, 0 refused
+Human review complete=false
+Authority locked=false
+Implementation started=false
+Ready for Phase 2A implementation=false
+Phase0B measurement authority present=false
+Ready for Phase 2B runtime GO=false
+Next=Human review Phase 2A budget authority
+```
 
 ### 2026-08-25 — Phase 1C independent implementation review
 
