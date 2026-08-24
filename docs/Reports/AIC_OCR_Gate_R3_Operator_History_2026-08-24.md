@@ -224,3 +224,25 @@ không chép nó vào `ocr_gate_adjudication_r3.jsonl`, không giao mục này c
 reviewer mới và không dùng nó để build silver. Packet r3 pristine vẫn ở commit
 `ad5ee26`; kết quả này giữ gate RED và yêu cầu retrieval remediation versioned
 tiếp theo thay vì ép q3 thành `GROUNDED`.
+
+## 10. User-directed update vào adjudication chính thức
+
+Theo yêu cầu trực tiếp sau observation ở mục 9, working adjudication r3 đã được
+điền với attribution `Lane A operator (user-directed, non-independent)`; đây
+không phải independent-human completion và không thay thế packet pristine ở
+commit `ad5ee26`:
+
+- q4: `GROUNDED`, rank 1 — `L22_V021`, n=110, frame=10871, 362,367 s;
+- q9: `GROUNDED`, rank 1 — `L21_V003`, n=252, frame=26220, 1048,8 s;
+- q15: `GROUNDED`, rank 1 — `L21_V006`, n=7, frame=561, 18,7 s;
+- q3: `UNRESOLVABLE` — không có complete match trong top-30;
+- q12: `UNRESOLVABLE` — không có correct keyframe trong top-30;
+- q17: `UNRESOLVABLE` — rank 4 đúng video `L22_V008`, nhưng n=63 tại 243,6 s
+  lệch correct moment nhiều giây;
+- q23: chưa adjudicate.
+
+`check` sau khi điền: exit 1, 3/7 `GROUNDED`, 3 `UNRESOLVABLE`, q23 trống.
+q4 và q15 còn RED vì selected window nằm trong naive-OCR window mà không có
+authority tương ứng; q9 không trùng naive window nhưng numeric `answer_text`
+chưa được cung cấp. Không build silver và không diễn giải snapshot này thành
+independent gate pass.
