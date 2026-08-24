@@ -166,19 +166,54 @@ def corpus_identity(corpus_dir: Path | str) -> dict:
     return record
 
 
-def provenance_record(argv: list[str], *, inputs: dict[str, Path], label: str = "") -> dict:
-    """``{git, env, argv, inputs{name: {path, sha256, bytes}}}`` for a run.
+def git_blob_sha256(path: Path | str, *, cwd: Path | None = None) -> str | None:
+    """sha256 of the **committed** bytes of ``path`` at HEAD, or ``None``.
 
-    Every input is hashed. A run that records its inputs by path alone can be
-    replayed against different bytes and report the same provenance.
+    The working-tree hash and the committed hash are different numbers whenever
+    a checkout applies EOL conversion, and only the second is a property of the
+    commit. Recording just the first produced a baseline whose ``inputs`` could
+    not be reproduced from the commit it pinned: the audit found two of three
+    inputs matching neither the blob at that commit nor a fresh checkout of it,
+    only the one stale working tree the run happened to execute in.
+
+    Recording both makes the discrepancy visible in the artifact instead of
+    leaving a later reader to discover it.
+    """
+    root = str(cwd or ROOT)
+    rel = Path(path).resolve().relative_to(Path(root).resolve()).as_posix()
+    try:
+        blob = subprocess.run(
+            ["git", "show", f"HEAD:{rel}"],
+            cwd=root,
+            capture_output=True,
+        )
+        if blob.returncode != 0:
+            return None
+        return hashlib.sha256(blob.stdout).hexdigest()
+    except (OSError, ValueError):
+        return None
+
+
+def provenance_record(argv: list[str], *, inputs: dict[str, Path], label: str = "") -> dict:
+    """``{git, env, argv, inputs{name: {path, sha256, blob_sha256, bytes}}}``.
+
+    Every input is hashed twice: ``sha256`` over the bytes actually read, and
+    ``blob_sha256`` over the committed bytes at HEAD. A run that records its
+    inputs by path alone can be replayed against different bytes and report the
+    same provenance; a run that records only the working-tree hash cannot be
+    reproduced from its own commit when EOL conversion is in play.
     """
     commit, dirty = git_state()
     hashed = {}
     for name, path in inputs.items():
         path = Path(path)
+        on_disk = sha256_file(path) if path.is_file() else None
+        blob = git_blob_sha256(path) if path.is_file() else None
         hashed[name] = {
             "path": path.as_posix(),
-            "sha256": sha256_file(path) if path.is_file() else None,
+            "sha256": on_disk,
+            "blob_sha256": blob,
+            "matches_commit": (blob is not None and on_disk == blob),
             "bytes": path.stat().st_size if path.is_file() else None,
         }
     return {

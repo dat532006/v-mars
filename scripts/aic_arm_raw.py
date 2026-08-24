@@ -55,6 +55,7 @@ from scripts.aic_eval_common import (  # noqa: E402
     DirtyTreeError,
     corpus_identity,
     effective_env,
+    git_blob_sha256,
     git_state,
     require_clean_tree,
     write_hashes_txt,
@@ -278,8 +279,22 @@ def main() -> int:
             for spec in {s.corpus_dir: s for s in specs}.values()
             if Path(spec.corpus_dir, "meta.json").exists()
         },
+        # Bytes-as-read and bytes-as-committed. They differ whenever a checkout
+        # applies EOL conversion, and only the second is reproducible from the
+        # commit this run pins -- recording just the first is what made an
+        # earlier baseline unverifiable from its own git_commit.
         "inputs": {
             name: sha256_file(path) for name, path in _run_inputs(args).items() if path.is_file()
+        },
+        "inputs_blob_sha256": {
+            name: git_blob_sha256(path)
+            for name, path in _run_inputs(args).items()
+            if path.is_file()
+        },
+        "inputs_match_commit": {
+            name: (git_blob_sha256(path) == sha256_file(path))
+            for name, path in _run_inputs(args).items()
+            if path.is_file()
         },
     }
     (out_dir / "RUN.json").write_text(
