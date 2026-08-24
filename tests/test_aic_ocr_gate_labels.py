@@ -22,13 +22,15 @@ SCRIPT = REPO_ROOT / "scripts" / "aic_ocr_gate_labels.py"
 EXIT_OK, EXIT_GATE_RED, EXIT_BLOCKED = 0, 1, 2
 
 PROTOCOL = {
-    "schema_version": 1,
+    "schema_version": 2,
     "seed": 4242,
     "query_ids": ["q-t1", "q-t2"],
-    "benchmark_path": "",  # filled in by setUp
-    "benchmark_sha256": "",
-    "ranked_path": "r.csv",
-    "ranked_sha256": "0" * 64,
+    "corpus_authority": "test-corpus",
+    "ranked_authority": "production_order",
+    "benchmark_path": "",  # every path/sha below is filled in by setUp, because
+    "benchmark_sha256": "",  # the validator now rehashes all of them
+    "ranked_path": "",
+    "ranked_sha256": "",
     "sheets": {},
     "evidence_kinds": [
         "rank_sheet",
@@ -37,8 +39,16 @@ PROTOCOL = {
         "media_info",
         "map_keyframes",
     ],
-    "excluded_inputs": [{"path": "runs/ocr/ocr_keyframes.jsonl", "sha256": None, "reason": "x"}],
+    "override_authorities": {},
+    "excluded_inputs": [],
 }
+
+
+def sha256_bytes(data: bytes) -> str:
+    import hashlib
+
+    return hashlib.sha256(data).hexdigest()
+
 
 BENCH = [
     {
@@ -56,7 +66,12 @@ BENCH = [
 ]
 
 
-def run(*args: str) -> subprocess.CompletedProcess:
+def run(*args: str, ocr_artifact: Path | None = None) -> subprocess.CompletedProcess:
+    import os
+
+    env = dict(os.environ)
+    if ocr_artifact is not None:
+        env["AIC_OCR_ARTIFACT"] = str(ocr_artifact)
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],
         cwd=str(REPO_ROOT),
@@ -64,7 +79,19 @@ def run(*args: str) -> subprocess.CompletedProcess:
         text=True,
         encoding="utf-8",
         errors="replace",
+        env=env,
     )
+
+
+#: A naive OCR pass keyed on q-t1's two nonsense tokens hits n=10 and n=20, so
+#: the window it implies is [10, 20]. q-t2's tokens appear nowhere, so it stays
+#: on the no-hits path. Two lines is enough to make both branches reachable
+#: without touching the real 34 MB artifact.
+OCR_FIXTURE = [
+    {"video_id": "L21_V023", "n": 10, "text": "zzzzqqqq wwwwvvvv"},
+    {"video_id": "L21_V023", "n": 20, "text": "zzzzqqqq wwwwvvvv again"},
+    {"video_id": "L21_V023", "n": 15, "text": "nothing relevant here"},
+]
 
 
 class GateLabelTests(unittest.TestCase):
@@ -75,21 +102,60 @@ class GateLabelTests(unittest.TestCase):
         self.bench.write_text(
             "\n".join(json.dumps(r, ensure_ascii=False) for r in BENCH) + "\n", encoding="utf-8"
         )
+        # The ranked file the protocol pins. Contents are irrelevant to these
+        # tests; that it is rehashed at check time is the point.
+        self.ranked = self.tmp / "ranked.csv"
+        self.ranked.write_text("query_id,rank,video_id,frame_id,answer_text\n", encoding="utf-8")
+        self.ocr = self.tmp / "ocr_fixture.jsonl"
+        self.ocr.write_text(
+            "\n".join(json.dumps(r) for r in OCR_FIXTURE) + "\n", encoding="utf-8", newline="\n"
+        )
+
         self.sheet = self.tmp / "sheet.jpg"
         self.sheet.write_bytes(b"not really a jpeg")
         self.sheets = {}
+        self.indexes = {}
         for qid in ("q-t1", "q-t2"):
-            path = self.tmp / f"{qid}_rank.jpg"
-            path.write_bytes(f"not really a jpeg for {qid}".encode())
-            self.sheets[qid] = path
+            jpg = self.tmp / f"{qid}_rank.jpg"
+            jpg.write_bytes(f"not really a jpeg for {qid}".encode())
+            self.sheets[qid] = jpg
+            index = self.tmp / f"{qid}_rank.json"
+            index.write_text(json.dumps({"query_id": qid}), encoding="utf-8", newline="\n")
+            self.indexes[qid] = index
 
-        import hashlib
-
-        protocol = dict(PROTOCOL)
-        protocol["benchmark_path"] = str(self.bench.relative_to(REPO_ROOT).as_posix())
-        protocol["benchmark_sha256"] = hashlib.sha256(self.bench.read_bytes()).hexdigest()
         self.protocol = self.tmp / "protocol.json"
+        self.write_protocol()
+
+    def write_protocol(self, **overrides):
+        """Seal the protocol over the fixture files, honouring any override."""
+        protocol = json.loads(json.dumps(PROTOCOL))  # deep copy
+        protocol["benchmark_path"] = self.rel(self.bench)
+        protocol["benchmark_sha256"] = sha256_bytes(self.bench.read_bytes())
+        protocol["ranked_path"] = self.rel(self.ranked)
+        protocol["ranked_sha256"] = sha256_bytes(self.ranked.read_bytes())
+        protocol["sheets"] = {
+            qid: {
+                "jpg": self.rel(self.sheets[qid]),
+                "jpg_sha256": sha256_bytes(self.sheets[qid].read_bytes()),
+                "index": self.rel(self.indexes[qid]),
+                "index_sha256": sha256_bytes(self.indexes[qid].read_bytes()),
+            }
+            for qid in ("q-t1", "q-t2")
+        }
+        protocol["excluded_inputs"] = [
+            {
+                "path": self.rel(self.ocr),
+                "sha256": sha256_bytes(self.ocr.read_bytes()),
+                "reason": "the OCR artifact may not ground the OCR gate",
+            }
+        ]
+        protocol.update(overrides)
         self.protocol.write_text(json.dumps(protocol), encoding="utf-8", newline="\n")
+        return protocol
+
+    @staticmethod
+    def rel(path: Path) -> str:
+        return path.resolve().relative_to(REPO_ROOT).as_posix()
 
     def tearDown(self):
         for child in sorted(self.tmp.rglob("*"), reverse=True):
@@ -121,18 +187,23 @@ class GateLabelTests(unittest.TestCase):
         }
 
     def sheet_evidence(self, qid="q-t1") -> dict:
-        """A sheet citation that names the query and pins the bytes."""
-        import hashlib
-
+        """A citation of the exact sheet the protocol sealed for this query."""
         path = self.sheets[qid]
         return {
             "kind": "rank_sheet",
-            "path": path.relative_to(REPO_ROOT).as_posix(),
-            "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            "path": self.rel(path),
+            "sha256": sha256_bytes(path.read_bytes()),
         }
 
     def check(self, path: Path) -> subprocess.CompletedProcess:
-        return run("check", "--adjudication", str(path), "--protocol", str(self.protocol))
+        return run(
+            "check",
+            "--adjudication",
+            str(path),
+            "--protocol",
+            str(self.protocol),
+            ocr_artifact=self.ocr,
+        )
 
     # -- fails closed -------------------------------------------------------- #
     def test_an_unadjudicated_template_is_red_not_green(self):
@@ -161,7 +232,7 @@ class GateLabelTests(unittest.TestCase):
         self.bench.write_text(json.dumps(BENCH[0]) + "\n", encoding="utf-8")
         proc = self.check(self.adj([self.good_row()]))
         self.assertEqual(proc.returncode, EXIT_BLOCKED, proc.stdout)
-        self.assertIn("benchmark bytes changed", proc.stdout)
+        self.assertIn("benchmark: bytes changed since the protocol was sealed", proc.stdout)
 
     def test_a_missing_protocol_blocks(self):
         proc = run(
@@ -291,7 +362,7 @@ class GateLabelTests(unittest.TestCase):
         row["evidence"] = [self.sheet_evidence("q-t2")]
         proc = self.check(self.adj([row, self.good_row("q-t2", 2)]))
         self.assertEqual(proc.returncode, EXIT_GATE_RED, proc.stdout)
-        self.assertIn("no cited sheet belongs to this query", proc.stdout)
+        self.assertIn("no cited sheet matches the sealed path+sha256", proc.stdout)
 
     def test_a_circularity_check_that_cannot_run_is_red_not_silent(self):
         """A query with nothing to key on leaves the check unrun -- so, red.
@@ -315,10 +386,44 @@ class GateLabelTests(unittest.TestCase):
         self.assertEqual(proc.returncode, EXIT_GATE_RED, proc.stdout)
         self.assertIn("circularity check could not run", proc.stdout)
 
-    def test_an_override_with_a_reason_is_loud_but_not_fatal(self):
-        """The override exists to be usable; without a reason it is not one."""
+    def test_a_free_form_override_reason_cannot_authorise_itself(self):
+        """A typed sentence is not authority to bypass the circularity check.
+
+        This is the shape the re-audit rejected: the one control between an
+        OCR-derived window and a green gate could be cleared by writing prose
+        into the same row it excused.
+        """
         row = self.good_row()
         row["circularity_override"] = {"reason": "re-grounded from the contact sheet"}
+        proc = self.check(self.adj([row, self.good_row("q-t2", 2)]))
+        self.assertEqual(proc.returncode, EXIT_GATE_RED, proc.stdout)
+        self.assertIn("needs an `authority`", proc.stdout)
+
+    def test_an_override_citing_an_unsealed_authority_is_red(self):
+        row = self.good_row()
+        row["circularity_override"] = {"reason": "approved offline", "authority": "made-up"}
+        proc = self.check(self.adj([row, self.good_row("q-t2", 2)]))
+        self.assertEqual(proc.returncode, EXIT_GATE_RED, proc.stdout)
+        self.assertIn("which the protocol did not seal", proc.stdout)
+
+    def test_an_override_backed_by_a_sealed_authority_is_accepted_and_loud(self):
+        """With a pre-sealed approval artifact the override works, and prints."""
+        approval = self.tmp / "override_approval.md"
+        approval.write_text("q-t1 re-grounded from the contact sheet\n", encoding="utf-8")
+        self.write_protocol(
+            override_authorities={
+                "LB-OVERRIDE-1": {
+                    "path": self.rel(approval),
+                    "sha256": sha256_bytes(approval.read_bytes()),
+                }
+            }
+        )
+        row = self.good_row()
+        row["window_kf"] = [10, 20]  # exactly the naive OCR window
+        row["circularity_override"] = {
+            "reason": "re-grounded from the contact sheet",
+            "authority": "LB-OVERRIDE-1",
+        }
         proc = self.check(self.adj([row, self.good_row("q-t2", 2)]))
         self.assertEqual(proc.returncode, EXIT_OK, proc.stdout)
         self.assertIn("re-grounded from the contact sheet", proc.stdout)
@@ -329,6 +434,120 @@ class GateLabelTests(unittest.TestCase):
         proc = self.check(self.adj([row, self.good_row("q-t2", 2)]))
         self.assertEqual(proc.returncode, EXIT_GATE_RED, proc.stdout)
         self.assertIn("no reason is not an override", proc.stdout)
+
+    # -- sealed inputs are rehashed, not trusted ----------------------------- #
+    def test_a_missing_ranked_file_blocks(self):
+        """The seal pins the ranking the sheets were rendered from."""
+        self.ranked.unlink()
+        proc = self.check(self.adj([self.good_row(), self.good_row("q-t2", 2)]))
+        self.assertEqual(proc.returncode, EXIT_BLOCKED, proc.stdout)
+        self.assertIn("ranked: sealed path", proc.stdout)
+
+    def test_a_changed_ranked_file_blocks(self):
+        self.ranked.write_text("query_id,rank,video_id,frame_id,answer_text\nx,1,y,2,\n")
+        proc = self.check(self.adj([self.good_row(), self.good_row("q-t2", 2)]))
+        self.assertEqual(proc.returncode, EXIT_BLOCKED, proc.stdout)
+        self.assertIn("ranked: bytes changed", proc.stdout)
+
+    def test_a_changed_sheet_blocks(self):
+        """The reviewer must be looking at the bytes that were sealed."""
+        self.sheets["q-t1"].write_bytes(b"a different image entirely")
+        proc = self.check(self.adj([self.good_row(), self.good_row("q-t2", 2)]))
+        self.assertEqual(proc.returncode, EXIT_BLOCKED, proc.stdout)
+        self.assertIn("sealed jpg", proc.stdout)
+
+    def test_a_missing_sheet_index_blocks(self):
+        self.indexes["q-t2"].unlink()
+        proc = self.check(self.adj([self.good_row(), self.good_row("q-t2", 2)]))
+        self.assertEqual(proc.returncode, EXIT_BLOCKED, proc.stdout)
+        self.assertIn("sealed index", proc.stdout)
+
+    def test_a_missing_excluded_artifact_blocks(self):
+        """Independence is claimed against specific bytes; they must exist."""
+        self.ocr.unlink()
+        proc = self.check(self.adj([self.good_row(), self.good_row("q-t2", 2)]))
+        self.assertEqual(proc.returncode, EXIT_BLOCKED, proc.stdout)
+        self.assertIn("excluded input", proc.stdout)
+
+    def test_a_changed_excluded_artifact_blocks(self):
+        self.ocr.write_text('{"video_id": "L21_V023", "n": 1, "text": "tampered"}\n')
+        proc = self.check(self.adj([self.good_row(), self.good_row("q-t2", 2)]))
+        self.assertEqual(proc.returncode, EXIT_BLOCKED, proc.stdout)
+        self.assertIn("excluded input", proc.stdout)
+
+    def test_an_excluded_artifact_sealed_as_null_blocks(self):
+        """v1 sealed sha256=null, which made the claim unfalsifiable."""
+        self.write_protocol(
+            excluded_inputs=[{"path": self.rel(self.ocr), "sha256": None, "reason": "x"}]
+        )
+        proc = self.check(self.adj([self.good_row(), self.good_row("q-t2", 2)]))
+        self.assertEqual(proc.returncode, EXIT_BLOCKED, proc.stdout)
+        self.assertIn("cannot be identified", proc.stdout)
+
+    # -- evidence paths cannot leave the sealed tree ------------------------- #
+    def test_an_absolute_evidence_path_blocks(self):
+        row = self.good_row()
+        row["evidence"] = [
+            {
+                "kind": "rank_sheet",
+                "path": str(self.sheets["q-t1"].resolve()),
+                "sha256": sha256_bytes(self.sheets["q-t1"].read_bytes()),
+            }
+        ]
+        proc = self.check(self.adj([row, self.good_row("q-t2", 2)]))
+        self.assertEqual(proc.returncode, EXIT_BLOCKED, proc.stdout)
+        self.assertIn("is not a safe", proc.stdout)
+
+    def test_a_traversing_evidence_path_blocks(self):
+        row = self.good_row()
+        row["evidence"] = [
+            {
+                "kind": "rank_sheet",
+                "path": "tests/../tests/_tmp_gate_labels/../../etc/passwd",
+                "sha256": "0" * 64,
+            }
+        ]
+        proc = self.check(self.adj([row, self.good_row("q-t2", 2)]))
+        self.assertEqual(proc.returncode, EXIT_BLOCKED, proc.stdout)
+        self.assertIn("is not a safe", proc.stdout)
+
+    # -- circularity: the window cases --------------------------------------- #
+    def test_a_window_equal_to_the_naive_ocr_window_is_red(self):
+        row = self.good_row()
+        row["window_kf"] = [10, 20]
+        proc = self.check(self.adj([row, self.good_row("q-t2", 2)]))
+        self.assertEqual(proc.returncode, EXIT_GATE_RED, proc.stdout)
+        self.assertIn("equals what a naive OCR grounding gives", proc.stdout)
+
+    def test_a_window_inside_the_naive_ocr_window_is_red(self):
+        """Narrowing the OCR-suggested span does not make it independent."""
+        row = self.good_row()
+        row["window_kf"] = [12, 18]
+        proc = self.check(self.adj([row, self.good_row("q-t2", 2)]))
+        self.assertEqual(proc.returncode, EXIT_GATE_RED, proc.stdout)
+        self.assertIn("sits inside", proc.stdout)
+
+    def test_a_window_outside_the_naive_ocr_window_passes(self):
+        proc = self.check(self.adj([self.good_row(), self.good_row("q-t2", 2)]))
+        self.assertEqual(proc.returncode, EXIT_OK, proc.stdout)
+        self.assertIn("differs from the naive OCR window", proc.stdout)
+
+    def test_a_query_with_too_few_content_tokens_is_red(self):
+        """q3's shape: one token against a threshold of two.
+
+        The detector cannot hit, so it used to fall through to the non-fatal
+        no-hits note -- a check that could never run, reported as one that
+        found nothing.
+        """
+        bench = json.loads(json.dumps(BENCH))
+        bench[0]["query_vi"] = "một con cá và ai đó"  # one surviving content token
+        self.bench.write_text(
+            "\n".join(json.dumps(r, ensure_ascii=False) for r in bench) + "\n", encoding="utf-8"
+        )
+        self.write_protocol()
+        proc = self.check(self.adj([self.good_row(), self.good_row("q-t2", 2)]))
+        self.assertEqual(proc.returncode, EXIT_GATE_RED, proc.stdout)
+        self.assertIn("circularity check could not run", proc.stdout)
 
     def test_a_fully_adjudicated_file_is_green(self):
         proc = self.check(self.adj([self.good_row(), self.good_row("q-t2", 2)]))

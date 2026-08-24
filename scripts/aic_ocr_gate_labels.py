@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -58,7 +59,13 @@ DEFAULT_ADJUDICATION = ROOT / "data" / "eval" / "ocr_gate_adjudication.jsonl"
 DEFAULT_OUT = ROOT / "data" / "eval" / "silver_ocr_gate_r1.jsonl"
 DEFAULT_MAP_DIR = ROOT / "data" / "map-keyframes-aic25-b1" / "map-keyframes"
 DEFAULT_KEYFRAME_DIR = ROOT / "data" / "keyframes"
-OCR_ARTIFACT = ROOT / "runs" / "ocr" / "ocr_keyframes.jsonl"
+#: The artifact these labels must NOT rest on. Overridable only so the
+#: regression tests can exercise the missing/mismatched/hit paths against a
+#: few-line fixture instead of the real 34 MB file; production runs leave it
+#: unset and the sealed protocol records whichever path was actually used.
+OCR_ARTIFACT = Path(
+    os.environ.get("AIC_OCR_ARTIFACT") or (ROOT / "runs" / "ocr" / "ocr_keyframes.jsonl")
+)
 
 VERDICTS = ("GROUNDED", "NOT_IN_CORPUS", "UNRESOLVABLE")
 GATE_CONFIDENCE = ("HIGH", "MEDIUM")
@@ -152,9 +159,23 @@ def cmd_plan(args: argparse.Namespace) -> int:
         }
         print(f"  {qid}: {jpg.name}")
 
+    if not OCR_ARTIFACT.exists():
+        # Sealing sha256=null would make the independence claim unfalsifiable:
+        # `check` could never confirm which bytes the labels are independent of.
+        print(f"BLOCKED: {rel(OCR_ARTIFACT)} is absent, so the excluded artifact")
+        print("         cannot be identified and independence cannot be sealed")
+        return EXIT_BLOCKED
+
     commit, dirty = git_state()
+    if dirty and not args.allow_dirty:
+        print("BLOCKED: tracked files are modified; a seal taken from a dirty tree")
+        print(
+            "         records a commit that cannot reproduce it "
+            "(pass --allow-dirty only for a throwaway seal)"
+        )
+        return EXIT_BLOCKED
     protocol = {
-        "schema_version": 1,
+        "schema_version": 2,
         "sealed_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "seed": args.seed,
         "git_commit": commit,
@@ -163,18 +184,27 @@ def cmd_plan(args: argparse.Namespace) -> int:
         # drift from the trigger the channel itself is specified to use.
         "query_ids": text_ids,
         "query_source": "benchmark_r1.jsonl capability contains text_on_screen",
+        # Which corpus and which of the two orderings this packet is about.
+        # v1 left both implicit, so a packet built from the raw ordering on one
+        # corpus was indistinguishable from a production-order packet on another.
+        "corpus_authority": args.corpus_authority,
+        "ranked_authority": args.ranked_authority,
         "benchmark_path": rel(args.benchmark),
         "benchmark_sha256": sha256_file(Path(args.benchmark)),
         "ranked_path": rel(args.ranked),
         "ranked_sha256": sha256_file(Path(args.ranked)),
         "sheets": sheets,
         "evidence_kinds": list(EVIDENCE_KINDS),
+        # Approval artifacts that may authorise a circularity override. Empty by
+        # design: granting one is a deliberate act that re-seals this protocol,
+        # not a sentence typed into the row being excused.
+        "override_authorities": {},
         # Recording the hash of what must NOT ground these labels is what lets a
         # later reader prove the artifact existed and was not the source.
         "excluded_inputs": [
             {
                 "path": rel(OCR_ARTIFACT),
-                "sha256": sha256_file(OCR_ARTIFACT) if OCR_ARTIFACT.exists() else None,
+                "sha256": sha256_file(OCR_ARTIFACT),
                 "reason": "the OCR artifact may not ground the OCR gate (LB-04, LB-P101)",
             }
         ],
@@ -298,6 +328,14 @@ def _naive_ocr_window(qid: str, bench_row: dict, adj_row: dict) -> tuple[list[in
     tokens = _content_tokens(query_vi)
     if not quoted and not tokens:
         return None, "no_query_signal"
+    # A token set too small to ever reach NAIVE_MIN_TOKENS cannot produce a hit,
+    # so the scan below would return "no_hits" -- indistinguishable from "the
+    # artifact genuinely answered nothing". q3 is exactly this: one content
+    # token against a threshold of two, so its circularity check could never
+    # fire yet reported a non-fatal note. Under-threshold is a check that did
+    # not run, and must be reported as such.
+    if not quoted and len(tokens) < NAIVE_MIN_TOKENS:
+        return None, "no_query_signal"
 
     # A lazy pass would look inside the video the label already claims, so scope
     # there when the label names one; otherwise fall back to the whole artifact.
@@ -324,6 +362,53 @@ def _naive_ocr_window(qid: str, bench_row: dict, adj_row: dict) -> tuple[list[in
     if not hits:
         return None, "no_hits"
     return [min(hits), max(hits)], basis
+
+
+def _within(window: object, outer: list[int]) -> bool:
+    """Whether ``window`` is contained in ``outer`` (equality included)."""
+    if not isinstance(window, (list, tuple)) or len(window) != 2:
+        return False
+    try:
+        lo, hi = int(window[0]), int(window[1])
+    except (TypeError, ValueError):
+        return False
+    return outer[0] <= lo and hi <= outer[1]
+
+
+def _override_authority(override: dict | None, protocol: dict) -> tuple[bool, str]:
+    """``(is_authorised, problem)`` for a circularity override.
+
+    A free-form ``reason`` string was a self-signed permission slip: the one
+    control standing between an OCR-derived window and a green gate could be
+    cleared by typing a sentence. An override now has to name an approval
+    artifact that the protocol sealed *before* adjudication began, so granting
+    one is a separate, reviewable act rather than a field on the row it excuses.
+    """
+    if not override:
+        return False, ""
+    reason = (override.get("reason") or "").strip()
+    if not reason:
+        return False, "circularity_override with no reason is not an override"
+
+    approvals = protocol.get("override_authorities") or {}
+    ref = override.get("authority")
+    if not ref:
+        return False, (
+            "circularity_override needs an `authority` naming a pre-sealed approval "
+            "artifact; a reason alone cannot authorise bypassing the circularity check"
+        )
+    sealed = approvals.get(ref)
+    if sealed is None:
+        return False, (
+            f"circularity_override cites authority {ref!r}, which the protocol did not "
+            "seal; an override cannot be authorised after the fact"
+        )
+    path = safe_sealed_path(sealed.get("path", ""))
+    if path is None or not path.is_file():
+        return False, f"override authority {ref!r} points at a missing or unsafe path"
+    if sha256_file(path) != sealed.get("sha256"):
+        return False, f"override authority {ref!r} has changed since it was sealed"
+    return True, ""
 
 
 def _check_rows(
@@ -382,7 +467,15 @@ def _check_rows(
             if kind not in EVIDENCE_KINDS:
                 blocking.append(f"{qid}: evidence kind {kind!r} is not allowed")
                 continue
-            path = ROOT / item.get("path", "")
+            path = safe_sealed_path(item.get("path", ""))
+            if path is None:
+                # Absolute paths, drive letters and `..` hops all let a citation
+                # name bytes outside the sealed tree while still hashing cleanly.
+                blocking.append(
+                    f"{qid}: evidence path {item.get('path')!r} is not a safe "
+                    "repo-relative path (absolute, drive-qualified or traversing)"
+                )
+                continue
             if not path.is_file():
                 blocking.append(f"{qid}: evidence {item.get('path')} does not exist")
             elif not item.get("sha256"):
@@ -413,51 +506,81 @@ def _check_rows(
         ]
         if not sheets:
             red.append(f"{qid}: GROUNDED needs at least one sheet as evidence")
-        elif not any(qid in Path(item.get("path", "")).name for item in sheets):
-            # Coverage: a sheet is evidence for the question it was rendered for.
-            # Citing another question's sheet is not a look at this one.
-            red.append(
-                f"{qid}: no cited sheet belongs to this query "
-                f"(cited: {[item.get('path') for item in sheets]})"
-            )
+        else:
+            # Bind to the seal, not to the filename. The previous check accepted
+            # any path whose *name* contained the query id, paired with a
+            # self-declared sha256 -- so a file placed alongside the real sheet,
+            # named to match and hashed honestly, satisfied it. What has to be
+            # proved is that the reviewer looked at the exact bytes the protocol
+            # sealed for this query.
+            sealed = (protocol.get("sheets") or {}).get(qid) or {}
+            sealed_pairs = {
+                sealed.get("jpg"): sealed.get("jpg_sha256"),
+                sealed.get("index"): sealed.get("index_sha256"),
+            }
+            sealed_pairs = {p: s for p, s in sealed_pairs.items() if p}
+            if not sealed_pairs:
+                blocking.append(f"{qid}: protocol seals no sheet for this query")
+            elif not any(
+                (item.get("path") in sealed_pairs)
+                and item.get("sha256") == sealed_pairs[item.get("path")]
+                for item in sheets
+            ):
+                red.append(
+                    f"{qid}: no cited sheet matches the sealed path+sha256 for this query "
+                    f"(sealed: {sorted(sealed_pairs)}; cited: "
+                    f"{[item.get('path') for item in sheets]})"
+                )
 
         override = row.get("circularity_override")
         override_reason = (override or {}).get("reason", "").strip() if override else ""
+        override_ok, override_problem = _override_authority(override, protocol)
         naive, basis = _naive_ocr_window(qid, bench_by_id[qid], row)
+        window = row.get("window_kf")
+        # Subset counts too: a window strictly inside the naive one is still
+        # derived from it. Gating only on equality let a reviewer narrow the
+        # OCR-suggested span by a frame and pass a check the span itself failed.
+        window_from_ocr = bool(naive) and bool(window) and _within(window, naive)
 
         # An override is loud by contract, whatever the detector went on to say.
-        if override and not override_reason:
-            red.append(f"{qid}: circularity_override with no reason is not an override")
-        elif override_reason:
+        if override and override_problem:
+            red.append(f"{qid}: {override_problem}")
+        elif override_ok:
             notes.append(
                 f"{qid}: circularity_override recorded -- {override_reason} (printed, never silent)"
             )
 
-        if override and not override_reason:
+        if override and not override_ok:
             pass  # already red above; do not also grade the detector on it
-        elif basis == "no_query_signal" and not override_reason:
-            # No signal could be formed, so there was nothing to compare against.
-            # That is not a pass -- it means the test did not run, and the old
-            # quoted-only detector was in exactly this state on all seven.
+        elif basis == "no_query_signal" and not override_ok:
+            # No usable signal could be formed, so there was nothing to compare
+            # against. That is not a pass -- it means the test did not run, and
+            # the old quoted-only detector was in exactly this state on all seven.
             red.append(
                 f"{qid}: circularity check could not run (the query yields no quoted "
-                "string and no content token to key on); re-ground it against a sheet "
-                "and record circularity_override with a reason"
+                "string and too few content tokens to key on); re-ground it against a "
+                "sheet and record an authorised circularity_override"
             )
-        elif basis == "no_artifact":
-            notes.append(f"{qid}: no OCR artifact present, so circularity is not possible")
+        elif basis == "no_artifact" and not override_ok:
+            # Fail-closed: the artifact is what independence is claimed against.
+            # If it is absent the claim is unverifiable, not automatically true.
+            red.append(
+                f"{qid}: the OCR artifact is missing, so the circularity check cannot "
+                f"run ({rel(OCR_ARTIFACT)}); restore it or record an authorised override"
+            )
         elif basis == "no_hits":
             notes.append(
                 f"{qid}: a naive OCR pass finds nothing for this query, so there was "
                 "no OCR-derived window to copy"
             )
-        elif naive and row.get("window_kf") == naive and not override_reason:
+        elif window_from_ocr and not override_ok:
+            same = "equals" if window == naive else "sits inside"
             red.append(
-                f"{qid}: window_kf equals what a naive OCR grounding gives ({naive}); "
-                "re-ground it or record circularity_override with a reason"
+                f"{qid}: window_kf {same} what a naive OCR grounding gives "
+                f"({window} vs {naive}); re-ground it or record an authorised override"
             )
-        elif naive and row.get("window_kf") == naive:
-            notes.append(f"{qid}: window_kf equals the naive OCR window ({naive}), overridden")
+        elif window_from_ocr:
+            notes.append(f"{qid}: window_kf is inside the naive OCR window ({naive}), overridden")
         elif naive:
             notes.append(
                 f"{qid}: window_kf differs from the naive OCR window ({naive}, basis={basis})"
@@ -469,16 +592,113 @@ def _check_rows(
     return blocking, red, notes
 
 
+def safe_sealed_path(candidate: str) -> Path | None:
+    """Resolve a protocol/evidence path, or ``None`` if it escapes the repo.
+
+    A seal is only as good as the paths it names. An absolute path, a drive
+    letter or a ``..`` hop lets a citation point at bytes the protocol never
+    sealed while still "matching" a sha256 the adjudicator supplied for that
+    same out-of-tree file. Everything here must be repo-relative and stay
+    inside the repo after resolution.
+    """
+    if not candidate:
+        return None
+    raw = str(candidate).replace("\\", "/")
+    if raw.startswith("/") or (len(raw) > 1 and raw[1] == ":"):
+        return None
+    if any(part == ".." for part in raw.split("/")):
+        return None
+    resolved = (ROOT / raw).resolve()
+    try:
+        resolved.relative_to(ROOT.resolve())
+    except ValueError:
+        return None
+    return resolved
+
+
+def verify_sealed_inputs(protocol: dict) -> list[str]:
+    """Rehash every artifact the protocol pins. Returns blocking problems.
+
+    Previously only the benchmark was rehashed, so the sheets a reviewer was
+    supposed to be looking at, the ranked file they were generated from, and
+    the OCR artifact that must *not* have grounded them were all unverified at
+    ``check``/``build`` time -- the seal recorded their digests and nothing ever
+    compared against them again.
+    """
+    problems: list[str] = []
+
+    for label, path_key, sha_key in (
+        ("benchmark", "benchmark_path", "benchmark_sha256"),
+        ("ranked", "ranked_path", "ranked_sha256"),
+    ):
+        declared = protocol.get(path_key)
+        path = safe_sealed_path(declared or "")
+        if path is None:
+            problems.append(f"{label}: sealed path {declared!r} is not a safe repo-relative path")
+            continue
+        if not path.is_file():
+            problems.append(f"{label}: sealed path {declared} no longer exists")
+        elif sha256_file(path) != protocol.get(sha_key):
+            problems.append(f"{label}: bytes changed since the protocol was sealed ({declared})")
+
+    for qid, sheet in (protocol.get("sheets") or {}).items():
+        for kind, path_key, sha_key in (
+            ("jpg", "jpg", "jpg_sha256"),
+            ("index", "index", "index_sha256"),
+        ):
+            declared = sheet.get(path_key)
+            path = safe_sealed_path(declared or "")
+            if path is None:
+                problems.append(f"{qid}: sealed {kind} path {declared!r} is not safe")
+                continue
+            if not path.is_file():
+                problems.append(f"{qid}: sealed {kind} {declared} no longer exists")
+            elif sha256_file(path) != sheet.get(sha_key):
+                problems.append(f"{qid}: sealed {kind} {declared} changed since sealing")
+
+    # The excluded artifact is the one file whose *absence* would quietly widen
+    # what a label could have rested on, so a missing or altered one is fatal
+    # rather than a note: the independence claim is stated relative to specific
+    # bytes, and those bytes have to still be identifiable.
+    for excluded in protocol.get("excluded_inputs") or []:
+        declared = excluded.get("path")
+        recorded = excluded.get("sha256")
+        path = safe_sealed_path(declared or "")
+        if path is None:
+            problems.append(f"excluded input: path {declared!r} is not a safe repo-relative path")
+            continue
+        if recorded is None:
+            problems.append(
+                f"excluded input {declared}: sealed with sha256=null, so the artifact "
+                "the labels are declared independent of cannot be identified"
+            )
+            continue
+        if not path.is_file():
+            problems.append(
+                f"excluded input {declared} is missing; independence is stated against "
+                "bytes that are no longer present"
+            )
+        elif sha256_file(path) != recorded:
+            problems.append(f"excluded input {declared} changed since it was sealed")
+
+    return problems
+
+
 def _load_for_check(args: argparse.Namespace) -> tuple[dict, list[dict], dict] | None:
     protocol_path = Path(args.protocol)
     if not protocol_path.exists():
         print(f"BLOCKED: no sealed protocol at {protocol_path}; run `plan` first")
         return None
     protocol = json.loads(protocol_path.read_text(encoding="utf-8"))
-    bench_path = ROOT / protocol["benchmark_path"]
-    if sha256_file(bench_path) != protocol["benchmark_sha256"]:
-        print("BLOCKED: benchmark bytes changed since the protocol was sealed")
+
+    sealed_problems = verify_sealed_inputs(protocol)
+    if sealed_problems:
+        print("BLOCKED: the sealed inputs no longer verify:")
+        for line in sealed_problems:
+            print(f"  {line}")
         return None
+
+    bench_path = ROOT / protocol["benchmark_path"]
     adj_path = Path(args.adjudication)
     if not adj_path.exists():
         print(f"BLOCKED: no adjudication file at {adj_path}; run `plan` to make a template")
@@ -710,6 +930,22 @@ def main() -> int:
     plan.add_argument("--protocol", default=str(DEFAULT_PROTOCOL))
     plan.add_argument("--template", default=str(DEFAULT_ADJUDICATION))
     plan.add_argument("--overwrite", action="store_true")
+    plan.add_argument(
+        "--corpus-authority",
+        required=True,
+        help="corpus this packet is sealed against, e.g. '80776 shots / rows_sha256=0604b3bf…'",
+    )
+    plan.add_argument(
+        "--ranked-authority",
+        required=True,
+        choices=("raw_core", "production_order"),
+        help="which ordering the sheets were rendered from",
+    )
+    plan.add_argument(
+        "--allow-dirty",
+        action="store_true",
+        help="seal from a dirty tree (throwaway packets only; recorded in the seal)",
+    )
     plan.set_defaults(func=cmd_plan)
 
     fixture = sub.add_parser("fixture", help="write the 7/18 contract for lane A")
