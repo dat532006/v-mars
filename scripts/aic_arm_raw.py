@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import sys
 import time
@@ -44,6 +45,8 @@ from backend.aic.console import ensure_utf8_console  # noqa: E402
 
 ensure_utf8_console()
 
+from backend.aic.media_info import DEFAULT_MEDIA_INFO_DIR  # noqa: E402
+from backend.aic.objects import DEFAULT_OBJECTS_INDEX_PATH  # noqa: E402
 from backend.aic.ocr_index import (  # noqa: E402
     CANONICAL_OCR_ARTIFACT_SHA256,
     DEFAULT_OCR_ARTIFACT,
@@ -106,7 +109,23 @@ def _run_inputs(args: argparse.Namespace) -> dict[str, Path]:
     if args.experimental_ocr:
         inputs["ocr_artifact"] = Path(args.ocr_artifact)
         inputs["ocr_meta"] = Path(args.ocr_meta)
+    if args.objects_index:
+        inputs["objects_index"] = Path(args.objects_index)
     return inputs
+
+
+def directory_identity(path: Path) -> dict:
+    """Hash a read-only input tree by relative path and file bytes."""
+    if not path.is_dir():
+        raise SystemExit(f"ERROR: input directory is missing: {path}")
+    digest = hashlib.sha256()
+    files = sorted(file for file in path.rglob("*") if file.is_file())
+    for file in files:
+        relative = file.relative_to(path).as_posix().encode("utf-8")
+        digest.update(relative)
+        digest.update(b"\0")
+        digest.update(bytes.fromhex(sha256_file(file)))
+    return {"path": str(path), "files": len(files), "tree_sha256": digest.hexdigest()}
 
 
 def main() -> int:
@@ -123,6 +142,8 @@ def main() -> int:
     )
     ap.add_argument("--corpus-so400m", default=None, help="override the so400m corpus dir")
     ap.add_argument("--corpus-clip", default=None, help="override the arm1 CLIP corpus dir")
+    ap.add_argument("--media-dir", default=str(DEFAULT_MEDIA_INFO_DIR))
+    ap.add_argument("--objects-index", default=str(DEFAULT_OBJECTS_INDEX_PATH))
     ap.add_argument("--english", default=None, help="JSONL supplying query_en per query_id")
     ap.add_argument("--top", type=int, default=100)
     ap.add_argument("--k", type=int, default=3, help="RRF k")
@@ -183,6 +204,8 @@ def main() -> int:
             spec = replace(spec, corpus_dir=args.corpus_so400m)
         if args.corpus_clip and spec.name == "arm1":
             spec = replace(spec, corpus_dir=args.corpus_clip)
+        if spec.use_objects:
+            spec = replace(spec, objects_index=args.objects_index)
         if args.chunking != "-":
             spec = replace(spec, query_chunking=args.chunking)
         specs.append(spec)
@@ -223,6 +246,7 @@ def main() -> int:
     )
     service = AicSearchService(
         arms=tuple(specs),
+        media_dir=args.media_dir,
         verify_hash=not args.no_verify_hash,
         ocr_artifact_path=args.ocr_artifact,
         ocr_meta_path=args.ocr_meta,
@@ -353,6 +377,7 @@ def main() -> int:
             for spec in {s.corpus_dir: s for s in specs}.values()
             if Path(spec.corpus_dir, "meta.json").exists()
         },
+        "media": directory_identity(Path(args.media_dir)),
         # Bytes-as-read and bytes-as-committed. They differ whenever a checkout
         # applies EOL conversion, and only the second is reproducible from the
         # commit this run pins -- recording just the first is what made an
