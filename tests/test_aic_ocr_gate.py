@@ -9,6 +9,7 @@ from backend.aic.ocr_gate import (
     is_text_bearing_query,
     load_ocr_text_gate_contract,
     normalize_query_vi,
+    ocr_query_text,
 )
 from scripts.aic_generate_ocr_gate_contract import (
     FRONTEND_CONTRACT_PATH,
@@ -55,3 +56,15 @@ def test_normalization_is_nfc_collapsed_and_case_insensitive() -> None:
 
 def test_frontend_consumer_is_generated_from_the_same_canonical_contract() -> None:
     assert FRONTEND_CONTRACT_PATH.read_text(encoding="utf-8") == render_typescript_contract()
+
+
+def test_ocr_query_focus_uses_the_same_gate_and_keeps_q12s_rare_term() -> None:
+    query = (
+        "Bốn tài xế đứng trong trạm xăng. Trước đó một người đậy nắp bình. "
+        "Có thông tin về giá dầu mazut được hiển thị trong khung hình."
+    )
+
+    assert ocr_query_text(query) == (
+        "có thông tin về giá dầu mazut được hiển thị trong khung hình."
+    )
+    assert ocr_query_text("hình ảnh giáo viên") == "hình ảnh giáo viên"

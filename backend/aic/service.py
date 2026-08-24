@@ -55,6 +55,21 @@ from backend.aic.fusion import DEFAULT_RRF_K, DEFAULT_TOP, FusedItem, rrf_detail
 from backend.aic.keyframes import btc_keyframe_path, keyframe_url, keyframes_root
 from backend.aic.media_info import DEFAULT_MEDIA_INFO_DIR, MediaInfoStore
 from backend.aic.objects import DEFAULT_OBJECTS_INDEX_PATH, ObjectIndex
+from backend.aic.ocr_channel import merge_ocr_candidates
+from backend.aic.ocr_gate import (
+    is_text_bearing_query,
+    load_ocr_text_gate_contract,
+    ocr_query_text,
+)
+from backend.aic.ocr_index import (
+    DEFAULT_OCR_ARTIFACT,
+    DEFAULT_OCR_META,
+    OcrHit,
+    OcrIndex,
+    OcrIndexError,
+    OcrSearchConfig,
+)
+from backend.aic.ocr_provenance import canonical_ocr_provenance
 from backend.aic.query_chunk import split_for_context
 from backend.aic.query_lang import event_texts
 from backend.aic.retrieval import (
@@ -249,6 +264,9 @@ def run_query(
     query_chunking: str = DEFAULT_QUERY_CHUNKING,
     boost_weight: float = METADATA_BOOST_WEIGHT,
     object_boost_weight: float = OBJECT_BOOST_WEIGHT,
+    ocr_hits: list[OcrHit] | None = None,
+    ocr_config: OcrSearchConfig | None = None,
+    ocr_evidence_out: dict[tuple[str, int], dict] | None = None,
 ) -> list[SlotFrame]:
     """Encode ``vector_text`` for CLIP search; boost with ``lexical_text``.
 
@@ -275,6 +293,24 @@ def run_query(
         object_boost_weight=object_boost_weight,
         lexical_mode=lexical_mode,
     )
+    if ocr_hits:
+        if ocr_config is None:
+            raise ValueError("ocr_config is required when OCR hits are supplied")
+        candidates, evidence = merge_ocr_candidates(
+            query_vec,
+            corpus,
+            candidates,
+            ocr_hits,
+            ocr_config,
+            query_text=lexical_text if lexical_text is not None else vector_text,
+            media=media,
+            boost_weight=boost_weight,
+            objects=objects,
+            object_boost_weight=object_boost_weight,
+            lexical_mode=lexical_mode,
+        )
+        if ocr_evidence_out is not None:
+            ocr_evidence_out.update(evidence)
     return fill_slots_dense(candidates, spans, density_plan=density_plan)
 
 
@@ -584,6 +620,7 @@ class ArmResult:
     warnings: list[str] = field(default_factory=list)
     error: str = ""
     skipped_reason: str = ""
+    ocr_evidence: dict[tuple[str, int], dict] = field(default_factory=dict)
 
     @property
     def ranked(self) -> list[tuple[str, str]]:
@@ -605,6 +642,9 @@ class SearchOutcome:
     elapsed_s: float
     translation_source: str = "none"
     warnings: list[str] = field(default_factory=list)
+    ocr_provenance: dict | None = None
+    ocr_evidence: dict[tuple[str, int], dict] = field(default_factory=dict)
+    supplemental_degraded: bool = False
 
     @property
     def arms_ok(self) -> list[str]:
@@ -622,7 +662,7 @@ class SearchOutcome:
         The operator has to see that, or a quiet model-load failure at 2 a.m.
         looks exactly like a good run.
         """
-        return bool(self.arms_failed)
+        return bool(self.arms_failed) or self.supplemental_degraded
 
 
 @dataclass
@@ -702,6 +742,9 @@ class AicSearchService:
         media_dir: str = str(DEFAULT_MEDIA_INFO_DIR),
         verify_hash: bool = True,
         translations: dict[str, str] | None = None,
+        ocr_artifact_path: str = str(DEFAULT_OCR_ARTIFACT),
+        ocr_meta_path: str = str(DEFAULT_OCR_META),
+        ocr_config: OcrSearchConfig | None = None,
     ) -> None:
         self.arms = {arm.name: arm for arm in arms}
         self.media_dir = media_dir
@@ -712,6 +755,13 @@ class AicSearchService:
         self._video_rows: dict[str, dict[str, list]] = {}
         self._frame_rows: dict[str, dict[tuple[str, int], object]] = {}
         self._objects: dict[str, ObjectIndex] = {}
+        # OCR stays opt-in at the request boundary.  The configuration can be
+        # swept in tests/benchmarks without changing DEFAULT_ARMS or loading
+        # the 35 MB artifact during an ordinary visual search.
+        self.ocr_artifact_path = ocr_artifact_path
+        self.ocr_meta_path = ocr_meta_path
+        self.ocr_config = ocr_config or OcrSearchConfig()
+        self._ocr_index: OcrIndex | None = None
         # Shot grouping and shot centres, per corpus. Both read `rows.jsonl`
         # only -- never `features.npy` -- so holding them costs a few MB and
         # saves re-reading 177,321 rows on every search of a 24-query round.
@@ -831,6 +881,28 @@ class AicSearchService:
                 )
             return self._objects[index_path]
 
+    def ocr_index(self) -> OcrIndex:
+        """Load and validate the immutable OCR artifact exactly once."""
+        with self._load_lock:
+            if self._ocr_index is None:
+                arm = self.arms.get(self.ocr_config.target_arm)
+                if arm is None:
+                    raise OcrIndexError(
+                        f"OCR target arm {self.ocr_config.target_arm!r} is not configured"
+                    )
+                corpus = self.corpus(arm.corpus_dir)
+                self._ocr_index = OcrIndex.load(
+                    self.ocr_artifact_path,
+                    self.ocr_meta_path,
+                    corpus.rows,
+                    # ``verify_hash`` is a corpus startup knob. OCR is an
+                    # excluded/sealed input and is never allowed to skip its
+                    # own bytes check.
+                    verify_hash=True,
+                    expected_sha256=self.ocr_config.expected_artifact_sha256,
+                )
+            return self._ocr_index
+
     def encoder(self, arm: ArmSpec):
         key = (arm.encoder, arm.corpus_dir)
         with self._load_lock:
@@ -933,6 +1005,13 @@ class AicSearchService:
                 for corpus_dir, corpus in self._corpora.items()
             },
             "objects_loaded": sorted(self._objects),
+            "ocr": {
+                "opt_in": True,
+                "loaded": self._ocr_index is not None,
+                "artifact_path": self.ocr_artifact_path,
+                "target_arm": self.ocr_config.target_arm,
+                "score_config": self.ocr_config.score_config,
+            },
             "media_videos": len(self._media) if self._media is not None else 0,
             "translations_cached": len(self._translations),
             "nmt_loaded": self._nmt is not None,
@@ -982,6 +1061,7 @@ class AicSearchService:
         query_vi: str,
         query_en: str,
         query_id: str = "q_ui",
+        ocr_hits: list[OcrHit] | None = None,
     ) -> ArmResult:
         """Run one arm. Never raises: a broken arm comes back ``ok=False``."""
         started = time.perf_counter()
@@ -1043,6 +1123,9 @@ class AicSearchService:
                     query_chunking=arm.query_chunking,
                     boost_weight=arm.boost_weight,
                     object_boost_weight=arm.object_boost_weight,
+                    ocr_hits=ocr_hits,
+                    ocr_config=self.ocr_config if ocr_hits else None,
+                    ocr_evidence_out=result.ocr_evidence,
                 )
             result.ok = True
         except BaseException as exc:  # noqa: BLE001 - build_encoder raises SystemExit
@@ -1063,6 +1146,7 @@ class AicSearchService:
         chunking_profile: str | None = None,
         allow_nmt: bool = False,
         max_slots_per_video: int | None = None,
+        enable_ocr: bool = False,
     ) -> SearchOutcome:
         """Run the requested arms and fuse them — the operator's one call."""
         started = time.perf_counter()
@@ -1105,8 +1189,68 @@ class AicSearchService:
             # is corrigible rather than sticky.
             self.seed_translations({query_vi: query_en} if query_vi else {})
 
+        ocr_hits: list[OcrHit] = []
+        ocr_provenance: dict | None = None
+        supplemental_degraded = False
+        ocr_active = bool(enable_ocr and query_vi and is_text_bearing_query(query_vi))
+        if ocr_active:
+            target = self.ocr_config.target_arm
+            if target not in {spec.name for spec in specs}:
+                raise ValueError(f"OCR target arm {target!r} must be among the requested arms")
+            contract = load_ocr_text_gate_contract()
+            try:
+                index = self.ocr_index()
+                ocr_hits = index.search(ocr_query_text(query_vi), self.ocr_config)
+                ocr_provenance = {
+                    "ocr_enabled": True,
+                    "ocr_gate_reason": (
+                        f"normalized_query_vi activated {contract.detector_version}"
+                    ),
+                    "ocr_gate_config": contract.detector_version,
+                    "ocr_detector_version": index.identity.detector_version,
+                    "ocr_artifact_sha256": index.identity.artifact_sha256,
+                    "ocr_schema_version": index.identity.schema_version,
+                    "ocr_artifact_complete": True,
+                    "ocr_score_config": self.ocr_config.score_config,
+                }
+                canonical_ocr_provenance(ocr_provenance)
+                warnings.append(
+                    "NON-STANDARD experiment: OCR candidate union enabled; no production promotion"
+                )
+            except (OcrIndexError, OSError, ValueError) as exc:
+                # Explicit degraded mode: keep visual service available, bind
+                # the failure into the snapshot, and never claim artifact
+                # identity/evidence that was not successfully validated.
+                supplemental_degraded = True
+                ocr_provenance = {
+                    "ocr_enabled": False,
+                    "ocr_gate_reason": (
+                        f"{contract.detector_version} activated but OCR is unavailable: "
+                        f"{type(exc).__name__}: {exc}"
+                    ),
+                    "ocr_gate_config": contract.detector_version,
+                    "ocr_detector_version": "",
+                    "ocr_artifact_sha256": "",
+                    "ocr_schema_version": None,
+                    "ocr_artifact_complete": False,
+                    "ocr_score_config": "",
+                }
+                canonical_ocr_provenance(ocr_provenance)
+                warnings.append(
+                    "DEGRADED: OCR gate activated but the artifact/index failed validation; "
+                    f"effective OCR disabled ({type(exc).__name__}: {exc})"
+                )
+
         results = [
-            self.run_arm(spec, query_vi=query_vi, query_en=query_en, query_id=query_id)
+            self.run_arm(
+                spec,
+                query_vi=query_vi,
+                query_en=query_en,
+                query_id=query_id,
+                ocr_hits=(
+                    ocr_hits if ocr_active and spec.name == self.ocr_config.target_arm else None
+                ),
+            )
             for spec in specs
         ]
         ok_results = [r for r in results if r.ok]
@@ -1137,6 +1281,10 @@ class AicSearchService:
                 f"{max_slots_per_video} slot(s) per video; no production promotion"
             )
 
+        ocr_evidence: dict[tuple[str, int], dict] = {}
+        for result in results:
+            ocr_evidence.update(result.ocr_evidence)
+
         return SearchOutcome(
             query_id=query_id,
             query_vi=query_vi,
@@ -1148,6 +1296,9 @@ class AicSearchService:
             elapsed_s=time.perf_counter() - started,
             translation_source=translation_source,
             warnings=warnings,
+            ocr_provenance=ocr_provenance,
+            ocr_evidence=ocr_evidence,
+            supplemental_degraded=supplemental_degraded,
         )
 
     def trake_search(

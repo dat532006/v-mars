@@ -15,6 +15,7 @@ from functools import lru_cache
 from pathlib import Path
 
 OCR_TEXT_GATE_CONTRACT_PATH = Path(__file__).with_name("contracts") / "ocr_text_gate_v1.json"
+OCR_QUERY_EXTRACTION_VERSION = "aic-ocr-query-focus-v1"
 
 
 @dataclass(frozen=True)
@@ -61,3 +62,23 @@ def is_text_bearing_query(query_vi: str) -> bool:
     """Whether normalized Vietnamese query text activates detector v1."""
     contract = load_ocr_text_gate_contract()
     return re.search(contract.pattern, normalize_query_vi(query_vi), re.IGNORECASE) is not None
+
+
+def ocr_query_text(query_vi: str) -> str:
+    """Return only clauses that activate the canonical text-bearing gate.
+
+    Long KIS descriptions primarily describe visual context. Feeding all of
+    that prose to BM25 lets unrelated scene words swamp the rare on-screen
+    term (q12's ``mazut`` is the real-shape regression). This is not a second
+    detector: the exact same versioned regex selects the clauses, and if no
+    clause activates it the normalized query is returned unchanged.
+    """
+    normalized = normalize_query_vi(query_vi).replace("\\n", "\n")
+    contract = load_ocr_text_gate_contract()
+    clauses = [part.strip() for part in re.split(r"(?:\n+|(?<=[.!?;])\s+)", normalized)]
+    selected = [
+        clause
+        for clause in clauses
+        if clause and re.search(contract.pattern, clause, re.IGNORECASE)
+    ]
+    return " ".join(selected) if selected else normalized

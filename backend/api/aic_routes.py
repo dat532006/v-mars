@@ -195,6 +195,7 @@ def _result_item(
     arms: list[str],
     arm_ranks: dict[str, int],
     center_to: int | None = None,
+    ocr_evidence: dict | None = None,
 ) -> AicResultItem:
     """One review row: the slot plus the metadata an operator needs to judge it.
 
@@ -244,6 +245,7 @@ def _result_item(
         center_suggested_keyframe_path=(
             btc_keyframe_path(video_id, center_row.n) if center_row else ""
         ),
+        ocr_evidence=ocr_evidence,
     )
 
 
@@ -371,6 +373,7 @@ def aic_search(request: AicSearchRequest) -> AicSearchResponse:
             chunking_profile=request.chunking_profile,
             allow_nmt=request.allow_nmt,
             max_slots_per_video=request.max_slots_per_video,
+            enable_ocr=request.experimental_ocr,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -449,6 +452,7 @@ def aic_search(request: AicSearchRequest) -> AicSearchResponse:
                 center_to=(
                     centers.get((item.video_id, frame_ids[0])) if rank <= max_rank else None
                 ),
+                ocr_evidence=outcome.ocr_evidence.get((item.video_id, frame_ids[0])),
             )
         )
 
@@ -475,6 +479,7 @@ def aic_search(request: AicSearchRequest) -> AicSearchResponse:
                 )
                 if part
             ),
+            ocr_provenance=outcome.ocr_provenance,
         ),
         query_vi=outcome.query_vi,
         query_en=outcome.query_en,
@@ -499,6 +504,7 @@ def aic_search(request: AicSearchRequest) -> AicSearchResponse:
         ],
         results=results,
         warnings=outcome.warnings,
+        ocr_provenance=outcome.ocr_provenance,
     )
 
 

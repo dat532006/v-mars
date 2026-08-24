@@ -78,6 +78,9 @@ class AicSearchRequest(BaseModel):
     #: any value marks a workspace search NON-STANDARD and needs Lane B proof
     #: before promotion.
     max_slots_per_video: int | None = Field(None, ge=1, le=MAX_SLOTS)
+    #: Opt-in T3.2 experiment. False preserves the production baseline and
+    #: does not even load the OCR artifact. Promotion remains benchmark-gated.
+    experimental_ocr: bool = False
     #: TRAKE only: the frame count each answer row must have (from the manifest).
     n_events: int | None = Field(None, ge=1, le=MAX_TRAKE_EVENTS)
 
@@ -110,6 +113,8 @@ class AicSearchRequest(BaseModel):
             return self
         if self.max_slots_per_video is not None:
             raise ValueError("max_slots_per_video is only meaningful for KIS/Q&A")
+        if self.experimental_ocr:
+            raise ValueError("experimental_ocr is only meaningful for KIS/Q&A")
         variants = [
             [e for e in values if e.strip()]
             for values in (self.events, self.events_vi, self.events_en)
@@ -161,7 +166,7 @@ class AicArmStatus(BaseModel):
 
 
 class AicOcrProvenance(BaseModel):
-    """Run-level OCR identity; populated only by a future OCR search path."""
+    """Run-level OCR identity for an opt-in T3.2 search."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -241,7 +246,7 @@ class AicResultItem(BaseModel):
     center_suggested_pts_time: float | None = None
     center_suggested_keyframe_url: str = ""
     center_suggested_keyframe_path: str = ""
-    #: Reserved provenance seam. No current production route populates it.
+    #: Present only when the opt-in OCR channel contributed this identity.
     ocr_evidence: AicOcrEvidence | None = None
 
 
@@ -264,7 +269,7 @@ class AicSearchResponse(BaseModel):
     arms: list[AicArmStatus] = Field(default_factory=list)
     results: list[AicResultItem] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
-    #: Reserved provenance seam. No current production route populates it.
+    #: Present only for an activated OCR gate or its explicit degraded state.
     ocr_provenance: AicOcrProvenance | None = None
 
     @model_validator(mode="after")
