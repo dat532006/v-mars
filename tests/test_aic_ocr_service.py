@@ -188,7 +188,15 @@ def test_gate_on_widens_target_arm_and_binds_evidence(ocr_service) -> None:
     assert outcome.ocr_provenance["ocr_enabled"] is True
     assert outcome.ocr_provenance["ocr_artifact_complete"] is True
     assert outcome.ocr_provenance["ocr_artifact_sha256"]
-    assert outcome.ocr_evidence[("V2", 600)]["ocr_text"] == "GIÁ HIỂN THỊ 15.562 MAZUT"
+    evidence = outcome.ocr_evidence[("V2", 600)]
+    assert evidence["ocr_text"] == "GIÁ HIỂN THỊ 15.562 MAZUT"
+    assert evidence["candidate_video_id"] == "V2"
+    assert evidence["candidate_frame_idx"] == 600
+    assert evidence["visual_score"] == pytest.approx(0.5)
+    assert [(item["source_video_id"], item["source_n"]) for item in evidence["occurrences"]] == [
+        ("V2", 3)
+    ]
+    assert evidence["occurrences"][0]["ocr_rank"] == 1
     assert any("NON-STANDARD experiment" in warning for warning in outcome.warnings)
 
 
@@ -260,6 +268,8 @@ def test_api_returns_provenance_evidence_and_snapshot_binding(ocr_service, monke
 
     assert body["ocr_provenance"]["ocr_enabled"] is True
     assert body["results"][0]["ocr_evidence"]["ocr_n_boxes"] == 2
+    assert body["results"][0]["ocr_evidence"]["visual_score"] == pytest.approx(0.5)
+    assert body["results"][0]["ocr_evidence"]["occurrences"][0]["source_n"] == 3
     assert body["snapshot_id"] != baseline["snapshot_id"]
     assert disabled_flagged["snapshot_id"] == disabled["snapshot_id"]
     assert disabled_flagged["results"] == disabled["results"]

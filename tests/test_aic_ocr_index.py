@@ -105,11 +105,14 @@ def test_load_resolves_source_identity_and_search_folds_accents(artifact) -> Non
     assert len(index) == 4
     assert index.identity.rows == 4
     assert index.identity.nonempty == 3
-    # Two source ordinals resolve to one final frame and aggregate by max.
+    # Candidate aggregation stays one-per-final-frame, but neither source is lost.
     assert [hit.final_identity for hit in hits].count(("V1", 100)) == 1
     # n=1 covers the extra query term ``giá`` and therefore wins max aggregation.
     assert hits[0].record.n == 1
     assert hits[0].row is rows[0]
+    assert [item.record.n for item in hits[0].source_occurrences] == [1, 2]
+    assert [item.rank for item in hits[0].source_occurrences] == [1, 2]
+    assert hits[0].score == hits[0].source_occurrences[0].score
 
 
 def test_video_and_shot_bounds_are_explicit(artifact) -> None:

@@ -14,7 +14,11 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from backend.aic.ocr_provenance import canonical_ocr_evidence, canonical_ocr_provenance
+from backend.aic.ocr_provenance import (
+    canonical_ocr_evidence,
+    canonical_ocr_provenance,
+    ocr_provenance_digest,
+)
 from backend.aic.submission import SAFE_QUERY_ID_RE
 
 QueryType = Literal["kis", "qa", "trake"]
@@ -185,16 +189,39 @@ class AicOcrProvenance(BaseModel):
         return self
 
 
-class AicOcrEvidence(BaseModel):
-    """Result-level OCR evidence frozen as part of the machine answer."""
+class AicOcrEvidenceOccurrence(BaseModel):
+    """One source ``(video_id, n)`` contributing to a final candidate."""
 
     model_config = ConfigDict(extra="forbid")
 
+    source_video_id: str
+    source_n: int
+    resolved_frame_idx: int
+    ocr_rank: int
     ocr_score: float
     ocr_score_contribution: float
     ocr_text: str
     ocr_conf: float | None
     ocr_n_boxes: int
+    selected_for_candidate_score: bool
+
+
+class AicOcrEvidence(BaseModel):
+    """Canonical one-to-many OCR evidence frozen with the machine answer."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_version: Literal[2]
+    candidate_video_id: str
+    candidate_frame_idx: int
+    visual_score: float
+    ocr_score: float
+    ocr_score_contribution: float
+    ocr_text: str
+    ocr_conf: float | None
+    ocr_n_boxes: int
+    ocr_provenance_digest: str
+    occurrences: list[AicOcrEvidenceOccurrence]
 
     @model_validator(mode="after")
     def _valid_contract(self) -> AicOcrEvidence:
@@ -281,6 +308,14 @@ class AicSearchResponse(BaseModel):
             or not self.ocr_provenance.ocr_artifact_complete
         ):
             raise ValueError("OCR result evidence requires an enabled, complete OCR provenance")
+        if evidence_present and self.ocr_provenance is not None:
+            expected_digest = ocr_provenance_digest(self.ocr_provenance.model_dump())
+            if any(
+                item.ocr_evidence is not None
+                and item.ocr_evidence.ocr_provenance_digest != expected_digest
+                for item in self.results
+            ):
+                raise ValueError("OCR result evidence does not match run-level provenance")
         return self
 
 

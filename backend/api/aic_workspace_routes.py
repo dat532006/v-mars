@@ -43,7 +43,12 @@ from fastapi import APIRouter, HTTPException, Query
 from backend.aic import official, query_intake
 from backend.aic import workspace as ws
 from backend.aic.keyframes import VIDEO_ID_RE
-from backend.aic.ocr_provenance import OcrProvenanceError, ocr_evidence_fingerprint
+from backend.aic.ocr_provenance import (
+    OcrProvenanceError,
+    canonical_ocr_evidence,
+    ocr_evidence_fingerprint,
+    ocr_provenance_digest,
+)
 from backend.aic.scoring import KISAnswer, QAAnswer, TrakeAnswer
 from backend.aic.service import TranslationUnavailable
 from backend.aic.snapshot import snapshot_id
@@ -960,18 +965,22 @@ def search_query(workspace_id: str, query_id: str, request: SearchQueryRequest) 
 def _machine_key(slot: dict[str, Any]) -> tuple:
     machine = slot.get("machine") or {}
     return (
+        slot.get("originalRank"),
         str(machine.get("videoId") or slot.get("video_id", "")),
         machine.get("frameId"),
         tuple(machine.get("frameIds") or []),
         ocr_evidence_fingerprint(machine.get("ocrEvidence")),
+        ocr_evidence_fingerprint(slot.get("ocr_evidence")),
     )
 
 
 def _expected_machine_key(result: dict[str, Any]) -> tuple:
     return (
+        result.get("rank"),
         str(result.get("video_id", "")),
         result.get("frame_id"),
         tuple(result.get("frame_ids") or []),
+        ocr_evidence_fingerprint(result.get("ocr_evidence")),
         ocr_evidence_fingerprint(result.get("ocr_evidence")),
     )
 
@@ -1057,6 +1066,17 @@ def lock_query(workspace_id: str, query_id: str, request: LockRequest) -> Worksp
                 f"returned {len(stored)}. The machine ranking is locked whole or not at all."
             ),
         )
+    run_ocr_provenance = query.search_meta.get("ocr_provenance") or None
+    try:
+        run_ocr_digest = (
+            ocr_provenance_digest(run_ocr_provenance) if run_ocr_provenance is not None else None
+        )
+    except OcrProvenanceError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=f"{query_id}: stored OCR provenance is invalid: {exc}",
+        ) from exc
+
     for index, (slot, result) in enumerate(zip(request.slots, stored)):
         if slot.get("machine") is None:
             raise HTTPException(
@@ -1071,6 +1091,24 @@ def lock_query(workspace_id: str, query_id: str, request: LockRequest) -> Worksp
             raise HTTPException(
                 status_code=422,
                 detail=f"{query_id}: slot {index + 1} has invalid OCR provenance: {exc}",
+            ) from exc
+        try:
+            result_evidence = result.get("ocr_evidence")
+            if result_evidence is not None:
+                canonical_evidence = canonical_ocr_evidence(result_evidence)
+                evidence_run_digest = canonical_evidence.get("ocr_provenance_digest")
+                if evidence_run_digest is not None and evidence_run_digest != run_ocr_digest:
+                    raise HTTPException(
+                        status_code=422,
+                        detail=(
+                            f"{query_id}: slot {index + 1} OCR evidence is not bound to the "
+                            "stored OCR artifact/config provenance"
+                        ),
+                    )
+        except OcrProvenanceError as exc:
+            raise HTTPException(
+                status_code=422,
+                detail=f"{query_id}: stored slot {index + 1} has invalid OCR evidence: {exc}",
             ) from exc
         if claimed_machine != expected_machine:
             raise HTTPException(
@@ -1091,6 +1129,14 @@ def lock_query(workspace_id: str, query_id: str, request: LockRequest) -> Worksp
 
     marked_non_standard = non_standard or (degraded and request.debug_lock)
     query.locked = True
+    try:
+        machine_evidence_sha256 = ws.machine_evidence_digest(
+            request.slots,
+            ocr_provenance=run_ocr_provenance,
+        )
+    except ws.WorkspaceError as exc:
+        raise HTTPException(status_code=422, detail=f"{query_id}: {exc}") from exc
+
     query.lock = {
         "locked_at": _now(),
         "snapshot_id": str(query.search_meta.get("snapshot_id", "")),
@@ -1100,6 +1146,7 @@ def lock_query(workspace_id: str, query_id: str, request: LockRequest) -> Worksp
         "profile": query.search_meta.get("profile_used", {}),
         "operator": workspace.operator,
         "slots": len(request.slots),
+        "machine_evidence_sha256": machine_evidence_sha256,
     }
     query.slots = list(request.slots)
     query.human_touched = False

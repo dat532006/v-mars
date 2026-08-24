@@ -34,12 +34,35 @@ export interface AicOcrProvenance {
   ocr_score_config: string;
 }
 
+export interface AicOcrEvidenceOccurrence {
+  source_video_id: string;
+  source_n: number;
+  resolved_frame_idx: number;
+  /** 1-based rank in the deterministic OCR lexical result. */
+  ocr_rank: number;
+  ocr_score: number;
+  /** Zero unless this occurrence won max-by-final-frame aggregation. */
+  ocr_score_contribution: number;
+  ocr_text: string;
+  ocr_conf: number | null;
+  ocr_n_boxes: number;
+  selected_for_candidate_score: boolean;
+}
+
 export interface AicOcrEvidence {
+  schema_version: 2;
+  candidate_video_id: string;
+  candidate_frame_idx: number;
+  /** Actual pre-OCR visual score used for this candidate. */
+  visual_score: number;
   ocr_score: number;
   ocr_score_contribution: number;
   ocr_text: string;
   ocr_conf: number | null;
   ocr_n_boxes: number;
+  ocr_provenance_digest: string;
+  /** Canonically ordered, one-to-many source evidence. */
+  occurrences: AicOcrEvidenceOccurrence[];
 }
 
 export interface AicResultItem {
@@ -79,7 +102,7 @@ export interface AicResultItem {
   center_suggested_pts_time?: number | null;
   center_suggested_keyframe_url?: string;
   center_suggested_keyframe_path?: string;
-  /** Reserved for a future OCR-enabled search; absent in current production. */
+  /** Present only for the opt-in OCR experiment; absent in production defaults. */
   ocr_evidence?: AicOcrEvidence | null;
 }
 
@@ -102,7 +125,7 @@ export interface AicSearchResponse {
   arms: AicArmStatus[];
   results: AicResultItem[];
   warnings: string[];
-  /** Reserved for a future OCR-enabled search; absent in current production. */
+  /** Present only for the opt-in OCR experiment; absent in production defaults. */
   ocr_provenance?: AicOcrProvenance | null;
 }
 

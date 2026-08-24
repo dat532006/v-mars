@@ -10,6 +10,7 @@ never meets.
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from pathlib import Path
 
 import numpy as np
@@ -18,6 +19,7 @@ from fastapi.testclient import TestClient
 
 from backend.aic import workspace as ws
 from backend.aic.corpus import Corpus, CorpusRow, save_corpus
+from backend.aic.ocr_provenance import ocr_provenance_digest
 from backend.aic.service import AicSearchService, ArmSpec
 from backend.api import aic_routes
 from scripts.aic_import_btc_package import build_rows
@@ -69,6 +71,62 @@ def _slot(rank: int, video: str, frame: int, **extra) -> dict:
     }
     slot.update(extra)
     return slot
+
+
+def _ocr_provenance() -> dict:
+    return {
+        "ocr_enabled": True,
+        "ocr_gate_reason": "fixture gate",
+        "ocr_gate_config": "aic-ocr-text-gate-v1",
+        "ocr_detector_version": "fixture-ocr",
+        "ocr_artifact_sha256": "a" * 64,
+        "ocr_schema_version": 1,
+        "ocr_artifact_complete": True,
+        "ocr_score_config": "fixture-score-v1",
+    }
+
+
+def _ocr_evidence(video: str, frame: int) -> dict:
+    provenance = _ocr_provenance()
+    occurrences = [
+        {
+            "source_video_id": video,
+            "source_n": 7,
+            "resolved_frame_idx": frame,
+            "ocr_rank": 1,
+            "ocr_score": 0.75,
+            "ocr_score_contribution": 0.2,
+            "ocr_text": "official sign",
+            "ocr_conf": 0.9,
+            "ocr_n_boxes": 1,
+            "selected_for_candidate_score": True,
+        },
+        {
+            "source_video_id": video,
+            "source_n": 8,
+            "resolved_frame_idx": frame,
+            "ocr_rank": 2,
+            "ocr_score": 0.5,
+            "ocr_score_contribution": 0.0,
+            "ocr_text": "same final frame",
+            "ocr_conf": 0.8,
+            "ocr_n_boxes": 1,
+            "selected_for_candidate_score": False,
+        },
+    ]
+    return {
+        "schema_version": 2,
+        "candidate_video_id": video,
+        "candidate_frame_idx": frame,
+        "visual_score": 0.55,
+        "ocr_score": 0.75,
+        "ocr_score_contribution": 0.2,
+        "ocr_text": "official sign",
+        "ocr_conf": 0.9,
+        "ocr_n_boxes": 1,
+        "ocr_provenance_digest": ocr_provenance_digest(provenance),
+        "occurrences": occurrences,
+    }
 
 
 def _locked_query(query_type: str = "kis", slots: list[dict] | None = None) -> ws.RoundQuery:
@@ -254,6 +312,87 @@ def test_a_save_that_edits_a_machine_frame_is_refused_whole(workspace_root) -> N
     with pytest.raises(ws.WorkspaceError, match="changed the machine frame"):
         ws.save_review(query, tampered, touched=True)
     assert query.slots[0]["machine"]["frameId"] == 10
+
+
+@pytest.mark.parametrize(
+    "tamper",
+    [
+        lambda evidence: evidence["occurrences"][1].update(source_n=9),
+        lambda evidence: evidence["occurrences"][1].update(ocr_rank=3),
+        lambda evidence: evidence["occurrences"][1].update(ocr_score=0.4),
+        lambda evidence: (
+            evidence.update(ocr_score_contribution=0.21),
+            evidence["occurrences"][0].update(ocr_score_contribution=0.21),
+        ),
+        lambda evidence: evidence.update(visual_score=0.56),
+        lambda evidence: evidence["occurrences"].pop(),
+        lambda evidence: evidence["occurrences"].append(
+            {
+                "source_video_id": "V1",
+                "source_n": 9,
+                "resolved_frame_idx": 10,
+                "ocr_rank": 3,
+                "ocr_score": 0.4,
+                "ocr_score_contribution": 0.0,
+                "ocr_text": "fake",
+                "ocr_conf": 0.7,
+                "ocr_n_boxes": 1,
+                "selected_for_candidate_score": False,
+            }
+        ),
+    ],
+    ids=[
+        "source-n",
+        "ocr-rank",
+        "ocr-score",
+        "ocr-contribution",
+        "visual-score",
+        "remove-occurrence",
+        "add-occurrence",
+    ],
+)
+def test_post_lock_ocr_machine_evidence_tamper_is_rejected(tamper) -> None:
+    evidence = _ocr_evidence("V1", 10)
+    query = _locked_query(slots=[_slot(1, "V1", 10)])
+    query.slots[0]["ocr_evidence"] = deepcopy(evidence)
+    query.slots[0]["machine"]["ocrEvidence"] = deepcopy(evidence)
+    query.search_meta["ocr_provenance"] = _ocr_provenance()
+    query.lock["machine_evidence_sha256"] = ws.machine_evidence_digest(
+        query.slots,
+        ocr_provenance=query.search_meta["ocr_provenance"],
+    )
+    tampered = deepcopy(query.slots)
+    tamper(tampered[0]["machine"]["ocrEvidence"])
+    tamper(tampered[0]["ocr_evidence"])
+
+    with pytest.raises(ws.WorkspaceError, match="machine frame, ranking, or evidence"):
+        ws.save_review(query, tampered, touched=True)
+
+
+def test_post_lock_same_evidence_and_human_only_change_are_accepted() -> None:
+    query = _locked_query(slots=[_slot(1, "V1", 10)])
+    evidence = _ocr_evidence("V1", 10)
+    query.slots[0]["ocr_evidence"] = deepcopy(evidence)
+    query.slots[0]["machine"]["ocrEvidence"] = deepcopy(evidence)
+    query.search_meta["ocr_provenance"] = _ocr_provenance()
+    query.lock["machine_evidence_sha256"] = ws.machine_evidence_digest(
+        query.slots,
+        ocr_provenance=query.search_meta["ocr_provenance"],
+    )
+
+    unchanged = deepcopy(query.slots)
+    ws.save_review(query, unchanged, touched=False)
+    human_only = deepcopy(query.slots)
+    human_only[0].update(
+        approvedFrameId=44,
+        approvalSource="center_suggestion",
+        frame_id=44,
+        frame_ids=[44],
+    )
+    ws.save_review(query, human_only, touched=True)
+
+    assert query.slots[0]["machine"]["ocrEvidence"] == _ocr_evidence("V1", 10)
+    assert ws.export_frame_id(query.slots[0]) == 44
 
 
 def test_a_save_that_drops_a_rank_is_refused(workspace_root) -> None:
@@ -958,32 +1097,86 @@ def test_lock_is_refused_when_a_slot_claims_a_frame_the_engine_never_returned(cl
     assert "not something a client may author" in response.json()["detail"]
 
 
+def test_lock_is_refused_when_client_tampers_with_machine_rank(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    stored = ws.load(workspace_id).queries["query-p1-2-kis"].search_meta["results"]
+
+    slots = [
+        _slot(r["rank"], r["video_id"], r["frame_id"], frame_ids=r["frame_ids"]) for r in stored
+    ]
+    slots[0]["originalRank"] = 99
+
+    response = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/lock", json={"slots": slots}
+    )
+    assert response.status_code == 422
+    assert "not something a client may author" in response.json()["detail"]
+
+
 def test_lock_is_refused_when_client_tampers_with_stored_ocr_provenance(client) -> None:
     workspace_id = _new_workspace(client)
     _paste(client, workspace_id)
     _search(client, workspace_id)
     workspace = ws.load(workspace_id)
     query = workspace.queries["query-p1-2-kis"]
-    evidence = {
-        "ocr_score": 0.75,
-        "ocr_score_contribution": 0.2,
-        "ocr_text": "official sign",
-        "ocr_conf": 0.9,
-        "ocr_n_boxes": 1,
-    }
+    first_result = query.search_meta["results"][0]
+    evidence = _ocr_evidence(first_result["video_id"], first_result["frame_id"])
     query.search_meta["results"][0]["ocr_evidence"] = evidence
+    query.search_meta["ocr_provenance"] = _ocr_provenance()
     ws.save(workspace)
 
     slots = [
         _slot(result["rank"], result["video_id"], result["frame_id"], frame_ids=result["frame_ids"])
         for result in query.search_meta["results"]
     ]
-    slots[0]["machine"]["ocrEvidence"] = {**evidence, "ocr_score": 0.76}
+    slots[0]["machine"]["ocrEvidence"] = deepcopy(evidence)
+    slots[0]["ocr_evidence"] = deepcopy(evidence)
+    slots[0]["machine"]["ocrEvidence"]["occurrences"][1]["source_n"] = 9
     response = client.post(
         f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/lock", json={"slots": slots}
     )
     assert response.status_code == 422
     assert "not something a client may author" in response.json()["detail"]
+
+
+def test_review_endpoint_rejects_post_lock_ocr_occurrence_tamper(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    workspace = ws.load(workspace_id)
+    query = workspace.queries["query-p1-2-kis"]
+    first_result = query.search_meta["results"][0]
+    evidence = _ocr_evidence(first_result["video_id"], first_result["frame_id"])
+    first_result["ocr_evidence"] = evidence
+    query.search_meta["ocr_provenance"] = _ocr_provenance()
+    ws.save(workspace)
+
+    slots = [
+        _slot(result["rank"], result["video_id"], result["frame_id"], frame_ids=result["frame_ids"])
+        for result in query.search_meta["results"]
+    ]
+    slots[0]["ocr_evidence"] = deepcopy(evidence)
+    slots[0]["machine"]["ocrEvidence"] = deepcopy(evidence)
+    locked = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/lock",
+        json={"slots": slots},
+    )
+    assert locked.status_code == 200, locked.json()
+    locked_query = _query_of(locked.json(), "query-p1-2-kis")
+    assert locked_query["lock"]["machine_evidence_sha256"]
+
+    tampered = deepcopy(locked_query["slots"])
+    tampered[0]["machine"]["ocrEvidence"]["occurrences"][1]["source_n"] = 9
+    tampered[0]["ocr_evidence"]["occurrences"][1]["source_n"] = 9
+    response = client.put(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/review",
+        json={"slots": tampered, "kind": "rank"},
+    )
+
+    assert response.status_code == 422
+    assert "machine frame, ranking, or evidence" in response.json()["detail"]
 
 
 def _lock(client, workspace_id: str, query_id: str = "query-p1-2-kis", **kwargs) -> dict:

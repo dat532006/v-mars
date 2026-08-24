@@ -3,8 +3,9 @@
 The immutable OCR artifact is keyed by ``(video_id, n)``.  It never supplies
 the final frame identity: every row is resolved through the authoritative
 corpus and the artifact's redundant ``frame_idx`` is checked only as an
-integrity assertion.  Search uses accent-folded BM25 and returns bounded,
-deterministically ordered hits with duplicate final frames aggregated by max.
+integrity assertion. Search uses accent-folded BM25 and returns bounded,
+deterministically ordered final-frame hits. Max aggregation chooses the score
+applied to the candidate while every source occurrence remains attached.
 """
 
 from __future__ import annotations
@@ -70,9 +71,30 @@ class OcrRecord:
 
 
 @dataclass(frozen=True)
-class OcrHit:
+class OcrSourceOccurrence:
+    """One ranked lexical source hit before final-frame aggregation."""
+
     record: OcrRecord
     score: float
+    rank: int
+
+    @property
+    def source_identity(self) -> tuple[str, int]:
+        return self.record.source_identity
+
+    @property
+    def final_identity(self) -> tuple[str, int]:
+        return self.record.final_identity
+
+
+@dataclass(frozen=True)
+class OcrHit:
+    """One final candidate plus every OCR source that resolved to it."""
+
+    record: OcrRecord
+    score: float
+    rank: int = 1
+    occurrences: tuple[OcrSourceOccurrence, ...] = ()
 
     @property
     def row(self) -> CorpusRow:
@@ -81,6 +103,13 @@ class OcrHit:
     @property
     def final_identity(self) -> tuple[str, int]:
         return self.record.final_identity
+
+    @property
+    def source_occurrences(self) -> tuple[OcrSourceOccurrence, ...]:
+        """Canonical occurrences; synthesize one for direct legacy callers."""
+        if self.occurrences:
+            return self.occurrences
+        return (OcrSourceOccurrence(record=self.record, score=self.score, rank=self.rank),)
 
 
 @dataclass(frozen=True)
@@ -320,25 +349,44 @@ class OcrIndex:
         )
 
     def search(self, query_text: str, config: OcrSearchConfig) -> list[OcrHit]:
-        """Search and apply final-frame aggregation plus video/shot bounds."""
+        """Search, retain source occurrences, then bound final candidates."""
         raw = self._bm25.search(
             # BM25Index's documents are already accent-folded; feeding a folded
             # string through its ordinary tokenizer preserves the same tokens.
             tokenize_ocr(query_text),
             top_k=config.top_k,
         )
-        by_final: dict[tuple[str, int], OcrHit] = {}
-        for lexical in raw:
+        by_final: dict[tuple[str, int], list[OcrSourceOccurrence]] = {}
+        for rank, lexical in enumerate(raw, start=1):
             record = self._doc_ids[lexical.doc_id]
-            hit = OcrHit(record=record, score=float(lexical.score))
-            previous = by_final.get(hit.final_identity)
-            if previous is None or (-hit.score, hit.record.source_identity) < (
-                -previous.score,
-                previous.record.source_identity,
-            ):
-                by_final[hit.final_identity] = hit
+            occurrence = OcrSourceOccurrence(
+                record=record,
+                score=float(lexical.score),
+                rank=rank,
+            )
+            by_final.setdefault(occurrence.final_identity, []).append(occurrence)
+        aggregated: list[OcrHit] = []
+        for occurrences in by_final.values():
+            canonical_occurrences = tuple(
+                sorted(
+                    occurrences,
+                    key=lambda item: (item.rank, item.record.source_identity),
+                )
+            )
+            winner = min(
+                canonical_occurrences,
+                key=lambda item: (-item.score, item.record.source_identity),
+            )
+            aggregated.append(
+                OcrHit(
+                    record=winner.record,
+                    score=winner.score,
+                    rank=winner.rank,
+                    occurrences=canonical_occurrences,
+                )
+            )
         ordered = sorted(
-            by_final.values(),
+            aggregated,
             key=lambda hit: (-hit.score, hit.record.video_id, hit.record.n),
         )
         video_counts: dict[str, int] = {}

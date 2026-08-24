@@ -106,11 +106,30 @@ describe("loading a pinned ranking", () => {
 
   it("freezes optional OCR evidence beside the machine frame", () => {
     const evidence = {
+      schema_version: 2 as const,
+      candidate_video_id: "L30_V017",
+      candidate_frame_idx: 2986,
+      visual_score: 0.55,
       ocr_score: 0.75,
       ocr_score_contribution: 0.2,
       ocr_text: "official sign",
       ocr_conf: 0.9,
       ocr_n_boxes: 1,
+      ocr_provenance_digest: "a".repeat(64),
+      occurrences: [
+        {
+          source_video_id: "L30_V017",
+          source_n: 120,
+          resolved_frame_idx: 2986,
+          ocr_rank: 1,
+          ocr_score: 0.75,
+          ocr_score_contribution: 0.2,
+          ocr_text: "official sign",
+          ocr_conf: 0.9,
+          ocr_n_boxes: 1,
+          selected_for_candidate_score: true,
+        },
+      ],
     };
     const [slot] = loadMachineSlots([result({ ocr_evidence: evidence })]);
     assert.deepEqual(slot.machine?.ocrEvidence, evidence);

@@ -267,6 +267,7 @@ def run_query(
     object_boost_weight: float = OBJECT_BOOST_WEIGHT,
     ocr_hits: list[OcrHit] | None = None,
     ocr_config: OcrSearchConfig | None = None,
+    ocr_provenance: dict | None = None,
     ocr_evidence_out: dict[tuple[str, int], dict] | None = None,
 ) -> list[SlotFrame]:
     """Encode ``vector_text`` for CLIP search; boost with ``lexical_text``.
@@ -309,6 +310,7 @@ def run_query(
             objects=objects,
             object_boost_weight=object_boost_weight,
             lexical_mode=lexical_mode,
+            ocr_provenance=ocr_provenance,
         )
         if ocr_evidence_out is not None:
             ocr_evidence_out.update(evidence)
@@ -1067,6 +1069,7 @@ class AicSearchService:
         query_en: str,
         query_id: str = "q_ui",
         ocr_hits: list[OcrHit] | None = None,
+        ocr_provenance: dict | None = None,
     ) -> ArmResult:
         """Run one arm. Never raises: a broken arm comes back ``ok=False``."""
         started = time.perf_counter()
@@ -1130,6 +1133,7 @@ class AicSearchService:
                     object_boost_weight=arm.object_boost_weight,
                     ocr_hits=ocr_hits,
                     ocr_config=self.ocr_config if ocr_hits else None,
+                    ocr_provenance=ocr_provenance if ocr_hits else None,
                     ocr_evidence_out=result.ocr_evidence,
                 )
             result.ok = True
@@ -1254,6 +1258,11 @@ class AicSearchService:
                 query_id=query_id,
                 ocr_hits=(
                     ocr_hits if ocr_active and spec.name == self.ocr_config.target_arm else None
+                ),
+                ocr_provenance=(
+                    ocr_provenance
+                    if ocr_active and spec.name == self.ocr_config.target_arm
+                    else None
                 ),
             )
             for spec in specs

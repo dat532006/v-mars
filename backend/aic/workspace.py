@@ -56,6 +56,11 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from backend.aic.atomic_io import atomic_write_text
+from backend.aic.ocr_provenance import (
+    OcrProvenanceError,
+    ocr_evidence_fingerprint,
+    ocr_provenance_digest,
+)
 
 #: Bumped whenever a stored workspace's meaning changes. Never auto-migrated.
 SCHEMA_VERSION = 1
@@ -777,19 +782,59 @@ def read_ledger(workspace_id: str, *, limit: int | None = None) -> list[dict[str
 
 
 def _machine_fingerprint(slots: Iterable[dict[str, Any]]) -> dict[int, tuple]:
-    """``{originalRank: (video_id, machine frame, tuple)}`` — what must not move."""
+    """Machine rank, identity and full OCR evidence — what must not move."""
     out: dict[int, tuple] = {}
     for slot in slots:
         machine = _machine_of(slot)
         if machine is None:
             continue
         rank = int(slot.get("originalRank", slot.get("rank", 0)))
+        if rank in out:
+            raise WorkspaceError(f"duplicate machine originalRank {rank}")
+        try:
+            evidence = ocr_evidence_fingerprint(machine.get("ocrEvidence"))
+            slot_evidence = ocr_evidence_fingerprint(slot.get("ocr_evidence"))
+        except OcrProvenanceError as exc:
+            raise WorkspaceError(f"rank {rank} has invalid machine OCR evidence: {exc}") from exc
+        if evidence != slot_evidence:
+            raise WorkspaceError(
+                f"rank {rank} has inconsistent machine.ocrEvidence and slot ocr_evidence"
+            )
         out[rank] = (
             str(machine.get("videoId") or slot.get("video_id", "")),
             machine.get("frameId"),
             tuple(machine.get("frameIds") or []),
+            evidence,
+            slot_evidence,
         )
     return out
+
+
+def machine_evidence_digest(
+    slots: Iterable[dict[str, Any]], *, ocr_provenance: dict[str, Any] | None = None
+) -> str:
+    """Canonical digest of locked ranking, identities, evidence and OCR config."""
+    fingerprint = _machine_fingerprint(slots)
+    payload: dict[str, Any] = {
+        "machine": [
+            {
+                "original_rank": rank,
+                "video_id": value[0],
+                "frame_id": value[1],
+                "frame_ids": list(value[2]),
+                "ocr_evidence_sha256": value[3],
+                "slot_ocr_evidence_sha256": value[4],
+            }
+            for rank, value in sorted(fingerprint.items())
+        ]
+    }
+    if ocr_provenance is not None:
+        try:
+            payload["ocr_provenance_sha256"] = ocr_provenance_digest(ocr_provenance)
+        except OcrProvenanceError as exc:
+            raise WorkspaceError(f"invalid locked OCR provenance: {exc}") from exc
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def save_review(query: RoundQuery, slots: list[dict[str, Any]], *, touched: bool) -> None:
@@ -819,10 +864,21 @@ def save_review(query: RoundQuery, slots: list[dict[str, Any]], *, touched: bool
     changed = [rank for rank, value in before.items() if after.get(rank) != value]
     if changed:
         raise WorkspaceError(
-            f"{query.query_id}: rank(s) {changed[:5]} changed the machine frame that was "
-            f"frozen at lock time. `machine` is what the engine said; only `approved` may "
-            f"be written by a human. Refusing the whole save."
+            f"{query.query_id}: rank(s) {changed[:5]} changed the machine frame, ranking, "
+            f"or evidence frozen at lock time. `machine` is what the engine said; only "
+            f"`approved` may be written by a human. Refusing the whole save."
         )
+    locked_digest = str(query.lock.get("machine_evidence_sha256", ""))
+    if locked_digest:
+        current_digest = machine_evidence_digest(
+            slots,
+            ocr_provenance=(query.search_meta.get("ocr_provenance") or None),
+        )
+        if current_digest != locked_digest:
+            raise WorkspaceError(
+                f"{query.query_id}: machine evidence no longer matches the server-authored "
+                "Machine LOCK digest. Discard the lock and search again."
+            )
     query.slots = slots
     if touched:
         query.human_touched = True

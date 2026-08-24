@@ -4,7 +4,13 @@ import pytest
 from pydantic import ValidationError
 
 from backend.aic import workspace as ws
-from backend.aic.ocr_provenance import OcrProvenanceError, canonical_ocr_provenance
+from backend.aic.ocr_provenance import (
+    OcrProvenanceError,
+    canonical_ocr_evidence,
+    canonical_ocr_provenance,
+    ocr_evidence_fingerprint,
+    ocr_provenance_digest,
+)
 from backend.aic.snapshot import snapshot_id
 from backend.api.aic_models import AicSearchResponse
 
@@ -37,6 +43,37 @@ def _gate_off_provenance(**overrides) -> dict:
     }
     value.update(overrides)
     return value
+
+
+def _evidence(provenance: dict | None = None, *, occurrences: list[dict] | None = None) -> dict:
+    provenance = provenance or _enabled_provenance()
+    sources = occurrences or [
+        {
+            "source_video_id": "L01_V001",
+            "source_n": 7,
+            "resolved_frame_idx": 100,
+            "ocr_rank": 1,
+            "ocr_score": 0.7,
+            "ocr_score_contribution": 0.1,
+            "ocr_text": "visible sign",
+            "ocr_conf": 0.9,
+            "ocr_n_boxes": 1,
+            "selected_for_candidate_score": True,
+        }
+    ]
+    return {
+        "schema_version": 2,
+        "candidate_video_id": "L01_V001",
+        "candidate_frame_idx": 100,
+        "visual_score": 0.42,
+        "ocr_score": 0.7,
+        "ocr_score_contribution": 0.1,
+        "ocr_text": "visible sign",
+        "ocr_conf": 0.9,
+        "ocr_n_boxes": 1,
+        "ocr_provenance_digest": ocr_provenance_digest(provenance),
+        "occurrences": sources,
+    }
 
 
 def _snapshot(provenance: dict | None = None) -> str:
@@ -107,18 +144,33 @@ def test_gate_off_provenance_cannot_claim_artifact_or_result_evidence() -> None:
     with pytest.raises(OcrProvenanceError, match="must not claim"):
         canonical_ocr_provenance(_gate_off_provenance(ocr_artifact_sha256="a" * 64))
     with pytest.raises(ValidationError, match="enabled, complete OCR provenance"):
-        AicSearchResponse.model_validate(
-            _response(
-                off,
-                {
-                    "ocr_score": 0.7,
-                    "ocr_score_contribution": 0.1,
-                    "ocr_text": "visible sign",
-                    "ocr_conf": 0.9,
-                    "ocr_n_boxes": 1,
-                },
-            )
-        )
+        AicSearchResponse.model_validate(_response(off, _evidence()))
+
+
+def test_multi_source_evidence_is_canonical_and_fully_fingerprinted() -> None:
+    winner, other = (
+        _evidence()["occurrences"][0],
+        {
+            "source_video_id": "L01_V001",
+            "source_n": 8,
+            "resolved_frame_idx": 100,
+            "ocr_rank": 2,
+            "ocr_score": 0.5,
+            "ocr_score_contribution": 0.0,
+            "ocr_text": "other sign",
+            "ocr_conf": 0.8,
+            "ocr_n_boxes": 1,
+            "selected_for_candidate_score": False,
+        },
+    )
+    forward = _evidence(occurrences=[winner, other])
+    reversed_input = _evidence(occurrences=[other, winner])
+
+    assert canonical_ocr_evidence(forward) == canonical_ocr_evidence(reversed_input)
+    assert ocr_evidence_fingerprint(forward) == ocr_evidence_fingerprint(reversed_input)
+    tampered = canonical_ocr_evidence(forward)
+    tampered["occurrences"][1]["source_n"] = 9
+    assert ocr_evidence_fingerprint(tampered) != ocr_evidence_fingerprint(forward)
 
 
 def test_ocr_snapshot_change_uses_existing_qa_stale_and_reconfirmation_model() -> None:
