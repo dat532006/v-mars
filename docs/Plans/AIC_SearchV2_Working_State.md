@@ -4,7 +4,7 @@
 > This document summarizes current state but does not override exact code,
 > pinned Git SHAs, frozen fixture hashes, approved authority, or test evidence.
 
-Last updated: `2026-08-24 23:23:21 +07:00`
+Last updated: `2026-08-24 23:48:32 +07:00`
 
 ## Authority hierarchy
 
@@ -22,21 +22,23 @@ SEARCH_V2_STATUS=IN_PROGRESS
 
 LAST_COMPLETED_PHASE=PHASE_1B
 LAST_SELF_VALIDATED_PHASE=PHASE_1B
-LAST_INDEPENDENTLY_VERIFIED_PHASE=PHASE_1A
+LAST_INDEPENDENTLY_VERIFIED_PHASE=PHASE_1B
 
-CURRENT_ACTIVE_PHASE=PHASE_1B_CHECKPOINT
+CURRENT_ACTIVE_PHASE=PHASE_1C_GATE
 NEXT_PLANNED_PHASE=PHASE_1C
 
-PHASE_1B_STATUS=IMPLEMENTED_SELF_VALIDATED
+PHASE_1B_STATUS=VERIFIED
 
 PHASE_1B_IMPLEMENTATION_COMPLETE=true
 PHASE_1B_SELF_VALIDATION_PASS=true
-PHASE_1B_INDEPENDENTLY_VERIFIED=false
+PHASE_1B_INDEPENDENTLY_VERIFIED=true
+
+READY_FOR_PHASE_1C=true
 
 FINAL_INDEPENDENT_AUTHORITY_REVIEW_SKIPPED_BY_HUMAN=true
 ```
 
-Phase 1B is implemented and self-validated only. No independent implementation review has occurred, so this document does not mark Phase 1B as `VERIFIED`.
+Phase 1B implementation has passed an exact-SHA independent implementation review and is now `VERIFIED`. This does not change the historical fact that final independent authority re-review after Round 4 was explicitly skipped by human.
 
 ## Pinned authority and implementation
 
@@ -46,6 +48,7 @@ PHASE1B_AUTHORITY_SHA=71d720601a2fda92433b31c7dafbe17feb2b426c
 PHASE1B_AUTHORITY_FIXTURE_SHA256=bd85da0ba27fc77e9e008b5535e686b23b2d8a0fb06f2a1be9a175eb6c296b11
 PHASE1B_IMPLEMENTATION_SHA=4e443e0a0d7c8f9deedaaaa8a6daff7646f6334f
 PHASE1B_PROMOTED_FIXTURE_SHA256=bd85da0ba27fc77e9e008b5535e686b23b2d8a0fb06f2a1be9a175eb6c296b11
+PHASE1B_INDEPENDENT_REVIEW_REPORT=docs/Reports/AIC_SearchV2_Phase1B_Independent_Review_2026-08-24.md
 ```
 
 The implementation commit has parent `71d720601a2fda92433b31c7dafbe17feb2b426c`. The authority fixture and promoted fixture have the same Git blob and the same approved SHA-256.
@@ -55,8 +58,8 @@ The implementation commit has parent `71d720601a2fda92433b31c7dafbe17feb2b426c`.
 | Phase | Purpose | Implementation | Review | Human gate | State |
 |---|---|---|---|---|---|
 | 1A | Raw Query Plan Envelope | DONE | Independent PASS | GO | VERIFIED |
-| 1B Authority | Lossless semantic authority | DONE | Final review skipped by human | HUMAN LOCK | LOCKED |
-| 1B | Lossless Semantic Structurer | DONE | Self-validation PASS | Human accepted implementation path | IMPLEMENTED_SELF_VALIDATED |
+| 1B Authority | Lossless semantic authority | DONE | Final independent authority review skipped by human | HUMAN LOCK | HUMAN_LOCKED |
+| 1B | Lossless Semantic Structurer | DONE | Independent implementation review PASS | GO | VERIFIED |
 | 1C | Capability Intents | NOT STARTED | — | — | NEXT |
 | 2A | Execution Budget | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 | 2B | Per-Clue Retrieval | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
@@ -96,6 +99,38 @@ FRONTEND_CHANGED=false
 
 The one full-suite warning is the existing optional `faster-whisper is not installed` environment warning from `pipelines/run_asr.py`; the suite had zero failures.
 
+## Test evidence — 2026-08-24 independent implementation review
+
+This evidence is independent from the implementation self-validation above.
+
+```text
+INDEPENDENT_IMPLEMENTATION_REVIEW=PASS
+REVIEW_START_SHA=ef3b87dfd395c53a3998cd93a7ce4fdbc3197a4c
+REVIEWED_IMPLEMENTATION_SHA=4e443e0a0d7c8f9deedaaaa8a6daff7646f6334f
+
+PHASE1A_TESTS=PASS — 37 passed in 0.36s
+PHASE1B_TARGETED_TESTS=PASS — 60 passed in 0.20s
+AUTHORITY_FIXTURE_AUDIT=PASS — 35/35 records
+SOURCE_SPAN_HASH_AUDIT=PASS — 40/40 clue spans and hashes; 22/22 constraint spans and hashes
+ADVERSARIAL_PROBES=PASS — 49/49 contract cases
+CANONICAL_DETERMINISM_TESTS=PASS — 400/400 repeat executions
+FULL_BACKEND_TESTS=PASS — 1491 passed, 7 skipped, 407 subtests passed, 1 warning in 116.90s
+LINT=PASS — ruff check backend scripts pipelines tests
+FORMAT_CHECK=PASS — 258 files already formatted
+DIFF_CHECK=PASS
+
+BLOCKER_COUNT=0
+P0_COUNT=0
+P1_COUNT=0
+P2_COUNT=1
+
+PHASE_1B_INDEPENDENTLY_VERIFIED=true
+READY_FOR_PHASE_1C=true
+FINAL_INDEPENDENT_AUTHORITY_REVIEW_SKIPPED_BY_HUMAN=true
+```
+
+The non-blocking P2 is fixture EOL portability: exact Git blobs and the LF review checkout match the locked SHA, but a Windows checkout with `core.autocrlf=true` can rewrite the two JSONL working files because `.gitattributes` has no narrow rule for them. No implementation, test or fixture byte was changed in this review.
+
 ## Known limitations
 
 - Phase 1B does not perform retrieval.
@@ -103,7 +138,7 @@ The one full-suite warning is the existing optional `faster-whisper is not insta
 - C007/unlabelled TRAKE prologue remains intentionally unresolved/partial according to locked authority.
 - R2_NEW/R3_NEW current-year authority is not available.
 - OLD datasets remain historical reference only.
-- Phase 1B independent implementation review has NOT occurred.
+- Phase 1B implementation has been independently verified at exact SHA `4e443e0a0d7c8f9deedaaaa8a6daff7646f6334f`.
 - Final independent authority review was explicitly skipped by human.
 
 These are intentional contract boundaries and are not evidence of an implementation defect.
@@ -139,6 +174,17 @@ Do not implement Phase 1C from this checkpoint session. The next agent must read
 Verify every pinned SHA before acting. Phase 1C must consume Phase 1B output. Do not redesign Phase 1B unless an actual incompatibility or regression is proven with executable evidence.
 
 ## Change log
+
+### 2026-08-24 — Phase 1B Independent Implementation Review
+
+```text
+Reviewed implementation=4e443e0a0d7c8f9deedaaaa8a6daff7646f6334f
+Verdict=PASS
+State transition=IMPLEMENTED_SELF_VALIDATED -> VERIFIED
+Independent review report=docs/Reports/AIC_SearchV2_Phase1B_Independent_Review_2026-08-24.md
+Next=Phase 1C gate
+FINAL_INDEPENDENT_AUTHORITY_REVIEW_SKIPPED_BY_HUMAN=true
+```
 
 ### 2026-08-24 — Phase 1B implementation checkpoint
 
