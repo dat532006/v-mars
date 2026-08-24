@@ -20,6 +20,7 @@ sys.path.insert(0, str(REPO_ROOT))
 
 SCRIPT = REPO_ROOT / "scripts" / "aic_ocr_gate_labels.py"
 EXIT_OK, EXIT_GATE_RED, EXIT_BLOCKED = 0, 1, 2
+REAL_Q3_ID = "query-p1-3-qa"
 
 PROTOCOL = {
     "schema_version": 2,
@@ -113,15 +114,10 @@ class GateLabelTests(unittest.TestCase):
 
         self.sheet = self.tmp / "sheet.jpg"
         self.sheet.write_bytes(b"not really a jpeg")
-        self.sheets = {}
-        self.indexes = {}
+        self.sheets: dict[str, Path] = {}
+        self.indexes: dict[str, Path] = {}
         for qid in ("q-t1", "q-t2"):
-            jpg = self.tmp / f"{qid}_rank.jpg"
-            jpg.write_bytes(f"not really a jpeg for {qid}".encode())
-            self.sheets[qid] = jpg
-            index = self.tmp / f"{qid}_rank.json"
-            index.write_text(json.dumps({"query_id": qid}), encoding="utf-8", newline="\n")
-            self.indexes[qid] = index
+            self.add_sheet(qid)
 
         self.protocol = self.tmp / "protocol.json"
         self.write_protocol()
@@ -129,6 +125,7 @@ class GateLabelTests(unittest.TestCase):
     def write_protocol(self, **overrides):
         """Seal the protocol over the fixture files, honouring any override."""
         protocol = json.loads(json.dumps(PROTOCOL))  # deep copy
+        query_ids = overrides.get("query_ids", protocol["query_ids"])
         protocol["benchmark_path"] = self.rel(self.bench)
         protocol["benchmark_sha256"] = sha256_bytes(self.bench.read_bytes())
         protocol["ranked_path"] = self.rel(self.ranked)
@@ -140,7 +137,7 @@ class GateLabelTests(unittest.TestCase):
                 "index": self.rel(self.indexes[qid]),
                 "index_sha256": sha256_bytes(self.indexes[qid].read_bytes()),
             }
-            for qid in ("q-t1", "q-t2")
+            for qid in query_ids
         }
         protocol["excluded_inputs"] = [
             {
@@ -152,6 +149,14 @@ class GateLabelTests(unittest.TestCase):
         protocol.update(overrides)
         self.protocol.write_text(json.dumps(protocol), encoding="utf-8", newline="\n")
         return protocol
+
+    def add_sheet(self, qid: str) -> None:
+        jpg = self.tmp / f"{qid}_rank.jpg"
+        jpg.write_bytes(f"not really a jpeg for {qid}".encode())
+        self.sheets[qid] = jpg
+        index = self.tmp / f"{qid}_rank.json"
+        index.write_text(json.dumps({"query_id": qid}), encoding="utf-8", newline="\n")
+        self.indexes[qid] = index
 
     @staticmethod
     def rel(path: Path) -> str:
@@ -194,6 +199,97 @@ class GateLabelTests(unittest.TestCase):
             "path": self.rel(path),
             "sha256": sha256_bytes(path.read_bytes()),
         }
+
+    def authority_document(
+        self,
+        authority_id="q3_manual_non_ocr_fallback_r3",
+        *,
+        approved_by="gate-owner",
+    ) -> dict:
+        return {
+            "schema_version": 1,
+            "authority_id": authority_id,
+            "decision": "ALLOW_MANUAL_NON_OCR_FALLBACK",
+            "scope": {
+                "query_ids": [REAL_Q3_ID],
+                "allowed_bases": ["no_query_signal"],
+                "forbidden_bases": [
+                    "no_artifact",
+                    "quoted",
+                    "tokens",
+                    "ocr_window_equal",
+                    "ocr_window_subset",
+                ],
+            },
+            "benchmark_sha256": sha256_bytes(self.bench.read_bytes()),
+            "ranked_sha256": sha256_bytes(self.ranked.read_bytes()),
+            "requirements": [
+                "new named reviewer",
+                "exact sealed q3 sheet cited",
+                "official keyframes/map/full context reviewed",
+                "no runs/ocr input",
+                "no old silver/history/expected answer",
+            ],
+            "independence": {
+                "approver_must_differ_from_adjudicator": True,
+                "approval_precedes_protocol_seal": True,
+            },
+            "approved_by": approved_by,
+            "approved_utc": "2026-08-24T03:00:00Z",
+            "rationale": "Manual non-OCR fallback for a query with no usable token signal.",
+        }
+
+    def seal_authority(
+        self,
+        *,
+        authority_id="q3_manual_non_ocr_fallback_r3",
+        approved_by="gate-owner",
+        protocol_overrides: dict | None = None,
+    ) -> tuple[Path, dict]:
+        authority = self.authority_document(authority_id, approved_by=approved_by)
+        path = self.tmp / f"{authority_id}.json"
+        path.write_text(json.dumps(authority), encoding="utf-8", newline="\n")
+        overrides = dict(protocol_overrides or {})
+        overrides["override_authorities"] = {
+            authority_id: {"path": self.rel(path), "sha256": sha256_bytes(path.read_bytes())}
+        }
+        self.write_protocol(**overrides)
+        return path, authority
+
+    def use_real_q3_shape(self) -> dict:
+        real_rows = [
+            json.loads(line)
+            for line in (REPO_ROOT / "data" / "eval" / "benchmark_r1.jsonl")
+            .read_text(encoding="utf-8")
+            .splitlines()
+            if line.strip()
+        ]
+        real_q3 = next(row for row in real_rows if row["query_id"] == REAL_Q3_ID)
+        self.bench.write_text(
+            json.dumps(real_q3, ensure_ascii=False)
+            + "\n"
+            + json.dumps(BENCH[1], ensure_ascii=False)
+            + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+        self.add_sheet(REAL_Q3_ID)
+        return real_q3
+
+    @staticmethod
+    def schema3_overrides() -> dict:
+        return {
+            "schema_version": 3,
+            "packet_version": "r3",
+            "sealed_utc": "2026-08-24T04:00:00Z",
+            "query_ids": [REAL_Q3_ID, "q-t2"],
+            "notes": ["Use only sealed non-OCR evidence."],
+        }
+
+    def reseal_authority_file(self, path: Path, authority_id="q3_manual_non_ocr_fallback_r3"):
+        protocol = json.loads(self.protocol.read_text(encoding="utf-8"))
+        protocol["override_authorities"][authority_id]["sha256"] = sha256_bytes(path.read_bytes())
+        self.protocol.write_text(json.dumps(protocol), encoding="utf-8", newline="\n")
 
     def check(self, path: Path) -> subprocess.CompletedProcess:
         return run(
@@ -407,19 +503,14 @@ class GateLabelTests(unittest.TestCase):
         self.assertIn("which the protocol did not seal", proc.stdout)
 
     def test_an_override_backed_by_a_sealed_authority_is_accepted_and_loud(self):
-        """With a pre-sealed approval artifact the override works, and prints."""
-        approval = self.tmp / "override_approval.md"
-        approval.write_text("q-t1 re-grounded from the contact sheet\n", encoding="utf-8")
-        self.write_protocol(
-            override_authorities={
-                "LB-OVERRIDE-1": {
-                    "path": self.rel(approval),
-                    "sha256": sha256_bytes(approval.read_bytes()),
-                }
-            }
+        """A scoped authority opens only the no-query-signal manual path."""
+        self.use_real_q3_shape()
+        self.seal_authority(
+            authority_id="LB-OVERRIDE-1",
+            protocol_overrides={"query_ids": [REAL_Q3_ID, "q-t2"]},
         )
-        row = self.good_row()
-        row["window_kf"] = [10, 20]  # exactly the naive OCR window
+        row = self.good_row(REAL_Q3_ID, 3)
+        row["evidence"] = [self.sheet_evidence(REAL_Q3_ID)]
         row["circularity_override"] = {
             "reason": "re-grounded from the contact sheet",
             "authority": "LB-OVERRIDE-1",
@@ -434,6 +525,177 @@ class GateLabelTests(unittest.TestCase):
         proc = self.check(self.adj([row, self.good_row("q-t2", 2)]))
         self.assertEqual(proc.returncode, EXIT_GATE_RED, proc.stdout)
         self.assertIn("no reason is not an override", proc.stdout)
+
+    def test_a_non_object_override_is_red_not_a_crash(self):
+        row = self.good_row()
+        row["circularity_override"] = ["not", "an", "object"]
+        proc = self.check(self.adj([row, self.good_row("q-t2", 2)]))
+        self.assertEqual(proc.returncode, EXIT_GATE_RED, proc.stdout)
+        self.assertIn("circularity_override must be an object", proc.stdout)
+
+    def test_authority_approver_cannot_be_the_adjudicator(self):
+        self.use_real_q3_shape()
+        self.seal_authority(
+            approved_by="tester",
+            protocol_overrides={"query_ids": [REAL_Q3_ID, "q-t2"]},
+        )
+        row = self.good_row(REAL_Q3_ID, 3)
+        row["evidence"] = [self.sheet_evidence(REAL_Q3_ID)]
+        row["circularity_override"] = {
+            "reason": "manual non-OCR review",
+            "authority": "q3_manual_non_ocr_fallback_r3",
+        }
+        proc = self.check(self.adj([row, self.good_row("q-t2", 2)]))
+        self.assertEqual(proc.returncode, EXIT_GATE_RED, proc.stdout)
+        self.assertIn("approver and adjudicator must be different", proc.stdout)
+
+    def test_q3_authority_cannot_be_used_by_another_query(self):
+        self.use_real_q3_shape()
+        # Make q-t2 no-query-signal before authority/protocol hashes are sealed,
+        # so scope -- not a token hit or tamper -- is the reason it fails.
+        bench_rows = [json.loads(line) for line in self.bench.read_text().splitlines()]
+        bench_rows[1]["query_vi"] = "một ai đó"
+        self.bench.write_text("\n".join(json.dumps(r) for r in bench_rows) + "\n")
+        self.seal_authority(protocol_overrides={"query_ids": [REAL_Q3_ID, "q-t2"]})
+        row = self.good_row("q-t2", 2)
+        row["circularity_override"] = {
+            "reason": "wrong query",
+            "authority": "q3_manual_non_ocr_fallback_r3",
+        }
+        q3 = self.good_row(REAL_Q3_ID, 3)
+        q3["evidence"] = [self.sheet_evidence(REAL_Q3_ID)]
+        q3["circularity_override"] = {
+            "reason": "correct q3 scope",
+            "authority": "q3_manual_non_ocr_fallback_r3",
+        }
+        proc = self.check(self.adj([q3, row]))
+        self.assertEqual(proc.returncode, EXIT_GATE_RED, proc.stdout)
+        self.assertIn("is not scoped to query q-t2", proc.stdout)
+
+    def test_scoped_authority_cannot_authorise_a_token_or_ocr_window_basis(self):
+        self.use_real_q3_shape()
+        bench_rows = [json.loads(line) for line in self.bench.read_text().splitlines()]
+        bench_rows[0]["query_vi"] = "biển hiệu zzzzqqqq wwwwvvvv trong khung hình"
+        self.bench.write_text("\n".join(json.dumps(r) for r in bench_rows) + "\n")
+        self.seal_authority(protocol_overrides={"query_ids": [REAL_Q3_ID, "q-t2"]})
+        row = self.good_row(REAL_Q3_ID, 3)
+        row["evidence"] = [self.sheet_evidence(REAL_Q3_ID)]
+        row["window_kf"] = [10, 20]
+        row["circularity_override"] = {
+            "reason": "must not cover an OCR hit",
+            "authority": "q3_manual_non_ocr_fallback_r3",
+        }
+        proc = self.check(self.adj([row, self.good_row("q-t2", 2)]))
+        self.assertEqual(proc.returncode, EXIT_GATE_RED, proc.stdout)
+        self.assertIn("does not allow circularity basis 'tokens'", proc.stdout)
+
+    def test_real_q3_has_a_presealed_manual_path_to_green(self):
+        real_q3 = self.use_real_q3_shape()
+        from scripts.aic_ocr_gate_labels import _content_tokens
+
+        self.assertEqual(_content_tokens(real_q3["query_vi"]), ["loai"])
+        self.seal_authority(
+            protocol_overrides=self.schema3_overrides(),
+        )
+        row = self.good_row(REAL_Q3_ID, 3)
+        row["evidence"] = [self.sheet_evidence(REAL_Q3_ID)]
+        row["circularity_override"] = {
+            "reason": "independently grounded from sealed non-OCR evidence",
+            "authority": "q3_manual_non_ocr_fallback_r3",
+        }
+        proc = self.check(self.adj([row, self.good_row("q-t2", 2)]))
+        self.assertEqual(proc.returncode, EXIT_OK, proc.stdout)
+        self.assertIn("GATE GREEN", proc.stdout)
+        self.assertIn("circularity_override recorded", proc.stdout)
+
+    def test_real_q3_without_authority_remains_red(self):
+        self.use_real_q3_shape()
+        self.write_protocol(query_ids=[REAL_Q3_ID, "q-t2"])
+        row = self.good_row(REAL_Q3_ID, 3)
+        row["evidence"] = [self.sheet_evidence(REAL_Q3_ID)]
+        proc = self.check(self.adj([row, self.good_row("q-t2", 2)]))
+        self.assertEqual(proc.returncode, EXIT_GATE_RED, proc.stdout)
+        self.assertIn("circularity check could not run", proc.stdout)
+
+    def test_schema3_without_q3_authority_is_blocked_before_review(self):
+        self.use_real_q3_shape()
+        self.write_protocol(**self.schema3_overrides())
+        proc = self.check(self.adj([]))
+        self.assertEqual(proc.returncode, EXIT_BLOCKED, proc.stdout)
+        self.assertIn("requires a pre-sealed q3", proc.stdout)
+
+    def test_schema3_without_r3_packet_version_is_blocked(self):
+        self.use_real_q3_shape()
+        overrides = self.schema3_overrides()
+        overrides.pop("packet_version")
+        self.seal_authority(protocol_overrides=overrides)
+        proc = self.check(self.adj([]))
+        self.assertEqual(proc.returncode, EXIT_BLOCKED, proc.stdout)
+        self.assertIn("packet_version must be 'r3'", proc.stdout)
+
+    def test_reviewer_protocol_with_operator_history_is_blocked(self):
+        self.use_real_q3_shape()
+        overrides = self.schema3_overrides()
+        overrides["notes"] = ["Old silver_r1 result mentioned ZSL."]
+        self.seal_authority(protocol_overrides=overrides)
+        proc = self.check(self.adj([]))
+        self.assertEqual(proc.returncode, EXIT_BLOCKED, proc.stdout)
+        self.assertIn("contains operator history", proc.stdout)
+
+    def test_q3_authority_with_answer_leakage_is_blocked(self):
+        self.use_real_q3_shape()
+        authority_path, authority = self.seal_authority(protocol_overrides=self.schema3_overrides())
+        authority["private_hint"] = {"expected_video": "must never be reviewer-visible"}
+        authority_path.write_text(json.dumps(authority), encoding="utf-8", newline="\n")
+        self.reseal_authority_file(authority_path)
+        proc = self.check(self.adj([]))
+        self.assertEqual(proc.returncode, EXIT_BLOCKED, proc.stdout)
+        self.assertIn("answer/label keys", proc.stdout)
+
+    def test_q3_authority_for_a_different_query_is_blocked(self):
+        self.use_real_q3_shape()
+        authority_path, authority = self.seal_authority(protocol_overrides=self.schema3_overrides())
+        authority["scope"]["query_ids"] = ["q-t2"]
+        authority_path.write_text(json.dumps(authority), encoding="utf-8", newline="\n")
+        self.reseal_authority_file(authority_path)
+        proc = self.check(self.adj([]))
+        self.assertEqual(proc.returncode, EXIT_BLOCKED, proc.stdout)
+        self.assertIn("scope.query_ids must be exactly", proc.stdout)
+
+    def test_malformed_q3_authority_scope_is_blocked_not_a_crash(self):
+        self.use_real_q3_shape()
+        authority_path, authority = self.seal_authority(protocol_overrides=self.schema3_overrides())
+        authority["scope"] = ["not", "an", "object"]
+        authority_path.write_text(json.dumps(authority), encoding="utf-8", newline="\n")
+        self.reseal_authority_file(authority_path)
+        proc = self.check(self.adj([]))
+        self.assertEqual(proc.returncode, EXIT_BLOCKED, proc.stdout)
+        self.assertIn("scope must be an object", proc.stdout)
+
+    def test_q3_approval_after_protocol_seal_is_blocked(self):
+        self.use_real_q3_shape()
+        overrides = self.schema3_overrides()
+        overrides["sealed_utc"] = "2026-08-24T02:00:00Z"
+        self.seal_authority(protocol_overrides=overrides)
+        proc = self.check(self.adj([]))
+        self.assertEqual(proc.returncode, EXIT_BLOCKED, proc.stdout)
+        self.assertIn("approved_utc must not be later", proc.stdout)
+
+    def test_changed_q3_authority_is_blocked_proactively(self):
+        self.use_real_q3_shape()
+        authority_path, _ = self.seal_authority(protocol_overrides=self.schema3_overrides())
+        authority_path.write_text("{}\n", encoding="utf-8", newline="\n")
+        proc = self.check(self.adj([]))
+        self.assertEqual(proc.returncode, EXIT_BLOCKED, proc.stdout)
+        self.assertIn("changed since sealing", proc.stdout)
+
+    def test_missing_q3_authority_is_blocked_proactively(self):
+        self.use_real_q3_shape()
+        authority_path, _ = self.seal_authority(protocol_overrides=self.schema3_overrides())
+        authority_path.unlink()
+        proc = self.check(self.adj([]))
+        self.assertEqual(proc.returncode, EXIT_BLOCKED, proc.stdout)
+        self.assertIn("is missing", proc.stdout)
 
     # -- sealed inputs are rehashed, not trusted ----------------------------- #
     def test_a_missing_ranked_file_blocks(self):
@@ -461,6 +723,14 @@ class GateLabelTests(unittest.TestCase):
         proc = self.check(self.adj([self.good_row(), self.good_row("q-t2", 2)]))
         self.assertEqual(proc.returncode, EXIT_BLOCKED, proc.stdout)
         self.assertIn("sealed index", proc.stdout)
+
+    def test_an_extra_sheet_outside_query_ids_blocks(self):
+        protocol = json.loads(self.protocol.read_text(encoding="utf-8"))
+        protocol["sheets"]["not-a-sealed-query"] = protocol["sheets"]["q-t1"]
+        self.protocol.write_text(json.dumps(protocol), encoding="utf-8", newline="\n")
+        proc = self.check(self.adj([self.good_row(), self.good_row("q-t2", 2)]))
+        self.assertEqual(proc.returncode, EXIT_BLOCKED, proc.stdout)
+        self.assertIn("sheet set does not equal query_ids", proc.stdout)
 
     def test_a_missing_excluded_artifact_blocks(self):
         """Independence is claimed against specific bytes; they must exist."""

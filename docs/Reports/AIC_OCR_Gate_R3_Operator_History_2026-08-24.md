@@ -1,0 +1,179 @@
+# AIC OCR gate r3 — operator-only history và release runbook (2026-08-24)
+
+> **OPERATOR ONLY — KHÔNG đưa file này vào reviewer packet.**
+>
+> Tài liệu này cố ý giữ lịch sử remediation để người vận hành hiểu vì sao r3
+> tồn tại. Reviewer mới phải chỉ nhận allowlist ở mục 6 và không được đọc file
+> này, protocol/template r2, silver cũ, PR comments hay `runs/ocr/*`.
+
+## 1. Trạng thái tại thời điểm tạo remediation
+
+- PR #65 head dùng làm base: `aa8cf3c6f35bf6c5f1a3b6290bbbda87f23bffc3`.
+- Production corpus authority đã được Làn B chốt ở packet r2:
+  `80776 shots / rows_sha256=0604b3bf5d414860688dbee7a6396eef850b9182e2048fc6090a45aa3fc74532 / data/aic_corpus_so400m_reshot`.
+- Production ordering input:
+  `runs/pre_t32_baseline_lock_20260824_80776_v2/ranked_production.csv`,
+  SHA-256 `ba14ce0b0b4609590034e0822fbf63b873cceeb32f8e3903decab2cffe4a217c`.
+- Benchmark SHA-256:
+  `615331ba50d3172ab6a029141441a15bb4c5ba33b7733390b67a285cdb425563`.
+- Human adjudication vẫn là **0/7**. Không có nhãn nào được suy diễn hoặc điền
+  thay reviewer trong remediation này.
+
+## 2. Lịch sử đã loại khỏi reviewer packet
+
+Hai ghi chú sau từng nằm trong `ocr_gate_protocol_r2.json`; từ r3 chúng chỉ còn
+ở tài liệu operator-only này:
+
+1. q4 từng liên quan tín hiệu OCR `LONDON ZOO / ZSL` và cần được re-ground hoàn
+   toàn bằng bằng chứng non-OCR.
+2. q3 từng có cửa sổ 866,9–868,6 giây không chứa mapped keyframe nhưng vẫn mang
+   nhãn LOW trong lịch sử cũ.
+
+Reviewer r3 không được biết hai kết quả trên trước khi hoàn tất review. Protocol
+r3 chỉ được chứa hướng dẫn trung tính về nguồn được phép và nguồn bị loại trừ.
+
+## 3. Contract r3 đã bổ sung
+
+`scripts/aic_ocr_gate_labels.py` dùng `schema_version=3` và
+`packet_version="r3"`, với default output versioned:
+
+- `data/eval/ocr_gate_protocol_r3.json`;
+- `data/eval/ocr_gate_adjudication_r3.jsonl`;
+- `data/eval/silver_ocr_gate_r3.jsonl`;
+- `runs/ocr_gate_r3/` (có thể đổi thành tên release chi tiết hơn qua `--out`).
+
+Contract fail-closed mới:
+
+- protocol r3 bắt buộc seal một authority dành **đúng một query q3**
+  (`query-p1-3-qa`);
+- authority chỉ cho phép basis `no_query_signal`; không cho phép `no_artifact`,
+  token hit, hay window bằng/nằm trong OCR-derived window;
+- authority pin exact benchmark SHA và ranked SHA;
+- authority cấm mọi key có thể rò đáp án/nhãn;
+- `approved_by` phải là danh tính thật, `approved_utc` phải là UTC và không được
+  sau `protocol.sealed_utc`;
+- authority phải khai báo approver khác adjudicator, và validator kiểm tra lại
+  điều này trên từng row;
+- trước production seal, authority phải đã tracked, không đổi so với `HEAD`;
+- check/build chủ động rehash authority, toàn bộ sheet/index, benchmark, ranked
+  và excluded OCR artifact;
+- sheet set phải bằng chính xác query set;
+- history marker trong bất kỳ phần nào của reviewer-facing protocol làm packet
+  bị BLOCKED.
+
+## 4. Authority q3 phải được phê duyệt trước khi seal
+
+Tạo file versioned:
+
+`data/eval/ocr_gate_q3_manual_authority_r3.json`
+
+Nội dung bắt buộc (điền danh tính và thời điểm thật, không dùng placeholder):
+
+```json
+{
+  "schema_version": 1,
+  "authority_id": "q3_manual_non_ocr_fallback_r3",
+  "decision": "ALLOW_MANUAL_NON_OCR_FALLBACK",
+  "scope": {
+    "query_ids": ["query-p1-3-qa"],
+    "allowed_bases": ["no_query_signal"],
+    "forbidden_bases": [
+      "no_artifact",
+      "quoted",
+      "tokens",
+      "ocr_window_equal",
+      "ocr_window_subset"
+    ]
+  },
+  "benchmark_sha256": "615331ba50d3172ab6a029141441a15bb4c5ba33b7733390b67a285cdb425563",
+  "ranked_sha256": "ba14ce0b0b4609590034e0822fbf63b873cceeb32f8e3903decab2cffe4a217c",
+  "requirements": [
+    "new named reviewer",
+    "exact sealed q3 sheet cited",
+    "official keyframes/map/full context reviewed",
+    "no runs/ocr input",
+    "no old silver/history/expected answer"
+  ],
+  "independence": {
+    "approver_must_differ_from_adjudicator": true,
+    "approval_precedes_protocol_seal": true
+  },
+  "approved_by": "DANH_TINH_THAT_CUA_APPROVER",
+  "approved_utc": "YYYY-MM-DDTHH:MM:SSZ",
+  "rationale": "Authorise a manual non-OCR circularity path only for real q3 because its query shape yields no usable OCR comparison signal."
+}
+```
+
+Approver chỉ phê duyệt **thủ tục fallback**, không chấm q3 và không ghi bất kỳ
+expected video, frame/window, answer text, confidence hay label nào vào authority.
+Commit file authority trước khi chạy `plan`. Người có tên trong `approved_by`
+không được là người sau đó điền `adjudicator` trong row q3.
+
+## 5. Lệnh phát hành r3
+
+Chạy từ checkout sạch ở commit đã chứa code/test r3 và authority đã phê duyệt:
+
+```powershell
+$env:PYTHONUTF8 = '1'
+python scripts/aic_ocr_gate_labels.py plan `
+  --ranked runs/pre_t32_baseline_lock_20260824_80776_v2/ranked_production.csv `
+  --benchmark data/eval/benchmark_r1.jsonl `
+  --seed 80776 `
+  --top 30 `
+  --out runs/ocr_gate_20260824_80776_r3 `
+  --protocol data/eval/ocr_gate_protocol_r3.json `
+  --template data/eval/ocr_gate_adjudication_r3.jsonl `
+  --corpus-authority '80776 shots / rows_sha256=0604b3bf5d414860688dbee7a6396eef850b9182e2048fc6090a45aa3fc74532 / data/aic_corpus_so400m_reshot' `
+  --ranked-authority production_order `
+  --override-authority q3_manual_non_ocr_fallback_r3=data/eval/ocr_gate_q3_manual_authority_r3.json
+```
+
+Không dùng `--allow-dirty` cho production packet. Không dùng `--overwrite` sau
+khi reviewer đã bắt đầu chấm. Sau khi sinh packet, verify toàn bộ SHA từ fresh
+checkout rồi commit protocol/template/sheets/index r3 bằng explicit paths.
+
+## 6. Reviewer packet allowlist
+
+Chỉ giao các artifact sau cho một reviewer mới chưa xem OCR/history/expected
+answers:
+
+1. `data/eval/benchmark_r1.jsonl`;
+2. `data/eval/ocr_gate_protocol_r3.json`;
+3. `data/eval/ocr_gate_q3_manual_authority_r3.json`;
+4. `data/eval/ocr_gate_adjudication_r3.jsonl`;
+5. `runs/ocr_gate_20260824_80776_r3/sheets/*.jpg`;
+6. `runs/ocr_gate_20260824_80776_r3/sheets/*.json`;
+7. official keyframe/map/full-context media cần thiết để tự ground bằng non-OCR
+   evidence.
+
+Không giao `docs/Reports/*`, protocol/template r1-r2, silver cũ,
+`scripts/aic_make_silver.py`, PR comments hay `runs/ocr/*`.
+
+Reviewer điền đủ 7 row. Riêng q3, nếu verdict là GROUNDED qua manual non-OCR
+route, row phải ghi:
+
+```json
+"circularity_override": {
+  "reason": "independently grounded from sealed non-OCR evidence",
+  "authority": "q3_manual_non_ocr_fallback_r3"
+}
+```
+
+Các field còn lại vẫn phải dựa trên review thật; authority không cấp sẵn đáp án.
+
+## 7. Check, build và handoff sau human review
+
+```powershell
+python scripts/aic_ocr_gate_labels.py check `
+  --protocol data/eval/ocr_gate_protocol_r3.json `
+  --adjudication data/eval/ocr_gate_adjudication_r3.jsonl
+
+python scripts/aic_ocr_gate_labels.py build `
+  --protocol data/eval/ocr_gate_protocol_r3.json `
+  --adjudication data/eval/ocr_gate_adjudication_r3.jsonl `
+  --out data/eval/silver_ocr_gate_r3.jsonl
+```
+
+Chỉ khi `check` GREEN đúng 7/7, `build` thành công, fresh-checkout replay pass và
+cross-lane reviewer trả GO thì mới tiếp tục acceptance/T3.2. Trước các điều kiện
+đó, trạng thái vẫn là **NO-GO / T3.2 BLOCKED**.

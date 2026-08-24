@@ -10,11 +10,11 @@ evidence it is later asked to be judged by.
 This is a separate path, not a change to that one. ``aic_make_silver.py`` is
 imported and never modified; ``silver_r1.jsonl`` is never rewritten.
 
-Three files, three owners::
+Three versioned files, three owners::
 
-    data/eval/ocr_gate_protocol.json      machine   sealed BEFORE any verdict
-    data/eval/ocr_gate_adjudication.jsonl HUMAN     the only hand-edited file
-    data/eval/silver_ocr_gate_r1.jsonl    machine   the gate labels
+    data/eval/ocr_gate_protocol_r3.json      machine   sealed BEFORE any verdict
+    data/eval/ocr_gate_adjudication_r3.jsonl HUMAN     the only hand-edited file
+    data/eval/silver_ocr_gate_r3.jsonl       machine   the gate labels
 
 **Independence is enforced, not promised.** The schema rejects ``ocr_expect``,
 so ``verify()``'s ``ocr_corroboration`` branch is unreachable; the evidence
@@ -54,9 +54,11 @@ from scripts.aic_eval_common import (  # noqa: E402
 from scripts.aic_make_silver import fold, verify  # noqa: E402
 
 DEFAULT_BENCHMARK = ROOT / "data" / "eval" / "benchmark_r1.jsonl"
-DEFAULT_PROTOCOL = ROOT / "data" / "eval" / "ocr_gate_protocol.json"
-DEFAULT_ADJUDICATION = ROOT / "data" / "eval" / "ocr_gate_adjudication.jsonl"
-DEFAULT_OUT = ROOT / "data" / "eval" / "silver_ocr_gate_r1.jsonl"
+PACKET_VERSION = "r3"
+DEFAULT_PROTOCOL = ROOT / "data" / "eval" / f"ocr_gate_protocol_{PACKET_VERSION}.json"
+DEFAULT_ADJUDICATION = ROOT / "data" / "eval" / f"ocr_gate_adjudication_{PACKET_VERSION}.jsonl"
+DEFAULT_OUT = ROOT / "data" / "eval" / f"silver_ocr_gate_{PACKET_VERSION}.jsonl"
+DEFAULT_PACKET_DIR = ROOT / "runs" / f"ocr_gate_{PACKET_VERSION}"
 DEFAULT_MAP_DIR = ROOT / "data" / "map-keyframes-aic25-b1" / "map-keyframes"
 DEFAULT_KEYFRAME_DIR = ROOT / "data" / "keyframes"
 #: The artifact these labels must NOT rest on. Overridable only so the
@@ -77,6 +79,43 @@ EVIDENCE_KINDS = ("rank_sheet", "contact_sheet", "keyframe_jpg", "media_info", "
 #: Keys the adjudication schema refuses outright. ``ocr_expect`` is the one that
 #: reaches ``verify()``'s ``ocr_corroboration`` branch.
 FORBIDDEN_KEYS = ("ocr_expect", "ocr_corroboration")
+
+Q3_QUERY_ID = "query-p1-3-qa"
+Q3_AUTHORITY_DECISION = "ALLOW_MANUAL_NON_OCR_FALLBACK"
+Q3_AUTHORITY_ALLOWED_BASES = frozenset({"no_query_signal"})
+Q3_AUTHORITY_FORBIDDEN_BASES = frozenset(
+    {"no_artifact", "quoted", "tokens", "ocr_window_equal", "ocr_window_subset"}
+)
+Q3_AUTHORITY_REQUIRED_REQUIREMENTS = frozenset(
+    {
+        "new named reviewer",
+        "exact sealed q3 sheet cited",
+        "official keyframes/map/full context reviewed",
+        "no runs/ocr input",
+        "no old silver/history/expected answer",
+    }
+)
+AUTHORITY_FORBIDDEN_KEYS = frozenset(
+    {
+        "expected_video",
+        "answer_text",
+        "preferred_kf",
+        "preferred_frame_idx",
+        "preferred_time_s",
+        "window_kf",
+        "window_time_s",
+        "ocr_expect",
+        "ocr_corroboration",
+    }
+)
+REVIEWER_HISTORY_MARKERS = (
+    "silver_r1",
+    "aic_make_silver",
+    "866.9",
+    "868.6",
+    "zsl",
+    "ships as low",
+)
 
 
 #: The gate is **exact**: every sealed query must come back GROUNDED. An earlier
@@ -116,11 +155,219 @@ def write_jsonl(path: Path, rows: list[dict]) -> None:
     path.write_text(body, encoding="utf-8", newline="\n")
 
 
+def _forbidden_authority_keys(value: object) -> set[str]:
+    """Keys that would leak a label/answer into a procedural authority."""
+    found: set[str] = set()
+    if isinstance(value, dict):
+        for key, child in value.items():
+            if key in AUTHORITY_FORBIDDEN_KEYS:
+                found.add(key)
+            found.update(_forbidden_authority_keys(child))
+    elif isinstance(value, list):
+        for child in value:
+            found.update(_forbidden_authority_keys(child))
+    return found
+
+
+def _utc_datetime(value: object) -> datetime | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None or parsed.utcoffset() != timezone.utc.utcoffset(parsed):
+        return None
+    return parsed
+
+
+def _authority_document_problems(
+    authority: object,
+    authority_id: str,
+    *,
+    benchmark_sha256: str | None,
+    ranked_sha256: str | None,
+    protocol_sealed_utc: object = None,
+) -> list[str]:
+    """Validate the pre-approved q3 manual-fallback policy, not just its hash."""
+    if not isinstance(authority, dict):
+        return ["authority document must be a JSON object"]
+
+    problems: list[str] = []
+    if authority.get("schema_version") != 1:
+        problems.append("schema_version must be 1")
+    if authority.get("authority_id") != authority_id:
+        problems.append("authority_id must equal the protocol authority key")
+    if authority.get("decision") != Q3_AUTHORITY_DECISION:
+        problems.append(f"decision must be {Q3_AUTHORITY_DECISION!r}")
+
+    scope = authority.get("scope")
+    if not isinstance(scope, dict):
+        problems.append("scope must be an object")
+    else:
+        query_ids = scope.get("query_ids")
+        allowed_bases = scope.get("allowed_bases")
+        forbidden_bases = scope.get("forbidden_bases")
+        if query_ids != [Q3_QUERY_ID]:
+            problems.append(f"scope.query_ids must be exactly ['{Q3_QUERY_ID}']")
+        if (
+            not isinstance(allowed_bases, list)
+            or not all(isinstance(item, str) for item in allowed_bases)
+            or set(allowed_bases) != Q3_AUTHORITY_ALLOWED_BASES
+        ):
+            problems.append("scope.allowed_bases must be exactly ['no_query_signal']")
+        if (
+            not isinstance(forbidden_bases, list)
+            or not all(isinstance(item, str) for item in forbidden_bases)
+            or not Q3_AUTHORITY_FORBIDDEN_BASES.issubset(set(forbidden_bases))
+        ):
+            problems.append("scope.forbidden_bases does not contain every required forbidden basis")
+
+    if authority.get("benchmark_sha256") != benchmark_sha256:
+        problems.append("benchmark_sha256 does not match the sealed benchmark")
+    if authority.get("ranked_sha256") != ranked_sha256:
+        problems.append("ranked_sha256 does not match the sealed ranking")
+
+    requirements = authority.get("requirements")
+    if (
+        not isinstance(requirements, list)
+        or not all(isinstance(item, str) for item in requirements)
+        or not Q3_AUTHORITY_REQUIRED_REQUIREMENTS.issubset(set(requirements))
+    ):
+        problems.append("requirements do not contain the complete independent-review contract")
+
+    independence = authority.get("independence")
+    if not isinstance(independence, dict):
+        problems.append("independence must be an object")
+    else:
+        if independence.get("approver_must_differ_from_adjudicator") is not True:
+            problems.append("independence must require approver != adjudicator")
+        if independence.get("approval_precedes_protocol_seal") is not True:
+            problems.append("independence must require approval before protocol sealing")
+
+    approved_by = authority.get("approved_by")
+    placeholder = approved_by.strip().casefold() if isinstance(approved_by, str) else ""
+    if (
+        not placeholder
+        or placeholder in {"pending", "todo", "tbd", "unknown", "none", "n/a", "placeholder"}
+        or placeholder.startswith("<")
+    ):
+        problems.append("approved_by must name the real gate owner before sealing")
+    approved_utc = _utc_datetime(authority.get("approved_utc"))
+    if approved_utc is None:
+        problems.append("approved_utc must be an ISO-8601 timestamp in UTC")
+    sealed_utc = _utc_datetime(protocol_sealed_utc)
+    if protocol_sealed_utc is not None and sealed_utc is None:
+        problems.append("protocol sealed_utc must be an ISO-8601 timestamp in UTC")
+    elif approved_utc is not None and sealed_utc is not None and approved_utc > sealed_utc:
+        problems.append("approved_utc must not be later than protocol sealed_utc")
+    if not isinstance(authority.get("rationale"), str) or not authority["rationale"].strip():
+        problems.append("rationale must be non-empty")
+
+    leaked = sorted(_forbidden_authority_keys(authority))
+    if leaked:
+        problems.append(f"authority must not contain answer/label keys: {leaked}")
+    return problems
+
+
+def _read_json_object(path: Path) -> dict | None:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _seal_override_authorities(
+    specs: list[str],
+    *,
+    benchmark_sha256: str,
+    ranked_sha256: str,
+    protocol_sealed_utc: str,
+    require_committed: bool,
+) -> tuple[dict[str, dict], list[str]]:
+    """Parse ``NAME=repo/path.json`` specs and seal validated authority bytes."""
+    sealed: dict[str, dict] = {}
+    problems: list[str] = []
+    q3_scoped = False
+    for spec in specs:
+        if "=" not in spec:
+            problems.append(f"override authority {spec!r} must use NAME=repo/path.json")
+            continue
+        authority_id, raw_path = (part.strip() for part in spec.split("=", 1))
+        if not authority_id or authority_id in sealed:
+            problems.append(f"override authority id {authority_id!r} is empty or duplicated")
+            continue
+        path = safe_sealed_path(raw_path)
+        if path is None or not path.is_file():
+            problems.append(f"override authority {authority_id!r} has a missing or unsafe path")
+            continue
+        if require_committed:
+            tracked = subprocess.run(
+                ["git", "ls-files", "--error-unmatch", "--", rel(path)],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+            unchanged = subprocess.run(
+                ["git", "diff", "--quiet", "HEAD", "--", rel(path)],
+                cwd=ROOT,
+            )
+            if tracked.returncode != 0 or unchanged.returncode != 0:
+                problems.append(
+                    f"override authority {authority_id!r} must already be tracked and "
+                    "unchanged at HEAD before a production seal"
+                )
+        authority = _read_json_object(path)
+        if authority is None:
+            problems.append(f"override authority {authority_id!r} is not a JSON object")
+            continue
+        for problem in _authority_document_problems(
+            authority,
+            authority_id,
+            benchmark_sha256=benchmark_sha256,
+            ranked_sha256=ranked_sha256,
+            protocol_sealed_utc=protocol_sealed_utc,
+        ):
+            problems.append(f"override authority {authority_id!r}: {problem}")
+        scope = authority.get("scope")
+        if isinstance(scope, dict) and scope.get("query_ids") == [Q3_QUERY_ID]:
+            q3_scoped = True
+        sealed[authority_id] = {"path": rel(path), "sha256": sha256_file(path)}
+    if specs and not q3_scoped:
+        problems.append(f"no override authority is scoped exactly to {Q3_QUERY_ID}")
+    return sealed, problems
+
+
 # --------------------------------------------------------------------------- #
 # plan
 # --------------------------------------------------------------------------- #
 def cmd_plan(args: argparse.Namespace) -> int:
-    bench = load_jsonl(Path(args.benchmark))
+    benchmark_path = Path(args.benchmark)
+    ranked_path = Path(args.ranked)
+    if not benchmark_path.is_file() or not ranked_path.is_file():
+        print("BLOCKED: benchmark and ranked inputs must both exist before sealing")
+        return EXIT_BLOCKED
+    benchmark_sha256 = sha256_file(benchmark_path)
+    ranked_sha256 = sha256_file(ranked_path)
+    sealed_at = datetime.now(timezone.utc).replace(microsecond=0)
+    sealed_utc = sealed_at.isoformat()
+    override_authorities, authority_problems = _seal_override_authorities(
+        args.override_authority,
+        benchmark_sha256=benchmark_sha256,
+        ranked_sha256=ranked_sha256,
+        protocol_sealed_utc=sealed_utc,
+        require_committed=not args.allow_dirty,
+    )
+    if not override_authorities and not authority_problems:
+        authority_problems.append("schema v3 requires a pre-approved q3 no_query_signal authority")
+    if authority_problems:
+        print("BLOCKED: override authorities are not sealable:")
+        for problem in authority_problems:
+            print(f"  {problem}")
+        return EXIT_BLOCKED
+
+    bench = load_jsonl(benchmark_path)
     text_ids, _ = split_by_capability(bench)
     by_id = {row["query_id"]: row for row in bench}
     out_dir = Path(args.out)
@@ -175,8 +422,9 @@ def cmd_plan(args: argparse.Namespace) -> int:
         )
         return EXIT_BLOCKED
     protocol = {
-        "schema_version": 2,
-        "sealed_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "schema_version": 3,
+        "packet_version": PACKET_VERSION,
+        "sealed_utc": sealed_utc,
         "seed": args.seed,
         "git_commit": commit,
         "git_dirty": dirty,
@@ -189,16 +437,16 @@ def cmd_plan(args: argparse.Namespace) -> int:
         # corpus was indistinguishable from a production-order packet on another.
         "corpus_authority": args.corpus_authority,
         "ranked_authority": args.ranked_authority,
-        "benchmark_path": rel(args.benchmark),
-        "benchmark_sha256": sha256_file(Path(args.benchmark)),
-        "ranked_path": rel(args.ranked),
-        "ranked_sha256": sha256_file(Path(args.ranked)),
+        "benchmark_path": rel(benchmark_path),
+        "benchmark_sha256": benchmark_sha256,
+        "ranked_path": rel(ranked_path),
+        "ranked_sha256": ranked_sha256,
         "sheets": sheets,
         "evidence_kinds": list(EVIDENCE_KINDS),
-        # Approval artifacts that may authorise a circularity override. Empty by
-        # design: granting one is a deliberate act that re-seals this protocol,
-        # not a sentence typed into the row being excused.
-        "override_authorities": {},
+        # Pre-approved, scoped policy artifacts. The authority is committed and
+        # hashed before this protocol is sealed, never typed into an adjudication
+        # row after someone has seen the answer.
+        "override_authorities": override_authorities,
         # Recording the hash of what must NOT ground these labels is what lets a
         # later reader prove the artifact existed and was not the source.
         "excluded_inputs": [
@@ -208,11 +456,12 @@ def cmd_plan(args: argparse.Namespace) -> int:
                 "reason": "the OCR artifact may not ground the OCR gate (LB-04, LB-P101)",
             }
         ],
+        # Reviewer-facing instructions only. Historical findings belong in an
+        # operator-only report and must not contaminate this packet.
         "notes": [
-            "q4 must be re-grounded WITHOUT LONDON ZOO / ZSL: its silver_r1 label came "
-            "from the OCR artifact (aic_make_silver.py:117-135).",
-            "q3 must be re-adjudicated: silver_r1 records "
-            "'window: FAIL: no mapped keyframe inside 866.9-868.6s' and still ships as LOW.",
+            "Use only the sealed sheets/index and official non-OCR source context.",
+            "Do not inspect runs/ocr, old silver labels, old packets, PR comments "
+            "or operator reports.",
         ],
     }
     protocol_path = Path(args.protocol)
@@ -375,7 +624,14 @@ def _within(window: object, outer: list[int]) -> bool:
     return outer[0] <= lo and hi <= outer[1]
 
 
-def _override_authority(override: dict | None, protocol: dict) -> tuple[bool, str]:
+def _override_authority(
+    override: dict | None,
+    protocol: dict,
+    *,
+    qid: str,
+    basis: str,
+    adjudicator: object,
+) -> tuple[bool, str]:
     """``(is_authorised, problem)`` for a circularity override.
 
     A free-form ``reason`` string was a self-signed permission slip: the one
@@ -386,13 +642,16 @@ def _override_authority(override: dict | None, protocol: dict) -> tuple[bool, st
     """
     if not override:
         return False, ""
-    reason = (override.get("reason") or "").strip()
+    if not isinstance(override, dict):
+        return False, "circularity_override must be an object"
+    reason_value = override.get("reason")
+    reason = reason_value.strip() if isinstance(reason_value, str) else ""
     if not reason:
         return False, "circularity_override with no reason is not an override"
 
     approvals = protocol.get("override_authorities") or {}
     ref = override.get("authority")
-    if not ref:
+    if not isinstance(ref, str) or not ref.strip():
         return False, (
             "circularity_override needs an `authority` naming a pre-sealed approval "
             "artifact; a reason alone cannot authorise bypassing the circularity check"
@@ -408,6 +667,30 @@ def _override_authority(override: dict | None, protocol: dict) -> tuple[bool, st
         return False, f"override authority {ref!r} points at a missing or unsafe path"
     if sha256_file(path) != sealed.get("sha256"):
         return False, f"override authority {ref!r} has changed since it was sealed"
+
+    authority = _read_json_object(path)
+    if authority is None:
+        return False, f"override authority {ref!r} is not a JSON object"
+    problems = _authority_document_problems(
+        authority,
+        ref,
+        benchmark_sha256=protocol.get("benchmark_sha256"),
+        ranked_sha256=protocol.get("ranked_sha256"),
+        protocol_sealed_utc=protocol.get("sealed_utc"),
+    )
+    if problems:
+        return False, f"override authority {ref!r} is invalid: {problems[0]}"
+
+    scope = authority["scope"]
+    if qid not in scope["query_ids"]:
+        return False, f"override authority {ref!r} is not scoped to query {qid}"
+    if basis not in scope["allowed_bases"] or basis in scope["forbidden_bases"]:
+        return False, f"override authority {ref!r} does not allow circularity basis {basis!r}"
+
+    approver = str(authority.get("approved_by") or "").strip().casefold()
+    reviewer = str(adjudicator or "").strip().casefold()
+    if reviewer and approver == reviewer:
+        return False, "the authority approver and adjudicator must be different people"
     return True, ""
 
 
@@ -532,15 +815,23 @@ def _check_rows(
                     f"{[item.get('path') for item in sheets]})"
                 )
 
-        override = row.get("circularity_override")
-        override_reason = (override or {}).get("reason", "").strip() if override else ""
-        override_ok, override_problem = _override_authority(override, protocol)
         naive, basis = _naive_ocr_window(qid, bench_by_id[qid], row)
         window = row.get("window_kf")
         # Subset counts too: a window strictly inside the naive one is still
         # derived from it. Gating only on equality let a reviewer narrow the
         # OCR-suggested span by a frame and pass a check the span itself failed.
         window_from_ocr = bool(naive) and bool(window) and _within(window, naive)
+
+        override = row.get("circularity_override")
+        reason_value = override.get("reason") if isinstance(override, dict) else None
+        override_reason = reason_value.strip() if isinstance(reason_value, str) else ""
+        override_ok, override_problem = _override_authority(
+            override,
+            protocol,
+            qid=qid,
+            basis=basis,
+            adjudicator=row.get("adjudicator"),
+        )
 
         # An override is loud by contract, whatever the detector went on to say.
         if override and override_problem:
@@ -627,6 +918,27 @@ def verify_sealed_inputs(protocol: dict) -> list[str]:
     """
     problems: list[str] = []
 
+    query_ids = set(protocol.get("query_ids") or [])
+    sheets = protocol.get("sheets") or {}
+    if not isinstance(sheets, dict):
+        problems.append("sheets must be an object keyed by sealed query id")
+        sheets = {}
+    sheet_ids = set(sheets)
+    if sheet_ids != query_ids:
+        missing = sorted(query_ids - sheet_ids)
+        extra = sorted(sheet_ids - query_ids)
+        problems.append(
+            f"sealed sheet set does not equal query_ids (missing={missing}, extra={extra})"
+        )
+
+    if int(protocol.get("schema_version") or 0) >= 3:
+        if protocol.get("packet_version") != PACKET_VERSION:
+            problems.append(f"schema v3 packet_version must be {PACKET_VERSION!r}")
+        reviewer_text = json.dumps(protocol, ensure_ascii=False, sort_keys=True).casefold()
+        leaked = [marker for marker in REVIEWER_HISTORY_MARKERS if marker in reviewer_text]
+        if leaked:
+            problems.append(f"reviewer-facing protocol contains operator history: {leaked}")
+
     for label, path_key, sha_key in (
         ("benchmark", "benchmark_path", "benchmark_sha256"),
         ("ranked", "ranked_path", "ranked_sha256"),
@@ -641,7 +953,7 @@ def verify_sealed_inputs(protocol: dict) -> list[str]:
         elif sha256_file(path) != protocol.get(sha_key):
             problems.append(f"{label}: bytes changed since the protocol was sealed ({declared})")
 
-    for qid, sheet in (protocol.get("sheets") or {}).items():
+    for qid, sheet in sheets.items():
         for kind, path_key, sha_key in (
             ("jpg", "jpg", "jpg_sha256"),
             ("index", "index", "index_sha256"),
@@ -655,6 +967,52 @@ def verify_sealed_inputs(protocol: dict) -> list[str]:
                 problems.append(f"{qid}: sealed {kind} {declared} no longer exists")
             elif sha256_file(path) != sheet.get(sha_key):
                 problems.append(f"{qid}: sealed {kind} {declared} changed since sealing")
+
+    authorities = protocol.get("override_authorities") or {}
+    if not isinstance(authorities, dict):
+        problems.append("override_authorities must be an object")
+        authorities = {}
+    if int(protocol.get("schema_version") or 0) >= 3 and not authorities:
+        problems.append("schema v3 requires a pre-sealed q3 no_query_signal authority")
+    q3_scoped_authority = False
+    for authority_id, sealed in authorities.items():
+        if not isinstance(sealed, dict):
+            problems.append(f"override authority {authority_id!r} seal must be an object")
+            continue
+        declared = sealed.get("path")
+        recorded = sealed.get("sha256")
+        path = safe_sealed_path(declared or "")
+        if path is None:
+            problems.append(f"override authority {authority_id!r}: path {declared!r} is not safe")
+            continue
+        if not recorded:
+            problems.append(f"override authority {authority_id!r}: sha256 is missing")
+            continue
+        if not path.is_file():
+            problems.append(f"override authority {authority_id!r}: {declared} is missing")
+            continue
+        if sha256_file(path) != recorded:
+            problems.append(
+                f"override authority {authority_id!r}: {declared} changed since sealing"
+            )
+            continue
+        authority = _read_json_object(path)
+        if authority is None:
+            problems.append(f"override authority {authority_id!r}: document is not a JSON object")
+            continue
+        scope = authority.get("scope")
+        if isinstance(scope, dict) and scope.get("query_ids") == [Q3_QUERY_ID]:
+            q3_scoped_authority = True
+        for problem in _authority_document_problems(
+            authority,
+            authority_id,
+            benchmark_sha256=protocol.get("benchmark_sha256"),
+            ranked_sha256=protocol.get("ranked_sha256"),
+            protocol_sealed_utc=protocol.get("sealed_utc"),
+        ):
+            problems.append(f"override authority {authority_id!r}: {problem}")
+    if int(protocol.get("schema_version") or 0) >= 3 and not q3_scoped_authority:
+        problems.append(f"schema v3 seals no authority scoped exactly to {Q3_QUERY_ID}")
 
     # The excluded artifact is the one file whose *absence* would quietly widen
     # what a label could have rested on, so a missing or altered one is fatal
@@ -926,7 +1284,7 @@ def main() -> int:
         "--seed", type=int, required=True, help="pre-registered, recorded in the seal"
     )
     plan.add_argument("--top", type=int, default=30)
-    plan.add_argument("--out", default=str(ROOT / "runs" / "ocr_gate"))
+    plan.add_argument("--out", default=str(DEFAULT_PACKET_DIR))
     plan.add_argument("--protocol", default=str(DEFAULT_PROTOCOL))
     plan.add_argument("--template", default=str(DEFAULT_ADJUDICATION))
     plan.add_argument("--overwrite", action="store_true")
@@ -940,6 +1298,16 @@ def main() -> int:
         required=True,
         choices=("raw_core", "production_order"),
         help="which ordering the sheets were rendered from",
+    )
+    plan.add_argument(
+        "--override-authority",
+        action="append",
+        default=[],
+        metavar="NAME=REPO_PATH",
+        help=(
+            "pre-approved scoped override authority to validate and seal; repeatable, "
+            "and never inferred from an adjudication row"
+        ),
     )
     plan.add_argument(
         "--allow-dirty",
