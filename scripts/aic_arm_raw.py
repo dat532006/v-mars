@@ -321,6 +321,9 @@ def main() -> int:
 
     git_commit, git_dirty = git_state()
     ocr_identity = service.loaded_ocr_identity()
+    input_paths = {name: path for name, path in _run_inputs(args).items() if path.is_file()}
+    input_hashes = {name: sha256_file(path) for name, path in input_paths.items()}
+    input_blobs = {name: git_blob_sha256(path) for name, path in input_paths.items()}
     meta = {
         "generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "git_commit": git_commit,
@@ -382,18 +385,11 @@ def main() -> int:
         # applies EOL conversion, and only the second is reproducible from the
         # commit this run pins -- recording just the first is what made an
         # earlier baseline unverifiable from its own git_commit.
-        "inputs": {
-            name: sha256_file(path) for name, path in _run_inputs(args).items() if path.is_file()
-        },
-        "inputs_blob_sha256": {
-            name: git_blob_sha256(path)
-            for name, path in _run_inputs(args).items()
-            if path.is_file()
-        },
+        "inputs": input_hashes,
+        "inputs_blob_sha256": input_blobs,
         "inputs_match_commit": {
-            name: (git_blob_sha256(path) == sha256_file(path))
-            for name, path in _run_inputs(args).items()
-            if path.is_file()
+            name: (None if input_blobs[name] is None else input_blobs[name] == input_hashes[name])
+            for name in input_paths
         },
     }
     (out_dir / "RUN.json").write_text(

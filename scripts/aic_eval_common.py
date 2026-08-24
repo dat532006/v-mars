@@ -180,8 +180,8 @@ def git_blob_sha256(path: Path | str, *, cwd: Path | None = None) -> str | None:
     leaving a later reader to discover it.
     """
     root = str(cwd or ROOT)
-    rel = Path(path).resolve().relative_to(Path(root).resolve()).as_posix()
     try:
+        rel = Path(path).resolve().relative_to(Path(root).resolve()).as_posix()
         blob = subprocess.run(
             ["git", "show", f"HEAD:{rel}"],
             cwd=root,

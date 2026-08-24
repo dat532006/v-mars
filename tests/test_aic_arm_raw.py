@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from scripts.aic_arm_raw import directory_identity
+from scripts.aic_eval_common import git_blob_sha256
 
 
 def test_directory_identity_is_order_stable_and_byte_sensitive(tmp_path: Path) -> None:
@@ -31,3 +32,10 @@ def test_directory_identity_is_order_stable_and_byte_sensitive(tmp_path: Path) -
 def test_directory_identity_refuses_a_missing_input(tmp_path: Path) -> None:
     with pytest.raises(SystemExit, match="input directory is missing"):
         directory_identity(tmp_path / "missing")
+
+
+def test_external_input_has_no_repository_blob_instead_of_crashing(tmp_path: Path) -> None:
+    external = tmp_path / "external.json"
+    external.write_text("read-only input", encoding="utf-8")
+
+    assert git_blob_sha256(external) is None
