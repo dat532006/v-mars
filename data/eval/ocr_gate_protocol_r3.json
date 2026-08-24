@@ -1,0 +1,100 @@
+{
+  "schema_version": 3,
+  "packet_version": "r3",
+  "sealed_utc": "2026-08-24T03:43:57+00:00",
+  "seed": 80776,
+  "git_commit": "0d03f3cb00b19acb8d6f1a142bdddf1c4af8df1d",
+  "git_dirty": false,
+  "query_ids": [
+    "query-p1-3-qa",
+    "query-p1-4-kis",
+    "query-p1-9-qa",
+    "query-p1-12-kis",
+    "query-p1-15-qa",
+    "query-p1-17-qa",
+    "query-p1-23-kis"
+  ],
+  "query_source": "benchmark_r1.jsonl capability contains text_on_screen",
+  "corpus_authority": "80776 shots / rows_sha256=0604b3bf5d414860688dbee7a6396eef850b9182e2048fc6090a45aa3fc74532 / data/aic_corpus_so400m_reshot",
+  "ranked_authority": "production_order",
+  "benchmark_path": "data/eval/benchmark_r1.jsonl",
+  "benchmark_sha256": "615331ba50d3172ab6a029141441a15bb4c5ba33b7733390b67a285cdb425563",
+  "ranked_path": "runs/pre_t32_baseline_lock_20260824_80776_v2/ranked_production.csv",
+  "ranked_sha256": "ba14ce0b0b4609590034e0822fbf63b873cceeb32f8e3903decab2cffe4a217c",
+  "sheet_generation": "validated_copy_of_previously_sealed_sheets",
+  "sheets": {
+    "query-p1-3-qa": {
+      "jpg": "runs/ocr_gate_20260824_80776_r3/sheets/query-p1-3-qa_rank.jpg",
+      "jpg_sha256": "5fc6d52468f716c3b33d27ee7719f904cf998afe7c9c844435d6047fbdb55219",
+      "index": "runs/ocr_gate_20260824_80776_r3/sheets/query-p1-3-qa_rank.json",
+      "index_sha256": "f7a5633cfd3cd045adb77411f1ea06e6c7ea98eeb437e722775588768134a12f",
+      "generation": "validated_copy_of_previously_sealed_sheet"
+    },
+    "query-p1-4-kis": {
+      "jpg": "runs/ocr_gate_20260824_80776_r3/sheets/query-p1-4-kis_rank.jpg",
+      "jpg_sha256": "c0502e67d8156b7990722236f24bce53472781c4d98f18a6d53b75f194bb3926",
+      "index": "runs/ocr_gate_20260824_80776_r3/sheets/query-p1-4-kis_rank.json",
+      "index_sha256": "9dc1c8996aa4ef5fbe444ac64b52df538cb8189322ab6b6f0b53073bcfe7b7ff",
+      "generation": "validated_copy_of_previously_sealed_sheet"
+    },
+    "query-p1-9-qa": {
+      "jpg": "runs/ocr_gate_20260824_80776_r3/sheets/query-p1-9-qa_rank.jpg",
+      "jpg_sha256": "cae23b65490eab9fa0fa9c0f1b5d02e7c89afc84af1556fc40222da35ebb4790",
+      "index": "runs/ocr_gate_20260824_80776_r3/sheets/query-p1-9-qa_rank.json",
+      "index_sha256": "f7c92f0128296cb38225d021279f1bdc9da94a1ba860afde9bb402a9781d7073",
+      "generation": "validated_copy_of_previously_sealed_sheet"
+    },
+    "query-p1-12-kis": {
+      "jpg": "runs/ocr_gate_20260824_80776_r3/sheets/query-p1-12-kis_rank.jpg",
+      "jpg_sha256": "5495156246dadb9237dedcad4d6c188aa37ea40e456861134687fe0e8923e1d1",
+      "index": "runs/ocr_gate_20260824_80776_r3/sheets/query-p1-12-kis_rank.json",
+      "index_sha256": "bd74ffa41f90302c385ff82f5ad82bc514e34f1fc536ab4c40dba914df0ee040",
+      "generation": "validated_copy_of_previously_sealed_sheet"
+    },
+    "query-p1-15-qa": {
+      "jpg": "runs/ocr_gate_20260824_80776_r3/sheets/query-p1-15-qa_rank.jpg",
+      "jpg_sha256": "9b20931c024a3a837237d502fcfd24c54a3121c9d53280d5fc2a48c0b913ab06",
+      "index": "runs/ocr_gate_20260824_80776_r3/sheets/query-p1-15-qa_rank.json",
+      "index_sha256": "c30e4d0fde9ac91e220a84a65a16f760b406d73ca5f14930815ee6f9cba32000",
+      "generation": "validated_copy_of_previously_sealed_sheet"
+    },
+    "query-p1-17-qa": {
+      "jpg": "runs/ocr_gate_20260824_80776_r3/sheets/query-p1-17-qa_rank.jpg",
+      "jpg_sha256": "7b025d35599031fe4b9f172fab3e0cf773fb8bf1e274c0c03f9bfe02fe71c971",
+      "index": "runs/ocr_gate_20260824_80776_r3/sheets/query-p1-17-qa_rank.json",
+      "index_sha256": "fd0b70b8ff34a012ed883c063f8de697eaedb13763efc0cde0e4a8a3aedd199d",
+      "generation": "validated_copy_of_previously_sealed_sheet"
+    },
+    "query-p1-23-kis": {
+      "jpg": "runs/ocr_gate_20260824_80776_r3/sheets/query-p1-23-kis_rank.jpg",
+      "jpg_sha256": "5a24ab6a0acd9cf94947dc016d7408585cbbc440b7a1b04b7c840742773788cc",
+      "index": "runs/ocr_gate_20260824_80776_r3/sheets/query-p1-23-kis_rank.json",
+      "index_sha256": "25d532484e34d925c774ae64e32fbf75f8388a49be45ef04e957a10721c1c977",
+      "generation": "validated_copy_of_previously_sealed_sheet"
+    }
+  },
+  "evidence_kinds": [
+    "rank_sheet",
+    "contact_sheet",
+    "keyframe_jpg",
+    "media_info",
+    "map_keyframes"
+  ],
+  "override_authorities": {
+    "q3_manual_non_ocr_fallback_r3": {
+      "path": "data/eval/ocr_gate_q3_manual_authority_r3.json",
+      "sha256": "4889f59de7caf456bee627b273a5dfc74d1be755e47687a519d52071f2a85cfb"
+    }
+  },
+  "excluded_inputs": [
+    {
+      "path": "runs/ocr/ocr_keyframes.jsonl",
+      "sha256": "afee009ca0b5c8014a1942025eda52101ab5e5bb88d1850285cbc836f92e0b24",
+      "reason": "the OCR artifact may not ground the OCR gate (LB-04, LB-P101)"
+    }
+  ],
+  "notes": [
+    "Use only the sealed sheets/index and official non-OCR source context.",
+    "Do not inspect runs/ocr, old silver labels, old packets, PR comments or operator reports."
+  ]
+}

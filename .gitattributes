@@ -159,3 +159,11 @@ runs/ocr_gate_20260824_80776_v2/**        -text -whitespace
 data/eval/control_lock_r2.json            -text -whitespace
 data/eval/ocr_gate_protocol_r2.json       -text -whitespace
 data/eval/ocr_gate_adjudication_r2.jsonl  -text -whitespace
+
+# Versioned r3 reviewer packet. The protocol seals the authority and every
+# index byte, while the operator report publishes the initial template hash.
+# Keep all recorded packet bytes invariant across Windows/Linux checkouts.
+runs/ocr_gate_20260824_80776_r3/**             -text -whitespace
+data/eval/ocr_gate_protocol_r3.json            -text -whitespace
+data/eval/ocr_gate_adjudication_r3.jsonl       -text -whitespace
+data/eval/ocr_gate_q3_manual_authority_r3.json -text -whitespace

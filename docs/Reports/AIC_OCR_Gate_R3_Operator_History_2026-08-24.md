@@ -185,3 +185,25 @@ python scripts/aic_ocr_gate_labels.py build `
 Chỉ khi `check` GREEN đúng 7/7, `build` thành công, fresh-checkout replay pass và
 cross-lane reviewer trả GO thì mới tiếp tục acceptance/T3.2. Trước các điều kiện
 đó, trạng thái vẫn là **NO-GO / T3.2 BLOCKED**.
+
+## 8. Release evidence sau approval
+
+- Authority: `github:TienPhus`, approved UTC `2026-08-24T03:35:52Z`, profile
+  `https://github.com/TienPhus`.
+- Authority commit: `9fc86fb`; generation implementation commit: `0d03f3c`.
+- Protocol sealed UTC: `2026-08-24T03:43:57+00:00`;
+  `git_dirty=false`, `sheet_generation=validated_copy_of_previously_sealed_sheets`.
+- Protocol SHA-256:
+  `863c905d3d125290db0ffb1e8c78de4d8c26c20f654e0da6093a5aa8c4a5072a`.
+- Empty adjudication-template SHA-256:
+  `140568ca1c186c1d2a8a460ebda711acee83e21959e2e2e546e40ac24ba910e7`.
+- Authority SHA-256:
+  `4889f59de7caf456bee627b273a5dfc74d1be755e47687a519d52071f2a85cfb`.
+- 7/7 r3 JPG byte-identical với 7 sheet đã seal ở r2; r3 index được bind lại
+  sang r3 path.
+- 7 index, 210/210 rows, 0 missing image, 0 non-empty `answer_text`, 0 history
+  marker.
+- `check` trên template nguyên trạng: exit 1, `GROUNDED 0/7`, `GATE RED`; không
+  có lỗi seal/BLOCKED. Đây là kết quả đúng trước human adjudication.
+- Regression sau route reuse: 56 targeted pass; full suite 1.358 pass, 7 skip,
+  407 subtests pass; một warning `faster-whisper` optional.
