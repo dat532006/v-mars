@@ -4,7 +4,7 @@
 > This document summarizes current state but does not override exact code,
 > pinned Git SHAs, frozen fixture hashes, approved authority, or test evidence.
 
-Last updated: `2026-08-25` — Phase 2B independent review failed; remediation required
+Last updated: `2026-08-25` — Phase 2B runtime remediated; pending independent remediation review
 
 ## Authority hierarchy
 
@@ -24,9 +24,9 @@ LAST_COMPLETED_PHASE=PHASE_2A
 LAST_SELF_VALIDATED_PHASE=PHASE_2B
 LAST_INDEPENDENTLY_VERIFIED_PHASE=PHASE_2A
 
-CURRENT_ACTIVE_PHASE=PHASE_2B_IMPLEMENTATION_REMEDIATION
-NEXT_PLANNED_PHASE=PHASE_2B_IMPLEMENTATION_REMEDIATION
-NEXT_ACTION=REMEDIATE_PHASE_2B_INDEPENDENT_REVIEW_FINDINGS
+CURRENT_ACTIVE_PHASE=PHASE_2B_REMEDIATION_INDEPENDENT_REVIEW
+NEXT_PLANNED_PHASE=PHASE_2B_REMEDIATION_INDEPENDENT_REVIEW
+NEXT_ACTION=INDEPENDENT_REVIEW_PHASE_2B_RUNTIME_REMEDIATION
 
 PHASE_1A_STATUS=VERIFIED
 PHASE_1B_STATUS=VERIFIED
@@ -171,11 +171,12 @@ PHASE2B_RUNTIME_GO_BLOCKED_BY_RESOURCE_CEILINGS=false
 PHASE2B_IMPLEMENTATION_AUTHORITY_BLOCKER_COUNT=0
 PHASE2B_RUNTIME_PROMOTION_STATUS=NOT_EVALUATED
 PHASE_2B_IMPLEMENTATION_STARTED=true
-PHASE_2B_IMPLEMENTATION_STATUS=INDEPENDENT_REVIEW_FAILED_REMEDIATION_REQUIRED
-PHASE_2B_STATUS=INDEPENDENT_REVIEW_FAILED
-PHASE_2B_IMPLEMENTATION_CODE_HEAD=6cc3b74c1251c4c90dc0d3b771ac7bc6b92c4846
+PHASE_2B_IMPLEMENTATION_STATUS=REMEDIATED_PENDING_INDEPENDENT_REVIEW
+PHASE_2B_STATUS=REMEDIATED_PENDING_INDEPENDENT_REVIEW
+PHASE_2B_IMPLEMENTATION_CODE_HEAD=b219e4575502d217420c7c993123d4128dbac236
 PHASE_2B_IMPLEMENTATION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Implementation_2026-08-25.md
-PHASE_2B_IMPLEMENTATION_INDEPENDENTLY_REVIEWED=true
+PHASE_2B_REMEDIATION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Remediation_2026-08-25.md
+PHASE_2B_IMPLEMENTATION_INDEPENDENTLY_REVIEWED=false
 PHASE_2B_INDEPENDENT_REVIEW_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Independent_Review_2026-08-25.md
 PHASE_2B_INDEPENDENT_REVIEW_BLOCKER_COUNT=0
 PHASE_2B_INDEPENDENT_REVIEW_P0_COUNT=0
@@ -184,6 +185,9 @@ PHASE_2B_INDEPENDENT_REVIEW_P2_COUNT=1
 PHASE_2B_INDEPENDENT_REVIEW_P1_1=UNBOUNDED_POST_TIMEOUT_WORKER_ACCUMULATION
 PHASE_2B_INDEPENDENT_REVIEW_P1_2=UNSERIALIZED_PINNED_TRANSLATOR_FALLBACK
 PHASE_2B_INDEPENDENT_REVIEW_P1_3=AUTHORIZED_OCR_WORK_SILENTLY_VETOED_BY_SECOND_GATE
+PHASE_2B_OPEN_REVIEW_P1_COUNT=0
+PHASE_2B_REMEDIATION_SELF_TEST_STATUS=PASS
+PHASE_2B_REMEDIATION_INDEPENDENTLY_REVIEWED=false
 SEARCH_V2_DEFAULT_ENABLED=false
 PRODUCTION_DEFAULTS_CHANGED=false
 LEGACY_RANKING_CHANGED=false
@@ -228,8 +232,8 @@ PHASE_2B_PER_CLUE_ENGLISH_BLOCKER_COUNT=0
 PHASE_2B_PER_CLUE_ENGLISH_BLOCKERS=NONE
 PHASE_2B_IMPLEMENTATION_BLOCKER_COUNT=0
 PER_CLUE_ENGLISH_AUTHORITY_BLOCKER_COUNT=0
-REMAINING_BLOCKER_COUNT=3
-REMAINING_BLOCKER=PHASE_2B_INDEPENDENT_REVIEW_P1_FINDINGS
+REMAINING_BLOCKER_COUNT=0
+REMAINING_BLOCKER=NONE
 PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_PACKET=docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Authority_Packet_HUMAN_REVIEWED_CANDIDATE_2026-08-25.md
 PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_PACKET_GIT_BLOB=718f036453c5b053067fddf43a8bc2374a34fe39
 PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_PACKET_SHA256=68e6071f602ef9dff8d3ab38c4bd3ae84842ded1c8a58de7077462faeda2c55d
@@ -849,16 +853,50 @@ are intentional contract boundaries or separately bounded P2 evidence.
 
 Immediate next action in a new session:
 
-`REMEDIATE_PHASE_2B_INDEPENDENT_REVIEW_FINDINGS`
+`INDEPENDENT_REVIEW_PHASE_2B_RUNTIME_REMEDIATION`
 
-Base exactly on the docs-only independent-review checkpoint containing
-`docs/Reports/AIC_SearchV2_Phase2B_Runtime_Independent_Review_2026-08-25.md`.
-Remediate only the three P1 root causes, preserve all frozen authority and OFF
-behavior, then run a separate independent remediation review. Runtime promotion
-remains `NOT_EVALUATED`; Search V2 remains disabled by default and runtime GO
-remains false.
+Base exactly on the final local remediation commit containing
+`docs/Reports/AIC_SearchV2_Phase2B_Runtime_Remediation_2026-08-25.md` and this
+Working State. Independently verify closure of all three remediated P1 root
+causes, including K+3 stress, translator concurrency and q17 OCR accounting.
+Runtime promotion remains `NOT_EVALUATED`; Search V2 remains disabled by default
+and runtime GO remains false.
 
 ## Change log
+
+### 2026-08-25 — Phase 2B runtime remediation self-validation
+
+```text
+Remediation base=b3feaa745c4ecf11f4ec6b6dd241aabd550e6d1d
+Bounded native execution commit=d43bda224cedd32b8dc90ab89a8ea5c2ab55195a
+Serialized translator fallback commit=fe43aa12a9982883e1235ee5effad5bde608f089
+OCR authority/accounting commit=b219e4575502d217420c7c993123d4128dbac236
+Report=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Remediation_2026-08-25.md
+State=REMEDIATED_PENDING_INDEPENDENT_REVIEW
+K=4
+Maximum observed native in-flight=4
+Maximum waiting native tasks=0
+K+3 timeout stress=PASS
+Post-stress recovery=PASS
+Translator max inference concurrency=1
+Translator max model initialization=1
+Translator maximum waiting tasks=1
+q17 OCR-B plan/native/usage=authorized top_k 300 / 1 / 1
+q17 status=complete
+OCR unavailable native/usage/status=0 / 0 / raw_only
+q12 unauthorized OCR calls=0
+Targeted exact-LF=486 passed, 2 skipped
+Full backend exact-LF=1743 passed, 7 skipped, 407 subtests passed, 1 warning
+Lint/format/diff check=PASS
+Frozen authority=PASS
+Independent remediation review=NOT RUN
+BLOCKER/P0/P1/P2=0/0/0/1
+P2=CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL
+Runtime promotion=NOT_EVALUATED
+Ready for Phase 2B runtime GO=false
+Current active phase=PHASE_2B_REMEDIATION_INDEPENDENT_REVIEW
+Next=INDEPENDENT_REVIEW_PHASE_2B_RUNTIME_REMEDIATION
+```
 
 ### 2026-08-25 — Phase 2B independent implementation review failed
 
