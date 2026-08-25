@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import subprocess
+import threading
+import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from functools import lru_cache
 
@@ -188,3 +191,155 @@ def test_pinned_fallback_snapshot_lookup_is_exact_revision_and_local_only(
             },
         )
     ]
+
+
+def _resolve_unseen(
+    resolver: PerClueEnglishResolver,
+    index: int,
+    *,
+    deadline_monotonic: float,
+):
+    clue_vi = f"Một manh mối chưa từng xuất hiện số {index}."
+    return resolver.resolve(
+        source_plan_digest=f"{index + 1:064x}",
+        clue_id=f"sem-{index + 1:03d}",
+        clue_excerpt_sha256=hashlib.sha256(clue_vi.encode()).hexdigest(),
+        clue_text_vi=clue_vi,
+        deadline_monotonic=deadline_monotonic,
+    )
+
+
+def test_concurrent_pinned_fallback_serializes_model_load_and_inference(
+    tmp_path, monkeypatch
+) -> None:
+    lock = threading.Lock()
+    start = threading.Barrier(2)
+    initialization_count = 0
+    active = 0
+    max_active = 0
+
+    class ProbeFallback(PinnedLocalVinaiFallback):
+        def _validate_runtime(self) -> None:
+            pass
+
+        def _snapshot(self):
+            return tmp_path
+
+    class StubTranslator:
+        def __init__(self, **_kwargs) -> None:
+            nonlocal initialization_count
+            with lock:
+                initialization_count += 1
+
+        def translate(self, text: str) -> str:
+            nonlocal active, max_active
+            with lock:
+                active += 1
+                max_active = max(max_active, active)
+            time.sleep(0.05)
+            with lock:
+                active -= 1
+            return f"translated:{text}"
+
+    monkeypatch.setattr("backend.aic.translate.VinaiTranslator", StubTranslator)
+    fallback = ProbeFallback(load_per_clue_english_authority())
+    resolver = PerClueEnglishResolver(
+        fallback.authority,
+        fallback_translator=fallback,
+    )
+
+    def resolve(index: int):
+        start.wait(timeout=2.0)
+        return _resolve_unseen(
+            resolver,
+            index,
+            deadline_monotonic=time.monotonic() + 2.0,
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        resolved = list(pool.map(resolve, range(2)))
+
+    assert initialization_count == 1
+    assert max_active == 1
+    assert fallback.max_observed_in_flight == 2
+    assert fallback.in_flight == 0
+    assert resolver.fallback_call_count == 2
+    assert {item.provenance for item in resolved} == {PINNED_TRANSLATOR_FALLBACK}
+    assert all(item.query_en.startswith("translated:") for item in resolved)
+
+
+def test_pinned_fallback_wait_is_deadline_bounded_and_has_finite_queue(
+    tmp_path, monkeypatch
+) -> None:
+    entered = threading.Event()
+    release = threading.Event()
+    translate_calls: list[str] = []
+
+    class ProbeFallback(PinnedLocalVinaiFallback):
+        def _validate_runtime(self) -> None:
+            pass
+
+        def _snapshot(self):
+            return tmp_path
+
+    class BlockingTranslator:
+        def __init__(self, **_kwargs) -> None:
+            pass
+
+        def translate(self, text: str) -> str:
+            translate_calls.append(text)
+            entered.set()
+            release.wait(2.0)
+            return f"translated:{text}"
+
+    monkeypatch.setattr("backend.aic.translate.VinaiTranslator", BlockingTranslator)
+    fallback = ProbeFallback(load_per_clue_english_authority())
+    resolver = PerClueEnglishResolver(
+        fallback.authority,
+        fallback_translator=fallback,
+    )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(
+            _resolve_unseen,
+            resolver,
+            10,
+            deadline_monotonic=time.monotonic() + 2.0,
+        )
+        assert entered.wait(1.0)
+        queued_started = time.monotonic()
+        queued = pool.submit(
+            _resolve_unseen,
+            resolver,
+            11,
+            deadline_monotonic=time.monotonic() + 0.08,
+        )
+        deadline = time.monotonic() + 1.0
+        while fallback.in_flight < 2 and time.monotonic() < deadline:
+            time.sleep(0.005)
+        assert fallback.in_flight == 2
+
+        refused_started = time.monotonic()
+        with pytest.raises(
+            authority_module.PerClueEnglishBindingUnresolved,
+            match="pinned translator fallback failed",
+        ):
+            _resolve_unseen(
+                resolver,
+                12,
+                deadline_monotonic=time.monotonic() + 1.0,
+            )
+        assert time.monotonic() - refused_started < 0.1
+
+        with pytest.raises(
+            authority_module.PerClueEnglishBindingUnresolved,
+            match="pinned translator fallback failed",
+        ):
+            queued.result(timeout=1.0)
+        assert time.monotonic() - queued_started < 0.25
+        assert fallback.in_flight == 1
+        release.set()
+        assert first.result(timeout=1.0).provenance == PINNED_TRANSLATOR_FALLBACK
+
+    assert translate_calls == ["Một manh mối chưa từng xuất hiện số 10."]
+    assert fallback.in_flight == 0

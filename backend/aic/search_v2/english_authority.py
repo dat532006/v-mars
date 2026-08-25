@@ -14,8 +14,12 @@ import json
 import os
 import subprocess
 import sys
+import threading
+import time
 from collections import Counter
 from collections.abc import Callable, Mapping
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeoutError
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -81,6 +85,8 @@ TRANSLATOR_MODEL_REVISION = "ae7baa85da07dbe8e23ac26a9f5ef560c17e2138"
 TRANSLATOR_SNAPSHOT_DIGEST = "3aba0698089a748ac3762638594a54f54f88edbc4bcb8e13b4a932ced4ee378c"
 TRANSLATOR_IDENTITY_DIGEST = "c7c8a7ee08eee6725197d306247f31181dcb8e65d20ef755020eacdc7fce9946"
 TRANSLATOR_CONFIG_DIGEST = "8dd4ec4527e94a2e170f50868bcfa65133157f62e582187b0155f5cf09912e48"
+PHASE2B_TRANSLATOR_MAX_IN_FLIGHT = 2
+PHASE2B_TRANSLATOR_MAX_WAITING_TASKS = 1
 
 
 class PerClueEnglishAuthorityError(ValueError):
@@ -438,6 +444,7 @@ class PerClueEnglishResolver:
         self.authority = authority
         self.fallback_translator = fallback_translator
         self.fallback_call_count = 0
+        self._fallback_count_lock = threading.Lock()
 
     def resolve(
         self,
@@ -446,6 +453,7 @@ class PerClueEnglishResolver:
         clue_id: str,
         clue_excerpt_sha256: str,
         clue_text_vi: str,
+        deadline_monotonic: float | None = None,
     ) -> ResolvedEnglishBinding:
         key = (
             _lower_sha256(source_plan_digest, name="source_plan_digest"),
@@ -459,9 +467,17 @@ class PerClueEnglishResolver:
             return frozen
         if self.fallback_translator is None:
             raise PerClueEnglishBindingUnresolved("no exact frozen binding or pinned fallback")
-        self.fallback_call_count += 1
+        with self._fallback_count_lock:
+            self.fallback_call_count += 1
         try:
-            english = self.fallback_translator(clue_text_vi)
+            deadline_aware = getattr(self.fallback_translator, "translate_with_deadline", None)
+            if callable(deadline_aware):
+                english = deadline_aware(
+                    clue_text_vi,
+                    deadline_monotonic=deadline_monotonic,
+                )
+            else:
+                english = self.fallback_translator(clue_text_vi)
         except Exception as exc:
             raise PerClueEnglishBindingUnresolved("pinned translator fallback failed") from exc
         if not isinstance(english, str) or not english.strip():
@@ -478,11 +494,19 @@ class PerClueEnglishResolver:
 
 
 class PinnedLocalVinaiFallback:
-    """Lazy, exact-snapshot, local-only adapter over the existing VinAI class."""
+    """Bounded serialized adapter over the exact local VinAI snapshot."""
 
     def __init__(self, authority: PerClueEnglishAuthority) -> None:
         self.authority = authority
         self._translator: Any = None
+        self._executor = ThreadPoolExecutor(
+            max_workers=1,
+            thread_name_prefix="aic-search-v2-vinai",
+        )
+        self._capacity = threading.BoundedSemaphore(PHASE2B_TRANSLATOR_MAX_IN_FLIGHT)
+        self._capacity_lock = threading.Lock()
+        self._in_flight = 0
+        self._max_observed_in_flight = 0
 
     def _snapshot(self) -> Path:
         try:
@@ -531,7 +555,7 @@ class PinnedLocalVinaiFallback:
                     f"pinned translator package mismatch: {package}"
                 )
 
-    def __call__(self, clue_text_vi: str) -> str:
+    def _translate_serialized(self, clue_text_vi: str) -> str:
         if self._translator is None:
             self._validate_runtime()
             snapshot = self._snapshot()
@@ -544,3 +568,60 @@ class PinnedLocalVinaiFallback:
                 local_files_only=True,
             )
         return str(self._translator.translate(clue_text_vi))
+
+    def _try_acquire_capacity(self) -> bool:
+        if not self._capacity.acquire(blocking=False):
+            return False
+        with self._capacity_lock:
+            self._in_flight += 1
+            self._max_observed_in_flight = max(
+                self._max_observed_in_flight,
+                self._in_flight,
+            )
+        return True
+
+    def _release_capacity(self) -> None:
+        with self._capacity_lock:
+            self._in_flight -= 1
+            if self._in_flight < 0:
+                raise RuntimeError("translator fallback capacity released below zero")
+        self._capacity.release()
+
+    @property
+    def in_flight(self) -> int:
+        with self._capacity_lock:
+            return self._in_flight
+
+    @property
+    def max_observed_in_flight(self) -> int:
+        with self._capacity_lock:
+            return self._max_observed_in_flight
+
+    def translate_with_deadline(
+        self,
+        clue_text_vi: str,
+        *,
+        deadline_monotonic: float | None,
+    ) -> str:
+        remaining_s = None if deadline_monotonic is None else deadline_monotonic - time.monotonic()
+        if remaining_s is not None and remaining_s <= 0:
+            raise PerClueEnglishBindingUnresolved("pinned translator deadline exhausted")
+        if not self._try_acquire_capacity():
+            raise PerClueEnglishBindingUnresolved("pinned translator capacity exhausted")
+        try:
+            future = self._executor.submit(self._translate_serialized, clue_text_vi)
+        except BaseException:
+            self._release_capacity()
+            raise
+        release_capacity = self._release_capacity
+        future.add_done_callback(lambda _future: release_capacity())
+        try:
+            if remaining_s is None:
+                return str(future.result())
+            return str(future.result(timeout=remaining_s))
+        except FutureTimeoutError as exc:
+            future.cancel()
+            raise PerClueEnglishBindingUnresolved("pinned translator deadline exhausted") from exc
+
+    def __call__(self, clue_text_vi: str) -> str:
+        return self.translate_with_deadline(clue_text_vi, deadline_monotonic=None)

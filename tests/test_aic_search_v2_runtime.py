@@ -467,7 +467,9 @@ def test_k_plus_3_timeouts_are_hard_bounded_without_queue_and_recover(monkeypatc
     assert max_active == limit
     assert admission.in_flight == limit
     assert admission.max_observed == limit
-    assert sum(thread.name.startswith("aic-search-v2") for thread in threading.enumerate()) <= limit
+    assert (
+        sum(thread.name.startswith("aic-search-v2_") for thread in threading.enumerate()) <= limit
+    )
 
     release.set()
     deadline = time.monotonic() + 3.0

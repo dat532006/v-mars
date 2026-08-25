@@ -555,6 +555,8 @@ def execute_search_v2_runtime(
             stop_reasons=plan.stop_reasons,
         )
 
+    started = time.monotonic()
+    deadline_monotonic = started + (pipeline.budget_profile.total_deadline_ms / 1000.0)
     source_clues = _clues(pipeline.source_plan)
     resolved: dict[str, ResolvedEnglishBinding] = {}
     optional_omitted: set[str] = set()
@@ -573,6 +575,7 @@ def execute_search_v2_runtime(
                 clue_id=clue.clue_id,
                 clue_excerpt_sha256=clue.excerpt_sha256,
                 clue_text_vi=clue.clue_text,
+                deadline_monotonic=deadline_monotonic,
             )
         except PerClueEnglishBindingUnresolved:
             if clue_plan.required:
@@ -586,18 +589,17 @@ def execute_search_v2_runtime(
             optional_omitted.add(clue.clue_id)
             stop_reasons.extend((AUTHORITY_BINDING_FAILURE, OPTIONAL_VISUAL_ATOMIC_OMISSION))
 
-    started = time.perf_counter()
     raw_candidates: list[dict[str, Any]] = []
     evidence: list[dict[str, Any]] = []
     required_runtime_failure = False
     optional_runtime_failure = bool(optional_omitted)
 
     def before_call() -> bool:
-        elapsed_ms = (time.perf_counter() - started) * 1000.0
+        elapsed_ms = (time.monotonic() - started) * 1000.0
         return elapsed_ms < pipeline.budget_profile.total_deadline_ms
 
     def remaining_deadline_ms() -> float:
-        elapsed_ms = (time.perf_counter() - started) * 1000.0
+        elapsed_ms = (time.monotonic() - started) * 1000.0
         return pipeline.budget_profile.total_deadline_ms - elapsed_ms
 
     def account_attempt(channel_id: str) -> None:
