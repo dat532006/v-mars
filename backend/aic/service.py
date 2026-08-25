@@ -648,6 +648,7 @@ class SearchOutcome:
     ocr_provenance: dict | None = None
     ocr_evidence: dict[tuple[str, int], dict] = field(default_factory=dict)
     supplemental_degraded: bool = False
+    search_v2: dict | None = None
 
     @property
     def arms_ok(self) -> list[str]:
@@ -779,6 +780,7 @@ class AicSearchService:
         self._translations: dict[str, str] = dict(translations or {})
         self._nmt = None
         self._nmt_lock = threading.Lock()
+        self._search_v2_resolver = None
         self.load_errors: dict[str, str] = {}
 
     # -- resource loading --------------------------------------------------- #
@@ -1142,6 +1144,186 @@ class AicSearchService:
         result.elapsed_s = time.perf_counter() - started
         return result
 
+    def _search_v2_visual_channel(self, request):
+        """Adapt one authorized Phase 2B visual work item to ``run_arm``."""
+        from backend.aic.search_v2.runtime import (
+            SearchV2ChannelResult,
+            SearchV2ChannelTimeout,
+            SearchV2RetrievedRow,
+        )
+
+        arm = self.arms.get(request.channel_id)
+        if arm is None:
+            raise ValueError(f"Search V2 arm {request.channel_id!r} is not configured")
+        started = time.perf_counter()
+        outcome = self.run_arm(
+            arm,
+            query_vi=request.query_vi,
+            query_en=request.query_en,
+            query_id=f"{request.query_id}:{request.clue_id}:{request.channel_id}",
+        )
+        elapsed_ms = (time.perf_counter() - started) * 1000.0
+        if elapsed_ms > request.timeout_ms:
+            raise SearchV2ChannelTimeout(f"{request.channel_id} exceeded {request.timeout_ms} ms")
+        if not outcome.ok:
+            raise ValueError(outcome.error or f"{request.channel_id} produced no result")
+        corpus = self.corpus(arm.corpus_dir)
+        rows = []
+        for rank, slot in enumerate(outcome.slots[: request.top_k], start=1):
+            anchor = corpus.rows[slot.anchor_row]
+            rows.append(
+                SearchV2RetrievedRow(
+                    video_id=slot.video_id,
+                    frame_idx=slot.frame_id,
+                    official_n=anchor.n if slot.frame_id == anchor.frame_idx else None,
+                    rank=rank,
+                    score=float(slot.score),
+                )
+            )
+        return SearchV2ChannelResult(rows=tuple(rows), returned_row_count=len(rows))
+
+    def _search_v2_ocr_channel(self, request):
+        """Thin authorized OCR-B adapter over the sealed T3.2 index/search."""
+        from backend.aic.search_v2.runtime import (
+            SearchV2ChannelResult,
+            SearchV2ChannelTimeout,
+            SearchV2RetrievedRow,
+        )
+
+        if not is_text_bearing_query(request.query_vi):
+            return SearchV2ChannelResult(rows=(), returned_row_count=0)
+        config = replace(self.ocr_config, top_k=request.top_k)
+        started = time.perf_counter()
+        hits = self.ocr_index().search(ocr_query_text(request.query_vi), config)
+        elapsed_ms = (time.perf_counter() - started) * 1000.0
+        if elapsed_ms > request.timeout_ms:
+            raise SearchV2ChannelTimeout(f"ocr_b exceeded {request.timeout_ms} ms")
+        rows = []
+        for hit in hits:
+            for occurrence in hit.source_occurrences:
+                rows.append(
+                    SearchV2RetrievedRow(
+                        video_id=hit.row.video_id,
+                        frame_idx=hit.row.frame_idx,
+                        official_n=hit.row.n,
+                        source_video_id=occurrence.record.video_id,
+                        source_n=occurrence.record.n,
+                        rank=occurrence.rank,
+                        score=float(occurrence.score),
+                    )
+                )
+        return SearchV2ChannelResult(rows=tuple(rows), returned_row_count=len(rows))
+
+    @staticmethod
+    def _search_v2_failure_record(pipeline, *, status: str, reason: str) -> dict:
+        """Return a bounded fail-closed sidecar while the legacy result survives."""
+        from backend.aic.search_v2.english_authority import (
+            AUTHORITY_LOCK_SHA,
+            FIXTURE_SPEC,
+            FREEZE_CANONICAL_DIGEST,
+            MANIFEST_CANONICAL_DIGEST,
+            MANIFEST_SPEC,
+        )
+        from backend.aic.search_v2.runtime import RUNTIME_SCHEMA_VERSION, RUNTIME_VERSION
+
+        return {
+            "schema_version": RUNTIME_SCHEMA_VERSION,
+            "runtime_version": RUNTIME_VERSION,
+            "status": status,
+            "source_plan_digest": pipeline.source_plan.canonical_digest,
+            "execution_plan_digest": pipeline.execution_plan.canonical_digest,
+            "budget_profile_id": pipeline.budget_profile.profile_id,
+            "budget_profile_digest": pipeline.budget_profile.canonical_digest,
+            "authority_lock_sha": AUTHORITY_LOCK_SHA,
+            "authority_fixture_sha256": FIXTURE_SPEC.sha256,
+            "authority_manifest_sha256": MANIFEST_SPEC.sha256,
+            "authority_manifest_digest": MANIFEST_CANONICAL_DIGEST,
+            "authority_freeze_digest": FREEZE_CANONICAL_DIGEST,
+            "usage": {
+                "raw_baseline_invocation_count": 1,
+                "supplemental_retrieval_call_count": 0,
+                "per_channel_calls": {
+                    "arm1": 0,
+                    "arm2": 0,
+                    "arm3": 0,
+                    "ocr_b": 0,
+                    "asr": 0,
+                },
+                "returned_rows": 0,
+                "unique_candidates": 0,
+                "evidence_records": 0,
+                "evidence_bytes": 0,
+                "timeouts": 0,
+                "unavailable_channels": {
+                    "arm1": 0,
+                    "arm2": 0,
+                    "arm3": 0,
+                    "ocr_b": 0,
+                    "asr": 0,
+                },
+            },
+            "stop_reasons": [reason],
+            "candidates": [],
+            "evidence": [],
+            "production_order_replaced": False,
+            "early_modality_intersection_used": False,
+            "phase3_fusion_applied": False,
+            "asr_runtime_call_count": 0,
+        }
+
+    def search_v2_sidecar(self, *, query_id: str, query_type: str, source_text: str) -> dict:
+        """Build and execute the experimental sidecar after one legacy baseline."""
+        from backend.aic.search_v2.english_authority import (
+            PerClueEnglishAuthorityError,
+            PerClueEnglishResolver,
+            PinnedLocalVinaiFallback,
+            load_per_clue_english_authority,
+        )
+        from backend.aic.search_v2.runtime import (
+            AUTHORITY_BINDING_FAILURE,
+            CHANNEL_FAILURE,
+            STATUS_AUTHORITY_FAILURE,
+            STATUS_REFUSED,
+            build_search_v2_pipeline,
+            execute_search_v2_runtime,
+        )
+
+        pipeline = build_search_v2_pipeline(
+            query_id=query_id,
+            query_type=query_type,
+            source_text=source_text,
+        )
+        try:
+            with self._load_lock:
+                if self._search_v2_resolver is None:
+                    authority = load_per_clue_english_authority()
+                    self._search_v2_resolver = PerClueEnglishResolver(
+                        authority,
+                        fallback_translator=PinnedLocalVinaiFallback(authority),
+                    )
+                resolver = self._search_v2_resolver
+        except PerClueEnglishAuthorityError:
+            return self._search_v2_failure_record(
+                pipeline,
+                status=STATUS_AUTHORITY_FAILURE,
+                reason=AUTHORITY_BINDING_FAILURE,
+            )
+        try:
+            return execute_search_v2_runtime(
+                query_id=query_id,
+                pipeline=pipeline,
+                resolver=resolver,
+                visual_runner=self._search_v2_visual_channel,
+                ocr_runner=self._search_v2_ocr_channel,
+                raw_baseline_invocation_count=1,
+            ).to_record()
+        except Exception:
+            return self._search_v2_failure_record(
+                pipeline,
+                status=STATUS_REFUSED,
+                reason=CHANNEL_FAILURE,
+            )
+
     def search(
         self,
         *,
@@ -1151,14 +1333,17 @@ class AicSearchService:
         k: int = DEFAULT_RRF_K,
         top: int = DEFAULT_TOP,
         query_id: str = "q_ui",
+        query_type: str = "kis",
         chunking_override: str | None = None,
         chunking_profile: str | None = None,
         allow_nmt: bool = False,
         max_slots_per_video: int | None = None,
         enable_ocr: bool = False,
+        enable_search_v2: bool = False,
     ) -> SearchOutcome:
         """Run the requested arms and fuse them — the operator's one call."""
         started = time.perf_counter()
+        search_v2_source_text = query_vi or ""
         query_vi = (query_vi or "").strip()
         query_en = (query_en or "").strip()
         warnings: list[str] = []
@@ -1299,6 +1484,14 @@ class AicSearchService:
         for result in results:
             ocr_evidence.update(result.ocr_evidence)
 
+        search_v2 = None
+        if enable_search_v2:
+            search_v2 = self.search_v2_sidecar(
+                query_id=query_id,
+                query_type=query_type,
+                source_text=search_v2_source_text,
+            )
+
         return SearchOutcome(
             query_id=query_id,
             query_vi=query_vi,
@@ -1313,6 +1506,7 @@ class AicSearchService:
             ocr_provenance=ocr_provenance,
             ocr_evidence=ocr_evidence,
             supplemental_degraded=supplemental_degraded,
+            search_v2=search_v2,
         )
 
     def trake_search(

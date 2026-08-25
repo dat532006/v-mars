@@ -85,6 +85,9 @@ class AicSearchRequest(BaseModel):
     #: Opt-in T3.2 experiment. False preserves the production baseline and
     #: does not even load the OCR artifact. Promotion remains benchmark-gated.
     experimental_ocr: bool = False
+    #: Opt-in Search V2 Phase 2B supplemental sidecar. The legacy baseline
+    #: remains the response ranking and still executes exactly once.
+    experimental_search_v2: bool = False
     #: TRAKE only: the frame count each answer row must have (from the manifest).
     n_events: int | None = Field(None, ge=1, le=MAX_TRAKE_EVENTS)
 
@@ -135,6 +138,14 @@ class AicSearchRequest(BaseModel):
         if self.n_events is not None and self.n_events != count:
             raise ValueError(
                 f"n_events={self.n_events} but {count} event description(s) were given"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _experimental_channels_do_not_overlap(self) -> AicSearchRequest:
+        if self.experimental_search_v2 and self.experimental_ocr:
+            raise ValueError(
+                "experimental_search_v2 owns its OCR-B work; do not also enable experimental_ocr"
             )
         return self
 
@@ -277,6 +288,85 @@ class AicResultItem(BaseModel):
     ocr_evidence: AicOcrEvidence | None = None
 
 
+class AicSearchV2Usage(BaseModel):
+    """Actual bounded Phase 2B usage; raw baseline is counted separately."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    raw_baseline_invocation_count: int
+    supplemental_retrieval_call_count: int
+    per_channel_calls: dict[str, int]
+    returned_rows: int
+    unique_candidates: int
+    evidence_records: int
+    evidence_bytes: int
+    timeouts: int
+    unavailable_channels: dict[str, int]
+
+
+class AicSearchV2Candidate(BaseModel):
+    """Representation-only candidate union; no Phase 3 score or rank."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    candidate_id: str
+    video_id: str
+    frame_idx: int
+    evidence_ids: list[str]
+
+
+class AicSearchV2Evidence(BaseModel):
+    """One channel/source occurrence retained by the supplemental sidecar."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    evidence_id: str
+    query_id: str
+    source_plan_digest: str
+    execution_plan_digest: str
+    clue_id: str
+    clue_excerpt_sha256: str
+    capability: Literal["visual", "ocr"]
+    channel_id: Literal["arm1", "arm2", "arm3", "ocr_b"]
+    video_id: str
+    frame_idx: int
+    official_n: int | None
+    source_video_id: str | None
+    source_n: int | None
+    rank: int
+    score: float
+    query_text_sha256: str
+    query_en_sha256: str | None
+    binding_provenance: str
+
+
+class AicSearchV2Sidecar(BaseModel):
+    """Experimental Phase 2B result that never replaces legacy order."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_version: Literal[1]
+    runtime_version: Literal["search-v2-phase2b-runtime-v1"]
+    status: Literal["complete", "partial", "raw_only", "refused", "authority_failure"]
+    source_plan_digest: str
+    execution_plan_digest: str
+    budget_profile_id: str
+    budget_profile_digest: str
+    authority_lock_sha: str
+    authority_fixture_sha256: str
+    authority_manifest_sha256: str
+    authority_manifest_digest: str
+    authority_freeze_digest: str
+    usage: AicSearchV2Usage
+    stop_reasons: list[str]
+    candidates: list[AicSearchV2Candidate]
+    evidence: list[AicSearchV2Evidence]
+    production_order_replaced: Literal[False]
+    early_modality_intersection_used: Literal[False]
+    phase3_fusion_applied: Literal[False]
+    asr_runtime_call_count: Literal[0]
+
+
 class AicSearchResponse(BaseModel):
     query_id: str
     query_type: QueryType = "kis"
@@ -298,6 +388,8 @@ class AicSearchResponse(BaseModel):
     warnings: list[str] = Field(default_factory=list)
     #: Present only for an activated OCR gate or its explicit degraded state.
     ocr_provenance: AicOcrProvenance | None = None
+    #: Present only when ``experimental_search_v2=true``.
+    search_v2: AicSearchV2Sidecar | None = None
 
     @model_validator(mode="after")
     def _ocr_evidence_matches_run(self) -> AicSearchResponse:

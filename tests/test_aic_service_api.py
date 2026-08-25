@@ -20,7 +20,9 @@ from fastapi.testclient import TestClient
 from backend.aic import keyframes, official, provenance
 from backend.aic.corpus import Corpus, CorpusRow, save_corpus
 from backend.aic.fusion import fuse_loaded, rrf, rrf_detailed
+from backend.aic.ocr_index import OcrHit, OcrRecord, OcrSourceOccurrence
 from backend.aic.provenance import DECODE_LEDGER
+from backend.aic.search_v2.runtime import SearchV2ChannelRequest
 from backend.aic.service import (
     DEFAULT_ARMS,
     AicSearchService,
@@ -432,6 +434,218 @@ def test_search_endpoint_returns_ranked_slots_with_arm_contribution(client) -> N
     assert body["results"][0]["arm_ranks"] == {"arm1": 0, "arm3": 0}
     assert body["results"][0]["pts_time"] is not None
     assert body["translation_source"] == "typed"
+
+
+def _without_runtime_elapsed(body: dict) -> dict:
+    comparable = json.loads(json.dumps(body))
+    comparable.pop("elapsed_ms", None)
+    for arm in comparable.get("arms", []):
+        arm.pop("elapsed_ms", None)
+    return comparable
+
+
+def test_search_v2_absent_and_false_are_the_exact_legacy_off_path(
+    client, service, monkeypatch
+) -> None:
+    def forbidden_sidecar(**kwargs):
+        raise AssertionError(f"SearchV2 OFF path executed: {kwargs}")
+
+    arm_inputs: list[tuple[str, str, str]] = []
+    original_run_arm = service.run_arm
+
+    def recording_run_arm(arm, **kwargs):
+        arm_inputs.append((arm.name, kwargs["query_vi"], kwargs["query_en"]))
+        return original_run_arm(arm, **kwargs)
+
+    monkeypatch.setattr(service, "search_v2_sidecar", forbidden_sidecar)
+    monkeypatch.setattr(service, "run_arm", recording_run_arm)
+    payload = {
+        "query_vi": "nguoi dan chuong trinh",
+        "query_en": "a news anchor",
+        "top": 5,
+    }
+
+    absent = client.post("/api/aic/search", json=payload)
+    explicit_false = client.post(
+        "/api/aic/search",
+        json={**payload, "experimental_search_v2": False},
+    )
+
+    assert absent.status_code == explicit_false.status_code == 200
+    assert _without_runtime_elapsed(absent.json()) == _without_runtime_elapsed(
+        explicit_false.json()
+    )
+    assert arm_inputs[:2] == arm_inputs[2:]
+    assert absent.json()["search_v2"] is None
+
+
+def test_search_v2_flag_on_keeps_legacy_results_and_adds_bounded_sidecar(
+    client, service, monkeypatch
+) -> None:
+    sidecar = {
+        "schema_version": 1,
+        "runtime_version": "search-v2-phase2b-runtime-v1",
+        "status": "complete",
+        "source_plan_digest": "1" * 64,
+        "execution_plan_digest": "2" * 64,
+        "budget_profile_id": "P2A-PROFILE-SAFE-CANDIDATE-V1",
+        "budget_profile_digest": "3" * 64,
+        "authority_lock_sha": "096f7fa45db919e9c4953ae30c1758c5c7bb0339",
+        "authority_fixture_sha256": "4" * 64,
+        "authority_manifest_sha256": "5" * 64,
+        "authority_manifest_digest": "6" * 64,
+        "authority_freeze_digest": "7" * 64,
+        "usage": {
+            "raw_baseline_invocation_count": 1,
+            "supplemental_retrieval_call_count": 3,
+            "per_channel_calls": {
+                "arm1": 1,
+                "arm2": 1,
+                "arm3": 1,
+                "ocr_b": 0,
+                "asr": 0,
+            },
+            "returned_rows": 3,
+            "unique_candidates": 1,
+            "evidence_records": 3,
+            "evidence_bytes": 100,
+            "timeouts": 0,
+            "unavailable_channels": {
+                "arm1": 0,
+                "arm2": 0,
+                "arm3": 0,
+                "ocr_b": 0,
+                "asr": 0,
+            },
+        },
+        "stop_reasons": [],
+        "candidates": [],
+        "evidence": [],
+        "production_order_replaced": False,
+        "early_modality_intersection_used": False,
+        "phase3_fusion_applied": False,
+        "asr_runtime_call_count": 0,
+    }
+    sidecar_calls: list[dict] = []
+
+    def fake_sidecar(**kwargs):
+        sidecar_calls.append(kwargs)
+        return sidecar
+
+    monkeypatch.setattr(service, "search_v2_sidecar", fake_sidecar)
+    payload = {
+        "query_id": "query-p1-1-kis",
+        "query_vi": "nguoi dan chuong trinh",
+        "query_en": "a news anchor",
+        "top": 5,
+    }
+    legacy = client.post("/api/aic/search", json=payload)
+    enabled = client.post(
+        "/api/aic/search",
+        json={**payload, "experimental_search_v2": True},
+    )
+
+    assert legacy.status_code == enabled.status_code == 200
+    enabled_body = enabled.json()
+    legacy_body = legacy.json()
+    enabled_without_sidecar = dict(enabled_body)
+    enabled_without_sidecar["search_v2"] = None
+    assert _without_runtime_elapsed(enabled_without_sidecar) == _without_runtime_elapsed(
+        legacy_body
+    )
+    assert sidecar_calls == [
+        {
+            "query_id": "query-p1-1-kis",
+            "query_type": "kis",
+            "source_text": "nguoi dan chuong trinh",
+        }
+    ]
+    assert enabled_body["search_v2"] == sidecar
+    assert enabled_body["results"] == legacy_body["results"]
+
+
+def test_search_v2_ocr_adapter_reuses_t3_2_and_preserves_source_occurrences(
+    service, monkeypatch
+) -> None:
+    final_row = CorpusRow(0, "L21_V001", 11, 1250, 10.0, 3)
+    first = OcrRecord("L21_V001", 7, "chữ trên màn hình", 0.9, 1, final_row)
+    second = OcrRecord("L21_V001", 8, "chữ trên màn hình", 0.8, 1, final_row)
+    hit = OcrHit(
+        record=first,
+        score=0.9,
+        rank=1,
+        occurrences=(
+            OcrSourceOccurrence(first, 0.9, 1),
+            OcrSourceOccurrence(second, 0.8, 2),
+        ),
+    )
+    search_calls: list[tuple[str, int]] = []
+
+    class StubT32Index:
+        def search(self, query_text, config):
+            search_calls.append((query_text, config.top_k))
+            return [hit]
+
+    monkeypatch.setattr("backend.aic.service.is_text_bearing_query", lambda text: True)
+    monkeypatch.setattr("backend.aic.service.ocr_query_text", lambda text: "folded OCR query")
+    monkeypatch.setattr(service, "ocr_index", lambda: StubT32Index())
+    request = SearchV2ChannelRequest(
+        query_id="synthetic-ocr-qa",
+        source_plan_digest="1" * 64,
+        execution_plan_digest="2" * 64,
+        clue_id="sem-001",
+        clue_excerpt_sha256="3" * 64,
+        capability="ocr",
+        channel_id="ocr_b",
+        query_vi="dòng chữ trên màn hình",
+        query_en="",
+        query_en_sha256=None,
+        binding_provenance="ORIGINAL_VI_OCR",
+        top_k=300,
+        timeout_ms=10_000,
+    )
+
+    result = service._search_v2_ocr_channel(request)
+
+    assert search_calls == [("folded OCR query", 300)]
+    assert result.returned_row_count == 2
+    assert [(row.source_video_id, row.source_n) for row in result.rows] == [
+        ("L21_V001", 7),
+        ("L21_V001", 8),
+    ]
+    assert {(row.video_id, row.frame_idx, row.official_n) for row in result.rows} == {
+        ("L21_V001", 1250, 11)
+    }
+
+
+def test_search_v2_authority_load_failure_keeps_raw_baseline_and_makes_zero_calls(
+    service, monkeypatch
+) -> None:
+    import backend.aic.search_v2.english_authority as authority_module
+
+    phase1c_path = Path(__file__).parent / "fixtures" / "aic_search_v2_phase1c_intents_v1.jsonl"
+    row = next(
+        json.loads(line)
+        for line in phase1c_path.read_text(encoding="utf-8").splitlines()
+        if '"query_id":"query-p1-1-kis"' in line and '"fixture_class":"current_year_plan"' in line
+    )
+
+    def reject_authority():
+        raise authority_module.PerClueEnglishAuthorityError("tampered authority")
+
+    monkeypatch.setattr(authority_module, "load_per_clue_english_authority", reject_authority)
+    outcome = service.search(
+        query_vi=row["source_text"],
+        query_en="typed legacy English",
+        query_id=row["query_id"],
+        enable_search_v2=True,
+    )
+
+    assert outcome.fused
+    assert outcome.search_v2["status"] == "authority_failure"
+    assert outcome.search_v2["usage"]["raw_baseline_invocation_count"] == 1
+    assert outcome.search_v2["usage"]["supplemental_retrieval_call_count"] == 0
+    assert outcome.search_v2["candidates"] == []
 
 
 def test_search_endpoint_exposes_cap_only_when_explicitly_requested(client) -> None:

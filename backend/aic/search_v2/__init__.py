@@ -1,4 +1,4 @@
-"""Pure, experimental Search V2 contracts with no production wiring."""
+"""Versioned Search V2 contracts with explicit opt-in runtime wiring."""
 
 from backend.aic.search_v2.capability_intents import (
     C3_INTENT_ORDER,

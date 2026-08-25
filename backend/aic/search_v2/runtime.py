@@ -1,0 +1,712 @@
+"""Bounded Phase 2B executor for the validated Phase 2A work envelope.
+
+This module owns supplemental orchestration only.  It never invokes the legacy
+raw baseline, never fuses supplemental rows into production order, and never
+implements Phase 3 aggregation or temporal logic.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import math
+import time
+from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeoutError
+from dataclasses import dataclass, field
+from typing import Any
+
+from backend.aic.search_v2.capability_intents import (
+    CapabilityIntentEnvelopeV1,
+    detect_capability_intents_v1,
+)
+from backend.aic.search_v2.english_authority import (
+    AUTHORITY_LOCK_SHA,
+    PerClueEnglishBindingUnresolved,
+    PerClueEnglishResolver,
+    ResolvedEnglishBinding,
+)
+from backend.aic.search_v2.execution_budget import (
+    AUTHORIZED,
+    PARTIAL,
+    RAW_ONLY,
+    REFUSED,
+    REQUESTED_UNAVAILABLE,
+    VISUAL_ARM_ORDER,
+    ExecutionBudgetProfileV1,
+    ExecutionPlanEnvelopeV1,
+    ExecutionPlanValidationError,
+    ExecutionWorkItemV1,
+    locked_execution_budget_profile_v1,
+    plan_execution_v1,
+    validate_execution_plan_envelope_v1,
+)
+from backend.aic.search_v2.query_plan import (
+    QueryPlanEnvelopeV2,
+    SemanticClueV1,
+    build_query_plan_envelope_v1,
+    canonical_json_bytes,
+)
+from backend.aic.search_v2.semantic_structurer import structure_query_plan_v1
+
+RUNTIME_SCHEMA_VERSION = 1
+RUNTIME_VERSION = "search-v2-phase2b-runtime-v1"
+
+STATUS_COMPLETE = "complete"
+STATUS_PARTIAL = "partial"
+STATUS_RAW_ONLY = "raw_only"
+STATUS_REFUSED = "refused"
+STATUS_AUTHORITY_FAILURE = "authority_failure"
+
+ORIGINAL_VI = "ORIGINAL_VI"
+ORIGINAL_VI_OCR = "ORIGINAL_VI_OCR"
+
+AUTHORITY_BINDING_FAILURE = "PER_CLUE_ENGLISH_AUTHORITY_FAILURE"
+PLAN_VALIDATION_FAILURE = "PHASE2A_PLAN_VALIDATION_FAILURE"
+REQUIRED_VISUAL_RUNTIME_FAILURE = "REQUIRED_VISUAL_RUNTIME_FAILURE"
+OPTIONAL_VISUAL_ATOMIC_OMISSION = "OPTIONAL_VISUAL_ATOMIC_OMISSION"
+CHANNEL_TIMEOUT = "CHANNEL_TIMEOUT"
+CHANNEL_FAILURE = "CHANNEL_FAILURE"
+TOTAL_DEADLINE_EXCEEDED = "TOTAL_DEADLINE_EXCEEDED"
+ACTUAL_USAGE_CAP_EXCEEDED = "ACTUAL_USAGE_CAP_EXCEEDED"
+EVIDENCE_BYTES_CAP_EXCEEDED = "EVIDENCE_BYTES_CAP_EXCEEDED"
+OCR_GATE_NOT_ACTIVATED = "OCR_GATE_NOT_ACTIVATED"
+ASR_REQUESTED_UNAVAILABLE = "ASR_REQUESTED_UNAVAILABLE"
+
+
+class SearchV2RuntimeError(RuntimeError):
+    """A Phase 2B executor or channel contract failed."""
+
+
+class SearchV2ChannelTimeout(TimeoutError):
+    """A channel adapter reached its Phase 2A per-invocation timeout."""
+
+
+@dataclass(frozen=True)
+class SearchV2Pipeline:
+    source_plan: QueryPlanEnvelopeV2
+    capability_intents: CapabilityIntentEnvelopeV1
+    budget_profile: ExecutionBudgetProfileV1
+    execution_plan: ExecutionPlanEnvelopeV1
+
+
+def build_search_v2_pipeline(
+    *, query_id: str, query_type: str, source_text: str
+) -> SearchV2Pipeline:
+    """Build Phase 1A→1B→1C→2A from the exact immutable request text."""
+
+    source_sha256 = hashlib.sha256(source_text.encode("utf-8")).hexdigest()
+    base = build_query_plan_envelope_v1(
+        query_id=query_id,
+        query_type=query_type,
+        source_text=source_text,
+        source_sha256=source_sha256,
+    )
+    source = structure_query_plan_v1(base)
+    intents = detect_capability_intents_v1(source)
+    profile = locked_execution_budget_profile_v1()
+    plan = plan_execution_v1(source, intents, profile)
+    return SearchV2Pipeline(
+        source_plan=source,
+        capability_intents=intents,
+        budget_profile=profile,
+        execution_plan=plan,
+    )
+
+
+@dataclass(frozen=True)
+class SearchV2ChannelRequest:
+    query_id: str
+    source_plan_digest: str
+    execution_plan_digest: str
+    clue_id: str
+    clue_excerpt_sha256: str
+    capability: str
+    channel_id: str
+    query_vi: str
+    query_en: str
+    query_en_sha256: str | None
+    binding_provenance: str
+    top_k: int
+    timeout_ms: int
+
+
+@dataclass(frozen=True)
+class SearchV2RetrievedRow:
+    """One source occurrence contributing to a final supplemental candidate."""
+
+    video_id: str
+    frame_idx: int
+    rank: int
+    score: float
+    official_n: int | None = None
+    source_video_id: str | None = None
+    source_n: int | None = None
+
+    def validate(self) -> None:
+        if not isinstance(self.video_id, str) or not self.video_id:
+            raise SearchV2RuntimeError("retrieved row has invalid video_id")
+        for name, value, minimum in (
+            ("frame_idx", self.frame_idx, 0),
+            ("rank", self.rank, 1),
+        ):
+            if type(value) is not int or value < minimum:
+                raise SearchV2RuntimeError(f"retrieved row has invalid {name}")
+        for name, value in (("official_n", self.official_n), ("source_n", self.source_n)):
+            if value is not None and (type(value) is not int or value < 1):
+                raise SearchV2RuntimeError(f"retrieved row has invalid {name}")
+        if (
+            isinstance(self.score, bool)
+            or not isinstance(self.score, (int, float))
+            or (not math.isfinite(float(self.score)))
+        ):
+            raise SearchV2RuntimeError("retrieved row has invalid score")
+
+
+@dataclass(frozen=True)
+class SearchV2ChannelResult:
+    rows: tuple[SearchV2RetrievedRow, ...]
+    returned_row_count: int
+
+    def validate(self, request: SearchV2ChannelRequest) -> None:
+        if type(self.returned_row_count) is not int or self.returned_row_count < 0:
+            raise SearchV2RuntimeError("channel returned-row count is invalid")
+        if self.returned_row_count != len(self.rows):
+            raise SearchV2RuntimeError("channel returned-row accounting mismatch")
+        if self.returned_row_count > request.top_k:
+            raise SearchV2RuntimeError("channel returned more rows than authorized top_k")
+        for row in self.rows:
+            row.validate()
+
+
+VisualRunner = Callable[[SearchV2ChannelRequest], SearchV2ChannelResult]
+OcrRunner = Callable[[SearchV2ChannelRequest], SearchV2ChannelResult]
+
+
+def _invoke_channel(
+    runner: VisualRunner | OcrRunner,
+    request: SearchV2ChannelRequest,
+    *,
+    remaining_deadline_ms: float,
+) -> SearchV2ChannelResult:
+    """Bound one synchronous adapter without retrying a timed-out invocation."""
+
+    timeout_ms = min(float(request.timeout_ms), remaining_deadline_ms)
+    if timeout_ms <= 0:
+        raise SearchV2ChannelTimeout("Search V2 total deadline exhausted")
+    executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="aic-search-v2")
+    future = executor.submit(runner, request)
+    try:
+        result = future.result(timeout=timeout_ms / 1000.0)
+    except FutureTimeoutError as exc:
+        future.cancel()
+        executor.shutdown(wait=False, cancel_futures=True)
+        raise SearchV2ChannelTimeout(f"{request.channel_id} exceeded {int(timeout_ms)} ms") from exc
+    except Exception:
+        executor.shutdown(wait=True, cancel_futures=True)
+        raise
+    executor.shutdown(wait=True, cancel_futures=True)
+    return result
+
+
+@dataclass
+class _Usage:
+    raw_baseline_invocation_count: int = 1
+    supplemental_retrieval_call_count: int = 0
+    per_channel_calls: Counter[str] = field(default_factory=Counter)
+    returned_rows: int = 0
+    unique_candidates: int = 0
+    evidence_records: int = 0
+    evidence_bytes: int = 0
+    timeouts: int = 0
+    unavailable_channels: Counter[str] = field(default_factory=Counter)
+
+    def to_record(self) -> dict[str, Any]:
+        return {
+            "raw_baseline_invocation_count": self.raw_baseline_invocation_count,
+            "supplemental_retrieval_call_count": self.supplemental_retrieval_call_count,
+            "per_channel_calls": {
+                channel: self.per_channel_calls.get(channel, 0)
+                for channel in ("arm1", "arm2", "arm3", "ocr_b", "asr")
+            },
+            "returned_rows": self.returned_rows,
+            "unique_candidates": self.unique_candidates,
+            "evidence_records": self.evidence_records,
+            "evidence_bytes": self.evidence_bytes,
+            "timeouts": self.timeouts,
+            "unavailable_channels": {
+                channel: self.unavailable_channels.get(channel, 0)
+                for channel in ("arm1", "arm2", "arm3", "ocr_b", "asr")
+            },
+        }
+
+
+@dataclass(frozen=True)
+class SearchV2RuntimeResult:
+    status: str
+    source_plan_digest: str
+    execution_plan_digest: str
+    budget_profile_id: str
+    budget_profile_digest: str
+    authority_fixture_sha256: str
+    authority_manifest_sha256: str
+    authority_manifest_digest: str
+    authority_freeze_digest: str
+    usage: Mapping[str, Any]
+    stop_reasons: tuple[str, ...]
+    candidates: tuple[Mapping[str, Any], ...]
+    evidence: tuple[Mapping[str, Any], ...]
+
+    def to_record(self) -> dict[str, Any]:
+        return {
+            "schema_version": RUNTIME_SCHEMA_VERSION,
+            "runtime_version": RUNTIME_VERSION,
+            "status": self.status,
+            "source_plan_digest": self.source_plan_digest,
+            "execution_plan_digest": self.execution_plan_digest,
+            "budget_profile_id": self.budget_profile_id,
+            "budget_profile_digest": self.budget_profile_digest,
+            "authority_lock_sha": AUTHORITY_LOCK_SHA,
+            "authority_fixture_sha256": self.authority_fixture_sha256,
+            "authority_manifest_sha256": self.authority_manifest_sha256,
+            "authority_manifest_digest": self.authority_manifest_digest,
+            "authority_freeze_digest": self.authority_freeze_digest,
+            "usage": dict(self.usage),
+            "stop_reasons": list(self.stop_reasons),
+            "candidates": [dict(candidate) for candidate in self.candidates],
+            "evidence": [dict(item) for item in self.evidence],
+            "production_order_replaced": False,
+            "early_modality_intersection_used": False,
+            "phase3_fusion_applied": False,
+            "asr_runtime_call_count": 0,
+        }
+
+
+def _clues(source: QueryPlanEnvelopeV2) -> dict[str, SemanticClueV1]:
+    return {clue.clue_id: clue for clue in source.semantic_clues}
+
+
+def _visual_items(items: Sequence[ExecutionWorkItemV1]) -> tuple[ExecutionWorkItemV1, ...]:
+    return tuple(item for item in items if item.capability == "visual" and item.state == AUTHORIZED)
+
+
+def _authorized_ocr(items: Sequence[ExecutionWorkItemV1]) -> ExecutionWorkItemV1 | None:
+    matches = [item for item in items if item.channel_id == "ocr_b" and item.state == AUTHORIZED]
+    if len(matches) > 1:
+        raise SearchV2RuntimeError("duplicate authorized OCR work")
+    return matches[0] if matches else None
+
+
+def _candidate_evidence(
+    *,
+    query_id: str,
+    pipeline: SearchV2Pipeline,
+    clue: SemanticClueV1,
+    request: SearchV2ChannelRequest,
+    rows: Sequence[SearchV2RetrievedRow],
+    evidence_start: int,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    evidence: list[dict[str, Any]] = []
+    candidates: list[dict[str, Any]] = []
+    for offset, row in enumerate(rows, start=evidence_start):
+        evidence_id = f"ev-{offset:06d}"
+        evidence.append(
+            {
+                "evidence_id": evidence_id,
+                "query_id": query_id,
+                "source_plan_digest": pipeline.source_plan.canonical_digest,
+                "execution_plan_digest": pipeline.execution_plan.canonical_digest,
+                "clue_id": clue.clue_id,
+                "clue_excerpt_sha256": clue.excerpt_sha256,
+                "capability": request.capability,
+                "channel_id": request.channel_id,
+                "video_id": row.video_id,
+                "frame_idx": row.frame_idx,
+                "official_n": row.official_n,
+                "source_video_id": row.source_video_id,
+                "source_n": row.source_n,
+                "rank": row.rank,
+                "score": float(row.score),
+                "query_text_sha256": hashlib.sha256(
+                    (request.query_en or request.query_vi).encode("utf-8")
+                ).hexdigest(),
+                "query_en_sha256": request.query_en_sha256,
+                "binding_provenance": request.binding_provenance,
+            }
+        )
+        candidates.append(
+            {
+                "video_id": row.video_id,
+                "frame_idx": row.frame_idx,
+                "evidence_id": evidence_id,
+            }
+        )
+    return candidates, evidence
+
+
+def _union_candidates(
+    raw_candidates: Sequence[Mapping[str, Any]], evidence: Sequence[Mapping[str, Any]]
+) -> tuple[dict[str, Any], ...]:
+    evidence_by_id = {str(item["evidence_id"]): item for item in evidence}
+    grouped: dict[tuple[str, int], list[str]] = {}
+    order: list[tuple[str, int]] = []
+    for item in raw_candidates:
+        identity = (str(item["video_id"]), int(item["frame_idx"]))
+        if identity not in grouped:
+            grouped[identity] = []
+            order.append(identity)
+        evidence_id = str(item["evidence_id"])
+        if evidence_id not in evidence_by_id:
+            raise SearchV2RuntimeError("candidate references missing evidence")
+        grouped[identity].append(evidence_id)
+    return tuple(
+        {
+            "candidate_id": f"cand-{index:06d}",
+            "video_id": identity[0],
+            "frame_idx": identity[1],
+            "evidence_ids": grouped[identity],
+        }
+        for index, identity in enumerate(order, start=1)
+    )
+
+
+def _empty_result(
+    *,
+    status: str,
+    pipeline: SearchV2Pipeline,
+    resolver: PerClueEnglishResolver,
+    usage: _Usage,
+    stop_reasons: Sequence[str],
+) -> SearchV2RuntimeResult:
+    authority = resolver.authority
+    usage.unique_candidates = 0
+    usage.evidence_records = 0
+    usage.evidence_bytes = 0
+    return SearchV2RuntimeResult(
+        status=status,
+        source_plan_digest=pipeline.source_plan.canonical_digest,
+        execution_plan_digest=pipeline.execution_plan.canonical_digest,
+        budget_profile_id=pipeline.budget_profile.profile_id,
+        budget_profile_digest=pipeline.budget_profile.canonical_digest,
+        authority_fixture_sha256=authority.fixture_sha256,
+        authority_manifest_sha256=authority.manifest_sha256,
+        authority_manifest_digest=authority.manifest_canonical_digest,
+        authority_freeze_digest=authority.freeze_canonical_digest,
+        usage=usage.to_record(),
+        stop_reasons=tuple(dict.fromkeys(stop_reasons)),
+        candidates=(),
+        evidence=(),
+    )
+
+
+def execute_search_v2_runtime(
+    *,
+    query_id: str,
+    pipeline: SearchV2Pipeline,
+    resolver: PerClueEnglishResolver,
+    visual_runner: VisualRunner,
+    ocr_runner: OcrRunner,
+    raw_baseline_invocation_count: int = 1,
+) -> SearchV2RuntimeResult:
+    """Execute only validated Phase 2A supplemental work, with atomic visual output."""
+
+    usage = _Usage(raw_baseline_invocation_count=raw_baseline_invocation_count)
+    if raw_baseline_invocation_count != 1:
+        raise SearchV2RuntimeError("legacy raw baseline must be invoked exactly once")
+    try:
+        validate_execution_plan_envelope_v1(
+            pipeline.execution_plan,
+            source_plan=pipeline.source_plan,
+            capability_intents=pipeline.capability_intents,
+            budget_profile=pipeline.budget_profile,
+        )
+    except ExecutionPlanValidationError:
+        return _empty_result(
+            status=STATUS_REFUSED,
+            pipeline=pipeline,
+            resolver=resolver,
+            usage=usage,
+            stop_reasons=(PLAN_VALIDATION_FAILURE,),
+        )
+
+    plan = pipeline.execution_plan
+    if plan.status in {RAW_ONLY, REFUSED}:
+        return _empty_result(
+            status=STATUS_RAW_ONLY if plan.status == RAW_ONLY else STATUS_REFUSED,
+            pipeline=pipeline,
+            resolver=resolver,
+            usage=usage,
+            stop_reasons=plan.stop_reasons,
+        )
+
+    source_clues = _clues(pipeline.source_plan)
+    resolved: dict[str, ResolvedEnglishBinding] = {}
+    optional_omitted: set[str] = set()
+    stop_reasons: list[str] = list(plan.stop_reasons)
+
+    # Resolve every required visual clue before the first supplemental call.
+    # This is what makes a required binding failure a true zero-call envelope.
+    for clue_plan in plan.clue_plans:
+        visual = _visual_items(clue_plan.execution_work_items)
+        if not visual:
+            continue
+        clue = source_clues[clue_plan.clue_id]
+        try:
+            resolved[clue.clue_id] = resolver.resolve(
+                source_plan_digest=pipeline.source_plan.canonical_digest,
+                clue_id=clue.clue_id,
+                clue_excerpt_sha256=clue.excerpt_sha256,
+                clue_text_vi=clue.clue_text,
+            )
+        except PerClueEnglishBindingUnresolved:
+            if clue_plan.required:
+                return _empty_result(
+                    status=STATUS_AUTHORITY_FAILURE,
+                    pipeline=pipeline,
+                    resolver=resolver,
+                    usage=usage,
+                    stop_reasons=(*stop_reasons, AUTHORITY_BINDING_FAILURE),
+                )
+            optional_omitted.add(clue.clue_id)
+            stop_reasons.extend((AUTHORITY_BINDING_FAILURE, OPTIONAL_VISUAL_ATOMIC_OMISSION))
+
+    started = time.perf_counter()
+    raw_candidates: list[dict[str, Any]] = []
+    evidence: list[dict[str, Any]] = []
+    required_runtime_failure = False
+    optional_runtime_failure = bool(optional_omitted)
+
+    def before_call() -> bool:
+        elapsed_ms = (time.perf_counter() - started) * 1000.0
+        return elapsed_ms < pipeline.budget_profile.total_deadline_ms
+
+    def remaining_deadline_ms() -> float:
+        elapsed_ms = (time.perf_counter() - started) * 1000.0
+        return pipeline.budget_profile.total_deadline_ms - elapsed_ms
+
+    def account_attempt(channel_id: str) -> None:
+        usage.supplemental_retrieval_call_count += 1
+        usage.per_channel_calls[channel_id] += 1
+
+    def account_result(result: SearchV2ChannelResult) -> None:
+        usage.returned_rows += result.returned_row_count
+        if (
+            usage.supplemental_retrieval_call_count
+            > pipeline.execution_plan.usage_upper_bounds.planned_retrieval_calls
+            or usage.returned_rows
+            > pipeline.execution_plan.usage_upper_bounds.returned_row_upper_bound
+        ):
+            raise SearchV2RuntimeError(ACTUAL_USAGE_CAP_EXCEEDED)
+
+    for clue_plan in plan.clue_plans:
+        if required_runtime_failure:
+            break
+        visual = _visual_items(clue_plan.execution_work_items)
+        if not visual or clue_plan.clue_id in optional_omitted:
+            continue
+        if tuple(item.channel_id for item in visual) != VISUAL_ARM_ORDER:
+            return _empty_result(
+                status=STATUS_REFUSED,
+                pipeline=pipeline,
+                resolver=resolver,
+                usage=usage,
+                stop_reasons=(*stop_reasons, PLAN_VALIDATION_FAILURE),
+            )
+        clue = source_clues[clue_plan.clue_id]
+        binding = resolved[clue.clue_id]
+        staged_candidates: list[dict[str, Any]] = []
+        staged_evidence: list[dict[str, Any]] = []
+        visual_failed = False
+        for item in visual:
+            if not before_call():
+                usage.timeouts += 1
+                usage.unavailable_channels[item.channel_id] += 1
+                stop_reasons.extend((TOTAL_DEADLINE_EXCEEDED, CHANNEL_TIMEOUT))
+                visual_failed = True
+                break
+            request = SearchV2ChannelRequest(
+                query_id=query_id,
+                source_plan_digest=pipeline.source_plan.canonical_digest,
+                execution_plan_digest=plan.canonical_digest,
+                clue_id=clue.clue_id,
+                clue_excerpt_sha256=clue.excerpt_sha256,
+                capability="visual",
+                channel_id=item.channel_id,
+                query_vi=clue.clue_text,
+                query_en=binding.query_en if item.channel_id in {"arm1", "arm2"} else "",
+                query_en_sha256=(
+                    binding.query_en_sha256 if item.channel_id in {"arm1", "arm2"} else None
+                ),
+                binding_provenance=(
+                    binding.provenance if item.channel_id in {"arm1", "arm2"} else ORIGINAL_VI
+                ),
+                top_k=int(item.top_k or 0),
+                timeout_ms=int(item.timeout_ms or 0),
+            )
+            account_attempt(item.channel_id)
+            try:
+                result = _invoke_channel(
+                    visual_runner,
+                    request,
+                    remaining_deadline_ms=remaining_deadline_ms(),
+                )
+                result.validate(request)
+                account_result(result)
+            except SearchV2ChannelTimeout:
+                usage.timeouts += 1
+                usage.unavailable_channels[item.channel_id] += 1
+                stop_reasons.append(CHANNEL_TIMEOUT)
+                visual_failed = True
+                break
+            except SearchV2RuntimeError:
+                usage.unavailable_channels[item.channel_id] += 1
+                stop_reasons.append(ACTUAL_USAGE_CAP_EXCEEDED)
+                visual_failed = True
+                break
+            except Exception:
+                usage.unavailable_channels[item.channel_id] += 1
+                stop_reasons.append(CHANNEL_FAILURE)
+                visual_failed = True
+                break
+            candidates, records = _candidate_evidence(
+                query_id=query_id,
+                pipeline=pipeline,
+                clue=clue,
+                request=request,
+                rows=result.rows,
+                evidence_start=len(evidence) + len(staged_evidence) + 1,
+            )
+            staged_candidates.extend(candidates)
+            staged_evidence.extend(records)
+        if visual_failed:
+            if clue_plan.required:
+                required_runtime_failure = True
+                stop_reasons.append(REQUIRED_VISUAL_RUNTIME_FAILURE)
+            else:
+                optional_runtime_failure = True
+                stop_reasons.append(OPTIONAL_VISUAL_ATOMIC_OMISSION)
+            continue
+        raw_candidates.extend(staged_candidates)
+        evidence.extend(staged_evidence)
+
+    if required_runtime_failure:
+        return _empty_result(
+            status=STATUS_RAW_ONLY,
+            pipeline=pipeline,
+            resolver=resolver,
+            usage=usage,
+            stop_reasons=stop_reasons,
+        )
+
+    for clue_plan in plan.clue_plans:
+        for unavailable in clue_plan.execution_work_items:
+            if unavailable.channel_id == "asr" and unavailable.state == REQUESTED_UNAVAILABLE:
+                usage.unavailable_channels["asr"] += 1
+                stop_reasons.append(ASR_REQUESTED_UNAVAILABLE)
+        item = _authorized_ocr(clue_plan.execution_work_items)
+        if item is None:
+            continue
+        clue = source_clues[clue_plan.clue_id]
+        if not before_call():
+            usage.timeouts += 1
+            usage.unavailable_channels["ocr_b"] += 1
+            optional_runtime_failure = True
+            stop_reasons.extend((TOTAL_DEADLINE_EXCEEDED, CHANNEL_TIMEOUT))
+            break
+        request = SearchV2ChannelRequest(
+            query_id=query_id,
+            source_plan_digest=pipeline.source_plan.canonical_digest,
+            execution_plan_digest=plan.canonical_digest,
+            clue_id=clue.clue_id,
+            clue_excerpt_sha256=clue.excerpt_sha256,
+            capability="ocr",
+            channel_id="ocr_b",
+            query_vi=clue.clue_text,
+            query_en="",
+            query_en_sha256=None,
+            binding_provenance=ORIGINAL_VI_OCR,
+            top_k=int(item.top_k or 0),
+            timeout_ms=int(item.timeout_ms or 0),
+        )
+        account_attempt("ocr_b")
+        try:
+            result = _invoke_channel(
+                ocr_runner,
+                request,
+                remaining_deadline_ms=remaining_deadline_ms(),
+            )
+            result.validate(request)
+            account_result(result)
+        except SearchV2ChannelTimeout:
+            usage.timeouts += 1
+            usage.unavailable_channels["ocr_b"] += 1
+            optional_runtime_failure = True
+            stop_reasons.append(CHANNEL_TIMEOUT)
+            continue
+        except SearchV2RuntimeError:
+            usage.unavailable_channels["ocr_b"] += 1
+            optional_runtime_failure = True
+            stop_reasons.append(ACTUAL_USAGE_CAP_EXCEEDED)
+            continue
+        except Exception:
+            usage.unavailable_channels["ocr_b"] += 1
+            optional_runtime_failure = True
+            stop_reasons.append(CHANNEL_FAILURE)
+            continue
+        candidates, records = _candidate_evidence(
+            query_id=query_id,
+            pipeline=pipeline,
+            clue=clue,
+            request=request,
+            rows=result.rows,
+            evidence_start=len(evidence) + 1,
+        )
+        raw_candidates.extend(candidates)
+        evidence.extend(records)
+
+    candidates = _union_candidates(raw_candidates, evidence)
+    usage.unique_candidates = len(candidates)
+    usage.evidence_records = len(evidence)
+    if (
+        usage.unique_candidates > pipeline.budget_profile.max_unique_candidates
+        or usage.evidence_records > pipeline.budget_profile.max_evidence_records
+    ):
+        return _empty_result(
+            status=STATUS_RAW_ONLY,
+            pipeline=pipeline,
+            resolver=resolver,
+            usage=usage,
+            stop_reasons=(*stop_reasons, ACTUAL_USAGE_CAP_EXCEEDED),
+        )
+    usage.evidence_bytes = len(
+        canonical_json_bytes({"candidates": list(candidates), "evidence": evidence})
+    )
+    if usage.evidence_bytes > pipeline.budget_profile.max_evidence_bytes:
+        return _empty_result(
+            status=STATUS_RAW_ONLY,
+            pipeline=pipeline,
+            resolver=resolver,
+            usage=usage,
+            stop_reasons=(*stop_reasons, EVIDENCE_BYTES_CAP_EXCEEDED),
+        )
+
+    authority = resolver.authority
+    status = (
+        STATUS_PARTIAL if (plan.status == PARTIAL or optional_runtime_failure) else STATUS_COMPLETE
+    )
+    return SearchV2RuntimeResult(
+        status=status,
+        source_plan_digest=pipeline.source_plan.canonical_digest,
+        execution_plan_digest=plan.canonical_digest,
+        budget_profile_id=pipeline.budget_profile.profile_id,
+        budget_profile_digest=pipeline.budget_profile.canonical_digest,
+        authority_fixture_sha256=authority.fixture_sha256,
+        authority_manifest_sha256=authority.manifest_sha256,
+        authority_manifest_digest=authority.manifest_canonical_digest,
+        authority_freeze_digest=authority.freeze_canonical_digest,
+        usage=usage.to_record(),
+        stop_reasons=tuple(dict.fromkeys(stop_reasons)),
+        candidates=candidates,
+        evidence=tuple(evidence),
+    )

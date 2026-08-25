@@ -306,6 +306,13 @@ def _trake_search(service: AicSearchService, request: AicSearchRequest) -> AicSe
         for rank, answer in enumerate(outcome.answers[: request.top], start=1)
     ]
     arm = service.arms[outcome.arm]
+    search_v2 = None
+    if request.experimental_search_v2:
+        search_v2 = service.search_v2_sidecar(
+            query_id=outcome.query_id,
+            query_type="trake",
+            source_text=request.query_vi or "",
+        )
     return AicSearchResponse(
         query_id=outcome.query_id,
         query_type="trake",
@@ -343,6 +350,7 @@ def _trake_search(service: AicSearchService, request: AicSearchRequest) -> AicSe
         ],
         results=results,
         warnings=profile_note + list(outcome.warnings),
+        search_v2=search_v2,
     )
 
 
@@ -374,6 +382,8 @@ def aic_search(request: AicSearchRequest) -> AicSearchResponse:
             allow_nmt=request.allow_nmt,
             max_slots_per_video=request.max_slots_per_video,
             enable_ocr=request.experimental_ocr,
+            query_type=request.query_type,
+            enable_search_v2=request.experimental_search_v2,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -505,6 +515,7 @@ def aic_search(request: AicSearchRequest) -> AicSearchResponse:
         results=results,
         warnings=outcome.warnings,
         ocr_provenance=outcome.ocr_provenance,
+        search_v2=outcome.search_v2,
     )
 
 
