@@ -4,7 +4,7 @@
 > This document summarizes current state but does not override exact code,
 > pinned Git SHAs, frozen fixture hashes, approved authority, or test evidence.
 
-Last updated: `2026-08-25` — Phase 2B per-clue English authority exact-byte frozen and human-locked
+Last updated: `2026-08-25` — Phase 2B runtime implemented and self-tested; independent review pending
 
 ## Authority hierarchy
 
@@ -24,9 +24,9 @@ LAST_COMPLETED_PHASE=PHASE_2A
 LAST_SELF_VALIDATED_PHASE=PHASE_2A
 LAST_INDEPENDENTLY_VERIFIED_PHASE=PHASE_2A
 
-CURRENT_ACTIVE_PHASE=PHASE_2B_IMPLEMENTATION_READY
-NEXT_PLANNED_PHASE=PHASE_2B_IMPLEMENTATION
-NEXT_ACTION=RESTART_PHASE_2B_IMPLEMENTATION_FROM_LATEST_HUMAN_LOCK_CHECKPOINT
+CURRENT_ACTIVE_PHASE=PHASE_2B_IMPLEMENTATION_REVIEW
+NEXT_PLANNED_PHASE=PHASE_2B_INDEPENDENT_IMPLEMENTATION_REVIEW
+NEXT_ACTION=INDEPENDENT_REVIEW_PHASE_2B_RUNTIME_IMPLEMENTATION
 
 PHASE_1A_STATUS=VERIFIED
 PHASE_1B_STATUS=VERIFIED
@@ -170,8 +170,14 @@ PHASE2B_RUNTIME_GO_BLOCKED_BY_MEASUREMENT_AUTHORITY=false
 PHASE2B_RUNTIME_GO_BLOCKED_BY_RESOURCE_CEILINGS=false
 PHASE2B_IMPLEMENTATION_AUTHORITY_BLOCKER_COUNT=0
 PHASE2B_RUNTIME_PROMOTION_STATUS=NOT_EVALUATED
-PHASE_2B_IMPLEMENTATION_STARTED=false
-PHASE_2B_STATUS=IMPLEMENTATION_READY
+PHASE_2B_IMPLEMENTATION_STARTED=true
+PHASE_2B_IMPLEMENTATION_STATUS=IMPLEMENTED_PENDING_INDEPENDENT_REVIEW_AND_PROMOTION_GATES
+PHASE_2B_STATUS=IMPLEMENTED_SELF_VALIDATED
+PHASE_2B_IMPLEMENTATION_CODE_HEAD=6cc3b74c1251c4c90dc0d3b771ac7bc6b92c4846
+PHASE_2B_IMPLEMENTATION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Implementation_2026-08-25.md
+SEARCH_V2_DEFAULT_ENABLED=false
+PRODUCTION_DEFAULTS_CHANGED=false
+LEGACY_RANKING_CHANGED=false
 PRIMARY_WORKTREE_FINGERPRINT_FORENSIC_STATUS=RECONCILED
 PRIMARY_WORKTREE_FINGERPRINT_ROOT_CAUSE=FINGERPRINT_METHOD_DEFECT
 PRIMARY_HISTORICAL_CONTENT_UNCHANGED_PROVEN=true
@@ -782,11 +788,12 @@ them. The review did not change `.gitattributes`.
 ## Known limitations
 
 - Phase 2A is pure/offline and does not execute retrieval.
-- Phase 2B implementation has not started. Per-Clue English authority is exact-byte frozen and human-locked for 41/41 bindings and D001-D020; implementation may start from the latest lock checkpoint, while runtime promotion remains `NOT_EVALUATED` and runtime GO remains false.
+- Phase 2B runtime is implemented behind `experimental_search_v2=false` by default and self-tested at code HEAD `6cc3b74c1251c4c90dc0d3b771ac7bc6b92c4846`; independent implementation review and every runtime-promotion gate remain pending.
 - Exact-current Phase 0B measurement authority is human-locked at `d5d6859df8a44e1a58fd9d3f4fbcc700a3425d60`; its separate lock record is `docs/Plans/AIC_SearchV2_Phase0B_Authority_Lock_2026-08-25.md`.
 - The human-approved reference-environment P95 ceiling is exactly `2812 ms`; it is not a universal SLO and may not be automatically loosened.
 - The human-approved reference-environment peak RSS ceiling is exactly `4891 MiB` = `5128585216 bytes`; it is not decimal MB and may not be automatically loosened.
 - The 4 MiB, 5 videos, 10 s and 120 s values are human policy caps, not measurements.
+- A timed-out synchronous retrieval adapter is not retried and no later required work is started, but Python cannot forcibly terminate a native call already running in its worker thread; this remains a P2 cancellation limitation for independent review.
 - The 9,480 ceiling depends on the current corpus maximum of 632 mapped rows per video.
 - q12 remains upstream-limited because Phase 1B intentionally emits no clue for source span `[147,269)`; Phase 2A creates no fake clue or plan-level OCR and authorizes zero OCR calls.
 - ASR remains `requested_unavailable`, unexecutable, and authorized for zero calls.
@@ -830,15 +837,39 @@ These are intentional contract boundaries and are not evidence of an implementat
 
 Immediate next action in a new session:
 
-`RESTART_PHASE_2B_IMPLEMENTATION_FROM_LATEST_HUMAN_LOCK_CHECKPOINT`
+`INDEPENDENT_REVIEW_PHASE_2B_RUNTIME_IMPLEMENTATION`
 
-Base exactly on the Per-Clue English Human Authority Lock commit. Reverify the
-Phase 0B Human Lock, Phase 2A authority, q16 Human Lock, fingerprint CASE_A
-checkpoint and this Per-Clue English Human Lock before implementation. The
-implementation gate is open; runtime promotion remains `NOT_EVALUATED` and
-runtime GO remains false.
+Review the exact implementation commits and report from this checkpoint. Reverify
+the Phase 0B Human Lock, Phase 2A authority, q16 Human Lock, Per-Clue English
+Human Lock, bounded execution, and OFF-path compatibility. Runtime promotion
+remains `NOT_EVALUATED`; Search V2 remains disabled by default and runtime GO
+remains false.
 
 ## Change log
+
+### 2026-08-25 — Phase 2B runtime implementation checkpoint
+
+```text
+Start/base=096f7fa45db919e9c4953ae30c1758c5c7bb0339
+Authority/resolver commit=912fe41fcbb15559b45ac8e29e5fe8178e47e125
+Runtime/API commit=6cc3b74c1251c4c90dc0d3b771ac7bc6b92c4846
+Report=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Implementation_2026-08-25.md
+State=IMPLEMENTED_PENDING_INDEPENDENT_REVIEW_AND_PROMOTION_GATES
+Feature flag=experimental_search_v2
+Feature flag default=false
+Current-year frozen binding resolution=41/41 PASS
+Current-year translator runtime calls=0
+Targeted tests=327 passed
+Full backend tests=1731 passed, 7 skipped, 407 subtests passed, 1 warning
+Lint=PASS — ruff check backend scripts pipelines tests
+Format=PASS — 266 files already formatted
+Primary fingerprint V2 before/after=c4b2b760c64665421ee810f3e7f4b62b267d923c962f2b0ffcb617edf2813bea
+Independent implementation review=NOT RUN
+Runtime promotion=NOT_EVALUATED
+Ready for Phase 2B runtime GO=false
+Next=INDEPENDENT_REVIEW_PHASE_2B_RUNTIME_IMPLEMENTATION
+P2=CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL; IN_FLIGHT_SYNC_ADAPTER_CANCELLATION_LIMITATION
+```
 
 ### 2026-08-25 — Phase 2B per-clue English exact-byte freeze and Human Authority Lock
 
