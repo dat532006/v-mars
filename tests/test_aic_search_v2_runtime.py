@@ -8,6 +8,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -517,13 +518,138 @@ def _direct_native_request(index: int, *, timeout_ms: int = 20) -> SearchV2Chann
 class _CountingNativeWorkAdmission(runtime_module._NativeWorkAdmission):
     def __init__(self, max_in_flight: int) -> None:
         super().__init__(max_in_flight)
-        self._release_count_lock = threading.Lock()
+        self._counter_lock = threading.Lock()
+        self.acquire_attempt_count = 0
+        self.acquire_success_count = 0
         self.release_count = 0
 
+    def try_acquire(self) -> bool:
+        with self._counter_lock:
+            self.acquire_attempt_count += 1
+        acquired = super().try_acquire()
+        if acquired:
+            with self._counter_lock:
+                self.acquire_success_count += 1
+        return acquired
+
     def release(self) -> None:
-        with self._release_count_lock:
+        with self._counter_lock:
             self.release_count += 1
         super().release()
+
+
+def test_release_lease_setup_failure_precedes_admission_and_recovers(
+    monkeypatch,
+) -> None:
+    admission = _CountingNativeWorkAdmission(1)
+    monkeypatch.setattr(runtime_module, "_NATIVE_WORK_ADMISSION", admission)
+    real_threading = runtime_module.threading
+    events: list[str] = []
+    native_calls = 0
+
+    def fail_release_lease_setup():
+        events.extend(("LEASE_SETUP_BEGIN", "LEASE_SETUP_FAILURE"))
+        raise OSError("deterministic release-lease setup failure")
+
+    def native(request: SearchV2ChannelRequest) -> SearchV2ChannelResult:
+        nonlocal native_calls
+        native_calls += 1
+        return _one_row(request)
+
+    monkeypatch.setattr(
+        runtime_module,
+        "threading",
+        SimpleNamespace(Lock=fail_release_lease_setup),
+    )
+    for failure_index in range(12):
+        with pytest.raises(OSError, match="deterministic release-lease setup failure"):
+            runtime_module._invoke_channel(
+                native,
+                _direct_native_request(200 + failure_index, timeout_ms=500),
+                remaining_deadline_ms=500.0,
+            )
+        assert admission.acquire_attempt_count == 0
+        assert admission.acquire_success_count == 0
+        assert admission.release_count == 0
+        assert admission.in_flight == 0
+        assert admission.max_observed == 0
+
+    assert events == [
+        event for _ in range(12) for event in ("LEASE_SETUP_BEGIN", "LEASE_SETUP_FAILURE")
+    ]
+    assert "ADMISSION_ACQUIRE" not in events
+    assert native_calls == 0
+
+    monkeypatch.setattr(runtime_module, "threading", real_threading)
+    recovered = runtime_module._invoke_channel(
+        native,
+        _direct_native_request(212, timeout_ms=500),
+        remaining_deadline_ms=500.0,
+    )
+    assert recovered.returned_row_count == 1
+    assert admission.acquire_attempt_count == 1
+    assert admission.acquire_success_count == 1
+    assert admission.release_count == 1
+    assert admission.in_flight == 0
+    assert admission.max_observed == 1
+    assert native_calls == 1
+
+
+def test_release_lease_setup_completes_before_admission_and_executor_setup(
+    monkeypatch,
+) -> None:
+    events: list[str] = []
+
+    class OrderedAdmission(_CountingNativeWorkAdmission):
+        def try_acquire(self) -> bool:
+            events.append("ADMISSION_ACQUIRE")
+            return super().try_acquire()
+
+    admission = OrderedAdmission(1)
+    monkeypatch.setattr(runtime_module, "_NATIVE_WORK_ADMISSION", admission)
+    real_executor = runtime_module.ThreadPoolExecutor
+
+    def construct_release_lock():
+        events.append("LEASE_SETUP_BEGIN")
+        lock = threading.Lock()
+        events.append("LEASE_SETUP_COMPLETE")
+        return lock
+
+    class OrderedExecutor:
+        def __init__(self, **kwargs) -> None:
+            events.append("EXECUTOR_CONSTRUCT")
+            self.delegate = real_executor(**kwargs)
+
+        def submit(self, *args, **kwargs):
+            events.append("SUBMIT")
+            return self.delegate.submit(*args, **kwargs)
+
+        def shutdown(self, *, wait: bool, cancel_futures: bool) -> None:
+            self.delegate.shutdown(wait=wait, cancel_futures=cancel_futures)
+
+    monkeypatch.setattr(
+        runtime_module,
+        "threading",
+        SimpleNamespace(Lock=construct_release_lock),
+    )
+    monkeypatch.setattr(runtime_module, "ThreadPoolExecutor", OrderedExecutor)
+
+    result = runtime_module._invoke_channel(
+        _one_row,
+        _direct_native_request(220, timeout_ms=500),
+        remaining_deadline_ms=500.0,
+    )
+
+    assert result.returned_row_count == 1
+    assert events == [
+        "LEASE_SETUP_BEGIN",
+        "LEASE_SETUP_COMPLETE",
+        "ADMISSION_ACQUIRE",
+        "EXECUTOR_CONSTRUCT",
+        "SUBMIT",
+    ]
+    assert admission.acquire_success_count == admission.release_count == 1
+    assert admission.in_flight == 0
 
 
 def test_executor_constructor_failure_recovers_capacity_without_progressive_leak(
@@ -738,6 +864,145 @@ def test_capacity_releases_exactly_once_for_success_exception_timeout_and_refusa
         occupying_future.result(timeout=1.0)
     assert refusal_admission.in_flight == 0
     assert refusal_admission.release_count == 1
+
+
+def test_mixed_pre_and_post_acquire_failures_reconcile_capacity(monkeypatch) -> None:
+    admission = _CountingNativeWorkAdmission(runtime_module.PHASE2B_NATIVE_MAX_IN_FLIGHT)
+    monkeypatch.setattr(runtime_module, "_NATIVE_WORK_ADMISSION", admission)
+    real_threading = runtime_module.threading
+    real_executor = runtime_module.ThreadPoolExecutor
+    native_calls = 0
+    submit_shutdown_calls = 0
+
+    def assert_bounded() -> None:
+        assert 0 <= admission.in_flight <= runtime_module.PHASE2B_NATIVE_MAX_IN_FLIGHT
+
+    def native(request: SearchV2ChannelRequest) -> SearchV2ChannelResult:
+        nonlocal native_calls
+        native_calls += 1
+        return _one_row(request)
+
+    def fail_release_lease_setup():
+        raise OSError("mixed release-lease setup failure")
+
+    def fail_executor_construction(**_kwargs):
+        raise OSError("mixed executor construction failure")
+
+    class SubmitFailureExecutor:
+        def submit(self, *_args, **_kwargs):
+            raise RuntimeError("mixed executor submit failure")
+
+        def shutdown(self, *, wait: bool, cancel_futures: bool) -> None:
+            nonlocal submit_shutdown_calls
+            assert (wait, cancel_futures) == (False, True)
+            submit_shutdown_calls += 1
+
+    for index in (230, 233):
+        monkeypatch.setattr(
+            runtime_module,
+            "threading",
+            SimpleNamespace(Lock=fail_release_lease_setup),
+        )
+        with pytest.raises(OSError, match="mixed release-lease setup failure"):
+            runtime_module._invoke_channel(
+                native,
+                _direct_native_request(index, timeout_ms=500),
+                remaining_deadline_ms=500.0,
+            )
+        monkeypatch.setattr(runtime_module, "threading", real_threading)
+        assert_bounded()
+
+        if index == 230:
+            monkeypatch.setattr(
+                runtime_module,
+                "ThreadPoolExecutor",
+                fail_executor_construction,
+            )
+            with pytest.raises(OSError, match="mixed executor construction failure"):
+                runtime_module._invoke_channel(
+                    native,
+                    _direct_native_request(231, timeout_ms=500),
+                    remaining_deadline_ms=500.0,
+                )
+            monkeypatch.setattr(runtime_module, "ThreadPoolExecutor", real_executor)
+            assert_bounded()
+
+            monkeypatch.setattr(
+                runtime_module,
+                "ThreadPoolExecutor",
+                lambda **_kwargs: SubmitFailureExecutor(),
+            )
+            with pytest.raises(RuntimeError, match="mixed executor submit failure"):
+                runtime_module._invoke_channel(
+                    native,
+                    _direct_native_request(232, timeout_ms=500),
+                    remaining_deadline_ms=500.0,
+                )
+            monkeypatch.setattr(runtime_module, "ThreadPoolExecutor", real_executor)
+            assert_bounded()
+
+    first_success = runtime_module._invoke_channel(
+        native,
+        _direct_native_request(234, timeout_ms=500),
+        remaining_deadline_ms=500.0,
+    )
+    assert first_success.returned_row_count == 1
+    assert_bounded()
+
+    timeout_entered = threading.Event()
+    timeout_release = threading.Event()
+
+    def late_native(request: SearchV2ChannelRequest) -> SearchV2ChannelResult:
+        nonlocal native_calls
+        native_calls += 1
+        timeout_entered.set()
+        timeout_release.wait(2.0)
+        return _one_row(request)
+
+    try:
+        with pytest.raises(SearchV2ChannelTimeout):
+            runtime_module._invoke_channel(
+                late_native,
+                _direct_native_request(235),
+                remaining_deadline_ms=100.0,
+            )
+        assert timeout_entered.is_set()
+        assert admission.in_flight == 1
+        assert_bounded()
+    finally:
+        timeout_release.set()
+    timeout_deadline = time.monotonic() + 2.0
+    while admission.in_flight and time.monotonic() < timeout_deadline:
+        time.sleep(0.005)
+    assert admission.in_flight == 0
+
+    monkeypatch.setattr(
+        runtime_module,
+        "ThreadPoolExecutor",
+        fail_executor_construction,
+    )
+    with pytest.raises(OSError, match="mixed executor construction failure"):
+        runtime_module._invoke_channel(
+            native,
+            _direct_native_request(236, timeout_ms=500),
+            remaining_deadline_ms=500.0,
+        )
+    monkeypatch.setattr(runtime_module, "ThreadPoolExecutor", real_executor)
+    assert_bounded()
+
+    final_success = runtime_module._invoke_channel(
+        native,
+        _direct_native_request(237, timeout_ms=500),
+        remaining_deadline_ms=500.0,
+    )
+    assert final_success.returned_row_count == 1
+    assert admission.in_flight == 0
+    assert admission.acquire_attempt_count == 6
+    assert admission.acquire_success_count == 6
+    assert admission.release_count == 6
+    assert admission.max_observed <= runtime_module.PHASE2B_NATIVE_MAX_IN_FLIGHT
+    assert submit_shutdown_calls == 1
+    assert native_calls == 3
 
 
 def test_native_success_and_exception_release_capacity(monkeypatch) -> None:

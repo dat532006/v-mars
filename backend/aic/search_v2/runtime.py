@@ -296,11 +296,10 @@ def _invoke_channel(
     if timeout_ms <= 0:
         raise SearchV2ChannelTimeout("Search V2 total deadline exhausted")
     admission = _NATIVE_WORK_ADMISSION
-    if not admission.try_acquire():
-        raise SearchV2NativeCapacityExhausted(
-            f"Search V2 native capacity is limited to {PHASE2B_NATIVE_MAX_IN_FLIGHT}"
-        )
 
+    # Fully initialize the release-once owner before native admission.  No
+    # resource construction or closure setup may sit between a successful
+    # try_acquire() and the guarded executor lifecycle below.
     release_lock = threading.Lock()
     capacity_released = False
 
@@ -327,6 +326,11 @@ def _invoke_channel(
                 executor.shutdown(wait=False, cancel_futures=False)
             finally:
                 release_capacity_once()
+
+    if not admission.try_acquire():
+        raise SearchV2NativeCapacityExhausted(
+            f"Search V2 native capacity is limited to {PHASE2B_NATIVE_MAX_IN_FLIGHT}"
+        )
 
     try:
         executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="aic-search-v2")
