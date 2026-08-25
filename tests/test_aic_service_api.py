@@ -23,6 +23,7 @@ from backend.aic.fusion import fuse_loaded, rrf, rrf_detailed
 from backend.aic.ocr_index import OcrHit, OcrRecord, OcrSourceOccurrence
 from backend.aic.provenance import DECODE_LEDGER
 from backend.aic.search_v2.runtime import (
+    CANONICAL_SOURCE_IDENTITY_MISMATCH,
     SearchV2ChannelRequest,
     SearchV2ChannelUnavailable,
 )
@@ -542,10 +543,20 @@ def test_search_v2_flag_on_keeps_legacy_results_and_adds_bounded_sidecar(
         "query_en": "a news anchor",
         "top": 5,
     }
+    canonical_text = "nguoi dan\r\nchuong trinh"
+    canonical_sha256 = hashlib.sha256(canonical_text.encode("utf-8")).hexdigest()
     legacy = client.post("/api/aic/search", json=payload)
     enabled = client.post(
         "/api/aic/search",
-        json={**payload, "experimental_search_v2": True},
+        json={
+            **payload,
+            "experimental_search_v2": True,
+            "semantic_source": {
+                "query_id": payload["query_id"],
+                "text": canonical_text,
+                "text_sha256": canonical_sha256,
+            },
+        },
     )
 
     assert legacy.status_code == enabled.status_code == 200
@@ -560,11 +571,85 @@ def test_search_v2_flag_on_keeps_legacy_results_and_adds_bounded_sidecar(
         {
             "query_id": "query-p1-1-kis",
             "query_type": "kis",
-            "source_text": "nguoi dan chuong trinh",
+            "source_text": canonical_text,
+            "source_text_sha256": canonical_sha256,
         }
     ]
     assert enabled_body["search_v2"] == sidecar
     assert enabled_body["results"] == legacy_body["results"]
+
+
+@pytest.mark.parametrize(
+    "semantic_source",
+    [
+        {
+            "query_id": "query-p1-1-kis",
+            "text": "canonical text",
+            "text_sha256": "0" * 64,
+        },
+        {
+            "query_id": "query-p1-2-kis",
+            "text": "canonical text",
+            "text_sha256": hashlib.sha256(b"canonical text").hexdigest(),
+        },
+    ],
+)
+def test_search_v2_semantic_source_hash_and_query_binding_fail_validation(
+    client, semantic_source
+) -> None:
+    response = client.post(
+        "/api/aic/search",
+        json={
+            "query_id": "query-p1-1-kis",
+            "query_vi": "display text",
+            "query_en": "typed English",
+            "experimental_search_v2": True,
+            "semantic_source": semantic_source,
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_known_current_year_source_mismatch_stops_before_fallback_or_native_calls(
+    service, monkeypatch
+) -> None:
+    phase1c_path = Path(__file__).parent / "fixtures" / "aic_search_v2_phase1c_intents_v1.jsonl"
+    row = next(
+        json.loads(line)
+        for line in phase1c_path.read_text(encoding="utf-8").splitlines()
+        if '"query_id":"query-p1-6-kis"' in line and '"fixture_class":"current_year_plan"' in line
+    )
+    flattened = row["source_text"].replace("\r\n", " ")
+    native_calls: list[str] = []
+
+    monkeypatch.setattr(
+        service,
+        "_search_v2_visual_channel",
+        lambda request: native_calls.append(request.channel_id),
+    )
+    monkeypatch.setattr(
+        service,
+        "_search_v2_ocr_channel",
+        lambda request: native_calls.append(request.channel_id),
+    )
+    outcome = service.search(
+        query_vi=flattened,
+        query_en="typed legacy English",
+        query_id=row["query_id"],
+        query_type=row["query_type"],
+        enable_search_v2=True,
+        semantic_source_text=flattened,
+        semantic_source_sha256=hashlib.sha256(flattened.encode("utf-8")).hexdigest(),
+    )
+
+    assert outcome.fused
+    assert outcome.search_v2["status"] == "authority_failure"
+    assert outcome.search_v2["usage"]["raw_baseline_invocation_count"] == 1
+    assert outcome.search_v2["usage"]["supplemental_retrieval_call_count"] == 0
+    assert outcome.search_v2["stop_reasons"] == [CANONICAL_SOURCE_IDENTITY_MISMATCH]
+    assert service._search_v2_resolver.fallback_call_count == 0
+    assert native_calls == []
 
 
 def test_search_v2_ocr_adapter_reuses_t3_2_and_preserves_source_occurrences(
