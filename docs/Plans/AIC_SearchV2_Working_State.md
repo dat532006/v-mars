@@ -4,7 +4,7 @@
 > This document summarizes current state but does not override exact code,
 > pinned Git SHAs, frozen fixture hashes, approved authority, or test evidence.
 
-Last updated: `2026-08-25` — Phase 2B final P1 self-remediated; independent capacity-fix review pending
+Last updated: `2026-08-25` — Phase 2B final P1 independent review failed; lease-setup remediation required
 
 ## Authority hierarchy
 
@@ -24,9 +24,9 @@ LAST_COMPLETED_PHASE=PHASE_2A
 LAST_SELF_VALIDATED_PHASE=PHASE_2B
 LAST_INDEPENDENTLY_VERIFIED_PHASE=PHASE_2A
 
-CURRENT_ACTIVE_PHASE=PHASE_2B_FINAL_P1_INDEPENDENT_REVIEW
-NEXT_PLANNED_PHASE=PHASE_2B_FINAL_P1_INDEPENDENT_REVIEW
-NEXT_ACTION=INDEPENDENT_REVIEW_PHASE_2B_FINAL_P1_CAPACITY_FIX
+CURRENT_ACTIVE_PHASE=PHASE_2B_IMPLEMENTATION_REMEDIATION
+NEXT_PLANNED_PHASE=PHASE_2B_IMPLEMENTATION_REMEDIATION
+NEXT_ACTION=REMEDIATE_PHASE_2B_REMAINING_INDEPENDENT_FINDINGS
 
 PHASE_1A_STATUS=VERIFIED
 PHASE_1B_STATUS=VERIFIED
@@ -171,8 +171,8 @@ PHASE2B_RUNTIME_GO_BLOCKED_BY_RESOURCE_CEILINGS=false
 PHASE2B_IMPLEMENTATION_AUTHORITY_BLOCKER_COUNT=0
 PHASE2B_RUNTIME_PROMOTION_STATUS=NOT_EVALUATED
 PHASE_2B_IMPLEMENTATION_STARTED=true
-PHASE_2B_IMPLEMENTATION_STATUS=FINAL_P1_REMEDIATED_PENDING_INDEPENDENT_REVIEW
-PHASE_2B_STATUS=FINAL_P1_REMEDIATED_PENDING_INDEPENDENT_REVIEW
+PHASE_2B_IMPLEMENTATION_STATUS=INDEPENDENT_FINAL_P1_REVIEW_FAILED_REMEDIATION_REQUIRED
+PHASE_2B_STATUS=INDEPENDENT_FINAL_P1_REVIEW_FAILED_REMEDIATION_REQUIRED
 PHASE_2B_IMPLEMENTATION_CODE_HEAD=3a39d88ab0e728f78a7a6ff822ecca6a018ca8ec
 PHASE_2B_IMPLEMENTATION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Implementation_2026-08-25.md
 PHASE_2B_REMEDIATION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Remediation_2026-08-25.md
@@ -181,6 +181,12 @@ PHASE_2B_FINAL_P1_CODE_HEAD=3a39d88ab0e728f78a7a6ff822ecca6a018ca8ec
 PHASE_2B_FINAL_P1_REMEDIATION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Final_P1_Remediation_2026-08-25.md
 PHASE_2B_FINAL_P1_SELF_TEST_STATUS=PASS
 PHASE_2B_FINAL_P1_INDEPENDENTLY_REVIEWED=false
+PHASE_2B_FINAL_P1_INDEPENDENT_REVIEW_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Final_P1_Independent_Review_2026-08-25.md
+PHASE_2B_FINAL_P1_REVIEW_BLOCKER_COUNT=0
+PHASE_2B_FINAL_P1_REVIEW_P0_COUNT=0
+PHASE_2B_FINAL_P1_REVIEW_P1_COUNT=1
+PHASE_2B_FINAL_P1_REVIEW_P2_COUNT=1
+PHASE_2B_FINAL_P1_REVIEW_OPEN_P1=RELEASE_LEASE_SETUP_FAILURE_CAPACITY_LEAK
 PHASE_2B_IMPLEMENTATION_INDEPENDENTLY_REVIEWED=false
 PHASE_2B_INDEPENDENT_REVIEW_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Independent_Review_2026-08-25.md
 PHASE_2B_REMEDIATION_INDEPENDENT_REVIEW_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Remediation_Independent_Review_2026-08-25.md
@@ -191,7 +197,7 @@ PHASE_2B_INDEPENDENT_REVIEW_P2_COUNT=1
 PHASE_2B_INDEPENDENT_REVIEW_P1_1=UNBOUNDED_POST_TIMEOUT_WORKER_ACCUMULATION
 PHASE_2B_INDEPENDENT_REVIEW_P1_2=UNSERIALIZED_PINNED_TRANSLATOR_FALLBACK
 PHASE_2B_INDEPENDENT_REVIEW_P1_3=AUTHORIZED_OCR_WORK_SILENTLY_VETOED_BY_SECOND_GATE
-PHASE_2B_OPEN_REVIEW_P1_COUNT=0
+PHASE_2B_OPEN_REVIEW_P1_COUNT=1
 PHASE_2B_REMEDIATION_SELF_TEST_STATUS=PASS
 PHASE_2B_REMEDIATION_INDEPENDENTLY_REVIEWED=false
 PHASE_2B_REMEDIATION_REVIEW_BLOCKER_COUNT=0
@@ -335,7 +341,7 @@ The Phase 1B implementation commit has parent `71d720601a2fda92433b31c7dafbe17fe
 | 2A Authority | Execution Budget contract/profile | HUMAN LOCKED | 30/30 decisions + 55/55 rows reviewed | HUMAN LOCK | HUMAN_LOCKED |
 | 2A Implementation | Pure pre-execution planner | DONE | Independent implementation review PASS | REVIEW PASS | VERIFIED |
 | 0B Measurement | Exact-current raw-core + production-order latency/RSS baseline | DONE | Human review PASS; exact-byte audit PASS | HUMAN LOCK | HUMAN_LOCKED |
-| 2B | Per-Clue Retrieval | FINAL P1 REMEDIATED | Final capacity-fix independent review pending | PER-CLUE ENGLISH AUTHORITY HUMAN-LOCKED; RUNTIME PROMOTION NOT EVALUATED | PENDING_INDEPENDENT_REVIEW |
+| 2B | Per-Clue Retrieval | REMEDIATION REQUIRED | Final capacity-fix independent review FAIL: release-lease setup can leak an acquired slot | PER-CLUE ENGLISH AUTHORITY HUMAN-LOCKED; RUNTIME PROMOTION NOT EVALUATED | IMPLEMENTATION_REMEDIATION |
 | 3 | Candidate/Evidence Bundle | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 | 4 | Video Aggregation/Coarse Temporal | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 | 5 | Within-Video/Rematch | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
@@ -812,12 +818,12 @@ them. The review did not change `.gitattributes`.
 ## Known limitations and open review findings
 
 - Phase 2A is pure/offline and does not execute retrieval.
-- Phase 2B runtime remains behind `experimental_search_v2=false`. Final P1 self-remediation at code HEAD `3a39d88ab0e728f78a7a6ff822ecca6a018ca8ec` closes the constructor/submit capacity ownership gap in code and self-tests, but independent capacity-fix review has not run. Runtime GO and promotion remain blocked pending that review.
+- Phase 2B runtime remains behind `experimental_search_v2=false`. Final P1 independent review at base `da82966d64e7c35a796f137d9904b747c8e59b68` failed: `_invoke_channel` acquires native capacity before constructing the release-once lock, so lease-setup failure can still leak a slot permanently. Runtime GO and promotion remain blocked pending remediation and a new independent review.
 - Exact-current Phase 0B measurement authority is human-locked at `d5d6859df8a44e1a58fd9d3f4fbcc700a3425d60`; its separate lock record is `docs/Plans/AIC_SearchV2_Phase0B_Authority_Lock_2026-08-25.md`.
 - The human-approved reference-environment P95 ceiling is exactly `2812 ms`; it is not a universal SLO and may not be automatically loosened.
 - The human-approved reference-environment peak RSS ceiling is exactly `4891 MiB` = `5128585216 bytes`; it is not decimal MB and may not be automatically loosened.
 - The 4 MiB, 5 videos, 10 s and 120 s values are human policy caps, not measurements.
-- Self-remediated pending independent review: `_invoke_channel` now uses one locked release-once owner across constructor failure, submit failure, native completion, exception and cleanup failure. Twelve repeated constructor failures recover to zero in-flight; caller timeout does not release early.
+- Independently confirmed sub-fixes: `_invoke_channel` releases exactly once across executor constructor failure, submit failure, native completion, native exception, cleanup failure and timeout after lease setup succeeds. Twelve repeated constructor failures recover to zero in-flight; caller timeout does not release early. This does not close the earlier post-acquire lease-setup gap.
 - Closed by this independent review: pinned translator cold-load/inference is serialized by one worker with one bounded waiter; 41/41 frozen bindings submit zero fallback work.
 - Closed by this independent review: q17 authorized OCR-B executes once at top-K 300 with exact usage, while unavailable/timeout/error/pre-start and q12 paths report exact zero/one-call semantics without false `complete`.
 - The 9,480 ceiling depends on the current corpus maximum of 632 mapped rows per video.
@@ -834,8 +840,8 @@ them. The review did not change `.gitattributes`.
 - Phase 1B implementation has been independently verified at exact SHA `4e443e0a0d7c8f9deedaaaa8a6daff7646f6334f`.
 - Phase 1B final independent authority review was explicitly skipped by human. Phase 1C authority was human-locked without an independent authority review in this action.
 
-No P1 remains open in self-remediation state. Independent review must still
-verify that classification. The remaining bullets are closed findings,
+One P1 remains open after independent review: post-acquire release-lease setup is
+not protected against failure. The remaining bullets are closed findings,
 intentional contract boundaries or separately bounded P2 evidence.
 
 ## Locked invariants
@@ -865,17 +871,52 @@ intentional contract boundaries or separately bounded P2 evidence.
 
 Immediate next action in a new session:
 
-`INDEPENDENT_REVIEW_PHASE_2B_FINAL_P1_CAPACITY_FIX`
+`REMEDIATE_PHASE_2B_REMAINING_INDEPENDENT_FINDINGS`
 
-Base exactly on the final remediation HEAD returned with
-`docs/Reports/AIC_SearchV2_Phase2B_Final_P1_Remediation_2026-08-25.md` and this
-Working State. Run a short independent review covering constructor failure,
-submit failure, exactly-once release, K+3, multi-wave, translator, q17/q12,
-Phase2B/full backend, frozen authorities and primary safety. Runtime promotion
+Base exactly on the docs-only checkpoint containing
+`docs/Reports/AIC_SearchV2_Phase2B_Final_P1_Independent_Review_2026-08-25.md`
+and this Working State. Remediate only the exception-safety gap between native
+admission acquire and release-lease setup; add a deterministic lease-setup
+failure regression, then stop for a new independent review. Runtime promotion
 remains `NOT_EVALUATED`; Search V2 remains disabled by default and runtime GO
 remains false.
 
 ## Change log
+
+### 2026-08-25 — Phase 2B final P1 independent review failed
+
+```text
+Review base=da82966d64e7c35a796f137d9904b747c8e59b68
+Code/test commit=3a39d88ab0e728f78a7a6ff822ecca6a018ca8ec
+Report=docs/Reports/AIC_SearchV2_Phase2B_Final_P1_Independent_Review_2026-08-25.md
+Lineage=PASS
+Diff scope=PASS
+Executor constructor failure=PASS; 12 consecutive failures; fresh call PASS
+Executor submit failure=PASS; exactly one release; fresh call PASS
+Cleanup failure=PASS
+Exactly-once listed lifecycles=PASS after lease setup succeeds
+New P1=release-once lock is constructed after acquire and before protected try
+New P1 reproduction=cap 1; lock constructor raise; in-flight remains 1; fresh call refused
+K+3=PASS; max active 4; excess queued 0; recovery PASS
+Multi-wave=PASS; two released slots admit exactly two new jobs; recovery PASS
+Mixed stress=PASS; in-flight invariant 0..4; acquires/releases 11/11
+P1-002 translator regression=PASS; init 1; max inference 1; frozen calls 0
+P1-003 q17/q12 regression=PASS; q17 native/usage 1/1; q12 OCR 0
+Targeted final P1 exact-LF=9 passed
+Runtime/translator/OCR exact-LF=159 passed
+Phase2B targeted exact-LF=491 passed, 2 skipped
+Full backend exact-LF=1748 passed, 7 skipped, 407 subtests passed, 1 warning
+Lint/format/diff check=PASS
+Frozen authority=PASS
+Independent final P1 review=FAIL
+BLOCKER/P0/P1/P2=0/0/1/1
+P1=RELEASE_LEASE_SETUP_FAILURE_CAPACITY_LEAK
+P2=CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL
+Runtime promotion=NOT_EVALUATED
+Ready for Phase 2B runtime GO=false
+Current active phase=PHASE_2B_IMPLEMENTATION_REMEDIATION
+Next=REMEDIATE_PHASE_2B_REMAINING_INDEPENDENT_FINDINGS
+```
 
 ### 2026-08-25 — Phase 2B final P1 capacity-leak remediation
 
