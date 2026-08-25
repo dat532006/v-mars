@@ -1,0 +1,576 @@
+{
+  "approved_decision_sheet_bytes": 39272,
+  "approved_decision_sheet_git_blob_sha1": "e3a38321253942727793b3c190264c63fa048812",
+  "approved_decision_sheet_path": "docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Human_Decision_Sheet_APPROVED_2026-08-25.md",
+  "approved_decision_sheet_sha256": "9bb1ded3d6ecfce960df5a489d913d2d1b1295db8455a4ddb40818f5927ea790",
+  "approved_override_count": 22,
+  "authority_locked": false,
+  "authority_name": "PHASE_2B_PER_CLUE_ENGLISH_BINDING_AUTHORITY",
+  "authority_packet_bytes": 23299,
+  "authority_packet_git_blob_sha1": "718f036453c5b053067fddf43a8bc2374a34fe39",
+  "authority_packet_path": "docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Authority_Packet_HUMAN_REVIEWED_CANDIDATE_2026-08-25.md",
+  "authority_packet_sha256": "68e6071f602ef9dff8d3ab38c4bd3ae84842ded1c8a58de7077462faeda2c55d",
+  "binding_canonical_digest_validation": "41/41 PASS",
+  "binding_key_uniqueness": "PASS",
+  "binding_schema_version": "per-clue-english-binding-v1",
+  "btc_q16_trake_authority_amendment_status": "HUMAN_LOCKED",
+  "btc_q16_trake_n_events": 3,
+  "btc_q16_trake_submission_frame_id_count": 3,
+  "candidate_translation_capture_status": "COMPLETE_41_OF_41",
+  "canonical_digest": "7e96a4369e6b506c3faff4eec242eb303fcbcc2535d0616ad169ce23a777711a",
+  "current_year_binding_failed_count": 0,
+  "current_year_binding_resolved_count": 41,
+  "current_year_binding_row_count": 41,
+  "current_year_candidate_translation_set_complete": true,
+  "current_year_clue_count": 41,
+  "current_year_effective_bindings": "HUMAN_ACCEPTED_41_OF_41",
+  "current_year_exact_override_count": 22,
+  "current_year_human_approve_count": 19,
+  "current_year_human_modify_count": 22,
+  "current_year_human_reject_count": 0,
+  "current_year_human_review_row_count": 41,
+  "current_year_model_candidate_human_approved_count": 19,
+  "current_year_query_count": 25,
+  "current_year_required_clue_count": 41,
+  "current_year_translation_human_status_pending_count": 0,
+  "current_year_translator_fallback_count": 0,
+  "current_year_unresolved_count": 0,
+  "determinism_evidence_reused": true,
+  "determinism_probe_rerun": false,
+  "effective_query_en_hash_validation": "41/41 PASS",
+  "envelope_schema_version": "per-clue-english-envelope-v1",
+  "fixture_bytes": 289674,
+  "fixture_git_blob_sha1": "be13ae1f8005c32dfa70c49a6b73dbe346e1c8d2",
+  "fixture_path": "docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Fixtures_HUMAN_REVIEWED_CANDIDATE_2026-08-25.jsonl",
+  "fixture_record_count": 66,
+  "fixture_sha256": "a97708c0545295a0677fb9fde30f709d995e28c48c1dfc551e4508d97fa0c3b2",
+  "forensic_checkpoint_sha": "b5d9250a89caf31b3a0de3ae92efb60f500baf1d",
+  "forensic_classification": "CASE_A",
+  "forensic_report_path": "docs/Reports/AIC_SearchV2_Primary_Worktree_Fingerprint_Forensic_2026-08-25.md",
+  "hf_snapshot_mutated": false,
+  "high_attention_rows": [
+    "P2B-EN-C010",
+    "P2B-EN-C013",
+    "P2B-EN-C018",
+    "P2B-EN-C019",
+    "P2B-EN-C021",
+    "P2B-EN-C023",
+    "P2B-EN-C024",
+    "P2B-EN-C026",
+    "P2B-EN-C027",
+    "P2B-EN-C028",
+    "P2B-EN-C030",
+    "P2B-EN-C031",
+    "P2B-EN-C038",
+    "P2B-EN-C039"
+  ],
+  "high_attention_translation_count": 14,
+  "historical_remediated_candidate": {
+    "authority_packet_git_blob": "eb53d5dd4691d738086fad02ee65f2692383f61e",
+    "authority_packet_sha256": "c2de07963afb450238a1cc5c941b0d61330ec51d507c04fe14428ca8a8ba7bf9",
+    "decision_sheet_git_blob": "902cd595be71f75552107fd41d914663be2b206c",
+    "decision_sheet_sha256": "98b1560aa3f8100c56b12a05b10e20d4616ae132afb559264338bf5689063dca",
+    "fixture_git_blob": "11cc8602043ed67e7c00dbf6e1edcb4f8eb55a47",
+    "fixture_sha256": "2b0232be2806bfb83cf7ee646d65da7777c3e88df6e1fcb37408562ae1109d50",
+    "manifest_canonical_digest": "e8dffe8d7cd355ad6f2d93b891e29ac6c530c9290b0b96c16372262eea055170",
+    "manifest_git_blob": "89402e6538200bc885338987c30ef7cc41436f46",
+    "manifest_sha256": "92b5c056e507d094d4b95aacb9f02c4dd7487341c877c9ab89dc5d06e00363f6",
+    "remediation_sha": "397e89a40721c70bc9f0d31cc74b543579028afb"
+  },
+  "human_approval_complete": true,
+  "human_authorization_received": true,
+  "human_authorization_sha256": "643a2258794979741046595ac713242f46946502aa15cd7d37c2b91bdf2d9e70",
+  "human_authorization_text": "Approve toàn bộ đề xuất của review.",
+  "human_decision_count": 20,
+  "human_modified_translation_count": 22,
+  "human_policy_decisions": [
+    {
+      "decision": "APPROVE",
+      "decision_id": "P2B-EN-D001",
+      "final_policy": "PER_CLUE_ENGLISH_AUTHORITY_REQUIRED",
+      "human_authorization_text": "Approve toàn bộ đề xuất của review.",
+      "status": "HUMAN_APPROVED"
+    },
+    {
+      "decision": "APPROVE",
+      "decision_id": "P2B-EN-D002",
+      "final_policy": "BINDING_KEY_SOURCE_PLAN_DIGEST_CLUE_ID_CLUE_EXCERPT_SHA256",
+      "human_authorization_text": "Approve toàn bộ đề xuất của review.",
+      "status": "HUMAN_APPROVED"
+    },
+    {
+      "decision": "APPROVE",
+      "decision_id": "P2B-EN-D003",
+      "final_policy": "REUSE_EXISTING_PINNED_VINAI_TRANSLATOR",
+      "human_authorization_text": "Approve toàn bộ đề xuất của review.",
+      "status": "HUMAN_APPROVED"
+    },
+    {
+      "decision": "APPROVE",
+      "decision_id": "P2B-EN-D004",
+      "final_policy": "PIN_EXACT_MODEL_REVISION_AND_ARTIFACTS",
+      "human_authorization_text": "Approve toàn bộ đề xuất của review.",
+      "status": "HUMAN_APPROVED"
+    },
+    {
+      "decision": "APPROVE",
+      "decision_id": "P2B-EN-D005",
+      "final_policy": "LOCAL_PINNED_ARTIFACTS_AND_ZERO_NETWORK_RESOLUTION",
+      "human_authorization_text": "Approve toàn bộ đề xuất của review.",
+      "status": "HUMAN_APPROVED"
+    },
+    {
+      "decision": "APPROVE",
+      "decision_id": "P2B-EN-D006",
+      "final_policy": "APPROVE_EXACT_PINNED_DECODE_CONFIG",
+      "human_authorization_text": "Approve toàn bộ đề xuất của review.",
+      "status": "HUMAN_APPROVED"
+    },
+    {
+      "decision": "APPROVE",
+      "decision_id": "P2B-EN-D007",
+      "final_policy": "NO_SEMANTIC_NORMALIZATION_INTRINSIC_STRIP_AND_SENTENCE_SPLIT_ONLY",
+      "human_authorization_text": "Approve toàn bộ đề xuất của review.",
+      "status": "HUMAN_APPROVED"
+    },
+    {
+      "decision": "APPROVE",
+      "decision_id": "P2B-EN-D008",
+      "final_policy": "UTF8_SHA256_U0020_JOIN_AND_NO_POST_EDIT",
+      "human_authorization_text": "Approve toàn bộ đề xuất của review.",
+      "status": "HUMAN_APPROVED"
+    },
+    {
+      "decision": "APPROVE",
+      "decision_id": "P2B-EN-D009",
+      "final_policy": "APPROVE_BINDING_ENVELOPE_AND_RESOLVER_V1",
+      "human_authorization_text": "Approve toàn bộ đề xuất của review.",
+      "status": "HUMAN_APPROVED"
+    },
+    {
+      "decision": "APPROVE",
+      "decision_id": "P2B-EN-D010",
+      "final_policy": "EXACT_FROZEN_OVERRIDE_BEFORE_PINNED_TRANSLATOR_FALLBACK",
+      "human_authorization_text": "Approve toàn bộ đề xuất của review.",
+      "status": "HUMAN_APPROVED"
+    },
+    {
+      "decision": "APPROVE",
+      "decision_id": "P2B-EN-D011",
+      "final_policy": "PINNED_TRANSLATOR_FALLBACK_FOR_UNSEEN_R2_R3_CLUES",
+      "human_authorization_text": "Approve toàn bộ đề xuất của review.",
+      "status": "HUMAN_APPROVED"
+    },
+    {
+      "decision": "APPROVE",
+      "decision_id": "P2B-EN-D012",
+      "final_policy": "REQUIRED_CLUE_FAIL_CLOSED_ENVELOPE_AND_ZERO_SUPPLEMENTAL_VISUAL_CALLS",
+      "human_authorization_text": "Approve toàn bộ đề xuất của review.",
+      "status": "HUMAN_APPROVED"
+    },
+    {
+      "decision": "APPROVE",
+      "decision_id": "P2B-EN-D013",
+      "final_policy": "OPTIONAL_CLUE_FAILURE_OMITS_ATOMIC_CLUE_VISUAL_SET_AND_MARKS_PARTIAL",
+      "human_authorization_text": "Approve toàn bộ đề xuất của review.",
+      "status": "HUMAN_APPROVED"
+    },
+    {
+      "decision": "APPROVE",
+      "decision_id": "P2B-EN-D014",
+      "final_policy": "NO_FUZZY_OR_TEXT_SIMILARITY_CACHE",
+      "human_authorization_text": "Approve toàn bộ đề xuất của review.",
+      "status": "HUMAN_APPROVED"
+    },
+    {
+      "decision": "APPROVE",
+      "decision_id": "P2B-EN-D015",
+      "final_policy": "HUMAN_REVIEW_ALL_41_BINDINGS_WITH_PER_ROW_DECISIONS",
+      "human_authorization_text": "Approve toàn bộ đề xuất của review.",
+      "status": "HUMAN_APPROVED"
+    },
+    {
+      "decision": "APPROVE",
+      "decision_id": "P2B-EN-D016",
+      "final_policy": "MODIFIED_ROWS_USE_EXACT_SOURCE_BOUND_OVERRIDE",
+      "human_authorization_text": "Approve toàn bộ đề xuất của review.",
+      "status": "HUMAN_APPROVED"
+    },
+    {
+      "decision": "APPROVE",
+      "decision_id": "P2B-EN-D017",
+      "final_policy": "APPROVE_24_SYNTHETIC_CONTRACT_CASES_NOT_TRANSLATION_GT",
+      "human_authorization_text": "Approve toàn bộ đề xuất của review.",
+      "status": "HUMAN_APPROVED"
+    },
+    {
+      "decision": "APPROVE",
+      "decision_id": "P2B-EN-D018",
+      "final_policy": "STRICT_AFFECTED_BINDING_INVALIDATION_AND_REVIEW",
+      "human_authorization_text": "Approve toàn bộ đề xuất của review.",
+      "status": "HUMAN_APPROVED"
+    },
+    {
+      "decision": "APPROVE",
+      "decision_id": "P2B-EN-D019",
+      "final_policy": "SEARCH_V2_ONLY_AND_PRODUCTION_DEFAULTS_UNCHANGED",
+      "human_authorization_text": "Approve toàn bộ đề xuất của review.",
+      "status": "HUMAN_APPROVED"
+    },
+    {
+      "decision": "APPROVE",
+      "decision_id": "P2B-EN-D020",
+      "final_policy": "EXACT_BYTE_FREEZE_ONLY_AFTER_COMPLETE_HUMAN_REVIEW",
+      "human_authorization_text": "Approve toàn bộ đề xuất của review.",
+      "status": "HUMAN_APPROVED"
+    }
+  ],
+  "human_review_base_sha": "397e89a40721c70bc9f0d31cc74b543579028afb",
+  "human_review_complete": true,
+  "human_review_state": "COMPLETE",
+  "human_reviewed_binding_decisions": {
+    "P2B-EN-C001": "APPROVE",
+    "P2B-EN-C002": "APPROVE",
+    "P2B-EN-C003": "MODIFY",
+    "P2B-EN-C004": "APPROVE",
+    "P2B-EN-C005": "APPROVE",
+    "P2B-EN-C006": "MODIFY",
+    "P2B-EN-C007": "APPROVE",
+    "P2B-EN-C008": "APPROVE",
+    "P2B-EN-C009": "APPROVE",
+    "P2B-EN-C010": "MODIFY",
+    "P2B-EN-C011": "APPROVE",
+    "P2B-EN-C012": "APPROVE",
+    "P2B-EN-C013": "MODIFY",
+    "P2B-EN-C014": "APPROVE",
+    "P2B-EN-C015": "APPROVE",
+    "P2B-EN-C016": "APPROVE",
+    "P2B-EN-C017": "MODIFY",
+    "P2B-EN-C018": "MODIFY",
+    "P2B-EN-C019": "MODIFY",
+    "P2B-EN-C020": "MODIFY",
+    "P2B-EN-C021": "MODIFY",
+    "P2B-EN-C022": "APPROVE",
+    "P2B-EN-C023": "MODIFY",
+    "P2B-EN-C024": "MODIFY",
+    "P2B-EN-C025": "MODIFY",
+    "P2B-EN-C026": "MODIFY",
+    "P2B-EN-C027": "MODIFY",
+    "P2B-EN-C028": "MODIFY",
+    "P2B-EN-C029": "APPROVE",
+    "P2B-EN-C030": "MODIFY",
+    "P2B-EN-C031": "MODIFY",
+    "P2B-EN-C032": "APPROVE",
+    "P2B-EN-C033": "APPROVE",
+    "P2B-EN-C034": "MODIFY",
+    "P2B-EN-C035": "APPROVE",
+    "P2B-EN-C036": "MODIFY",
+    "P2B-EN-C037": "APPROVE",
+    "P2B-EN-C038": "MODIFY",
+    "P2B-EN-C039": "MODIFY",
+    "P2B-EN-C040": "MODIFY",
+    "P2B-EN-C041": "APPROVE"
+  },
+  "human_reviewed_binding_digest_validation": "41/41 PASS",
+  "legacy_translation_cache_mutated": false,
+  "low_attention_translation_count": 12,
+  "manifest_schema_version": "per-clue-english-human-reviewed-authority-manifest-v1",
+  "medium_attention_translation_count": 15,
+  "model_candidate_quality_gate": "SUPERSEDED_BY_HUMAN_REVIEW",
+  "model_downloaded": false,
+  "network_used": false,
+  "next_action": "FREEZE_AND_HUMAN_LOCK_PHASE2B_PER_CLUE_ENGLISH_AUTHORITY",
+  "override_binding_keys": [
+    {
+      "clue_excerpt_sha256": "339ed7ccb831ea208f712ced8e17c4fdaf5c80518e68c61dd0330803ab931a86",
+      "clue_id": "sem-002",
+      "source_plan_digest": "d62d510f61a15808c3daa576fc5726c7bcd40f42227044de95fb41748187428d"
+    },
+    {
+      "clue_excerpt_sha256": "a208c01de2c1563bbde2830b9c063a8c4af262b5805f2eac4021558d0c498bec",
+      "clue_id": "sem-001",
+      "source_plan_digest": "66685804e8f253249cf72b7d6b3be94b2328c81b90af9291f6b25ba95721b3d0"
+    },
+    {
+      "clue_excerpt_sha256": "c9bad3a24e3c5d41f30718e300d98a70178cdd1c714798297a06ea619277bdcf",
+      "clue_id": "sem-001",
+      "source_plan_digest": "88df4945d70a97c7f3492f7783cdb0829850a50b641988677f6205a7d621f05d"
+    },
+    {
+      "clue_excerpt_sha256": "02cc02bce507c0cf87aec7d164e112fe9f8ad3f12814ae0f7f17d5df2b3df23a",
+      "clue_id": "sem-001",
+      "source_plan_digest": "6a7f93102c817888342c2af871f9388bdd2f045e67c9ed92e1de3ff484b460a5"
+    },
+    {
+      "clue_excerpt_sha256": "cf6f4637d24efb830553f551a01cce83934dc57d414c6a1cb1ea9b6aedfc23de",
+      "clue_id": "sem-001",
+      "source_plan_digest": "5c1c4d4c855aee2e092c3d7210837a00f23c37eeb6664874943c5da6eb468472"
+    },
+    {
+      "clue_excerpt_sha256": "9a9c3d63b723f36894b9ba6d7c8f8ed4b285b2a9278888baa365b29bce7cfbdc",
+      "clue_id": "sem-001",
+      "source_plan_digest": "c6ff794f105fa203b71254833d646b71fa74fbcf1a8a4b14d6f314f678ed954f"
+    },
+    {
+      "clue_excerpt_sha256": "d5341db91585adf12cac5d463abc41fbf6fdd589ee9b7b02f475a9650e388709",
+      "clue_id": "sem-001",
+      "source_plan_digest": "ccaf086d0422f0d838efb115fdbd72eacdefecc24e0ba01059872403c2c80850"
+    },
+    {
+      "clue_excerpt_sha256": "9f4b16307a2cf0a2991052bb10eb6ca831d177e38a410841b0136ab54c8f3c3f",
+      "clue_id": "sem-001",
+      "source_plan_digest": "705f72dfd4faa602c0a75ffc4c42b0f75428972b4f4c7df79033c8752f564f43"
+    },
+    {
+      "clue_excerpt_sha256": "02cc02bce507c0cf87aec7d164e112fe9f8ad3f12814ae0f7f17d5df2b3df23a",
+      "clue_id": "sem-001",
+      "source_plan_digest": "a1b14771270e37cd7578a4c74fed93e3690568fe0eaa4cd608bcc30537375daa"
+    },
+    {
+      "clue_excerpt_sha256": "096ebbca09574e91619f745f77a776e96b6387af088866c71975d3e9519f1778",
+      "clue_id": "sem-001",
+      "source_plan_digest": "397d462d34e9f42fffe5bd898eb85dd6a2372b2c08ae01fc3bed3ce14268a916"
+    },
+    {
+      "clue_excerpt_sha256": "17dde6e59d947e8c91e81d7574f5151854cc037f3b78fbf69550357b510c2d13",
+      "clue_id": "sem-002",
+      "source_plan_digest": "397d462d34e9f42fffe5bd898eb85dd6a2372b2c08ae01fc3bed3ce14268a916"
+    },
+    {
+      "clue_excerpt_sha256": "8e695ff8ea2ad60c83f5df232598646a8f7b7bd6da71390e17ed398bb77f1600",
+      "clue_id": "sem-001",
+      "source_plan_digest": "dc2caf486cd3fe561a98d05762386e27accc665c29e528784b6bd53997026e79"
+    },
+    {
+      "clue_excerpt_sha256": "e42949af69b2ff0bfb2d1ae4ae58c337df7812c47dabb1482bd5f6b2c59a35e0",
+      "clue_id": "sem-002",
+      "source_plan_digest": "dc2caf486cd3fe561a98d05762386e27accc665c29e528784b6bd53997026e79"
+    },
+    {
+      "clue_excerpt_sha256": "2563ed376466148ff64ea6f32008c5da3ea2876846ae7a0a0bcd389d19f641aa",
+      "clue_id": "sem-003",
+      "source_plan_digest": "dc2caf486cd3fe561a98d05762386e27accc665c29e528784b6bd53997026e79"
+    },
+    {
+      "clue_excerpt_sha256": "19cb72ef6e73835603c2880f933130af50b10829c6fcae8d42a5838e57f76883",
+      "clue_id": "sem-001",
+      "source_plan_digest": "247bba33c851ea91cc9789bc5cb30e1a9fa93100349a5f498d94c92b5fe24325"
+    },
+    {
+      "clue_excerpt_sha256": "1060001e7d9e9761ca4814f5193ce96b55d227fd49dfb6ea0ed10a4e4bc93f97",
+      "clue_id": "sem-001",
+      "source_plan_digest": "e233618da531b0f1e88ddd11f486d40f4e5c97d822296c30d52f39e99616efd5"
+    },
+    {
+      "clue_excerpt_sha256": "89a6b325e40c58a4446aa46f2cb6a0ee4ee0170e18be9f2e4a36e46ef04571d8",
+      "clue_id": "sem-001",
+      "source_plan_digest": "c168e7adcb74c7295ac9ff367cd8825b3e53e901014cf4d34c93d8cab4f62069"
+    },
+    {
+      "clue_excerpt_sha256": "8c8908acdab79c445766b0f729ca677e6d2402530ecebaa29a78bf76cabdc981",
+      "clue_id": "sem-001",
+      "source_plan_digest": "536c2b8d2fc9f7e43297c5e2e349f8c267a0b058ce07cd6c8deb7d007223b5fc"
+    },
+    {
+      "clue_excerpt_sha256": "1231aba463169a537b43e0353ac0c8ba0376e19a2f9c1e88c50d460d72198ea5",
+      "clue_id": "sem-001",
+      "source_plan_digest": "71e74ffebcef4fcb92db808366485ada87652f8edab819fbc7770fe62295a317"
+    },
+    {
+      "clue_excerpt_sha256": "6b2fdff1c956f11916b534f50edd0f12dd9c678cf7d0914d027bd98bede03fee",
+      "clue_id": "sem-001",
+      "source_plan_digest": "314489efc99ed29056e7525a6e09b3e6d813de4204211efd204959a9e798b69c"
+    },
+    {
+      "clue_excerpt_sha256": "cd3ec858bd283ccb6e32c95ba4b81d263740bd22911bc837347efa0d5d874de4",
+      "clue_id": "sem-002",
+      "source_plan_digest": "314489efc99ed29056e7525a6e09b3e6d813de4204211efd204959a9e798b69c"
+    },
+    {
+      "clue_excerpt_sha256": "69ac5fb91d28cd11d1794d8e1ac30c7d4620fb8f1bdad554edae3ae90792b074",
+      "clue_id": "sem-003",
+      "source_plan_digest": "314489efc99ed29056e7525a6e09b3e6d813de4204211efd204959a9e798b69c"
+    }
+  ],
+  "p2b_en_human_approved_decision_count": 20,
+  "p2b_en_human_decision_count": 20,
+  "p2b_en_human_modified_decision_count": 0,
+  "p2b_en_human_pending_decision_count": 0,
+  "p2b_en_human_rejected_decision_count": 0,
+  "phase0b_authority_lock_sha": "c7a8838f1b8ec118326b0326df1ce7de4ff1cfcb",
+  "phase0b_locked_authority_content_sha": "d5d6859df8a44e1a58fd9d3f4fbcc700a3425d60",
+  "phase1b_authority_sha": "71d720601a2fda92433b31c7dafbe17feb2b426c",
+  "phase1b_implementation_sha": "4e443e0a0d7c8f9deedaaaa8a6daff7646f6334f",
+  "phase2a_authority_lock_sha": "0847e57c29594faf1b85184a41b334bedd77ab38",
+  "phase2a_implementation_sha": "613cf9c140973985d03c9801a12a0fd3922f737e",
+  "phase2a_locked_authority_content_sha": "ae1af4def81c6d5170308312ec4c9eeefd5b8ab9",
+  "phase2a_profile_digest": "035b691e0b4e65f0b9db53217c1fb7d85d92572426ec928996de612ba8167756",
+  "phase2a_profile_id": "P2A-PROFILE-SAFE-CANDIDATE-V1",
+  "phase2b_implementation_started": false,
+  "primary_worktree_fingerprint_v2_forensic_reference": "c4b2b760c64665421ee810f3e7f4b62b267d923c962f2b0ffcb617edf2813bea",
+  "primary_worktree_fingerprint_v2_schema": "PRIMARY_WORKTREE_FINGERPRINT_V2_VERSION_2",
+  "production_defaults_changed": false,
+  "q16_authority_artifact_canonical_digest": "8f16bd451d49fe8020809d50c376711498cf8bb757415c6d56b9063780ac16fe",
+  "q16_authority_artifact_sha256": "eb3b328e39bab4fa84a301e20dd4a99721044c06aafa4f9c0f221da65faa386a",
+  "q16_phase1b_semantic_clue_count": 3,
+  "q16_trake_authority_content_sha": "1d0e1b0385434000d7bce3b481479bd3059a5dd6",
+  "q16_trake_authority_lock_sha": "66cb623dc85e76a60fb738b79e80880d4b294544",
+  "q16_translation_binding_changed": false,
+  "query_en_hash_validation": "41/41 PASS",
+  "ready_for_per_clue_english_authority_freeze": true,
+  "ready_for_phase_2b": false,
+  "ready_for_phase_2b_implementation": false,
+  "ready_for_phase_2b_runtime_go": false,
+  "rejected_required_binding_count": 0,
+  "remediation_base_sha": "b5d9250a89caf31b3a0de3ae92efb60f500baf1d",
+  "remote_model_resolution": false,
+  "repeat_determinism": "PASS",
+  "repeat_determinism_executions": 100,
+  "resolver_version": "per-clue-english-resolver-v1",
+  "schema_version": 1,
+  "source_binding_identity_count": 41,
+  "source_plan_binding_validation": "41/41 PASS",
+  "source_query_package": "data/eval/queries_p1_vi2en_vinai.jsonl",
+  "source_query_package_git_blob": "84f7ebc6cca59a86d46aa14fb270227a404c6f69",
+  "source_query_package_sha256": "20eee212d55df3d968030eb17fcffa724051093dedbd452fe687062d0170245f",
+  "starting_sha": "b5d9250a89caf31b3a0de3ae92efb60f500baf1d",
+  "status": "HUMAN_REVIEWED_AUTHORITY_CANDIDATE",
+  "supersedes": {
+    "historical_failed_fixture_git_blob": "98b6b00d60dec31546094ae106ded135acbd8b97",
+    "historical_failed_fixture_path": "docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Fixtures_CANDIDATE_2026-08-25.jsonl",
+    "historical_failed_fixture_sha256": "bb2a6d41188be8e2ba947aa73056b03d202eccd19c9a4aefa8acb6c35c60094a",
+    "historical_failed_manifest_canonical_digest": "fcd96669e6d1c07a0aa9e05cf85d4172d198659a120ebc383ee0a94937b097a3",
+    "historical_failed_manifest_path": "docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Manifest_CANDIDATE_2026-08-25.json",
+    "historical_failed_manifest_sha256": "35f99f1c730ed71ec31564fc78818ba9e20e7f2b8eed1c0e0603dc9e6ef09656",
+    "historical_incomplete_draft_sha": "8798cb9b02cfd1cc66aed0f83c5414e7bf0104f8",
+    "history_rewritten": false
+  },
+  "synthetic_case_count": 24,
+  "synthetic_cases_changed": false,
+  "translation_authority_review_status": "HUMAN_REVIEW_COMPLETE",
+  "translation_logical_call_count": 41,
+  "translation_quality": "NOT_ASSERTED_AS_MODEL_QUALITY",
+  "translation_quality_gate": "SUPERSEDED_BY_HUMAN_REVIEW",
+  "translator_config": {
+    "cache_policy": "exact_binding_key_only_with_full_provenance_validation",
+    "decoding": {
+      "decoder_start_token": "en_XX",
+      "decoder_start_token_id": 66750,
+      "do_sample": false,
+      "early_stopping": true,
+      "forced_eos_token_id": 2,
+      "length_penalty": 1.0,
+      "max_length": 512,
+      "num_beams": 5,
+      "num_return_sequences": 1,
+      "skip_special_tokens": true
+    },
+    "failure_policy": "required_clue_fail_closed_atomic_visual_v1",
+    "model_id": "vinai/vinai-translate-vi2en-v2",
+    "model_revision": "ae7baa85da07dbe8e23ac26a9f5ef560c17e2138",
+    "output_serialization": {
+      "additional_strip": false,
+      "semantic_post_edit": "none",
+      "sentence_joiner": "U+0020",
+      "unicode_normalization": "none"
+    },
+    "preprocessing": {
+      "empty_sentence_drop": true,
+      "input": "exact_validated_clue_text",
+      "outer_strip": true,
+      "semantic_normalization": "none",
+      "sentence_split_regex": "(?<=[.!?])\\s+",
+      "sentence_strip": true
+    },
+    "resolver_version": "per-clue-english-resolver-v1",
+    "runtime": {
+      "device": "cpu",
+      "local_files_only": true,
+      "model_eval": true,
+      "network_allowed": false,
+      "package_versions": {
+        "huggingface-hub": "1.15.0",
+        "protobuf": "7.35.1",
+        "safetensors": "0.8.0",
+        "sentencepiece": "0.2.2",
+        "tokenizers": "0.22.2",
+        "torch": "2.12.0",
+        "transformers": "5.14.1"
+      },
+      "python": "3.14.2",
+      "torch_deterministic_algorithms": true,
+      "torch_interop_threads": 14,
+      "torch_intraop_threads": 14,
+      "torch_no_grad": true
+    },
+    "schema_version": 1,
+    "source_language": "vi_VN",
+    "target_language": "en_XX",
+    "tokenizer": {
+      "artifact": "sentencepiece.bpe.model",
+      "artifact_sha256": "cdbd2277deee13a943b702c0131ea9034d00c2288f332ee0c5fea520b07ea936",
+      "class": "transformers.models.mbart.tokenization_mbart.MBartTokenizer",
+      "max_length": 512,
+      "padding": true,
+      "return_tensors": "pt",
+      "src_lang": "vi_VN",
+      "src_lang_id": 66770,
+      "truncation": true
+    }
+  },
+  "translator_config_digest": "8dd4ec4527e94a2e170f50868bcfa65133157f62e582187b0155f5cf09912e48",
+  "translator_identity": {
+    "model_id": "vinai/vinai-translate-vi2en-v2",
+    "model_revision": "ae7baa85da07dbe8e23ac26a9f5ef560c17e2138",
+    "resolver_version": "per-clue-english-resolver-v1",
+    "schema_version": 1,
+    "semantic_artifact_digest": "9bd76cf001c257c5d8d302a9a8bc44618bc3aae164c5011ee069841c8b95dd21",
+    "snapshot_tree_digest": "3aba0698089a748ac3762638594a54f54f88edbc4bcb8e13b4a932ced4ee378c",
+    "software_versions": {
+      "huggingface-hub": "1.15.0",
+      "protobuf": "7.35.1",
+      "safetensors": "0.8.0",
+      "sentencepiece": "0.2.2",
+      "tokenizers": "0.22.2",
+      "torch": "2.12.0",
+      "transformers": "5.14.1"
+    },
+    "tokenizer_sha256": "cdbd2277deee13a943b702c0131ea9034d00c2288f332ee0c5fea520b07ea936",
+    "translator_config_digest": "8dd4ec4527e94a2e170f50868bcfa65133157f62e582187b0155f5cf09912e48",
+    "weight_sha256": "cd3762c85e4c09e84aac3eec2dabcbc2db9160f13ddd806f44ca283e5cb4acd8"
+  },
+  "translator_identity_digest": "c7c8a7ee08eee6725197d306247f31181dcb8e65d20ef755020eacdc7fce9946",
+  "translator_model_artifacts_mutated": false,
+  "translator_snapshot_files": [
+    {
+      "bytes": 1519,
+      "path": ".gitattributes",
+      "sha256": "11ad7efa24975ee4b0c3c3a38ed18737f0658a5f75a0a96787b576a78a023361"
+    },
+    {
+      "bytes": 1411,
+      "path": "config.json",
+      "sha256": "6c54363338965c9372344013821c0d2cc225cd18cb7937d0867e27099bb643fe"
+    },
+    {
+      "bytes": 200,
+      "path": "generation_config.json",
+      "sha256": "94d7c8e64fbffa9466b0d95fa03f2b9d94e0761c91ce5b4cc9e666c2736c3f5a"
+    },
+    {
+      "bytes": 1693231033,
+      "path": "pytorch_model.bin",
+      "sha256": "cd3762c85e4c09e84aac3eec2dabcbc2db9160f13ddd806f44ca283e5cb4acd8"
+    },
+    {
+      "bytes": 1332,
+      "path": "README.md",
+      "sha256": "a86c785e84af5a3d9f2c93200fb82d361d2eb28344995f098c01dd75c38c290f"
+    },
+    {
+      "bytes": 1411795,
+      "path": "sentencepiece.bpe.model",
+      "sha256": "cdbd2277deee13a943b702c0131ea9034d00c2288f332ee0c5fea520b07ea936"
+    }
+  ]
+}
