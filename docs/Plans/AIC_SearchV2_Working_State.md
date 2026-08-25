@@ -4,7 +4,7 @@
 > This document summarizes current state but does not override exact code,
 > pinned Git SHAs, frozen fixture hashes, approved authority, or test evidence.
 
-Last updated: `2026-08-25 09:02:34 +07:00`
+Last updated: `2026-08-25 09:36:56 +07:00`
 
 ## Authority hierarchy
 
@@ -22,11 +22,11 @@ SEARCH_V2_STATUS=IN_PROGRESS
 
 LAST_COMPLETED_PHASE=PHASE_2A
 LAST_SELF_VALIDATED_PHASE=PHASE_2A
-LAST_INDEPENDENTLY_VERIFIED_PHASE=PHASE_1C
+LAST_INDEPENDENTLY_VERIFIED_PHASE=PHASE_2A
 
-CURRENT_ACTIVE_PHASE=PHASE_2A_IMPLEMENTATION_REVIEW
+CURRENT_ACTIVE_PHASE=PHASE_2B_GATE
 NEXT_PLANNED_PHASE=PHASE_2B
-NEXT_ACTION=INDEPENDENT_REVIEW_PHASE_2A_IMPLEMENTATION
+NEXT_ACTION=RESOLVE_PHASE0B_AND_PHASE2B_RUNTIME_PROMOTION_GATES
 
 PHASE_1A_STATUS=VERIFIED
 PHASE_1B_STATUS=VERIFIED
@@ -61,7 +61,7 @@ READY_FOR_PHASE_1C_AUTHORITY_FREEZE=false
 READY_FOR_PHASE_1C_IMPLEMENTATION=false
 READY_FOR_PHASE_2A=false
 
-PHASE_2A_STATUS=IMPLEMENTED_SELF_VALIDATED
+PHASE_2A_STATUS=VERIFIED
 PHASE_2A_AUTHORITY_PACKET=docs/Plans/AIC_SearchV2_Phase2A_Authority_Packet_DRAFT_2026-08-25.md
 PHASE_2A_DECISION_SHEET=docs/Plans/AIC_SearchV2_Phase2A_Human_Decision_Sheet_DRAFT_2026-08-25.md
 PHASE_2A_CANDIDATE_FIXTURES=docs/Plans/AIC_SearchV2_Phase2A_Budget_Fixtures_CANDIDATE_2026-08-25.jsonl
@@ -82,7 +82,7 @@ PHASE_2A_EXECUTABLE=true
 PHASE_2A_IMPLEMENTATION_STARTED=true
 PHASE_2A_IMPLEMENTATION_COMPLETE=true
 PHASE_2A_SELF_VALIDATION_PASS=true
-PHASE_2A_INDEPENDENTLY_VERIFIED=false
+PHASE_2A_INDEPENDENTLY_VERIFIED=true
 READY_FOR_PHASE_2A_AUTHORITY_FREEZE=false
 READY_FOR_PHASE_2A_IMPLEMENTATION=false
 READY_FOR_PHASE_2B=false
@@ -133,6 +133,7 @@ PHASE2A_LOCKED_REVIEW_JSONL_SHA256=33ed9c35e490f232e6b4ad7121ec413e538d8b23b196a
 PHASE2A_LOCKED_PROFILE_DIGEST=035b691e0b4e65f0b9db53217c1fb7d85d92572426ec928996de612ba8167756
 PHASE2A_IMPLEMENTATION_SHA=613cf9c140973985d03c9801a12a0fd3922f737e
 PHASE2A_PROMOTED_FIXTURE_SHA256=1d055110711713af58e9c2d86c6dff6362979a77dca1f5ebb4c30dd974c3e3df
+PHASE2A_INDEPENDENT_REVIEW_REPORT=docs/Reports/AIC_SearchV2_Phase2A_Independent_Review_2026-08-25.md
 ```
 
 The Phase 1B implementation commit has parent `71d720601a2fda92433b31c7dafbe17feb2b426c`. Its authority fixture and promoted fixture have the same Git blob and the same approved SHA-256. The Phase 1C implementation commit has exact parent `4224118ca7143d0cf97fa8080c090eade4f452d2`; its promoted fixture is a deterministic fixed-record expansion and therefore has a new hash.
@@ -147,8 +148,8 @@ The Phase 1B implementation commit has parent `71d720601a2fda92433b31c7dafbe17fe
 | 1C Authority | Capability-intent contract and candidate labels | DONE | Human locked | HUMAN LOCK | HUMAN_LOCKED |
 | 1C Implementation | Capability Intents | DONE | Independent implementation review PASS | GO | VERIFIED |
 | 2A Authority | Execution Budget contract/profile | HUMAN LOCKED | 30/30 decisions + 55/55 rows reviewed | HUMAN LOCK | HUMAN_LOCKED |
-| 2A Implementation | Pure pre-execution planner | DONE | Independent implementation review pending | REVIEW | IMPLEMENTED_SELF_VALIDATED |
-| 2B | Per-Clue Retrieval | NOT STARTED | — | RUNTIME BLOCKED | BLOCKED_BY_2A_REVIEW_AND_RUNTIME_GATES |
+| 2A Implementation | Pure pre-execution planner | DONE | Independent implementation review PASS | REVIEW PASS | VERIFIED |
+| 2B | Per-Clue Retrieval | NOT STARTED | — | RUNTIME BLOCKED | BLOCKED_BY_RUNTIME_GATES |
 | 3 | Candidate/Evidence Bundle | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 | 4 | Video Aggregation/Coarse Temporal | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 | 5 | Within-Video/Rematch | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
@@ -235,8 +236,65 @@ installed` environment warning from `pipelines/run_asr.py`; the suite had zero
 failures. q12 remains upstream-limited, creates no fake clue or plan-level OCR,
 and authorizes zero OCR calls. q22 is the sole `partial` plan because its ASR
 work item is `requested_unavailable` with zero calls; ASR execution is not
-authorized. Phase 2A is self-validated only and has not been independently
-reviewed.
+authorized. At this implementation checkpoint, Phase 2A was self-validated
+only; the separate independent review below is the later authoritative review
+evidence.
+
+## Phase 2A independent implementation review — 2026-08-25
+
+This evidence is independent from the implementation self-validation above.
+The review started from exact checkpoint
+`7b7269b0e430a3d78e5169672a7d22b16fe3b3d9` in the clean LF worktree
+`codex/search-v2-phase2a-review`. It verified the direct four-commit lineage,
+the three frozen authority Git objects, the exact implementation allowlist,
+and the promoted fixture without modifying code, tests, fixtures, authority,
+Phase 1B/1C, or `.gitattributes`.
+
+```text
+INDEPENDENT_IMPLEMENTATION_REVIEW=PASS
+REVIEW_START_SHA=7b7269b0e430a3d78e5169672a7d22b16fe3b3d9
+REVIEWED_IMPLEMENTATION_SHA=613cf9c140973985d03c9801a12a0fd3922f737e
+PHASE2A_INDEPENDENT_REVIEW_REPORT=docs/Reports/AIC_SearchV2_Phase2A_Independent_Review_2026-08-25.md
+
+FROZEN_AUTHORITY_BLOB_AUDIT=PASS — packet 37219bffbe1a1aacff44db0033f6ddfd3bdb1659; decision 3aa4872129cc8ce29a22da576cba0040528ff915; JSONL c655c8bba771fe66d0b85ba201af9486353b15b6
+PROMOTION_AUDIT=PASS — independently reconstructed 56/56 records; semantic and byte match; SHA-256 1d055110711713af58e9c2d86c6dff6362979a77dca1f5ebb4c30dd974c3e3df
+CURRENT_YEAR_REPLAY=PASS — 25/25 queries; 41/41 required clues; 24 complete; 1 partial; 0 raw_only; 0 refused
+SYNTHETIC_CONTRACT_AUDIT=PASS — 30/30 locked edges
+ADVERSARIAL_PROBES=PASS — 17 additional cases; five optional OCR cap classes; six required visual overflow classes
+PROPERTY_PROBES=PASS — 768 generated profiles; 162 monotonic cap pairs
+CANONICAL_DETERMINISM=PASS — independent profile/plan bytes and digests; 800 representative repeats; 10,000-call volume probe
+
+PHASE1A_TESTS=PASS — 37 passed in 0.36s
+PHASE1B_TESTS=PASS — 60 passed in 0.20s
+PHASE1C_TESTS=PASS — 86 passed in 0.65s
+PHASE2A_TARGETED_TESTS=PASS — 110 passed in 11.02s
+FULL_BACKEND_TESTS=PASS — 1687 passed, 7 skipped, 407 subtests passed, 1 warning in 136.94s
+LINT=PASS — ruff check backend scripts pipelines tests
+FORMAT_CHECK=PASS — 262 files already formatted
+DIFF_CHECK=PASS
+
+BLOCKER_COUNT=0
+P0_COUNT=0
+P1_COUNT=0
+P2_COUNT=1
+P2=CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL
+
+PHASE_2A_STATUS=VERIFIED
+PHASE_2A_INDEPENDENTLY_VERIFIED=true
+PHASE_2A_AUTHORITY_INDEPENDENTLY_VERIFIED=false
+READY_FOR_PHASE_2B=false
+READY_FOR_PHASE_2B_RUNTIME_GO=false
+```
+
+The open P2 remains checkout portability only: the exact Git blobs and LF
+review checkout match the frozen hashes, while both Phase 2A JSONL paths have
+unspecified `text`/`eol` attributes and can be materialized with CRLF under the
+default Windows configuration. Production planning does not read either JSONL
+at runtime. The review did not change `.gitattributes`.
+
+Phase 2B remains blocked by the missing exact-current Phase 0B measurement
+authority and missing human-approved P95/RSS ceilings. Passing Phase 2A does
+not resolve or waive either runtime gate.
 
 ## Phase 1B implementation summary
 
@@ -473,7 +531,7 @@ them. The review did not change `.gitattributes`.
 - q12 remains upstream-limited because Phase 1B intentionally emits no clue for source span `[147,269)`; Phase 2A creates no fake clue or plan-level OCR and authorizes zero OCR calls.
 - ASR remains `requested_unavailable`, unexecutable, and authorized for zero calls.
 - Checkout EOL hygiene for hashed JSONL remains an open P2; exact provenance and regression use Git-blob LF bytes.
-- Phase 2A independent implementation review has not run.
+- Phase 2A implementation is independently verified at exact SHA `613cf9c140973985d03c9801a12a0fd3922f737e`; this does not independently verify the human-locked authority itself.
 - Symbolic has a zero current-year positive denominator and remains `UNRESOLVED_NOT_ZERO_ERROR`.
 - Phase 1C remains pure/offline and has no production runtime wiring.
 - Phase 1C implementation has been independently verified at exact SHA `4b14e9fdfe2ec62b23d8455b716b08beccad81d5`; this does not change the separate authority-review flag.
@@ -504,23 +562,44 @@ These are intentional contract boundaries and are not evidence of an implementat
 - Keep the Phase 2A raw baseline unchanged and outside the supplemental per-clue call budget.
 - Never drop required clues; required visual work uses the full frozen arm set atomically, with no dynamic top-k or arm subsetting.
 - Treat OCR as optional clue-bound work and ASR as requested-unavailable until separate execution authority exists.
-- Do not start or wire Phase 2B before independent Phase 2A review and the separate runtime gates pass.
+- Do not start or wire Phase 2B before the separate Phase0B/P95/RSS runtime gates pass.
 
 # Next Agent Handoff
 
 Immediate next action in a new session:
 
-`INDEPENDENT REVIEW PHASE 2A IMPLEMENTATION`
+`RESOLVE PHASE0B AND PHASE2B RUNTIME PROMOTION GATES`
 
-Review exact implementation SHA
-`613cf9c140973985d03c9801a12a0fd3922f737e` against authority content
-`ae1af4def81c6d5170308312ec4c9eeefd5b8ab9`, lock record
-`0847e57c29594faf1b85184a41b334bedd77ab38`, and locked fixture Git blob
-`c655c8bba771fe66d0b85ba201af9486353b15b6`. Do not start Phase 2B. Phase 2B
-remains blocked by the pending independent Phase 2A review and the separate
-Phase0B/P95/RSS runtime gates.
+Create exact-current Phase 0B measurement authority and obtain human-approved
+P95 latency and peak-RSS promotion ceilings. Phase 2A implementation review is
+complete, but Phase 2B remains not ready and must not be implemented or wired
+until both runtime blockers are resolved through a separate human gate.
 
 ## Change log
+
+### 2026-08-25 — Phase 2A independent implementation review
+
+```text
+Review start=7b7269b0e430a3d78e5169672a7d22b16fe3b3d9
+Reviewed authority content=ae1af4def81c6d5170308312ec4c9eeefd5b8ab9
+Reviewed authority lock=0847e57c29594faf1b85184a41b334bedd77ab38
+Reviewed implementation=613cf9c140973985d03c9801a12a0fd3922f737e
+Independent implementation review=PASS
+Report=docs/Reports/AIC_SearchV2_Phase2A_Independent_Review_2026-08-25.md
+Fixture reconstruction=56/56 semantic and byte match
+Current-year replay=25/25 queries; 41/41 required clues
+Synthetic audit=30/30
+Adversarial/property probes=17 additional cases; 768 profiles; 162 monotonic pairs
+Determinism=800 representative repeats; 10,000-call volume probe
+Full backend=1687 passed; 7 skipped; 407 subtests passed; 1 warning
+Phase 2A BLOCKER/P0/P1/P2=0/0/0/1
+State=VERIFIED
+Authority independently verified=false
+Ready for Phase 2B=false
+Ready for Phase 2B runtime GO=false
+Phase 2B runtime blockers=2
+Next=Resolve exact-current Phase0B authority and human-approved P95/RSS ceilings
+```
 
 ### 2026-08-25 — Phase 2A implementation checkpoint
 
