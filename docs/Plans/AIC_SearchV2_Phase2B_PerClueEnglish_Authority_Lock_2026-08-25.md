@@ -1,0 +1,188 @@
+# AIC Search V2 — Phase 2B Per-Clue English Authority Lock
+
+Ngày lock: 2026-08-25
+
+## Human authority boundary
+
+```text
+LOCK_TYPE=HUMAN_AUTHORITY_LOCK
+
+PER_CLUE_ENGLISH_AUTHORITY_LOCKED=true
+LOCKED_BY_HUMAN=true
+LOCK_DATE=2026-08-25
+AUTHORITY_SCOPE=SEARCH_V2_ONLY
+
+SOURCE_HUMAN_REVIEW_SHA=36ce46648e19506116f9a4fc3cb2ccd826969de4
+SOURCE_HUMAN_REVIEW_PARENT_SHA=397e89a40721c70bc9f0d31cc74b543579028afb
+FREEZE_COMMIT_SHA=8b0c6392862f3f4368bc70e201b93791bd94f3f3
+FREEZE_RECORD_PATH=docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_ExactByte_Freeze_2026-08-25.json
+FREEZE_RECORD_GIT_BLOB=e83671d25453f68c0b6f882fc15cf777a72bf731
+FREEZE_RECORD_SHA256=43db27da19e7b928fcdf266bc8beaba1c947288565c033c44761804a152ba963
+FREEZE_RECORD_BYTES=4824
+FREEZE_RECORD_CANONICAL_DIGEST=1d479b2581422c69eccbdcd2a712e96e3829c20264bdd50167b43c746e395823
+FREEZE_BYTE_SOURCE=GIT_OBJECT_BYTES
+
+HUMAN_AUTHORIZATION_TEXT=Approve toàn bộ đề xuất của review.
+HUMAN_AUTHORIZATION_PRESENT=true
+
+CURRENT_YEAR_HUMAN_REVIEW_ROW_COUNT=41
+CURRENT_YEAR_HUMAN_APPROVE_COUNT=19
+CURRENT_YEAR_HUMAN_MODIFY_COUNT=22
+CURRENT_YEAR_HUMAN_REJECT_COUNT=0
+HUMAN_OVERRIDE_COUNT=22
+P2B_EN_POLICY_APPROVED_COUNT=20
+P2B_EN_POLICY_PENDING_COUNT=0
+P2B_EN_POLICY_REJECTED_COUNT=0
+REJECTED_REQUIRED_BINDING_COUNT=0
+SYNTHETIC_CASE_COUNT=24
+
+ORIGINAL_MODEL_BINDING_PRESERVATION=41/41 PASS
+OVERRIDE_SOURCE_BINDING_VALIDATION=22/22 PASS
+OVERRIDE_BINDING_KEY_UNIQUENESS=PASS
+EFFECTIVE_QUERY_EN_HASH_VALIDATION=41/41 PASS
+HUMAN_REVIEWED_BINDING_DIGEST_VALIDATION=41/41 PASS
+SYNTHETIC_EXACT_LINE_PRESERVATION=24/24 PASS
+
+BINDING_KEY=(source_plan_digest,clue_id,clue_excerpt_sha256)
+RESOLUTION_ORDER=EXACT_FROZEN_OVERRIDE_THEN_PINNED_TRANSLATOR_FALLBACK
+FUZZY_CACHE_ALLOWED=false
+NETWORK_TRANSLATION_ALLOWED=false
+REQUIRED_CLUE_FAILURE=FAIL_CLOSED_ENVELOPE_AND_ZERO_SUPPLEMENTAL_VISUAL_CALLS
+OPTIONAL_CLUE_FAILURE=OMIT_ATOMIC_CLUE_VISUAL_SET_AND_ENVELOPE_PARTIAL
+```
+
+Human Lock này chứng nhận chính xác bốn Git-object artifact đã được Human Review
+tại `36ce46648e19506116f9a4fc3cb2ccd826969de4`. Nó không viết lại, normalize,
+pretty-print hoặc sao chép lại 41 bản dịch; exact artifact identities bên dưới là
+semantic authority content. Trường `authority_locked=false` trong freeze record
+là đúng theo lifecycle: freeze commit có trước, Human Lock này là checkpoint kế
+tiếp và đặt authority state thành `HUMAN_LOCKED`.
+
+## Frozen Human-Reviewed artifacts
+
+| Role | Path | Git blob | SHA-256 | Bytes | Extra identity |
+|---|---|---|---|---:|---|
+| Authority Packet | `docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Authority_Packet_HUMAN_REVIEWED_CANDIDATE_2026-08-25.md` | `718f036453c5b053067fddf43a8bc2374a34fe39` | `68e6071f602ef9dff8d3ab38c4bd3ae84842ded1c8a58de7077462faeda2c55d` | 23299 | — |
+| Approved Decision Sheet | `docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Human_Decision_Sheet_APPROVED_2026-08-25.md` | `e3a38321253942727793b3c190264c63fa048812` | `9bb1ded3d6ecfce960df5a489d913d2d1b1295db8455a4ddb40818f5927ea790` | 39272 | — |
+| Human-Reviewed Fixture | `docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Fixtures_HUMAN_REVIEWED_CANDIDATE_2026-08-25.jsonl` | `be13ae1f8005c32dfa70c49a6b73dbe346e1c8d2` | `a97708c0545295a0677fb9fde30f709d995e28c48c1dfc551e4508d97fa0c3b2` | 289674 | 66 records |
+| Human-Reviewed Manifest | `docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Manifest_HUMAN_REVIEWED_CANDIDATE_2026-08-25.json` | `1772d2d504d6f038b83cec984e685f3ec76cc502` | `b7e844b8a6fbc541f665cd61d1ec4f0d0e8dc9c2506ce59b8f8014f929c08908` | 24843 | canonical digest `7e96a4369e6b506c3faff4eec242eb303fcbcc2535d0616ad169ce23a777711a` |
+
+```text
+HUMAN_REVIEWED_AUTHORITY_PACKET_EXACT=true
+APPROVED_DECISION_SHEET_EXACT=true
+HUMAN_REVIEWED_FIXTURE_EXACT=true
+HUMAN_REVIEWED_MANIFEST_EXACT=true
+FROZEN_INPUT_ARTIFACTS_UNCHANGED=true
+FREEZE_RECORD_VALIDATION=PASS
+FREEZE_RECORD_CANONICAL_DIGEST_VALIDATION=PASS
+```
+
+## Exact lineage and separate authorities
+
+```text
+PHASE0B_LOCK_SHA=c7a8838f1b8ec118326b0326df1ce7de4ff1cfcb
+HISTORICAL_INCOMPLETE_DRAFT_SHA=8798cb9b02cfd1cc66aed0f83c5414e7bf0104f8
+Q16_IMPLEMENTATION_SHA=1d0e1b0385434000d7bce3b481479bd3059a5dd6
+Q16_AUTHORITY_LOCK_SHA=66cb623dc85e76a60fb738b79e80880d4b294544
+FORENSIC_CHECKPOINT_SHA=b5d9250a89caf31b3a0de3ae92efb60f500baf1d
+PER_CLUE_ENGLISH_REMEDIATION_SHA=397e89a40721c70bc9f0d31cc74b543579028afb
+PER_CLUE_ENGLISH_HUMAN_REVIEW_SHA=36ce46648e19506116f9a4fc3cb2ccd826969de4
+PER_CLUE_ENGLISH_FREEZE_SHA=8b0c6392862f3f4368bc70e201b93791bd94f3f3
+
+FORENSIC_CLASSIFICATION=CASE_A
+FINGERPRINT_METHOD_DEFECT_PROVEN=true
+PRIMARY_HISTORICAL_CONTENT_UNCHANGED_PROVEN=true
+REAL_PRIMARY_CONTENT_DRIFT_IDENTIFIED=false
+Q16_LOCK_SAFETY_HOLD=false
+Q16_LOCK_SAFE_TO_USE_AS_NEXT_BASE=true
+
+Q16_AUTHORITY_STATUS=HUMAN_LOCKED
+Q16_N_EVENTS=3
+Q16_REQUIRED_FRAME_ID_COUNT=3
+Q16_PHASE1B_SEMANTIC_CLUE_COUNT=3
+Q16_PHASE1B_SEMANTICS_CHANGED=false
+Q16_AUTHORITY_ARTIFACT_SHA256=eb3b328e39bab4fa84a301e20dd4a99721044c06aafa4f9c0f221da65faa386a
+Q16_AUTHORITY_ARTIFACT_CANONICAL_DIGEST=8f16bd451d49fe8020809d50c376711498cf8bb757415c6d56b9063780ac16fe
+```
+
+q16 vẫn là authority riêng cho ba clue `sem-001..sem-003`; English authority
+chỉ bind wording tiếng Anh cho những clue identity đã tồn tại. Không có thay đổi
+q16, Phase 1B, Phase 1C, Phase 2A hoặc Phase 0B trong lock này.
+
+## Translator provenance and future unseen clues
+
+```text
+TRANSLATOR_IMPLEMENTATION_SYMBOL=backend.aic.translate.VinaiTranslator
+TRANSLATOR_MODEL_ID=vinai/vinai-translate-vi2en-v2
+TRANSLATOR_MODEL_REVISION=ae7baa85da07dbe8e23ac26a9f5ef560c17e2138
+TRANSLATOR_SNAPSHOT_DIGEST=3aba0698089a748ac3762638594a54f54f88edbc4bcb8e13b4a932ced4ee378c
+TRANSLATOR_WEIGHT_SHA256=cd3762c85e4c09e84aac3eec2dabcbc2db9160f13ddd806f44ca283e5cb4acd8
+TRANSLATOR_SENTENCEPIECE_SHA256=cdbd2277deee13a943b702c0131ea9034d00c2288f332ee0c5fea520b07ea936
+TRANSLATOR_IDENTITY_DIGEST=c7c8a7ee08eee6725197d306247f31181dcb8e65d20ef755020eacdc7fce9946
+TRANSLATOR_CONFIG_DIGEST=8dd4ec4527e94a2e170f50868bcfa65133157f62e582187b0155f5cf09912e48
+TRANSLATOR_DETERMINISM_EVIDENCE=100/100 PASS REUSED
+TRANSLATION_INFERENCE_EXECUTED=false
+DETERMINISM_PROBE_RERUN=false
+NETWORK_USED=false
+MODEL_DOWNLOADED=false
+```
+
+Với clue R2/R3 chưa thấy: resolver dùng exact source-bound frozen override nếu
+có; nếu không thì dùng exact pinned deterministic translator; nếu cả hai không
+khả dụng thì fail closed theo required/optional clue policy. Determinism không
+đồng nghĩa semantic quality; provenance và review/promotion policy tiếp tục áp
+dụng. Không cho phép fuzzy cache hoặc network translation.
+
+## Invalidation rule
+
+Authority không được silently reuse khi thay đổi bất kỳ identity liên quan nào:
+
+- `source_plan_digest`;
+- `clue_id`;
+- `clue_excerpt_sha256`;
+- exact effective override bytes;
+- translator model revision hoặc model artifacts;
+- tokenizer artifacts;
+- decode config;
+- binding, envelope hoặc resolver schema;
+- freeze-record identity.
+
+Binding bị ảnh hưởng phải qua explicit revalidation/re-review theo D018; không
+được fuzzy-bind sang source khác.
+
+## Implementation and runtime gates
+
+```text
+P95_LATENCY_CEILING_MS=2812
+PEAK_RSS_CEILING_MIB=4891
+
+PER_CLUE_ENGLISH_QUERY_BINDING_UNRESOLVED=false
+PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_STATUS=HUMAN_LOCKED
+READY_FOR_PHASE_2B_IMPLEMENTATION=true
+PHASE_2B_IMPLEMENTATION_STARTED=false
+READY_FOR_PHASE_2B_RUNTIME_GO=false
+PHASE_2B_RUNTIME_PROMOTION_STATUS=NOT_EVALUATED
+PHASE_2B_IMPLEMENTATION_BLOCKER_COUNT=0
+PER_CLUE_ENGLISH_AUTHORITY_BLOCKER_COUNT=0
+
+PRODUCTION_CODE_CHANGED=false
+TEST_CODE_CHANGED=false
+PRODUCTION_DEFAULTS_CHANGED=false
+RANKING_CHANGED=false
+FRONTEND_CHANGED=false
+GITATTRIBUTES_CHANGED=false
+RETRIEVAL_EXECUTED=false
+OCR_EXECUTED=false
+ASR_EXECUTED=false
+
+BLOCKER_COUNT=0
+P0_COUNT=0
+P1_COUNT=0
+P2_COUNT=1
+P2_DETAIL=CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL
+```
+
+Lock này chỉ mở gate bắt đầu Phase 2B implementation ở session mới dựa chính
+xác trên Human Lock checkpoint. Nó không khởi động implementation, không chạy
+retrieval/OCR/ASR, không thay ranking/default và không chứng nhận runtime
+promotion. Runtime promotion vẫn `NOT_EVALUATED` và runtime GO vẫn `false`.

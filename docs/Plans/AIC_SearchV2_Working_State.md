@@ -4,7 +4,7 @@
 > This document summarizes current state but does not override exact code,
 > pinned Git SHAs, frozen fixture hashes, approved authority, or test evidence.
 
-Last updated: `2026-08-25` — Phase 2B per-clue English human-reviewed authority candidate
+Last updated: `2026-08-25` — Phase 2B per-clue English authority exact-byte frozen and human-locked
 
 ## Authority hierarchy
 
@@ -24,9 +24,9 @@ LAST_COMPLETED_PHASE=PHASE_2A
 LAST_SELF_VALIDATED_PHASE=PHASE_2A
 LAST_INDEPENDENTLY_VERIFIED_PHASE=PHASE_2A
 
-CURRENT_ACTIVE_PHASE=PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_FREEZE
-NEXT_PLANNED_PHASE=PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_FREEZE
-NEXT_ACTION=FREEZE_AND_HUMAN_LOCK_PHASE2B_PER_CLUE_ENGLISH_AUTHORITY
+CURRENT_ACTIVE_PHASE=PHASE_2B_IMPLEMENTATION_READY
+NEXT_PLANNED_PHASE=PHASE_2B_IMPLEMENTATION
+NEXT_ACTION=RESTART_PHASE_2B_IMPLEMENTATION_FROM_LATEST_HUMAN_LOCK_CHECKPOINT
 
 PHASE_1A_STATUS=VERIFIED
 PHASE_1B_STATUS=VERIFIED
@@ -85,7 +85,6 @@ PHASE_2A_SELF_VALIDATION_PASS=true
 PHASE_2A_INDEPENDENTLY_VERIFIED=true
 READY_FOR_PHASE_2A_AUTHORITY_FREEZE=false
 READY_FOR_PHASE_2A_IMPLEMENTATION=false
-READY_FOR_PHASE_2B=false
 
 PHASE2A_BLOCKER_COUNT=0
 PHASE2A_P0_COUNT=0
@@ -172,7 +171,7 @@ PHASE2B_RUNTIME_GO_BLOCKED_BY_RESOURCE_CEILINGS=false
 PHASE2B_IMPLEMENTATION_AUTHORITY_BLOCKER_COUNT=0
 PHASE2B_RUNTIME_PROMOTION_STATUS=NOT_EVALUATED
 PHASE_2B_IMPLEMENTATION_STARTED=false
-PHASE_2B_STATUS=BLOCKED_BY_PER_CLUE_ENGLISH_AUTHORITY
+PHASE_2B_STATUS=IMPLEMENTATION_READY
 PRIMARY_WORKTREE_FINGERPRINT_FORENSIC_STATUS=RECONCILED
 PRIMARY_WORKTREE_FINGERPRINT_ROOT_CAUSE=FINGERPRINT_METHOD_DEFECT
 PRIMARY_HISTORICAL_CONTENT_UNCHANGED_PROVEN=true
@@ -192,8 +191,8 @@ BTC_Q16_TRAKE_AUTHORITY_CONTENT_SHA=1d0e1b0385434000d7bce3b481479bd3059a5dd6
 Q16_PHASE1B_SEMANTIC_CLUE_COUNT=3
 Q16_PHASE1B_SEMANTICS_CHANGED=false
 Q16_TRANSLATION_BINDING_CHANGED=false
-PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_STATUS=HUMAN_REVIEWED_AUTHORITY_CANDIDATE
-PER_CLUE_ENGLISH_QUERY_BINDING_UNRESOLVED=true
+PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_STATUS=HUMAN_LOCKED
+PER_CLUE_ENGLISH_QUERY_BINDING_UNRESOLVED=false
 CURRENT_YEAR_CANDIDATE_TRANSLATION_SET_COMPLETE=true
 CURRENT_YEAR_CANDIDATE_TRANSLATION_SET_INCOMPLETE=false
 CURRENT_YEAR_BINDING_ROW_COUNT=41
@@ -210,10 +209,12 @@ TRANSLATION_AUTHORITY_REVIEW_STATUS=HUMAN_REVIEW_COMPLETE
 CURRENT_YEAR_EFFECTIVE_BINDINGS=HUMAN_ACCEPTED_41_OF_41
 MODEL_CANDIDATE_QUALITY_GATE=SUPERSEDED_BY_HUMAN_REVIEW
 TRANSLATION_QUALITY_STATUS=NOT_ASSERTED_AS_MODEL_QUALITY
-PHASE_2B_PER_CLUE_ENGLISH_BLOCKER_COUNT=1
-PHASE_2B_PER_CLUE_ENGLISH_BLOCKERS=PER_CLUE_ENGLISH_AUTHORITY_NOT_EXACT_BYTE_FROZEN_AND_HUMAN_LOCKED
-REMAINING_BLOCKER_COUNT=1
-REMAINING_BLOCKER=PER_CLUE_ENGLISH_AUTHORITY_NOT_EXACT_BYTE_FROZEN_AND_HUMAN_LOCKED
+PHASE_2B_PER_CLUE_ENGLISH_BLOCKER_COUNT=0
+PHASE_2B_PER_CLUE_ENGLISH_BLOCKERS=NONE
+PHASE_2B_IMPLEMENTATION_BLOCKER_COUNT=0
+PER_CLUE_ENGLISH_AUTHORITY_BLOCKER_COUNT=0
+REMAINING_BLOCKER_COUNT=0
+REMAINING_BLOCKER=NONE
 PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_PACKET=docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Authority_Packet_HUMAN_REVIEWED_CANDIDATE_2026-08-25.md
 PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_PACKET_GIT_BLOB=718f036453c5b053067fddf43a8bc2374a34fe39
 PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_PACKET_SHA256=68e6071f602ef9dff8d3ab38c4bd3ae84842ded1c8a58de7077462faeda2c55d
@@ -227,6 +228,10 @@ PHASE_2B_PER_CLUE_ENGLISH_MANIFEST=docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglis
 PHASE_2B_PER_CLUE_ENGLISH_MANIFEST_GIT_BLOB=1772d2d504d6f038b83cec984e685f3ec76cc502
 PHASE_2B_PER_CLUE_ENGLISH_MANIFEST_SHA256=b7e844b8a6fbc541f665cd61d1ec4f0d0e8dc9c2506ce59b8f8014f929c08908
 PHASE_2B_PER_CLUE_ENGLISH_MANIFEST_CANONICAL_DIGEST=7e96a4369e6b506c3faff4eec242eb303fcbcc2535d0616ad169ce23a777711a
+PER_CLUE_ENGLISH_HUMAN_REVIEW_SHA=36ce46648e19506116f9a4fc3cb2ccd826969de4
+PER_CLUE_ENGLISH_FREEZE_RECORD=docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_ExactByte_Freeze_2026-08-25.json
+PER_CLUE_ENGLISH_FREEZE_SHA=8b0c6392862f3f4368bc70e201b93791bd94f3f3
+PER_CLUE_ENGLISH_AUTHORITY_LOCK_RECORD=docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Authority_Lock_2026-08-25.md
 PHASE_2B_PER_CLUE_ENGLISH_TRANSLATOR_IDENTITY_DIGEST=c7c8a7ee08eee6725197d306247f31181dcb8e65d20ef755020eacdc7fce9946
 PHASE_2B_PER_CLUE_ENGLISH_TRANSLATOR_CONFIG_DIGEST=8dd4ec4527e94a2e170f50868bcfa65133157f62e582187b0155f5cf09912e48
 PHASE_2B_PER_CLUE_ENGLISH_CURRENT_YEAR_BINDING_ROWS=41/41
@@ -236,16 +241,23 @@ PHASE_2B_PER_CLUE_ENGLISH_SYNTHETIC_CASES=24
 PHASE_2B_PER_CLUE_ENGLISH_SYNTHETIC_CASES_CHANGED=false
 PHASE_2B_PER_CLUE_ENGLISH_HUMAN_DECISIONS_APPROVED=20/20
 PHASE_2B_PER_CLUE_ENGLISH_HUMAN_DECISIONS_PENDING=0
+HUMAN_OVERRIDE_COUNT=22
+P2B_EN_POLICY_APPROVED_COUNT=20
 PER_CLUE_ENGLISH_HUMAN_APPROVAL_COMPLETE=true
 PHASE_2B_PER_CLUE_ENGLISH_HUMAN_APPROVAL_COMPLETE=true
-PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_LOCKED=false
+PER_CLUE_ENGLISH_AUTHORITY_LOCKED=true
+PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_LOCKED=true
+PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_LOCKED_BY_HUMAN=true
 PHASE_2B_PER_CLUE_ENGLISH_TRANSLATION_QUALITY=NOT_ASSERTED_AS_MODEL_QUALITY
 PHASE_2B_PER_CLUE_ENGLISH_TRANSLATION_QUALITY_GATE=SUPERSEDED_BY_HUMAN_REVIEW
 READY_FOR_PHASE2B_ENGLISH_AUTHORITY_HUMAN_REVIEW=false
-READY_FOR_PER_CLUE_ENGLISH_AUTHORITY_FREEZE=true
-READY_FOR_PHASE_2B=false
-READY_FOR_PHASE_2B_IMPLEMENTATION=false
+READY_FOR_PER_CLUE_ENGLISH_AUTHORITY_FREEZE=false
+FREEZE_COMPLETED=true
+READY_FOR_PHASE_2B=true
+READY_FOR_PHASE_2B_IMPLEMENTATION=true
 READY_FOR_PHASE_2B_RUNTIME_GO=false
+PHASE_2B_RUNTIME_PROMOTION_STATUS=NOT_EVALUATED
+RUNTIME_PROMOTION_STATUS=NOT_EVALUATED
 
 FINAL_INDEPENDENT_AUTHORITY_REVIEW_SKIPPED_BY_HUMAN=true
 ```
@@ -293,7 +305,7 @@ The Phase 1B implementation commit has parent `71d720601a2fda92433b31c7dafbe17fe
 | 2A Authority | Execution Budget contract/profile | HUMAN LOCKED | 30/30 decisions + 55/55 rows reviewed | HUMAN LOCK | HUMAN_LOCKED |
 | 2A Implementation | Pure pre-execution planner | DONE | Independent implementation review PASS | REVIEW PASS | VERIFIED |
 | 0B Measurement | Exact-current raw-core + production-order latency/RSS baseline | DONE | Human review PASS; exact-byte audit PASS | HUMAN LOCK | HUMAN_LOCKED |
-| 2B | Per-Clue Retrieval | NOT STARTED | — | PER-CLUE ENGLISH CANDIDATE 41/41; HUMAN REVIEW/LOCK PENDING; RUNTIME NOT EVALUATED | BLOCKED_BY_PER_CLUE_ENGLISH_AUTHORITY |
+| 2B | Per-Clue Retrieval | NOT STARTED | — | PER-CLUE ENGLISH AUTHORITY HUMAN-LOCKED; IMPLEMENTATION READY; RUNTIME NOT EVALUATED | IMPLEMENTATION_READY |
 | 3 | Candidate/Evidence Bundle | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 | 4 | Video Aggregation/Coarse Temporal | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 | 5 | Within-Video/Rematch | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
@@ -770,7 +782,7 @@ them. The review did not change `.gitattributes`.
 ## Known limitations
 
 - Phase 2A is pure/offline and does not execute retrieval.
-- Phase 2B has not started. Per-Clue English candidate capture is complete 41/41, but all translations and D001-D020 remain pending Human Review and no English authority lock exists; implementation and runtime GO remain false.
+- Phase 2B implementation has not started. Per-Clue English authority is exact-byte frozen and human-locked for 41/41 bindings and D001-D020; implementation may start from the latest lock checkpoint, while runtime promotion remains `NOT_EVALUATED` and runtime GO remains false.
 - Exact-current Phase 0B measurement authority is human-locked at `d5d6859df8a44e1a58fd9d3f4fbcc700a3425d60`; its separate lock record is `docs/Plans/AIC_SearchV2_Phase0B_Authority_Lock_2026-08-25.md`.
 - The human-approved reference-environment P95 ceiling is exactly `2812 ms`; it is not a universal SLO and may not be automatically loosened.
 - The human-approved reference-environment peak RSS ceiling is exactly `4891 MiB` = `5128585216 bytes`; it is not decimal MB and may not be automatically loosened.
@@ -812,23 +824,57 @@ These are intentional contract boundaries and are not evidence of an implementat
 - Treat OCR as optional clue-bound work and ASR as requested-unavailable until separate execution authority exists.
 - Treat only exact Phase 0B authority-content SHA `d5d6859df8a44e1a58fd9d3f4fbcc700a3425d60` and the Git-object identities certified by its lock record as measurement authority; the docs-only lock-record commit does not replace that identity.
 - The BTC q16 amendment is human-locked at content SHA `1d0e1b0385434000d7bce3b481479bd3059a5dd6`; exact current q16 cardinality is 3 and historical 4 remains preserved but superseded.
-- Do not start Phase 2B implementation until the Per-Clue English authority is remediated, human-reviewed and separately frozen; do not runtime-wire, promote defaults, or claim runtime GO before the full locked gate set passes.
+- Start Phase 2B implementation only from the latest exact Per-Clue English Human Lock checkpoint; do not promote defaults or claim runtime GO before post-implementation and runtime-promotion gates pass.
 
 # Next Agent Handoff
 
 Immediate next action in a new session:
 
-`FREEZE_AND_HUMAN_LOCK_PHASE2B_PER_CLUE_ENGLISH_AUTHORITY`
+`RESTART_PHASE_2B_IMPLEMENTATION_FROM_LATEST_HUMAN_LOCK_CHECKPOINT`
 
-Base exactly on the Per-Clue English Human Review commit. Independently verify
-the Human-Reviewed Authority Packet, Approved Decision Sheet, Human-Reviewed
-Fixture and Human-Reviewed Manifest Git-object bytes. Verify 41/41 human-accepted
-bindings, 20/20 approved policies, 22 exact source-bound overrides, preserved
-model provenance and unchanged 24 synthetic contract cases. Then freeze exact
-bytes and create the separate Human Authority Lock. Do not restart Phase 2B
-implementation before that lock. Runtime GO remains false.
+Base exactly on the Per-Clue English Human Authority Lock commit. Reverify the
+Phase 0B Human Lock, Phase 2A authority, q16 Human Lock, fingerprint CASE_A
+checkpoint and this Per-Clue English Human Lock before implementation. The
+implementation gate is open; runtime promotion remains `NOT_EVALUATED` and
+runtime GO remains false.
 
 ## Change log
+
+### 2026-08-25 — Phase 2B per-clue English exact-byte freeze and Human Authority Lock
+
+```text
+Human-reviewed authority content=36ce46648e19506116f9a4fc3cb2ccd826969de4
+Human-reviewed authority parent=397e89a40721c70bc9f0d31cc74b543579028afb
+Freeze commit=8b0c6392862f3f4368bc70e201b93791bd94f3f3
+Freeze record=docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_ExactByte_Freeze_2026-08-25.json
+Freeze record Git blob=e83671d25453f68c0b6f882fc15cf777a72bf731
+Freeze record SHA-256=43db27da19e7b928fcdf266bc8beaba1c947288565c033c44761804a152ba963
+Freeze record bytes=4824
+Freeze record canonical digest=1d479b2581422c69eccbdcd2a712e96e3829c20264bdd50167b43c746e395823
+Authority lock record=docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Authority_Lock_2026-08-25.md
+Freeze byte source=GIT_OBJECT_BYTES
+Human authorization=Approve toàn bộ đề xuất của review.
+Current-year human review rows=41
+APPROVE=19
+MODIFY=22
+REJECT=0
+Rejected required bindings=0
+Exact source-bound overrides=22/22 PASS
+Original model binding preservation=41/41 PASS
+Effective query_en hash validation=41/41 PASS
+Human-reviewed binding digest validation=41/41 PASS
+Policy decisions approved=20/20
+Synthetic exact-line preservation=24/24 PASS
+State=HUMAN_LOCKED
+Per-Clue English query binding unresolved=false
+Ready for Phase 2B implementation=true
+Phase 2B implementation started=false
+Runtime promotion status=NOT_EVALUATED
+Ready for Phase 2B runtime GO=false
+Implementation blockers=0
+P2=CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL
+Next=RESTART_PHASE_2B_IMPLEMENTATION_FROM_LATEST_HUMAN_LOCK_CHECKPOINT
+```
 
 ### 2026-08-25 — Phase 2B per-clue English human-reviewed authority candidate
 
