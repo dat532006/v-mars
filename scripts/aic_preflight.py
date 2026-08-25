@@ -24,7 +24,12 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from backend.aic import official  # noqa: E402
 from backend.aic.corpus import production_shot_ratio  # noqa: E402
-from backend.aic.query_manifest import MANIFEST_SCHEMA, build_query_manifest  # noqa: E402
+from backend.aic.query_manifest import (  # noqa: E402
+    MANIFEST_SCHEMA,
+    REQUIRED_BTC_TRAKE_AUTHORITY_QUERY_IDS,
+    apply_btc_trake_authority_amendments,
+    build_query_manifest,
+)
 from backend.aic.scoring import KISAnswer, QAAnswer, TrakeAnswer  # noqa: E402
 from backend.aic.service import DEFAULT_SO400M_CORPUS_DIR  # noqa: E402
 from backend.aic.submission import export_answers_aic_ranked_csv  # noqa: E402
@@ -58,7 +63,7 @@ def _manifest_check(query_dir: Path, manifest_path: Path) -> tuple[Check, list[d
     if not manifest_path.is_file():
         return Check("official manifest", False, "AIC_OFFICIAL_MANIFEST is missing/not a file"), []
     try:
-        manifest = _jsonl(manifest_path)
+        manifest = apply_btc_trake_authority_amendments(_jsonl(manifest_path))
         current = build_query_manifest(query_dir)
         by_id = {str(row.get("query_id", "")): row for row in manifest}
         current_by_id = {str(row["query_id"]): row for row in current}
@@ -89,6 +94,23 @@ def _manifest_check(query_dir: Path, manifest_path: Path) -> tuple[Check, list[d
                     raise ValueError(f"{query_id}: TRAKE n_events policy is unresolved")
                 if row.get("n_events_status") == "unresolved":
                     raise ValueError(f"{query_id}: TRAKE n_events_status is unresolved")
+                if query_id in REQUIRED_BTC_TRAKE_AUTHORITY_QUERY_IDS:
+                    compared_fields = (
+                        "n_events",
+                        "n_events_status",
+                        "required_frame_id_count",
+                        "n_events_authority_amendment_id",
+                        "n_events_authority_source",
+                        "n_events_authority_received_date",
+                    )
+                    drift = [
+                        field for field in compared_fields if row.get(field) != source.get(field)
+                    ]
+                    if drift:
+                        raise ValueError(
+                            f"{query_id}: effective BTC authority differs from current source "
+                            f"in {drift}"
+                        )
         return Check(
             "official manifest", True, f"{len(manifest)} rows; ids/types/package match"
         ), manifest

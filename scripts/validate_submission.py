@@ -170,7 +170,10 @@ DECODED_FRAME_WARNING = "is a decoded (non-keyframe) frame_id"
 
 
 def load_query_manifest(
-    path: str | Path, *, allow_unresolved: bool = False
+    path: str | Path,
+    *,
+    allow_unresolved: bool = False,
+    authority_path: str | Path | None = None,
 ) -> dict[str, dict[str, Any]]:
     """Load a JSONL query manifest: one ``{query_id, type, n_events?}`` per line.
 
@@ -178,8 +181,12 @@ def load_query_manifest(
     (the number of event moments = the exact frame count each answer must have).
     A duplicate query_id raises.
     """
+    from backend.aic.query_manifest import apply_btc_trake_authority_amendments
+
     manifest: dict[str, dict[str, Any]] = {}
     path = Path(path)
+    loaded_rows: list[tuple[int, dict[str, Any]]] = []
+    seen_query_ids: set[str] = set()
     with path.open(encoding="utf-8") as handle:
         for line_no, line in enumerate(handle, start=1):
             line = line.strip()
@@ -190,23 +197,36 @@ def load_query_manifest(
             qtype = str(data["type"])
             if qtype not in {"kis", "qa", "trake"}:
                 raise ValueError(f"{path}:{line_no}: unknown query type {qtype!r}")
-            if qtype == "trake" and data.get("n_events") is None:
-                status = data.get("n_events_status")
-                if not allow_unresolved or status != "unresolved":
-                    raise ValueError(
-                        f"{path}:{line_no}: trake query {qid!r} has unresolved n_events; "
-                        "official validation must stop until BTC/human resolves it"
-                    )
-            if qid in manifest:
+            if qid in seen_query_ids:
                 raise ValueError(f"{path}:{line_no}: duplicate query_id {qid!r}")
-            manifest[qid] = {
-                "type": qtype,
-                "n_events": data.get("n_events"),
-                "n_events_status": data.get("n_events_status"),
-                "observed_n_events": data.get("observed_n_events"),
-                "context_is_event": data.get("context_is_event") is True,
-                "source_sha256": data.get("source_sha256"),
-            }
+            seen_query_ids.add(qid)
+            loaded_rows.append((line_no, data))
+
+    effective_rows = apply_btc_trake_authority_amendments(
+        [data for _line_no, data in loaded_rows], authority_path=authority_path
+    )
+    for (line_no, _raw), data in zip(loaded_rows, effective_rows, strict=True):
+        qid = str(data["query_id"])
+        qtype = str(data["type"])
+        if qtype == "trake" and data.get("n_events") is None:
+            status = data.get("n_events_status")
+            if not allow_unresolved or status != "unresolved":
+                raise ValueError(
+                    f"{path}:{line_no}: trake query {qid!r} has unresolved n_events; "
+                    "official validation must stop until BTC/human resolves it"
+                )
+        manifest[qid] = {
+            "type": qtype,
+            "n_events": data.get("n_events"),
+            "n_events_status": data.get("n_events_status"),
+            "observed_n_events": data.get("observed_n_events"),
+            "context_is_event": data.get("context_is_event") is True,
+            "source_sha256": data.get("source_sha256"),
+            "required_frame_id_count": data.get("required_frame_id_count"),
+            "n_events_authority_amendment_id": data.get("n_events_authority_amendment_id"),
+            "n_events_authority_source": data.get("n_events_authority_source"),
+            "n_events_authority_received_date": data.get("n_events_authority_received_date"),
+        }
     return manifest
 
 

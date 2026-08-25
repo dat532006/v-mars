@@ -198,7 +198,7 @@ class ImportBtcPackageTests(unittest.TestCase):
 
     def test_context_event_decision_updates_queries_and_manifest_together(self) -> None:
         self._write(
-            "query-p1-16-trake.txt",
+            "query-p2-16-trake.txt",
             "Bối cảnh mở đầu.\nE1: một.\nE2: hai.\nE3: ba.\n",
         )
 
@@ -206,9 +206,9 @@ class ImportBtcPackageTests(unittest.TestCase):
             self._run(
                 None,
                 "--resolve-n-events",
-                "query-p1-16-trake=4",
+                "query-p2-16-trake=4",
                 "--context-is-event",
-                "query-p1-16-trake",
+                "query-p2-16-trake",
             ),
             0,
         )
@@ -225,7 +225,7 @@ class ImportBtcPackageTests(unittest.TestCase):
         translated = build_rows(
             self.source,
             translator=lambda texts: [f"EN::{text.strip()}" for text in texts],
-            context_event_query_ids={"query-p1-16-trake"},
+            context_event_query_ids={"query-p2-16-trake"},
         )[0]
         self.assertEqual(translated["context_en"], "EN::Bối cảnh mở đầu.")
         self.assertEqual(translated["events_en"][0], translated["context_en"])

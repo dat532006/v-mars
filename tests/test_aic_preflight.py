@@ -8,11 +8,27 @@ import pytest
 
 from backend.aic.corpus import Corpus, CorpusRow, save_corpus
 from backend.aic.query_manifest import (
+    apply_btc_trake_authority_amendments,
     build_query_manifest,
     build_query_manifest_from_entries,
     write_query_manifest,
 )
-from scripts.aic_preflight import _corpus_checks, _pack_smoke, _queries_en_check, run_preflight
+from scripts.aic_preflight import (
+    _corpus_checks,
+    _manifest_check,
+    _pack_smoke,
+    _queries_en_check,
+    run_preflight,
+)
+
+Q16_SOURCE = (
+    "Đoạn video bắt đầu bằng ảnh cận đầu một con lân trắng, mũi đỏ, bên cạnh lá cờ "
+    "trắng viền đỏ.\r\n"
+    "E1 Khoảnh khắc đầu tiên xuất hiện đầy đủ hai con rồng vàng đang xoay vòng.\r\n"
+    "E2 Khoảnh khắc đầu tiên con lân hoàn tất cú xoay người trên các thanh trụ "
+    "(thời điểm đâu tiên các chân của lân đặt trên trụ sau khi xoay).\r\n"
+    "E3 Khoảnh khắc đầu tiên dùi chạm vào kẻng đồng múa lân."
+)
 
 
 def _fixture(tmp_path: Path) -> dict:
@@ -179,10 +195,10 @@ def test_preflight_rejects_stale_reviewed_sha_for_the_exact_reason(tmp_path) -> 
     assert "expect-ranked-sha256 does not match" in check.detail.lower()
 
 
-def test_unresolved_q16_remains_red_even_when_three_events_are_observed(tmp_path) -> None:
+def test_unrelated_unresolved_trake_remains_red_when_three_events_are_observed(tmp_path) -> None:
     config = _fixture(tmp_path)
-    q16 = config["query_dir"] / "query-p1-16-trake.txt"
-    q16.write_text("E1: open\nE2: middle\nE3: finish\n", encoding="utf-8")
+    trake_path = config["query_dir"] / "query-p2-16-trake.txt"
+    trake_path.write_text("E1: open\nE2: middle\nE3: finish\n", encoding="utf-8")
     manifest = build_query_manifest(config["query_dir"])
     write_query_manifest(manifest, config["manifest"])
     config["env"]["AIC_EXPECTED_QUERIES"] = "2"
@@ -190,7 +206,7 @@ def test_unresolved_q16_remains_red_even_when_three_events_are_observed(tmp_path
         config["queries"].read_text(encoding="utf-8")
         + json.dumps(
             {
-                "id": "query-p1-16-trake",
+                "id": "query-p2-16-trake",
                 "type": "trake",
                 "query_vi": "events",
                 "query_en": "events",
@@ -204,15 +220,15 @@ def test_unresolved_q16_remains_red_even_when_three_events_are_observed(tmp_path
     manifest_check = next(check for check in checks if check.name == "official manifest")
     assert not manifest_check.ok
     assert "n_events policy is unresolved" in manifest_check.detail
-    q16_row = next(row for row in manifest if row["query_id"] == "query-p1-16-trake")
-    assert q16_row["observed_n_events"] == 3
-    assert q16_row["n_events"] is None
+    trake_row = next(row for row in manifest if row["query_id"] == "query-p2-16-trake")
+    assert trake_row["observed_n_events"] == 3
+    assert trake_row["n_events"] is None
 
 
-def test_resolved_q16_requires_four_translated_event_descriptions(tmp_path) -> None:
+def test_generic_resolved_trake_requires_manifest_translation_width(tmp_path) -> None:
     queries = tmp_path / "queries.jsonl"
     row = {
-        "id": "query-p1-16-trake",
+        "id": "query-p2-16-trake",
         "type": "trake",
         "query_en": "lion dance sequence",
         "events_en": ["dragon", "turn", "gong"],
@@ -220,7 +236,7 @@ def test_resolved_q16_requires_four_translated_event_descriptions(tmp_path) -> N
     queries.write_text(json.dumps(row) + "\n", encoding="utf-8")
     manifest = [
         {
-            "query_id": "query-p1-16-trake",
+            "query_id": "query-p2-16-trake",
             "type": "trake",
             "n_events": 4,
             "context_is_event": True,
@@ -236,11 +252,12 @@ def test_resolved_q16_requires_four_translated_event_descriptions(tmp_path) -> N
     assert _queries_en_check(queries, manifest).ok
 
 
-def test_checked_in_round1_translation_matches_resolved_q16_cardinality() -> None:
-    manifest = [
+def test_checked_in_round1_translation_remains_historical_four_event_evidence() -> None:
+    raw_manifest = [
         json.loads(line)
         for line in Path("data/eval/manifest_r1.jsonl").read_text(encoding="utf-8").splitlines()
     ]
+    manifest = apply_btc_trake_authority_amendments(raw_manifest)
     queries_path = Path("data/eval/queries_p1_vi2en_vinai.jsonl")
     queries = [json.loads(line) for line in queries_path.read_text(encoding="utf-8").splitlines()]
     q16 = next(row for row in queries if row["id"] == "query-p1-16-trake")
@@ -249,7 +266,41 @@ def test_checked_in_round1_translation_matches_resolved_q16_cardinality() -> Non
     assert q16["events_vi"][0] == q16["context_vi"]
     assert q16["events_en"][0] == q16["context_en"]
     assert len(q16["events_vi"]) == len(q16["events_en"]) == 4
-    assert _queries_en_check(queries_path, manifest).ok
+    check = _queries_en_check(queries_path, manifest)
+    assert not check.ok
+    assert "query-p1-16-trake: expected 3, got 4" in check.detail
+
+
+def test_current_q16_preflight_authority_is_resolved_to_three(tmp_path: Path) -> None:
+    query_dir = tmp_path / "queries"
+    query_dir.mkdir()
+    (query_dir / "query-p1-16-trake.txt").write_bytes(Q16_SOURCE.encode("utf-8"))
+    manifest_path = tmp_path / "manifest.jsonl"
+    write_query_manifest(build_query_manifest(query_dir), manifest_path)
+
+    manifest_check, manifest = _manifest_check(query_dir, manifest_path)
+    assert manifest_check.ok, manifest_check.detail
+    q16 = next(row for row in manifest if row["query_id"] == "query-p1-16-trake")
+    assert q16["observed_n_events"] == 3
+    assert q16["n_events"] == 3
+    assert q16["n_events_status"] == "resolved"
+    assert "context_is_event" not in q16
+    assert "unresolved" not in manifest_check.detail.lower()
+
+    queries = tmp_path / "queries.jsonl"
+    queries.write_text(
+        json.dumps(
+            {
+                "id": "query-p1-16-trake",
+                "type": "trake",
+                "query_en": "lion dance events",
+                "events_en": ["dragon", "turn", "gong"],
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    assert _queries_en_check(queries, manifest).ok
 
 
 def test_diagnostic_import_manifest_cannot_authorize_preflight(tmp_path) -> None:

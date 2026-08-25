@@ -29,6 +29,76 @@ def _write(path: Path, rows: list[dict]) -> None:
 
 
 class ManifestTests(unittest.TestCase):
+    def test_checked_in_q16_manifest_is_effectively_authoritative_three(self) -> None:
+        loaded = load_query_manifest(Path("data/eval/manifest_r1.jsonl"))
+        q16 = loaded["query-p1-16-trake"]
+
+        self.assertEqual(q16["n_events"], 3)
+        self.assertEqual(q16["required_frame_id_count"], 3)
+        self.assertEqual(q16["n_events_status"], "resolved")
+        self.assertFalse(q16["context_is_event"])
+        self.assertEqual(q16["n_events_authority_source"], "official_btc_clarification")
+
+    def test_q16_exact_three_frame_ids_pass(self) -> None:
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "q16.csv"
+            _write(
+                path,
+                [
+                    {
+                        "query_id": "query-p1-16-trake",
+                        "rank": 1,
+                        "video_id": "V1",
+                        "frame_id": "10,20,30",
+                    }
+                ],
+            )
+            loaded = load_query_manifest(Path("data/eval/manifest_r1.jsonl"))
+            manifest = {"query-p1-16-trake": loaded["query-p1-16-trake"]}
+
+            result = validate_aic_ranked_csv(str(path), manifest=manifest)
+
+            self.assertTrue(result["valid"], result["errors"])
+
+    def test_q16_four_two_and_zero_frame_ids_are_rejected(self) -> None:
+        loaded = load_query_manifest(Path("data/eval/manifest_r1.jsonl"))
+        manifest = {"query-p1-16-trake": loaded["query-p1-16-trake"]}
+        cases = (("10,20,30,40", "4 frames, expected 3"), ("10,20", "2 frames, expected 3"))
+        with TemporaryDirectory() as tmp:
+            for index, (frame_ids, message) in enumerate(cases):
+                path = Path(tmp) / f"q16-{index}.csv"
+                _write(
+                    path,
+                    [
+                        {
+                            "query_id": "query-p1-16-trake",
+                            "rank": 1,
+                            "video_id": "V1",
+                            "frame_id": frame_ids,
+                        }
+                    ],
+                )
+
+                result = validate_aic_ranked_csv(str(path), manifest=manifest)
+
+                self.assertFalse(result["valid"])
+                self.assertTrue(any(message in error["message"] for error in result["errors"]))
+
+            zero = Path(tmp) / "q16-zero.csv"
+            _write(
+                zero,
+                [
+                    {
+                        "query_id": "query-p1-16-trake",
+                        "rank": 1,
+                        "video_id": "V1",
+                        "frame_id": "",
+                    }
+                ],
+            )
+            result = validate_aic_ranked_csv(str(zero), manifest=manifest)
+            self.assertFalse(result["valid"])
+
     def test_missing_query_is_coverage_error(self) -> None:
         with TemporaryDirectory() as tmp:
             p = Path(tmp) / "s.csv"
