@@ -4,7 +4,7 @@
 > This document summarizes current state but does not override exact code,
 > pinned Git SHAs, frozen fixture hashes, approved authority, or test evidence.
 
-Last updated: `2026-08-25 11:09:18 +07:00`
+Last updated: `2026-08-25 11:23:54 +07:00`
 
 ## Authority hierarchy
 
@@ -24,9 +24,9 @@ LAST_COMPLETED_PHASE=PHASE_2A
 LAST_SELF_VALIDATED_PHASE=PHASE_2A
 LAST_INDEPENDENTLY_VERIFIED_PHASE=PHASE_2A
 
-CURRENT_ACTIVE_PHASE=PHASE_0B_AUTHORITY_FREEZE
+CURRENT_ACTIVE_PHASE=PHASE_2B_IMPLEMENTATION_GATE
 NEXT_PLANNED_PHASE=PHASE_2B
-NEXT_ACTION=FREEZE_AND_HUMAN_LOCK_PHASE0B_MEASUREMENT_AUTHORITY
+NEXT_ACTION=IMPLEMENT_PHASE_2B_PER_CLUE_RETRIEVAL_UNDER_FLAGS
 
 PHASE_1A_STATUS=VERIFIED
 PHASE_1B_STATUS=VERIFIED
@@ -85,7 +85,7 @@ PHASE_2A_SELF_VALIDATION_PASS=true
 PHASE_2A_INDEPENDENTLY_VERIFIED=true
 READY_FOR_PHASE_2A_AUTHORITY_FREEZE=false
 READY_FOR_PHASE_2A_IMPLEMENTATION=false
-READY_FOR_PHASE_2B=false
+READY_FOR_PHASE_2B=true
 
 PHASE2A_BLOCKER_COUNT=0
 PHASE2A_P0_COUNT=0
@@ -94,14 +94,20 @@ PHASE2A_P2_COUNT=1
 PHASE2A_P2=CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL
 
 PHASE0B_MEASUREMENT_BASE_SHA=ec4bdb940190ce4379674520b6b6106c381c6c65
+PHASE0B_MEASUREMENT_CANDIDATE_SHA=056acdcb837ff353d1adb87435462e38f9d6a212
+PHASE0B_HUMAN_REVIEW_SHA=d5d6859df8a44e1a58fd9d3f4fbcc700a3425d60
+PHASE0B_LOCKED_AUTHORITY_CONTENT_SHA=d5d6859df8a44e1a58fd9d3f4fbcc700a3425d60
 PHASE0B_MEASUREMENT_MANIFEST=docs/Plans/AIC_SearchV2_Phase0B_Measurement_Manifest_CANDIDATE_2026-08-25.json
 PHASE0B_ORIGINAL_MEASUREMENT_MANIFEST_SHA256=8755bb810eaa030af16735ab0cdc1877922ab78b106cb41f1a1ef10bc3b0c622
 PHASE0B_ORIGINAL_MEASUREMENT_MANIFEST_CANONICAL_DIGEST=aa17a81c5d7af98908fb9428aa10aed2b59d308e3dafd34c5bd2b9686132bdde
 PHASE0B_MEASUREMENT_MANIFEST_SHA256=27042736862507dbf93f8f72ba26728d49355964ce746d5ec6335336d464c8f0
 PHASE0B_MEASUREMENT_MANIFEST_CANONICAL_DIGEST=be6c9e098ac321d492659c718571ddb72376db591577c35e0bcf00d59607fd6b
+PHASE0B_REVIEWED_MANIFEST_SHA256=27042736862507dbf93f8f72ba26728d49355964ce746d5ec6335336d464c8f0
+PHASE0B_REVIEWED_MANIFEST_CANONICAL_DIGEST=be6c9e098ac321d492659c718571ddb72376db591577c35e0bcf00d59607fd6b
 PHASE0B_AUTHORITY_PACKET=docs/Plans/AIC_SearchV2_Phase0B_Measurement_Authority_Packet_DRAFT_2026-08-25.md
 PHASE0B_BASELINE_REPORT=docs/Reports/AIC_SearchV2_Phase0B_Exact_Current_Baseline_2026-08-25.md
 PHASE0B_HUMAN_DECISION_SHEET=docs/Plans/AIC_SearchV2_Phase0B_Human_Decision_Sheet_DRAFT_2026-08-25.md
+PHASE0B_AUTHORITY_LOCK_RECORD=docs/Plans/AIC_SearchV2_Phase0B_Authority_Lock_2026-08-25.md
 PHASE0B_RUN_DIRECTORY=runs/search_v2_phase0b/20260825T1007_ec4bdb9
 PHASE0B_RUN_ARTIFACT_COUNT=15
 PHASE0B_QUERY_COUNT=25
@@ -137,8 +143,10 @@ PHASE0B_GITATTRIBUTES_CHANGED=false
 
 PHASE0B_MEASUREMENT_RUN_COMPLETE=true
 PHASE0B_MEASUREMENT_REPRODUCIBLE=true
-PHASE0B_MEASUREMENT_AUTHORITY_STATUS=HUMAN_REVIEWED_AUTHORITY_CANDIDATE
-PHASE0B_MEASUREMENT_AUTHORITY_PRESENT=false
+PHASE0B_MEASUREMENT_AUTHORITY_STATUS=HUMAN_LOCKED
+PHASE0B_MEASUREMENT_AUTHORITY_PRESENT=true
+PHASE0B_AUTHORITY_LOCKED=true
+PHASE0B_AUTHORITY_LOCKED_BY_HUMAN=true
 PHASE0B_HUMAN_DECISION_COUNT=25
 PHASE0B_HUMAN_REVIEW_COMPLETE=true
 PHASE0B_HUMAN_APPROVAL_COMPLETE=true
@@ -151,13 +159,21 @@ PEAK_RSS_CEILING_UNIT=MiB
 RSS_HEADROOM_MIB=445.457
 RSS_HEADROOM_PERCENT=10.02
 READY_FOR_PHASE0B_HUMAN_REVIEW=false
-READY_FOR_PHASE0B_AUTHORITY_FREEZE=true
-PHASE2B_RUNTIME_GO_BLOCKED_BY_MEASUREMENT_AUTHORITY=true
+READY_FOR_PHASE0B_AUTHORITY_FREEZE=false
+COLD_POLICY=REFERENCE_ONLY_NO_GATE
+OCR_MEASUREMENT_POLICY=BEFORE_OCR_ENABLED_GO
+PHASE2B_IMPLEMENTATION_POLICY=YES_AFTER_EXPLICIT_LOCK
+PHASE2B_RUNTIME_GATE_POLICY=FULL_GATE_SET
+IDENTITY_INVALIDATION_POLICY=STRICT_IDENTITY_INVALIDATION
+CORPUS_INVALIDATION_POLICY=ANY_CONSUMED_FILE_DRIFT_INVALIDATES
+MACHINE_PORTABILITY_POLICY=SEMANTIC_REPLAY_PLUS_PERFORMANCE_REMEASURE
+PHASE2B_RUNTIME_GO_BLOCKED_BY_MEASUREMENT_AUTHORITY=false
 PHASE2B_RUNTIME_GO_BLOCKED_BY_RESOURCE_CEILINGS=false
-PHASE2B_RUNTIME_BLOCKER_COUNT=1
-PHASE2B_RUNTIME_BLOCKER_1=PHASE0B_HUMAN_REVIEWED_CANDIDATE_NOT_YET_LOCKED
+PHASE2B_IMPLEMENTATION_AUTHORITY_BLOCKER_COUNT=0
+PHASE2B_RUNTIME_PROMOTION_STATUS=NOT_EVALUATED
 PHASE_2B_IMPLEMENTATION_STARTED=false
-READY_FOR_PHASE_2B=false
+READY_FOR_PHASE_2B=true
+READY_FOR_PHASE_2B_IMPLEMENTATION=true
 READY_FOR_PHASE_2B_RUNTIME_GO=false
 
 FINAL_INDEPENDENT_AUTHORITY_REVIEW_SKIPPED_BY_HUMAN=true
@@ -205,8 +221,8 @@ The Phase 1B implementation commit has parent `71d720601a2fda92433b31c7dafbe17fe
 | 1C Implementation | Capability Intents | DONE | Independent implementation review PASS | GO | VERIFIED |
 | 2A Authority | Execution Budget contract/profile | HUMAN LOCKED | 30/30 decisions + 55/55 rows reviewed | HUMAN LOCK | HUMAN_LOCKED |
 | 2A Implementation | Pure pre-execution planner | DONE | Independent implementation review PASS | REVIEW PASS | VERIFIED |
-| 0B Measurement | Exact-current raw-core + production-order latency/RSS baseline | CANDIDATE DONE | Human performance review PASS | FREEZE/LOCK PENDING | HUMAN_REVIEWED_AUTHORITY_CANDIDATE |
-| 2B | Per-Clue Retrieval | NOT STARTED | — | RUNTIME BLOCKED | BLOCKED_BY_RUNTIME_GATES |
+| 0B Measurement | Exact-current raw-core + production-order latency/RSS baseline | DONE | Human review PASS; exact-byte audit PASS | HUMAN LOCK | HUMAN_LOCKED |
+| 2B | Per-Clue Retrieval | NOT STARTED | — | IMPLEMENTATION AUTHORIZED; RUNTIME NOT EVALUATED | READY_FOR_IMPLEMENTATION |
 | 3 | Candidate/Evidence Bundle | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 | 4 | Video Aggregation/Coarse Temporal | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 | 5 | Within-Video/Rematch | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
@@ -234,17 +250,18 @@ optional omission from required-work refusal across the clue and global caps.
 The fixture is frozen Phase 2A planning authority, not quality GT, latency GT,
 or Phase 2B runtime authority.
 
-An exact-current Phase 0B measurement candidate now exists and human
-performance-gate review has approved all 25 decisions plus exact ceilings
-`2812 ms` P95 and `4891 MiB` peak RSS. There is still no Phase 0B human lock;
-that one remaining pre-lock blocker keeps Phase 2B implementation authorization
-and runtime GO false. Three requested master/
+The exact-current Phase 0B measurement authority is now frozen and human-locked
+at authority-content SHA `d5d6859df8a44e1a58fd9d3f4fbcc700a3425d60` by
+`docs/Plans/AIC_SearchV2_Phase0B_Authority_Lock_2026-08-25.md`. All 25 decisions
+and exact ceilings `2812 ms` P95 / `4891 MiB` peak RSS are locked. Phase 2B
+implementation is authorized under flags, while runtime promotion remains
+`NOT_EVALUATED` and runtime GO remains false. Three requested master/
 architecture/gap source documents were pinned byte-for-byte in exact commit
 `0e4a006eac3b9228d25905525bebd1bdf9b3b5a3`; their old base/runtime claims remain
 historical snapshots and do not override current exact code or verified
 authority.
 
-## Phase 0B exact-current measurement candidate — 2026-08-25
+## Phase 0B exact-current measurement authority — 2026-08-25
 
 Measurement ran in an isolated worktree at exact Phase 2A independent-review
 checkpoint `ec4bdb940190ce4379674520b6b6106c381c6c65`. The current-year authority
@@ -317,10 +334,14 @@ are zero. The known P2 checkout EOL hygiene finding remains and Git-blob bytes
 are used for tracked JSONL authority.
 
 ```text
-State=HUMAN_REVIEWED_AUTHORITY_CANDIDATE
+State=HUMAN_LOCKED
 Measurement complete=true
 Measurement reproducible=true
-Authority present=false
+Authority content=d5d6859df8a44e1a58fd9d3f4fbcc700a3425d60
+Authority lock record=docs/Plans/AIC_SearchV2_Phase0B_Authority_Lock_2026-08-25.md
+Authority present=true
+Authority locked=true
+Authority locked by human=true
 Human decisions=P0B-D001..D025 APPROVED
 P95 ceiling=2812 ms
 Peak RSS ceiling=4891 MiB = 5128585216 bytes
@@ -330,12 +351,14 @@ Cold policy=REFERENCE_ONLY_NO_GATE
 OCR measurement policy=BEFORE_OCR_ENABLED_GO
 Phase 2B implementation policy=YES_AFTER_EXPLICIT_LOCK
 Ready for Phase 0B human review=false
-Ready for Phase 0B authority freeze=true
-Ready for Phase 2B=false
+Ready for Phase 0B authority freeze=false
+Ready for Phase 2B=true
+Ready for Phase 2B implementation=true
+Phase 2B implementation started=false
+Phase 2B implementation authority blockers=0
+Phase 2B runtime promotion status=NOT_EVALUATED
 Ready for Phase 2B runtime GO=false
-Phase 2B runtime blockers=1
-Blocker=PHASE0B_HUMAN_REVIEWED_CANDIDATE_NOT_YET_LOCKED
-Next=Freeze and human-lock exact Phase 0B reviewed authority in a new session
+Next=Implement Phase 2B per-clue retrieval under flags in a new session
 ```
 
 ## Phase 2A implementation checkpoint — 2026-08-25
@@ -676,8 +699,8 @@ them. The review did not change `.gitattributes`.
 ## Known limitations
 
 - Phase 2A is pure/offline and does not execute retrieval.
-- Phase 2B has not started.
-- Exact-current Phase 0B measurement authority lock is absent; the reviewed candidate is ready for separate exact-byte freeze.
+- Phase 2B has not started; implementation is authorized under flags, while runtime promotion remains `NOT_EVALUATED`.
+- Exact-current Phase 0B measurement authority is human-locked at `d5d6859df8a44e1a58fd9d3f4fbcc700a3425d60`; its separate lock record is `docs/Plans/AIC_SearchV2_Phase0B_Authority_Lock_2026-08-25.md`.
 - The human-approved reference-environment P95 ceiling is exactly `2812 ms`; it is not a universal SLO and may not be automatically loosened.
 - The human-approved reference-environment peak RSS ceiling is exactly `4891 MiB` = `5128585216 bytes`; it is not decimal MB and may not be automatically loosened.
 - The 4 MiB, 5 videos, 10 s and 120 s values are human policy caps, not measurements.
@@ -716,21 +739,54 @@ These are intentional contract boundaries and are not evidence of an implementat
 - Keep the Phase 2A raw baseline unchanged and outside the supplemental per-clue call budget.
 - Never drop required clues; required visual work uses the full frozen arm set atomically, with no dynamic top-k or arm subsetting.
 - Treat OCR as optional clue-bound work and ASR as requested-unavailable until separate execution authority exists.
-- Do not start or wire Phase 2B before the separate Phase0B/P95/RSS runtime gates pass.
+- Treat only exact Phase 0B authority-content SHA `d5d6859df8a44e1a58fd9d3f4fbcc700a3425d60` and the Git-object identities certified by its lock record as measurement authority; the docs-only lock-record commit does not replace that identity.
+- Phase 2B implementation may start under flags from the exact lock-record commit; do not runtime-wire, promote defaults, or claim runtime GO before the full locked gate set passes.
 
 # Next Agent Handoff
 
 Immediate next action in a new session:
 
-`FREEZE_AND_HUMAN_LOCK_PHASE0B_MEASUREMENT_AUTHORITY`
+`IMPLEMENT_PHASE_2B_PER_CLUE_RETRIEVAL_UNDER_FLAGS`
 
-Base on the exact Phase 0B human-review commit, verify the reviewed packet,
-manifest, decision sheet, baseline report and Working State bytes; create a
-separate Human Authority Lock; set authority-present true; authorize Phase 2B
-implementation only; keep runtime GO false; then stop. The human-approved
-ceilings already exist, but Phase 2B remains not ready until this separate lock.
+Base exactly on the Phase 0B authority-lock commit. Read the Phase 0B lock first,
+then the Phase 2A lock and verified implementation. Implement Phase 2B per-clue
+retrieval under flags, reuse existing visual-arm semantics, reuse T3.2 OCR only
+through the authorized thin adapter, keep ASR unavailable, preserve the raw
+baseline once/query, and keep production defaults unchanged. Self-validate and
+stop for independent implementation review. Runtime GO remains false.
 
 ## Change log
+
+### 2026-08-25 — Phase 0B exact-byte authority freeze and human lock
+
+```text
+Measurement base=ec4bdb940190ce4379674520b6b6106c381c6c65
+Measurement candidate=056acdcb837ff353d1adb87435462e38f9d6a212
+Human-reviewed authority content=d5d6859df8a44e1a58fd9d3f4fbcc700a3425d60
+Authority lock record=docs/Plans/AIC_SearchV2_Phase0B_Authority_Lock_2026-08-25.md
+Reviewed manifest SHA-256=27042736862507dbf93f8f72ba26728d49355964ce746d5ec6335336d464c8f0
+Reviewed authority-core digest=be6c9e098ac321d492659c718571ddb72376db591577c35e0bcf00d59607fd6b
+Run artifacts verified=15/15
+Query/corpus/media/model/effective config=PASS
+D001..D025=APPROVED
+P95 ceiling=2812 ms
+Peak RSS ceiling=4891 MiB = 5128585216 bytes
+Cold policy=REFERENCE_ONLY_NO_GATE
+OCR measurement policy=BEFORE_OCR_ENABLED_GO
+Phase 2B implementation policy=YES_AFTER_EXPLICIT_LOCK
+State=HUMAN_LOCKED
+Authority present=true
+Ready for Phase 0B authority freeze=false
+Ready for Phase 2B=true
+Ready for Phase 2B implementation=true
+Phase 2B implementation started=false
+Phase 2B implementation authority blockers=0
+Phase 2B runtime promotion status=NOT_EVALUATED
+Ready for Phase 2B runtime GO=false
+BLOCKER/P0/P1/P2=0/0/0/1
+P2=CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL
+Next=Implement Phase 2B per-clue retrieval under flags in a new session
+```
 
 ### 2026-08-25 — Phase 0B human performance-gate review complete
 
