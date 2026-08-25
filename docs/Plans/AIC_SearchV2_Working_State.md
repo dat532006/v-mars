@@ -4,7 +4,7 @@
 > This document summarizes current state but does not override exact code,
 > pinned Git SHAs, frozen fixture hashes, approved authority, or test evidence.
 
-Last updated: `2026-08-25` — Phase 2B per-clue English authority draft
+Last updated: `2026-08-25` — BTC q16 TRAKE authority human lock
 
 ## Authority hierarchy
 
@@ -24,9 +24,9 @@ LAST_COMPLETED_PHASE=PHASE_2A
 LAST_SELF_VALIDATED_PHASE=PHASE_2A
 LAST_INDEPENDENTLY_VERIFIED_PHASE=PHASE_2A
 
-CURRENT_ACTIVE_PHASE=BTC_Q16_TRAKE_N_EVENTS_3_AUTHORITY_AMENDMENT_GATE
-NEXT_PLANNED_PHASE=BTC_Q16_TRAKE_N_EVENTS_3_AUTHORITY_AMENDMENT
-NEXT_ACTION=APPLY_AND_LOCK_BTC_Q16_TRAKE_N_EVENTS_3_AUTHORITY_AMENDMENT
+CURRENT_ACTIVE_PHASE=PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_REMEDIATION
+NEXT_PLANNED_PHASE=PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_REMEDIATION
+NEXT_ACTION=REMEDIATE_PHASE2B_PER_CLUE_ENGLISH_CANDIDATE_TRANSLATIONS_41_41
 
 PHASE_1A_STATUS=VERIFIED
 PHASE_1B_STATUS=VERIFIED
@@ -172,14 +172,24 @@ PHASE2B_RUNTIME_GO_BLOCKED_BY_RESOURCE_CEILINGS=false
 PHASE2B_IMPLEMENTATION_AUTHORITY_BLOCKER_COUNT=0
 PHASE2B_RUNTIME_PROMOTION_STATUS=NOT_EVALUATED
 PHASE_2B_IMPLEMENTATION_STARTED=false
-PHASE_2B_STATUS=BLOCKED_BY_BTC_Q16_AMENDMENT_AND_PER_CLUE_ENGLISH_AUTHORITY
+PHASE_2B_STATUS=BLOCKED_BY_PER_CLUE_ENGLISH_AUTHORITY
+BTC_Q16_TRAKE_AUTHORITY_STATUS=HUMAN_LOCKED
 BTC_Q16_TRAKE_N_EVENTS=3
 BTC_Q16_TRAKE_SUBMISSION_FRAME_ID_COUNT=3
-BTC_Q16_TRAKE_AUTHORITY_AMENDMENT_STATUS=REQUIRED_NOT_IMPLEMENTED
+BTC_Q16_TRAKE_REQUIRED_FRAME_ID_COUNT=3
+BTC_Q16_TRAKE_HISTORICAL_ASSUMPTION=4
+BTC_Q16_TRAKE_HISTORICAL_ASSUMPTION_STATUS=SUPERSEDED
+BTC_Q16_TRAKE_AUTHORITY_AMENDMENT_STATUS=HUMAN_LOCKED
+BTC_Q16_TRAKE_AUTHORITY_LOCK_RECORD=docs/Plans/AIC_SearchV2_BTC_Q16_TRAKE_Authority_Lock_2026-08-25.md
+BTC_Q16_TRAKE_AUTHORITY_CONTENT_SHA=1d0e1b0385434000d7bce3b481479bd3059a5dd6
 Q16_PHASE1B_SEMANTIC_CLUE_COUNT=3
+Q16_PHASE1B_SEMANTICS_CHANGED=false
 Q16_TRANSLATION_BINDING_CHANGED=false
 PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_STATUS=AUTHORITY_DRAFT_NEEDS_REMEDIATION
-PHASE_2B_PER_CLUE_ENGLISH_BLOCKERS=BTC_Q16_TRAKE_N_EVENTS_3_AUTHORITY_AMENDMENT_NOT_LOCKED,CURRENT_YEAR_CANDIDATE_TRANSLATION_SET_INCOMPLETE
+PER_CLUE_ENGLISH_QUERY_BINDING_UNRESOLVED=true
+CURRENT_YEAR_CANDIDATE_TRANSLATION_SET_INCOMPLETE=true
+PHASE_2B_PER_CLUE_ENGLISH_BLOCKER_COUNT=1
+PHASE_2B_PER_CLUE_ENGLISH_BLOCKERS=CURRENT_YEAR_CANDIDATE_TRANSLATION_SET_INCOMPLETE
 PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_PACKET=docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Authority_Packet_DRAFT_2026-08-25.md
 PHASE_2B_PER_CLUE_ENGLISH_DECISION_SHEET=docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Human_Decision_Sheet_DRAFT_2026-08-25.md
 PHASE_2B_PER_CLUE_ENGLISH_FIXTURE=docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Fixtures_CANDIDATE_2026-08-25.jsonl
@@ -249,7 +259,7 @@ The Phase 1B implementation commit has parent `71d720601a2fda92433b31c7dafbe17fe
 | 2A Authority | Execution Budget contract/profile | HUMAN LOCKED | 30/30 decisions + 55/55 rows reviewed | HUMAN LOCK | HUMAN_LOCKED |
 | 2A Implementation | Pure pre-execution planner | DONE | Independent implementation review PASS | REVIEW PASS | VERIFIED |
 | 0B Measurement | Exact-current raw-core + production-order latency/RSS baseline | DONE | Human review PASS; exact-byte audit PASS | HUMAN LOCK | HUMAN_LOCKED |
-| 2B | Per-Clue Retrieval | NOT STARTED | — | IMPLEMENTATION AUTHORIZED; RUNTIME NOT EVALUATED | READY_FOR_IMPLEMENTATION |
+| 2B | Per-Clue Retrieval | NOT STARTED | — | PER-CLUE ENGLISH AUTHORITY INCOMPLETE; RUNTIME NOT EVALUATED | BLOCKED_BY_PER_CLUE_ENGLISH_AUTHORITY |
 | 3 | Candidate/Evidence Bundle | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 | 4 | Video Aggregation/Coarse Temporal | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 | 5 | Within-Video/Rematch | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
@@ -726,7 +736,7 @@ them. The review did not change `.gitattributes`.
 ## Known limitations
 
 - Phase 2A is pure/offline and does not execute retrieval.
-- Phase 2B has not started; implementation is authorized under flags, while runtime promotion remains `NOT_EVALUATED`.
+- Phase 2B has not started. Phase0B separately authorized implementation under flags, but the later Per-Clue English authority gate is incomplete; implementation and runtime GO remain false.
 - Exact-current Phase 0B measurement authority is human-locked at `d5d6859df8a44e1a58fd9d3f4fbcc700a3425d60`; its separate lock record is `docs/Plans/AIC_SearchV2_Phase0B_Authority_Lock_2026-08-25.md`.
 - The human-approved reference-environment P95 ceiling is exactly `2812 ms`; it is not a universal SLO and may not be automatically loosened.
 - The human-approved reference-environment peak RSS ceiling is exactly `4891 MiB` = `5128585216 bytes`; it is not decimal MB and may not be automatically loosened.
@@ -767,23 +777,60 @@ These are intentional contract boundaries and are not evidence of an implementat
 - Never drop required clues; required visual work uses the full frozen arm set atomically, with no dynamic top-k or arm subsetting.
 - Treat OCR as optional clue-bound work and ASR as requested-unavailable until separate execution authority exists.
 - Treat only exact Phase 0B authority-content SHA `d5d6859df8a44e1a58fd9d3f4fbcc700a3425d60` and the Git-object identities certified by its lock record as measurement authority; the docs-only lock-record commit does not replace that identity.
-- Phase 2B implementation may start under flags from the exact lock-record commit; do not runtime-wire, promote defaults, or claim runtime GO before the full locked gate set passes.
+- The BTC q16 amendment is human-locked at content SHA `1d0e1b0385434000d7bce3b481479bd3059a5dd6`; exact current q16 cardinality is 3 and historical 4 remains preserved but superseded.
+- Do not start Phase 2B implementation until the Per-Clue English authority is remediated, human-reviewed and separately frozen; do not runtime-wire, promote defaults, or claim runtime GO before the full locked gate set passes.
 
 # Next Agent Handoff
 
 Immediate next action in a new session:
 
-`APPLY_AND_LOCK_BTC_Q16_TRAKE_N_EVENTS_3_AUTHORITY_AMENDMENT`
+`REMEDIATE_PHASE2B_PER_CLUE_ENGLISH_CANDIDATE_TRANSLATIONS_41_41`
 
-Start from this authority-draft commit and apply the newly received BTC authority
-that `query-p1-16-trake` has exactly 3 events and submission must return exactly
-3 frame IDs. Lock that amendment separately without regenerating Per-Clue English
-translations, adding/removing semantic clues, changing q16 translation binding,
-or rewriting Phase1B/1C/2A. Only after that lock may a separately authorized
-remediation populate missing English candidates and open human review/freeze.
-Do not restart Phase 2B implementation. Runtime GO remains false.
+Base exactly on the BTC q16 authority lock commit, verify this lock and the
+historical Per-Clue English draft identity `8798cb9...`, then reuse the already
+pinned VinAI translator and the existing `100/100 PASS` determinism evidence.
+Do not rerun the determinism probe. Capture exactly one authoritative candidate
+translation for each of 41 exact clue identities, preserve raw model output,
+create query English hashes and binding canonical digests, keep quality
+`HUMAN_REVIEW_REQUIRED`, create a superseding English authority candidate, and
+stop for human review. Do not restart Phase 2B implementation. Runtime GO
+remains false.
 
 ## Change log
+
+### 2026-08-25 — BTC q16 TRAKE authority amendment human lock
+
+```text
+Base=8798cb9b02cfd1cc66aed0f83c5414e7bf0104f8
+Implementation/content=1d0e1b0385434000d7bce3b481479bd3059a5dd6
+Authority artifact=data/eval/aic_btc_trake_authority_amendments_v1.json
+Authority artifact Git blob=f2b3dd1d17e991dd7b971ad4535692b8c01def4f
+Authority artifact SHA-256=eb3b328e39bab4fa84a301e20dd4a99721044c06aafa4f9c0f221da65faa386a
+Authority artifact canonical digest=8f16bd451d49fe8020809d50c376711498cf8bb757415c6d56b9063780ac16fe
+Authority lock record=docs/Plans/AIC_SearchV2_BTC_Q16_TRAKE_Authority_Lock_2026-08-25.md
+State=HUMAN_LOCKED
+Authority source=OFFICIAL_BTC_CLARIFICATION
+q16 source events=3
+q16 authoritative n_events=3
+q16 required frame IDs=3
+Historical contest assumption=4 / SUPERSEDED / bytes preserved
+Phase1B semantic clues=3 / unchanged
+Phase1C changed=false
+Phase2A changed=false
+Per-Clue English draft changed=false
+Targeted q16=14 passed
+Freeze/pack/final-validator=102 passed, 10 subtests passed
+Full backend=1701 passed, 7 skipped, 407 subtests passed, 1 existing warning
+Phase 2B implementation started=false
+Ready for Phase 2B=false
+Ready for Phase 2B implementation=false
+Ready for Phase 2B runtime GO=false
+Remaining blocker count=1
+Remaining blocker=CURRENT_YEAR_CANDIDATE_TRANSLATION_SET_INCOMPLETE
+BLOCKER/P0/P1/P2=0/0/0/1
+P2=CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL
+Next=REMEDIATE_PHASE2B_PER_CLUE_ENGLISH_CANDIDATE_TRANSLATIONS_41_41
+```
 
 ### 2026-08-25 — Phase 2B per-clue English authority draft
 
