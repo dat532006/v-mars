@@ -4,7 +4,7 @@
 > This document summarizes current state but does not override exact code,
 > pinned Git SHAs, frozen fixture hashes, approved authority, or test evidence.
 
-Last updated: `2026-08-25` — Phase 2B lease-setup gap self-remediated; independent capacity review required
+Last updated: `2026-08-25` — Phase 2B capacity ownership independently verified; semantic replay and promotion gates pending
 
 ## Authority hierarchy
 
@@ -24,9 +24,9 @@ LAST_COMPLETED_PHASE=PHASE_2A
 LAST_SELF_VALIDATED_PHASE=PHASE_2B
 LAST_INDEPENDENTLY_VERIFIED_PHASE=PHASE_2A
 
-CURRENT_ACTIVE_PHASE=PHASE_2B_LEASE_SETUP_GAP_INDEPENDENT_REVIEW
-NEXT_PLANNED_PHASE=PHASE_2B_LEASE_SETUP_GAP_INDEPENDENT_REVIEW
-NEXT_ACTION=INDEPENDENT_REVIEW_PHASE_2B_LEASE_SETUP_CAPACITY_FIX
+CURRENT_ACTIVE_PHASE=PHASE_2B_SEMANTIC_REPLAY_AND_PROMOTION_PREP
+NEXT_PLANNED_PHASE=PHASE_2B_SEMANTIC_REPLAY_AND_PROMOTION_GATES
+NEXT_ACTION=RUN_PHASE_2B_SEMANTIC_REPLAY_AND_PERFORMANCE_PROMOTION_GATES
 
 PHASE_1A_STATUS=VERIFIED
 PHASE_1B_STATUS=VERIFIED
@@ -171,9 +171,9 @@ PHASE2B_RUNTIME_GO_BLOCKED_BY_RESOURCE_CEILINGS=false
 PHASE2B_IMPLEMENTATION_AUTHORITY_BLOCKER_COUNT=0
 PHASE2B_RUNTIME_PROMOTION_STATUS=NOT_EVALUATED
 PHASE_2B_IMPLEMENTATION_STARTED=true
-PHASE_2B_IMPLEMENTATION_STATUS=LEASE_SETUP_GAP_REMEDIATED_PENDING_INDEPENDENT_REVIEW
-PHASE_2B_STATUS=LEASE_SETUP_GAP_REMEDIATED_PENDING_INDEPENDENT_REVIEW
-PHASE_2B_IMPLEMENTATION_CODE_HEAD=3a39d88ab0e728f78a7a6ff822ecca6a018ca8ec
+PHASE_2B_IMPLEMENTATION_STATUS=INDEPENDENTLY_VERIFIED_PENDING_SEMANTIC_REPLAY_AND_PROMOTION_GATES
+PHASE_2B_STATUS=INDEPENDENTLY_VERIFIED_PENDING_SEMANTIC_REPLAY_AND_PROMOTION_GATES
+PHASE_2B_IMPLEMENTATION_CODE_HEAD=3c78e0fde9f3efbc847464c60213a8cc3b48022e
 PHASE_2B_IMPLEMENTATION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Implementation_2026-08-25.md
 PHASE_2B_REMEDIATION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Remediation_2026-08-25.md
 PHASE_2B_FINAL_P1_REMEDIATION_BASE_SHA=a9e9359255e873df4f23ed026341f589faab7c85
@@ -191,8 +191,11 @@ PHASE_2B_LEASE_SETUP_REMEDIATION_BASE_SHA=7077e5561dac7ae25886ec61b26de7952e37aa
 PHASE_2B_LEASE_SETUP_CODE_HEAD=3c78e0fde9f3efbc847464c60213a8cc3b48022e
 PHASE_2B_LEASE_SETUP_REMEDIATION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Lease_Setup_Gap_Remediation_2026-08-25.md
 PHASE_2B_LEASE_SETUP_SELF_TEST_STATUS=PASS
-PHASE_2B_LEASE_SETUP_INDEPENDENTLY_REVIEWED=false
-PHASE_2B_IMPLEMENTATION_INDEPENDENTLY_REVIEWED=false
+PHASE_2B_LEASE_SETUP_INDEPENDENTLY_REVIEWED=true
+PHASE_2B_LEASE_SETUP_INDEPENDENT_REVIEW_BASE_SHA=caefa38c2f2e140a235aa90011d8a6fedec2f90c
+PHASE_2B_LEASE_SETUP_INDEPENDENT_REVIEW_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Lease_Setup_Gap_Independent_Review_2026-08-25.md
+PHASE_2B_LEASE_SETUP_INDEPENDENT_REVIEW_STATUS=PASS
+PHASE_2B_IMPLEMENTATION_INDEPENDENTLY_REVIEWED=true
 PHASE_2B_INDEPENDENT_REVIEW_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Independent_Review_2026-08-25.md
 PHASE_2B_REMEDIATION_INDEPENDENT_REVIEW_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Remediation_Independent_Review_2026-08-25.md
 PHASE_2B_INDEPENDENT_REVIEW_BLOCKER_COUNT=0
@@ -204,7 +207,7 @@ PHASE_2B_INDEPENDENT_REVIEW_P1_2=UNSERIALIZED_PINNED_TRANSLATOR_FALLBACK
 PHASE_2B_INDEPENDENT_REVIEW_P1_3=AUTHORIZED_OCR_WORK_SILENTLY_VETOED_BY_SECOND_GATE
 PHASE_2B_OPEN_REVIEW_P1_COUNT=0
 PHASE_2B_REMEDIATION_SELF_TEST_STATUS=PASS
-PHASE_2B_REMEDIATION_INDEPENDENTLY_REVIEWED=false
+PHASE_2B_REMEDIATION_INDEPENDENTLY_REVIEWED=true
 PHASE_2B_REMEDIATION_REVIEW_BLOCKER_COUNT=0
 PHASE_2B_REMEDIATION_REVIEW_P0_COUNT=0
 PHASE_2B_REMEDIATION_REVIEW_P1_COUNT=1
@@ -346,7 +349,7 @@ The Phase 1B implementation commit has parent `71d720601a2fda92433b31c7dafbe17fe
 | 2A Authority | Execution Budget contract/profile | HUMAN LOCKED | 30/30 decisions + 55/55 rows reviewed | HUMAN LOCK | HUMAN_LOCKED |
 | 2A Implementation | Pure pre-execution planner | DONE | Independent implementation review PASS | REVIEW PASS | VERIFIED |
 | 0B Measurement | Exact-current raw-core + production-order latency/RSS baseline | DONE | Human review PASS; exact-byte audit PASS | HUMAN LOCK | HUMAN_LOCKED |
-| 2B | Per-Clue Retrieval | LEASE-SETUP GAP SELF-REMEDIATED | New independent capacity review not run; prior review finding remediated in self-validation only | PER-CLUE ENGLISH AUTHORITY HUMAN-LOCKED; RUNTIME PROMOTION NOT EVALUATED | REMEDIATED_PENDING_INDEPENDENT_REVIEW |
+| 2B | Per-Clue Retrieval | CAPACITY OWNERSHIP INDEPENDENTLY VERIFIED | Independent lease/setup, exactly-once, K+3, multi-wave and full-backend review PASS | PER-CLUE ENGLISH AUTHORITY HUMAN-LOCKED; RUNTIME PROMOTION NOT EVALUATED | VERIFIED_PENDING_SEMANTIC_REPLAY_AND_PROMOTION_GATES |
 | 3 | Candidate/Evidence Bundle | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 | 4 | Video Aggregation/Coarse Temporal | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 | 5 | Within-Video/Rematch | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
@@ -823,12 +826,12 @@ them. The review did not change `.gitattributes`.
 ## Known limitations and open review findings
 
 - Phase 2A is pure/offline and does not execute retrieval.
-- Phase 2B runtime remains behind `experimental_search_v2=false`. Final P1 independent review at base `da82966d64e7c35a796f137d9904b747c8e59b68` historically failed because `_invoke_channel` acquired native capacity before constructing the release-once lock. Self-remediation code `3c78e0fde9f3efbc847464c60213a8cc3b48022e` now constructs the complete release owner first and passes the required lifecycle/full-suite gates, but this fix is not independently reviewed. Runtime GO and promotion remain blocked pending the new independent capacity review.
+- Phase 2B runtime remains behind `experimental_search_v2=false`. The historical final P1 review at base `da82966d64e7c35a796f137d9904b747c8e59b68` failed because `_invoke_channel` acquired native capacity before constructing the release-once lock. Code `3c78e0fde9f3efbc847464c60213a8cc3b48022e` now constructs the complete release owner first and is independently verified at review base `caefa38c2f2e140a235aa90011d8a6fedec2f90c`. Runtime GO remains false and promotion remains `NOT_EVALUATED` pending semantic replay and performance gates.
 - Exact-current Phase 0B measurement authority is human-locked at `d5d6859df8a44e1a58fd9d3f4fbcc700a3425d60`; its separate lock record is `docs/Plans/AIC_SearchV2_Phase0B_Authority_Lock_2026-08-25.md`.
 - The human-approved reference-environment P95 ceiling is exactly `2812 ms`; it is not a universal SLO and may not be automatically loosened.
 - The human-approved reference-environment peak RSS ceiling is exactly `4891 MiB` = `5128585216 bytes`; it is not decimal MB and may not be automatically loosened.
 - The 4 MiB, 5 videos, 10 s and 120 s values are human policy caps, not measurements.
-- Independently confirmed historical sub-fixes: `_invoke_channel` releases exactly once across executor constructor failure, submit failure, native completion, native exception, cleanup failure and timeout after lease setup succeeds. Self-remediation additionally proves 12 forced lease-setup failures occur before admission with zero in-flight, explicit setup-before-acquire event order, and mixed pre/post-acquire reconciliation. The new lease-setup proof still requires independent review.
+- Independently verified capacity ownership: `_invoke_channel` builds the release-once owner before admission; 12 forced lease-setup failures make zero admission/native calls; constructor, submit, native completion, native exception, cleanup failure and timeout paths release exactly once; K+3 and multi-wave remain hard-bounded at four in-flight with zero waiting native tasks.
 - Closed by this independent review: pinned translator cold-load/inference is serialized by one worker with one bounded waiter; 41/41 frozen bindings submit zero fallback work.
 - Closed by this independent review: q17 authorized OCR-B executes once at top-K 300 with exact usage, while unavailable/timeout/error/pre-start and q12 paths report exact zero/one-call semantics without false `complete`.
 - The 9,480 ceiling depends on the current corpus maximum of 632 mapped rows per video.
@@ -845,11 +848,11 @@ them. The review did not change `.gitattributes`.
 - Phase 1B implementation has been independently verified at exact SHA `4e443e0a0d7c8f9deedaaaa8a6daff7646f6334f`.
 - Phase 1B final independent authority review was explicitly skipped by human. Phase 1C authority was human-locked without an independent authority review in this action.
 
-The last independent review has one historical open P1. Current self-remediation
-reports zero remaining P1 because release-lease setup now precedes admission,
-but that transition is pending a new independent review and must not be treated
-as independently closed. The remaining bullets are closed findings, intentional
-contract boundaries or separately bounded P2 evidence.
+The prior independent review retains one historical P1 in its own immutable
+record. The current independent review closes that P1 at exact remediation base
+`caefa38c2f2e140a235aa90011d8a6fedec2f90c`; current BLOCKER/P0/P1 are zero.
+The remaining bullets are closed findings, intentional contract boundaries or
+the separately bounded checkout-EOL P2.
 
 ## Locked invariants
 
@@ -878,19 +881,48 @@ contract boundaries or separately bounded P2 evidence.
 
 Immediate next action in a new session:
 
-`INDEPENDENT_REVIEW_PHASE_2B_LEASE_SETUP_CAPACITY_FIX`
+`RUN_PHASE_2B_SEMANTIC_REPLAY_AND_PERFORMANCE_PROMOTION_GATES`
 
-Base exactly on the final remediation HEAD from the handoff containing code/test
-commit `3c78e0fde9f3efbc847464c60213a8cc3b48022e`,
-`docs/Reports/AIC_SearchV2_Phase2B_Lease_Setup_Gap_Remediation_2026-08-25.md`
-and this Working State. Independently inspect/inject every setup boundary around
-lease setup, admission, executor construction, submit, native wrapper and
-cleanup; rerun exactly-once, mixed, K+3, multi-wave, P1-002/P1-003, Phase2B,
-full backend, authority hashes and primary fingerprint. Runtime promotion
-remains `NOT_EVALUATED`; Search V2 remains disabled by default and runtime GO
-remains false.
+Use the exact docs-only independent-review checkpoint from the handoff whose
+parent is `caefa38c2f2e140a235aa90011d8a6fedec2f90c`. Preserve code/test commit
+`3c78e0fde9f3efbc847464c60213a8cc3b48022e`, all frozen authorities, K=4,
+zero waiting native tasks, raw baseline and production defaults. Run semantic
+replay and the separately authorized performance-promotion gates; do not infer
+runtime GO from this implementation review. Search V2 remains disabled by
+default and runtime GO remains false until those gates independently pass.
 
 ## Change log
+
+### 2026-08-25 — Phase 2B capacity ownership independent review PASS
+
+```text
+Review base=caefa38c2f2e140a235aa90011d8a6fedec2f90c
+Code/test commit=3c78e0fde9f3efbc847464c60213a8cc3b48022e
+Report=docs/Reports/AIC_SearchV2_Phase2B_Lease_Setup_Gap_Independent_Review_2026-08-25.md
+Lineage=PASS
+Static owner-before-admission invariant=PASS
+Fallible operations between successful acquire and owner=0
+Lease setup independent probe=PASS; 12 failures; acquire/release/native 0/0/0; max in-flight 0; fresh call PASS
+Executor constructor independent probe=PASS; acquire/release 1/1; fresh call PASS
+Executor submit independent probe=PASS; acquire/release 1/1; cleanup and fresh call PASS
+Exactly-once lifecycle matrix=PASS
+Caller-timeout early release=false; eventual release after native completion=true
+K+3 independent stress=PASS; max in-flight 4; 3 refused; excess submission/queue 0; recovery PASS
+Multi-wave independent stress=PASS; exactly two newly admitted; third refused; recovery PASS
+P1-002/P1-003 focused exact-LF=11 passed
+Targeted lease/capacity exact-LF=9 passed
+Phase2B targeted exact-LF=494 passed, 2 skipped
+Full backend exact-LF=1751 passed, 7 skipped, 407 subtests passed, 1 warning
+Lint/format/diff check=PASS
+Frozen authority Git-blob audit=PASS
+Independent review BLOCKER/P0/P1/P2=0/0/0/1
+P2=CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL
+Implementation state=INDEPENDENTLY_VERIFIED_PENDING_SEMANTIC_REPLAY_AND_PROMOTION_GATES
+Runtime promotion=NOT_EVALUATED
+Ready for Phase 2B runtime GO=false
+Current active phase=PHASE_2B_SEMANTIC_REPLAY_AND_PROMOTION_PREP
+Next=RUN_PHASE_2B_SEMANTIC_REPLAY_AND_PERFORMANCE_PROMOTION_GATES
+```
 
 ### 2026-08-25 — Phase 2B lease-setup gap self-remediation
 
