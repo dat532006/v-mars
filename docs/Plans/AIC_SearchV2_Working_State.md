@@ -4,7 +4,7 @@
 > This document summarizes current state but does not override exact code,
 > pinned Git SHAs, frozen fixture hashes, approved authority, or test evidence.
 
-Last updated: `2026-08-25 02:57:49 +07:00`
+Last updated: `2026-08-25 08:10:38 +07:00`
 
 ## Authority hierarchy
 
@@ -24,9 +24,9 @@ LAST_COMPLETED_PHASE=PHASE_1C
 LAST_SELF_VALIDATED_PHASE=PHASE_1C
 LAST_INDEPENDENTLY_VERIFIED_PHASE=PHASE_1C
 
-CURRENT_ACTIVE_PHASE=PHASE_2A_AUTHORITY_FREEZE
-NEXT_PLANNED_PHASE=PHASE_2A
-NEXT_ACTION=FREEZE_AND_HUMAN_LOCK_PHASE_2A_AUTHORITY
+CURRENT_ACTIVE_PHASE=PHASE_2A_IMPLEMENTATION_GATE
+NEXT_PLANNED_PHASE=PHASE_2A_IMPLEMENTATION
+NEXT_ACTION=IMPLEMENT_PHASE_2A_PURE_OFFLINE
 
 PHASE_1A_STATUS=VERIFIED
 PHASE_1B_STATUS=VERIFIED
@@ -61,19 +61,27 @@ READY_FOR_PHASE_1C_AUTHORITY_FREEZE=false
 READY_FOR_PHASE_1C_IMPLEMENTATION=false
 READY_FOR_PHASE_2A=true
 
-PHASE_2A_STATUS=HUMAN_REVIEWED_AUTHORITY_CANDIDATE
+PHASE_2A_STATUS=HUMAN_LOCKED
 PHASE_2A_AUTHORITY_PACKET=docs/Plans/AIC_SearchV2_Phase2A_Authority_Packet_DRAFT_2026-08-25.md
 PHASE_2A_DECISION_SHEET=docs/Plans/AIC_SearchV2_Phase2A_Human_Decision_Sheet_DRAFT_2026-08-25.md
 PHASE_2A_CANDIDATE_FIXTURES=docs/Plans/AIC_SearchV2_Phase2A_Budget_Fixtures_CANDIDATE_2026-08-25.jsonl
 PHASE_2A_HUMAN_REVIEWED_FIXTURES_SHA256=33ed9c35e490f232e6b4ad7121ec413e538d8b23b196aee97e4b95c0627f8a26
 PHASE_2A_CANDIDATE_PROFILE_ID=P2A-PROFILE-SAFE-CANDIDATE-V1
 PHASE_2A_CANDIDATE_PROFILE_DIGEST=035b691e0b4e65f0b9db53217c1fb7d85d92572426ec928996de612ba8167756
+PHASE_2A_LOCKED_AUTHORITY_CONTENT_SHA=ae1af4def81c6d5170308312ec4c9eeefd5b8ab9
 PHASE_2A_SOURCE_PIN_COMMIT_SHA=0e4a006eac3b9228d25905525bebd1bdf9b3b5a3
+PHASE_2A_LOCKED_PROFILE_ID=P2A-PROFILE-SAFE-CANDIDATE-V1
+PHASE_2A_LOCKED_PROFILE_DIGEST=035b691e0b4e65f0b9db53217c1fb7d85d92572426ec928996de612ba8167756
+PHASE_2A_LOCKED_BUDGET_JSONL_SHA256=33ed9c35e490f232e6b4ad7121ec413e538d8b23b196aee97e4b95c0627f8a26
+PHASE_2A_AUTHORITY_LOCK_RECORD=docs/Plans/AIC_SearchV2_Phase2A_Authority_Lock_2026-08-25.md
 PHASE_2A_HUMAN_REVIEW_COMPLETE=true
-PHASE_2A_AUTHORITY_LOCKED=false
+PHASE_2A_AUTHORITY_LOCKED=true
+PHASE_2A_AUTHORITY_LOCKED_BY_HUMAN=true
+PHASE_2A_AUTHORITY_INDEPENDENTLY_VERIFIED=false
+PHASE_2A_EXECUTABLE=true
 PHASE_2A_IMPLEMENTATION_STARTED=false
-READY_FOR_PHASE_2A_AUTHORITY_FREEZE=true
-READY_FOR_PHASE_2A_IMPLEMENTATION=false
+READY_FOR_PHASE_2A_AUTHORITY_FREEZE=false
+READY_FOR_PHASE_2A_IMPLEMENTATION=true
 
 PHASE2A_BLOCKER_COUNT=0
 PHASE2A_P0_COUNT=0
@@ -126,31 +134,35 @@ The Phase 1B implementation commit has parent `71d720601a2fda92433b31c7dafbe17fe
 | 1B | Lossless Semantic Structurer | DONE | Independent implementation review PASS | GO | VERIFIED |
 | 1C Authority | Capability-intent contract and candidate labels | DONE | Human locked | HUMAN LOCK | HUMAN_LOCKED |
 | 1C Implementation | Capability Intents | DONE | Independent implementation review PASS | GO | VERIFIED |
-| 2A Authority | Execution Budget contract/profile | HUMAN REVIEW DONE | 30/30 decisions + 55/55 rows reviewed | FREEZE/LOCK PENDING | HUMAN_REVIEWED_AUTHORITY_CANDIDATE |
-| 2A Implementation | Pure pre-execution planner | NOT STARTED | — | BLOCKED_BY_AUTHORITY | BLOCKED_BY_SEQUENCE |
-| 2B | Per-Clue Retrieval | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
+| 2A Authority | Execution Budget contract/profile | HUMAN LOCKED | 30/30 decisions + 55/55 rows reviewed | HUMAN LOCK | HUMAN_LOCKED |
+| 2A Implementation | Pure pre-execution planner | NOT STARTED | — | GO / NEXT | NOT_STARTED_NEXT |
+| 2B | Per-Clue Retrieval | NOT STARTED | — | RUNTIME BLOCKED | BLOCKED_BY_SEQUENCE_AND_RUNTIME_GATES |
 | 3 | Candidate/Evidence Bundle | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 | 4 | Video Aggregation/Coarse Temporal | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 | 5 | Within-Video/Rematch | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 
-## Phase 2A human-reviewed authority candidate — 2026-08-25
+## Phase 2A human-locked authority — 2026-08-25
 
-The docs-only human-reviewed candidate approves `execution-budget-schema-v1`,
-`execution-plan-schema-v1` and `execution-planner-v1`. It keeps raw baseline
-outside the supplemental per-clue budget, preserves all required clues, binds
-the exact Phase 1B/1C digests, authorizes the exact current visual arm order,
-treats OCR-B as one optional logical channel and preserves ASR as
-requested-unavailable with zero executable calls.
+The exact human-reviewed content at
+`ae1af4def81c6d5170308312ec4c9eeefd5b8ab9` is frozen and human-locked by
+`docs/Plans/AIC_SearchV2_Phase2A_Authority_Lock_2026-08-25.md`. It approves
+`execution-budget-schema-v1`, `execution-plan-schema-v1` and
+`execution-planner-v1`; keeps raw baseline outside the supplemental per-clue
+budget; preserves all required clues; binds the exact Phase 1B/1C digests;
+authorizes the exact current visual arm order; treats OCR-B as one optional
+logical channel; and preserves ASR as requested-unavailable with zero
+executable calls.
 
 Exact replay over R1_NEW accounted for 25 raw query identities, 24 unique
-semantic queries and 41 required semantic clues. The single candidate profile
+semantic queries and 41 required semantic clues. The single locked profile
 fits all current-year required visual/OCR work; 24 simulations are `complete`
 and q22 is `partial` solely because ASR execution authority is absent. The
 human-reviewed JSONL contains one manifest, 25 current-year simulation rows and
 30 synthetic contract edges. All current-year rows were approved unchanged;
 five synthetic rows (E003 and E018–E021) were modified/approved to distinguish
 optional omission from required-work refusal across the clue and global caps.
-It is not frozen GT or runtime authority.
+The fixture is frozen Phase 2A planning authority, not quality GT, latency GT,
+or Phase 2B runtime authority.
 
 There is no exact-current Phase 0B measurement lock and no human-approved P95
 or RSS ceiling. These facts do not block human review of the pure Phase 2A
@@ -421,15 +433,40 @@ These are intentional contract boundaries and are not evidence of an implementat
 
 Immediate next action in a new session:
 
-`FREEZE AND HUMAN-LOCK PHASE 2A BUDGET AUTHORITY`
+`IMPLEMENT PHASE 2A PURE/OFFLINE`
 
-Verify exact human-review commit and exact Git-blob bytes, freeze the reviewed
-packet/sheet/JSONL content, then create a separate human lock. Only after that
-lock may `READY_FOR_PHASE_2A_IMPLEMENTATION=true` be considered. Do not combine
-implementation with the freeze/lock action. Phase 2B remains blocked by the
-separate Phase0B/P95/RSS gates.
+Base on the exact Phase 2A authority-lock commit, read the lock manifest first,
+and modify only the four paths in its implementation allowlist. Implement only
+profile/input validation, deterministic execution planning, mathematical upper
+bounds, canonicalization/digests, and structured complete/partial/raw-only/
+refused outcomes. Do not execute or wire raw, visual, OCR or ASR retrieval.
+Phase 2B remains blocked by the separate Phase0B/P95/RSS runtime gates.
 
 ## Change log
+
+### 2026-08-25 — Phase 2A exact-byte authority freeze and human lock
+
+```text
+Locked authority content=ae1af4def81c6d5170308312ec4c9eeefd5b8ab9
+Source pin=0e4a006eac3b9228d25905525bebd1bdf9b3b5a3
+Authority packet Git blob=37219bffbe1a1aacff44db0033f6ddfd3bdb1659
+Decision sheet Git blob=3aa4872129cc8ce29a22da576cba0040528ff915
+Budget JSONL Git blob=c655c8bba771fe66d0b85ba201af9486353b15b6
+Budget JSONL SHA-256=33ed9c35e490f232e6b4ad7121ec413e538d8b23b196aee97e4b95c0627f8a26
+Profile=P2A-PROFILE-SAFE-CANDIDATE-V1
+Profile digest=035b691e0b4e65f0b9db53217c1fb7d85d92572426ec928996de612ba8167756
+State=HUMAN_LOCKED
+Human review complete=true
+Authority locked by human=true
+Authority independently verified=false
+Executable=true
+Implementation started=false
+Ready for Phase 2A implementation=true
+Ready for Phase 2B runtime GO=false
+Phase 2A P2=CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL
+Phase 2B runtime blockers=2
+Next=Implement Phase 2A pure/offline in a new session
+```
 
 ### 2026-08-25 — Phase 2A human budget review complete
 
