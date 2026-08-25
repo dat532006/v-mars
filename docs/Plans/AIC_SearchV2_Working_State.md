@@ -4,7 +4,7 @@
 > This document summarizes current state but does not override exact code,
 > pinned Git SHAs, frozen fixture hashes, approved authority, or test evidence.
 
-Last updated: `2026-08-25` — BTC q16 TRAKE authority human lock
+Last updated: `2026-08-25` — primary worktree fingerprint forensic reconciliation
 
 ## Authority hierarchy
 
@@ -173,6 +173,13 @@ PHASE2B_IMPLEMENTATION_AUTHORITY_BLOCKER_COUNT=0
 PHASE2B_RUNTIME_PROMOTION_STATUS=NOT_EVALUATED
 PHASE_2B_IMPLEMENTATION_STARTED=false
 PHASE_2B_STATUS=BLOCKED_BY_PER_CLUE_ENGLISH_AUTHORITY
+PRIMARY_WORKTREE_FINGERPRINT_FORENSIC_STATUS=RECONCILED
+PRIMARY_WORKTREE_FINGERPRINT_ROOT_CAUSE=FINGERPRINT_METHOD_DEFECT
+PRIMARY_HISTORICAL_CONTENT_UNCHANGED_PROVEN=true
+Q16_LOCK_SAFETY_HOLD=false
+Q16_LOCK_SAFE_TO_USE_AS_NEXT_BASE=true
+PRIMARY_WORKTREE_FINGERPRINT_FORENSIC_REPORT=docs/Reports/AIC_SearchV2_Primary_Worktree_Fingerprint_Forensic_2026-08-25.md
+PRIMARY_WORKTREE_FINGERPRINT_V2=c4b2b760c64665421ee810f3e7f4b62b267d923c962f2b0ffcb617edf2813bea
 BTC_Q16_TRAKE_AUTHORITY_STATUS=HUMAN_LOCKED
 BTC_Q16_TRAKE_N_EVENTS=3
 BTC_Q16_TRAKE_SUBMISSION_FRAME_ID_COUNT=3
@@ -190,6 +197,8 @@ PER_CLUE_ENGLISH_QUERY_BINDING_UNRESOLVED=true
 CURRENT_YEAR_CANDIDATE_TRANSLATION_SET_INCOMPLETE=true
 PHASE_2B_PER_CLUE_ENGLISH_BLOCKER_COUNT=1
 PHASE_2B_PER_CLUE_ENGLISH_BLOCKERS=CURRENT_YEAR_CANDIDATE_TRANSLATION_SET_INCOMPLETE
+REMAINING_BLOCKER_COUNT=1
+REMAINING_BLOCKER=CURRENT_YEAR_CANDIDATE_TRANSLATION_SET_INCOMPLETE
 PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_PACKET=docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Authority_Packet_DRAFT_2026-08-25.md
 PHASE_2B_PER_CLUE_ENGLISH_DECISION_SHEET=docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Human_Decision_Sheet_DRAFT_2026-08-25.md
 PHASE_2B_PER_CLUE_ENGLISH_FIXTURE=docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Fixtures_CANDIDATE_2026-08-25.jsonl
@@ -797,6 +806,30 @@ stop for human review. Do not restart Phase 2B implementation. Runtime GO
 remains false.
 
 ## Change log
+
+### 2026-08-25 — primary worktree fingerprint forensic reconciliation
+
+```text
+Forensic base=66cb623dc85e76a60fb738b79e80880d4b294544
+Historical BEFORE fingerprint=2bad3c44f347f0e5d6e7815319502c44ca6e10b145a16302c9c0ffe1e8e6094d
+Historical AFTER fingerprint=c0116cb0239162e98d013ae037057c4fde1380e21062c9dba4f6665d169a3de9
+Root cause=NON_LEAF_SENTINEL_SCHEMA_DRIFT_<MISSING>_TO_MISSING
+Affected non-leaf records=1589
+Semantic path/status/file-content changes=0
+Historical evidence level=A / exact digest-bound payload reconstruction
+Original-method repeats=5/5 stable per serializer
+Canonical V2 repeats=3/3 identical
+Canonical V2 digest=c4b2b760c64665421ee810f3e7f4b62b267d923c962f2b0ffcb617edf2813bea
+Current scan racy paths=0
+Classification=CASE_A
+Primary historical content unchanged proven=true
+q16 safety hold=false
+q16 lock safe as next base=true
+Remaining blocker count=1
+Remaining blocker=CURRENT_YEAR_CANDIDATE_TRANSLATION_SET_INCOMPLETE
+Current active phase=PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_REMEDIATION
+Next=REMEDIATE_PHASE2B_PER_CLUE_ENGLISH_CANDIDATE_TRANSLATIONS_41_41
+```
 
 ### 2026-08-25 — BTC q16 TRAKE authority amendment human lock
 
