@@ -19,7 +19,9 @@ live NMT as opt-in rather than a default.
 
 from __future__ import annotations
 
+import os
 import re
+from pathlib import Path
 
 VINAI = "vinai/vinai-translate-vi2en-v2"
 NLLB = "facebook/nllb-200-distilled-600M"
@@ -50,9 +52,18 @@ class VinaiTranslator:
     access behind a lock.
     """
 
-    def __init__(self, device: str = "auto", beams: int = DEFAULT_BEAMS) -> None:
+    def __init__(
+        self,
+        device: str = "auto",
+        beams: int = DEFAULT_BEAMS,
+        *,
+        model_source: str | Path = VINAI,
+        local_files_only: bool = False,
+    ) -> None:
         self.device = resolve_device(device)
         self.beams = beams
+        self.model_source = os.fspath(model_source)
+        self.local_files_only = local_files_only
         self._tokenizer = None
         self._model = None
         self._start_id: int | None = None
@@ -65,8 +76,19 @@ class VinaiTranslator:
         # Loading the mBART tokenizer needs sentencepiece AND protobuf installed;
         # without them transformers>=5 silently falls back to a TikToken extractor
         # and dies with a confusing "`tiktoken` is required" error.
-        tokenizer = AutoTokenizer.from_pretrained(VINAI, src_lang="vi_VN")
-        model = AutoModelForSeq2SeqLM.from_pretrained(VINAI).to(self.device).eval()
+        tokenizer = AutoTokenizer.from_pretrained(
+            self.model_source,
+            src_lang="vi_VN",
+            local_files_only=self.local_files_only,
+        )
+        model = (
+            AutoModelForSeq2SeqLM.from_pretrained(
+                self.model_source,
+                local_files_only=self.local_files_only,
+            )
+            .to(self.device)
+            .eval()
+        )
         start_id = tokenizer.convert_tokens_to_ids("en_XX")
         if start_id is None or start_id == tokenizer.unk_token_id:
             start_id = tokenizer.lang_code_to_id["en_XX"]  # transformers < 5
