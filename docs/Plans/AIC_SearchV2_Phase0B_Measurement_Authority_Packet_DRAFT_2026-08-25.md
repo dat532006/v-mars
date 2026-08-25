@@ -1,0 +1,169 @@
+# AIC Search V2 — Phase 0B Measurement Authority Packet (DRAFT)
+
+Ngày đo: 2026-08-25
+
+Trạng thái: `HUMAN_REVIEW_PENDING`
+
+Authority hiện diện: `false`
+
+Phạm vi: exact-current legacy baseline measurement; không triển khai Phase 2B.
+
+## Kết luận authority candidate
+
+Measurement candidate hoàn tất và tái lập được trên exact checkpoint `ec4bdb940190ce4379674520b6b6106c381c6c65`: 3 semantic replays × 25 query có cùng hash cho arm1, arm2, arm3, raw RRF và exact production-order; 75/75 warm samples thành công; 225/225 arm calls thành công; không có degraded query. Kết quả production warm là P50 `1356.393 ms`, P95 `2556.1643 ms`; peak RSS của exact process là `4661489664 bytes` (`4445.543 MiB`).
+
+Kết luận này chỉ cho phép chuyển sang human performance-gate review. Nó không đặt ceiling, không tạo Phase 0B human lock, không cho phép Phase 2B và không cho phép runtime GO.
+
+## Lineage và ranh giới
+
+| Authority | SHA | Trạng thái |
+|---|---|---|
+| Phase 2A authority content | `ae1af4def81c6d5170308312ec4c9eeefd5b8ab9` | ancestor đã pin |
+| Phase 2A authority lock | `0847e57c29594faf1b85184a41b334bedd77ab38` | ancestor đã pin |
+| Phase 2A implementation | `613cf9c140973985d03c9801a12a0fd3922f737e` | ancestor đã pin |
+| Phase 2A self-validation | `7b7269b0e430a3d78e5169672a7d22b16fe3b3d9` | ancestor đã pin |
+| Independent review / Phase 0B base | `ec4bdb940190ce4379674520b6b6106c381c6c65` | exact HEAD lúc bắt đầu đo |
+
+- Worktree: `C:/Users/Admin/Code/AI Challenge-search-v2-phase0b-measurement`.
+- Branch: `codex/search-v2-phase0b-measurement`.
+- Tracked tree trước đo: clean.
+- Primary checkout không được dùng làm nơi sửa/commit; ba runtime data directories được nối read-only vào measurement worktree bằng ignored junctions sau khi kiểm tra target nằm dưới primary `data/`.
+- Không đổi production code, test code, Search V2 code, defaults, ranking, frontend hoặc `.gitattributes`.
+
+## Query authority
+
+| Vai trò | Path | Git blob | SHA-256 | Records | Unique |
+|---|---|---|---|---:|---:|
+| Current-year eval authority | `data/eval/benchmark_r1.jsonl` | `38c3f34aaaf9c29ca5a53dee8e21ed2b84df3e75` | `615331ba50d3172ab6a029141441a15bb4c5ba33b7733390b67a285cdb425563` | 25 | 24 |
+| Source manifest | `data/eval/manifest_r1.jsonl` | `0a2835d8b3789ffef068f436dd9ca1b6c448e8f6` | `c71815c61b068fa8873c446f96c7fe080ca895ee9d9280d1b116ef74e0141367` | 25 | 25 IDs |
+| Frozen English companion | `data/eval/queries_p1_vi2en_vinai.jsonl` | `84f7ebc6cca59a86d46aa14fb270227a404c6f69` | `20eee212d55df3d968030eb17fcffa724051093dedbd452fe687062d0170245f` | 25 | 25 IDs |
+
+Source order `n=1..25` được giữ nguyên. `query-p1-8-kis` và `query-p1-14-kis` là duplicate có chủ ý, được chạy riêng và không dedupe. Manifest khai báo upstream source package 25 files với SHA-256 `eb6c364e1292a988b4d77df13f052277abbaaffcbf10523bde51db5243c88069`; physical package không có tại pinned checkout và không phải runtime input. Consumed runtime query inputs là benchmark và English companion ở bảng trên.
+
+## Corpus và artifact identity
+
+Full per-file identity nằm tại `runs/search_v2_phase0b/20260825T1007_ec4bdb9/input_identity_manifest.json`, SHA-256 `f603024b033aca77b905a55116b39b525c537b63d7500b5aa8cb01dc89481f46`, `341500 bytes`.
+
+| Path | Bytes | SHA-256 | Vai trò |
+|---|---:|---|---|
+| `data/aic_corpus/features.npy` | 363153536 | `b906a7ecf47c42ca3fb725bde5b4dfdc2f6d79140e90ba102c639c2fb17fb933` | arm1 CLIP features |
+| `data/aic_corpus/rows.jsonl` | 21213345 | `debaed2ab0c2d30e2b59dee63bd9bc6a9d9373946ac1f17b711026dbf2170f4c` | arm1 row identity |
+| `data/aic_corpus/meta.json` | 321 | `7de7d256c48557648fc1597e7cf3ad55e16f77c10c650a41b8d4d0408b43ba3a` | arm1 integrity metadata |
+| `data/aic_corpus/objects.jsonl` | 15417436 | `67d17af839460bd75ff82e2ac879c3e11f05ab970ad84eea5d9940007feb28d5` | arm1 object index |
+| `data/aic_corpus/objects.meta.json` | 133 | `06e90b6819e51750eaa52d7ac248f649bdc351b964339131966a2cabd981669d` | object integrity metadata |
+| `data/aic_corpus_so400m_reshot/features.npy` | 817095296 | `34c698e0ed4f9eb8374bd305a984e4661d6778134fe7e153d325c4cfcac9686f` | arm2/3 SigLIP2 features |
+| `data/aic_corpus_so400m_reshot/rows.jsonl` | 21213880 | `0604b3bf5d414860688dbee7a6396eef850b9182e2048fc6090a45aa3fc74532` | arm2/3 row identity |
+| `data/aic_corpus_so400m_reshot/meta.json` | 424 | `3f6394dd5dc1a5965579b5781efee055764caa21555d42efc7605fb19533c12a` | arm2/3 integrity metadata |
+
+Corpus tree digest: `aae11fceaffb905cc8faa6e8cb24502d4f8e595739ce232f8cbe41bbf541aa37` over 8 files / `1238094371 bytes`. Production decoration cũng đọc 873 media-metadata files / `1952990 bytes`; tree digest `637f32c8a79cb156d87d545cef8f23ba37e2f5a84dccbd116b540bd92941fcb5`. Exact path/hash/size của từng file nằm trong full identity artifact.
+
+## Model và effective config
+
+| Arm | Query | Encoder/model | Corpus | Chunking | Lexical/object |
+|---|---|---|---|---|---|
+| arm1 | frozen English | `ViT-B-32-quickgelu/openai` | `data/aic_corpus` | `off` | vector-text + object index |
+| arm2 | frozen English | `google/siglip2-so400m-patch14-384` | `data/aic_corpus_so400m_reshot` | `off` | vector-text, no object index |
+| arm3 | raw Vietnamese | same SigLIP2 instance | same SO400M corpus | `mean` | Vietnamese lexical text |
+
+- OpenCLIP snapshot revision `a6f597a30f7b82c51704746581f9a4e41421e878`; 12 files / `1820629592 bytes`; tree digest `7b48330d9998011b967fe9cdb690e2e2d540946ad5ef21c06694543c16f37ec9`; selected safetensors SHA-256 `e6d1bd7789aa45192b3bf90570a789b478bae1b74ebcce7eddd908e83a2b7c31`.
+- SigLIP2 snapshot revision `e8e487298228002f3d8a82e0cd5c8ea9c567f57f`; 9 files / `4582800818 bytes`; tree digest `591e37a1150eeecb86c04de073d65c89534b60b980fc7f6abd5805c228f8d00b`; weight SHA-256 `9f4f4a49f908ef0c979bce8ff5a5c0e88882dc6c5dc4304387cbbd152558e2c2`.
+- Candidate pool `3000/arm`; each arm trả 100; RRF `k=3`, `top=100`; production `diversify_by_shot=true`; center suggestion band `rank<=5`; `max_slots_per_video=null`.
+- Full-query legacy control cố ý gọi KIS-like three-arm route cho cả 25 source records, kể cả q16 TRAKE control, đúng path của current full-query baseline; task-aware TRAKE không thuộc Phase 0B raw-core authority này.
+- `experimental_search_v2=false`, `experimental_ocr=false`, `ASR=false`. `OCR_INCREMENTAL_RUNTIME_COST=NOT_MEASURED`.
+- Không inject Phase 2A 10-second timeout; current legacy path không có request timeout tương đương.
+
+## Environment authority
+
+- Windows 11 build 26200, AMD64; Intel Core Ultra 5 125H, 14 physical / 18 logical cores; RAM `33945935872 bytes`.
+- Intel Arc Graphics driver `32.0.101.8243`; Torch `2.12.0` CPU-only, CUDA unavailable. GPU/VRAM không phải authority.
+- Python `3.14.2`; NumPy `2.4.5`; OpenCLIP `3.3.0`; Transformers `5.14.1`; psutil `7.2.2`; FastAPI `0.136.1`; Pydantic `2.13.4`.
+- `HF_HOME=D:/hf-cache`; `AIC_DIVERSIFY`, `AIC_OFFICIAL_CORPUS`, `AIC_CENTER_MAX_RANK`, `AIC_MAPPED_ONLY`, `OMP_NUM_THREADS`, `MKL_NUM_THREADS`, `PYTHONHASHSEED` đều unset. Effective values do code defaults quyết định.
+- Windows power scheme: Balanced.
+
+## Harness và commands
+
+External harness: `C:/Users/Admin/AppData/Local/Temp/aic_search_v2_phase0b_ec4bdb9_20260825T1007/phase0b_measure.py`, `35050 bytes`, SHA-256 `ce2646e3a0aef75258a68dee850401882ae0956cc441afe40a802cf80cd55f7b`. Harness chỉ orchestration, `perf_counter_ns`, RSS sampling, semantic serialization và artifact writing; không chứa retrieval/ranking logic. Một route invocation gọi chính xác một `AicSearchService.search`, rồi harness thu arm outputs/raw RRF từ return value của cùng invocation và production order từ `AicSearchResponse`.
+
+Warm/raw/prod replay command (phải dùng output directory mới):
+
+```powershell
+$env:PYTHONUTF8='1'
+$env:PYTHONDONTWRITEBYTECODE='1'
+& 'C:\Users\Admin\Code\AI Challenge\.venv\Scripts\python.exe' 'C:\Users\Admin\AppData\Local\Temp\aic_search_v2_phase0b_ec4bdb9_20260825T1007\phase0b_measure.py' warm-run --worktree 'C:\Users\Admin\Code\AI Challenge-search-v2-phase0b-measurement' --measured-passes 3 --rss-interval-ms 50 --output-dir '<NEW_UNIQUE_OUTPUT_DIR>'
+```
+
+Cold trial command, chạy ba process tuần tự với `<TRIAL>=1..3` và output mới:
+
+```powershell
+$env:PYTHONUTF8='1'
+$env:PYTHONDONTWRITEBYTECODE='1'
+& 'C:\Users\Admin\Code\AI Challenge\.venv\Scripts\python.exe' 'C:\Users\Admin\AppData\Local\Temp\aic_search_v2_phase0b_ec4bdb9_20260825T1007\phase0b_measure.py' cold-trial --worktree 'C:\Users\Admin\Code\AI Challenge-search-v2-phase0b-measurement' --trial <TRIAL> --sentinel-ordinal 1 --rss-interval-ms 50 --output '<NEW_TRIAL_JSON>' --rss-output '<NEW_TRIAL_RSS_JSONL>'
+```
+
+## Measurement protocol
+
+- Clock: `time.perf_counter_ns`.
+- Cold: 3 fresh OS processes, q1 sentinel, trước runtime import và trước service/model/corpus/index/process cache; không xóa OS page cache.
+- Warm: cùng một process, đúng một complete 25-query warm-up pass; tiếp theo 3 measured passes × 25 = 75 samples; source order cố định.
+- Production duration boundary: ngay trước gọi `backend.api.aic_routes.aic_search` đến khi trả final ordered/decorated response.
+- Raw arm/RRF và production order đến từ cùng một retrieval invocation/query; không chạy retrieval lặp để tạo các family.
+- Percentile: nearest-rank. Không loại outlier, không retry, không bỏ failed sample; thực tế không có failure.
+- RSS: `psutil.Process(pid).memory_info().rss` trên đúng process route/harness, interval 50 ms, từ startup qua load/warm-up/measured run.
+
+## Semantic ranking hash contract
+
+Mỗi family là mảng records theo frozen query order và rank, mỗi record chỉ gồm `query_id`, `query_ordinal`, `rank`, `video_id`, `frame_idx`. Serialize canonical UTF-8 JSON với object keys sorted, compact separators, không trailing newline; hash SHA-256. Latency, RSS, timestamp, path, debug, score và warning không tham gia semantic hash.
+
+| Family | Pass 1 | Pass 2 | Pass 3 | Reproducible |
+|---|---|---|---|---|
+| arm1 | `3ea3b6210f2bec55716667162840e5fea25a850328ebb082952d464a8239f8c5` | same | same | yes |
+| arm2 | `ee5bc3cf9bbd1de17417ce0f61d57ce47d23110656ed7684317bf08512756f9b` | same | same | yes |
+| arm3 | `b4bcd7beb02e82bf918f3a8a42406165a2c7a0e9b9dbb2edd04eabccdb863f7b` | same | same | yes |
+| raw RRF | `5f976eb8fd6a2ef43eb22f9d60625d80b7e6eeb943dc5fb5a29bb9bbff7777a4` | same | same | yes |
+| production order | `f61a3a6cc04908d1fbef32e613144e639abcacbe0fefe9f6b128e05cc675b711` | same | same | yes |
+
+Warm-up hashes cũng khớp measured pass 1. Independent artifact hash recompute PASS; independent `diversify_by_shot` recompute khớp production response 25/25. Production decorator đổi order ở 23/25 queries, 1607/2500 rank positions; vì vậy raw RRF không được dùng thay production order.
+
+## Latency, coverage và RSS
+
+| Layer | Samples | Min ms | P50 ms | P95 ms | Max ms |
+|---|---:|---:|---:|---:|---:|
+| Exact production route | 75 | 900.8568 | 1356.3930 | 2556.1643 | 3685.9931 |
+| arm1 | 75 | 72.0190 | 97.1915 | 161.3848 | 364.4083 |
+| arm2 | 75 | 336.9658 | 400.5044 | 626.5372 | 1929.9388 |
+| arm3 | 75 | 362.3090 | 775.6802 | 1717.1397 | 2823.0551 |
+
+Candidate counts min/median/max đều `100/100/100` cho arm1, arm2, arm3, raw RRF và production order. Coverage: 25/25 source queries trong mỗi pass; 225/225 measured arm calls OK; 0 degraded, 0 failure.
+
+Cold production durations: `98477.5023`, `30122.1542`, `30663.5836 ms`; semantic outputs giống nhau; peak RSS lần lượt `4647276544`, `4656693248`, `4658151424 bytes`. Cold được báo riêng và không tham gia warm P95.
+
+Warm RSS points: before load `28639232`; after first complete route/load `4629774336`; after warm-up `4649451520`; after run `4650479616`; measured warm peak `4661489664 bytes` (`4445.543 MiB`). Có 1766 measured-phase samples và 2772 samples toàn process.
+
+## Raw artifacts
+
+Run directory duy nhất: `runs/search_v2_phase0b/20260825T1007_ec4bdb9/`. Các files không được overwrite và hiện không tracked. Authority candidate không gọi run directory là immutable seal; thay vào đó manifest candidate pin chính xác 15 artifact paths, SHA-256, bytes và semantic role. Muốn tái tạo phải dùng output directory mới.
+
+Manifest candidate: `docs/Plans/AIC_SearchV2_Phase0B_Measurement_Manifest_CANDIDATE_2026-08-25.json`, SHA-256 `8755bb810eaa030af16735ab0cdc1877922ab78b106cb41f1a1ef10bc3b0c622`, canonical authority-core digest `aa17a81c5d7af98908fb9428aa10aed2b59d308e3dafd34c5bd2b9686132bdde`.
+
+## Warnings, deviations và severity
+
+Canonical warnings: `OCR_INCREMENTAL_COST_NOT_MEASURED`, `GPU_MEMORY_NOT_AUTHORITATIVE`. Protocol deviations: none.
+
+Trong lúc resolve cached Hugging Face models, library phát warning về unauthenticated Hub requests và CLIP token IDs; model snapshots/weights được load thành công và exact identities đã được pin. Đây là prose observation, không phải canonical warning hay failure.
+
+- BLOCKER: 0.
+- P0: 0.
+- P1: 0.
+- P2: 1 — `CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL`. Git-blob bytes là authority cho tracked JSONL; không sửa `.gitattributes` trong session này.
+- Relevant tests: `152 passed in 49.17s`.
+
+## Human decisions và Phase 2B implications
+
+P0B-D001..D025 đều `HUMAN_STATUS=PENDING`; xem decision sheet. P95/RSS ceilings vẫn `PENDING_HUMAN_DECISION`. Candidate options chỉ là phép tính từ observed P95/peak RSS, không phải approval.
+
+Hai blocker còn lại cho Phase 2B/runtime promotion:
+
+1. `PHASE0B_MEASUREMENT_CANDIDATE_COMPLETE_BUT_NOT_HUMAN_LOCKED`.
+2. `NO_HUMAN_APPROVED_P95_RSS_CEILINGS`.
+
+`READY_FOR_PHASE0B_HUMAN_REVIEW=true`; `READY_FOR_PHASE_2B=false`; `READY_FOR_PHASE_2B_RUNTIME_GO=false`. Ngay cả khi human lock Phase 0B sau này, runtime GO vẫn phải chờ Phase 2B được triển khai riêng, independent review và benchmark dưới ceilings được duyệt.

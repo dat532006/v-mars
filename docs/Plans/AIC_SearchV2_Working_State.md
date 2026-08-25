@@ -4,7 +4,7 @@
 > This document summarizes current state but does not override exact code,
 > pinned Git SHAs, frozen fixture hashes, approved authority, or test evidence.
 
-Last updated: `2026-08-25 09:36:56 +07:00`
+Last updated: `2026-08-25 10:31:00 +07:00`
 
 ## Authority hierarchy
 
@@ -24,9 +24,9 @@ LAST_COMPLETED_PHASE=PHASE_2A
 LAST_SELF_VALIDATED_PHASE=PHASE_2A
 LAST_INDEPENDENTLY_VERIFIED_PHASE=PHASE_2A
 
-CURRENT_ACTIVE_PHASE=PHASE_2B_GATE
+CURRENT_ACTIVE_PHASE=PHASE_0B_MEASUREMENT_REVIEW
 NEXT_PLANNED_PHASE=PHASE_2B
-NEXT_ACTION=RESOLVE_PHASE0B_AND_PHASE2B_RUNTIME_PROMOTION_GATES
+NEXT_ACTION=HUMAN_REVIEW_PHASE0B_MEASUREMENT_AND_SET_P95_RSS_CEILINGS
 
 PHASE_1A_STATUS=VERIFIED
 PHASE_1B_STATUS=VERIFIED
@@ -93,13 +93,59 @@ PHASE2A_P1_COUNT=0
 PHASE2A_P2_COUNT=1
 PHASE2A_P2=CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL
 
+PHASE0B_MEASUREMENT_BASE_SHA=ec4bdb940190ce4379674520b6b6106c381c6c65
+PHASE0B_MEASUREMENT_MANIFEST=docs/Plans/AIC_SearchV2_Phase0B_Measurement_Manifest_CANDIDATE_2026-08-25.json
+PHASE0B_MEASUREMENT_MANIFEST_SHA256=8755bb810eaa030af16735ab0cdc1877922ab78b106cb41f1a1ef10bc3b0c622
+PHASE0B_MEASUREMENT_MANIFEST_CANONICAL_DIGEST=aa17a81c5d7af98908fb9428aa10aed2b59d308e3dafd34c5bd2b9686132bdde
+PHASE0B_AUTHORITY_PACKET=docs/Plans/AIC_SearchV2_Phase0B_Measurement_Authority_Packet_DRAFT_2026-08-25.md
+PHASE0B_BASELINE_REPORT=docs/Reports/AIC_SearchV2_Phase0B_Exact_Current_Baseline_2026-08-25.md
+PHASE0B_HUMAN_DECISION_SHEET=docs/Plans/AIC_SearchV2_Phase0B_Human_Decision_Sheet_DRAFT_2026-08-25.md
+PHASE0B_RUN_DIRECTORY=runs/search_v2_phase0b/20260825T1007_ec4bdb9
+PHASE0B_RUN_ARTIFACT_COUNT=15
+PHASE0B_QUERY_COUNT=25
+PHASE0B_QUERY_UNIQUE_COUNT=24
+PHASE0B_SEMANTIC_REPLAY_COUNT=3
+PHASE0B_WARM_SAMPLE_COUNT=75
+PHASE0B_MEASURED_ARM_CALLS=225
+PHASE0B_SUCCESSFUL_ARM_CALLS=225
+PHASE0B_DEGRADED_QUERY_COUNT=0
+PHASE0B_FAILURE_COUNT=0
+PHASE0B_PRODUCTION_P50_MS=1356.393
+PHASE0B_PRODUCTION_P95_MS=2556.1643
+PHASE0B_PRODUCTION_MAX_MS=3685.9931
+PHASE0B_PEAK_RSS_BYTES=4661489664
+PHASE0B_PEAK_RSS_MIB=4445.543
+PHASE0B_RSS_INTERVAL_MS=50
+PHASE0B_PERCENTILE_METHOD=NEAREST_RANK
+PHASE0B_BLOCKER_COUNT=0
+PHASE0B_P0_COUNT=0
+PHASE0B_P1_COUNT=0
+PHASE0B_P2_COUNT=1
+PHASE0B_P2=CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL
+PHASE0B_OCR_INCREMENTAL_RUNTIME_COST=NOT_MEASURED
+PHASE0B_GPU_MEMORY_AUTHORITATIVE=false
+PHASE0B_PRODUCTION_CODE_CHANGED=false
+PHASE0B_TEST_CODE_CHANGED=false
+PHASE0B_PHASE2B_CODE_CHANGED=false
+PHASE0B_RUNTIME_SEARCH_V2_WIRING_CHANGED=false
+PHASE0B_PRODUCTION_DEFAULTS_CHANGED=false
+PHASE0B_RANKING_CHANGED=false
+PHASE0B_FRONTEND_CHANGED=false
+PHASE0B_GITATTRIBUTES_CHANGED=false
+
+PHASE0B_MEASUREMENT_RUN_COMPLETE=true
+PHASE0B_MEASUREMENT_REPRODUCIBLE=true
+PHASE0B_MEASUREMENT_AUTHORITY_STATUS=HUMAN_REVIEW_PENDING
 PHASE0B_MEASUREMENT_AUTHORITY_PRESENT=false
-P95_LATENCY_CEILING_MS=UNRESOLVED
-PEAK_RSS_CEILING_MB=UNRESOLVED
+PHASE0B_HUMAN_DECISION_COUNT=25
+PHASE0B_HUMAN_APPROVAL_COMPLETE=false
+P95_LATENCY_CEILING_MS=PENDING_HUMAN_DECISION
+PEAK_RSS_CEILING_MB=PENDING_HUMAN_DECISION
+READY_FOR_PHASE0B_HUMAN_REVIEW=true
 PHASE2B_RUNTIME_GO_BLOCKED_BY_MEASUREMENT_AUTHORITY=true
 PHASE2B_RUNTIME_GO_BLOCKED_BY_RESOURCE_CEILINGS=true
 PHASE2B_RUNTIME_BLOCKER_COUNT=2
-PHASE2B_RUNTIME_BLOCKER_1=NO_EXACT_PHASE0B_MEASUREMENT_AUTHORITY
+PHASE2B_RUNTIME_BLOCKER_1=PHASE0B_MEASUREMENT_CANDIDATE_COMPLETE_BUT_NOT_HUMAN_LOCKED
 PHASE2B_RUNTIME_BLOCKER_2=NO_HUMAN_APPROVED_P95_RSS_CEILINGS
 PHASE_2B_IMPLEMENTATION_STARTED=false
 READY_FOR_PHASE_2B_RUNTIME_GO=false
@@ -149,6 +195,7 @@ The Phase 1B implementation commit has parent `71d720601a2fda92433b31c7dafbe17fe
 | 1C Implementation | Capability Intents | DONE | Independent implementation review PASS | GO | VERIFIED |
 | 2A Authority | Execution Budget contract/profile | HUMAN LOCKED | 30/30 decisions + 55/55 rows reviewed | HUMAN LOCK | HUMAN_LOCKED |
 | 2A Implementation | Pure pre-execution planner | DONE | Independent implementation review PASS | REVIEW PASS | VERIFIED |
+| 0B Measurement | Exact-current raw-core + production-order latency/RSS baseline | CANDIDATE DONE | Semantic replay/verifier/test PASS | HUMAN PERFORMANCE REVIEW PENDING | HUMAN_REVIEW_PENDING |
 | 2B | Per-Clue Retrieval | NOT STARTED | — | RUNTIME BLOCKED | BLOCKED_BY_RUNTIME_GATES |
 | 3 | Candidate/Evidence Bundle | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 | 4 | Video Aggregation/Coarse Temporal | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
@@ -177,13 +224,96 @@ optional omission from required-work refusal across the clue and global caps.
 The fixture is frozen Phase 2A planning authority, not quality GT, latency GT,
 or Phase 2B runtime authority.
 
-There is no exact-current Phase 0B measurement lock and no human-approved P95
-or RSS ceiling. These facts do not block human review of the pure Phase 2A
-schema, but they keep Phase 2B runtime GO blocked. Three requested master/
+An exact-current Phase 0B measurement candidate now exists, but there is no
+Phase 0B human lock and no human-approved P95 or RSS ceiling. The candidate is
+ready for human performance-gate review; these missing human decisions keep
+Phase 2B implementation authorization and runtime GO false. Three requested master/
 architecture/gap source documents were pinned byte-for-byte in exact commit
 `0e4a006eac3b9228d25905525bebd1bdf9b3b5a3`; their old base/runtime claims remain
 historical snapshots and do not override current exact code or verified
 authority.
+
+## Phase 0B exact-current measurement candidate — 2026-08-25
+
+Measurement ran in an isolated worktree at exact Phase 2A independent-review
+checkpoint `ec4bdb940190ce4379674520b6b6106c381c6c65`. The current-year authority
+is `data/eval/benchmark_r1.jsonl`, Git blob
+`38c3f34aaaf9c29ca5a53dee8e21ed2b84df3e75`, SHA-256
+`615331ba50d3172ab6a029141441a15bb4c5ba33b7733390b67a285cdb425563`,
+25 records / 24 unique query texts; q8 and q14 were both executed and were not
+deduplicated.
+
+One complete 25-query warm-up pass was followed by three measured passes in
+the same process. All three arm1, arm2, arm3, raw RRF and production-order
+semantic hashes matched across all measured passes and the warm-up. Coverage
+was 75/75 measured queries, 225/225 arm calls, zero failures and zero degraded
+queries. Independent canonical-hash recomputation passed; independent current
+`diversify_by_shot` recomputation matched the production response 25/25.
+
+```text
+ARM1_SEMANTIC_SHA256=3ea3b6210f2bec55716667162840e5fea25a850328ebb082952d464a8239f8c5
+ARM2_SEMANTIC_SHA256=ee5bc3cf9bbd1de17417ce0f61d57ce47d23110656ed7684317bf08512756f9b
+ARM3_SEMANTIC_SHA256=b4bcd7beb02e82bf918f3a8a42406165a2c7a0e9b9dbb2edd04eabccdb863f7b
+RAW_RRF_SEMANTIC_SHA256=5f976eb8fd6a2ef43eb22f9d60625d80b7e6eeb943dc5fb5a29bb9bbff7777a4
+PRODUCTION_ORDER_SEMANTIC_SHA256=f61a3a6cc04908d1fbef32e613144e639abcacbe0fefe9f6b128e05cc675b711
+
+PRODUCTION_ORDER_CHANGED_QUERY_COUNT=23
+PRODUCTION_ORDER_CHANGED_POSITION_COUNT=1607
+
+ARM1_CANDIDATE_COUNT_MIN=100
+ARM1_CANDIDATE_COUNT_MEDIAN=100
+ARM1_CANDIDATE_COUNT_MAX=100
+ARM2_CANDIDATE_COUNT_MIN=100
+ARM2_CANDIDATE_COUNT_MEDIAN=100
+ARM2_CANDIDATE_COUNT_MAX=100
+ARM3_CANDIDATE_COUNT_MIN=100
+ARM3_CANDIDATE_COUNT_MEDIAN=100
+ARM3_CANDIDATE_COUNT_MAX=100
+RAW_RRF_COUNT_MIN=100
+RAW_RRF_COUNT_MEDIAN=100
+RAW_RRF_COUNT_MAX=100
+PRODUCTION_COUNT_MIN=100
+PRODUCTION_COUNT_MEDIAN=100
+PRODUCTION_COUNT_MAX=100
+
+SLOWEST_1=query-p1-17-qa/measured_pass_3/3685.9931_ms/OK
+SLOWEST_2=query-p1-22-kis/measured_pass_3/2734.4024_ms/OK
+SLOWEST_3=query-p1-20-kis/measured_pass_2/2651.7421_ms/OK
+SLOWEST_4=query-p1-18-kis/measured_pass_3/2556.1643_ms/OK
+SLOWEST_5=query-p1-18-kis/measured_pass_1/2509.6249_ms/OK
+```
+
+Three fresh-process cold q1 trials took `98477.5023`, `30122.1542` and
+`30663.5836 ms`; cold semantics matched. The 75-sample exact production warm
+distribution uses nearest-rank P50/P95: P50 `1356.393 ms`, P95 `2556.1643 ms`,
+max `3685.9931 ms`. RSS was sampled on the exact route process with
+`psutil.Process(pid).memory_info().rss` every 50 ms; measured warm peak was
+`4661489664 bytes` (`4445.543 MiB`). OCR and ASR remained off; OCR incremental
+runtime cost was not measured; GPU memory is not authoritative for the CPU-only
+runtime.
+
+The candidate manifest SHA-256 is
+`8755bb810eaa030af16735ab0cdc1877922ab78b106cb41f1a1ef10bc3b0c622` and its
+canonical authority-core digest is
+`aa17a81c5d7af98908fb9428aa10aed2b59d308e3dafd34c5bd2b9686132bdde`.
+The unique run directory contains 15 pinned artifacts. All 25 human decisions
+remain pending; no P95/RSS ceiling was selected. BLOCKER/P0/P1 are zero. The
+known P2 checkout EOL hygiene finding remains and Git-blob bytes are used for
+tracked JSONL authority.
+
+```text
+State=HUMAN_REVIEW_PENDING
+Measurement complete=true
+Measurement reproducible=true
+Authority present=false
+Human decisions=P0B-D001..D025 PENDING
+P95 ceiling=PENDING_HUMAN_DECISION
+Peak RSS ceiling=PENDING_HUMAN_DECISION
+Ready for Phase 0B human review=true
+Ready for Phase 2B=false
+Ready for Phase 2B runtime GO=false
+Next=Human review Phase 0B measurement and set P95/RSS ceilings
+```
 
 ## Phase 2A implementation checkpoint — 2026-08-25
 

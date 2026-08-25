@@ -1,0 +1,313 @@
+{
+  "schema": "aic-search-v2-phase0b-measurement-candidate/v1",
+  "canonicalization": "SHA-256 of UTF-8 JSON serialization of authority_core with sorted keys, compact separators, ensure_ascii=false, and no trailing newline",
+  "canonical_digest": "aa17a81c5d7af98908fb9428aa10aed2b59d308e3dafd34c5bd2b9686132bdde",
+  "authority_core": {
+    "status": {
+      "measurement_run_complete": true,
+      "measurement_reproducible": true,
+      "measurement_authority_status": "HUMAN_REVIEW_PENDING",
+      "measurement_authority_present": false,
+      "human_approval_complete": false
+    },
+    "lineage": {
+      "phase2a_authority_content_sha": "ae1af4def81c6d5170308312ec4c9eeefd5b8ab9",
+      "phase2a_authority_lock_sha": "0847e57c29594faf1b85184a41b334bedd77ab38",
+      "phase2a_implementation_sha": "613cf9c140973985d03c9801a12a0fd3922f737e",
+      "phase2a_self_validation_sha": "7b7269b0e430a3d78e5169672a7d22b16fe3b3d9",
+      "phase2a_independent_review_checkpoint_sha": "ec4bdb940190ce4379674520b6b6106c381c6c65",
+      "measurement_base_sha": "ec4bdb940190ce4379674520b6b6106c381c6c65",
+      "head_at_measurement_start": "ec4bdb940190ce4379674520b6b6106c381c6c65",
+      "branch": "codex/search-v2-phase0b-measurement",
+      "worktree": "C:/Users/Admin/Code/AI Challenge-search-v2-phase0b-measurement",
+      "base_head_exact": true,
+      "phase2a_verified_state_confirmed": true
+    },
+    "query_authority": {
+      "role": "CURRENT_YEAR_EVAL_AUTHORITY",
+      "path": "data/eval/benchmark_r1.jsonl",
+      "git_blob": "38c3f34aaaf9c29ca5a53dee8e21ed2b84df3e75",
+      "sha256": "615331ba50d3172ab6a029141441a15bb4c5ba33b7733390b67a285cdb425563",
+      "record_count": 25,
+      "unique_query_count": 24,
+      "source_order_preserved": true,
+      "duplicate_preserved_not_deduplicated": [
+        "query-p1-8-kis",
+        "query-p1-14-kis"
+      ],
+      "source_manifest": {
+        "path": "data/eval/manifest_r1.jsonl",
+        "git_blob": "0a2835d8b3789ffef068f436dd9ca1b6c448e8f6",
+        "sha256": "c71815c61b068fa8873c446f96c7fe080ca895ee9d9280d1b116ef74e0141367",
+        "declared_source_package_file_count": 25,
+        "declared_source_package_sha256": "eb6c364e1292a988b4d77df13f052277abbaaffcbf10523bde51db5243c88069",
+        "physical_source_package_present_at_pinned_checkout": false,
+        "runtime_consumed": false
+      },
+      "english_companion": {
+        "path": "data/eval/queries_p1_vi2en_vinai.jsonl",
+        "git_blob": "84f7ebc6cca59a86d46aa14fb270227a404c6f69",
+        "sha256": "20eee212d55df3d968030eb17fcffa724051093dedbd452fe687062d0170245f",
+        "record_count": 25,
+        "alignment": "25/25"
+      }
+    },
+    "input_identity": {
+      "full_manifest_artifact": {
+        "path": "runs/search_v2_phase0b/20260825T1007_ec4bdb9/input_identity_manifest.json",
+        "sha256": "f603024b033aca77b905a55116b39b525c537b63d7500b5aa8cb01dc89481f46",
+        "bytes": 341500
+      },
+      "corpus": {
+        "file_count": 8,
+        "total_bytes": 1238094371,
+        "tree_digest_sha256": "aae11fceaffb905cc8faa6e8cb24502d4f8e595739ce232f8cbe41bbf541aa37",
+        "files": [
+          {"path": "data/aic_corpus/features.npy", "bytes": 363153536, "sha256": "b906a7ecf47c42ca3fb725bde5b4dfdc2f6d79140e90ba102c639c2fb17fb933", "role": "arm1_clip_feature_matrix"},
+          {"path": "data/aic_corpus/rows.jsonl", "bytes": 21213345, "sha256": "debaed2ab0c2d30e2b59dee63bd9bc6a9d9373946ac1f17b711026dbf2170f4c", "role": "arm1_clip_row_identity"},
+          {"path": "data/aic_corpus/meta.json", "bytes": 321, "sha256": "7de7d256c48557648fc1597e7cf3ad55e16f77c10c650a41b8d4d0408b43ba3a", "role": "arm1_clip_integrity_metadata"},
+          {"path": "data/aic_corpus/objects.jsonl", "bytes": 15417436, "sha256": "67d17af839460bd75ff82e2ac879c3e11f05ab970ad84eea5d9940007feb28d5", "role": "arm1_object_lexical_index"},
+          {"path": "data/aic_corpus/objects.meta.json", "bytes": 133, "sha256": "06e90b6819e51750eaa52d7ac248f649bdc351b964339131966a2cabd981669d", "role": "arm1_object_integrity_metadata"},
+          {"path": "data/aic_corpus_so400m_reshot/features.npy", "bytes": 817095296, "sha256": "34c698e0ed4f9eb8374bd305a984e4661d6778134fe7e153d325c4cfcac9686f", "role": "arm2_arm3_siglip_feature_matrix"},
+          {"path": "data/aic_corpus_so400m_reshot/rows.jsonl", "bytes": 21213880, "sha256": "0604b3bf5d414860688dbee7a6396eef850b9182e2048fc6090a45aa3fc74532", "role": "arm2_arm3_siglip_row_identity"},
+          {"path": "data/aic_corpus_so400m_reshot/meta.json", "bytes": 424, "sha256": "3f6394dd5dc1a5965579b5781efee055764caa21555d42efc7605fb19533c12a", "role": "arm2_arm3_siglip_integrity_metadata"}
+        ]
+      },
+      "media_metadata": {
+        "file_count": 873,
+        "total_bytes": 1952990,
+        "tree_digest_sha256": "637f32c8a79cb156d87d545cef8f23ba37e2f5a84dccbd116b540bd92941fcb5",
+        "full_per_file_identity_location": "input_identity.full_manifest_artifact"
+      },
+      "models": [
+        {
+          "model": "timm/vit_base_patch32_clip_224.openai",
+          "service_identity": "ViT-B-32-quickgelu/openai",
+          "revision": "a6f597a30f7b82c51704746581f9a4e41421e878",
+          "file_count": 12,
+          "total_bytes": 1820629592,
+          "tree_digest_sha256": "7b48330d9998011b967fe9cdb690e2e2d540946ad5ef21c06694543c16f37ec9",
+          "weight_sha256": "e6d1bd7789aa45192b3bf90570a789b478bae1b74ebcce7eddd908e83a2b7c31"
+        },
+        {
+          "model": "google/siglip2-so400m-patch14-384",
+          "service_identity": "google/siglip2-so400m-patch14-384",
+          "revision": "e8e487298228002f3d8a82e0cd5c8ea9c567f57f",
+          "file_count": 9,
+          "total_bytes": 4582800818,
+          "tree_digest_sha256": "591e37a1150eeecb86c04de073d65c89534b60b980fc7f6abd5805c228f8d00b",
+          "weight_sha256": "9f4f4a49f908ef0c979bce8ff5a5c0e88882dc6c5dc4304387cbbd152558e2c2"
+        }
+      ]
+    },
+    "effective_configuration": {
+      "arm1": {"query_source": "en", "encoder": "clip", "corpus": "data/aic_corpus", "query_chunking": "off", "lexical_source": "vector", "objects": true},
+      "arm2": {"query_source": "en", "encoder": "auto_siglip2", "corpus": "data/aic_corpus_so400m_reshot", "query_chunking": "off", "lexical_source": "vector", "objects": false},
+      "arm3": {"query_source": "vi", "encoder": "auto_siglip2", "corpus": "data/aic_corpus_so400m_reshot", "query_chunking": "mean", "lexical_source": "vi", "objects": false},
+      "candidate_pool_size_per_arm": 3000,
+      "returned_slots_per_arm": 100,
+      "rrf_k": 3,
+      "raw_rrf_top": 100,
+      "production_diversify_by_shot": true,
+      "production_center_max_rank": 5,
+      "max_slots_per_video": null,
+      "full_query_control_query_type": "kis_for_all_25_including_q16_trake_source_record",
+      "experimental_search_v2": false,
+      "experimental_ocr": false,
+      "asr": false,
+      "current_baseline_timeout": "NO_EQUIVALENT_REQUEST_TIMEOUT_INJECTED"
+    },
+    "environment": {
+      "os": "Windows-11-10.0.26200-SP0",
+      "cpu": "Intel Core Ultra 5 125H / Intel64 Family 6 Model 170 Stepping 4",
+      "cpu_physical_cores": 14,
+      "cpu_logical_cores": 18,
+      "ram_total_bytes": 33945935872,
+      "gpu": "Intel Arc Graphics",
+      "gpu_driver": "32.0.101.8243",
+      "torch_cuda_available": false,
+      "gpu_memory_authoritative": false,
+      "python": "3.14.2",
+      "packages": {"fastapi": "0.136.1", "huggingface-hub": "1.15.0", "numpy": "2.4.5", "open-clip-torch": "3.3.0", "psutil": "7.2.2", "pydantic": "2.13.4", "safetensors": "0.8.0", "scipy": "1.17.1", "tokenizers": "0.22.2", "torch": "2.12.0", "torchvision": "0.27.0", "transformers": "5.14.1"},
+      "hf_home": "D:/hf-cache",
+      "aic_diversify_env": "UNSET_EFFECTIVE_TRUE",
+      "aic_official_corpus_env": "UNSET_EFFECTIVE_DEFAULT_SO400M_RESHOT",
+      "aic_center_max_rank_env": "UNSET_EFFECTIVE_5",
+      "aic_mapped_only_env": "UNSET",
+      "power_scheme": "Balanced"
+    },
+    "harness": {
+      "path": "C:/Users/Admin/AppData/Local/Temp/aic_search_v2_phase0b_ec4bdb9_20260825T1007/phase0b_measure.py",
+      "sha256": "ce2646e3a0aef75258a68dee850401882ae0956cc441afe40a802cf80cd55f7b",
+      "bytes": 35050,
+      "scope": "external orchestration, perf_counter_ns timing, RSS sampling, semantic serialization, and artifact writing only",
+      "retrieval_or_ranking_logic_added": false
+    },
+    "commands": {
+      "raw_arm_replay": "$env:PYTHONUTF8='1'; $env:PYTHONDONTWRITEBYTECODE='1'; & 'C:\\Users\\Admin\\Code\\AI Challenge\\.venv\\Scripts\\python.exe' 'C:\\Users\\Admin\\AppData\\Local\\Temp\\aic_search_v2_phase0b_ec4bdb9_20260825T1007\\phase0b_measure.py' warm-run --worktree 'C:\\Users\\Admin\\Code\\AI Challenge-search-v2-phase0b-measurement' --measured-passes 3 --rss-interval-ms 50 --output-dir '<NEW_UNIQUE_OUTPUT_DIR>'",
+      "raw_rrf_replay": "SAME_SINGLE_ROUTE_INVOCATION_AS_raw_arm_replay",
+      "production_order_replay": "SAME_SINGLE_ROUTE_INVOCATION_AS_raw_arm_replay; backend.api.aic_routes.aic_search applies current production decorators",
+      "cold_trial": "$env:PYTHONUTF8='1'; $env:PYTHONDONTWRITEBYTECODE='1'; & 'C:\\Users\\Admin\\Code\\AI Challenge\\.venv\\Scripts\\python.exe' 'C:\\Users\\Admin\\AppData\\Local\\Temp\\aic_search_v2_phase0b_ec4bdb9_20260825T1007\\phase0b_measure.py' cold-trial --worktree 'C:\\Users\\Admin\\Code\\AI Challenge-search-v2-phase0b-measurement' --trial <1..3> --sentinel-ordinal 1 --rss-interval-ms 50 --output '<NEW_TRIAL_JSON>' --rss-output '<NEW_TRIAL_RSS_JSONL>'",
+      "rss_method": "embedded in cold-trial and warm-run; psutil.Process(pid).memory_info().rss every 50 ms in the exact production-route process"
+    },
+    "protocol": {
+      "clock": "time.perf_counter_ns",
+      "raw_and_production_invocation_count_per_query": 1,
+      "semantic_replays": 3,
+      "semantic_replay_query_count_each": 25,
+      "cold": "3 separate fresh OS processes; sentinel query-p1-1-kis; before repository runtime import/service/model/corpus/index/process caches; OS page cache not cleared",
+      "warmup": "exactly one complete 25-query pass in frozen source order in the same process",
+      "warm_measured_passes": 3,
+      "warm_sample_count": 75,
+      "percentile": "nearest-rank",
+      "duration_boundary": "immediately before backend.api.aic_routes.aic_search through final ordered/decorated AicSearchResponse",
+      "rss_scope": "exact harness/production-route process PID",
+      "rss_method": "psutil.Process(pid).memory_info().rss",
+      "rss_interval_ms": 50,
+      "retry_policy": "NO_RETRY",
+      "source_order": "FROZEN_1_THROUGH_25",
+      "cache_policy": "no manual cache prepopulation; no system cache deletion; every request executed current path"
+    },
+    "semantic_payload": {
+      "schema": ["query_id", "query_ordinal", "rank", "video_id", "frame_idx"],
+      "excluded": ["latency", "rss", "timestamps", "paths", "debug", "scores", "warnings"],
+      "serialization": "canonical UTF-8 JSON array; sorted object keys; compact separators; no trailing newline",
+      "hash_algorithm": "SHA-256",
+      "replay_count": 3,
+      "warmup_matches_measured": true,
+      "reproducible": true,
+      "hashes": {
+        "arm1": "3ea3b6210f2bec55716667162840e5fea25a850328ebb082952d464a8239f8c5",
+        "arm2": "ee5bc3cf9bbd1de17417ce0f61d57ce47d23110656ed7684317bf08512756f9b",
+        "arm3": "b4bcd7beb02e82bf918f3a8a42406165a2c7a0e9b9dbb2edd04eabccdb863f7b",
+        "raw_rrf": "5f976eb8fd6a2ef43eb22f9d60625d80b7e6eeb943dc5fb5a29bb9bbff7777a4",
+        "production_order": "f61a3a6cc04908d1fbef32e613144e639abcacbe0fefe9f6b128e05cc675b711"
+      },
+      "independent_artifact_hash_recompute": "PASS",
+      "independent_production_order_recompute_25_of_25": "PASS"
+    },
+    "cold": {
+      "trial_count": 3,
+      "sentinel": "query-p1-1-kis",
+      "production_duration_ms": [98477.5023, 30122.1542, 30663.5836],
+      "peak_rss_bytes": [4647276544, 4656693248, 4658151424],
+      "semantic_hashes_equal_across_trials": true,
+      "degraded_query_count": 0,
+      "failed_arm_call_count": 0
+    },
+    "warm": {
+      "sample_count": 75,
+      "production_ms": {"min": 900.8568, "p50": 1356.393, "median": 1356.393, "p95": 2556.1643, "max": 3685.9931},
+      "arms_ms": {
+        "arm1": {"min": 72.019, "p50": 97.1915, "median": 97.1915, "p95": 161.3848, "max": 364.4083},
+        "arm2": {"min": 336.9658, "p50": 400.5044, "median": 400.5044, "p95": 626.5372, "max": 1929.9388},
+        "arm3": {"min": 362.309, "p50": 775.6802, "median": 775.6802, "p95": 1717.1397, "max": 2823.0551}
+      },
+      "coverage": {"query_samples": 75, "unique_query_ids": 25, "expected_arm_calls": 225, "successful_arm_calls": 225, "failed_arm_calls": 0, "degraded_queries": 0},
+      "candidate_count_distribution": {
+        "arm1": {"min": 100, "median": 100, "max": 100},
+        "arm2": {"min": 100, "median": 100, "max": 100},
+        "arm3": {"min": 100, "median": 100, "max": 100},
+        "raw_rrf": {"min": 100, "median": 100, "max": 100},
+        "production_order": {"min": 100, "median": 100, "max": 100}
+      },
+      "production_order_changed_query_count": 23,
+      "production_order_changed_position_count": 1607,
+      "production_order_unchanged_queries": ["query-p1-4-kis", "query-p1-18-kis"],
+      "five_slowest": [
+        {"pass": "measured_pass_3", "query_id": "query-p1-17-qa", "duration_ms": 3685.9931, "status": "OK"},
+        {"pass": "measured_pass_3", "query_id": "query-p1-22-kis", "duration_ms": 2734.4024, "status": "OK"},
+        {"pass": "measured_pass_2", "query_id": "query-p1-20-kis", "duration_ms": 2651.7421, "status": "OK"},
+        {"pass": "measured_pass_3", "query_id": "query-p1-18-kis", "duration_ms": 2556.1643, "status": "OK"},
+        {"pass": "measured_pass_1", "query_id": "query-p1-18-kis", "duration_ms": 2509.6249, "status": "OK"}
+      ]
+    },
+    "rss": {
+      "before_load_bytes": 28639232,
+      "after_load_first_complete_route_bytes": 4629774336,
+      "after_warmup_bytes": 4649451520,
+      "after_run_bytes": 4650479616,
+      "peak_measured_warm_bytes": 4661489664,
+      "peak_measured_warm_mib": 4445.543,
+      "sample_count_all_phases": 2772,
+      "sample_count_measured_warm": 1766,
+      "gpu_memory": "NOT_AUTHORITATIVE_CPU_RUNTIME"
+    },
+    "supplemental_channels": {
+      "ocr_enabled": false,
+      "ocr_incremental_runtime_cost": "NOT_MEASURED",
+      "asr_enabled": false
+    },
+    "warnings": [
+      "OCR_INCREMENTAL_COST_NOT_MEASURED",
+      "GPU_MEMORY_NOT_AUTHORITATIVE"
+    ],
+    "protocol_deviations": [],
+    "findings": {
+      "blocker_count": 0,
+      "p0_count": 0,
+      "p1_count": 0,
+      "p2_count": 1,
+      "p2": ["CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL"]
+    },
+    "test_evidence": {
+      "independent_artifact_verifier": "PASS",
+      "relevant_pytest": "152 passed in 49.17s",
+      "production_code_changed": false,
+      "test_code_changed": false,
+      "phase2b_code_changed": false,
+      "runtime_search_v2_wiring_changed": false,
+      "production_defaults_changed": false,
+      "ranking_changed": false,
+      "frontend_changed": false,
+      "gitattributes_changed": false
+    },
+    "run_artifacts": [
+      {"path": "runs/search_v2_phase0b/20260825T1007_ec4bdb9/input_identity_manifest.json", "sha256": "f603024b033aca77b905a55116b39b525c537b63d7500b5aa8cb01dc89481f46", "bytes": 341500, "role": "exact per-file input/corpus/media/model/code identity", "required": true},
+      {"path": "runs/search_v2_phase0b/20260825T1007_ec4bdb9/cold_trial_1.json", "sha256": "3c18acbf7ed7a13aa60dfdf0ff78223d88dce7cc17af0a13a4646ab136d7b3fb", "bytes": 5290, "role": "fresh-process cold trial 1 result", "required": true},
+      {"path": "runs/search_v2_phase0b/20260825T1007_ec4bdb9/cold_trial_1_rss.jsonl", "sha256": "84bcbb698fedddaa971e1a14a727334225e17efbb5520c29b8c15a81132c35d6", "bytes": 127211, "role": "cold trial 1 RSS samples", "required": true},
+      {"path": "runs/search_v2_phase0b/20260825T1007_ec4bdb9/cold_trial_2.json", "sha256": "ea620866f074c8883aa743b15ea4320de97bd0e71c48bf34e82dc91feae0f61c", "bytes": 5290, "role": "fresh-process cold trial 2 result", "required": true},
+      {"path": "runs/search_v2_phase0b/20260825T1007_ec4bdb9/cold_trial_2_rss.jsonl", "sha256": "c30916781c154e139c6f37486c9ed8578c956a8f89e2864d5cd32027013c5d3e", "bytes": 38523, "role": "cold trial 2 RSS samples", "required": true},
+      {"path": "runs/search_v2_phase0b/20260825T1007_ec4bdb9/cold_trial_3.json", "sha256": "86eb7176e8555d9a77cfef7a134bde111b603ebaf43a9b4cb7f85b630c888f1c", "bytes": 5290, "role": "fresh-process cold trial 3 result", "required": true},
+      {"path": "runs/search_v2_phase0b/20260825T1007_ec4bdb9/cold_trial_3_rss.jsonl", "sha256": "8e4028952ce0f146697fa9cb26de90f8f560ca58196260e83c6fd9768677bb4a", "bytes": 38972, "role": "cold trial 3 RSS samples", "required": true},
+      {"path": "runs/search_v2_phase0b/20260825T1007_ec4bdb9/warm/semantic_warmup.json", "sha256": "93966303278eada0637f4f88d29b3cf337cbdd1d270bb9ea9e2ace67a3797971", "bytes": 2030971, "role": "semantic payload for the single complete warm-up pass", "required": true},
+      {"path": "runs/search_v2_phase0b/20260825T1007_ec4bdb9/warm/semantic_measured_pass_1.json", "sha256": "8e2c7213ff62a31a88ce6b8904e71b5c4fa9147194ed4387df196f4084d3362f", "bytes": 2031126, "role": "semantic replay pass 1", "required": true},
+      {"path": "runs/search_v2_phase0b/20260825T1007_ec4bdb9/warm/semantic_measured_pass_2.json", "sha256": "3272e31e6d7403318f4d2bdad0a551fdbacb97572626cdcb837e6f7a3e8fab85", "bytes": 2031126, "role": "semantic replay pass 2", "required": true},
+      {"path": "runs/search_v2_phase0b/20260825T1007_ec4bdb9/warm/semantic_measured_pass_3.json", "sha256": "14ebf83010c634dae7d83f7615a116b8e8998d8680b5a35c888dee179814d90c", "bytes": 2031126, "role": "semantic replay pass 3", "required": true},
+      {"path": "runs/search_v2_phase0b/20260825T1007_ec4bdb9/warm/warmup_timings.jsonl", "sha256": "fecd907fe2c475f0291c8bb80a1e84da7aeebceb1fd0e92bbc98fed8719f49ba", "bytes": 26501, "role": "single warm-up pass timing/status evidence", "required": true},
+      {"path": "runs/search_v2_phase0b/20260825T1007_ec4bdb9/warm/measured_timings.jsonl", "sha256": "62381ec14d9f49c25bc53883476af1cd52ac2eeb7cdabaf3268d6bfb8573d06a", "bytes": 79802, "role": "75 warm measured timing/status samples", "required": true},
+      {"path": "runs/search_v2_phase0b/20260825T1007_ec4bdb9/warm/rss_samples.jsonl", "sha256": "6321239892867f33fb6b94cfaf3a025c58740efb3bbba2aa17ea4aeb05ec22bf", "bytes": 228626, "role": "50 ms RSS samples for warm process", "required": true},
+      {"path": "runs/search_v2_phase0b/20260825T1007_ec4bdb9/warm/warm_summary.json", "sha256": "a90618a7843fc23468e91b9b7a3b1961df8ab24db196329c9b783536310e4aa6", "bytes": 8836, "role": "derived warm protocol/latency/RSS/coverage summary", "required": true}
+    ],
+    "human_decisions": [
+      {"id": "P0B-D001", "status": "PENDING"}, {"id": "P0B-D002", "status": "PENDING"},
+      {"id": "P0B-D003", "status": "PENDING"}, {"id": "P0B-D004", "status": "PENDING"},
+      {"id": "P0B-D005", "status": "PENDING"}, {"id": "P0B-D006", "status": "PENDING"},
+      {"id": "P0B-D007", "status": "PENDING"}, {"id": "P0B-D008", "status": "PENDING"},
+      {"id": "P0B-D009", "status": "PENDING"}, {"id": "P0B-D010", "status": "PENDING"},
+      {"id": "P0B-D011", "status": "PENDING"}, {"id": "P0B-D012", "status": "PENDING"},
+      {"id": "P0B-D013", "status": "PENDING"}, {"id": "P0B-D014", "status": "PENDING"},
+      {"id": "P0B-D015", "status": "PENDING"}, {"id": "P0B-D016", "status": "PENDING"},
+      {"id": "P0B-D017", "status": "PENDING"}, {"id": "P0B-D018", "status": "PENDING"},
+      {"id": "P0B-D019", "status": "PENDING"}, {"id": "P0B-D020", "status": "PENDING"},
+      {"id": "P0B-D021", "status": "PENDING"}, {"id": "P0B-D022", "status": "PENDING"},
+      {"id": "P0B-D023", "status": "PENDING"}, {"id": "P0B-D024", "status": "PENDING"},
+      {"id": "P0B-D025", "status": "PENDING"}
+    ],
+    "ceilings": {
+      "measured_current_production_p95_ms": 2556.1643,
+      "measured_current_peak_rss_bytes": 4661489664,
+      "p95_latency_ceiling_ms": "PENDING_HUMAN_DECISION",
+      "peak_rss_ceiling_mib": "PENDING_HUMAN_DECISION"
+    },
+    "gates": {
+      "ready_for_phase0b_human_review": true,
+      "ready_for_phase2b": false,
+      "ready_for_phase2b_runtime_go": false,
+      "phase2b_runtime_blockers": [
+        "PHASE0B_MEASUREMENT_CANDIDATE_COMPLETE_BUT_NOT_HUMAN_LOCKED",
+        "NO_HUMAN_APPROVED_P95_RSS_CEILINGS"
+      ]
+    }
+  }
+}
