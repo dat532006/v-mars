@@ -514,6 +514,232 @@ def _direct_native_request(index: int, *, timeout_ms: int = 20) -> SearchV2Chann
     )
 
 
+class _CountingNativeWorkAdmission(runtime_module._NativeWorkAdmission):
+    def __init__(self, max_in_flight: int) -> None:
+        super().__init__(max_in_flight)
+        self._release_count_lock = threading.Lock()
+        self.release_count = 0
+
+    def release(self) -> None:
+        with self._release_count_lock:
+            self.release_count += 1
+        super().release()
+
+
+def test_executor_constructor_failure_recovers_capacity_without_progressive_leak(
+    monkeypatch,
+) -> None:
+    admission = _CountingNativeWorkAdmission(1)
+    monkeypatch.setattr(runtime_module, "_NATIVE_WORK_ADMISSION", admission)
+    real_executor = runtime_module.ThreadPoolExecutor
+
+    def fail_construction(*_args, **_kwargs):
+        raise OSError("deterministic executor construction failure")
+
+    monkeypatch.setattr(runtime_module, "ThreadPoolExecutor", fail_construction)
+    for failure_index in range(12):
+        with pytest.raises(OSError, match="deterministic executor construction failure"):
+            runtime_module._invoke_channel(
+                _one_row,
+                _direct_native_request(failure_index, timeout_ms=500),
+                remaining_deadline_ms=500.0,
+            )
+        assert admission.in_flight == 0
+        assert admission.release_count == failure_index + 1
+
+    monkeypatch.setattr(runtime_module, "ThreadPoolExecutor", real_executor)
+    recovered = runtime_module._invoke_channel(
+        _one_row,
+        _direct_native_request(12, timeout_ms=500),
+        remaining_deadline_ms=500.0,
+    )
+    assert recovered.returned_row_count == 1
+    assert admission.in_flight == 0
+    assert admission.max_observed == 1
+    assert admission.release_count == 13
+
+
+def test_executor_submit_failure_cleans_up_and_recovers_capacity_exactly_once(
+    monkeypatch,
+) -> None:
+    admission = _CountingNativeWorkAdmission(1)
+    monkeypatch.setattr(runtime_module, "_NATIVE_WORK_ADMISSION", admission)
+    real_executor = runtime_module.ThreadPoolExecutor
+    shutdown_calls: list[tuple[bool, bool]] = []
+
+    class SubmitFailureExecutor:
+        def submit(self, *_args, **_kwargs):
+            raise RuntimeError("deterministic executor submit failure")
+
+        def shutdown(self, *, wait: bool, cancel_futures: bool) -> None:
+            shutdown_calls.append((wait, cancel_futures))
+
+    monkeypatch.setattr(
+        runtime_module,
+        "ThreadPoolExecutor",
+        lambda **_kwargs: SubmitFailureExecutor(),
+    )
+    with pytest.raises(RuntimeError, match="deterministic executor submit failure"):
+        runtime_module._invoke_channel(
+            _one_row,
+            _direct_native_request(20, timeout_ms=500),
+            remaining_deadline_ms=500.0,
+        )
+
+    assert shutdown_calls == [(False, True)]
+    assert admission.in_flight == 0
+    assert admission.release_count == 1
+
+    monkeypatch.setattr(runtime_module, "ThreadPoolExecutor", real_executor)
+    recovered = runtime_module._invoke_channel(
+        _one_row,
+        _direct_native_request(21, timeout_ms=500),
+        remaining_deadline_ms=500.0,
+    )
+    assert recovered.returned_row_count == 1
+    assert admission.in_flight == 0
+    assert admission.release_count == 2
+
+
+def test_native_completion_cleanup_failure_still_releases_capacity_once(
+    monkeypatch,
+) -> None:
+    admission = _CountingNativeWorkAdmission(1)
+    monkeypatch.setattr(runtime_module, "_NATIVE_WORK_ADMISSION", admission)
+    real_executor = runtime_module.ThreadPoolExecutor
+    shutdown_calls = 0
+
+    class ShutdownFailureExecutor:
+        def __init__(self, **kwargs) -> None:
+            self.delegate = real_executor(**kwargs)
+
+        def submit(self, *args, **kwargs):
+            return self.delegate.submit(*args, **kwargs)
+
+        def shutdown(self, *, wait: bool, cancel_futures: bool) -> None:
+            nonlocal shutdown_calls
+            shutdown_calls += 1
+            self.delegate.shutdown(wait=wait, cancel_futures=cancel_futures)
+            raise RuntimeError("deterministic executor cleanup failure")
+
+    monkeypatch.setattr(runtime_module, "ThreadPoolExecutor", ShutdownFailureExecutor)
+    with pytest.raises(RuntimeError, match="deterministic executor cleanup failure"):
+        runtime_module._invoke_channel(
+            _one_row,
+            _direct_native_request(22, timeout_ms=500),
+            remaining_deadline_ms=500.0,
+        )
+
+    assert shutdown_calls == 1
+    assert admission.in_flight == 0
+    assert admission.release_count == 1
+
+    monkeypatch.setattr(runtime_module, "ThreadPoolExecutor", real_executor)
+    recovered = runtime_module._invoke_channel(
+        _one_row,
+        _direct_native_request(23, timeout_ms=500),
+        remaining_deadline_ms=500.0,
+    )
+    assert recovered.returned_row_count == 1
+    assert admission.in_flight == 0
+    assert admission.release_count == 2
+
+
+def test_capacity_releases_exactly_once_for_success_exception_timeout_and_refusal(
+    monkeypatch,
+) -> None:
+    success_admission = _CountingNativeWorkAdmission(1)
+    monkeypatch.setattr(runtime_module, "_NATIVE_WORK_ADMISSION", success_admission)
+    runtime_module._invoke_channel(
+        _one_row,
+        _direct_native_request(30, timeout_ms=500),
+        remaining_deadline_ms=500.0,
+    )
+    assert success_admission.in_flight == 0
+    assert success_admission.release_count == 1
+
+    exception_admission = _CountingNativeWorkAdmission(1)
+    monkeypatch.setattr(runtime_module, "_NATIVE_WORK_ADMISSION", exception_admission)
+
+    def native_failure(_request: SearchV2ChannelRequest) -> SearchV2ChannelResult:
+        raise ValueError("deterministic native failure")
+
+    with pytest.raises(ValueError, match="deterministic native failure"):
+        runtime_module._invoke_channel(
+            native_failure,
+            _direct_native_request(31, timeout_ms=500),
+            remaining_deadline_ms=500.0,
+        )
+    assert exception_admission.in_flight == 0
+    assert exception_admission.release_count == 1
+
+    timeout_admission = _CountingNativeWorkAdmission(1)
+    monkeypatch.setattr(runtime_module, "_NATIVE_WORK_ADMISSION", timeout_admission)
+    timeout_entered = threading.Event()
+    timeout_release = threading.Event()
+
+    def late_native(_request: SearchV2ChannelRequest) -> SearchV2ChannelResult:
+        timeout_entered.set()
+        timeout_release.wait(2.0)
+        return SearchV2ChannelResult(rows=(), returned_row_count=0)
+
+    try:
+        with pytest.raises(SearchV2ChannelTimeout):
+            runtime_module._invoke_channel(
+                late_native,
+                _direct_native_request(32),
+                remaining_deadline_ms=100.0,
+            )
+        assert timeout_entered.is_set()
+        assert timeout_admission.in_flight == 1
+        assert timeout_admission.release_count == 0
+    finally:
+        timeout_release.set()
+    timeout_deadline = time.monotonic() + 2.0
+    while timeout_admission.in_flight and time.monotonic() < timeout_deadline:
+        time.sleep(0.005)
+    assert timeout_admission.in_flight == 0
+    assert timeout_admission.release_count == 1
+
+    refusal_admission = _CountingNativeWorkAdmission(1)
+    monkeypatch.setattr(runtime_module, "_NATIVE_WORK_ADMISSION", refusal_admission)
+    refusal_entered = threading.Event()
+    refusal_release = threading.Event()
+    refused_native_calls = 0
+
+    def occupying(_request: SearchV2ChannelRequest) -> SearchV2ChannelResult:
+        refusal_entered.set()
+        refusal_release.wait(2.0)
+        return SearchV2ChannelResult(rows=(), returned_row_count=0)
+
+    def must_not_run(_request: SearchV2ChannelRequest) -> SearchV2ChannelResult:
+        nonlocal refused_native_calls
+        refused_native_calls += 1
+        return SearchV2ChannelResult(rows=(), returned_row_count=0)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        occupying_future = pool.submit(
+            runtime_module._invoke_channel,
+            occupying,
+            _direct_native_request(33, timeout_ms=2_000),
+            remaining_deadline_ms=2_000.0,
+        )
+        assert refusal_entered.wait(1.0)
+        release_count_before_refusal = refusal_admission.release_count
+        with pytest.raises(runtime_module.SearchV2NativeCapacityExhausted):
+            runtime_module._invoke_channel(
+                must_not_run,
+                _direct_native_request(34, timeout_ms=500),
+                remaining_deadline_ms=500.0,
+            )
+        assert refused_native_calls == 0
+        assert refusal_admission.release_count == release_count_before_refusal == 0
+        refusal_release.set()
+        occupying_future.result(timeout=1.0)
+    assert refusal_admission.in_flight == 0
+    assert refusal_admission.release_count == 1
+
+
 def test_native_success_and_exception_release_capacity(monkeypatch) -> None:
     admission = runtime_module._NativeWorkAdmission(1)
     monkeypatch.setattr(runtime_module, "_NATIVE_WORK_ADMISSION", admission)
@@ -602,6 +828,83 @@ def test_k_plus_3_timeouts_are_hard_bounded_without_queue_and_recover(monkeypatc
     assert recovered.returned_row_count == 1
     assert admission.in_flight == 0
     assert calls == limit
+
+
+def test_multi_wave_timeouts_admit_only_newly_available_capacity(monkeypatch) -> None:
+    limit = runtime_module.PHASE2B_NATIVE_MAX_IN_FLIGHT
+    admission = runtime_module._NativeWorkAdmission(limit)
+    monkeypatch.setattr(runtime_module, "_NATIVE_WORK_ADMISSION", admission)
+    release_by_index = {index: threading.Event() for index in range(20)}
+    lock = threading.Lock()
+    started: list[int] = []
+
+    def slow(request: SearchV2ChannelRequest) -> SearchV2ChannelResult:
+        index = int(request.query_id.rsplit("-", 1)[1])
+        with lock:
+            started.append(index)
+        release_by_index[index].wait(3.0)
+        return SearchV2ChannelResult(rows=(), returned_row_count=0)
+
+    for index in range(limit):
+        with pytest.raises(SearchV2ChannelTimeout):
+            runtime_module._invoke_channel(
+                slow,
+                _direct_native_request(index),
+                remaining_deadline_ms=100.0,
+            )
+    assert sorted(started) == list(range(limit))
+    assert admission.in_flight == limit
+
+    while_full_refused = 0
+    for index in range(6):
+        with pytest.raises(runtime_module.SearchV2NativeCapacityExhausted):
+            runtime_module._invoke_channel(
+                slow,
+                _direct_native_request(10 + index),
+                remaining_deadline_ms=100.0,
+            )
+        while_full_refused += 1
+    assert while_full_refused == 6
+    assert admission.in_flight == limit
+
+    release_by_index[0].set()
+    release_by_index[1].set()
+    partial_deadline = time.monotonic() + 2.0
+    while admission.in_flight != 2 and time.monotonic() < partial_deadline:
+        time.sleep(0.005)
+    assert admission.in_flight == 2
+
+    partial_wave_results: list[str] = []
+    for index in (10, 11, 12):
+        try:
+            runtime_module._invoke_channel(
+                slow,
+                _direct_native_request(index),
+                remaining_deadline_ms=100.0,
+            )
+        except SearchV2ChannelTimeout:
+            partial_wave_results.append("timeout")
+        except runtime_module.SearchV2NativeCapacityExhausted:
+            partial_wave_results.append("refused")
+    assert partial_wave_results == ["timeout", "timeout", "refused"]
+    assert sorted(started) == [0, 1, 2, 3, 10, 11]
+    assert admission.in_flight == limit
+
+    for index in (2, 3, 10, 11):
+        release_by_index[index].set()
+    final_deadline = time.monotonic() + 3.0
+    while admission.in_flight and time.monotonic() < final_deadline:
+        time.sleep(0.005)
+    assert admission.in_flight == 0
+
+    recovered = runtime_module._invoke_channel(
+        _one_row,
+        _direct_native_request(20, timeout_ms=500),
+        remaining_deadline_ms=500.0,
+    )
+    assert recovered.returned_row_count == 1
+    assert admission.in_flight == 0
+    assert admission.max_observed == limit
 
 
 def test_capacity_refusal_submits_no_request_native_call_and_accounts_zero(

@@ -300,32 +300,50 @@ def _invoke_channel(
         raise SearchV2NativeCapacityExhausted(
             f"Search V2 native capacity is limited to {PHASE2B_NATIVE_MAX_IN_FLIGHT}"
         )
-    executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="aic-search-v2")
+
+    release_lock = threading.Lock()
+    capacity_released = False
+
+    def release_capacity_once() -> None:
+        nonlocal capacity_released
+        with release_lock:
+            if capacity_released:
+                return
+            capacity_released = True
+        admission.release()
+
+    executor: ThreadPoolExecutor | None = None
 
     def run_admitted() -> SearchV2ChannelResult:
-        if request._native_call_lifecycle.abandoned:
-            raise SearchV2ChannelTimeout("Search V2 caller abandoned before native start")
-        if request.channel_id != "ocr_b" and not request.mark_native_call_started():
-            raise SearchV2ChannelTimeout("Search V2 caller abandoned before native start")
-        return runner(request)
+        try:
+            if request._native_call_lifecycle.abandoned:
+                raise SearchV2ChannelTimeout("Search V2 caller abandoned before native start")
+            if request.channel_id != "ocr_b" and not request.mark_native_call_started():
+                raise SearchV2ChannelTimeout("Search V2 caller abandoned before native start")
+            return runner(request)
+        finally:
+            try:
+                assert executor is not None
+                executor.shutdown(wait=False, cancel_futures=False)
+            finally:
+                release_capacity_once()
 
     try:
+        executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="aic-search-v2")
         future = executor.submit(run_admitted)
     except BaseException:
-        executor.shutdown(wait=False, cancel_futures=True)
-        admission.release()
+        if executor is None:
+            release_capacity_once()
+        else:
+            try:
+                executor.shutdown(wait=False, cancel_futures=True)
+            finally:
+                release_capacity_once()
         raise
-
-    def release_after_native_completion(_future) -> None:
-        executor.shutdown(wait=False, cancel_futures=False)
-        admission.release()
-
-    future.add_done_callback(release_after_native_completion)
     try:
         result = future.result(timeout=timeout_ms / 1000.0)
     except FutureTimeoutError as exc:
         request._native_call_lifecycle.abandon()
-        future.cancel()
         raise SearchV2ChannelTimeout(f"{request.channel_id} exceeded {int(timeout_ms)} ms") from exc
     except Exception:
         raise
