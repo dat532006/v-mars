@@ -1,0 +1,12 @@
+{
+  "batch": 1,
+  "videos": 85,
+  "status": "PASS",
+  "dense_rows": 0,
+  "model": "google/siglip2-so400m-patch14-384",
+  "dim": 1152,
+  "dtype": "float16",
+  "throughput_img_s": 13.61,
+  "encode_minutes": 91.7,
+  "count_gate_bad": 0
+}

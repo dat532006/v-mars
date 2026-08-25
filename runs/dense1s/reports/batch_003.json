@@ -1,0 +1,17 @@
+{
+  "batch": 3,
+  "status": "PASS",
+  "videos_encoded_this_run": 215,
+  "total_completed_videos": 730,
+  "frames_encoded_this_run": 71413,
+  "throughput_img_s": 13.85,
+  "elapsed_minutes": 85.9,
+  "model": "google/siglip2-so400m-patch14-384",
+  "embed_space": "siglip2-so400m-patch14-384",
+  "dim": 1152,
+  "dtype": "float16",
+  "count_gate_bad": 0,
+  "npy_bad": 0,
+  "dense_map_count": 730,
+  "provenance_count": 730
+}

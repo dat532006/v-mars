@@ -1,0 +1,999 @@
+{
+  "n_hard_queries": 25,
+  "statuses": {
+    "resolved": 6,
+    "negative_verified": 18,
+    "unresolved_after_review": 1
+  },
+  "arms": {
+    "arm2": {
+      "dense_only_videos_top20": 45,
+      "dense_only_videos_top100": 157,
+      "dense_only_moments_top20": 488,
+      "dense_only_moments_top100": 2435,
+      "resolved_improved": 1,
+      "resolved_same": 4,
+      "resolved_worse": 1
+    },
+    "arm3": {
+      "dense_only_videos_top20": 45,
+      "dense_only_videos_top100": 102,
+      "dense_only_moments_top20": 490,
+      "dense_only_moments_top100": 2448,
+      "resolved_improved": 2,
+      "resolved_same": 3,
+      "resolved_worse": 1
+    }
+  },
+  "queries": {
+    "r1q05": {
+      "arm2": {
+        "status": "resolved",
+        "target_video": "L27_V014",
+        "baseline_target_rank": 1,
+        "dense_target_rank": 1,
+        "new_videos_top20": [],
+        "new_videos_top100": [],
+        "new_moments_top20_count": 18,
+        "new_moments_top100_count": 98
+      },
+      "arm3": {
+        "status": "resolved",
+        "target_video": "L27_V014",
+        "baseline_target_rank": 2,
+        "dense_target_rank": 3,
+        "new_videos_top20": [],
+        "new_videos_top100": [],
+        "new_moments_top20_count": 18,
+        "new_moments_top100_count": 95
+      }
+    },
+    "r1q09": {
+      "arm2": {
+        "status": "resolved",
+        "target_video": "L27_V013",
+        "baseline_target_rank": 1,
+        "dense_target_rank": 1,
+        "new_videos_top20": [],
+        "new_videos_top100": [],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 98
+      },
+      "arm3": {
+        "status": "resolved",
+        "target_video": "L27_V013",
+        "baseline_target_rank": 1,
+        "dense_target_rank": 1,
+        "new_videos_top20": [],
+        "new_videos_top100": [],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 98
+      }
+    },
+    "r1q06": {
+      "arm2": {
+        "status": "resolved",
+        "target_video": "L26_V056",
+        "baseline_target_rank": 1,
+        "dense_target_rank": 1,
+        "new_videos_top20": [],
+        "new_videos_top100": [
+          "L21_V018",
+          "L25_V003",
+          "L25_V005",
+          "L25_V055",
+          "L25_V088",
+          "L26_V050",
+          "L26_V328",
+          "L26_V373",
+          "L26_V388",
+          "L26_V498"
+        ],
+        "new_moments_top20_count": 19,
+        "new_moments_top100_count": 98
+      },
+      "arm3": {
+        "status": "resolved",
+        "target_video": "L26_V056",
+        "baseline_target_rank": 11,
+        "dense_target_rank": 3,
+        "new_videos_top20": [
+          "L26_V157",
+          "L26_V328",
+          "L26_V373"
+        ],
+        "new_videos_top100": [
+          "L26_V035",
+          "L26_V139",
+          "L26_V167",
+          "L26_V241",
+          "L26_V251",
+          "L26_V279",
+          "L26_V328",
+          "L26_V348",
+          "L26_V354",
+          "L26_V356",
+          "L26_V388",
+          "L26_V456",
+          "L26_V477"
+        ],
+        "new_moments_top20_count": 18,
+        "new_moments_top100_count": 95
+      }
+    },
+    "r1q20": {
+      "arm2": {
+        "status": "resolved",
+        "target_video": "L26_V004",
+        "baseline_target_rank": 1,
+        "dense_target_rank": 1,
+        "new_videos_top20": [],
+        "new_videos_top100": [
+          "L26_V046",
+          "L26_V056",
+          "L26_V077",
+          "L26_V178",
+          "L26_V302",
+          "L26_V378",
+          "L26_V403",
+          "L26_V426",
+          "L26_V456",
+          "L26_V485"
+        ],
+        "new_moments_top20_count": 19,
+        "new_moments_top100_count": 98
+      },
+      "arm3": {
+        "status": "resolved",
+        "target_video": "L26_V004",
+        "baseline_target_rank": 1,
+        "dense_target_rank": 1,
+        "new_videos_top20": [],
+        "new_videos_top100": [
+          "L26_V178",
+          "L26_V200",
+          "L26_V222",
+          "L26_V270",
+          "L26_V285",
+          "L26_V298",
+          "L26_V300",
+          "L26_V307",
+          "L26_V330",
+          "L26_V384",
+          "L26_V456",
+          "L26_V463"
+        ],
+        "new_moments_top20_count": 18,
+        "new_moments_top100_count": 98
+      }
+    },
+    "r1q23": {
+      "arm2": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [
+          "L28_V003"
+        ],
+        "new_videos_top100": [
+          "L21_V019",
+          "L22_V001",
+          "L28_V006"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 98
+      },
+      "arm3": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [],
+        "new_videos_top100": [
+          "L28_V003",
+          "L29_V005"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 100
+      }
+    },
+    "r2q25": {
+      "arm2": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [],
+        "new_videos_top100": [
+          "L25_V013",
+          "L25_V066"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 84
+      },
+      "arm3": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [],
+        "new_videos_top100": [
+          "L21_V009"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 100
+      }
+    },
+    "r1q17": {
+      "arm2": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [],
+        "new_videos_top100": [
+          "L22_V007",
+          "L22_V018",
+          "L22_V026",
+          "L25_V010",
+          "L30_V005",
+          "L30_V009",
+          "L30_V029",
+          "L30_V073",
+          "L30_V081"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 98
+      },
+      "arm3": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [],
+        "new_videos_top100": [
+          "L29_V012"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 100
+      }
+    },
+    "r1q19": {
+      "arm2": {
+        "status": "resolved",
+        "target_video": "L27_V010",
+        "baseline_target_rank": 34,
+        "dense_target_rank": 44,
+        "new_videos_top20": [
+          "L28_V001"
+        ],
+        "new_videos_top100": [
+          "L28_V013",
+          "L30_V026"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 100
+      },
+      "arm3": {
+        "status": "resolved",
+        "target_video": "L27_V010",
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [],
+        "new_videos_top100": [
+          "L29_V006",
+          "L29_V007",
+          "L29_V009",
+          "L29_V012"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 98
+      }
+    },
+    "r1q25": {
+      "arm2": {
+        "status": "unresolved_after_review",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [
+          "L21_V013"
+        ],
+        "new_videos_top100": [],
+        "new_moments_top20_count": 17,
+        "new_moments_top100_count": 92
+      },
+      "arm3": {
+        "status": "unresolved_after_review",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [
+          "L23_V001",
+          "L23_V004"
+        ],
+        "new_videos_top100": [],
+        "new_moments_top20_count": 19,
+        "new_moments_top100_count": 96
+      }
+    },
+    "r2q04": {
+      "arm2": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [
+          "L22_V023"
+        ],
+        "new_videos_top100": [
+          "L21_V015",
+          "L21_V022",
+          "L22_V012",
+          "L22_V014",
+          "L22_V023",
+          "L25_V034",
+          "L25_V043",
+          "L25_V069",
+          "L28_V002",
+          "L28_V024"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 98
+      },
+      "arm3": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [
+          "L27_V008",
+          "L28_V004",
+          "L28_V008",
+          "L28_V015",
+          "L28_V016",
+          "L28_V019",
+          "L28_V021",
+          "L29_V007"
+        ],
+        "new_videos_top100": [
+          "L27_V006",
+          "L28_V022",
+          "L29_V002",
+          "L29_V004",
+          "L29_V005",
+          "L29_V008",
+          "L29_V009",
+          "L29_V010",
+          "L29_V011",
+          "L29_V013",
+          "L29_V015",
+          "L29_V016",
+          "L29_V017",
+          "L29_V019",
+          "L29_V020",
+          "L29_V021"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 100
+      }
+    },
+    "r2q06": {
+      "arm2": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [
+          "L21_V007",
+          "L28_V002",
+          "L30_V041"
+        ],
+        "new_videos_top100": [
+          "L22_V005",
+          "L22_V026",
+          "L24_V041",
+          "L25_V001",
+          "L25_V006",
+          "L25_V015",
+          "L25_V019",
+          "L25_V027",
+          "L25_V037",
+          "L25_V045",
+          "L25_V052",
+          "L25_V054",
+          "L25_V065",
+          "L25_V067",
+          "L25_V068",
+          "L27_V007",
+          "L29_V007",
+          "L30_V041"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 99
+      },
+      "arm3": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [
+          "L22_V007"
+        ],
+        "new_videos_top100": [
+          "L22_V005",
+          "L22_V020",
+          "L27_V007",
+          "L27_V008"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 95
+      }
+    },
+    "r2q13": {
+      "arm2": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [
+          "L30_V008",
+          "L30_V057",
+          "L30_V074"
+        ],
+        "new_videos_top100": [
+          "L21_V007",
+          "L22_V003",
+          "L22_V023",
+          "L26_V171",
+          "L26_V279",
+          "L28_V006",
+          "L29_V009",
+          "L29_V013",
+          "L29_V014",
+          "L29_V018",
+          "L29_V021",
+          "L30_V057",
+          "L30_V074"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 100
+      },
+      "arm3": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [
+          "L26_V233",
+          "L26_V472"
+        ],
+        "new_videos_top100": [
+          "L22_V023",
+          "L30_V063"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 99
+      }
+    },
+    "r2q17": {
+      "arm2": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [
+          "L22_V003"
+        ],
+        "new_videos_top100": [
+          "L30_V070"
+        ],
+        "new_moments_top20_count": 19,
+        "new_moments_top100_count": 98
+      },
+      "arm3": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [
+          "L21_V013",
+          "L21_V019",
+          "L21_V029",
+          "L22_V006",
+          "L22_V008",
+          "L22_V025",
+          "L28_V006"
+        ],
+        "new_videos_top100": [
+          "L21_V027",
+          "L22_V030"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 100
+      }
+    },
+    "r2q21": {
+      "arm2": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [],
+        "new_videos_top100": [
+          "L25_V054"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 99
+      },
+      "arm3": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [
+          "L25_V005",
+          "L25_V026",
+          "L25_V029"
+        ],
+        "new_videos_top100": [
+          "L25_V001"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 99
+      }
+    },
+    "r2q30": {
+      "arm2": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [
+          "L22_V025"
+        ],
+        "new_videos_top100": [
+          "L22_V015",
+          "L22_V025"
+        ],
+        "new_moments_top20_count": 19,
+        "new_moments_top100_count": 98
+      },
+      "arm3": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [
+          "L21_V013",
+          "L23_V001",
+          "L23_V005",
+          "L23_V006",
+          "L23_V019"
+        ],
+        "new_videos_top100": [
+          "L21_V017",
+          "L22_V031"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 92
+      }
+    },
+    "r3q05": {
+      "arm2": {
+        "status": "resolved",
+        "target_video": "L30_V044",
+        "baseline_target_rank": 7,
+        "dense_target_rank": 6,
+        "new_videos_top20": [
+          "L28_V006"
+        ],
+        "new_videos_top100": [
+          "L21_V015",
+          "L21_V019",
+          "L21_V023",
+          "L21_V026",
+          "L23_V004",
+          "L28_V003",
+          "L28_V013"
+        ],
+        "new_moments_top20_count": 19,
+        "new_moments_top100_count": 97
+      },
+      "arm3": {
+        "status": "resolved",
+        "target_video": "L30_V044",
+        "baseline_target_rank": 5,
+        "dense_target_rank": 2,
+        "new_videos_top20": [
+          "L22_V031",
+          "L23_V006",
+          "L28_V012",
+          "L28_V014"
+        ],
+        "new_videos_top100": [
+          "L22_V004",
+          "L22_V012",
+          "L22_V024",
+          "L27_V013",
+          "L28_V001",
+          "L28_V015"
+        ],
+        "new_moments_top20_count": 19,
+        "new_moments_top100_count": 95
+      }
+    },
+    "r3q09": {
+      "arm2": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [
+          "L21_V025",
+          "L21_V029",
+          "L22_V014",
+          "L22_V018",
+          "L22_V030",
+          "L25_V005",
+          "L25_V039",
+          "L25_V043",
+          "L25_V061"
+        ],
+        "new_videos_top100": [
+          "L21_V018",
+          "L21_V025",
+          "L21_V027",
+          "L22_V011",
+          "L22_V014",
+          "L22_V016",
+          "L22_V022",
+          "L22_V024",
+          "L24_V040",
+          "L25_V022",
+          "L25_V048",
+          "L25_V065",
+          "L25_V069",
+          "L28_V020",
+          "L30_V022"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 98
+      },
+      "arm3": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [
+          "L25_V008"
+        ],
+        "new_videos_top100": [
+          "L21_V026",
+          "L22_V027",
+          "L22_V030",
+          "L24_V026",
+          "L25_V008",
+          "L25_V019",
+          "L25_V037",
+          "L25_V044",
+          "L25_V063",
+          "L25_V068",
+          "L27_V010",
+          "L28_V014",
+          "L29_V015",
+          "L29_V017"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 96
+      }
+    },
+    "r3q10": {
+      "arm2": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [],
+        "new_videos_top100": [
+          "L22_V028"
+        ],
+        "new_moments_top20_count": 19,
+        "new_moments_top100_count": 96
+      },
+      "arm3": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [],
+        "new_videos_top100": [],
+        "new_moments_top20_count": 19,
+        "new_moments_top100_count": 98
+      }
+    },
+    "r3q11": {
+      "arm2": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [
+          "L22_V007",
+          "L22_V010"
+        ],
+        "new_videos_top100": [
+          "L22_V012"
+        ],
+        "new_moments_top20_count": 19,
+        "new_moments_top100_count": 96
+      },
+      "arm3": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [],
+        "new_videos_top100": [
+          "L22_V010"
+        ],
+        "new_moments_top20_count": 19,
+        "new_moments_top100_count": 99
+      }
+    },
+    "r3q12": {
+      "arm2": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [],
+        "new_videos_top100": [],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 100
+      },
+      "arm3": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [],
+        "new_videos_top100": [],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 100
+      }
+    },
+    "r3q22": {
+      "arm2": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [
+          "L21_V005",
+          "L26_V006",
+          "L26_V121",
+          "L26_V171",
+          "L26_V184",
+          "L26_V243",
+          "L26_V251",
+          "L26_V373",
+          "L26_V394",
+          "L26_V441",
+          "L30_V021"
+        ],
+        "new_videos_top100": [
+          "L21_V013",
+          "L21_V027",
+          "L22_V004",
+          "L22_V014",
+          "L22_V022",
+          "L26_V041",
+          "L26_V144",
+          "L26_V171",
+          "L26_V177",
+          "L26_V243",
+          "L26_V264",
+          "L26_V292",
+          "L26_V365",
+          "L26_V376",
+          "L26_V394",
+          "L26_V404",
+          "L26_V410",
+          "L26_V418",
+          "L26_V460",
+          "L26_V490",
+          "L27_V003",
+          "L30_V007"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 99
+      },
+      "arm3": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [
+          "L26_V207",
+          "L26_V243",
+          "L26_V419",
+          "L28_V006",
+          "L29_V006"
+        ],
+        "new_videos_top100": [
+          "L21_V013",
+          "L21_V028",
+          "L22_V027",
+          "L22_V030",
+          "L26_V006",
+          "L26_V218",
+          "L26_V243",
+          "L26_V248",
+          "L26_V291",
+          "L26_V302",
+          "L26_V441",
+          "L26_V482",
+          "L29_V012",
+          "L29_V015"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 98
+      }
+    },
+    "r3q23": {
+      "arm2": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [],
+        "new_videos_top100": [
+          "L21_V016",
+          "L21_V018",
+          "L22_V019",
+          "L25_V036",
+          "L25_V039",
+          "L25_V048",
+          "L25_V065",
+          "L25_V068",
+          "L25_V073"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 99
+      },
+      "arm3": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [
+          "L22_V019"
+        ],
+        "new_videos_top100": [
+          "L22_V026",
+          "L30_V019"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 98
+      }
+    },
+    "r3q28": {
+      "arm2": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [
+          "L21_V031"
+        ],
+        "new_videos_top100": [
+          "L21_V015",
+          "L21_V023",
+          "L22_V019",
+          "L25_V014",
+          "L26_V300",
+          "L27_V003",
+          "L27_V005",
+          "L27_V011"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 97
+      },
+      "arm3": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [
+          "L21_V002",
+          "L21_V031"
+        ],
+        "new_videos_top100": [
+          "L21_V015",
+          "L21_V023"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 100
+      }
+    },
+    "r3q29": {
+      "arm2": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [
+          "L21_V031",
+          "L22_V002"
+        ],
+        "new_videos_top100": [
+          "L21_V005",
+          "L22_V001",
+          "L22_V002",
+          "L22_V008",
+          "L22_V014",
+          "L25_V027",
+          "L25_V054",
+          "L25_V063",
+          "L26_V329",
+          "L30_V030",
+          "L30_V052"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 99
+      },
+      "arm3": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [],
+        "new_videos_top100": [
+          "L25_V005",
+          "L25_V067"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 99
+      }
+    },
+    "r3q35": {
+      "arm2": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [
+          "L21_V011",
+          "L21_V013",
+          "L21_V031",
+          "L22_V010",
+          "L22_V013",
+          "L22_V019",
+          "L22_V020"
+        ],
+        "new_videos_top100": [
+          "L21_V011",
+          "L21_V013"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 98
+      },
+      "arm3": {
+        "status": "negative_verified",
+        "target_video": null,
+        "baseline_target_rank": null,
+        "dense_target_rank": null,
+        "new_videos_top20": [
+          "L21_V013"
+        ],
+        "new_videos_top100": [
+          "L22_V015"
+        ],
+        "new_moments_top20_count": 20,
+        "new_moments_top100_count": 100
+      }
+    }
+  }
+}
