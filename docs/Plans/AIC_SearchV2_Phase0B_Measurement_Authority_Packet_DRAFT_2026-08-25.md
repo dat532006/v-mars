@@ -1,8 +1,8 @@
-# AIC Search V2 — Phase 0B Measurement Authority Packet (DRAFT)
+# AIC Search V2 — Phase 0B Measurement Authority Packet (HUMAN-REVIEWED AUTHORITY CANDIDATE)
 
 Ngày đo: 2026-08-25
 
-Trạng thái: `HUMAN_REVIEW_PENDING`
+Trạng thái: `HUMAN_REVIEWED_AUTHORITY_CANDIDATE`
 
 Authority hiện diện: `false`
 
@@ -10,9 +10,11 @@ Phạm vi: exact-current legacy baseline measurement; không triển khai Phase 
 
 ## Kết luận authority candidate
 
-Measurement candidate hoàn tất và tái lập được trên exact checkpoint `ec4bdb940190ce4379674520b6b6106c381c6c65`: 3 semantic replays × 25 query có cùng hash cho arm1, arm2, arm3, raw RRF và exact production-order; 75/75 warm samples thành công; 225/225 arm calls thành công; không có degraded query. Kết quả production warm là P50 `1356.393 ms`, P95 `2556.1643 ms`; peak RSS của exact process là `4661489664 bytes` (`4445.543 MiB`).
+Measurement candidate hoàn tất và tái lập được trên exact checkpoint `ec4bdb940190ce4379674520b6b6106c381c6c65`: 3 semantic replays × 25 query có cùng hash cho arm1, arm2, arm3, raw RRF và exact production-order; 75/75 warm samples thành công; 225/225 arm calls thành công; không có degraded query. Independent human-gate review đã xác minh 15/15 run artifacts, toàn bộ query/corpus/media/model/runtime-code identity và exact measurement arithmetic mà không chạy lại retrieval.
 
-Kết luận này chỉ cho phép chuyển sang human performance-gate review. Nó không đặt ceiling, không tạo Phase 0B human lock, không cho phép Phase 2B và không cho phép runtime GO.
+Measured evidence vẫn là production warm P50 `1356.393 ms`, P95 `2556.1643 ms`, max `3685.9931 ms` và peak RSS `4661489664 bytes` (`4445.543 MiB`). Human policy riêng biệt đặt P95 ceiling đúng `2812 ms` và peak RSS ceiling đúng `4891 MiB` = `5128585216 bytes` cho exact reference environment.
+
+P0B-D001..D025 đều `HUMAN_STATUS=APPROVED`. Candidate này sẵn sàng cho separate exact-byte authority freeze; nó không tự tạo Phase 0B human lock, không cho phép Phase 2B trước lock và không cho phép runtime GO.
 
 ## Lineage và ranh giới
 
@@ -39,6 +41,8 @@ Kết luận này chỉ cho phép chuyển sang human performance-gate review. N
 | Frozen English companion | `data/eval/queries_p1_vi2en_vinai.jsonl` | `84f7ebc6cca59a86d46aa14fb270227a404c6f69` | `20eee212d55df3d968030eb17fcffa724051093dedbd452fe687062d0170245f` | 25 | 25 IDs |
 
 Source order `n=1..25` được giữ nguyên. `query-p1-8-kis` và `query-p1-14-kis` là duplicate có chủ ý, được chạy riêng và không dedupe. Manifest khai báo upstream source package 25 files với SHA-256 `eb6c364e1292a988b4d77df13f052277abbaaffcbf10523bde51db5243c88069`; physical package không có tại pinned checkout và không phải runtime input. Consumed runtime query inputs là benchmark và English companion ở bảng trên.
+
+EOL provenance note: SHA-256 `c71815c6...` của `manifest_r1.jsonl` là exact measurement-checkout bytes (`10917 bytes`, CRLF-materialized); exact Git blob `0a2835d8...` có `10892 bytes` và SHA-256 `5ea16026071764c7856b130d81a6d7f9be63618b0f467f6b454d84add22ee0eb`. Dual identity này được pin trong `input_identity_manifest.json`. File đó `runtime_consumed=false`; benchmark và English companion consumed authorities có working/Git bytes trùng khớp. Đây là known P2 `CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL`, không phải query-authority drift.
 
 ## Corpus và artifact identity
 
@@ -143,7 +147,7 @@ Warm RSS points: before load `28639232`; after first complete route/load `462977
 
 Run directory duy nhất: `runs/search_v2_phase0b/20260825T1007_ec4bdb9/`. Các files không được overwrite và hiện không tracked. Authority candidate không gọi run directory là immutable seal; thay vào đó manifest candidate pin chính xác 15 artifact paths, SHA-256, bytes và semantic role. Muốn tái tạo phải dùng output directory mới.
 
-Manifest candidate: `docs/Plans/AIC_SearchV2_Phase0B_Measurement_Manifest_CANDIDATE_2026-08-25.json`, SHA-256 `8755bb810eaa030af16735ab0cdc1877922ab78b106cb41f1a1ef10bc3b0c622`, canonical authority-core digest `aa17a81c5d7af98908fb9428aa10aed2b59d308e3dafd34c5bd2b9686132bdde`.
+Original pre-review manifest SHA-256 là `8755bb810eaa030af16735ab0cdc1877922ab78b106cb41f1a1ef10bc3b0c622`; original canonical authority-core digest là `aa17a81c5d7af98908fb9428aa10aed2b59d308e3dafd34c5bd2b9686132bdde`. Sau khi ghi human policy, manifest candidate tại `docs/Plans/AIC_SearchV2_Phase0B_Measurement_Manifest_CANDIDATE_2026-08-25.json` có SHA-256 `27042736862507dbf93f8f72ba26728d49355964ce746d5ec6335336d464c8f0` và canonical authority-core digest `be6c9e098ac321d492659c718571ddb72376db591577c35e0bcf00d59607fd6b`.
 
 ## Warnings, deviations và severity
 
@@ -157,13 +161,97 @@ Trong lúc resolve cached Hugging Face models, library phát warning về unauth
 - P2: 1 — `CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL`. Git-blob bytes là authority cho tracked JSONL; không sửa `.gitattributes` trong session này.
 - Relevant tests: `152 passed in 49.17s`.
 
-## Human decisions và Phase 2B implications
+## Human performance-gate review
 
-P0B-D001..D025 đều `HUMAN_STATUS=PENDING`; xem decision sheet. P95/RSS ceilings vẫn `PENDING_HUMAN_DECISION`. Candidate options chỉ là phép tính từ observed P95/peak RSS, không phải approval.
+Measured evidence và human policy không được trộn lẫn:
 
-Hai blocker còn lại cho Phase 2B/runtime promotion:
+| Loại | P95 latency | Peak RSS |
+|---|---:|---:|
+| Exact-current measured evidence | `2556.1643 ms` | `4661489664 bytes` = `4445.543 MiB` |
+| Human promotion ceiling | `2812 ms` | `5128585216 bytes` = `4891 MiB` |
+| Headroom | `255.8357 ms` ≈ `10.01%` | `445.457 MiB` ≈ `10.02%` |
 
-1. `PHASE0B_MEASUREMENT_CANDIDATE_COMPLETE_BUT_NOT_HUMAN_LOCKED`.
-2. `NO_HUMAN_APPROVED_P95_RSS_CEILINGS`.
+Ceilings áp dụng cho exact reference performance environment và Phase 2B promotion benchmark protocol bắt nguồn từ authority sẽ được lock. Chúng không phải universal machine-independent SLO và không được tự động nới nếu Phase 2B vượt gate; khi đó phải optimize hoặc quay lại explicit human performance-policy review.
 
-`READY_FOR_PHASE0B_HUMAN_REVIEW=true`; `READY_FOR_PHASE_2B=false`; `READY_FOR_PHASE_2B_RUNTIME_GO=false`. Ngay cả khi human lock Phase 0B sau này, runtime GO vẫn phải chờ Phase 2B được triển khai riêng, independent review và benchmark dưới ceilings được duyệt.
+## P0B-D001..D025 final decisions
+
+| ID | Final decision | Canonical rule |
+|---|---|---|
+| D001 | `APPROVE_EXACT_IDENTITIES` | Exact query blobs/hashes/order; q8/q14 vẫn là hai executions. |
+| D002 | `APPROVE_TREE_AND_PER_FILE_HASHES` | Exact per-file/tree corpus, media và model identities. |
+| D003 | `APPROVE_EXACT_CURRENT` | Exact measured three-arm legacy config; Search V2/OCR/ASR execution off. |
+| D004 | `APPROVE_REFERENCE_MACHINE` | Pinned environment là reference performance environment, không portable tuyệt đối. |
+| D005 | `APPROVE_MINIMAL_SCHEMA` | Minimal raw semantic identity/order/rank/video/frame schema. |
+| D006 | `APPROVE_SEPARATE_PRODUCTION_HASH` | Production order có hash riêng với raw RRF. |
+| D007 | `APPROVE_3_REPLAYS` | Ba measured replays và matching warm-up. |
+| D008 | `APPROVE_PROCESS_COLD` | Fresh-process cold, không clear OS page cache. |
+| D009 | `APPROVE_ONE_COMPLETE_PASS` | Một complete 25-query warm-up pass. |
+| D010 | `APPROVE_75` | 75 warm production samples. |
+| D011 | `APPROVE_NEAREST_RANK` | Nearest-rank P50/P95. |
+| D012 | `APPROVE_PROCESS_RSS` | Exact route/harness PID RSS. |
+| D013 | `APPROVE_50_MS` | Fixed 50 ms RSS interval. |
+| D014 | `ACCEPT_EVIDENCE` | Accept measured P50/P95, không đồng nhất với ceiling. |
+| D015 | `ACCEPT_EVIDENCE` | Accept measured peak RSS, không đồng nhất với ceiling. |
+| D016 | `CUSTOM_2812_MS_HUMAN_APPROVED` | Exact P95 ceiling `2812 ms`; không auto-loosen. |
+| D017 | `CUSTOM_4891_MIB_HUMAN_APPROVED` | Exact RSS ceiling `4891 MiB` = `5128585216 bytes`; không decimal MB/auto-loosen. |
+| D018 | `REFERENCE_ONLY_NO_GATE` | Cold là reference/diagnostic only. |
+| D019 | `BEFORE_OCR_ENABLED_GO` | OCR incremental latency/RSS evidence trước OCR-enabled GO. |
+| D020 | `YES_AFTER_EXPLICIT_LOCK` | Phase 2B implementation chỉ sau separate explicit Phase 0B lock. |
+| D021 | `FULL_GATE_SET` | Mọi runtime GO gate dưới đây phải PASS. |
+| D022 | `STRICT_IDENTITY_INVALIDATION` | Consumed identity drift invalidate stale authority. |
+| D023 | `ANY_CONSUMED_FILE_DRIFT_INVALIDATES` | Mọi consumed corpus/media file hash drift bắt buộc remeasure/review. |
+| D024 | `SEMANTIC_REPLAY_PLUS_PERFORMANCE_REMEASURE` | Machine/software khác phải semantic replay + latency/RSS remeasure. |
+| D025 | `AUTHORIZE_AFTER_ALL_DECISIONS_COMPLETE` | Authorize separate exact-byte freeze; review commit hiện tại chưa phải lock. |
+
+## Cold, OCR và invalidation policy
+
+- `COLD_POLICY=REFERENCE_ONLY_NO_GATE`.
+- `OCR_MEASUREMENT_POLICY=BEFORE_OCR_ENABLED_GO`; OCR off trong baseline hiện tại, và thiếu OCR incremental measurement không block adapter implementation nhưng block mọi OCR-enabled runtime promotion.
+- ASR vẫn unavailable/off; mọi ASR-enabled GO cần execution evidence và authority riêng.
+- `IDENTITY_INVALIDATION_POLICY=STRICT_IDENTITY_INVALIDATION` cho code, query, English companion, config, model/revision/weights, corpus, objects, consumed media metadata và dependency/runtime ảnh hưởng measured path.
+- `CORPUS_INVALIDATION_POLICY=ANY_CONSUMED_FILE_DRIFT_INVALIDATES`.
+- `MACHINE_PORTABILITY_POLICY=SEMANTIC_REPLAY_PLUS_PERFORMANCE_REMEASURE`; nếu các identity khác cũng đổi thì full D022 invalidation áp dụng.
+
+## Full Phase 2B runtime GO gates
+
+Phase 2B runtime GO chỉ được xem xét khi tất cả điều kiện sau PASS:
+
+1. Implementation complete.
+2. Self-validation PASS.
+3. Independent implementation review PASS.
+4. Feature flags/fail-closed PASS.
+5. Raw full-query baseline vẫn đúng một lần/query.
+6. Raw baseline semantic no-regression với locked hashes hoặc approved successor.
+7. Current-year query coverage complete.
+8. Required clue coverage/bounded execution correct.
+9. Retrieval-call caps respected.
+10. Returned-row/candidate caps respected.
+11. Evidence-record/evidence-byte caps được owning downstream stage enforce.
+12. Không silent drop required clue.
+13. Không dynamic top-K nếu chưa có authority mới.
+14. Không dynamic visual-arm subsetting nếu chưa có authority mới.
+15. Warm production P95 `<= 2812 ms`.
+16. Peak process RSS `<= 4891 MiB`.
+17. Có OCR incremental latency/RSS evidence trước OCR-enabled GO.
+18. Có ASR execution evidence/authority trước ASR-enabled GO.
+19. Exact code/query/corpus/model/config benchmark provenance.
+20. Không promote production defaults trước khi toàn bộ gates PASS.
+
+## Phase 2B implications
+
+Human-approved ceilings đã giải quyết blocker `NO_HUMAN_APPROVED_P95_RSS_CEILINGS`. Blocker còn lại trước lock là `PHASE0B_HUMAN_REVIEWED_CANDIDATE_NOT_YET_LOCKED`.
+
+```text
+PHASE0B_HUMAN_REVIEW_COMPLETE=true
+PHASE0B_HUMAN_APPROVAL_COMPLETE=true
+PHASE0B_MEASUREMENT_AUTHORITY_STATUS=HUMAN_REVIEWED_AUTHORITY_CANDIDATE
+PHASE0B_MEASUREMENT_AUTHORITY_PRESENT=false
+READY_FOR_PHASE0B_AUTHORITY_FREEZE=true
+PHASE2B_IMPLEMENTATION_POLICY=YES_AFTER_EXPLICIT_LOCK
+READY_FOR_PHASE_2B=false
+READY_FOR_PHASE_2B_RUNTIME_GO=false
+PHASE2B_RUNTIME_BLOCKER_COUNT=1
+PHASE2B_RUNTIME_BLOCKER_1=PHASE0B_HUMAN_REVIEWED_CANDIDATE_NOT_YET_LOCKED
+```
+
+Next action phải là new session trên exact human-review commit: verify exact reviewed bytes, create separate Human Authority Lock, rồi dừng. Không implement Phase 2B trong review này.

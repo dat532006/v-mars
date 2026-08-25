@@ -6,7 +6,7 @@ Checkpoint: `ec4bdb940190ce4379674520b6b6106c381c6c65`
 
 Verdict đo: `COMPLETE_AND_REPRODUCIBLE`
 
-Authority: `HUMAN_REVIEW_PENDING`, chưa human-lock.
+Authority: `HUMAN_REVIEWED_AUTHORITY_CANDIDATE`, chưa human-lock.
 
 ## Exact-current state
 
@@ -50,6 +50,8 @@ External harness `phase0b_measure.py` có SHA-256 `ce2646e3a0aef75258a68dee85040
 | Manifest | `data/eval/manifest_r1.jsonl`; blob `0a2835d8b3789ffef068f436dd9ca1b6c448e8f6`; SHA-256 `c71815c61b068fa8873c446f96c7fe080ca895ee9d9280d1b116ef74e0141367` |
 
 Manifest seals upstream package 25 files / SHA-256 `eb6c364e1292a988b4d77df13f052277abbaaffcbf10523bde51db5243c88069`. Upstream physical package không có trong pinned checkout và không được runtime tiêu thụ; benchmark + companion ở trên là consumed query inputs.
+
+`manifest_r1.jsonl` có dual EOL identity được full input artifact pin rõ: exact measurement-checkout CRLF bytes là `10917 bytes`, SHA-256 `c71815c61b068fa8873c446f96c7fe080ca895ee9d9280d1b116ef74e0141367`; exact Git blob `0a2835d8...` là `10892 bytes`, SHA-256 `5ea16026071764c7856b130d81a6d7f9be63618b0f467f6b454d84add22ee0eb`. File này `runtime_consumed=false`; difference là known EOL-hygiene P2, không phải drift của benchmark/English authorities đã dùng.
 
 ## Corpus, model và artifact identities
 
@@ -143,7 +145,7 @@ Arm3 là thành phần tail lớn nhất ở phần lớn slow samples. Không c
 | After measured run | 4650479616 | 4435.043 |
 | Peak measured warm | 4661489664 | 4445.543 |
 
-RSS sampler chạy mỗi 50 ms trên cùng PID; 1766 samples thuộc measured passes, 2772 samples toàn process. `PEAK_RSS_CEILING_MB` vẫn pending; report dùng MiB (`bytes / 1048576`) để tránh mơ hồ. GPU memory không authoritative vì runtime CPU-only.
+RSS sampler chạy mỗi 50 ms trên cùng PID; 1766 samples thuộc measured passes, 2772 samples toàn process. Measured peak vẫn là observation `4661489664 bytes` (`4445.543 MiB`); human policy ceiling riêng biệt là đúng `4891 MiB` = `5128585216 bytes`. Report chỉ dùng MiB (`bytes / 1048576`), không dùng decimal MB. GPU memory không authoritative vì runtime CPU-only.
 
 ## Candidate-count distributions
 
@@ -188,29 +190,50 @@ Không claim improvement/regression từ hai so sánh này.
 6. Protocol deviation: none.
 7. Severity: BLOCKER 0, P0 0, P1 0, P2 1 (`CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL`). Tracked JSONL authority dùng Git-blob bytes; `.gitattributes` không đổi.
 
-## Human decisions required
+## Human Performance-Gate Decisions
 
-P0B-D001..D025 đều PENDING. Đặc biệt human phải:
+Human đã phê duyệt P0B-D001..D025 sau khi exact measurement evidence được xác minh. Measured observations ở các phần trước không bị sửa hoặc thay bằng ceilings.
 
-- accept/modify query, corpus, config, environment, semantic schemas và protocol;
-- accept/reject measured P50/P95 và peak RSS làm reproducible evidence;
-- chọn `P95_LATENCY_CEILING_MS` và `PEAK_RSS_CEILING_MB`;
-- quyết định cold ceiling, OCR timing point, invalidation/headroom/portability policy;
-- quyết định Phase 2B implementation có thể bắt đầu sau measurement lock hay không;
-- freeze/lock exact Phase 0B authority bytes trong session riêng.
+| Contract | Measured evidence | Human policy ceiling | Headroom |
+|---|---:|---:|---:|
+| Warm production P95 | `2556.1643 ms` | `2812 ms` | `255.8357 ms` ≈ `10.01%` |
+| Peak process RSS | `4661489664 bytes` = `4445.543 MiB` | `5128585216 bytes` = `4891 MiB` | `445.457 MiB` ≈ `10.02%` |
+
+Ceilings là promotion gates cho exact reference performance environment và approved successor benchmark protocol. Chúng không phải universal machine-independent SLO. Nếu Phase 2B vượt ceiling, không tự động tăng ceiling; phải optimize hoặc quay lại explicit human performance-policy review.
+
+Approved policy:
+
+- `D001..D015`: exact query/corpus/model/config/environment, semantic schemas, replay/warm/percentile/RSS protocols và measured evidence đều được accept đúng như đã ghi.
+- `D016=CUSTOM_2812_MS_HUMAN_APPROVED`.
+- `D017=CUSTOM_4891_MIB_HUMAN_APPROVED`; unit bắt buộc `MiB`.
+- `D018=REFERENCE_ONLY_NO_GATE`: process-cold là reference/diagnostic, không phải warm promotion gate.
+- `D019=BEFORE_OCR_ENABLED_GO`: OCR incremental latency/RSS evidence bắt buộc trước OCR-enabled GO; không block adapter implementation khi OCR vẫn off.
+- `D020=YES_AFTER_EXPLICIT_LOCK`: Phase 2B implementation chỉ được phép sau separate explicit Phase 0B authority lock.
+- `D021=FULL_GATE_SET`: runtime GO phải pass implementation, self-validation, independent review, fail-closed, raw-baseline semantic no-regression, coverage, call/row/candidate/evidence bounds, P95/RSS, enabled OCR/ASR evidence, exact provenance và no-default-promotion gates.
+- `D022=STRICT_IDENTITY_INVALIDATION`.
+- `D023=ANY_CONSUMED_FILE_DRIFT_INVALIDATES`.
+- `D024=SEMANTIC_REPLAY_PLUS_PERFORMANCE_REMEASURE` trên machine/software environment khác.
+- `D025=AUTHORIZE_AFTER_ALL_DECISIONS_COMPLETE`: candidate được authorize cho separate exact-byte freeze; review commit này chưa phải lock.
 
 ## Phase 2B gate state
 
 - `PHASE0B_MEASUREMENT_RUN_COMPLETE=true`.
 - `PHASE0B_MEASUREMENT_REPRODUCIBLE=true`.
-- `PHASE0B_MEASUREMENT_AUTHORITY_STATUS=HUMAN_REVIEW_PENDING`.
+- `PHASE0B_MEASUREMENT_AUTHORITY_STATUS=HUMAN_REVIEWED_AUTHORITY_CANDIDATE`.
 - `PHASE0B_MEASUREMENT_AUTHORITY_PRESENT=false`.
-- `P95_LATENCY_CEILING_MS=PENDING_HUMAN_DECISION`.
-- `PEAK_RSS_CEILING_MB=PENDING_HUMAN_DECISION`.
-- `READY_FOR_PHASE0B_HUMAN_REVIEW=true`.
+- `PHASE0B_HUMAN_REVIEW_COMPLETE=true`.
+- `PHASE0B_HUMAN_APPROVAL_COMPLETE=true`.
+- `P95_LATENCY_CEILING_MS=2812`.
+- `PEAK_RSS_CEILING_MIB=4891`.
+- `PEAK_RSS_CEILING_BYTES=5128585216`.
+- `PEAK_RSS_CEILING_UNIT=MiB`.
+- `READY_FOR_PHASE0B_HUMAN_REVIEW=false`.
+- `READY_FOR_PHASE0B_AUTHORITY_FREEZE=true`.
 - `READY_FOR_PHASE_2B=false`.
 - `READY_FOR_PHASE_2B_RUNTIME_GO=false`.
 
-Blockers: `PHASE0B_MEASUREMENT_CANDIDATE_COMPLETE_BUT_NOT_HUMAN_LOCKED`; `NO_HUMAN_APPROVED_P95_RSS_CEILINGS`.
+Remaining blocker: `PHASE0B_HUMAN_REVIEWED_CANDIDATE_NOT_YET_LOCKED`. `NO_HUMAN_APPROVED_P95_RSS_CEILINGS` đã được giải quyết bởi exact human decisions `2812 ms` và `4891 MiB`.
 
-Manifest candidate SHA-256: `8755bb810eaa030af16735ab0cdc1877922ab78b106cb41f1a1ef10bc3b0c622`; canonical authority-core digest: `aa17a81c5d7af98908fb9428aa10aed2b59d308e3dafd34c5bd2b9686132bdde`.
+Original pre-review manifest SHA-256/digest: `8755bb810eaa030af16735ab0cdc1877922ab78b106cb41f1a1ef10bc3b0c622` / `aa17a81c5d7af98908fb9428aa10aed2b59d308e3dafd34c5bd2b9686132bdde`.
+
+Human-reviewed manifest candidate SHA-256: `27042736862507dbf93f8f72ba26728d49355964ce746d5ec6335336d464c8f0`; canonical authority-core digest: `be6c9e098ac321d492659c718571ddb72376db591577c35e0bcf00d59607fd6b`.

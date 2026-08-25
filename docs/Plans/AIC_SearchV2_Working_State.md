@@ -4,7 +4,7 @@
 > This document summarizes current state but does not override exact code,
 > pinned Git SHAs, frozen fixture hashes, approved authority, or test evidence.
 
-Last updated: `2026-08-25 10:31:00 +07:00`
+Last updated: `2026-08-25 11:09:18 +07:00`
 
 ## Authority hierarchy
 
@@ -24,9 +24,9 @@ LAST_COMPLETED_PHASE=PHASE_2A
 LAST_SELF_VALIDATED_PHASE=PHASE_2A
 LAST_INDEPENDENTLY_VERIFIED_PHASE=PHASE_2A
 
-CURRENT_ACTIVE_PHASE=PHASE_0B_MEASUREMENT_REVIEW
+CURRENT_ACTIVE_PHASE=PHASE_0B_AUTHORITY_FREEZE
 NEXT_PLANNED_PHASE=PHASE_2B
-NEXT_ACTION=HUMAN_REVIEW_PHASE0B_MEASUREMENT_AND_SET_P95_RSS_CEILINGS
+NEXT_ACTION=FREEZE_AND_HUMAN_LOCK_PHASE0B_MEASUREMENT_AUTHORITY
 
 PHASE_1A_STATUS=VERIFIED
 PHASE_1B_STATUS=VERIFIED
@@ -95,8 +95,10 @@ PHASE2A_P2=CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL
 
 PHASE0B_MEASUREMENT_BASE_SHA=ec4bdb940190ce4379674520b6b6106c381c6c65
 PHASE0B_MEASUREMENT_MANIFEST=docs/Plans/AIC_SearchV2_Phase0B_Measurement_Manifest_CANDIDATE_2026-08-25.json
-PHASE0B_MEASUREMENT_MANIFEST_SHA256=8755bb810eaa030af16735ab0cdc1877922ab78b106cb41f1a1ef10bc3b0c622
-PHASE0B_MEASUREMENT_MANIFEST_CANONICAL_DIGEST=aa17a81c5d7af98908fb9428aa10aed2b59d308e3dafd34c5bd2b9686132bdde
+PHASE0B_ORIGINAL_MEASUREMENT_MANIFEST_SHA256=8755bb810eaa030af16735ab0cdc1877922ab78b106cb41f1a1ef10bc3b0c622
+PHASE0B_ORIGINAL_MEASUREMENT_MANIFEST_CANONICAL_DIGEST=aa17a81c5d7af98908fb9428aa10aed2b59d308e3dafd34c5bd2b9686132bdde
+PHASE0B_MEASUREMENT_MANIFEST_SHA256=27042736862507dbf93f8f72ba26728d49355964ce746d5ec6335336d464c8f0
+PHASE0B_MEASUREMENT_MANIFEST_CANONICAL_DIGEST=be6c9e098ac321d492659c718571ddb72376db591577c35e0bcf00d59607fd6b
 PHASE0B_AUTHORITY_PACKET=docs/Plans/AIC_SearchV2_Phase0B_Measurement_Authority_Packet_DRAFT_2026-08-25.md
 PHASE0B_BASELINE_REPORT=docs/Reports/AIC_SearchV2_Phase0B_Exact_Current_Baseline_2026-08-25.md
 PHASE0B_HUMAN_DECISION_SHEET=docs/Plans/AIC_SearchV2_Phase0B_Human_Decision_Sheet_DRAFT_2026-08-25.md
@@ -135,19 +137,27 @@ PHASE0B_GITATTRIBUTES_CHANGED=false
 
 PHASE0B_MEASUREMENT_RUN_COMPLETE=true
 PHASE0B_MEASUREMENT_REPRODUCIBLE=true
-PHASE0B_MEASUREMENT_AUTHORITY_STATUS=HUMAN_REVIEW_PENDING
+PHASE0B_MEASUREMENT_AUTHORITY_STATUS=HUMAN_REVIEWED_AUTHORITY_CANDIDATE
 PHASE0B_MEASUREMENT_AUTHORITY_PRESENT=false
 PHASE0B_HUMAN_DECISION_COUNT=25
-PHASE0B_HUMAN_APPROVAL_COMPLETE=false
-P95_LATENCY_CEILING_MS=PENDING_HUMAN_DECISION
-PEAK_RSS_CEILING_MB=PENDING_HUMAN_DECISION
-READY_FOR_PHASE0B_HUMAN_REVIEW=true
+PHASE0B_HUMAN_REVIEW_COMPLETE=true
+PHASE0B_HUMAN_APPROVAL_COMPLETE=true
+P95_LATENCY_CEILING_MS=2812
+LATENCY_HEADROOM_MS=255.8357
+LATENCY_HEADROOM_PERCENT=10.01
+PEAK_RSS_CEILING_MIB=4891
+PEAK_RSS_CEILING_BYTES=5128585216
+PEAK_RSS_CEILING_UNIT=MiB
+RSS_HEADROOM_MIB=445.457
+RSS_HEADROOM_PERCENT=10.02
+READY_FOR_PHASE0B_HUMAN_REVIEW=false
+READY_FOR_PHASE0B_AUTHORITY_FREEZE=true
 PHASE2B_RUNTIME_GO_BLOCKED_BY_MEASUREMENT_AUTHORITY=true
-PHASE2B_RUNTIME_GO_BLOCKED_BY_RESOURCE_CEILINGS=true
-PHASE2B_RUNTIME_BLOCKER_COUNT=2
-PHASE2B_RUNTIME_BLOCKER_1=PHASE0B_MEASUREMENT_CANDIDATE_COMPLETE_BUT_NOT_HUMAN_LOCKED
-PHASE2B_RUNTIME_BLOCKER_2=NO_HUMAN_APPROVED_P95_RSS_CEILINGS
+PHASE2B_RUNTIME_GO_BLOCKED_BY_RESOURCE_CEILINGS=false
+PHASE2B_RUNTIME_BLOCKER_COUNT=1
+PHASE2B_RUNTIME_BLOCKER_1=PHASE0B_HUMAN_REVIEWED_CANDIDATE_NOT_YET_LOCKED
 PHASE_2B_IMPLEMENTATION_STARTED=false
+READY_FOR_PHASE_2B=false
 READY_FOR_PHASE_2B_RUNTIME_GO=false
 
 FINAL_INDEPENDENT_AUTHORITY_REVIEW_SKIPPED_BY_HUMAN=true
@@ -195,7 +205,7 @@ The Phase 1B implementation commit has parent `71d720601a2fda92433b31c7dafbe17fe
 | 1C Implementation | Capability Intents | DONE | Independent implementation review PASS | GO | VERIFIED |
 | 2A Authority | Execution Budget contract/profile | HUMAN LOCKED | 30/30 decisions + 55/55 rows reviewed | HUMAN LOCK | HUMAN_LOCKED |
 | 2A Implementation | Pure pre-execution planner | DONE | Independent implementation review PASS | REVIEW PASS | VERIFIED |
-| 0B Measurement | Exact-current raw-core + production-order latency/RSS baseline | CANDIDATE DONE | Semantic replay/verifier/test PASS | HUMAN PERFORMANCE REVIEW PENDING | HUMAN_REVIEW_PENDING |
+| 0B Measurement | Exact-current raw-core + production-order latency/RSS baseline | CANDIDATE DONE | Human performance review PASS | FREEZE/LOCK PENDING | HUMAN_REVIEWED_AUTHORITY_CANDIDATE |
 | 2B | Per-Clue Retrieval | NOT STARTED | — | RUNTIME BLOCKED | BLOCKED_BY_RUNTIME_GATES |
 | 3 | Candidate/Evidence Bundle | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 | 4 | Video Aggregation/Coarse Temporal | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
@@ -224,10 +234,11 @@ optional omission from required-work refusal across the clue and global caps.
 The fixture is frozen Phase 2A planning authority, not quality GT, latency GT,
 or Phase 2B runtime authority.
 
-An exact-current Phase 0B measurement candidate now exists, but there is no
-Phase 0B human lock and no human-approved P95 or RSS ceiling. The candidate is
-ready for human performance-gate review; these missing human decisions keep
-Phase 2B implementation authorization and runtime GO false. Three requested master/
+An exact-current Phase 0B measurement candidate now exists and human
+performance-gate review has approved all 25 decisions plus exact ceilings
+`2812 ms` P95 and `4891 MiB` peak RSS. There is still no Phase 0B human lock;
+that one remaining pre-lock blocker keeps Phase 2B implementation authorization
+and runtime GO false. Three requested master/
 architecture/gap source documents were pinned byte-for-byte in exact commit
 `0e4a006eac3b9228d25905525bebd1bdf9b3b5a3`; their old base/runtime claims remain
 historical snapshots and do not override current exact code or verified
@@ -292,27 +303,39 @@ max `3685.9931 ms`. RSS was sampled on the exact route process with
 runtime cost was not measured; GPU memory is not authoritative for the CPU-only
 runtime.
 
-The candidate manifest SHA-256 is
-`8755bb810eaa030af16735ab0cdc1877922ab78b106cb41f1a1ef10bc3b0c622` and its
-canonical authority-core digest is
+The original pre-review manifest SHA-256/digest were
+`8755bb810eaa030af16735ab0cdc1877922ab78b106cb41f1a1ef10bc3b0c622` /
 `aa17a81c5d7af98908fb9428aa10aed2b59d308e3dafd34c5bd2b9686132bdde`.
-The unique run directory contains 15 pinned artifacts. All 25 human decisions
-remain pending; no P95/RSS ceiling was selected. BLOCKER/P0/P1 are zero. The
-known P2 checkout EOL hygiene finding remains and Git-blob bytes are used for
-tracked JSONL authority.
+The human-reviewed manifest SHA-256 is
+`27042736862507dbf93f8f72ba26728d49355964ce746d5ec6335336d464c8f0` and its
+canonical authority-core digest is
+`be6c9e098ac321d492659c718571ddb72376db591577c35e0bcf00d59607fd6b`.
+The unique run directory contains 15 pinned artifacts; independent review
+reverified 15/15 plus exact query, corpus, media, model, runtime-code, semantic,
+latency and RSS evidence. All 25 human decisions are approved. BLOCKER/P0/P1
+are zero. The known P2 checkout EOL hygiene finding remains and Git-blob bytes
+are used for tracked JSONL authority.
 
 ```text
-State=HUMAN_REVIEW_PENDING
+State=HUMAN_REVIEWED_AUTHORITY_CANDIDATE
 Measurement complete=true
 Measurement reproducible=true
 Authority present=false
-Human decisions=P0B-D001..D025 PENDING
-P95 ceiling=PENDING_HUMAN_DECISION
-Peak RSS ceiling=PENDING_HUMAN_DECISION
-Ready for Phase 0B human review=true
+Human decisions=P0B-D001..D025 APPROVED
+P95 ceiling=2812 ms
+Peak RSS ceiling=4891 MiB = 5128585216 bytes
+Latency headroom=255.8357 ms / approximately 10.01 percent
+RSS headroom=445.457 MiB / approximately 10.02 percent
+Cold policy=REFERENCE_ONLY_NO_GATE
+OCR measurement policy=BEFORE_OCR_ENABLED_GO
+Phase 2B implementation policy=YES_AFTER_EXPLICIT_LOCK
+Ready for Phase 0B human review=false
+Ready for Phase 0B authority freeze=true
 Ready for Phase 2B=false
 Ready for Phase 2B runtime GO=false
-Next=Human review Phase 0B measurement and set P95/RSS ceilings
+Phase 2B runtime blockers=1
+Blocker=PHASE0B_HUMAN_REVIEWED_CANDIDATE_NOT_YET_LOCKED
+Next=Freeze and human-lock exact Phase 0B reviewed authority in a new session
 ```
 
 ## Phase 2A implementation checkpoint — 2026-08-25
@@ -422,9 +445,10 @@ unspecified `text`/`eol` attributes and can be materialized with CRLF under the
 default Windows configuration. Production planning does not read either JSONL
 at runtime. The review did not change `.gitattributes`.
 
-Phase 2B remains blocked by the missing exact-current Phase 0B measurement
-authority and missing human-approved P95/RSS ceilings. Passing Phase 2A does
-not resolve or waive either runtime gate.
+At the Phase 2A review checkpoint, Phase 2B was blocked by both missing
+exact-current Phase 0B authority and missing human-approved P95/RSS ceilings.
+The later Phase 0B human review recorded below resolved the ceiling blocker but
+did not create the separate authority lock.
 
 ## Phase 1B implementation summary
 
@@ -653,9 +677,9 @@ them. The review did not change `.gitattributes`.
 
 - Phase 2A is pure/offline and does not execute retrieval.
 - Phase 2B has not started.
-- Exact-current Phase 0B measurement authority is absent.
-- The P95 latency ceiling is unresolved.
-- The peak RSS ceiling is unresolved.
+- Exact-current Phase 0B measurement authority lock is absent; the reviewed candidate is ready for separate exact-byte freeze.
+- The human-approved reference-environment P95 ceiling is exactly `2812 ms`; it is not a universal SLO and may not be automatically loosened.
+- The human-approved reference-environment peak RSS ceiling is exactly `4891 MiB` = `5128585216 bytes`; it is not decimal MB and may not be automatically loosened.
 - The 4 MiB, 5 videos, 10 s and 120 s values are human policy caps, not measurements.
 - The 9,480 ceiling depends on the current corpus maximum of 632 mapped rows per video.
 - q12 remains upstream-limited because Phase 1B intentionally emits no clue for source span `[147,269)`; Phase 2A creates no fake clue or plan-level OCR and authorizes zero OCR calls.
@@ -698,14 +722,46 @@ These are intentional contract boundaries and are not evidence of an implementat
 
 Immediate next action in a new session:
 
-`RESOLVE PHASE0B AND PHASE2B RUNTIME PROMOTION GATES`
+`FREEZE_AND_HUMAN_LOCK_PHASE0B_MEASUREMENT_AUTHORITY`
 
-Create exact-current Phase 0B measurement authority and obtain human-approved
-P95 latency and peak-RSS promotion ceilings. Phase 2A implementation review is
-complete, but Phase 2B remains not ready and must not be implemented or wired
-until both runtime blockers are resolved through a separate human gate.
+Base on the exact Phase 0B human-review commit, verify the reviewed packet,
+manifest, decision sheet, baseline report and Working State bytes; create a
+separate Human Authority Lock; set authority-present true; authorize Phase 2B
+implementation only; keep runtime GO false; then stop. The human-approved
+ceilings already exist, but Phase 2B remains not ready until this separate lock.
 
 ## Change log
+
+### 2026-08-25 — Phase 0B human performance-gate review complete
+
+```text
+Measurement base=ec4bdb940190ce4379674520b6b6106c381c6c65
+Measurement candidate=056acdcb837ff353d1adb87435462e38f9d6a212
+Original manifest SHA-256=8755bb810eaa030af16735ab0cdc1877922ab78b106cb41f1a1ef10bc3b0c622
+Original authority-core digest=aa17a81c5d7af98908fb9428aa10aed2b59d308e3dafd34c5bd2b9686132bdde
+Human-reviewed manifest SHA-256=27042736862507dbf93f8f72ba26728d49355964ce746d5ec6335336d464c8f0
+Human-reviewed authority-core digest=be6c9e098ac321d492659c718571ddb72376db591577c35e0bcf00d59607fd6b
+Run artifacts verified=15/15
+Query/corpus/media/model/runtime-code identity=PASS
+Semantic replay=PASS
+Coverage=75/75 queries; 225/225 arm calls; 0 degraded; 0 failure
+D001..D025=APPROVED
+P95 ceiling=2812 ms
+Peak RSS ceiling=4891 MiB = 5128585216 bytes
+Cold policy=REFERENCE_ONLY_NO_GATE
+OCR measurement policy=BEFORE_OCR_ENABLED_GO
+Phase 2B implementation policy=YES_AFTER_EXPLICIT_LOCK
+State=HUMAN_REVIEWED_AUTHORITY_CANDIDATE
+Authority present=false
+Ready for Phase 0B authority freeze=true
+Ready for Phase 2B=false
+Ready for Phase 2B runtime GO=false
+Phase 2B runtime blockers=1
+Blocker=PHASE0B_HUMAN_REVIEWED_CANDIDATE_NOT_YET_LOCKED
+BLOCKER/P0/P1/P2=0/0/0/1
+P2=CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL
+Next=Separate exact-byte Phase 0B authority freeze/human lock
+```
 
 ### 2026-08-25 — Phase 2A independent implementation review
 

@@ -1,14 +1,15 @@
 {
   "schema": "aic-search-v2-phase0b-measurement-candidate/v1",
   "canonicalization": "SHA-256 of UTF-8 JSON serialization of authority_core with sorted keys, compact separators, ensure_ascii=false, and no trailing newline",
-  "canonical_digest": "aa17a81c5d7af98908fb9428aa10aed2b59d308e3dafd34c5bd2b9686132bdde",
+  "canonical_digest": "be6c9e098ac321d492659c718571ddb72376db591577c35e0bcf00d59607fd6b",
   "authority_core": {
     "status": {
       "measurement_run_complete": true,
       "measurement_reproducible": true,
-      "measurement_authority_status": "HUMAN_REVIEW_PENDING",
+      "measurement_authority_status": "HUMAN_REVIEWED_AUTHORITY_CANDIDATE",
       "measurement_authority_present": false,
-      "human_approval_complete": false
+      "human_review_complete": true,
+      "human_approval_complete": true
     },
     "lineage": {
       "phase2a_authority_content_sha": "ae1af4def81c6d5170308312ec4c9eeefd5b8ab9",
@@ -280,33 +281,86 @@
       {"path": "runs/search_v2_phase0b/20260825T1007_ec4bdb9/warm/warm_summary.json", "sha256": "a90618a7843fc23468e91b9b7a3b1961df8ab24db196329c9b783536310e4aa6", "bytes": 8836, "role": "derived warm protocol/latency/RSS/coverage summary", "required": true}
     ],
     "human_decisions": [
-      {"id": "P0B-D001", "status": "PENDING"}, {"id": "P0B-D002", "status": "PENDING"},
-      {"id": "P0B-D003", "status": "PENDING"}, {"id": "P0B-D004", "status": "PENDING"},
-      {"id": "P0B-D005", "status": "PENDING"}, {"id": "P0B-D006", "status": "PENDING"},
-      {"id": "P0B-D007", "status": "PENDING"}, {"id": "P0B-D008", "status": "PENDING"},
-      {"id": "P0B-D009", "status": "PENDING"}, {"id": "P0B-D010", "status": "PENDING"},
-      {"id": "P0B-D011", "status": "PENDING"}, {"id": "P0B-D012", "status": "PENDING"},
-      {"id": "P0B-D013", "status": "PENDING"}, {"id": "P0B-D014", "status": "PENDING"},
-      {"id": "P0B-D015", "status": "PENDING"}, {"id": "P0B-D016", "status": "PENDING"},
-      {"id": "P0B-D017", "status": "PENDING"}, {"id": "P0B-D018", "status": "PENDING"},
-      {"id": "P0B-D019", "status": "PENDING"}, {"id": "P0B-D020", "status": "PENDING"},
-      {"id": "P0B-D021", "status": "PENDING"}, {"id": "P0B-D022", "status": "PENDING"},
-      {"id": "P0B-D023", "status": "PENDING"}, {"id": "P0B-D024", "status": "PENDING"},
-      {"id": "P0B-D025", "status": "PENDING"}
+      {"id": "P0B-D001", "status": "APPROVED", "final_decision": "APPROVE_EXACT_IDENTITIES", "approved_rule": "Use the exact current-year query Git blobs, SHA-256 values, 25-record order, 24 unique texts, and preserved q8/q14 duplicate executions."},
+      {"id": "P0B-D002", "status": "APPROVED", "final_decision": "APPROVE_TREE_AND_PER_FILE_HASHES", "approved_rule": "Use the exact per-file and tree identities for 8 corpus files, 873 consumed media-metadata files, and both model snapshots."},
+      {"id": "P0B-D003", "status": "APPROVED", "final_decision": "APPROVE_EXACT_CURRENT", "approved_rule": "Use the exact measured three-arm legacy configuration and keep Search V2, OCR, and ASR execution off."},
+      {"id": "P0B-D004", "status": "APPROVED", "final_decision": "APPROVE_REFERENCE_MACHINE", "approved_rule": "Treat the pinned Windows CPU-only environment as the exact reference performance environment, not as a portable universal SLO."},
+      {"id": "P0B-D005", "status": "APPROVED", "final_decision": "APPROVE_MINIMAL_SCHEMA", "approved_rule": "Hash only query identity and order, rank, video_id, and frame_idx for each raw semantic family."},
+      {"id": "P0B-D006", "status": "APPROVED", "final_decision": "APPROVE_SEPARATE_PRODUCTION_HASH", "approved_rule": "Keep exact production ordering separately hashed from raw RRF ordering."},
+      {"id": "P0B-D007", "status": "APPROVED", "final_decision": "APPROVE_3_REPLAYS", "approved_rule": "Require three measured 25-query semantic replays plus matching warm-up semantic families."},
+      {"id": "P0B-D008", "status": "APPROVED", "final_decision": "APPROVE_PROCESS_COLD", "approved_rule": "Define cold evidence as a fresh process before runtime and model loading without clearing the OS page cache."},
+      {"id": "P0B-D009", "status": "APPROVED", "final_decision": "APPROVE_ONE_COMPLETE_PASS", "approved_rule": "Use exactly one complete 25-query pass in frozen order as warm-up."},
+      {"id": "P0B-D010", "status": "APPROVED", "final_decision": "APPROVE_75", "approved_rule": "Use 75 warm production samples from three measured passes of 25 queries."},
+      {"id": "P0B-D011", "status": "APPROVED", "final_decision": "APPROVE_NEAREST_RANK", "approved_rule": "Compute P50 and P95 with the nearest-rank convention and no interpolation."},
+      {"id": "P0B-D012", "status": "APPROVED", "final_decision": "APPROVE_PROCESS_RSS", "approved_rule": "Measure RSS on the exact route and harness process PID with psutil Process memory_info rss."},
+      {"id": "P0B-D013", "status": "APPROVED", "final_decision": "APPROVE_50_MS", "approved_rule": "Sample process RSS at a fixed 50 ms interval."},
+      {"id": "P0B-D014", "status": "APPROVED", "final_decision": "ACCEPT_EVIDENCE", "approved_rule": "Accept the exact-current P50 and P95 observations as reproducible measured evidence, distinct from policy ceilings."},
+      {"id": "P0B-D015", "status": "APPROVED", "final_decision": "ACCEPT_EVIDENCE", "approved_rule": "Accept the exact-current peak process RSS observation as reproducible measured evidence, distinct from policy ceilings."},
+      {"id": "P0B-D016", "status": "APPROVED", "final_decision": "CUSTOM_2812_MS_HUMAN_APPROVED", "approved_rule": "Set the warm production P95 promotion ceiling to exactly 2812 ms for the exact reference environment; do not automatically loosen it."},
+      {"id": "P0B-D017", "status": "APPROVED", "final_decision": "CUSTOM_4891_MIB_HUMAN_APPROVED", "approved_rule": "Set the peak process RSS promotion ceiling to exactly 4891 MiB, equal to 5128585216 bytes; do not use decimal MB or automatically loosen it."},
+      {"id": "P0B-D018", "status": "APPROVED", "final_decision": "REFERENCE_ONLY_NO_GATE", "approved_rule": "Retain process-cold timings as reference and diagnostic evidence only, not as the warm latency promotion gate."},
+      {"id": "P0B-D019", "status": "APPROVED", "final_decision": "BEFORE_OCR_ENABLED_GO", "approved_rule": "Require OCR incremental latency and RSS evidence before any OCR-enabled runtime GO, not before adapter implementation while OCR remains off."},
+      {"id": "P0B-D020", "status": "APPROVED", "final_decision": "YES_AFTER_EXPLICIT_LOCK", "approved_rule": "Permit Phase 2B implementation only after a separate session explicitly locks the Phase 0B human-reviewed authority."},
+      {"id": "P0B-D021", "status": "APPROVED", "final_decision": "FULL_GATE_SET", "approved_rule": "Require every frozen Phase 2B implementation, semantic, coverage, bound, provenance, latency, RSS, OCR or ASR, and promotion gate before runtime GO."},
+      {"id": "P0B-D022", "status": "APPROVED", "final_decision": "STRICT_IDENTITY_INVALIDATION", "approved_rule": "Invalidate stale measurement authority when any consumed code, query, configuration, model, corpus, metadata, dependency, or measured-runtime identity changes."},
+      {"id": "P0B-D023", "status": "APPROVED", "final_decision": "ANY_CONSUMED_FILE_DRIFT_INVALIDATES", "approved_rule": "Invalidate and remeasure on any consumed corpus, object-index, integrity-metadata, or media-metadata file hash drift."},
+      {"id": "P0B-D024", "status": "APPROVED", "final_decision": "SEMANTIC_REPLAY_PLUS_PERFORMANCE_REMEASURE", "approved_rule": "On another machine or software environment, replay semantic hashes and remeasure latency and RSS; apply strict invalidation if other identities also change."},
+      {"id": "P0B-D025", "status": "APPROVED", "final_decision": "AUTHORIZE_AFTER_ALL_DECISIONS_COMPLETE", "approved_rule": "Authorize a separate exact-byte authority freeze only after all 25 decisions are complete; this candidate is not itself the authority lock."}
     ],
     "ceilings": {
       "measured_current_production_p95_ms": 2556.1643,
       "measured_current_peak_rss_bytes": 4661489664,
-      "p95_latency_ceiling_ms": "PENDING_HUMAN_DECISION",
-      "peak_rss_ceiling_mib": "PENDING_HUMAN_DECISION"
+      "measured_current_peak_rss_mib": 4445.543,
+      "p95_latency_ceiling_ms": 2812,
+      "latency_headroom_ms": 255.8357,
+      "latency_headroom_percent_rounded": 10.01,
+      "peak_rss_ceiling_mib": 4891,
+      "peak_rss_ceiling_bytes": 5128585216,
+      "peak_rss_ceiling_unit": "MiB",
+      "rss_headroom_mib": 445.457,
+      "rss_headroom_percent_rounded": 10.02,
+      "scope": "exact_reference_performance_environment",
+      "automatic_loosening_allowed": false
+    },
+    "approved_policy": {
+      "cold_start_policy": "REFERENCE_ONLY_NO_GATE",
+      "ocr_measurement_policy": "BEFORE_OCR_ENABLED_GO",
+      "phase2b_implementation_policy": "YES_AFTER_EXPLICIT_LOCK",
+      "phase2b_runtime_gate_policy": "FULL_GATE_SET",
+      "identity_invalidation_policy": "STRICT_IDENTITY_INVALIDATION",
+      "corpus_invalidation_policy": "ANY_CONSUMED_FILE_DRIFT_INVALIDATES",
+      "machine_portability_policy": "SEMANTIC_REPLAY_PLUS_PERFORMANCE_REMEASURE",
+      "authority_freeze_authorization": "AUTHORIZE_AFTER_ALL_DECISIONS_COMPLETE",
+      "phase2b_runtime_go_requires_all": [
+        "PHASE2B_IMPLEMENTATION_COMPLETE",
+        "PHASE2B_SELF_VALIDATION_PASS",
+        "PHASE2B_INDEPENDENT_IMPLEMENTATION_REVIEW_PASS",
+        "FEATURE_FLAGS_AND_FAIL_CLOSED_PASS",
+        "RAW_FULL_QUERY_BASELINE_EXACTLY_ONCE_PER_QUERY",
+        "RAW_BASELINE_SEMANTIC_NO_REGRESSION",
+        "CURRENT_YEAR_QUERY_COVERAGE_COMPLETE",
+        "REQUIRED_CLUE_COVERAGE_AND_BOUNDED_EXECUTION_CORRECT",
+        "RETRIEVAL_CALL_CAPS_RESPECTED",
+        "RETURNED_ROW_AND_CANDIDATE_CAPS_RESPECTED",
+        "EVIDENCE_RECORD_AND_BYTE_CAPS_ENFORCED_BY_OWNER",
+        "NO_SILENT_REQUIRED_CLUE_DROP",
+        "NO_DYNAMIC_TOP_K_WITHOUT_NEW_AUTHORITY",
+        "NO_DYNAMIC_VISUAL_ARM_SUBSETTING_WITHOUT_NEW_AUTHORITY",
+        "WARM_PRODUCTION_P95_MS_LE_2812",
+        "PEAK_PROCESS_RSS_MIB_LE_4891",
+        "OCR_INCREMENTAL_LATENCY_AND_RSS_EVIDENCE_BEFORE_OCR_ENABLED_GO",
+        "ASR_EXECUTION_EVIDENCE_AND_AUTHORITY_BEFORE_ASR_ENABLED_GO",
+        "EXACT_CODE_QUERY_CORPUS_MODEL_CONFIG_BENCHMARK_PROVENANCE",
+        "NO_PRODUCTION_DEFAULT_PROMOTION_BEFORE_ALL_GATES_PASS"
+      ]
     },
     "gates": {
-      "ready_for_phase0b_human_review": true,
+      "ready_for_phase0b_human_review": false,
+      "ready_for_phase0b_authority_freeze": true,
       "ready_for_phase2b": false,
       "ready_for_phase2b_runtime_go": false,
       "phase2b_runtime_blockers": [
-        "PHASE0B_MEASUREMENT_CANDIDATE_COMPLETE_BUT_NOT_HUMAN_LOCKED",
-        "NO_HUMAN_APPROVED_P95_RSS_CEILINGS"
+        "PHASE0B_HUMAN_REVIEWED_CANDIDATE_NOT_YET_LOCKED"
       ]
     }
   }
