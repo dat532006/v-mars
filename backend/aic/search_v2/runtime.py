@@ -74,6 +74,7 @@ CHANNEL_TIMEOUT = "CHANNEL_TIMEOUT"
 CHANNEL_FAILURE = "CHANNEL_FAILURE"
 TOTAL_DEADLINE_EXCEEDED = "TOTAL_DEADLINE_EXCEEDED"
 NATIVE_CAPACITY_EXHAUSTED = "NATIVE_CAPACITY_EXHAUSTED"
+OCR_INDEX_UNAVAILABLE = "OCR_INDEX_UNAVAILABLE"
 ACTUAL_USAGE_CAP_EXCEEDED = "ACTUAL_USAGE_CAP_EXCEEDED"
 EVIDENCE_BYTES_CAP_EXCEEDED = "EVIDENCE_BYTES_CAP_EXCEEDED"
 OCR_GATE_NOT_ACTIVATED = "OCR_GATE_NOT_ACTIVATED"
@@ -90,6 +91,10 @@ class SearchV2ChannelTimeout(TimeoutError):
 
 class SearchV2NativeCapacityExhausted(SearchV2RuntimeError):
     """No bounded Phase 2B native-work slot is currently available."""
+
+
+class SearchV2ChannelUnavailable(SearchV2RuntimeError):
+    """A channel precondition failed before its exact native call boundary."""
 
 
 @dataclass
@@ -298,7 +303,9 @@ def _invoke_channel(
     executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="aic-search-v2")
 
     def run_admitted() -> SearchV2ChannelResult:
-        if not request.mark_native_call_started():
+        if request._native_call_lifecycle.abandoned:
+            raise SearchV2ChannelTimeout("Search V2 caller abandoned before native start")
+        if request.channel_id != "ocr_b" and not request.mark_native_call_started():
             raise SearchV2ChannelTimeout("Search V2 caller abandoned before native start")
         return runner(request)
 
@@ -742,7 +749,10 @@ def execute_search_v2_runtime(
         if not before_call():
             usage.timeouts += 1
             usage.unavailable_channels["ocr_b"] += 1
-            optional_runtime_failure = True
+            if item.required:
+                required_runtime_failure = True
+            else:
+                optional_runtime_failure = True
             stop_reasons.extend((TOTAL_DEADLINE_EXCEEDED, CHANNEL_TIMEOUT))
             break
         request = SearchV2ChannelRequest(
@@ -766,24 +776,54 @@ def execute_search_v2_runtime(
             account_result(result)
         except SearchV2NativeCapacityExhausted:
             usage.unavailable_channels["ocr_b"] += 1
-            optional_runtime_failure = True
+            if item.required:
+                required_runtime_failure = True
+            else:
+                optional_runtime_failure = True
             stop_reasons.append(NATIVE_CAPACITY_EXHAUSTED)
+            if item.required:
+                break
+            continue
+        except SearchV2ChannelUnavailable:
+            usage.unavailable_channels["ocr_b"] += 1
+            if item.required:
+                required_runtime_failure = True
+            else:
+                optional_runtime_failure = True
+            stop_reasons.append(OCR_INDEX_UNAVAILABLE)
+            if item.required:
+                break
             continue
         except SearchV2ChannelTimeout:
             usage.timeouts += 1
             usage.unavailable_channels["ocr_b"] += 1
-            optional_runtime_failure = True
+            if item.required:
+                required_runtime_failure = True
+            else:
+                optional_runtime_failure = True
             stop_reasons.append(CHANNEL_TIMEOUT)
+            if item.required:
+                break
             continue
         except SearchV2RuntimeError:
             usage.unavailable_channels["ocr_b"] += 1
-            optional_runtime_failure = True
+            if item.required:
+                required_runtime_failure = True
+            else:
+                optional_runtime_failure = True
             stop_reasons.append(ACTUAL_USAGE_CAP_EXCEEDED)
+            if item.required:
+                break
             continue
         except Exception:
             usage.unavailable_channels["ocr_b"] += 1
-            optional_runtime_failure = True
+            if item.required:
+                required_runtime_failure = True
+            else:
+                optional_runtime_failure = True
             stop_reasons.append(CHANNEL_FAILURE)
+            if item.required:
+                break
             continue
         candidates, records = _candidate_evidence(
             query_id=query_id,
@@ -795,6 +835,15 @@ def execute_search_v2_runtime(
         )
         raw_candidates.extend(candidates)
         evidence.extend(records)
+
+    if required_runtime_failure:
+        return _empty_result(
+            status=STATUS_RAW_ONLY,
+            pipeline=pipeline,
+            resolver=resolver,
+            usage=usage,
+            stop_reasons=stop_reasons,
+        )
 
     candidates = _union_candidates(raw_candidates, evidence)
     usage.unique_candidates = len(candidates)

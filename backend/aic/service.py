@@ -1187,14 +1187,20 @@ class AicSearchService:
         from backend.aic.search_v2.runtime import (
             SearchV2ChannelResult,
             SearchV2ChannelTimeout,
+            SearchV2ChannelUnavailable,
             SearchV2RetrievedRow,
         )
 
-        if not is_text_bearing_query(request.query_vi):
-            return SearchV2ChannelResult(rows=(), returned_row_count=0)
         config = replace(self.ocr_config, top_k=request.top_k)
+        query_text = ocr_query_text(request.query_vi)
+        try:
+            index = self.ocr_index()
+        except Exception as exc:
+            raise SearchV2ChannelUnavailable("OCR index unavailable before search") from exc
+        if not request.mark_native_call_started():
+            raise SearchV2ChannelTimeout("ocr_b caller abandoned before native search")
         started = time.perf_counter()
-        hits = self.ocr_index().search(ocr_query_text(request.query_vi), config)
+        hits = index.search(query_text, config)
         elapsed_ms = (time.perf_counter() - started) * 1000.0
         if elapsed_ms > request.timeout_ms:
             raise SearchV2ChannelTimeout(f"ocr_b exceeded {request.timeout_ms} ms")

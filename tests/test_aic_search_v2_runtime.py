@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 
@@ -19,7 +20,9 @@ from backend.aic.search_v2.runtime import (
     ACTUAL_USAGE_CAP_EXCEEDED,
     ASR_REQUESTED_UNAVAILABLE,
     AUTHORITY_BINDING_FAILURE,
+    CHANNEL_FAILURE,
     CHANNEL_TIMEOUT,
+    OCR_INDEX_UNAVAILABLE,
     OPTIONAL_VISUAL_ATOMIC_OMISSION,
     REQUIRED_VISUAL_RUNTIME_FAILURE,
     STATUS_AUTHORITY_FAILURE,
@@ -28,6 +31,7 @@ from backend.aic.search_v2.runtime import (
     SearchV2ChannelRequest,
     SearchV2ChannelResult,
     SearchV2ChannelTimeout,
+    SearchV2ChannelUnavailable,
     SearchV2Pipeline,
     SearchV2RetrievedRow,
     SearchV2RuntimeError,
@@ -243,6 +247,7 @@ def test_ocr_adapter_contract_keeps_one_to_many_union_evidence() -> None:
     ocr_calls: list[SearchV2ChannelRequest] = []
 
     def ocr(request: SearchV2ChannelRequest) -> SearchV2ChannelResult:
+        assert request.mark_native_call_started()
         ocr_calls.append(request)
         rows = (
             SearchV2RetrievedRow(
@@ -269,6 +274,113 @@ def test_ocr_adapter_contract_keeps_one_to_many_union_evidence() -> None:
     candidate = next(item for item in result.candidates if item["frame_idx"] == 100)
     assert len(candidate["evidence_ids"]) == 8
     assert result.to_record()["early_modality_intersection_used"] is False
+
+
+def test_q17_authorized_ocr_executes_and_accounts_exact_native_call() -> None:
+    pipeline = _pipeline("query-p1-17-qa")
+    planned = [
+        item
+        for clue_plan in pipeline.execution_plan.clue_plans
+        for item in clue_plan.execution_work_items
+        if item.channel_id == "ocr_b"
+    ]
+    calls: list[SearchV2ChannelRequest] = []
+
+    def ocr(request: SearchV2ChannelRequest) -> SearchV2ChannelResult:
+        assert request.mark_native_call_started()
+        calls.append(request)
+        return SearchV2ChannelResult(rows=(), returned_row_count=0)
+
+    result = execute_search_v2_runtime(
+        query_id="query-p1-17-qa",
+        pipeline=pipeline,
+        resolver=_resolver(),
+        visual_runner=_one_row,
+        ocr_runner=ocr,
+    )
+
+    assert [(item.state, item.top_k, item.required) for item in planned] == [
+        ("authorized", 300, True)
+    ]
+    assert len(calls) == 1
+    assert calls[0].top_k == 300
+    assert result.usage["per_channel_calls"]["ocr_b"] == 1
+    assert result.status == "complete"
+    assert result.stop_reasons == ()
+
+
+def test_q17_ocr_unavailable_before_native_call_is_zero_usage_and_not_complete() -> None:
+    def unavailable(_request: SearchV2ChannelRequest) -> SearchV2ChannelResult:
+        raise SearchV2ChannelUnavailable("OCR index unavailable")
+
+    result = execute_search_v2_runtime(
+        query_id="query-p1-17-qa",
+        pipeline=_pipeline("query-p1-17-qa"),
+        resolver=_resolver(),
+        visual_runner=_one_row,
+        ocr_runner=unavailable,
+    )
+
+    assert result.usage["per_channel_calls"]["ocr_b"] == 0
+    assert result.usage["supplemental_retrieval_call_count"] == 6
+    assert result.status == STATUS_RAW_ONLY
+    assert result.candidates == ()
+    assert result.evidence == ()
+    assert OCR_INDEX_UNAVAILABLE in result.stop_reasons
+
+
+@pytest.mark.parametrize(
+    ("failure", "reason"),
+    [
+        (SearchV2ChannelTimeout("slow OCR"), CHANNEL_TIMEOUT),
+        (ValueError("broken OCR"), CHANNEL_FAILURE),
+    ],
+)
+def test_q17_ocr_failure_after_native_start_counts_one_and_is_not_complete(
+    failure: Exception,
+    reason: str,
+) -> None:
+    native_calls = 0
+
+    def fail_after_start(request: SearchV2ChannelRequest) -> SearchV2ChannelResult:
+        nonlocal native_calls
+        assert request.mark_native_call_started()
+        native_calls += 1
+        raise failure
+
+    result = execute_search_v2_runtime(
+        query_id="query-p1-17-qa",
+        pipeline=_pipeline("query-p1-17-qa"),
+        resolver=_resolver(),
+        visual_runner=_one_row,
+        ocr_runner=fail_after_start,
+    )
+
+    assert native_calls == 1
+    assert result.usage["per_channel_calls"]["ocr_b"] == 1
+    assert result.status == STATUS_RAW_ONLY
+    assert result.candidates == ()
+    assert result.evidence == ()
+    assert reason in result.stop_reasons
+
+
+def test_q12_without_authorized_ocr_never_calls_native_ocr() -> None:
+    calls: list[SearchV2ChannelRequest] = []
+
+    def forbidden(request: SearchV2ChannelRequest) -> SearchV2ChannelResult:
+        calls.append(request)
+        raise AssertionError("q12 must not execute OCR without Phase2A authorization")
+
+    result = execute_search_v2_runtime(
+        query_id="query-p1-12-kis",
+        pipeline=_pipeline("query-p1-12-kis"),
+        resolver=_resolver(),
+        visual_runner=_one_row,
+        ocr_runner=forbidden,
+    )
+
+    assert calls == []
+    assert result.usage["per_channel_calls"]["ocr_b"] == 0
 
 
 def test_asr_requested_unavailable_has_zero_runtime_calls_and_explicit_reason() -> None:
@@ -350,11 +462,13 @@ def test_executor_rejects_any_raw_baseline_invocation_count_other_than_one() -> 
 
 def test_channel_timeout_is_wall_clock_bounded_and_never_retried() -> None:
     calls = 0
+    finished = threading.Event()
 
     def slow(request: SearchV2ChannelRequest) -> SearchV2ChannelResult:
         nonlocal calls
         calls += 1
         time.sleep(0.15)
+        finished.set()
         return _one_row(request)
 
     request = SearchV2ChannelRequest(
@@ -379,6 +493,7 @@ def test_channel_timeout_is_wall_clock_bounded_and_never_retried() -> None:
 
     assert time.perf_counter() - started < 0.12
     assert calls == 1
+    assert finished.wait(1.0)
 
 
 def _direct_native_request(index: int, *, timeout_ms: int = 20) -> SearchV2ChannelRequest:
@@ -487,3 +602,80 @@ def test_k_plus_3_timeouts_are_hard_bounded_without_queue_and_recover(monkeypatc
     assert recovered.returned_row_count == 1
     assert admission.in_flight == 0
     assert calls == limit
+
+
+def test_capacity_refusal_submits_no_request_native_call_and_accounts_zero(
+    monkeypatch,
+) -> None:
+    admission = runtime_module._NativeWorkAdmission(1)
+    monkeypatch.setattr(runtime_module, "_NATIVE_WORK_ADMISSION", admission)
+    release = threading.Event()
+    entered = threading.Event()
+
+    def occupy(_request: SearchV2ChannelRequest) -> SearchV2ChannelResult:
+        entered.set()
+        release.wait(2.0)
+        return SearchV2ChannelResult(rows=(), returned_row_count=0)
+
+    request_calls: list[SearchV2ChannelRequest] = []
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        occupying = pool.submit(
+            runtime_module._invoke_channel,
+            occupy,
+            _direct_native_request(100, timeout_ms=2_000),
+            remaining_deadline_ms=2_000.0,
+        )
+        assert entered.wait(1.0)
+        result = execute_search_v2_runtime(
+            query_id="query-p1-1-kis",
+            pipeline=_pipeline("query-p1-1-kis"),
+            resolver=_resolver(),
+            visual_runner=lambda request: request_calls.append(request) or _one_row(request),
+            ocr_runner=_no_ocr,
+        )
+        release.set()
+        occupying.result(timeout=1.0)
+
+    assert request_calls == []
+    assert result.status == STATUS_RAW_ONLY
+    assert result.usage["raw_baseline_invocation_count"] == 1
+    assert result.usage["supplemental_retrieval_call_count"] == 0
+    assert runtime_module.NATIVE_CAPACITY_EXHAUSTED in result.stop_reasons
+    assert admission.in_flight == 0
+
+
+def test_concurrent_requests_keep_candidates_evidence_usage_and_reasons_isolated() -> None:
+    resolver = _resolver()
+
+    def execute(query_id: str, frame_idx: int):
+        def visual(request: SearchV2ChannelRequest) -> SearchV2ChannelResult:
+            row = SearchV2RetrievedRow(
+                video_id=f"video-{query_id}",
+                frame_idx=frame_idx,
+                rank=1,
+                score=1.0,
+                official_n=1,
+            )
+            return SearchV2ChannelResult(rows=(row,), returned_row_count=1)
+
+        return execute_search_v2_runtime(
+            query_id=query_id,
+            pipeline=_pipeline(query_id),
+            resolver=resolver,
+            visual_runner=visual,
+            ocr_runner=_no_ocr,
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first_future = pool.submit(execute, "query-p1-1-kis", 101)
+        second_future = pool.submit(execute, "query-p1-2-kis", 202)
+        first = first_future.result(timeout=3.0)
+        second = second_future.result(timeout=3.0)
+
+    assert {item["query_id"] for item in first.evidence} == {"query-p1-1-kis"}
+    assert {item["query_id"] for item in second.evidence} == {"query-p1-2-kis"}
+    assert {item["frame_idx"] for item in first.candidates} == {101}
+    assert {item["frame_idx"] for item in second.candidates} == {202}
+    assert first.usage["supplemental_retrieval_call_count"] == 3
+    assert second.usage["supplemental_retrieval_call_count"] == 6
+    assert first.stop_reasons == second.stop_reasons == ()

@@ -22,7 +22,10 @@ from backend.aic.corpus import Corpus, CorpusRow, save_corpus
 from backend.aic.fusion import fuse_loaded, rrf, rrf_detailed
 from backend.aic.ocr_index import OcrHit, OcrRecord, OcrSourceOccurrence
 from backend.aic.provenance import DECODE_LEDGER
-from backend.aic.search_v2.runtime import SearchV2ChannelRequest
+from backend.aic.search_v2.runtime import (
+    SearchV2ChannelRequest,
+    SearchV2ChannelUnavailable,
+)
 from backend.aic.service import (
     DEFAULT_ARMS,
     AicSearchService,
@@ -586,7 +589,7 @@ def test_search_v2_ocr_adapter_reuses_t3_2_and_preserves_source_occurrences(
             search_calls.append((query_text, config.top_k))
             return [hit]
 
-    monkeypatch.setattr("backend.aic.service.is_text_bearing_query", lambda text: True)
+    monkeypatch.setattr("backend.aic.service.is_text_bearing_query", lambda text: False)
     monkeypatch.setattr("backend.aic.service.ocr_query_text", lambda text: "folded OCR query")
     monkeypatch.setattr(service, "ocr_index", lambda: StubT32Index())
     request = SearchV2ChannelRequest(
@@ -608,6 +611,7 @@ def test_search_v2_ocr_adapter_reuses_t3_2_and_preserves_source_occurrences(
     result = service._search_v2_ocr_channel(request)
 
     assert search_calls == [("folded OCR query", 300)]
+    assert request.native_call_started is True
     assert result.returned_row_count == 2
     assert [(row.source_video_id, row.source_n) for row in result.rows] == [
         ("L21_V001", 7),
@@ -616,6 +620,36 @@ def test_search_v2_ocr_adapter_reuses_t3_2_and_preserves_source_occurrences(
     assert {(row.video_id, row.frame_idx, row.official_n) for row in result.rows} == {
         ("L21_V001", 1250, 11)
     }
+
+
+def test_search_v2_ocr_adapter_unavailable_precondition_never_marks_native_call(
+    service, monkeypatch
+) -> None:
+    monkeypatch.setattr(
+        service,
+        "ocr_index",
+        lambda: (_ for _ in ()).throw(ValueError("missing OCR index")),
+    )
+    request = SearchV2ChannelRequest(
+        query_id="synthetic-ocr-unavailable-qa",
+        source_plan_digest="1" * 64,
+        execution_plan_digest="2" * 64,
+        clue_id="sem-001",
+        clue_excerpt_sha256="3" * 64,
+        capability="ocr",
+        channel_id="ocr_b",
+        query_vi="dòng chữ trên màn hình",
+        query_en="",
+        query_en_sha256=None,
+        binding_provenance="ORIGINAL_VI_OCR",
+        top_k=300,
+        timeout_ms=10_000,
+    )
+
+    with pytest.raises(SearchV2ChannelUnavailable, match="OCR index unavailable"):
+        service._search_v2_ocr_channel(request)
+
+    assert request.native_call_started is False
 
 
 def test_search_v2_authority_load_failure_keeps_raw_baseline_and_makes_zero_calls(
