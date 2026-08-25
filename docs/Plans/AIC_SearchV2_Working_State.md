@@ -4,7 +4,7 @@
 > This document summarizes current state but does not override exact code,
 > pinned Git SHAs, frozen fixture hashes, approved authority, or test evidence.
 
-Last updated: `2026-08-25` — Phase 2B capacity ownership independently verified; semantic replay and promotion gates pending
+Last updated: `2026-08-25` — Phase 2B semantic promotion failed closed on real source-identity replay; performance gates not run
 
 ## Authority hierarchy
 
@@ -24,9 +24,9 @@ LAST_COMPLETED_PHASE=PHASE_2A
 LAST_SELF_VALIDATED_PHASE=PHASE_2B
 LAST_INDEPENDENTLY_VERIFIED_PHASE=PHASE_2A
 
-CURRENT_ACTIVE_PHASE=PHASE_2B_SEMANTIC_REPLAY_AND_PROMOTION_PREP
-NEXT_PLANNED_PHASE=PHASE_2B_SEMANTIC_REPLAY_AND_PROMOTION_GATES
-NEXT_ACTION=RUN_PHASE_2B_SEMANTIC_REPLAY_AND_PERFORMANCE_PROMOTION_GATES
+CURRENT_ACTIVE_PHASE=PHASE_2B_PROMOTION_FINDINGS_REMEDIATION
+NEXT_PLANNED_PHASE=PHASE_2B_PROMOTION_FINDINGS_REMEDIATION
+NEXT_ACTION=REMEDIATE_PHASE_2B_PROMOTION_FINDINGS
 
 PHASE_1A_STATUS=VERIFIED
 PHASE_1B_STATUS=VERIFIED
@@ -300,8 +300,30 @@ FREEZE_COMPLETED=true
 READY_FOR_PHASE_2B=true
 READY_FOR_PHASE_2B_IMPLEMENTATION=true
 READY_FOR_PHASE_2B_RUNTIME_GO=false
-PHASE_2B_RUNTIME_PROMOTION_STATUS=NOT_EVALUATED
-RUNTIME_PROMOTION_STATUS=NOT_EVALUATED
+PHASE_2B_IMPLEMENTATION_STATUS=INDEPENDENTLY_VERIFIED_PROMOTION_GATES_FAILED
+PHASE_2B_RUNTIME_PROMOTION_STATUS=FAILED
+RUNTIME_PROMOTION_STATUS=FAILED
+PHASE_2B_PROMOTION_GATES_PASSED=false
+SEMANTIC_REPLAY_PROMOTION_GATE=FAIL
+OFF_CONTROL_REPLAY=PASS
+LATENCY_PROMOTION_GATE=NOT_EVALUATED
+RSS_PROMOTION_GATE=NOT_EVALUATED
+PROMOTION_ENVIRONMENT_COMPARABLE=true
+CURRENT_YEAR_QUERY_REPLAY_FAILURE_COUNT=6
+CURRENT_YEAR_RUNTIME_EMITTED_CLUE_COUNT=38
+CURRENT_YEAR_FROZEN_CLUE_COUNT=41
+CURRENT_YEAR_TRANSLATOR_CALL_COUNT=8
+Q16_PROMOTION_REPLAY_STATUS=raw_only
+Q16_PROMOTION_REPLAY_CLUE_COUNT=0
+PRIMARY_V2_BEFORE=c4b2b760c64665421ee810f3e7f4b62b267d923c962f2b0ffcb617edf2813bea
+PRIMARY_V2_AFTER=c4b2b760c64665421ee810f3e7f4b62b267d923c962f2b0ffcb617edf2813bea
+PRIMARY_V2_BEFORE_EQUALS_AFTER=true
+PRIMARY_SCAN_RACY_FILE_COUNT_BEFORE=0
+PRIMARY_SCAN_RACY_FILE_COUNT_AFTER=0
+PROMOTION_P1_COUNT=1
+PROMOTION_P1=PHASE0B_BENCHMARK_SOURCE_IDENTITY_INCOMPATIBLE_WITH_FROZEN_PHASE1B_1C_2A
+PHASE_2B_PROMOTION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Semantic_Replay_Performance_Promotion_2026-08-25.md
+RUNTIME_GO_STATE_AUTHORITY=NO_AUTOMATIC_GO_RULE;SEMANTIC_FAILURE_REQUIRES_FALSE
 
 FINAL_INDEPENDENT_AUTHORITY_REVIEW_SKIPPED_BY_HUMAN=true
 ```
@@ -881,17 +903,63 @@ the separately bounded checkout-EOL P2.
 
 Immediate next action in a new session:
 
-`RUN_PHASE_2B_SEMANTIC_REPLAY_AND_PERFORMANCE_PROMOTION_GATES`
+`REMEDIATE_PHASE_2B_PROMOTION_FINDINGS`
 
-Use the exact docs-only independent-review checkpoint from the handoff whose
-parent is `caefa38c2f2e140a235aa90011d8a6fedec2f90c`. Preserve code/test commit
+Use the exact docs-only promotion-evaluation checkpoint whose parent is
+`2937b91e32ca538c1d24ef7c435c16c7b7db67d4`. Preserve code/test commit
 `3c78e0fde9f3efbc847464c60213a8cc3b48022e`, all frozen authorities, K=4,
-zero waiting native tasks, raw baseline and production defaults. Run semantic
-replay and the separately authorized performance-promotion gates; do not infer
-runtime GO from this implementation review. Search V2 remains disabled by
-default and runtime GO remains false until those gates independently pass.
+zero waiting native tasks, raw baseline, production defaults and immutable
+Phase0B ceilings. Reconcile the six Phase0B benchmark query source identities
+with frozen Phase1B/1C/2A exact source bytes; q16 must replay three Human-Locked
+events and current-year translator calls must return to zero. Do not run official
+performance until semantic replay passes. Runtime GO remains false; Phase3 is not
+authorized.
 
 ## Change log
+
+### 2026-08-25 — Phase 2B semantic/performance promotion failed closed
+
+```text
+Promotion base=2937b91e32ca538c1d24ef7c435c16c7b7db67d4
+Report=docs/Reports/AIC_SearchV2_Phase2B_Semantic_Replay_Performance_Promotion_2026-08-25.md
+Environment comparable=true
+Phase0B method reconstructed=true
+Query authority=25 records;24 unique;benchmark Git blob 38c3f34aaaf9c29ca5a53dee8e21ed2b84df3e75
+OFF control replay=PASS
+ON semantic replay=FAIL
+Frozen/current clue authority=41
+Runtime emitted clues=38
+Source-plan mismatch queries=6
+Mismatch IDs=q6,q7,q8,q14,q16,q23
+q16 status=raw_only;0 clues;expected 3
+Current-year translator calls=8;expected 0
+Production result/order equivalence=PASS;25/25
+Visual authoritative-input contract=FAIL;8 fallback-bound clues
+q17 OCR=1 native/1 usage;top_k 300
+q12 OCR=0
+Candidate/evidence/accounting invariants=PASS
+Status counts=23 complete;1 partial;1 raw_only
+False complete=0
+Semantic promotion gate=FAIL
+Official OFF/ON performance=NOT RUN by gate order
+Latency/RSS gates=NOT_EVALUATED
+Native resource stability=PASS;11 focused stress tests;K=4;final in-flight 0
+Full backend exact-LF UTF-8=1751 passed;7 skipped;407 subtests passed
+Lint/format/diff check=PASS
+Frozen authority Git-object audit=PASS
+Primary V2 before/after=c4b2b760c64665421ee810f3e7f4b62b267d923c962f2b0ffcb617edf2813bea;equal true;racy 0/0
+Promotion BLOCKER/P0/P1/P2=0/0/1/1
+P1=PHASE0B_BENCHMARK_SOURCE_IDENTITY_INCOMPATIBLE_WITH_FROZEN_PHASE1B_1C_2A
+P2=CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL
+Phase 2B promotion gates passed=false
+Runtime promotion=FAILED
+Ready for Phase 2B runtime GO=false
+Current active phase=PHASE_2B_PROMOTION_FINDINGS_REMEDIATION
+Next=REMEDIATE_PHASE_2B_PROMOTION_FINDINGS
+Production/test code changed=false
+Production defaults changed=false
+Phase3 implemented=false
+```
 
 ### 2026-08-25 — Phase 2B capacity ownership independent review PASS
 
