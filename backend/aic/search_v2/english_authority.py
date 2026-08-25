@@ -97,6 +97,10 @@ class PerClueEnglishBindingUnresolved(ValueError):
     """No exact frozen binding or usable pinned local fallback exists."""
 
 
+class PerClueEnglishSourceIdentityMismatch(ValueError):
+    """A known current-year query was built from the wrong exact source."""
+
+
 def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -210,8 +214,16 @@ class ResolvedEnglishBinding:
 
 
 @dataclass(frozen=True)
+class CurrentYearSourceIdentity:
+    query_id: str
+    source_plan_digest: str
+    source_sha256: str
+
+
+@dataclass(frozen=True)
 class PerClueEnglishAuthority:
     bindings: Mapping[BindingKey, ResolvedEnglishBinding]
+    current_year_sources: Mapping[str, CurrentYearSourceIdentity]
     fixture_sha256: str
     manifest_sha256: str
     manifest_canonical_digest: str
@@ -236,7 +248,9 @@ def _validate_nested_digest(record: object, *, name: str) -> dict[str, Any]:
     return record
 
 
-def _validate_binding_row(row: dict[str, Any]) -> ResolvedEnglishBinding:
+def _validate_binding_row(
+    row: dict[str, Any],
+) -> tuple[ResolvedEnglishBinding, CurrentYearSourceIdentity]:
     if row.get("fixture_row_schema_version") != (
         "per-clue-english-human-reviewed-candidate-row-v1"
     ):
@@ -253,6 +267,12 @@ def _validate_binding_row(row: dict[str, Any]) -> ResolvedEnglishBinding:
         raise PerClueEnglishAuthorityError("human review binding key mismatch")
     if _binding_key(model) != key:
         raise PerClueEnglishAuthorityError("model candidate binding key mismatch")
+    query_id = effective.get("query_id")
+    if not isinstance(query_id, str) or not query_id:
+        raise PerClueEnglishAuthorityError("effective query_id must be non-empty")
+    source_sha256 = _lower_sha256(effective.get("source_sha256"), name="source_sha256")
+    if model.get("query_id") != query_id or model.get("source_sha256") != source_sha256:
+        raise PerClueEnglishAuthorityError("model candidate source identity mismatch")
     clue_text = effective.get("clue_text_vi")
     if not isinstance(clue_text, str) or _sha256(clue_text.encode("utf-8")) != key[2]:
         raise PerClueEnglishAuthorityError("clue excerpt identity mismatch")
@@ -291,14 +311,21 @@ def _validate_binding_row(row: dict[str, Any]) -> ResolvedEnglishBinding:
     else:
         raise PerClueEnglishAuthorityError("human review decision must be APPROVE or MODIFY")
 
-    return ResolvedEnglishBinding(
-        source_plan_digest=key[0],
-        clue_id=key[1],
-        clue_excerpt_sha256=key[2],
-        query_en=str(query_en),
-        query_en_sha256=query_en_sha256,
-        provenance=provenance,
-        authority_binding_digest=authority_digest,
+    return (
+        ResolvedEnglishBinding(
+            source_plan_digest=key[0],
+            clue_id=key[1],
+            clue_excerpt_sha256=key[2],
+            query_en=str(query_en),
+            query_en_sha256=query_en_sha256,
+            provenance=provenance,
+            authority_binding_digest=authority_digest,
+        ),
+        CurrentYearSourceIdentity(
+            query_id=query_id,
+            source_plan_digest=key[0],
+            source_sha256=source_sha256,
+        ),
     )
 
 
@@ -379,6 +406,7 @@ def load_per_clue_english_authority(
     _canonical_digest(header)
 
     bindings: dict[BindingKey, ResolvedEnglishBinding] = {}
+    current_year_sources: dict[str, CurrentYearSourceIdentity] = {}
     classes = Counter(row.get("fixture_class") for row in rows)
     if classes != {
         "manifest_provenance": 1,
@@ -389,16 +417,22 @@ def load_per_clue_english_authority(
     for row in rows[1:]:
         if row.get("fixture_class") != "current_year_clue_binding_human_reviewed_candidate":
             continue
-        binding = _validate_binding_row(row)
+        binding, source_identity = _validate_binding_row(row)
         if binding.key in bindings:
             raise PerClueEnglishAuthorityError("duplicate per-clue English binding key")
         bindings[binding.key] = binding
+        existing_source = current_year_sources.get(source_identity.query_id)
+        if existing_source is not None and existing_source != source_identity:
+            raise PerClueEnglishAuthorityError("inconsistent current-year source identity")
+        current_year_sources[source_identity.query_id] = source_identity
     provenance_counts = Counter(binding.provenance for binding in bindings.values())
     if provenance_counts != {
         HUMAN_APPROVED_MODEL_CANDIDATE: 19,
         EXACT_HUMAN_OVERRIDE: 22,
     }:
         raise PerClueEnglishAuthorityError("human-review binding accounting mismatch")
+    if len(current_year_sources) != 25:
+        raise PerClueEnglishAuthorityError("current-year source identity accounting mismatch")
 
     translator_identity = manifest.get("translator_identity")
     translator_config = manifest.get("translator_config")
@@ -419,6 +453,7 @@ def load_per_clue_english_authority(
 
     return PerClueEnglishAuthority(
         bindings=bindings,
+        current_year_sources=current_year_sources,
         fixture_sha256=FIXTURE_SPEC.sha256,
         manifest_sha256=MANIFEST_SPEC.sha256,
         manifest_canonical_digest=MANIFEST_CANONICAL_DIGEST,
@@ -427,6 +462,25 @@ def load_per_clue_english_authority(
         translator_snapshot_files=tuple(snapshot_files),
         translator_package_versions={str(k): str(v) for k, v in package_versions.items()},
     )
+
+
+def require_current_year_source_identity(
+    authority: PerClueEnglishAuthority,
+    *,
+    query_id: str,
+    source_plan_digest: str,
+    source_sha256: str,
+) -> bool:
+    """Validate a known query exactly; return ``False`` for an unseen query id."""
+
+    expected = authority.current_year_sources.get(query_id)
+    if expected is None:
+        return False
+    if source_plan_digest != expected.source_plan_digest or source_sha256 != expected.source_sha256:
+        raise PerClueEnglishSourceIdentityMismatch(
+            f"canonical semantic source identity mismatch for {query_id}"
+        )
+    return True
 
 
 FallbackTranslator = Callable[[str], str]

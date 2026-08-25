@@ -308,10 +308,16 @@ def _trake_search(service: AicSearchService, request: AicSearchRequest) -> AicSe
     arm = service.arms[outcome.arm]
     search_v2 = None
     if request.experimental_search_v2:
+        semantic_source = request.semantic_source
         search_v2 = service.search_v2_sidecar(
             query_id=outcome.query_id,
             query_type="trake",
-            source_text=request.query_vi or "",
+            source_text=(
+                semantic_source.text if semantic_source is not None else request.query_vi or ""
+            ),
+            source_text_sha256=(
+                semantic_source.text_sha256 if semantic_source is not None else None
+            ),
         )
     return AicSearchResponse(
         query_id=outcome.query_id,
@@ -384,6 +390,12 @@ def aic_search(request: AicSearchRequest) -> AicSearchResponse:
             enable_ocr=request.experimental_ocr,
             query_type=request.query_type,
             enable_search_v2=request.experimental_search_v2,
+            semantic_source_text=(
+                request.semantic_source.text if request.semantic_source is not None else None
+            ),
+            semantic_source_sha256=(
+                request.semantic_source.text_sha256 if request.semantic_source is not None else None
+            ),
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

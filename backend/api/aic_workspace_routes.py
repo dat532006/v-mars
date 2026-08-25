@@ -863,6 +863,15 @@ def search_query(workspace_id: str, query_id: str, request: SearchQueryRequest) 
         query_vi=query.search_text_vi,
         query_en=query.search_text_en,
         query_id=query.query_id,
+        semantic_source=(
+            {
+                "query_id": query.query_id,
+                "text": query.btc_source_text,
+                "text_sha256": hashlib.sha256(query.btc_source_text.encode("utf-8")).hexdigest(),
+            }
+            if query.btc_source_text
+            else None
+        ),
         query_type=query.query_type,
         arms=arms,
         k=k,

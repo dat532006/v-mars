@@ -10,6 +10,7 @@ vs ``aic_ranked_csv`` naming trap that ``backend/aic/submission.py`` warns about
 
 from __future__ import annotations
 
+import hashlib
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -41,6 +42,28 @@ MAX_ARMS = 16
 MAX_SLOTS = 100
 #: One pack cannot sanely exceed a few manifests' worth of queries.
 MAX_QUERIES_PER_EXPORT = 500
+
+
+class AicSemanticSource(BaseModel):
+    """Exact decoded text used only by the Search V2 semantic pipeline.
+
+    ``query_vi`` remains the display/retrieval field.  This separate envelope
+    prevents benchmark whitespace policy from silently changing semantic-plan
+    identity while binding the canonical text to the request's query id.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    query_id: str = Field(..., min_length=1, max_length=MAX_QUERY_ID_CHARS)
+    text: str = Field(..., min_length=1, max_length=MAX_QUERY_CHARS)
+    text_sha256: str = Field(..., pattern=r"^[0-9a-f]{64}$")
+
+    @model_validator(mode="after")
+    def _hash_matches_exact_utf8_text(self) -> AicSemanticSource:
+        actual = hashlib.sha256(self.text.encode("utf-8")).hexdigest()
+        if actual != self.text_sha256:
+            raise ValueError("semantic_source.text_sha256 does not match exact UTF-8 text")
+        return self
 
 
 class AicSearchRequest(BaseModel):
@@ -88,6 +111,9 @@ class AicSearchRequest(BaseModel):
     #: Opt-in Search V2 Phase 2B supplemental sidecar. The legacy baseline
     #: remains the response ranking and still executes exactly once.
     experimental_search_v2: bool = False
+    #: Optional exact semantic input. This is deliberately independent from
+    #: ``query_vi``, which remains the legacy display/retrieval field.
+    semantic_source: AicSemanticSource | None = None
     #: TRAKE only: the frame count each answer row must have (from the manifest).
     n_events: int | None = Field(None, ge=1, le=MAX_TRAKE_EVENTS)
 
@@ -147,6 +173,8 @@ class AicSearchRequest(BaseModel):
             raise ValueError(
                 "experimental_search_v2 owns its OCR-B work; do not also enable experimental_ocr"
             )
+        if self.semantic_source is not None and self.semantic_source.query_id != self.query_id:
+            raise ValueError("semantic_source.query_id must match query_id")
         return self
 
     @field_validator("k")

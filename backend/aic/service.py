@@ -1277,16 +1277,28 @@ class AicSearchService:
             "asr_runtime_call_count": 0,
         }
 
-    def search_v2_sidecar(self, *, query_id: str, query_type: str, source_text: str) -> dict:
+    def search_v2_sidecar(
+        self,
+        *,
+        query_id: str,
+        query_type: str,
+        source_text: str,
+        source_text_sha256: str | None = None,
+    ) -> dict:
         """Build and execute the experimental sidecar after one legacy baseline."""
+        import hashlib
+
         from backend.aic.search_v2.english_authority import (
             PerClueEnglishAuthorityError,
             PerClueEnglishResolver,
+            PerClueEnglishSourceIdentityMismatch,
             PinnedLocalVinaiFallback,
             load_per_clue_english_authority,
+            require_current_year_source_identity,
         )
         from backend.aic.search_v2.runtime import (
             AUTHORITY_BINDING_FAILURE,
+            CANONICAL_SOURCE_IDENTITY_MISMATCH,
             CHANNEL_FAILURE,
             STATUS_AUTHORITY_FAILURE,
             STATUS_REFUSED,
@@ -1294,6 +1306,9 @@ class AicSearchService:
             execute_search_v2_runtime,
         )
 
+        actual_source_sha256 = hashlib.sha256(source_text.encode("utf-8")).hexdigest()
+        if source_text_sha256 is not None and source_text_sha256 != actual_source_sha256:
+            raise ValueError("semantic source SHA-256 does not match exact UTF-8 text")
         pipeline = build_search_v2_pipeline(
             query_id=query_id,
             query_type=query_type,
@@ -1313,6 +1328,19 @@ class AicSearchService:
                 pipeline,
                 status=STATUS_AUTHORITY_FAILURE,
                 reason=AUTHORITY_BINDING_FAILURE,
+            )
+        try:
+            require_current_year_source_identity(
+                resolver.authority,
+                query_id=query_id,
+                source_plan_digest=pipeline.source_plan.canonical_digest,
+                source_sha256=pipeline.source_plan.base_plan.source_sha256,
+            )
+        except PerClueEnglishSourceIdentityMismatch:
+            return self._search_v2_failure_record(
+                pipeline,
+                status=STATUS_AUTHORITY_FAILURE,
+                reason=CANONICAL_SOURCE_IDENTITY_MISMATCH,
             )
         try:
             return execute_search_v2_runtime(
@@ -1346,10 +1374,12 @@ class AicSearchService:
         max_slots_per_video: int | None = None,
         enable_ocr: bool = False,
         enable_search_v2: bool = False,
+        semantic_source_text: str | None = None,
+        semantic_source_sha256: str | None = None,
     ) -> SearchOutcome:
         """Run the requested arms and fuse them — the operator's one call."""
         started = time.perf_counter()
-        search_v2_source_text = query_vi or ""
+        legacy_source_text = query_vi or ""
         query_vi = (query_vi or "").strip()
         query_en = (query_en or "").strip()
         warnings: list[str] = []
@@ -1492,10 +1522,14 @@ class AicSearchService:
 
         search_v2 = None
         if enable_search_v2:
+            search_v2_source_text = (
+                semantic_source_text if semantic_source_text is not None else legacy_source_text
+            )
             search_v2 = self.search_v2_sidecar(
                 query_id=query_id,
                 query_type=query_type,
                 source_text=search_v2_source_text,
+                source_text_sha256=semantic_source_sha256,
             )
 
         return SearchOutcome(
