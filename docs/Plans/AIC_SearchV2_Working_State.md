@@ -4,7 +4,7 @@
 > This document summarizes current state but does not override exact code,
 > pinned Git SHAs, frozen fixture hashes, approved authority, or test evidence.
 
-Last updated: `2026-08-25` — Phase 2B runtime implemented and self-tested; independent review pending
+Last updated: `2026-08-25` — Phase 2B independent review failed; remediation required
 
 ## Authority hierarchy
 
@@ -21,12 +21,12 @@ Last updated: `2026-08-25` — Phase 2B runtime implemented and self-tested; ind
 SEARCH_V2_STATUS=IN_PROGRESS
 
 LAST_COMPLETED_PHASE=PHASE_2A
-LAST_SELF_VALIDATED_PHASE=PHASE_2A
+LAST_SELF_VALIDATED_PHASE=PHASE_2B
 LAST_INDEPENDENTLY_VERIFIED_PHASE=PHASE_2A
 
-CURRENT_ACTIVE_PHASE=PHASE_2B_IMPLEMENTATION_REVIEW
-NEXT_PLANNED_PHASE=PHASE_2B_INDEPENDENT_IMPLEMENTATION_REVIEW
-NEXT_ACTION=INDEPENDENT_REVIEW_PHASE_2B_RUNTIME_IMPLEMENTATION
+CURRENT_ACTIVE_PHASE=PHASE_2B_IMPLEMENTATION_REMEDIATION
+NEXT_PLANNED_PHASE=PHASE_2B_IMPLEMENTATION_REMEDIATION
+NEXT_ACTION=REMEDIATE_PHASE_2B_INDEPENDENT_REVIEW_FINDINGS
 
 PHASE_1A_STATUS=VERIFIED
 PHASE_1B_STATUS=VERIFIED
@@ -171,10 +171,19 @@ PHASE2B_RUNTIME_GO_BLOCKED_BY_RESOURCE_CEILINGS=false
 PHASE2B_IMPLEMENTATION_AUTHORITY_BLOCKER_COUNT=0
 PHASE2B_RUNTIME_PROMOTION_STATUS=NOT_EVALUATED
 PHASE_2B_IMPLEMENTATION_STARTED=true
-PHASE_2B_IMPLEMENTATION_STATUS=IMPLEMENTED_PENDING_INDEPENDENT_REVIEW_AND_PROMOTION_GATES
-PHASE_2B_STATUS=IMPLEMENTED_SELF_VALIDATED
+PHASE_2B_IMPLEMENTATION_STATUS=INDEPENDENT_REVIEW_FAILED_REMEDIATION_REQUIRED
+PHASE_2B_STATUS=INDEPENDENT_REVIEW_FAILED
 PHASE_2B_IMPLEMENTATION_CODE_HEAD=6cc3b74c1251c4c90dc0d3b771ac7bc6b92c4846
 PHASE_2B_IMPLEMENTATION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Implementation_2026-08-25.md
+PHASE_2B_IMPLEMENTATION_INDEPENDENTLY_REVIEWED=true
+PHASE_2B_INDEPENDENT_REVIEW_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Independent_Review_2026-08-25.md
+PHASE_2B_INDEPENDENT_REVIEW_BLOCKER_COUNT=0
+PHASE_2B_INDEPENDENT_REVIEW_P0_COUNT=0
+PHASE_2B_INDEPENDENT_REVIEW_P1_COUNT=3
+PHASE_2B_INDEPENDENT_REVIEW_P2_COUNT=1
+PHASE_2B_INDEPENDENT_REVIEW_P1_1=UNBOUNDED_POST_TIMEOUT_WORKER_ACCUMULATION
+PHASE_2B_INDEPENDENT_REVIEW_P1_2=UNSERIALIZED_PINNED_TRANSLATOR_FALLBACK
+PHASE_2B_INDEPENDENT_REVIEW_P1_3=AUTHORIZED_OCR_WORK_SILENTLY_VETOED_BY_SECOND_GATE
 SEARCH_V2_DEFAULT_ENABLED=false
 PRODUCTION_DEFAULTS_CHANGED=false
 LEGACY_RANKING_CHANGED=false
@@ -219,8 +228,8 @@ PHASE_2B_PER_CLUE_ENGLISH_BLOCKER_COUNT=0
 PHASE_2B_PER_CLUE_ENGLISH_BLOCKERS=NONE
 PHASE_2B_IMPLEMENTATION_BLOCKER_COUNT=0
 PER_CLUE_ENGLISH_AUTHORITY_BLOCKER_COUNT=0
-REMAINING_BLOCKER_COUNT=0
-REMAINING_BLOCKER=NONE
+REMAINING_BLOCKER_COUNT=3
+REMAINING_BLOCKER=PHASE_2B_INDEPENDENT_REVIEW_P1_FINDINGS
 PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_PACKET=docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Authority_Packet_HUMAN_REVIEWED_CANDIDATE_2026-08-25.md
 PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_PACKET_GIT_BLOB=718f036453c5b053067fddf43a8bc2374a34fe39
 PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_PACKET_SHA256=68e6071f602ef9dff8d3ab38c4bd3ae84842ded1c8a58de7077462faeda2c55d
@@ -785,15 +794,17 @@ the LF-only replay are correct, while a default Windows checkout can materialize
 the hashed JSONL files with CRLF because no narrow `.gitattributes` rules cover
 them. The review did not change `.gitattributes`.
 
-## Known limitations
+## Known limitations and open review findings
 
 - Phase 2A is pure/offline and does not execute retrieval.
-- Phase 2B runtime is implemented behind `experimental_search_v2=false` by default and self-tested at code HEAD `6cc3b74c1251c4c90dc0d3b771ac7bc6b92c4846`; independent implementation review and every runtime-promotion gate remain pending.
+- Phase 2B runtime remains behind `experimental_search_v2=false`. Independent review at implementation HEAD `f5a5f061fd8cbf0f633646ba87dcd6bbaff011de` failed with three P1 findings; remediation and a new independent review are required before any promotion gate.
 - Exact-current Phase 0B measurement authority is human-locked at `d5d6859df8a44e1a58fd9d3f4fbcc700a3425d60`; its separate lock record is `docs/Plans/AIC_SearchV2_Phase0B_Authority_Lock_2026-08-25.md`.
 - The human-approved reference-environment P95 ceiling is exactly `2812 ms`; it is not a universal SLO and may not be automatically loosened.
 - The human-approved reference-environment peak RSS ceiling is exactly `4891 MiB` = `5128585216 bytes`; it is not decimal MB and may not be automatically loosened.
 - The 4 MiB, 5 videos, 10 s and 120 s values are human policy caps, not measurements.
-- A timed-out synchronous retrieval adapter is not retried and no later required work is started, but Python cannot forcibly terminate a native call already running in its worker thread; this remains a P2 cancellation limitation for independent review.
+- P1 `UNBOUNDED_POST_TIMEOUT_WORKER_ACCUMULATION`: caller timeout does not stop native work; repeated timeouts accumulated live workers and exceeded the bounded-resource intent.
+- P1 `UNSERIALIZED_PINNED_TRANSLATOR_FALLBACK`: the shared pinned fallback bypasses the service's NMT lock although `VinaiTranslator` is not thread-safe.
+- P1 `AUTHORIZED_OCR_WORK_SILENTLY_VETOED_BY_SECOND_GATE`: q17 has authorized Phase 2A OCR-B work, but the legacy runtime regex gate suppresses `OcrIndex.search` while reporting one call and `complete`.
 - The 9,480 ceiling depends on the current corpus maximum of 632 mapped rows per video.
 - q12 remains upstream-limited because Phase 1B intentionally emits no clue for source span `[147,269)`; Phase 2A creates no fake clue or plan-level OCR and authorizes zero OCR calls.
 - ASR remains `requested_unavailable`, unexecutable, and authorized for zero calls.
@@ -808,7 +819,8 @@ them. The review did not change `.gitattributes`.
 - Phase 1B implementation has been independently verified at exact SHA `4e443e0a0d7c8f9deedaaaa8a6daff7646f6334f`.
 - Phase 1B final independent authority review was explicitly skipped by human. Phase 1C authority was human-locked without an independent authority review in this action.
 
-These are intentional contract boundaries and are not evidence of an implementation defect.
+The three explicit P1 items are implementation defects. The remaining bullets
+are intentional contract boundaries or separately bounded P2 evidence.
 
 ## Locked invariants
 
@@ -837,15 +849,40 @@ These are intentional contract boundaries and are not evidence of an implementat
 
 Immediate next action in a new session:
 
-`INDEPENDENT_REVIEW_PHASE_2B_RUNTIME_IMPLEMENTATION`
+`REMEDIATE_PHASE_2B_INDEPENDENT_REVIEW_FINDINGS`
 
-Review the exact implementation commits and report from this checkpoint. Reverify
-the Phase 0B Human Lock, Phase 2A authority, q16 Human Lock, Per-Clue English
-Human Lock, bounded execution, and OFF-path compatibility. Runtime promotion
+Base exactly on the docs-only independent-review checkpoint containing
+`docs/Reports/AIC_SearchV2_Phase2B_Runtime_Independent_Review_2026-08-25.md`.
+Remediate only the three P1 root causes, preserve all frozen authority and OFF
+behavior, then run a separate independent remediation review. Runtime promotion
 remains `NOT_EVALUATED`; Search V2 remains disabled by default and runtime GO
 remains false.
 
 ## Change log
+
+### 2026-08-25 — Phase 2B independent implementation review failed
+
+```text
+Review base=f5a5f061fd8cbf0f633646ba87dcd6bbaff011de
+Report=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Independent_Review_2026-08-25.md
+Lineage=PASS
+Frozen authority=PASS
+OFF path/raw baseline once/41 bindings/visual evidence atomicity/Phase2A caps=PASS
+OCR one-to-many/q12/ASR/candidate-evidence/q16/production defaults=PASS
+Targeted exact-LF=362 passed, 2 skipped
+Full backend exact-LF=1731 passed, 7 skipped, 407 subtests passed, 1 warning
+Lint/format/diff check=PASS
+Independent implementation review=FAIL
+BLOCKER/P0/P1/P2=0/0/3/1
+P1_1=UNBOUNDED_POST_TIMEOUT_WORKER_ACCUMULATION
+P1_2=UNSERIALIZED_PINNED_TRANSLATOR_FALLBACK
+P1_3=AUTHORIZED_OCR_WORK_SILENTLY_VETOED_BY_SECOND_GATE
+P2=CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL
+Runtime promotion=NOT_EVALUATED
+Ready for Phase 2B runtime GO=false
+Current active phase=PHASE_2B_IMPLEMENTATION_REMEDIATION
+Next=REMEDIATE_PHASE_2B_INDEPENDENT_REVIEW_FINDINGS
+```
 
 ### 2026-08-25 — Phase 2B runtime implementation checkpoint
 
