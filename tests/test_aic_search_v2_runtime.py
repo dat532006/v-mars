@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 import time
 from dataclasses import replace
 from pathlib import Path
@@ -378,3 +379,109 @@ def test_channel_timeout_is_wall_clock_bounded_and_never_retried() -> None:
 
     assert time.perf_counter() - started < 0.12
     assert calls == 1
+
+
+def _direct_native_request(index: int, *, timeout_ms: int = 20) -> SearchV2ChannelRequest:
+    return SearchV2ChannelRequest(
+        query_id=f"synthetic-native-{index}",
+        source_plan_digest="1" * 64,
+        execution_plan_digest="2" * 64,
+        clue_id=f"sem-{index:03d}",
+        clue_excerpt_sha256="3" * 64,
+        capability="visual",
+        channel_id="arm1",
+        query_vi="manh mối",
+        query_en="clue",
+        query_en_sha256="4" * 64,
+        binding_provenance="PINNED_TRANSLATOR_FALLBACK",
+        top_k=100,
+        timeout_ms=timeout_ms,
+    )
+
+
+def test_native_success_and_exception_release_capacity(monkeypatch) -> None:
+    admission = runtime_module._NativeWorkAdmission(1)
+    monkeypatch.setattr(runtime_module, "_NATIVE_WORK_ADMISSION", admission)
+
+    success = runtime_module._invoke_channel(
+        _one_row,
+        _direct_native_request(1, timeout_ms=500),
+        remaining_deadline_ms=500.0,
+    )
+    assert success.returned_row_count == 1
+    assert admission.in_flight == 0
+
+    def fail(_request: SearchV2ChannelRequest) -> SearchV2ChannelResult:
+        raise RuntimeError("deterministic native failure")
+
+    with pytest.raises(RuntimeError, match="deterministic native failure"):
+        runtime_module._invoke_channel(
+            fail,
+            _direct_native_request(2, timeout_ms=500),
+            remaining_deadline_ms=500.0,
+        )
+    assert admission.in_flight == 0
+
+
+def test_k_plus_3_timeouts_are_hard_bounded_without_queue_and_recover(monkeypatch) -> None:
+    limit = runtime_module.PHASE2B_NATIVE_MAX_IN_FLIGHT
+    admission = runtime_module._NativeWorkAdmission(limit)
+    monkeypatch.setattr(runtime_module, "_NATIVE_WORK_ADMISSION", admission)
+    release = threading.Event()
+    lock = threading.Lock()
+    active = 0
+    max_active = 0
+    calls = 0
+    completed = 0
+
+    def slow(_request: SearchV2ChannelRequest) -> SearchV2ChannelResult:
+        nonlocal active, max_active, calls, completed
+        with lock:
+            calls += 1
+            active += 1
+            max_active = max(max_active, active)
+        release.wait(3.0)
+        with lock:
+            active -= 1
+            completed += 1
+        return SearchV2ChannelResult(rows=(), returned_row_count=0)
+
+    timeouts = 0
+    refusals = 0
+    for index in range(limit + 3):
+        try:
+            runtime_module._invoke_channel(
+                slow,
+                _direct_native_request(index),
+                remaining_deadline_ms=100.0,
+            )
+        except SearchV2ChannelTimeout:
+            timeouts += 1
+        except runtime_module.SearchV2NativeCapacityExhausted:
+            refusals += 1
+
+    assert timeouts == limit
+    assert refusals == 3
+    assert calls == limit
+    assert active == limit
+    assert max_active == limit
+    assert admission.in_flight == limit
+    assert admission.max_observed == limit
+    assert sum(thread.name.startswith("aic-search-v2") for thread in threading.enumerate()) <= limit
+
+    release.set()
+    deadline = time.monotonic() + 3.0
+    while admission.in_flight and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert admission.in_flight == 0
+    assert active == 0
+    assert completed == limit
+
+    recovered = runtime_module._invoke_channel(
+        _one_row,
+        _direct_native_request(limit + 3, timeout_ms=500),
+        remaining_deadline_ms=500.0,
+    )
+    assert recovered.returned_row_count == 1
+    assert admission.in_flight == 0
+    assert calls == limit

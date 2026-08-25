@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import threading
 import time
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
@@ -59,6 +60,9 @@ STATUS_RAW_ONLY = "raw_only"
 STATUS_REFUSED = "refused"
 STATUS_AUTHORITY_FAILURE = "authority_failure"
 
+PHASE2B_NATIVE_MAX_IN_FLIGHT = 4
+PHASE2B_MAX_WAITING_NATIVE_TASKS = 0
+
 ORIGINAL_VI = "ORIGINAL_VI"
 ORIGINAL_VI_OCR = "ORIGINAL_VI_OCR"
 
@@ -69,6 +73,7 @@ OPTIONAL_VISUAL_ATOMIC_OMISSION = "OPTIONAL_VISUAL_ATOMIC_OMISSION"
 CHANNEL_TIMEOUT = "CHANNEL_TIMEOUT"
 CHANNEL_FAILURE = "CHANNEL_FAILURE"
 TOTAL_DEADLINE_EXCEEDED = "TOTAL_DEADLINE_EXCEEDED"
+NATIVE_CAPACITY_EXHAUSTED = "NATIVE_CAPACITY_EXHAUSTED"
 ACTUAL_USAGE_CAP_EXCEEDED = "ACTUAL_USAGE_CAP_EXCEEDED"
 EVIDENCE_BYTES_CAP_EXCEEDED = "EVIDENCE_BYTES_CAP_EXCEEDED"
 OCR_GATE_NOT_ACTIVATED = "OCR_GATE_NOT_ACTIVATED"
@@ -81,6 +86,82 @@ class SearchV2RuntimeError(RuntimeError):
 
 class SearchV2ChannelTimeout(TimeoutError):
     """A channel adapter reached its Phase 2A per-invocation timeout."""
+
+
+class SearchV2NativeCapacityExhausted(SearchV2RuntimeError):
+    """No bounded Phase 2B native-work slot is currently available."""
+
+
+@dataclass
+class _NativeCallLifecycle:
+    """Atomic hand-off between the caller and one submitted native worker."""
+
+    _lock: threading.Lock = field(default_factory=threading.Lock)
+    _started: bool = False
+    _abandoned: bool = False
+
+    def try_start(self) -> bool:
+        with self._lock:
+            if self._abandoned:
+                return False
+            self._started = True
+            return True
+
+    def abandon(self) -> bool:
+        with self._lock:
+            self._abandoned = True
+            return self._started
+
+    @property
+    def started(self) -> bool:
+        with self._lock:
+            return self._started
+
+    @property
+    def abandoned(self) -> bool:
+        with self._lock:
+            return self._abandoned
+
+
+class _NativeWorkAdmission:
+    """Zero-wait admission bound held until the native function actually ends."""
+
+    def __init__(self, max_in_flight: int) -> None:
+        if type(max_in_flight) is not int or max_in_flight < 1:
+            raise ValueError("max_in_flight must be a positive integer")
+        self.max_in_flight = max_in_flight
+        self._semaphore = threading.BoundedSemaphore(max_in_flight)
+        self._lock = threading.Lock()
+        self._in_flight = 0
+        self._max_observed = 0
+
+    def try_acquire(self) -> bool:
+        if not self._semaphore.acquire(blocking=False):
+            return False
+        with self._lock:
+            self._in_flight += 1
+            self._max_observed = max(self._max_observed, self._in_flight)
+        return True
+
+    def release(self) -> None:
+        with self._lock:
+            self._in_flight -= 1
+            if self._in_flight < 0:
+                raise RuntimeError("native-work admission released below zero")
+        self._semaphore.release()
+
+    @property
+    def in_flight(self) -> int:
+        with self._lock:
+            return self._in_flight
+
+    @property
+    def max_observed(self) -> int:
+        with self._lock:
+            return self._max_observed
+
+
+_NATIVE_WORK_ADMISSION = _NativeWorkAdmission(PHASE2B_NATIVE_MAX_IN_FLIGHT)
 
 
 @dataclass(frozen=True)
@@ -130,6 +211,20 @@ class SearchV2ChannelRequest:
     binding_provenance: str
     top_k: int
     timeout_ms: int
+    _native_call_lifecycle: _NativeCallLifecycle = field(
+        default_factory=_NativeCallLifecycle,
+        compare=False,
+        repr=False,
+    )
+
+    def mark_native_call_started(self) -> bool:
+        """Claim the exact native-call boundary unless the caller abandoned it."""
+
+        return self._native_call_lifecycle.try_start()
+
+    @property
+    def native_call_started(self) -> bool:
+        return self._native_call_lifecycle.started
 
 
 @dataclass(frozen=True)
@@ -195,18 +290,38 @@ def _invoke_channel(
     timeout_ms = min(float(request.timeout_ms), remaining_deadline_ms)
     if timeout_ms <= 0:
         raise SearchV2ChannelTimeout("Search V2 total deadline exhausted")
+    admission = _NATIVE_WORK_ADMISSION
+    if not admission.try_acquire():
+        raise SearchV2NativeCapacityExhausted(
+            f"Search V2 native capacity is limited to {PHASE2B_NATIVE_MAX_IN_FLIGHT}"
+        )
     executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="aic-search-v2")
-    future = executor.submit(runner, request)
+
+    def run_admitted() -> SearchV2ChannelResult:
+        if not request.mark_native_call_started():
+            raise SearchV2ChannelTimeout("Search V2 caller abandoned before native start")
+        return runner(request)
+
+    try:
+        future = executor.submit(run_admitted)
+    except BaseException:
+        executor.shutdown(wait=False, cancel_futures=True)
+        admission.release()
+        raise
+
+    def release_after_native_completion(_future) -> None:
+        executor.shutdown(wait=False, cancel_futures=False)
+        admission.release()
+
+    future.add_done_callback(release_after_native_completion)
     try:
         result = future.result(timeout=timeout_ms / 1000.0)
     except FutureTimeoutError as exc:
+        request._native_call_lifecycle.abandon()
         future.cancel()
-        executor.shutdown(wait=False, cancel_futures=True)
         raise SearchV2ChannelTimeout(f"{request.channel_id} exceeded {int(timeout_ms)} ms") from exc
     except Exception:
-        executor.shutdown(wait=True, cancel_futures=True)
         raise
-    executor.shutdown(wait=True, cancel_futures=True)
     return result
 
 
@@ -489,6 +604,20 @@ def execute_search_v2_runtime(
         usage.supplemental_retrieval_call_count += 1
         usage.per_channel_calls[channel_id] += 1
 
+    def invoke_accounted(
+        runner: VisualRunner | OcrRunner,
+        request: SearchV2ChannelRequest,
+    ) -> SearchV2ChannelResult:
+        try:
+            return _invoke_channel(
+                runner,
+                request,
+                remaining_deadline_ms=remaining_deadline_ms(),
+            )
+        finally:
+            if request.native_call_started:
+                account_attempt(request.channel_id)
+
     def account_result(result: SearchV2ChannelResult) -> None:
         usage.returned_rows += result.returned_row_count
         if (
@@ -544,15 +673,15 @@ def execute_search_v2_runtime(
                 top_k=int(item.top_k or 0),
                 timeout_ms=int(item.timeout_ms or 0),
             )
-            account_attempt(item.channel_id)
             try:
-                result = _invoke_channel(
-                    visual_runner,
-                    request,
-                    remaining_deadline_ms=remaining_deadline_ms(),
-                )
+                result = invoke_accounted(visual_runner, request)
                 result.validate(request)
                 account_result(result)
+            except SearchV2NativeCapacityExhausted:
+                usage.unavailable_channels[item.channel_id] += 1
+                stop_reasons.append(NATIVE_CAPACITY_EXHAUSTED)
+                visual_failed = True
+                break
             except SearchV2ChannelTimeout:
                 usage.timeouts += 1
                 usage.unavailable_channels[item.channel_id] += 1
@@ -629,15 +758,15 @@ def execute_search_v2_runtime(
             top_k=int(item.top_k or 0),
             timeout_ms=int(item.timeout_ms or 0),
         )
-        account_attempt("ocr_b")
         try:
-            result = _invoke_channel(
-                ocr_runner,
-                request,
-                remaining_deadline_ms=remaining_deadline_ms(),
-            )
+            result = invoke_accounted(ocr_runner, request)
             result.validate(request)
             account_result(result)
+        except SearchV2NativeCapacityExhausted:
+            usage.unavailable_channels["ocr_b"] += 1
+            optional_runtime_failure = True
+            stop_reasons.append(NATIVE_CAPACITY_EXHAUSTED)
+            continue
         except SearchV2ChannelTimeout:
             usage.timeouts += 1
             usage.unavailable_channels["ocr_b"] += 1
