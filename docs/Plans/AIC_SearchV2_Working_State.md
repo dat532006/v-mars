@@ -4,7 +4,7 @@
 > This document summarizes current state but does not override exact code,
 > pinned Git SHAs, frozen fixture hashes, approved authority, or test evidence.
 
-Last updated: `2026-08-25` — primary worktree fingerprint forensic reconciliation
+Last updated: `2026-08-25` — Phase 2B per-clue English candidate remediated 41/41
 
 ## Authority hierarchy
 
@@ -24,9 +24,9 @@ LAST_COMPLETED_PHASE=PHASE_2A
 LAST_SELF_VALIDATED_PHASE=PHASE_2A
 LAST_INDEPENDENTLY_VERIFIED_PHASE=PHASE_2A
 
-CURRENT_ACTIVE_PHASE=PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_REMEDIATION
-NEXT_PLANNED_PHASE=PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_REMEDIATION
-NEXT_ACTION=REMEDIATE_PHASE2B_PER_CLUE_ENGLISH_CANDIDATE_TRANSLATIONS_41_41
+CURRENT_ACTIVE_PHASE=PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_HUMAN_REVIEW
+NEXT_PLANNED_PHASE=PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_HUMAN_REVIEW
+NEXT_ACTION=HUMAN_REVIEW_PHASE2B_PER_CLUE_ENGLISH_BINDINGS_41_ROWS_AND_D001_D020
 
 PHASE_1A_STATUS=VERIFIED
 PHASE_1B_STATUS=VERIFIED
@@ -192,32 +192,41 @@ BTC_Q16_TRAKE_AUTHORITY_CONTENT_SHA=1d0e1b0385434000d7bce3b481479bd3059a5dd6
 Q16_PHASE1B_SEMANTIC_CLUE_COUNT=3
 Q16_PHASE1B_SEMANTICS_CHANGED=false
 Q16_TRANSLATION_BINDING_CHANGED=false
-PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_STATUS=AUTHORITY_DRAFT_NEEDS_REMEDIATION
+PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_STATUS=HUMAN_REVIEW_PENDING_CANDIDATE
 PER_CLUE_ENGLISH_QUERY_BINDING_UNRESOLVED=true
-CURRENT_YEAR_CANDIDATE_TRANSLATION_SET_INCOMPLETE=true
+CURRENT_YEAR_CANDIDATE_TRANSLATION_SET_COMPLETE=true
+CURRENT_YEAR_CANDIDATE_TRANSLATION_SET_INCOMPLETE=false
+CURRENT_YEAR_BINDING_ROW_COUNT=41
+CURRENT_YEAR_BINDING_RESOLVED_COUNT=41
+CURRENT_YEAR_BINDING_FAILED_COUNT=0
+CURRENT_YEAR_UNRESOLVED_COUNT=0
+TRANSLATOR_DETERMINISM_STATUS=PASS_REUSED_100_OF_100
+TRANSLATION_QUALITY_STATUS=HUMAN_REVIEW_REQUIRED
 PHASE_2B_PER_CLUE_ENGLISH_BLOCKER_COUNT=1
-PHASE_2B_PER_CLUE_ENGLISH_BLOCKERS=CURRENT_YEAR_CANDIDATE_TRANSLATION_SET_INCOMPLETE
+PHASE_2B_PER_CLUE_ENGLISH_BLOCKERS=PER_CLUE_ENGLISH_AUTHORITY_NOT_HUMAN_REVIEWED_AND_LOCKED
 REMAINING_BLOCKER_COUNT=1
-REMAINING_BLOCKER=CURRENT_YEAR_CANDIDATE_TRANSLATION_SET_INCOMPLETE
-PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_PACKET=docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Authority_Packet_DRAFT_2026-08-25.md
-PHASE_2B_PER_CLUE_ENGLISH_DECISION_SHEET=docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Human_Decision_Sheet_DRAFT_2026-08-25.md
-PHASE_2B_PER_CLUE_ENGLISH_FIXTURE=docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Fixtures_CANDIDATE_2026-08-25.jsonl
-PHASE_2B_PER_CLUE_ENGLISH_FIXTURE_SHA256=bb2a6d41188be8e2ba947aa73056b03d202eccd19c9a4aefa8acb6c35c60094a
-PHASE_2B_PER_CLUE_ENGLISH_MANIFEST=docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Manifest_CANDIDATE_2026-08-25.json
-PHASE_2B_PER_CLUE_ENGLISH_MANIFEST_SHA256=35f99f1c730ed71ec31564fc78818ba9e20e7f2b8eed1c0e0603dc9e6ef09656
-PHASE_2B_PER_CLUE_ENGLISH_MANIFEST_CANONICAL_DIGEST=fcd96669e6d1c07a0aa9e05cf85d4172d198659a120ebc383ee0a94937b097a3
+REMAINING_BLOCKER=PER_CLUE_ENGLISH_AUTHORITY_NOT_HUMAN_REVIEWED_AND_LOCKED
+PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_PACKET=docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Authority_Packet_REMEDIATED_DRAFT_2026-08-25.md
+PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_PACKET_SHA256=c2de07963afb450238a1cc5c941b0d61330ec51d507c04fe14428ca8a8ba7bf9
+PHASE_2B_PER_CLUE_ENGLISH_DECISION_SHEET=docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Human_Decision_Sheet_REMEDIATED_DRAFT_2026-08-25.md
+PHASE_2B_PER_CLUE_ENGLISH_DECISION_SHEET_SHA256=98b1560aa3f8100c56b12a05b10e20d4616ae132afb559264338bf5689063dca
+PHASE_2B_PER_CLUE_ENGLISH_FIXTURE=docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Fixtures_REMEDIATED_CANDIDATE_2026-08-25.jsonl
+PHASE_2B_PER_CLUE_ENGLISH_FIXTURE_SHA256=2b0232be2806bfb83cf7ee646d65da7777c3e88df6e1fcb37408562ae1109d50
+PHASE_2B_PER_CLUE_ENGLISH_MANIFEST=docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Manifest_REMEDIATED_CANDIDATE_2026-08-25.json
+PHASE_2B_PER_CLUE_ENGLISH_MANIFEST_SHA256=92b5c056e507d094d4b95aacb9f02c4dd7487341c877c9ab89dc5d06e00363f6
+PHASE_2B_PER_CLUE_ENGLISH_MANIFEST_CANONICAL_DIGEST=e8dffe8d7cd355ad6f2d93b891e29ac6c530c9290b0b96c16372262eea055170
 PHASE_2B_PER_CLUE_ENGLISH_TRANSLATOR_IDENTITY_DIGEST=c7c8a7ee08eee6725197d306247f31181dcb8e65d20ef755020eacdc7fce9946
 PHASE_2B_PER_CLUE_ENGLISH_TRANSLATOR_CONFIG_DIGEST=8dd4ec4527e94a2e170f50868bcfa65133157f62e582187b0155f5cf09912e48
 PHASE_2B_PER_CLUE_ENGLISH_CURRENT_YEAR_BINDING_ROWS=41/41
-PHASE_2B_PER_CLUE_ENGLISH_CURRENT_YEAR_BINDINGS_RESOLVED=0/41
-PHASE_2B_PER_CLUE_ENGLISH_CURRENT_YEAR_BINDINGS_FAILED=41/41
+PHASE_2B_PER_CLUE_ENGLISH_CURRENT_YEAR_BINDINGS_RESOLVED=41/41
+PHASE_2B_PER_CLUE_ENGLISH_CURRENT_YEAR_BINDINGS_FAILED=0/41
 PHASE_2B_PER_CLUE_ENGLISH_SYNTHETIC_CASES=24
 PHASE_2B_PER_CLUE_ENGLISH_HUMAN_DECISIONS_PENDING=20
 PHASE_2B_PER_CLUE_ENGLISH_HUMAN_APPROVAL_COMPLETE=false
 PHASE_2B_PER_CLUE_ENGLISH_AUTHORITY_LOCKED=false
 PHASE_2B_PER_CLUE_ENGLISH_TRANSLATION_QUALITY=NOT_EVALUATED
 PHASE_2B_PER_CLUE_ENGLISH_TRANSLATION_QUALITY_GATE=HUMAN_REVIEW_REQUIRED
-READY_FOR_PHASE2B_ENGLISH_AUTHORITY_HUMAN_REVIEW=false
+READY_FOR_PHASE2B_ENGLISH_AUTHORITY_HUMAN_REVIEW=true
 READY_FOR_PHASE_2B=false
 READY_FOR_PHASE_2B_IMPLEMENTATION=false
 READY_FOR_PHASE_2B_RUNTIME_GO=false
@@ -268,7 +277,7 @@ The Phase 1B implementation commit has parent `71d720601a2fda92433b31c7dafbe17fe
 | 2A Authority | Execution Budget contract/profile | HUMAN LOCKED | 30/30 decisions + 55/55 rows reviewed | HUMAN LOCK | HUMAN_LOCKED |
 | 2A Implementation | Pure pre-execution planner | DONE | Independent implementation review PASS | REVIEW PASS | VERIFIED |
 | 0B Measurement | Exact-current raw-core + production-order latency/RSS baseline | DONE | Human review PASS; exact-byte audit PASS | HUMAN LOCK | HUMAN_LOCKED |
-| 2B | Per-Clue Retrieval | NOT STARTED | — | PER-CLUE ENGLISH AUTHORITY INCOMPLETE; RUNTIME NOT EVALUATED | BLOCKED_BY_PER_CLUE_ENGLISH_AUTHORITY |
+| 2B | Per-Clue Retrieval | NOT STARTED | — | PER-CLUE ENGLISH CANDIDATE 41/41; HUMAN REVIEW/LOCK PENDING; RUNTIME NOT EVALUATED | BLOCKED_BY_PER_CLUE_ENGLISH_AUTHORITY |
 | 3 | Candidate/Evidence Bundle | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 | 4 | Video Aggregation/Coarse Temporal | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 | 5 | Within-Video/Rematch | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
@@ -745,7 +754,7 @@ them. The review did not change `.gitattributes`.
 ## Known limitations
 
 - Phase 2A is pure/offline and does not execute retrieval.
-- Phase 2B has not started. Phase0B separately authorized implementation under flags, but the later Per-Clue English authority gate is incomplete; implementation and runtime GO remain false.
+- Phase 2B has not started. Per-Clue English candidate capture is complete 41/41, but all translations and D001-D020 remain pending Human Review and no English authority lock exists; implementation and runtime GO remain false.
 - Exact-current Phase 0B measurement authority is human-locked at `d5d6859df8a44e1a58fd9d3f4fbcc700a3425d60`; its separate lock record is `docs/Plans/AIC_SearchV2_Phase0B_Authority_Lock_2026-08-25.md`.
 - The human-approved reference-environment P95 ceiling is exactly `2812 ms`; it is not a universal SLO and may not be automatically loosened.
 - The human-approved reference-environment peak RSS ceiling is exactly `4891 MiB` = `5128585216 bytes`; it is not decimal MB and may not be automatically loosened.
@@ -793,19 +802,45 @@ These are intentional contract boundaries and are not evidence of an implementat
 
 Immediate next action in a new session:
 
-`REMEDIATE_PHASE2B_PER_CLUE_ENGLISH_CANDIDATE_TRANSLATIONS_41_41`
+`HUMAN_REVIEW_PHASE2B_PER_CLUE_ENGLISH_BINDINGS_41_ROWS_AND_D001_D020`
 
-Base exactly on the BTC q16 authority lock commit, verify this lock and the
-historical Per-Clue English draft identity `8798cb9...`, then reuse the already
-pinned VinAI translator and the existing `100/100 PASS` determinism evidence.
-Do not rerun the determinism probe. Capture exactly one authoritative candidate
-translation for each of 41 exact clue identities, preserve raw model output,
-create query English hashes and binding canonical digests, keep quality
-`HUMAN_REVIEW_REQUIRED`, create a superseding English authority candidate, and
-stop for human review. Do not restart Phase 2B implementation. Runtime GO
-remains false.
+Base exactly on the Per-Clue English remediation commit. Verify the remediated
+fixture/manifest Git-object bytes independently, then Human Review all 41 exact
+VI→EN candidates and P2B-EN-D001..D020. Every MODIFY must become an exact
+source-bound frozen override while preserving raw model output evidence. Only
+after all required bindings are accepted may a separate session freeze exact
+bytes and create the Human Authority Lock. Do not restart Phase 2B
+implementation before that lock. Runtime GO remains false.
 
 ## Change log
+
+### 2026-08-25 — Phase 2B per-clue English candidate remediation
+
+```text
+Base=b5d9250a89caf31b3a0de3ae92efb60f500baf1d
+Historical incomplete draft=8798cb9b02cfd1cc66aed0f83c5414e7bf0104f8
+Forensic classification=CASE_A / clearance exact
+q16 authority lock=66cb623dc85e76a60fb738b79e80880d4b294544
+q16 n_events=3 / Phase1B semantic clues=3 / semantics unchanged
+Translator=vinai/vinai-translate-vi2en-v2@ae7baa85da07dbe8e23ac26a9f5ef560c17e2138
+Determinism=PASS_REUSED_100_OF_100 / probe rerun=false
+Translation logical calls=41
+Current-year bindings=41/41 resolved / human status 41/41 PENDING
+Synthetic contract cases=24 / unchanged
+Fixture SHA-256=2b0232be2806bfb83cf7ee646d65da7777c3e88df6e1fcb37408562ae1109d50
+Manifest SHA-256=92b5c056e507d094d4b95aacb9f02c4dd7487341c877c9ab89dc5d06e00363f6
+Manifest canonical digest=e8dffe8d7cd355ad6f2d93b891e29ac6c530c9290b0b96c16372262eea055170
+Translation quality=NOT_EVALUATED / HUMAN_REVIEW_REQUIRED
+Human decisions=P2B-EN-D001..D020 PENDING
+Authority locked=false
+Phase 2B implementation started=false
+Ready for Human Review=true
+Ready for Phase 2B=false
+Ready for Phase 2B implementation=false
+Ready for Phase 2B runtime GO=false
+Remaining blocker=PER_CLUE_ENGLISH_AUTHORITY_NOT_HUMAN_REVIEWED_AND_LOCKED
+Next=HUMAN_REVIEW_PHASE2B_PER_CLUE_ENGLISH_BINDINGS_41_ROWS_AND_D001_D020
+```
 
 ### 2026-08-25 — primary worktree fingerprint forensic reconciliation
 
