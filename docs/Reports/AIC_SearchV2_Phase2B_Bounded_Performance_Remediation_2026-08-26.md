@@ -430,15 +430,41 @@ lazily and is never touched by the OFF path.
 ## 10. Semantic invariants
 
 The exact locked runtime corpora are unavailable (§13), so the 25-query semantic
-self-replay was **not** run and is not fabricated. The invariants that are provable
-without locked corpora — Phase 1B/1C/2A plan construction and validation, the frozen
-per-clue English authority, q16 structure, the visual input contract, OCR authority
-boundaries, ASR unavailability, candidate/evidence contracts and native usage
-accounting — are covered by the Phase 2B targeted matrix and the full backend suite,
-both of which pass with zero regressions.
+self-replay was **not** run and is not fabricated.
+
+The invariants that do not need a corpus were recomputed directly from the frozen
+authorities at the post-remediation HEAD — Phase 1A→1B→1C→2A plan construction plus
+per-clue English resolution over all 25 current-year queries:
+
+```text
+CURRENT_YEAR_QUERY_COUNT=25
+CURRENT_YEAR_CLUE_COUNT=41
+SOURCE_TEXT_ROUNDTRIP=25/25
+PHASE1B_SOURCE_PLAN_DIGEST_MISMATCH_COUNT=0
+CURRENT_YEAR_ENGLISH_BINDINGS=41/41 exact frozen hits
+  EXACT_HUMAN_OVERRIDE=22
+  HUMAN_APPROVED_MODEL_CANDIDATE=19
+CURRENT_YEAR_TRANSLATOR_CALL_COUNT=0
+RUNTIME_FALLBACK_COUNT=0
+Q16_CLUE_COUNT=3
+Q16_PLAN_STATUS=complete
+```
+
+These match the accepted promotion evidence exactly, which is the strongest available
+statement that A+B changed no semantics: the plans, digests, clue decomposition and
+frozen English bindings are bit-for-bit what the passing promotion run produced.
+
+The remaining invariants — runtime `complete` status, q16 `n_events`, the visual
+input contract, q17/q12 OCR call accounting, ASR zero-call, candidate/evidence
+contracts, one-to-many evidence, false-complete count, native usage accounting and
+ON/OFF production-order equivalence — are exercised deterministically by the Phase 2B
+targeted matrix and the full backend suite (both pass with zero regressions), but
+their *real-corpus* replay could not run. They are reported below as
+`DETERMINISTIC_REGRESSION_PASS`, not as a real replay.
 
 ```text
 SEMANTIC_SELF_REPLAY=NOT_RUN_LOCKED_DATA_UNAVAILABLE
+DETERMINISTIC_SEMANTIC_REGRESSION=PASS
 ```
 
 ## 11. Tests
