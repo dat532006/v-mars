@@ -1,8 +1,11 @@
 # AIC Search V2 Phase 2B — Source Identity Remediation
 
-Ngày thực hiện: `2026-08-25`–`2026-08-26`  
-Phạm vi: chỉ remediation finding source identity / CRLF của Phase 2B  
-Kết luận semantic: **PASS**  
+Ngày thực hiện: `2026-08-25`–`2026-08-26`
+
+Phạm vi: chỉ remediation finding source identity / CRLF của Phase 2B
+
+Kết luận semantic: **PASS**
+
 Kết luận delivery safety: **BLOCKED** vì primary fingerprint đầu/cuối không bằng nhau; không có record cũ nào đổi nội dung nhưng `7,752` record lịch sử xuất hiện lại trong status cuối.
 
 ## 1. Base, worktree và lineage
@@ -319,7 +322,8 @@ equality gate vẫn **FAIL** và không được báo thành true. Vì vậy del
 ```text
 CODE_COMMIT=d22113b fix(aic): preserve semantic source identity
 TEST_COMMIT=26ac2b5 test(aic): cover source identity replay
-DOCS_COMMIT=SELF docs(aic): record source identity remediation
+DOCS_COMMIT=77d73b0 docs(aic): record source identity remediation
+DOCS_FINALIZATION_COMMIT=SELF docs(aic): finalize source identity remediation record
 REMEDIATION_DIFF_SCOPE_VALID=true
 PUSHED=false
 MERGED=false
