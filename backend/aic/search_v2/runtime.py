@@ -13,7 +13,6 @@ import threading
 import time
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
-from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeoutError
 from dataclasses import dataclass, field
 from typing import Any
@@ -98,6 +97,16 @@ class SearchV2ChannelUnavailable(SearchV2RuntimeError):
     """A channel precondition failed before its exact native call boundary."""
 
 
+class SearchV2NativeWorkerDefect(RuntimeError):
+    """A persistent native worker/slot invariant failed.
+
+    Deliberately *not* a :class:`SearchV2RuntimeError`: the executor's stop-reason
+    mapping reads that type as a Phase 2A usage-cap violation, and a resource
+    defect must not be reported as one. This lands on the ordinary channel-failure
+    path, exactly where a per-call executor construction failure used to land.
+    """
+
+
 @dataclass
 class _NativeCallLifecycle:
     """Atomic hand-off between the caller and one submitted native worker."""
@@ -168,6 +177,290 @@ class _NativeWorkAdmission:
 
 
 _NATIVE_WORK_ADMISSION = _NativeWorkAdmission(PHASE2B_NATIVE_MAX_IN_FLIGHT)
+
+
+class _NativeTaskHandle:
+    """One admitted native call, its capacity owner, and its exactly-once result.
+
+    This is where "late completion is permitted, late commit is not" becomes
+    explicit: :meth:`result` is the only path a value ever takes back to the
+    caller, and it refuses to hand one over once the caller has timed out.
+    """
+
+    def __init__(
+        self,
+        call: Callable[[], SearchV2ChannelResult],
+        release_capacity: Callable[[], None],
+    ) -> None:
+        self._call = call
+        self._release_capacity = release_capacity
+        self._done = threading.Event()
+        self._lock = threading.Lock()
+        self._value: SearchV2ChannelResult | None = None
+        self._error: BaseException | None = None
+        self._abandoned = False
+        self._committed = False
+
+    def execute(self, worker: "_NativeWorkerSlot") -> None:
+        """Run the native call, return the slot, release capacity, then publish.
+
+        The slot has to be reusable *before* its capacity permit becomes visible
+        again. Releasing first would let a freshly admitted caller win a permit
+        with no idle worker behind it -- exactly the zero-wait race this design
+        exists to prevent. ``execute`` never raises: the persistent worker thread
+        must survive every native outcome.
+        """
+        value: SearchV2ChannelResult | None = None
+        error: BaseException | None = None
+        try:
+            value = self._call()
+        except BaseException as exc:  # noqa: BLE001 - handed to the caller verbatim
+            error = exc
+        try:
+            worker.pool.checkin(worker)
+        except BaseException as exc:  # noqa: BLE001 - a slot-return defect must surface
+            if error is None:
+                error = exc
+                value = None
+        finally:
+            self._release_capacity()
+        with self._lock:
+            self._value = value
+            self._error = error
+        self._done.set()
+
+    def result(self, timeout: float) -> SearchV2ChannelResult:
+        """Return the native result, or refuse it forever once the caller times out."""
+
+        completed = self._done.wait(timeout)
+        with self._lock:
+            if not completed:
+                # A result published inside this window is still abandoned work:
+                # the caller has already given up and must never observe it.
+                self._abandoned = True
+                raise FutureTimeoutError("native call exceeded the caller timeout")
+            self._committed = True
+            if self._error is not None:
+                raise self._error
+            if self._value is None:
+                raise SearchV2NativeWorkerDefect("native call published no result")
+            return self._value
+
+    @property
+    def completed(self) -> bool:
+        return self._done.is_set()
+
+    @property
+    def abandoned(self) -> bool:
+        with self._lock:
+            return self._abandoned
+
+    @property
+    def committed(self) -> bool:
+        with self._lock:
+            return self._committed
+
+
+class _NativeWorkerSlot:
+    """One persistent worker thread bound to exactly one native execution slot.
+
+    A slot holds at most one task and only ever receives one while it is checked
+    out of the pool's idle set, so there is no structure here in which native
+    work can accumulate behind a running call.
+    """
+
+    def __init__(self, pool: "_PersistentNativeWorkerPool", name: str) -> None:
+        self.pool = pool
+        self.checked_out = False
+        self._task: _NativeTaskHandle | None = None
+        self._executing = False
+        self._wake = threading.Event()
+        self._stopping = False
+        self._thread = threading.Thread(target=self._run, name=name, daemon=True)
+
+    @property
+    def name(self) -> str:
+        return self._thread.name
+
+    @property
+    def alive(self) -> bool:
+        return self._thread.is_alive()
+
+    @property
+    def queued_task_count(self) -> int:
+        """Tasks assigned to this slot while it is already running one.
+
+        Structurally always zero -- :meth:`hand_off` refuses a second task, and
+        only a caller holding this slot exclusively can reach it at all.
+        """
+        return 1 if (self._task is not None and self._executing) else 0
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stopping = True
+        self._wake.set()
+
+    def join(self, timeout: float | None = None) -> None:
+        self._thread.join(timeout)
+
+    def hand_off(self, task: _NativeTaskHandle) -> None:
+        """Give an idle worker exactly one task; never queue behind a running one."""
+
+        if self._task is not None:
+            raise SearchV2NativeWorkerDefect("native worker slot already holds a task")
+        self._task = task
+        try:
+            self._wake.set()
+        except BaseException:
+            # The worker never saw this task, so the slot stays clean for its
+            # owner to return it without a capacity or slot leak.
+            self._task = None
+            raise
+
+    def _run(self) -> None:
+        while True:
+            self._wake.wait()
+            self._wake.clear()
+            task = self._task
+            self._task = None
+            if task is None:
+                if self._stopping:
+                    return
+                continue
+            self._executing = True
+            try:
+                task.execute(self)
+            finally:
+                self._executing = False
+            if self._stopping:
+                return
+
+
+class _PersistentNativeWorkerPool:
+    """A fixed set of persistent native workers, one per bounded execution slot.
+
+    This replaces the per-call ``ThreadPoolExecutor(max_workers=1)``. Every fresh
+    master thread made PyTorch/OpenMP build another ~13-thread team that stayed
+    resident after the executor was discarded, so live threads and RSS grew
+    linearly with native calls (~1.81 MiB/call measured, agreeing with the
+    official ON slope to ~1.7%). Four long-lived masters build four teams once.
+
+    The pool never queues: a task is handed to a worker the caller has already
+    checked out of the idle set, and a slot is returned to that set *before* its
+    capacity permit is released, so an available permit always has an idle
+    worker behind it.
+    """
+
+    def __init__(self, size: int, name_prefix: str = "aic-search-v2") -> None:
+        if type(size) is not int or size < 1:
+            raise ValueError("persistent native worker count must be a positive integer")
+        self.size = size
+        self._name_prefix = name_prefix
+        self._lock = threading.Lock()
+        self._workers: tuple[_NativeWorkerSlot, ...] = ()
+        self._idle: list[_NativeWorkerSlot] = []
+        self._started = False
+        self.checkout_count = 0
+        self.checkin_count = 0
+        self.slot_return_failure_count = 0
+
+    def ensure_started(self) -> None:
+        """Build the worker set once, or fully unwind a partial construction."""
+
+        if self._started:
+            return
+        with self._lock:
+            if self._started:
+                return
+            workers: list[_NativeWorkerSlot] = []
+            try:
+                for index in range(self.size):
+                    worker = _NativeWorkerSlot(self, f"{self._name_prefix}_{index}")
+                    worker.start()
+                    workers.append(worker)
+            except BaseException:
+                # A half-built pool must never become observable, and no capacity
+                # has been taken yet, so a retry starts from a clean state.
+                for worker in workers:
+                    worker.stop()
+                raise
+            self._workers = tuple(workers)
+            self._idle = list(workers)
+            self._started = True
+
+    def checkout(self) -> "_NativeWorkerSlot | None":
+        with self._lock:
+            if not self._started:
+                raise SearchV2NativeWorkerDefect("native worker pool is not started")
+            if not self._idle:
+                return None
+            worker = self._idle.pop()
+            worker.checked_out = True
+            self.checkout_count += 1
+            return worker
+
+    def checkin(self, worker: _NativeWorkerSlot) -> None:
+        with self._lock:
+            if not worker.checked_out:
+                self.slot_return_failure_count += 1
+                raise SearchV2NativeWorkerDefect("native worker slot was returned twice")
+            worker.checked_out = False
+            self._idle.append(worker)
+            self.checkin_count += 1
+
+    def shutdown(self, timeout: float = 1.0) -> None:
+        """Stop every worker; used by process/test teardown, never on the hot path."""
+
+        with self._lock:
+            workers = self._workers
+            self._workers = ()
+            self._idle = []
+            self._started = False
+        for worker in workers:
+            worker.stop()
+        for worker in workers:
+            worker.join(timeout)
+
+    @property
+    def started(self) -> bool:
+        return self._started
+
+    @property
+    def worker_count(self) -> int:
+        with self._lock:
+            return len(self._workers)
+
+    @property
+    def idle_count(self) -> int:
+        with self._lock:
+            return len(self._idle)
+
+    @property
+    def busy_count(self) -> int:
+        with self._lock:
+            return len(self._workers) - len(self._idle)
+
+    @property
+    def live_thread_count(self) -> int:
+        with self._lock:
+            return sum(1 for worker in self._workers if worker.alive)
+
+    @property
+    def waiting_native_tasks(self) -> int:
+        """Native tasks queued behind an already-running native call: always 0."""
+
+        with self._lock:
+            return sum(worker.queued_task_count for worker in self._workers)
+
+
+PERSISTENT_NATIVE_WORKER_COUNT = PHASE2B_NATIVE_MAX_IN_FLIGHT
+
+#: The single production worker pool. One module object means one pool: nothing
+#: else in the runtime constructs one, so a duplicate four-worker set for the
+#: same runtime authority is not reachable without reloading this module.
+_NATIVE_WORKER_POOL = _PersistentNativeWorkerPool(PERSISTENT_NATIVE_WORKER_COUNT)
 
 
 @dataclass(frozen=True)
@@ -297,10 +590,11 @@ def _invoke_channel(
     if timeout_ms <= 0:
         raise SearchV2ChannelTimeout("Search V2 total deadline exhausted")
     admission = _NATIVE_WORK_ADMISSION
+    pool = _NATIVE_WORKER_POOL
 
     # Fully initialize the release-once owner before native admission.  No
     # resource construction or closure setup may sit between a successful
-    # try_acquire() and the guarded executor lifecycle below.
+    # try_acquire() and the guarded hand-off below.
     release_lock = threading.Lock()
     capacity_released = False
 
@@ -312,47 +606,46 @@ def _invoke_channel(
             capacity_released = True
         admission.release()
 
-    executor: ThreadPoolExecutor | None = None
-
     def run_admitted() -> SearchV2ChannelResult:
-        try:
-            if request._native_call_lifecycle.abandoned:
-                raise SearchV2ChannelTimeout("Search V2 caller abandoned before native start")
-            if request.channel_id != "ocr_b" and not request.mark_native_call_started():
-                raise SearchV2ChannelTimeout("Search V2 caller abandoned before native start")
-            return runner(request)
-        finally:
-            try:
-                assert executor is not None
-                executor.shutdown(wait=False, cancel_futures=False)
-            finally:
-                release_capacity_once()
+        if request._native_call_lifecycle.abandoned:
+            raise SearchV2ChannelTimeout("Search V2 caller abandoned before native start")
+        if request.channel_id != "ocr_b" and not request.mark_native_call_started():
+            raise SearchV2ChannelTimeout("Search V2 caller abandoned before native start")
+        return runner(request)
+
+    # The persistent workers exist before admission, so a pool setup failure --
+    # including a partially built pool -- can never strand a capacity permit.
+    pool.ensure_started()
+    task = _NativeTaskHandle(run_admitted, release_capacity_once)
 
     if not admission.try_acquire():
         raise SearchV2NativeCapacityExhausted(
             f"Search V2 native capacity is limited to {PHASE2B_NATIVE_MAX_IN_FLIGHT}"
         )
 
+    worker: _NativeWorkerSlot | None = None
     try:
-        executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="aic-search-v2")
-        future = executor.submit(run_admitted)
+        worker = pool.checkout()
+        if worker is None:
+            # A granted permit always has an idle slot behind it, so this is a
+            # fail-closed defect signal rather than an ordinary refusal.
+            raise SearchV2NativeWorkerDefect(
+                "admitted Search V2 native work found no idle persistent worker"
+            )
+        worker.hand_off(task)
     except BaseException:
-        if executor is None:
+        try:
+            if worker is not None:
+                pool.checkin(worker)
+        finally:
             release_capacity_once()
-        else:
-            try:
-                executor.shutdown(wait=False, cancel_futures=True)
-            finally:
-                release_capacity_once()
         raise
+
     try:
-        result = future.result(timeout=timeout_ms / 1000.0)
+        return task.result(timeout_ms / 1000.0)
     except FutureTimeoutError as exc:
         request._native_call_lifecycle.abandon()
         raise SearchV2ChannelTimeout(f"{request.channel_id} exceeded {int(timeout_ms)} ms") from exc
-    except Exception:
-        raise
-    return result
 
 
 @dataclass

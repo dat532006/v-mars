@@ -515,6 +515,24 @@ def _direct_native_request(index: int, *, timeout_ms: int = 20) -> SearchV2Chann
     )
 
 
+_REAL_CHECKOUT = runtime_module._PersistentNativeWorkerPool.checkout
+_REAL_ENSURE_STARTED = runtime_module._PersistentNativeWorkerPool.ensure_started
+
+
+@pytest.fixture(autouse=True)
+def isolated_native_worker_pool(monkeypatch):
+    """Give each test its own persistent pool so leftovers cannot cross tests.
+
+    Production keeps one module-level pool for the whole process; a shared pool
+    across tests would let a still-finishing native call from one test shrink the
+    idle set another test's capacity was granted against.
+    """
+    pool = runtime_module._PersistentNativeWorkerPool(runtime_module.PERSISTENT_NATIVE_WORKER_COUNT)
+    monkeypatch.setattr(runtime_module, "_NATIVE_WORKER_POOL", pool)
+    yield pool
+    pool.shutdown(timeout=0.5)
+
+
 class _CountingNativeWorkAdmission(runtime_module._NativeWorkAdmission):
     def __init__(self, max_in_flight: int) -> None:
         super().__init__(max_in_flight)
@@ -595,7 +613,7 @@ def test_release_lease_setup_failure_precedes_admission_and_recovers(
     assert native_calls == 1
 
 
-def test_release_lease_setup_completes_before_admission_and_executor_setup(
+def test_release_lease_setup_completes_before_admission_and_worker_setup(
     monkeypatch,
 ) -> None:
     events: list[str] = []
@@ -607,7 +625,22 @@ def test_release_lease_setup_completes_before_admission_and_executor_setup(
 
     admission = OrderedAdmission(1)
     monkeypatch.setattr(runtime_module, "_NATIVE_WORK_ADMISSION", admission)
-    real_executor = runtime_module.ThreadPoolExecutor
+
+    class OrderedPool(runtime_module._PersistentNativeWorkerPool):
+        def ensure_started(self) -> None:
+            events.append("POOL_ENSURE_STARTED")
+            super().ensure_started()
+
+        def checkout(self):
+            events.append("SLOT_CHECKOUT")
+            return super().checkout()
+
+    pool = OrderedPool(runtime_module.PERSISTENT_NATIVE_WORKER_COUNT)
+    monkeypatch.setattr(runtime_module, "_NATIVE_WORKER_POOL", pool)
+    # Build the persistent workers first: this test is about ordering on an
+    # ordinary warm call, not about first-call pool construction.
+    pool.ensure_started()
+    events.clear()
 
     def construct_release_lock():
         events.append("LEASE_SETUP_BEGIN")
@@ -615,114 +648,199 @@ def test_release_lease_setup_completes_before_admission_and_executor_setup(
         events.append("LEASE_SETUP_COMPLETE")
         return lock
 
-    class OrderedExecutor:
-        def __init__(self, **kwargs) -> None:
-            events.append("EXECUTOR_CONSTRUCT")
-            self.delegate = real_executor(**kwargs)
-
-        def submit(self, *args, **kwargs):
-            events.append("SUBMIT")
-            return self.delegate.submit(*args, **kwargs)
-
-        def shutdown(self, *, wait: bool, cancel_futures: bool) -> None:
-            self.delegate.shutdown(wait=wait, cancel_futures=cancel_futures)
-
     monkeypatch.setattr(
         runtime_module,
         "threading",
-        SimpleNamespace(Lock=construct_release_lock),
+        SimpleNamespace(Lock=construct_release_lock, Event=threading.Event),
     )
-    monkeypatch.setattr(runtime_module, "ThreadPoolExecutor", OrderedExecutor)
-
-    result = runtime_module._invoke_channel(
-        _one_row,
-        _direct_native_request(220, timeout_ms=500),
-        remaining_deadline_ms=500.0,
-    )
+    try:
+        result = runtime_module._invoke_channel(
+            _one_row,
+            _direct_native_request(220, timeout_ms=500),
+            remaining_deadline_ms=500.0,
+        )
+    finally:
+        monkeypatch.undo()
 
     assert result.returned_row_count == 1
     assert events == [
+        # the release-once owner's lock
+        "LEASE_SETUP_BEGIN",
+        "LEASE_SETUP_COMPLETE",
+        "POOL_ENSURE_STARTED",
+        # the admitted task handle's own lock -- still lifecycle setup
         "LEASE_SETUP_BEGIN",
         "LEASE_SETUP_COMPLETE",
         "ADMISSION_ACQUIRE",
-        "EXECUTOR_CONSTRUCT",
-        "SUBMIT",
+        "SLOT_CHECKOUT",
     ]
+    # Nothing the lifecycle owns is constructed after a permit is taken.
+    assert events.index("ADMISSION_ACQUIRE") > max(
+        index for index, event in enumerate(events) if event.startswith("LEASE_SETUP")
+    )
     assert admission.acquire_success_count == admission.release_count == 1
     assert admission.in_flight == 0
+    pool.shutdown(timeout=0.5)
 
 
-def test_executor_constructor_failure_recovers_capacity_without_progressive_leak(
+def test_pool_initialization_failure_never_consumes_capacity(monkeypatch) -> None:
+    admission = _CountingNativeWorkAdmission(1)
+    monkeypatch.setattr(runtime_module, "_NATIVE_WORK_ADMISSION", admission)
+    started_workers: list[runtime_module._NativeWorkerSlot] = []
+
+    class FailingPool(runtime_module._PersistentNativeWorkerPool):
+        fail = True
+
+        def ensure_started(self) -> None:
+            if not self.fail:
+                super().ensure_started()
+                return
+            # Fail on the third worker so partial construction is exercised.
+            workers = []
+            try:
+                for index in range(self.size):
+                    if index == 2:
+                        raise OSError("deterministic worker pool init failure")
+                    worker = runtime_module._NativeWorkerSlot(self, f"probe_{index}")
+                    worker.start()
+                    workers.append(worker)
+            except BaseException:
+                for worker in workers:
+                    worker.stop()
+                    worker.join(0.5)
+                started_workers.extend(workers)
+                raise
+
+    pool = FailingPool(runtime_module.PERSISTENT_NATIVE_WORKER_COUNT)
+    monkeypatch.setattr(runtime_module, "_NATIVE_WORKER_POOL", pool)
+
+    for _ in range(12):
+        with pytest.raises(OSError, match="deterministic worker pool init failure"):
+            runtime_module._invoke_channel(
+                _one_row,
+                _direct_native_request(0, timeout_ms=500),
+                remaining_deadline_ms=500.0,
+            )
+        # Setup precedes admission, so a failed pool never takes a permit at all.
+        assert admission.acquire_attempt_count == 0
+        assert admission.acquire_success_count == 0
+        assert admission.release_count == 0
+        assert admission.in_flight == 0
+
+    assert not pool.started
+    assert all(not worker.alive for worker in started_workers)
+
+    FailingPool.fail = False
+    try:
+        recovered = runtime_module._invoke_channel(
+            _one_row,
+            _direct_native_request(12, timeout_ms=500),
+            remaining_deadline_ms=500.0,
+        )
+    finally:
+        FailingPool.fail = True
+    assert recovered.returned_row_count == 1
+    assert admission.in_flight == 0
+    assert admission.max_observed == 1
+    assert admission.acquire_success_count == admission.release_count == 1
+    pool.shutdown(timeout=0.5)
+
+
+def test_missing_idle_slot_fails_closed_and_recovers_capacity_without_leak(
     monkeypatch,
 ) -> None:
     admission = _CountingNativeWorkAdmission(1)
     monkeypatch.setattr(runtime_module, "_NATIVE_WORK_ADMISSION", admission)
-    real_executor = runtime_module.ThreadPoolExecutor
+    native_calls = 0
 
-    def fail_construction(*_args, **_kwargs):
-        raise OSError("deterministic executor construction failure")
+    def native(request: SearchV2ChannelRequest) -> SearchV2ChannelResult:
+        nonlocal native_calls
+        native_calls += 1
+        return _one_row(request)
 
-    monkeypatch.setattr(runtime_module, "ThreadPoolExecutor", fail_construction)
+    class EmptyPool(runtime_module._PersistentNativeWorkerPool):
+        starve = True
+
+        def checkout(self):
+            if self.starve:
+                return None
+            return super().checkout()
+
+    pool = EmptyPool(runtime_module.PERSISTENT_NATIVE_WORKER_COUNT)
+    monkeypatch.setattr(runtime_module, "_NATIVE_WORKER_POOL", pool)
+
     for failure_index in range(12):
-        with pytest.raises(OSError, match="deterministic executor construction failure"):
+        with pytest.raises(
+            runtime_module.SearchV2NativeWorkerDefect, match="no idle persistent worker"
+        ):
             runtime_module._invoke_channel(
-                _one_row,
+                native,
                 _direct_native_request(failure_index, timeout_ms=500),
                 remaining_deadline_ms=500.0,
             )
         assert admission.in_flight == 0
         assert admission.release_count == failure_index + 1
+    assert native_calls == 0
 
-    monkeypatch.setattr(runtime_module, "ThreadPoolExecutor", real_executor)
-    recovered = runtime_module._invoke_channel(
-        _one_row,
-        _direct_native_request(12, timeout_ms=500),
-        remaining_deadline_ms=500.0,
-    )
+    EmptyPool.starve = False
+    try:
+        recovered = runtime_module._invoke_channel(
+            native,
+            _direct_native_request(12, timeout_ms=500),
+            remaining_deadline_ms=500.0,
+        )
+    finally:
+        EmptyPool.starve = True
     assert recovered.returned_row_count == 1
+    assert native_calls == 1
     assert admission.in_flight == 0
     assert admission.max_observed == 1
     assert admission.release_count == 13
+    pool.shutdown(timeout=0.5)
 
 
-def test_executor_submit_failure_cleans_up_and_recovers_capacity_exactly_once(
-    monkeypatch,
+def test_worker_handoff_failure_cleans_up_and_recovers_capacity_exactly_once(
+    monkeypatch, isolated_native_worker_pool
 ) -> None:
     admission = _CountingNativeWorkAdmission(1)
     monkeypatch.setattr(runtime_module, "_NATIVE_WORK_ADMISSION", admission)
-    real_executor = runtime_module.ThreadPoolExecutor
-    shutdown_calls: list[tuple[bool, bool]] = []
+    pool = isolated_native_worker_pool
+    pool.ensure_started()
+    native_calls = 0
 
-    class SubmitFailureExecutor:
-        def submit(self, *_args, **_kwargs):
-            raise RuntimeError("deterministic executor submit failure")
+    def native(request: SearchV2ChannelRequest) -> SearchV2ChannelResult:
+        nonlocal native_calls
+        native_calls += 1
+        return _one_row(request)
 
-        def shutdown(self, *, wait: bool, cancel_futures: bool) -> None:
-            shutdown_calls.append((wait, cancel_futures))
+    def fail_hand_off(_self, _task):
+        raise RuntimeError("deterministic worker hand-off failure")
 
-    monkeypatch.setattr(
-        runtime_module,
-        "ThreadPoolExecutor",
-        lambda **_kwargs: SubmitFailureExecutor(),
-    )
-    with pytest.raises(RuntimeError, match="deterministic executor submit failure"):
+    monkeypatch.setattr(runtime_module._NativeWorkerSlot, "hand_off", fail_hand_off)
+    with pytest.raises(RuntimeError, match="deterministic worker hand-off failure"):
         runtime_module._invoke_channel(
-            _one_row,
+            native,
             _direct_native_request(20, timeout_ms=500),
             remaining_deadline_ms=500.0,
         )
 
-    assert shutdown_calls == [(False, True)]
+    assert native_calls == 0
     assert admission.in_flight == 0
     assert admission.release_count == 1
+    # The slot the failed hand-off borrowed went straight back to the idle set.
+    assert pool.idle_count == pool.worker_count == runtime_module.PERSISTENT_NATIVE_WORKER_COUNT
+    assert pool.checkout_count == pool.checkin_count == 1
 
-    monkeypatch.setattr(runtime_module, "ThreadPoolExecutor", real_executor)
+    monkeypatch.undo()
+    monkeypatch.setattr(runtime_module, "_NATIVE_WORK_ADMISSION", admission)
+    monkeypatch.setattr(runtime_module, "_NATIVE_WORKER_POOL", pool)
     recovered = runtime_module._invoke_channel(
-        _one_row,
+        native,
         _direct_native_request(21, timeout_ms=500),
         remaining_deadline_ms=500.0,
     )
     assert recovered.returned_row_count == 1
+    assert native_calls == 1
     assert admission.in_flight == 0
     assert admission.release_count == 2
 
@@ -732,43 +850,50 @@ def test_native_completion_cleanup_failure_still_releases_capacity_once(
 ) -> None:
     admission = _CountingNativeWorkAdmission(1)
     monkeypatch.setattr(runtime_module, "_NATIVE_WORK_ADMISSION", admission)
-    real_executor = runtime_module.ThreadPoolExecutor
-    shutdown_calls = 0
+    checkin_calls = 0
 
-    class ShutdownFailureExecutor:
-        def __init__(self, **kwargs) -> None:
-            self.delegate = real_executor(**kwargs)
+    class SlotReturnFailurePool(runtime_module._PersistentNativeWorkerPool):
+        fail = True
 
-        def submit(self, *args, **kwargs):
-            return self.delegate.submit(*args, **kwargs)
+        def checkin(self, worker) -> None:
+            nonlocal checkin_calls
+            if not self.fail:
+                super().checkin(worker)
+                return
+            checkin_calls += 1
+            super().checkin(worker)
+            raise RuntimeError("deterministic slot return failure")
 
-        def shutdown(self, *, wait: bool, cancel_futures: bool) -> None:
-            nonlocal shutdown_calls
-            shutdown_calls += 1
-            self.delegate.shutdown(wait=wait, cancel_futures=cancel_futures)
-            raise RuntimeError("deterministic executor cleanup failure")
+    pool = SlotReturnFailurePool(runtime_module.PERSISTENT_NATIVE_WORKER_COUNT)
+    monkeypatch.setattr(runtime_module, "_NATIVE_WORKER_POOL", pool)
 
-    monkeypatch.setattr(runtime_module, "ThreadPoolExecutor", ShutdownFailureExecutor)
-    with pytest.raises(RuntimeError, match="deterministic executor cleanup failure"):
+    with pytest.raises(RuntimeError, match="deterministic slot return failure"):
         runtime_module._invoke_channel(
             _one_row,
             _direct_native_request(22, timeout_ms=500),
             remaining_deadline_ms=500.0,
         )
 
-    assert shutdown_calls == 1
+    assert checkin_calls == 1
     assert admission.in_flight == 0
     assert admission.release_count == 1
+    # The worker survives a finalization defect: it must not take its thread
+    # down with it, or the pool would silently shrink under load.
+    assert pool.live_thread_count == runtime_module.PERSISTENT_NATIVE_WORKER_COUNT
 
-    monkeypatch.setattr(runtime_module, "ThreadPoolExecutor", real_executor)
-    recovered = runtime_module._invoke_channel(
-        _one_row,
-        _direct_native_request(23, timeout_ms=500),
-        remaining_deadline_ms=500.0,
-    )
+    SlotReturnFailurePool.fail = False
+    try:
+        recovered = runtime_module._invoke_channel(
+            _one_row,
+            _direct_native_request(23, timeout_ms=500),
+            remaining_deadline_ms=500.0,
+        )
+    finally:
+        SlotReturnFailurePool.fail = True
     assert recovered.returned_row_count == 1
     assert admission.in_flight == 0
     assert admission.release_count == 2
+    pool.shutdown(timeout=0.5)
 
 
 def test_capacity_releases_exactly_once_for_success_exception_timeout_and_refusal(
@@ -866,16 +991,20 @@ def test_capacity_releases_exactly_once_for_success_exception_timeout_and_refusa
     assert refusal_admission.release_count == 1
 
 
-def test_mixed_pre_and_post_acquire_failures_reconcile_capacity(monkeypatch) -> None:
+def test_mixed_pre_and_post_acquire_failures_reconcile_capacity(
+    monkeypatch, isolated_native_worker_pool
+) -> None:
     admission = _CountingNativeWorkAdmission(runtime_module.PHASE2B_NATIVE_MAX_IN_FLIGHT)
     monkeypatch.setattr(runtime_module, "_NATIVE_WORK_ADMISSION", admission)
     real_threading = runtime_module.threading
-    real_executor = runtime_module.ThreadPoolExecutor
+    real_hand_off = runtime_module._NativeWorkerSlot.hand_off
+    pool = isolated_native_worker_pool
     native_calls = 0
-    submit_shutdown_calls = 0
+    handoff_failures = 0
 
     def assert_bounded() -> None:
         assert 0 <= admission.in_flight <= runtime_module.PHASE2B_NATIVE_MAX_IN_FLIGHT
+        assert pool.waiting_native_tasks == 0
 
     def native(request: SearchV2ChannelRequest) -> SearchV2ChannelResult:
         nonlocal native_calls
@@ -885,17 +1014,16 @@ def test_mixed_pre_and_post_acquire_failures_reconcile_capacity(monkeypatch) -> 
     def fail_release_lease_setup():
         raise OSError("mixed release-lease setup failure")
 
-    def fail_executor_construction(**_kwargs):
-        raise OSError("mixed executor construction failure")
+    def fail_pool_start(self) -> None:
+        raise OSError("mixed worker pool init failure")
 
-    class SubmitFailureExecutor:
-        def submit(self, *_args, **_kwargs):
-            raise RuntimeError("mixed executor submit failure")
+    def fail_hand_off(_self, _task):
+        nonlocal handoff_failures
+        handoff_failures += 1
+        raise RuntimeError("mixed worker hand-off failure")
 
-        def shutdown(self, *, wait: bool, cancel_futures: bool) -> None:
-            nonlocal submit_shutdown_calls
-            assert (wait, cancel_futures) == (False, True)
-            submit_shutdown_calls += 1
+    def starve_checkout(_self):
+        return None
 
     for index in (230, 233):
         monkeypatch.setattr(
@@ -913,32 +1041,49 @@ def test_mixed_pre_and_post_acquire_failures_reconcile_capacity(monkeypatch) -> 
         assert_bounded()
 
         if index == 230:
+            # Post-acquire: a granted permit with no idle slot fails closed.
             monkeypatch.setattr(
-                runtime_module,
-                "ThreadPoolExecutor",
-                fail_executor_construction,
+                runtime_module._PersistentNativeWorkerPool, "checkout", starve_checkout
             )
-            with pytest.raises(OSError, match="mixed executor construction failure"):
+            with pytest.raises(
+                runtime_module.SearchV2NativeWorkerDefect, match="no idle persistent worker"
+            ):
                 runtime_module._invoke_channel(
                     native,
                     _direct_native_request(231, timeout_ms=500),
                     remaining_deadline_ms=500.0,
                 )
-            monkeypatch.setattr(runtime_module, "ThreadPoolExecutor", real_executor)
+            monkeypatch.setattr(
+                runtime_module._PersistentNativeWorkerPool, "checkout", _REAL_CHECKOUT
+            )
             assert_bounded()
 
-            monkeypatch.setattr(
-                runtime_module,
-                "ThreadPoolExecutor",
-                lambda **_kwargs: SubmitFailureExecutor(),
-            )
-            with pytest.raises(RuntimeError, match="mixed executor submit failure"):
+            # Post-acquire: the hand-off itself fails after the slot is held.
+            monkeypatch.setattr(runtime_module._NativeWorkerSlot, "hand_off", fail_hand_off)
+            with pytest.raises(RuntimeError, match="mixed worker hand-off failure"):
                 runtime_module._invoke_channel(
                     native,
                     _direct_native_request(232, timeout_ms=500),
                     remaining_deadline_ms=500.0,
                 )
-            monkeypatch.setattr(runtime_module, "ThreadPoolExecutor", real_executor)
+            monkeypatch.setattr(runtime_module._NativeWorkerSlot, "hand_off", real_hand_off)
+            assert_bounded()
+        else:
+            # Pre-acquire: pool setup failure takes no permit at all.
+            attempts_before = admission.acquire_attempt_count
+            monkeypatch.setattr(
+                runtime_module._PersistentNativeWorkerPool, "ensure_started", fail_pool_start
+            )
+            with pytest.raises(OSError, match="mixed worker pool init failure"):
+                runtime_module._invoke_channel(
+                    native,
+                    _direct_native_request(2331, timeout_ms=500),
+                    remaining_deadline_ms=500.0,
+                )
+            monkeypatch.setattr(
+                runtime_module._PersistentNativeWorkerPool, "ensure_started", _REAL_ENSURE_STARTED
+            )
+            assert admission.acquire_attempt_count == attempts_before
             assert_bounded()
 
     first_success = runtime_module._invoke_channel(
@@ -976,18 +1121,16 @@ def test_mixed_pre_and_post_acquire_failures_reconcile_capacity(monkeypatch) -> 
         time.sleep(0.005)
     assert admission.in_flight == 0
 
-    monkeypatch.setattr(
-        runtime_module,
-        "ThreadPoolExecutor",
-        fail_executor_construction,
-    )
-    with pytest.raises(OSError, match="mixed executor construction failure"):
+    monkeypatch.setattr(runtime_module._PersistentNativeWorkerPool, "checkout", starve_checkout)
+    with pytest.raises(
+        runtime_module.SearchV2NativeWorkerDefect, match="no idle persistent worker"
+    ):
         runtime_module._invoke_channel(
             native,
             _direct_native_request(236, timeout_ms=500),
             remaining_deadline_ms=500.0,
         )
-    monkeypatch.setattr(runtime_module, "ThreadPoolExecutor", real_executor)
+    monkeypatch.setattr(runtime_module._PersistentNativeWorkerPool, "checkout", _REAL_CHECKOUT)
     assert_bounded()
 
     final_success = runtime_module._invoke_channel(
@@ -1001,8 +1144,12 @@ def test_mixed_pre_and_post_acquire_failures_reconcile_capacity(monkeypatch) -> 
     assert admission.acquire_success_count == 6
     assert admission.release_count == 6
     assert admission.max_observed <= runtime_module.PHASE2B_NATIVE_MAX_IN_FLIGHT
-    assert submit_shutdown_calls == 1
+    assert handoff_failures == 1
     assert native_calls == 3
+    # Every slot the failed post-acquire paths borrowed was returned exactly once.
+    assert pool.checkout_count == pool.checkin_count
+    assert pool.idle_count == pool.worker_count
+    assert pool.slot_return_failure_count == 0
 
 
 def test_native_success_and_exception_release_capacity(monkeypatch) -> None:
@@ -1073,9 +1220,12 @@ def test_k_plus_3_timeouts_are_hard_bounded_without_queue_and_recover(monkeypatc
     assert max_active == limit
     assert admission.in_flight == limit
     assert admission.max_observed == limit
-    assert (
-        sum(thread.name.startswith("aic-search-v2_") for thread in threading.enumerate()) <= limit
-    )
+    pool = runtime_module._NATIVE_WORKER_POOL
+    assert pool.worker_count == limit
+    assert pool.live_thread_count == limit
+    assert pool.busy_count == limit
+    assert pool.idle_count == 0
+    assert pool.waiting_native_tasks == 0
 
     release.set()
     deadline = time.monotonic() + 3.0
