@@ -612,17 +612,29 @@ concurrency-contract change — each require their own authorization.
 
 ## 17. Commits
 
+| # | SHA | Subject | Scope |
+|---|---|---|---|
+| A | `27c6484` | fix(aic): reuse bounded native worker slots | `backend/aic/search_v2/runtime.py`, adapted `tests/test_aic_search_v2_runtime.py` |
+| B | `475bf8a` | perf(aic): reuse exact request-local embeddings | `backend/aic/request_embeddings.py`, `backend/aic/service.py`, adapted `tests/test_aic_service_api.py` |
+| C | `83e2bd1` | test(aic): cover persistent workers and local reuse | `tests/test_aic_search_v2_persistent_workers.py`, `tests/test_aic_request_embeddings.py` |
+| D | `bd6d4e3` | docs(aic): record Phase 2B bounded performance remediation | this report, `docs/Plans/AIC_SearchV2_Working_State.md` |
+
 ```text
-REMEDIATION_COMMIT_COUNT=4
-COMMIT_A=fix(aic): reuse bounded native worker slots
-COMMIT_B=perf(aic): reuse exact request-local embeddings
-COMMIT_C=test(aic): cover persistent workers and local reuse
-COMMIT_D=docs(aic): record Phase 2B bounded performance remediation
+REMEDIATION_BASE_SHA=da0e7f1b94dbb624a1aaa4a6e7dcea1a64f9c09c
+REMEDIATION_COMMIT_COUNT=5
+REMEDIATION_COMMITS=27c6484;475bf8a;83e2bd1;bd6d4e3;+ this SHA-recording commit
 PUSHED=false
 MERGED=false
 REBASED=false
 AMENDED=false
 ```
+
+A fifth commit records the exact SHAs above, because no commit was amended.
+
+Untracked `runs/ui_export_DEBUG_*` directories appear after any full-suite run:
+a UI-export test writes into `runs/`. That is pre-existing suite behavior at the
+base commit, unrelated to this change, and those artifacts are neither committed
+nor deleted here.
 
 ## 18. Next action
 
