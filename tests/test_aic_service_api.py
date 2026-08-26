@@ -22,6 +22,7 @@ from backend.aic.corpus import Corpus, CorpusRow, save_corpus
 from backend.aic.fusion import fuse_loaded, rrf, rrf_detailed
 from backend.aic.ocr_index import OcrHit, OcrRecord, OcrSourceOccurrence
 from backend.aic.provenance import DECODE_LEDGER
+from backend.aic.request_embeddings import RequestEmbeddingCache
 from backend.aic.search_v2.runtime import (
     CANONICAL_SOURCE_IDENTITY_MISMATCH,
     SearchV2ChannelRequest,
@@ -567,14 +568,19 @@ def test_search_v2_flag_on_keeps_legacy_results_and_adds_bounded_sidecar(
     assert _without_runtime_elapsed(enabled_without_sidecar) == _without_runtime_elapsed(
         legacy_body
     )
-    assert sidecar_calls == [
-        {
-            "query_id": "query-p1-1-kis",
-            "query_type": "kis",
-            "source_text": canonical_text,
-            "source_text_sha256": canonical_sha256,
-        }
-    ]
+    assert len(sidecar_calls) == 1
+    call = dict(sidecar_calls[0])
+    # The sidecar is handed the request-local embedding cache the legacy arms
+    # just filled; it is a per-request object, never process-wide state.
+    cache = call.pop("embedding_cache")
+    assert isinstance(cache, RequestEmbeddingCache)
+    assert cache is not service._search_v2_resolver  # not stashed on the service
+    assert call == {
+        "query_id": "query-p1-1-kis",
+        "query_type": "kis",
+        "source_text": canonical_text,
+        "source_text_sha256": canonical_sha256,
+    }
     assert enabled_body["search_v2"] == sidecar
     assert enabled_body["results"] == legacy_body["results"]
 
@@ -626,7 +632,7 @@ def test_known_current_year_source_mismatch_stops_before_fallback_or_native_call
     monkeypatch.setattr(
         service,
         "_search_v2_visual_channel",
-        lambda request: native_calls.append(request.channel_id),
+        lambda request, **_kwargs: native_calls.append(request.channel_id),
     )
     monkeypatch.setattr(
         service,

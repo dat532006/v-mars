@@ -73,6 +73,7 @@ from backend.aic.ocr_index import (
 from backend.aic.ocr_provenance import canonical_ocr_provenance
 from backend.aic.query_chunk import split_for_context
 from backend.aic.query_lang import event_texts
+from backend.aic.request_embeddings import RequestEmbeddingCache
 from backend.aic.retrieval import (
     DEFAULT_LEXICAL_MODE,
     METADATA_BOOST_WEIGHT,
@@ -269,6 +270,7 @@ def run_query(
     ocr_config: OcrSearchConfig | None = None,
     ocr_provenance: dict | None = None,
     ocr_evidence_out: dict[tuple[str, int], dict] | None = None,
+    embedding_cache: RequestEmbeddingCache | None = None,
 ) -> list[SlotFrame]:
     """Encode ``vector_text`` for CLIP search; boost with ``lexical_text``.
 
@@ -282,8 +284,19 @@ def run_query(
     ``boost_weight``/``object_boost_weight`` default to the module constants in
     ``retrieval.py``; they are exposed so the un-ablated weights (P2-05) can be
     swept from the CLI without editing source.
+
+    ``embedding_cache`` is the one seam Phase 2B's request-local reuse touches:
+    when a Search-V2-enabled request has already encoded this exact text through
+    this exact tower, the identical vector is reused instead of paying a second
+    forward pass. Everything after the encode -- candidate retrieval, OCR union,
+    slot filling -- is the same code on the same inputs either way.
     """
-    query_vec = encode_chunked_query(encoder, vector_text, mode=query_chunking)
+    if embedding_cache is None:
+        query_vec = encode_chunked_query(encoder, vector_text, mode=query_chunking)
+    else:
+        query_vec = embedding_cache.encode_chunked_query(
+            encoder, vector_text, mode=query_chunking, encode=encode_chunked_query
+        )
     candidates = retrieve_candidates(
         query_vec,
         corpus,
@@ -1072,6 +1085,7 @@ class AicSearchService:
         query_id: str = "q_ui",
         ocr_hits: list[OcrHit] | None = None,
         ocr_provenance: dict | None = None,
+        embedding_cache: RequestEmbeddingCache | None = None,
     ) -> ArmResult:
         """Run one arm. Never raises: a broken arm comes back ``ok=False``."""
         started = time.perf_counter()
@@ -1137,6 +1151,7 @@ class AicSearchService:
                     ocr_config=self.ocr_config if ocr_hits else None,
                     ocr_provenance=ocr_provenance if ocr_hits else None,
                     ocr_evidence_out=result.ocr_evidence,
+                    embedding_cache=embedding_cache,
                 )
             result.ok = True
         except BaseException as exc:  # noqa: BLE001 - build_encoder raises SystemExit
@@ -1144,7 +1159,7 @@ class AicSearchService:
         result.elapsed_s = time.perf_counter() - started
         return result
 
-    def _search_v2_visual_channel(self, request):
+    def _search_v2_visual_channel(self, request, *, embedding_cache=None):
         """Adapt one authorized Phase 2B visual work item to ``run_arm``."""
         from backend.aic.search_v2.runtime import (
             SearchV2ChannelResult,
@@ -1161,6 +1176,7 @@ class AicSearchService:
             query_vi=request.query_vi,
             query_en=request.query_en,
             query_id=f"{request.query_id}:{request.clue_id}:{request.channel_id}",
+            embedding_cache=embedding_cache,
         )
         elapsed_ms = (time.perf_counter() - started) * 1000.0
         if elapsed_ms > request.timeout_ms:
@@ -1284,9 +1300,20 @@ class AicSearchService:
         query_type: str,
         source_text: str,
         source_text_sha256: str | None = None,
+        embedding_cache: RequestEmbeddingCache | None = None,
     ) -> dict:
-        """Build and execute the experimental sidecar after one legacy baseline."""
+        """Build and execute the experimental sidecar after one legacy baseline.
+
+        ``embedding_cache`` is the caller's request-local cache when the legacy
+        baseline ran first in the same request, so a clue whose exact encoder
+        input the baseline already encoded reuses that vector. A direct caller
+        that supplies none gets a cache scoped to this sidecar call alone --
+        never one that outlives the request.
+        """
         import hashlib
+
+        if embedding_cache is None:
+            embedding_cache = RequestEmbeddingCache()
 
         from backend.aic.search_v2.english_authority import (
             PerClueEnglishAuthorityError,
@@ -1343,11 +1370,15 @@ class AicSearchService:
                 reason=CANONICAL_SOURCE_IDENTITY_MISMATCH,
             )
         try:
+
+            def visual_runner(request):
+                return self._search_v2_visual_channel(request, embedding_cache=embedding_cache)
+
             return execute_search_v2_runtime(
                 query_id=query_id,
                 pipeline=pipeline,
                 resolver=resolver,
-                visual_runner=self._search_v2_visual_channel,
+                visual_runner=visual_runner,
                 ocr_runner=self._search_v2_ocr_channel,
                 raw_baseline_invocation_count=1,
             ).to_record()
@@ -1383,6 +1414,11 @@ class AicSearchService:
         query_vi = (query_vi or "").strip()
         query_en = (query_en or "").strip()
         warnings: list[str] = []
+
+        # Request-local only, and only when the sidecar can actually reuse the
+        # baseline's work: with Search V2 off nothing constructs a cache and the
+        # legacy encode path is literally unchanged.
+        embedding_cache = RequestEmbeddingCache() if enable_search_v2 else None
 
         names = arm_names if arm_names else list(self.arms)
         unknown = [n for n in names if n not in self.arms]
@@ -1485,6 +1521,7 @@ class AicSearchService:
                     if ocr_active and spec.name == self.ocr_config.target_arm
                     else None
                 ),
+                embedding_cache=embedding_cache,
             )
             for spec in specs
         ]
@@ -1530,6 +1567,7 @@ class AicSearchService:
                 query_type=query_type,
                 source_text=search_v2_source_text,
                 source_text_sha256=semantic_source_sha256,
+                embedding_cache=embedding_cache,
             )
 
         return SearchOutcome(
