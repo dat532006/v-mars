@@ -4,7 +4,7 @@
 > This document summarizes current state but does not override exact code,
 > pinned Git SHAs, frozen fixture hashes, approved authority, or test evidence.
 
-Last updated: `2026-08-26` — Phase 2B full promotion rerun failed the locked ON P95 latency and peak-RSS gates; semantic/resource/correctness gates passed; runtime GO remains blocked
+Last updated: `2026-08-26` — Phase 2B bounded performance remediation implemented (persistent native workers + request-local exact embedding reuse); the RSS finding is remediated pending independent review, the ON P95 latency finding remains open and needs an architecture decision; runtime GO remains blocked
 
 ## Authority hierarchy
 
@@ -24,9 +24,9 @@ LAST_COMPLETED_PHASE=PHASE_2A
 LAST_SELF_VALIDATED_PHASE=PHASE_2B
 LAST_INDEPENDENTLY_VERIFIED_PHASE=PHASE_2A
 
-CURRENT_ACTIVE_PHASE=PHASE_2B_PROMOTION_FINDINGS_REMEDIATION
-NEXT_PLANNED_PHASE=PHASE_2B_PROMOTION_FINDINGS_REMEDIATION
-NEXT_ACTION=REMEDIATE_PHASE_2B_PROMOTION_FINDINGS
+CURRENT_ACTIVE_PHASE=PHASE_2B_BOUNDED_PERFORMANCE_INDEPENDENT_REVIEW
+NEXT_PLANNED_PHASE=PHASE_2B_BOUNDED_PERFORMANCE_INDEPENDENT_REVIEW
+NEXT_ACTION=INDEPENDENT_REVIEW_PHASE_2B_BOUNDED_PERFORMANCE_REMEDIATION
 
 PHASE_1A_STATUS=VERIFIED
 PHASE_1B_STATUS=VERIFIED
@@ -169,10 +169,10 @@ MACHINE_PORTABILITY_POLICY=SEMANTIC_REPLAY_PLUS_PERFORMANCE_REMEASURE
 PHASE2B_RUNTIME_GO_BLOCKED_BY_MEASUREMENT_AUTHORITY=false
 PHASE2B_RUNTIME_GO_BLOCKED_BY_RESOURCE_CEILINGS=true
 PHASE2B_IMPLEMENTATION_AUTHORITY_BLOCKER_COUNT=0
-PHASE2B_RUNTIME_PROMOTION_STATUS=FAILED
+PHASE2B_RUNTIME_PROMOTION_STATUS=FAILED_PENDING_PERFORMANCE_REMEDIATION_REVIEW_AND_ARCHITECTURE_DECISION
 PHASE_2B_IMPLEMENTATION_STARTED=true
-PHASE_2B_IMPLEMENTATION_STATUS=SOURCE_IDENTITY_REMEDIATION_INDEPENDENTLY_VERIFIED
-PHASE_2B_STATUS=SOURCE_IDENTITY_REMEDIATION_INDEPENDENTLY_VERIFIED_PROMOTION_FAILED
+PHASE_2B_IMPLEMENTATION_STATUS=BOUNDED_PERFORMANCE_REMEDIATION_PENDING_INDEPENDENT_REVIEW
+PHASE_2B_STATUS=BOUNDED_PERFORMANCE_REMEDIATION_PENDING_INDEPENDENT_REVIEW
 PHASE_2B_IMPLEMENTATION_CODE_HEAD=3c78e0fde9f3efbc847464c60213a8cc3b48022e
 PHASE_2B_IMPLEMENTATION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Implementation_2026-08-25.md
 PHASE_2B_REMEDIATION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Remediation_2026-08-25.md
@@ -308,9 +308,9 @@ FREEZE_COMPLETED=true
 READY_FOR_PHASE_2B=true
 READY_FOR_PHASE_2B_IMPLEMENTATION=true
 READY_FOR_PHASE_2B_RUNTIME_GO=false
-PHASE_2B_IMPLEMENTATION_STATUS=SOURCE_IDENTITY_REMEDIATION_INDEPENDENTLY_VERIFIED
-PHASE_2B_RUNTIME_PROMOTION_STATUS=FAILED
-RUNTIME_PROMOTION_STATUS=FAILED
+PHASE_2B_IMPLEMENTATION_STATUS=BOUNDED_PERFORMANCE_REMEDIATION_PENDING_INDEPENDENT_REVIEW
+PHASE_2B_RUNTIME_PROMOTION_STATUS=FAILED_PENDING_PERFORMANCE_REMEDIATION_REVIEW_AND_ARCHITECTURE_DECISION
+RUNTIME_PROMOTION_STATUS=FAILED_PENDING_PERFORMANCE_REMEDIATION_REVIEW_AND_ARCHITECTURE_DECISION
 PHASE_2B_PROMOTION_GATES_PASSED=false
 SEMANTIC_REMEDIATION_SELF_REPLAY=PASS
 SEMANTIC_REMEDIATION_INDEPENDENTLY_VERIFIED=true
@@ -373,6 +373,9 @@ PROMOTION_P0_COUNT=0
 PROMOTION_P1_COUNT=2
 PROMOTION_P1_1=ON_P95_LATENCY_EXCEEDS_LOCKED_CEILING
 PROMOTION_P1_2=ON_PEAK_RSS_EXCEEDS_LOCKED_CEILING
+P1_ON_PEAK_RSS_EXCEEDS_LOCKED_CEILING=REMEDIATED_PENDING_INDEPENDENT_REVIEW
+P1_ON_P95_LATENCY_EXCEEDS_LOCKED_CEILING=OPEN_ARCHITECTURE_DECISION_REQUIRED
+PROMOTION_OPEN_P1_COUNT=1
 PROMOTION_P2_COUNT=1
 PROMOTION_P2=CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL
 SOURCE_IDENTITY_OPEN_REVIEW_P1_COUNT=0
@@ -382,6 +385,56 @@ PROCEED_TO_SOURCE_IDENTITY_INDEPENDENT_REVIEW=true
 SOURCE_IDENTITY_REMEDIATION_CODE_HEAD=26ac2b56d3b0956ced8f683eebd845a9480e14bc
 SOURCE_IDENTITY_REMEDIATION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Source_Identity_Remediation_2026-08-25.md
 PHASE_2B_PROMOTION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Promotion_Rerun_2026-08-26.md
+
+PHASE_2B_PERFORMANCE_REMEDIATION_BASE_SHA=da0e7f1b94dbb624a1aaa4a6e7dcea1a64f9c09c
+PHASE_2B_PERFORMANCE_REMEDIATION_BRANCH=codex/search-v2-phase2b-performance-remediation
+PHASE_2B_PERFORMANCE_REMEDIATION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Bounded_Performance_Remediation_2026-08-26.md
+PHASE_2B_PERFORMANCE_REMEDIATION_AUTHORIZED_FIX_SET=PERSISTENT_WORKERS;REQUEST_LOCAL_EXACT_EMBEDDING_REUSE
+PHASE_2B_PERFORMANCE_REMEDIATION_SELF_TEST_STATUS=PASS
+PHASE_2B_PERFORMANCE_REMEDIATION_INDEPENDENTLY_REVIEWED=false
+NATIVE_WORKER_DESIGN=FOUR_PERSISTENT_WORKER_SLOTS;NON_BLOCKING_CHECKOUT;NO_QUEUE
+PERSISTENT_NATIVE_WORKER_COUNT=4
+NATIVE_WORKER_POOL_INSTANCE_COUNT=1
+DUPLICATE_POOL_CREATION_POSSIBLE=false
+PHASE2B_NATIVE_MAX_IN_FLIGHT=4
+MAX_WAITING_NATIVE_TASKS=0
+CAPACITY_EXHAUSTION_SUBMITS_NATIVE_CALL=false
+CALLER_TIMEOUT_RELEASES_CAPACITY_EARLY=false
+CAPACITY_RELEASED_ONLY_AFTER_NATIVE_COMPLETION=true
+LATE_RESULT_COMMIT_COUNT=0
+CAPACITY_LEAK_OBSERVED=false
+DOUBLE_RELEASE_OBSERVED=false
+CROSS_REQUEST_NATIVE_STATE_CONTAMINATION=false
+THREAD_PROBE_LOGICAL_CALL_COUNT=41;82
+THREAD_PROBE_INITIAL_THREAD_COUNT=24;24
+THREAD_PROBE_POST_WARMUP_THREAD_COUNT=129;129
+THREAD_PROBE_FINAL_THREAD_COUNT=126;125
+THREAD_GROWTH_AFTER_WARMUP=-3;-4
+THREAD_PROBE_INITIAL_RSS_MIB=206.12890625;206.078125
+THREAD_PROBE_POST_WARMUP_RSS_MIB=2307.91015625;2307.42578125
+THREAD_PROBE_FINAL_RSS_MIB=2308.06640625;2308.62109375
+RSS_GROWTH_AFTER_WARMUP_MIB=0.15625;1.1953125
+PRE_REMEDIATION_RSS_SLOPE_MIB_PER_CALL=1.8427
+POST_REMEDIATION_RSS_SLOPE_MIB_PER_CALL=0.0038;0.0146
+NO_LINEAR_THREAD_LEAK=true
+NO_LINEAR_RSS_LEAK=true
+REQUEST_LOCAL_CACHE_SCOPE=ONE_ROUTE_REQUEST_ONLY
+CROSS_REQUEST_EMBEDDING_REUSE=false
+PROCESS_WIDE_EMBEDDING_CACHE_IMPLEMENTED=false
+BATCH_ENCODING_IMPLEMENTED=false
+INTRA_CLUE_PARALLEL_ARMS_IMPLEMENTED=false
+LOGICAL_RETRIEVAL_CALL_COUNT_UNCHANGED=true
+QUERY_IDENTITY_DEDUPLICATED=false
+Q8_Q14_QUERY_IDENTITIES_DISTINCT=true
+SEARCH_V2_OFF_PATH_EXECUTION=false
+OFF_PATH_REGRESSION=PASS
+PHASE_2B_PERFORMANCE_REMEDIATION_TARGETED_MATRIX=602 passed
+PHASE_2B_PERFORMANCE_REMEDIATION_FULL_BACKEND=1797 passed;7 skipped;407 subtests passed;1 warning
+PHASE_2B_PERFORMANCE_REMEDIATION_LINT=PASS
+PHASE_2B_PERFORMANCE_REMEDIATION_FORMAT_CHECK=PASS
+PHASE_2B_PERFORMANCE_REMEDIATION_DIFF_CHECK=PASS
+SEMANTIC_SELF_REPLAY=NOT_RUN_LOCKED_DATA_UNAVAILABLE
+FULL_SELF_BENCHMARK_BLOCKED_BY_LOCKED_DATA_AVAILABILITY=true
 RUNTIME_GO_STATE_AUTHORITY=NO_AUTOMATIC_GO_RULE;OBJECTIVE_PROMOTION_FAILURE_REQUIRES_FALSE
 
 FINAL_INDEPENDENT_AUTHORITY_REVIEW_SKIPPED_BY_HUMAN=true
@@ -907,6 +960,9 @@ them. The review did not change `.gitattributes`.
 ## Known limitations and open review findings
 
 - Phase 2A is pure/offline and does not execute retrieval.
+- The proven per-call OpenMP thread/RSS leak is fixed: `_invoke_channel` now hands work to four persistent native worker slots instead of a fresh `ThreadPoolExecutor(max_workers=1)`, and a bounded 41/82-call so400m component probe shows no per-call thread or RSS slope after warm-up. This is mechanism-validated, not an official RSS gate pass — the locked corpora needed for the official benchmark are still empty.
+- Request-local exact embedding reuse is scoped to one route request only. It removes duplicate physical encoder forwards and nothing else: logical channel invocations, admission, accounting, vector searches, top-K and provenance are unchanged, and there is no process-wide or cross-request cache.
+- The ON P95 latency finding is NOT closed by this remediation and must not be treated as closed. Expected post-A+B P95 remains around ~4097 ms against the 2812 ms ceiling; closing it requires a separately authorized architecture/governance decision (lower-cost tower, precomputed embeddings as first-class authority, a re-derived ceiling, or an approved concurrency-contract change).
 - Phase 2B runtime remains behind `experimental_search_v2=false`. The historical final P1 review at base `da82966d64e7c35a796f137d9904b747c8e59b68` failed because `_invoke_channel` acquired native capacity before constructing the release-once lock. Code `3c78e0fde9f3efbc847464c60213a8cc3b48022e` now constructs the complete release owner first and is independently verified at review base `caefa38c2f2e140a235aa90011d8a6fedec2f90c`. The full promotion rerun passed semantic/resource/correctness gates but failed ON P95 latency and peak RSS; runtime GO remains false pending separately authorized findings remediation.
 - Exact-current Phase 0B measurement authority is human-locked at `d5d6859df8a44e1a58fd9d3f4fbcc700a3425d60`; its separate lock record is `docs/Plans/AIC_SearchV2_Phase0B_Authority_Lock_2026-08-25.md`.
 - The human-approved reference-environment P95 ceiling is exactly `2812 ms`; it is not a universal SLO and may not be automatically loosened.
@@ -931,11 +987,13 @@ them. The review did not change `.gitattributes`.
 
 The prior independent review retains one historical P1 in its own immutable
 record. The capacity review closed that P1 at exact remediation base
-`caefa38c2f2e140a235aa90011d8a6fedec2f90c`. The full promotion rerun now has
-two open P1 performance findings: ON P95 latency and ON peak RSS exceed their
-Human-Locked ceilings. Current BLOCKER/P0 remain zero. The remaining bullets
-are closed findings, intentional contract boundaries or the separately bounded
-checkout-EOL P2.
+`caefa38c2f2e140a235aa90011d8a6fedec2f90c`. The full promotion rerun raised two
+P1 performance findings. The bounded performance remediation at base
+`da0e7f1b94dbb624a1aaa4a6e7dcea1a64f9c09c` leaves the peak-RSS finding
+`REMEDIATED_PENDING_INDEPENDENT_REVIEW` and the ON P95 latency finding
+`OPEN_ARCHITECTURE_DECISION_REQUIRED`, so exactly one P1 is open. Current
+BLOCKER/P0 remain zero. The remaining bullets are closed findings, intentional
+contract boundaries or the separately bounded checkout-EOL P2.
 
 ## Locked invariants
 
@@ -978,6 +1036,49 @@ ranking, locked ceilings, and default-off state. Runtime GO remains false;
 Phase 3 is not authorized.
 
 ## Change log
+
+### 2026-08-26 — Phase 2B bounded performance remediation implemented; RSS finding remediated, latency P1 still open
+
+```text
+Remediation base=da0e7f1b94dbb624a1aaa4a6e7dcea1a64f9c09c
+Branch=codex/search-v2-phase2b-performance-remediation
+Report=docs/Reports/AIC_SearchV2_Phase2B_Bounded_Performance_Remediation_2026-08-26.md
+Authorized fix set=PERSISTENT_WORKERS;REQUEST_LOCAL_EXACT_EMBEDDING_REUSE
+Production files changed=backend/aic/search_v2/runtime.py;backend/aic/service.py;backend/aic/request_embeddings.py
+Native worker design=FOUR_PERSISTENT_WORKER_SLOTS;NON_BLOCKING_CHECKOUT;NO_QUEUE
+Persistent workers=4;pool instances 1;duplicate pool creation false
+K/in-flight=4;waiting native tasks 0;capacity exhaustion submits native call false
+Timeout ownership=capacity held until native completion;late commit 0;leak false;double release false
+Slot ordering=slot returned to idle set strictly before capacity permit released
+Thread probe=41 and 82 logical so400m calls through persistent workers
+Threads initial/post-warmup/final=24/129/126 (41 calls);24/129/125 (82 calls)
+Thread growth after warmup=-3;-4
+RSS initial/post-warmup/final MiB=206.129/2307.910/2308.066 (41);206.078/2307.426/2308.621 (82)
+RSS growth after warmup MiB=0.15625;1.1953125
+RSS slope before/after MiB per call=1.8427;0.0038-0.0146
+No linear thread leak=true;no linear RSS leak=true
+Request-local cache scope=ONE_ROUTE_REQUEST_ONLY
+Cross-request reuse=false;process-wide cache=false;batching=false;parallel arms=false
+Logical retrieval call count unchanged=true;query identity deduplicated=false
+q8/q14 identities distinct=true
+Search V2 OFF path executes no cache=true;OFF path regression PASS
+Phase2B targeted matrix=602 passed
+Full backend=1797 passed;7 skipped;407 subtests passed;1 warning
+Lint/format/diff=PASS
+Frozen authority Git-object audit=PASS
+Primary V2 before/after=c4b2b760c64665421ee810f3e7f4b62b267d923c962f2b0ffcb617edf2813bea;equal true;racy 0/0;stderr clean/clean
+Primary content write=false
+Semantic self-replay=NOT_RUN_LOCKED_DATA_UNAVAILABLE
+Self benchmark=BLOCKED_BY_LOCKED_DATA_AVAILABILITY
+P1 ON peak RSS=REMEDIATED_PENDING_INDEPENDENT_REVIEW
+P1 ON P95 latency=OPEN_ARCHITECTURE_DECISION_REQUIRED
+Runtime promotion=FAILED_PENDING_PERFORMANCE_REMEDIATION_REVIEW_AND_ARCHITECTURE_DECISION
+Ready for Phase 2B runtime GO=false
+Search V2 default enabled=false
+Phase3 fusion implemented=false
+Current active phase=PHASE_2B_BOUNDED_PERFORMANCE_INDEPENDENT_REVIEW
+Next action=INDEPENDENT_REVIEW_PHASE_2B_BOUNDED_PERFORMANCE_REMEDIATION
+```
 
 ### 2026-08-26 — Phase 2B full promotion rerun FAILED; runtime GO blocked
 
