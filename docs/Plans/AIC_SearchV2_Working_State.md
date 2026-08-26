@@ -4,7 +4,7 @@
 > This document summarizes current state but does not override exact code,
 > pinned Git SHAs, frozen fixture hashes, approved authority, or test evidence.
 
-Last updated: `2026-08-26` — Phase 2B source identity semantic self-replay remediated; primary V2 equality gate remains open; performance gates not run
+Last updated: `2026-08-26` — primary V2 discrepancy reconciled as CASE_A no-content-drift; Phase 2B source identity remediation is ready for independent review; performance gates not run
 
 ## Authority hierarchy
 
@@ -24,9 +24,9 @@ LAST_COMPLETED_PHASE=PHASE_2A
 LAST_SELF_VALIDATED_PHASE=PHASE_2B
 LAST_INDEPENDENTLY_VERIFIED_PHASE=PHASE_2A
 
-CURRENT_ACTIVE_PHASE=PHASE_2B_PROMOTION_FINDINGS_REMEDIATION
-NEXT_PLANNED_PHASE=PHASE_2B_PROMOTION_FINDINGS_REMEDIATION
-NEXT_ACTION=RECONCILE_PRIMARY_V2_DISCREPANCY_THEN_INDEPENDENT_REVIEW_PHASE_2B_SOURCE_IDENTITY_REMEDIATION
+CURRENT_ACTIVE_PHASE=PHASE_2B_SOURCE_IDENTITY_INDEPENDENT_REVIEW
+NEXT_PLANNED_PHASE=PHASE_2B_SOURCE_IDENTITY_INDEPENDENT_REVIEW
+NEXT_ACTION=INDEPENDENT_REVIEW_PHASE_2B_SOURCE_IDENTITY_REMEDIATION
 
 PHASE_1A_STATUS=VERIFIED
 PHASE_1B_STATUS=VERIFIED
@@ -321,9 +321,21 @@ PRIMARY_V2_AFTER=c4b2b760c64665421ee810f3e7f4b62b267d923c962f2b0ffcb617edf2813be
 PRIMARY_V2_BEFORE_EQUALS_AFTER=false
 PRIMARY_SCAN_RACY_FILE_COUNT_BEFORE=0
 PRIMARY_SCAN_RACY_FILE_COUNT_AFTER=0
-PROMOTION_P1_COUNT=1
-PROMOTION_P1=PRIMARY_V2_BEFORE_AFTER_MISMATCH_WITH_PREEXISTING_HISTORICAL_PATH_REAPPEARANCE
+HISTORICAL_PRIMARY_EQUALITY_GATE=FAILED
+FORENSIC_PRIMARY_RECONCILIATION=CASE_A_NO_CONTENT_DRIFT
+PRIMARY_CONTENT_DRIFT=false
+PRIMARY_SAFETY_INCIDENT=false
+PRIMARY_CURRENT_V2=c4b2b760c64665421ee810f3e7f4b62b267d923c962f2b0ffcb617edf2813bea
+PRIMARY_CURRENT_RECORD_COUNT=9216
+PRIMARY_CURRENT_RACY_COUNT=0
+PRIMARY_FINGERPRINT_CAPTURE_RELIABILITY_DEFECT=true
+PRIMARY_FINGERPRINT_RECONCILIATION_REPORT=docs/Reports/AIC_Primary_V2_Fingerprint_Reconciliation_2026-08-26.md
+PROMOTION_P1_COUNT=0
+PROMOTION_P1=NONE
 SOURCE_IDENTITY_OPEN_REVIEW_P1_COUNT=0
+SOURCE_IDENTITY_INDEPENDENT_REVIEW_AUTHORIZED=true
+SOURCE_IDENTITY_INDEPENDENT_REVIEW_COMPLETE=false
+PROCEED_TO_SOURCE_IDENTITY_INDEPENDENT_REVIEW=true
 SOURCE_IDENTITY_REMEDIATION_CODE_HEAD=26ac2b56d3b0956ced8f683eebd845a9480e14bc
 SOURCE_IDENTITY_REMEDIATION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Source_Identity_Remediation_2026-08-25.md
 PHASE_2B_PROMOTION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Semantic_Replay_Performance_Promotion_2026-08-25.md
@@ -919,6 +931,35 @@ official 75-sample performance from this handoff. Runtime GO remains false;
 Phase3 is not authorized.
 
 ## Change log
+
+### 2026-08-26 — Primary V2 discrepancy reconciled as CASE_A; independent review is next
+
+```text
+Forensic base=d6b09286acaf65a69704309103917dfaa1ecdf7d
+Report=docs/Reports/AIC_Primary_V2_Fingerprint_Reconciliation_2026-08-26.md
+Historical primary equality gate=FAILED
+Historical before=15cea7cd25dbd72d3e6ccf08ee0bc62a3de05a151b7dc79976fb283b1f8fd930;1464 records;racy 0
+Historical after=c4b2b760c64665421ee810f3e7f4b62b267d923c962f2b0ffcb617edf2813bea;9216 records;racy 0
+Current sequential scans=6/6 stable;c4b2b760c64665421ee810f3e7f4b62b267d923c962f2b0ffcb617edf2813bea;9216 records;racy 0
+Intersection=1464;changed 0;disappeared 0
+Added visible=7752;runs 7752;non-runs 0
+Pre-existence cryptographically proven=7752;unproven 0
+Root cause=transient access-denied Git untracked enumeration plus scanner stderr reliability defect
+Primary content drift=false
+Primary safety incident=false
+Forensic classification=CASE_A
+Forensic reconciliation=CASE_A_NO_CONTENT_DRIFT
+Proceed to source identity independent review=true
+Source identity independent review complete=false
+Semantic remediation independently verified=false
+Promotion remains failed pending review/rerun
+Official performance=NOT RUN
+Ready for Phase 2B runtime GO=false
+Search V2 default enabled=false
+Phase 3 authorized=false
+Current active phase=PHASE_2B_SOURCE_IDENTITY_INDEPENDENT_REVIEW
+Next action=INDEPENDENT_REVIEW_PHASE_2B_SOURCE_IDENTITY_REMEDIATION
+```
 
 ### 2026-08-26 — Phase 2B source identity semantic remediation self-PASS; primary safety gate open
 
