@@ -4,7 +4,7 @@
 > This document summarizes current state but does not override exact code,
 > pinned Git SHAs, frozen fixture hashes, approved authority, or test evidence.
 
-Last updated: `2026-08-26` — Phase 2B source identity remediation independently verified; promotion remains failed pending a separately gated rerun; performance gates not run
+Last updated: `2026-08-26` — Phase 2B full promotion rerun failed the locked ON P95 latency and peak-RSS gates; semantic/resource/correctness gates passed; runtime GO remains blocked
 
 ## Authority hierarchy
 
@@ -24,9 +24,9 @@ LAST_COMPLETED_PHASE=PHASE_2A
 LAST_SELF_VALIDATED_PHASE=PHASE_2B
 LAST_INDEPENDENTLY_VERIFIED_PHASE=PHASE_2A
 
-CURRENT_ACTIVE_PHASE=PHASE_2B_PROMOTION_RERUN_PREP
-NEXT_PLANNED_PHASE=PHASE_2B_PROMOTION_RERUN_PREP
-NEXT_ACTION=RERUN_PHASE_2B_SEMANTIC_REPLAY_AND_PERFORMANCE_PROMOTION_GATES
+CURRENT_ACTIVE_PHASE=PHASE_2B_PROMOTION_FINDINGS_REMEDIATION
+NEXT_PLANNED_PHASE=PHASE_2B_PROMOTION_FINDINGS_REMEDIATION
+NEXT_ACTION=REMEDIATE_PHASE_2B_PROMOTION_FINDINGS
 
 PHASE_1A_STATUS=VERIFIED
 PHASE_1B_STATUS=VERIFIED
@@ -167,12 +167,12 @@ IDENTITY_INVALIDATION_POLICY=STRICT_IDENTITY_INVALIDATION
 CORPUS_INVALIDATION_POLICY=ANY_CONSUMED_FILE_DRIFT_INVALIDATES
 MACHINE_PORTABILITY_POLICY=SEMANTIC_REPLAY_PLUS_PERFORMANCE_REMEASURE
 PHASE2B_RUNTIME_GO_BLOCKED_BY_MEASUREMENT_AUTHORITY=false
-PHASE2B_RUNTIME_GO_BLOCKED_BY_RESOURCE_CEILINGS=false
+PHASE2B_RUNTIME_GO_BLOCKED_BY_RESOURCE_CEILINGS=true
 PHASE2B_IMPLEMENTATION_AUTHORITY_BLOCKER_COUNT=0
-PHASE2B_RUNTIME_PROMOTION_STATUS=FAILED_PENDING_PROMOTION_RERUN
+PHASE2B_RUNTIME_PROMOTION_STATUS=FAILED
 PHASE_2B_IMPLEMENTATION_STARTED=true
 PHASE_2B_IMPLEMENTATION_STATUS=SOURCE_IDENTITY_REMEDIATION_INDEPENDENTLY_VERIFIED
-PHASE_2B_STATUS=SOURCE_IDENTITY_REMEDIATION_INDEPENDENTLY_VERIFIED_PENDING_PROMOTION_RERUN
+PHASE_2B_STATUS=SOURCE_IDENTITY_REMEDIATION_INDEPENDENTLY_VERIFIED_PROMOTION_FAILED
 PHASE_2B_IMPLEMENTATION_CODE_HEAD=3c78e0fde9f3efbc847464c60213a8cc3b48022e
 PHASE_2B_IMPLEMENTATION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Implementation_2026-08-25.md
 PHASE_2B_REMEDIATION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Remediation_2026-08-25.md
@@ -309,25 +309,49 @@ READY_FOR_PHASE_2B=true
 READY_FOR_PHASE_2B_IMPLEMENTATION=true
 READY_FOR_PHASE_2B_RUNTIME_GO=false
 PHASE_2B_IMPLEMENTATION_STATUS=SOURCE_IDENTITY_REMEDIATION_INDEPENDENTLY_VERIFIED
-PHASE_2B_RUNTIME_PROMOTION_STATUS=FAILED_PENDING_PROMOTION_RERUN
-RUNTIME_PROMOTION_STATUS=FAILED_PENDING_PROMOTION_RERUN
+PHASE_2B_RUNTIME_PROMOTION_STATUS=FAILED
+RUNTIME_PROMOTION_STATUS=FAILED
 PHASE_2B_PROMOTION_GATES_PASSED=false
 SEMANTIC_REMEDIATION_SELF_REPLAY=PASS
 SEMANTIC_REMEDIATION_INDEPENDENTLY_VERIFIED=true
-SEMANTIC_REPLAY_PROMOTION_GATE=FAILED_PENDING_PROMOTION_RERUN
+SEMANTIC_REPLAY_PROMOTION_GATE=PASS
 OFF_CONTROL_REPLAY=PASS
-LATENCY_PROMOTION_GATE=NOT_EVALUATED
-RSS_PROMOTION_GATE=NOT_EVALUATED
+ON_SEMANTIC_REPLAY=PASS
+LATENCY_PROMOTION_GATE=FAIL
+RSS_PROMOTION_GATE=FAIL
 PROMOTION_ENVIRONMENT_COMPARABLE=true
 CURRENT_YEAR_QUERY_REPLAY_FAILURE_COUNT=0
 CURRENT_YEAR_RUNTIME_EMITTED_CLUE_COUNT=41
 CURRENT_YEAR_FROZEN_CLUE_COUNT=41
 CURRENT_YEAR_TRANSLATOR_CALL_COUNT=0
+RUNTIME_FALLBACK_COUNT=0
+VINAI_MODEL_LOAD_TRIGGERED=false
 Q16_PROMOTION_REPLAY_STATUS=complete
 Q16_PROMOTION_REPLAY_CLUE_COUNT=3
-PRIMARY_V2_BEFORE=15cea7cd25dbd72d3e6ccf08ee0bc62a3de05a151b7dc79976fb283b1f8fd930
+Q16_PROMOTION_REPLAY_N_EVENTS=3
+PROMOTION_RERUN_BASE_SHA=9e5031d5965d64568a4d1ff63a0b43b449a64425
+PROMOTION_RERUN_OFF_SAMPLE_COUNT=75
+PROMOTION_RERUN_OFF_P50_MS=1083.686
+PROMOTION_RERUN_OFF_P95_MS=1637.6527
+PROMOTION_RERUN_OFF_MAX_MS=1908.6801
+PROMOTION_RERUN_OFF_PEAK_RSS_BYTES=4890447872
+PROMOTION_RERUN_OFF_PEAK_RSS_MIB=4663.89453125
+PROMOTION_RERUN_ON_SAMPLE_COUNT=75
+PROMOTION_RERUN_ON_SUCCESSFUL_SAMPLE_COUNT=75
+PROMOTION_RERUN_ON_FAILED_SAMPLE_COUNT=0
+PROMOTION_RERUN_ON_P50_MS=2630.5869
+PROMOTION_RERUN_ON_P95_MS=4240.8833
+PROMOTION_RERUN_ON_MAX_MS=5092.4306
+PROMOTION_RERUN_ON_PEAK_RSS_BYTES=6048858112
+PROMOTION_RERUN_ON_PEAK_RSS_MIB=5768.640625
+PROMOTION_RERUN_P95_MARGIN_TO_CEILING_MS=-1428.8833
+PROMOTION_RERUN_RSS_MARGIN_TO_CEILING_MIB=-877.640625
+PROMOTION_RERUN_NATIVE_RESOURCE_STABILITY_GATE=PASS
+PROMOTION_RERUN_TARGETED_MATRIX=503 passed;2 skipped
+PROMOTION_RERUN_FULL_BACKEND=1760 passed;7 skipped;407 subtests passed;1 warning
+PRIMARY_V2_BEFORE=c4b2b760c64665421ee810f3e7f4b62b267d923c962f2b0ffcb617edf2813bea
 PRIMARY_V2_AFTER=c4b2b760c64665421ee810f3e7f4b62b267d923c962f2b0ffcb617edf2813bea
-PRIMARY_V2_BEFORE_EQUALS_AFTER=false
+PRIMARY_V2_BEFORE_EQUALS_AFTER=true
 PRIMARY_SCAN_RACY_FILE_COUNT_BEFORE=0
 PRIMARY_SCAN_RACY_FILE_COUNT_AFTER=0
 HISTORICAL_PRIMARY_EQUALITY_GATE=FAILED
@@ -344,16 +368,21 @@ PRIMARY_CURRENT_RECORD_COUNT=9216
 PRIMARY_CURRENT_RACY_COUNT=0
 PRIMARY_FINGERPRINT_CAPTURE_RELIABILITY_DEFECT=true
 PRIMARY_FINGERPRINT_RECONCILIATION_REPORT=docs/Reports/AIC_Primary_V2_Fingerprint_Reconciliation_2026-08-26.md
-PROMOTION_P1_COUNT=0
-PROMOTION_P1=NONE
+PROMOTION_BLOCKER_COUNT=0
+PROMOTION_P0_COUNT=0
+PROMOTION_P1_COUNT=2
+PROMOTION_P1_1=ON_P95_LATENCY_EXCEEDS_LOCKED_CEILING
+PROMOTION_P1_2=ON_PEAK_RSS_EXCEEDS_LOCKED_CEILING
+PROMOTION_P2_COUNT=1
+PROMOTION_P2=CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL
 SOURCE_IDENTITY_OPEN_REVIEW_P1_COUNT=0
 SOURCE_IDENTITY_INDEPENDENT_REVIEW_AUTHORIZED=true
 SOURCE_IDENTITY_INDEPENDENT_REVIEW_COMPLETE=true
 PROCEED_TO_SOURCE_IDENTITY_INDEPENDENT_REVIEW=true
 SOURCE_IDENTITY_REMEDIATION_CODE_HEAD=26ac2b56d3b0956ced8f683eebd845a9480e14bc
 SOURCE_IDENTITY_REMEDIATION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Source_Identity_Remediation_2026-08-25.md
-PHASE_2B_PROMOTION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Semantic_Replay_Performance_Promotion_2026-08-25.md
-RUNTIME_GO_STATE_AUTHORITY=NO_AUTOMATIC_GO_RULE;SEMANTIC_FAILURE_REQUIRES_FALSE
+PHASE_2B_PROMOTION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Promotion_Rerun_2026-08-26.md
+RUNTIME_GO_STATE_AUTHORITY=NO_AUTOMATIC_GO_RULE;OBJECTIVE_PROMOTION_FAILURE_REQUIRES_FALSE
 
 FINAL_INDEPENDENT_AUTHORITY_REVIEW_SKIPPED_BY_HUMAN=true
 ```
@@ -401,7 +430,7 @@ The Phase 1B implementation commit has parent `71d720601a2fda92433b31c7dafbe17fe
 | 2A Authority | Execution Budget contract/profile | HUMAN LOCKED | 30/30 decisions + 55/55 rows reviewed | HUMAN LOCK | HUMAN_LOCKED |
 | 2A Implementation | Pure pre-execution planner | DONE | Independent implementation review PASS | REVIEW PASS | VERIFIED |
 | 0B Measurement | Exact-current raw-core + production-order latency/RSS baseline | DONE | Human review PASS; exact-byte audit PASS | HUMAN LOCK | HUMAN_LOCKED |
-| 2B | Per-Clue Retrieval | CAPACITY OWNERSHIP INDEPENDENTLY VERIFIED | Independent lease/setup, exactly-once, K+3, multi-wave and full-backend review PASS | PER-CLUE ENGLISH AUTHORITY HUMAN-LOCKED; RUNTIME PROMOTION NOT EVALUATED | VERIFIED_PENDING_SEMANTIC_REPLAY_AND_PROMOTION_GATES |
+| 2B | Per-Clue Retrieval | CAPACITY OWNERSHIP AND SOURCE IDENTITY INDEPENDENTLY VERIFIED | Semantic/resource/correctness gates PASS; official ON P95 latency and peak RSS FAIL locked ceilings | PER-CLUE ENGLISH AUTHORITY HUMAN-LOCKED; RUNTIME GO BLOCKED | PROMOTION_FAILED_FINDINGS_REMEDIATION_REQUIRED |
 | 3 | Candidate/Evidence Bundle | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 | 4 | Video Aggregation/Coarse Temporal | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
 | 5 | Within-Video/Rematch | NOT STARTED | — | — | BLOCKED_BY_SEQUENCE |
@@ -433,8 +462,8 @@ The exact-current Phase 0B measurement authority is now frozen and human-locked
 at authority-content SHA `d5d6859df8a44e1a58fd9d3f4fbcc700a3425d60` by
 `docs/Plans/AIC_SearchV2_Phase0B_Authority_Lock_2026-08-25.md`. All 25 decisions
 and exact ceilings `2812 ms` P95 / `4891 MiB` peak RSS are locked. Phase 2B
-implementation is authorized under flags, while runtime promotion remains
-`NOT_EVALUATED` and runtime GO remains false. Three requested master/
+implementation is authorized under flags. The full promotion rerun failed both
+locked performance ceilings, so runtime GO remains false. Three requested master/
 architecture/gap source documents were pinned byte-for-byte in exact commit
 `0e4a006eac3b9228d25905525bebd1bdf9b3b5a3`; their old base/runtime claims remain
 historical snapshots and do not override current exact code or verified
@@ -878,7 +907,7 @@ them. The review did not change `.gitattributes`.
 ## Known limitations and open review findings
 
 - Phase 2A is pure/offline and does not execute retrieval.
-- Phase 2B runtime remains behind `experimental_search_v2=false`. The historical final P1 review at base `da82966d64e7c35a796f137d9904b747c8e59b68` failed because `_invoke_channel` acquired native capacity before constructing the release-once lock. Code `3c78e0fde9f3efbc847464c60213a8cc3b48022e` now constructs the complete release owner first and is independently verified at review base `caefa38c2f2e140a235aa90011d8a6fedec2f90c`. Runtime GO remains false and promotion remains `NOT_EVALUATED` pending semantic replay and performance gates.
+- Phase 2B runtime remains behind `experimental_search_v2=false`. The historical final P1 review at base `da82966d64e7c35a796f137d9904b747c8e59b68` failed because `_invoke_channel` acquired native capacity before constructing the release-once lock. Code `3c78e0fde9f3efbc847464c60213a8cc3b48022e` now constructs the complete release owner first and is independently verified at review base `caefa38c2f2e140a235aa90011d8a6fedec2f90c`. The full promotion rerun passed semantic/resource/correctness gates but failed ON P95 latency and peak RSS; runtime GO remains false pending separately authorized findings remediation.
 - Exact-current Phase 0B measurement authority is human-locked at `d5d6859df8a44e1a58fd9d3f4fbcc700a3425d60`; its separate lock record is `docs/Plans/AIC_SearchV2_Phase0B_Authority_Lock_2026-08-25.md`.
 - The human-approved reference-environment P95 ceiling is exactly `2812 ms`; it is not a universal SLO and may not be automatically loosened.
 - The human-approved reference-environment peak RSS ceiling is exactly `4891 MiB` = `5128585216 bytes`; it is not decimal MB and may not be automatically loosened.
@@ -901,10 +930,12 @@ them. The review did not change `.gitattributes`.
 - Phase 1B final independent authority review was explicitly skipped by human. Phase 1C authority was human-locked without an independent authority review in this action.
 
 The prior independent review retains one historical P1 in its own immutable
-record. The current independent review closes that P1 at exact remediation base
-`caefa38c2f2e140a235aa90011d8a6fedec2f90c`; current BLOCKER/P0/P1 are zero.
-The remaining bullets are closed findings, intentional contract boundaries or
-the separately bounded checkout-EOL P2.
+record. The capacity review closed that P1 at exact remediation base
+`caefa38c2f2e140a235aa90011d8a6fedec2f90c`. The full promotion rerun now has
+two open P1 performance findings: ON P95 latency and ON peak RSS exceed their
+Human-Locked ceilings. Current BLOCKER/P0 remain zero. The remaining bullets
+are closed findings, intentional contract boundaries or the separately bounded
+checkout-EOL P2.
 
 ## Locked invariants
 
@@ -927,24 +958,66 @@ the separately bounded checkout-EOL P2.
 - Treat OCR as optional clue-bound work and ASR as requested-unavailable until separate execution authority exists.
 - Treat only exact Phase 0B authority-content SHA `d5d6859df8a44e1a58fd9d3f4fbcc700a3425d60` and the Git-object identities certified by its lock record as measurement authority; the docs-only lock-record commit does not replace that identity.
 - The BTC q16 amendment is human-locked at content SHA `1d0e1b0385434000d7bce3b481479bd3059a5dd6`; exact current q16 cardinality is 3 and historical 4 remains preserved but superseded.
-- Start Phase 2B implementation only from the latest exact Per-Clue English Human Lock checkpoint; do not promote defaults or claim runtime GO before post-implementation and runtime-promotion gates pass.
+- Any Phase 2B promotion-findings remediation must start from the exact failed-rerun checkpoint under separate authority; do not loosen frozen authorities/ceilings, promote defaults, or claim runtime GO before all promotion gates pass and a human runtime-GO decision is recorded.
 
 # Next Agent Handoff
 
 Immediate next action in a new session:
 
-`RECONCILE_PRIMARY_V2_DISCREPANCY_THEN_INDEPENDENT_REVIEW_PHASE_2B_SOURCE_IDENTITY_REMEDIATION`
+`REMEDIATE_PHASE_2B_PROMOTION_FINDINGS`
 
-First reconcile the primary V2 before/after discrepancy recorded by the source
-identity remediation report without modifying primary content. The semantic fix
-is at code/test commit `26ac2b56d3b0956ced8f683eebd845a9480e14bc` and self-replays
-25 queries / 41 clues with q16=3, exact English hits 41/41 and translator fallback
-0. Independent review must preserve all frozen authorities, K=4, zero waiting
-native tasks, raw baseline, production defaults and Phase0B ceilings. Do not run
-official 75-sample performance from this handoff. Runtime GO remains false;
-Phase3 is not authorized.
+The exact-base full promotion rerun passed semantic replay, resource stability,
+503/2 targeted tests, 1760/7 full-backend tests plus 407 subtests, frozen
+authorities, and primary safety. It failed two independent objective gates:
+ON P95 `4240.8833 ms` versus `2812 ms` (margin `-1428.8833 ms`) and ON peak
+RSS `5768.640625 MiB` versus `4891 MiB` (margin `-877.640625 MiB`). Any new
+remediation phase requires separate authority and must preserve the exact
+semantic source contract, Per-Clue English 41/41, q16 `n_events=3`, K=4 with
+zero waiting native tasks, corpus/index/model identity, production order and
+ranking, locked ceilings, and default-off state. Runtime GO remains false;
+Phase 3 is not authorized.
 
 ## Change log
+
+### 2026-08-26 — Phase 2B full promotion rerun FAILED; runtime GO blocked
+
+```text
+Promotion base=9e5031d5965d64568a4d1ff63a0b43b449a64425
+Report=docs/Reports/AIC_SearchV2_Phase2B_Promotion_Rerun_2026-08-26.md
+Forensic classification=CASE_A
+Historical primary equality gate=FAILED
+Phase0B method reconstructed=true
+Environment comparable=true;mismatches NONE
+Semantic OFF/ON replay=PASS/PASS
+Source round-trip=25/25 PASS;query identity preserved=true
+Phase1B/1C/2A real replay=PASS/PASS/PASS;mismatches 0/0/0
+Current-year query/clue count=25/41;replay failures 0
+q16=complete;3 clues;n_events 3
+English bindings=41/41 exact;19 model-approved;22 exact override;translator 0;fallback 0;VinAI load false
+Visual contract=PASS;q17 OCR 1 native/1 usage;q12 unauthorized OCR 0;ASR 0
+Candidate/evidence/accounting invariants=PASS;one-to-many evidence preserved=true
+OFF official=75/75 success;P50 1083.686 ms;P95 1637.6527 ms;max 1908.6801 ms;peak 4663.89453125 MiB
+ON official=75/75 success;P50 2630.5869 ms;P95 4240.8833 ms;max 5092.4306 ms;peak 5768.640625 MiB
+Latency gate=FAIL;ceiling 2812 ms;margin -1428.8833 ms
+RSS gate=FAIL;ceiling 4891 MiB;margin -877.640625 MiB
+Native resource stability=PASS;max/final in-flight 4/0;K+3 and multi-wave PASS
+Phase2B exact-LF matrix=503 passed;2 skipped
+Full backend exact-LF/UTF-8=1760 passed;7 skipped;407 subtests passed;1 warning
+Lint/format/diff=PASS
+Frozen authority Git-object audit=PASS
+Current primary V2 before/after=c4b2b760c64665421ee810f3e7f4b62b267d923c962f2b0ffcb617edf2813bea;equal true;9216 records;racy 0/0
+Primary Git/scanner stderr before/after=clean/clean
+Primary content write=false
+Promotion BLOCKER/P0/P1/P2=0/0/2/1
+Open P1=ON_P95_LATENCY_EXCEEDS_LOCKED_CEILING;ON_PEAK_RSS_EXCEEDS_LOCKED_CEILING
+P2=CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL
+Promotion gates passed=false
+Runtime promotion=FAILED
+Ready for Phase 2B runtime GO=false
+Search V2 default enabled=false
+Current active phase=PHASE_2B_PROMOTION_FINDINGS_REMEDIATION
+Next action=REMEDIATE_PHASE_2B_PROMOTION_FINDINGS
+```
 
 ### 2026-08-26 — Phase 2B source identity independent review PASS
 
