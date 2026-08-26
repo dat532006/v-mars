@@ -4,7 +4,7 @@
 > This document summarizes current state but does not override exact code,
 > pinned Git SHAs, frozen fixture hashes, approved authority, or test evidence.
 
-Last updated: `2026-08-25` — Phase 2B semantic promotion failed closed on real source-identity replay; performance gates not run
+Last updated: `2026-08-26` — Phase 2B source identity semantic self-replay remediated; primary V2 equality gate remains open; performance gates not run
 
 ## Authority hierarchy
 
@@ -26,7 +26,7 @@ LAST_INDEPENDENTLY_VERIFIED_PHASE=PHASE_2A
 
 CURRENT_ACTIVE_PHASE=PHASE_2B_PROMOTION_FINDINGS_REMEDIATION
 NEXT_PLANNED_PHASE=PHASE_2B_PROMOTION_FINDINGS_REMEDIATION
-NEXT_ACTION=REMEDIATE_PHASE_2B_PROMOTION_FINDINGS
+NEXT_ACTION=RECONCILE_PRIMARY_V2_DISCREPANCY_THEN_INDEPENDENT_REVIEW_PHASE_2B_SOURCE_IDENTITY_REMEDIATION
 
 PHASE_1A_STATUS=VERIFIED
 PHASE_1B_STATUS=VERIFIED
@@ -169,10 +169,10 @@ MACHINE_PORTABILITY_POLICY=SEMANTIC_REPLAY_PLUS_PERFORMANCE_REMEASURE
 PHASE2B_RUNTIME_GO_BLOCKED_BY_MEASUREMENT_AUTHORITY=false
 PHASE2B_RUNTIME_GO_BLOCKED_BY_RESOURCE_CEILINGS=false
 PHASE2B_IMPLEMENTATION_AUTHORITY_BLOCKER_COUNT=0
-PHASE2B_RUNTIME_PROMOTION_STATUS=NOT_EVALUATED
+PHASE2B_RUNTIME_PROMOTION_STATUS=FAILED_PENDING_REMEDIATION_REVIEW_AND_RERUN
 PHASE_2B_IMPLEMENTATION_STARTED=true
-PHASE_2B_IMPLEMENTATION_STATUS=INDEPENDENTLY_VERIFIED_PENDING_SEMANTIC_REPLAY_AND_PROMOTION_GATES
-PHASE_2B_STATUS=INDEPENDENTLY_VERIFIED_PENDING_SEMANTIC_REPLAY_AND_PROMOTION_GATES
+PHASE_2B_IMPLEMENTATION_STATUS=PROMOTION_SOURCE_IDENTITY_REMEDIATED_PENDING_INDEPENDENT_REVIEW
+PHASE_2B_STATUS=PROMOTION_SOURCE_IDENTITY_REMEDIATED_WITH_PRIMARY_SAFETY_GATE_OPEN
 PHASE_2B_IMPLEMENTATION_CODE_HEAD=3c78e0fde9f3efbc847464c60213a8cc3b48022e
 PHASE_2B_IMPLEMENTATION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Implementation_2026-08-25.md
 PHASE_2B_REMEDIATION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Remediation_2026-08-25.md
@@ -300,28 +300,32 @@ FREEZE_COMPLETED=true
 READY_FOR_PHASE_2B=true
 READY_FOR_PHASE_2B_IMPLEMENTATION=true
 READY_FOR_PHASE_2B_RUNTIME_GO=false
-PHASE_2B_IMPLEMENTATION_STATUS=INDEPENDENTLY_VERIFIED_PROMOTION_GATES_FAILED
-PHASE_2B_RUNTIME_PROMOTION_STATUS=FAILED
-RUNTIME_PROMOTION_STATUS=FAILED
+PHASE_2B_IMPLEMENTATION_STATUS=PROMOTION_SOURCE_IDENTITY_REMEDIATED_PENDING_INDEPENDENT_REVIEW
+PHASE_2B_RUNTIME_PROMOTION_STATUS=FAILED_PENDING_REMEDIATION_REVIEW_AND_RERUN
+RUNTIME_PROMOTION_STATUS=FAILED_PENDING_REMEDIATION_REVIEW_AND_RERUN
 PHASE_2B_PROMOTION_GATES_PASSED=false
-SEMANTIC_REPLAY_PROMOTION_GATE=FAIL
+SEMANTIC_REMEDIATION_SELF_REPLAY=PASS
+SEMANTIC_REPLAY_PROMOTION_GATE=FAILED_PENDING_INDEPENDENT_REVIEW_AND_RERUN
 OFF_CONTROL_REPLAY=PASS
 LATENCY_PROMOTION_GATE=NOT_EVALUATED
 RSS_PROMOTION_GATE=NOT_EVALUATED
 PROMOTION_ENVIRONMENT_COMPARABLE=true
-CURRENT_YEAR_QUERY_REPLAY_FAILURE_COUNT=6
-CURRENT_YEAR_RUNTIME_EMITTED_CLUE_COUNT=38
+CURRENT_YEAR_QUERY_REPLAY_FAILURE_COUNT=0
+CURRENT_YEAR_RUNTIME_EMITTED_CLUE_COUNT=41
 CURRENT_YEAR_FROZEN_CLUE_COUNT=41
-CURRENT_YEAR_TRANSLATOR_CALL_COUNT=8
-Q16_PROMOTION_REPLAY_STATUS=raw_only
-Q16_PROMOTION_REPLAY_CLUE_COUNT=0
-PRIMARY_V2_BEFORE=c4b2b760c64665421ee810f3e7f4b62b267d923c962f2b0ffcb617edf2813bea
+CURRENT_YEAR_TRANSLATOR_CALL_COUNT=0
+Q16_PROMOTION_REPLAY_STATUS=complete
+Q16_PROMOTION_REPLAY_CLUE_COUNT=3
+PRIMARY_V2_BEFORE=15cea7cd25dbd72d3e6ccf08ee0bc62a3de05a151b7dc79976fb283b1f8fd930
 PRIMARY_V2_AFTER=c4b2b760c64665421ee810f3e7f4b62b267d923c962f2b0ffcb617edf2813bea
-PRIMARY_V2_BEFORE_EQUALS_AFTER=true
+PRIMARY_V2_BEFORE_EQUALS_AFTER=false
 PRIMARY_SCAN_RACY_FILE_COUNT_BEFORE=0
 PRIMARY_SCAN_RACY_FILE_COUNT_AFTER=0
 PROMOTION_P1_COUNT=1
-PROMOTION_P1=PHASE0B_BENCHMARK_SOURCE_IDENTITY_INCOMPATIBLE_WITH_FROZEN_PHASE1B_1C_2A
+PROMOTION_P1=PRIMARY_V2_BEFORE_AFTER_MISMATCH_WITH_PREEXISTING_HISTORICAL_PATH_REAPPEARANCE
+SOURCE_IDENTITY_OPEN_REVIEW_P1_COUNT=0
+SOURCE_IDENTITY_REMEDIATION_CODE_HEAD=26ac2b56d3b0956ced8f683eebd845a9480e14bc
+SOURCE_IDENTITY_REMEDIATION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Source_Identity_Remediation_2026-08-25.md
 PHASE_2B_PROMOTION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Semantic_Replay_Performance_Promotion_2026-08-25.md
 RUNTIME_GO_STATE_AUTHORITY=NO_AUTOMATIC_GO_RULE;SEMANTIC_FAILURE_REQUIRES_FALSE
 
@@ -903,19 +907,60 @@ the separately bounded checkout-EOL P2.
 
 Immediate next action in a new session:
 
-`REMEDIATE_PHASE_2B_PROMOTION_FINDINGS`
+`RECONCILE_PRIMARY_V2_DISCREPANCY_THEN_INDEPENDENT_REVIEW_PHASE_2B_SOURCE_IDENTITY_REMEDIATION`
 
-Use the exact docs-only promotion-evaluation checkpoint whose parent is
-`2937b91e32ca538c1d24ef7c435c16c7b7db67d4`. Preserve code/test commit
-`3c78e0fde9f3efbc847464c60213a8cc3b48022e`, all frozen authorities, K=4,
-zero waiting native tasks, raw baseline, production defaults and immutable
-Phase0B ceilings. Reconcile the six Phase0B benchmark query source identities
-with frozen Phase1B/1C/2A exact source bytes; q16 must replay three Human-Locked
-events and current-year translator calls must return to zero. Do not run official
-performance until semantic replay passes. Runtime GO remains false; Phase3 is not
-authorized.
+First reconcile the primary V2 before/after discrepancy recorded by the source
+identity remediation report without modifying primary content. The semantic fix
+is at code/test commit `26ac2b56d3b0956ced8f683eebd845a9480e14bc` and self-replays
+25 queries / 41 clues with q16=3, exact English hits 41/41 and translator fallback
+0. Independent review must preserve all frozen authorities, K=4, zero waiting
+native tasks, raw baseline, production defaults and Phase0B ceilings. Do not run
+official 75-sample performance from this handoff. Runtime GO remains false;
+Phase3 is not authorized.
 
 ## Change log
+
+### 2026-08-26 — Phase 2B source identity semantic remediation self-PASS; primary safety gate open
+
+```text
+Exact base=c33868fc9934dfdf9ca8bbde3b4ca8f4a878f2e2
+Direct parent=2937b91e32ca538c1d24ef7c435c16c7b7db67d4
+Code commit=d22113b fix(aic): preserve semantic source identity
+Test commit=26ac2b5 test(aic): cover source identity replay
+Report=docs/Reports/AIC_SearchV2_Phase2B_Source_Identity_Remediation_2026-08-25.md
+Root cause=scripts/aic_make_benchmark.py::normalize/read_package collapses whitespace including CRLF
+Design=query-bound exact decoded-text semantic_source separated from legacy query_vi display/retrieval text
+Manual special cases=false
+Fuzzy matching=false
+Source-hash normalization weakened=false
+Source round-trip=25/25 PASS
+Phase1B/1C/2A mismatch=0/0/0
+Runtime emitted clues=41
+q16=complete;3 clues;n_events 3
+English bindings=41/41 exact;19 model-approved;22 exact override;fallback 0
+Visual contract=PASS
+q17 OCR=1 native/1 usage;q12 OCR=0;ASR calls=0
+Production OFF/ON order and identity=equivalent
+Semantic-only route replay=PASS;measured passes 0
+Official 75-sample performance=NOT RUN
+Latency/RSS gates=NOT_EVALUATED;ceilings 2812 ms/4891 MiB unchanged
+Phase2B exact-LF matrix=503 passed;2 skipped
+Full backend exact-LF=1760 passed;7 skipped;407 subtests passed;1 warning
+Lint/format/diff=PASS
+Frozen authority Git-object audit=PASS
+Primary V2 before=15cea7cd25dbd72d3e6ccf08ee0bc62a3de05a151b7dc79976fb283b1f8fd930;1464 records;racy 0
+Primary V2 after=c4b2b760c64665421ee810f3e7f4b62b267d923c962f2b0ffcb617edf2813bea;9216 records;racy 0
+Primary equality=false;common 1464 unchanged;7752 old 2026-08-22 run records appeared only after
+Primary content write performed by session=false
+Source identity open review P1=0
+Delivery P1=PRIMARY_V2_BEFORE_AFTER_MISMATCH_WITH_PREEXISTING_HISTORICAL_PATH_REAPPEARANCE
+P2=CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL
+Implementation=PROMOTION_SOURCE_IDENTITY_REMEDIATED_PENDING_INDEPENDENT_REVIEW
+Runtime promotion=FAILED_PENDING_REMEDIATION_REVIEW_AND_RERUN
+Ready for Phase 2B runtime GO=false
+Current active phase=PHASE_2B_PROMOTION_FINDINGS_REMEDIATION
+Next=RECONCILE_PRIMARY_V2_DISCREPANCY_THEN_INDEPENDENT_REVIEW_PHASE_2B_SOURCE_IDENTITY_REMEDIATION
+```
 
 ### 2026-08-25 — Phase 2B semantic/performance promotion failed closed
 
