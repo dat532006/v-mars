@@ -27,6 +27,19 @@ class AggregationInput:
     permitted: bool
 
 
+GroupKey = tuple[str, str]
+
+
+@dataclass(frozen=True)
+class GroupedEvidence:
+    """Lossless producer-ordered evidence grouped by video and clue."""
+
+    groups: dict[GroupKey, list[EvidenceRecordV1]]
+    candidate_ids_by_group: dict[GroupKey, tuple[str, ...]]
+    present_clue_ids_by_video: dict[str, set[str]]
+    missing_clue_ids_by_video: dict[str, tuple[str, ...]]
+
+
 def prepare(bundle: RetrievalBundleV1) -> AggregationInput:
     """Validate and index one locked retrieval bundle, failing closed.
 
@@ -67,4 +80,61 @@ def prepare(bundle: RetrievalBundleV1) -> AggregationInput:
     )
 
 
-__all__ = ["AggregationError", "AggregationInput", "prepare"]
+def group_evidence(prepared: AggregationInput) -> GroupedEvidence:
+    """Group evidence without deduplication, sorting, or identity conversion."""
+
+    if not prepared.permitted:
+        return GroupedEvidence(
+            groups={},
+            candidate_ids_by_group={},
+            present_clue_ids_by_video={},
+            missing_clue_ids_by_video={},
+        )
+
+    candidate_ids_by_evidence: dict[str, list[str]] = {}
+    for candidate in prepared.candidate_by_id.values():
+        for evidence_id in candidate.evidence_ids:
+            candidate_ids_by_evidence.setdefault(evidence_id, []).append(candidate.candidate_id)
+
+    groups: dict[GroupKey, list[EvidenceRecordV1]] = {}
+    candidate_ids_by_group_mutable: dict[GroupKey, list[str]] = {}
+    present: dict[str, set[str]] = {}
+    for item in prepared.bundle.evidence:
+        key = (item.frame.video_id, item.clue_id)
+        groups.setdefault(key, []).append(item)
+        present.setdefault(item.frame.video_id, set()).add(item.clue_id)
+
+        candidate_ids = candidate_ids_by_evidence.get(item.evidence_id)
+        if not candidate_ids:
+            raise AggregationError(
+                f"evidence {item.evidence_id!r} is not reachable from a candidate"
+            )
+        grouped_candidate_ids = candidate_ids_by_group_mutable.setdefault(key, [])
+        for candidate_id in candidate_ids:
+            if candidate_id not in grouped_candidate_ids:
+                grouped_candidate_ids.append(candidate_id)
+
+    clue_ids = tuple(clue.clue_id for clue in prepared.bundle.clues)
+    missing = {
+        video_id: tuple(clue_id for clue_id in clue_ids if clue_id not in present_clue_ids)
+        for video_id, present_clue_ids in present.items()
+    }
+    candidate_ids_by_group = {
+        key: tuple(candidate_ids) for key, candidate_ids in candidate_ids_by_group_mutable.items()
+    }
+    return GroupedEvidence(
+        groups=groups,
+        candidate_ids_by_group=candidate_ids_by_group,
+        present_clue_ids_by_video=present,
+        missing_clue_ids_by_video=missing,
+    )
+
+
+__all__ = [
+    "AggregationError",
+    "AggregationInput",
+    "GroupedEvidence",
+    "GroupKey",
+    "group_evidence",
+    "prepare",
+]

@@ -3,6 +3,9 @@
 from backend.aic.search_v2.aggregation import (
     AggregationError,
     AggregationInput,
+    GroupedEvidence,
+    GroupKey,
+    group_evidence,
     prepare,
 )
 from backend.aic.search_v2.capability_intents import (
@@ -189,6 +192,8 @@ __all__ = [
     "AggregationBundleV1",
     "AggregationError",
     "AggregationInput",
+    "GroupedEvidence",
+    "GroupKey",
     "CandidateRecordV1",
     "ClueContributionV1",
     "ClueIdentityV1",
@@ -318,6 +323,7 @@ __all__ = [
     "locked_execution_budget_profile_v1",
     "plan_execution",
     "plan_execution_v1",
+    "group_evidence",
     "prepare",
     "structure_query_plan",
     "structure_query_plan_v1",

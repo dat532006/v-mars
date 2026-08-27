@@ -6,13 +6,19 @@ from dataclasses import replace
 
 import pytest
 
-from backend.aic.search_v2.aggregation import AggregationError, prepare
+from backend.aic.search_v2.aggregation import AggregationError, group_evidence, prepare
 from backend.aic.search_v2.interfaces import (
     INTERFACE_STATUS_ORDER,
     RAW_AUTHORITATIVE_STATUSES,
 )
 from backend.aic.search_v2.query_plan import canonical_payload_sha256
-from tests.test_aic_search_v2_interfaces import Q12, Q22, _bundle
+from tests.test_aic_search_v2_interfaces import (
+    Q12,
+    Q17,
+    Q22,
+    _bundle,
+    _ocr_one_to_many,
+)
 
 
 def _replace_with_valid_digest(bundle, **changes):
@@ -57,3 +63,45 @@ def test_prepare_preserves_producer_order_and_identity() -> None:
 
     assert tuple(prepared.evidence_by_id.values()) == bundle.evidence
     assert tuple(prepared.candidate_by_id.values()) == bundle.candidates
+
+
+def test_group_evidence_preserves_q17_ocr_one_to_many_lineage() -> None:
+    bundle = _bundle(Q17, ocr_runner=_ocr_one_to_many)
+    grouped = group_evidence(prepare(bundle))
+    sem001 = grouped.groups[("L01_V001", "sem-001")]
+
+    ocr = [item for item in sem001 if item.channel_id == "ocr_b"]
+    assert [item.frame.source_n for item in ocr] == [7, 8]
+    assert sum(item.channel_id.startswith("arm") for item in sem001) == 3
+    assert all(item is bundle.evidence[bundle.evidence.index(item)] for item in sem001)
+
+
+def test_group_evidence_keeps_partial_visual_union_and_missing_order() -> None:
+    bundle = _bundle(Q22)
+    grouped = group_evidence(prepare(bundle))
+
+    assert bundle.status == "partial"
+    assert tuple(grouped.groups) == (("L01_V001", bundle.clues[0].clue_id),)
+    assert all(item.capability == "visual" for item in next(iter(grouped.groups.values())))
+    assert grouped.missing_clue_ids_by_video["L01_V001"] == ()
+
+
+@pytest.mark.parametrize(
+    ("query_id", "ocr_runner"),
+    [(Q12, None), (Q17, _ocr_one_to_many), (Q22, None)],
+)
+def test_group_evidence_conserves_every_record(query_id: str, ocr_runner) -> None:
+    bundle = _bundle(query_id, ocr_runner=ocr_runner)
+    grouped = group_evidence(prepare(bundle))
+
+    flattened = [item for items in grouped.groups.values() for item in items]
+    assert len(flattened) == len(bundle.evidence)
+    assert {item.evidence_id for item in flattened} == {
+        item.evidence_id for item in bundle.evidence
+    }
+    for (video_id, clue_id), items in grouped.groups.items():
+        assert items == [
+            item
+            for item in bundle.evidence
+            if item.frame.video_id == video_id and item.clue_id == clue_id
+        ]
