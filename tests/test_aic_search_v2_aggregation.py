@@ -9,6 +9,7 @@ import pytest
 from backend.aic.fusion import DEFAULT_RRF_K, rrf_detailed
 from backend.aic.search_v2.aggregation import (
     AggregationError,
+    build_contributions,
     group_evidence,
     prepare,
     rrf_weight,
@@ -17,6 +18,8 @@ from backend.aic.search_v2.aggregation import (
 from backend.aic.search_v2.interfaces import (
     INTERFACE_STATUS_ORDER,
     RAW_AUTHORITATIVE_STATUSES,
+    ClueContributionV1,
+    InterfaceLockError,
 )
 from backend.aic.search_v2.query_plan import canonical_payload_sha256
 from tests.test_aic_search_v2_interfaces import (
@@ -160,3 +163,48 @@ def test_score_groups_is_independent_of_raw_score_scale() -> None:
     changed_scores = score_groups(group_evidence(prepare(changed)))
 
     assert changed_scores == original_scores
+
+
+def _contributions(bundle):
+    prepared = prepare(bundle)
+    grouped = group_evidence(prepared)
+    return build_contributions(prepared, grouped, score_groups(grouped))
+
+
+def test_build_contributions_preserves_complete_lineage_and_round_trips() -> None:
+    bundle = _bundle(Q17, ocr_runner=_ocr_one_to_many)
+    contributions = _contributions(bundle)["L01_V001"]
+    sem001 = next(item for item in contributions if item.clue_id == "sem-001")
+    expected_evidence = tuple(
+        item.evidence_id for item in bundle.evidence if item.clue_id == "sem-001"
+    )
+
+    assert sem001.evidence_ids == expected_evidence
+    assert sem001.candidate_ids == ("cand-000001",)
+    assert sem001.channel_ids == ("arm1", "arm2", "arm3", "ocr_b")
+    assert ClueContributionV1.from_record(sem001.to_record()) == sem001
+
+
+def test_build_contributions_channel_order_is_deterministic() -> None:
+    bundle = _bundle(Q17, ocr_runner=_ocr_one_to_many)
+
+    first = _contributions(bundle)
+    second = _contributions(bundle)
+
+    assert first == second
+    assert [item.channel_ids for item in first["L01_V001"]] == [
+        item.channel_ids for item in second["L01_V001"]
+    ]
+
+
+def test_empty_contribution_evidence_is_rejected() -> None:
+    contribution = ClueContributionV1(
+        clue_id="sem-001",
+        candidate_ids=("cand-000001",),
+        evidence_ids=(),
+        channel_ids=("arm1",),
+        score=1.0,
+    )
+
+    with pytest.raises(InterfaceLockError, match="at least one evidence"):
+        contribution.validate()

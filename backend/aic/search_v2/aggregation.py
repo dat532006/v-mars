@@ -6,8 +6,10 @@ from dataclasses import dataclass
 
 from backend.aic.fusion import DEFAULT_RRF_K
 from backend.aic.search_v2.interfaces import (
+    CHANNEL_ORDER,
     INTERFACE_SCHEMA_VERSION,
     CandidateRecordV1,
+    ClueContributionV1,
     EvidenceRecordV1,
     RetrievalBundleV1,
 )
@@ -166,6 +168,46 @@ def score_groups(grouped: GroupedEvidence) -> AggregationScores:
     return AggregationScores(channel_scores=channel_scores, clue_scores=clue_scores)
 
 
+def build_contributions(
+    prepared: AggregationInput,
+    grouped: GroupedEvidence,
+    scores: AggregationScores,
+) -> dict[str, tuple[ClueContributionV1, ...]]:
+    """Build one validated contribution per present video/clue pair."""
+
+    if not prepared.permitted:
+        return {}
+
+    contributions_by_video: dict[str, tuple[ClueContributionV1, ...]] = {}
+    for video_id in grouped.present_clue_ids_by_video:
+        contributions: list[ClueContributionV1] = []
+        for clue in prepared.bundle.clues:
+            key = (video_id, clue.clue_id)
+            items = grouped.groups.get(key)
+            if items is None:
+                continue
+            try:
+                score = scores.clue_scores[key]
+                candidate_ids = grouped.candidate_ids_by_group[key]
+            except KeyError as exc:
+                raise AggregationError(f"aggregation data is incomplete for group {key!r}") from exc
+
+            observed_channels = {item.channel_id for item in items}
+            contribution = ClueContributionV1(
+                clue_id=clue.clue_id,
+                candidate_ids=candidate_ids,
+                evidence_ids=tuple(item.evidence_id for item in items),
+                channel_ids=tuple(
+                    channel for channel in CHANNEL_ORDER if channel in observed_channels
+                ),
+                score=score,
+            )
+            contribution.validate()
+            contributions.append(contribution)
+        contributions_by_video[video_id] = tuple(contributions)
+    return contributions_by_video
+
+
 __all__ = [
     "AggregationError",
     "AggregationInput",
@@ -173,6 +215,7 @@ __all__ = [
     "ChannelScoreKey",
     "GroupedEvidence",
     "GroupKey",
+    "build_contributions",
     "group_evidence",
     "prepare",
     "rrf_weight",
