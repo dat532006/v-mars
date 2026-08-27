@@ -1,5 +1,10 @@
 """Versioned Search V2 contracts with explicit opt-in runtime wiring."""
 
+from backend.aic.search_v2.aggregation import (
+    AggregationError,
+    AggregationInput,
+    prepare,
+)
 from backend.aic.search_v2.capability_intents import (
     C3_INTENT_ORDER,
     CAPABILITY_SCHEMA_VERSION,
@@ -182,6 +187,8 @@ __all__ = [
     "VERIFIER_TYPES",
     "VERIFIER_TYPE_ORDER",
     "AggregationBundleV1",
+    "AggregationError",
+    "AggregationInput",
     "CandidateRecordV1",
     "ClueContributionV1",
     "ClueIdentityV1",
@@ -311,6 +318,7 @@ __all__ = [
     "locked_execution_budget_profile_v1",
     "plan_execution",
     "plan_execution_v1",
+    "prepare",
     "structure_query_plan",
     "structure_query_plan_v1",
     "validate_query_plan_envelope_v1",
