@@ -1,0 +1,332 @@
+{
+  "schema": "aic-search-v2-phase2b-postrem-performance-evidence-manifest-v1",
+  "created_date": "2026-08-27",
+  "authorization": {
+    "path": "docs/Reports/AIC_SearchV2_Phase2B_PostRemediation_Semantic_PASS_Independent_Review_2026-08-27.md",
+    "sha": "adfa34a7d73790058b4ffb87964e771fa0cca601",
+    "descends_from_semantic_replay_docs_sha": "368e2e2c03f9e317ab2bd2f10f7b63f4f2c55726",
+    "docs_only_delta": true,
+    "review_verdict": "APPROVE",
+    "semantic_pass_independently_verified": true,
+    "performance_measurement_authorized": true,
+    "human_latency_policy_decision_ready": false,
+    "ready_for_phase_2b_runtime_go": false,
+    "phase3_implementation_authorized": false
+  },
+  "runtime": {
+    "head": "9b651aaac51d7ac09a19f55de5a8f88402a30ba5",
+    "worktree": "C:/Users/Admin/Code/AI Challenge-search-v2-postrem-performance-20260827T175632",
+    "detached": true,
+    "tracked_status": "CLEAN",
+    "non_doc_drift_to_authorization_checkpoint": false,
+    "query_authority": {
+      "blob": "38c3f34aaaf9c29ca5a53dee8e21ed2b84df3e75",
+      "sha256": "615331ba50d3172ab6a029141441a15bb4c5ba33b7733390b67a285cdb425563",
+      "exact": true
+    },
+    "english_authority": {
+      "blob": "84f7ebc6cca59a86d46aa14fb270227a404c6f69",
+      "sha256": "20eee212d55df3d968030eb17fcffa724051093dedbd452fe687062d0170245f",
+      "exact": true
+    }
+  },
+  "harness": {
+    "path": "C:/Users/Admin/AppData/Local/Temp/aic_search_v2_phase2b_governance_remeasure_20260827T121723/canonical_promotion_measure.py",
+    "sha256_before": "e4250ef9ac6fbeece7be1bf7cd2a186405c89bf8f9f923f934ae83b5489f7207",
+    "sha256_after": "e4250ef9ac6fbeece7be1bf7cd2a186405c89bf8f9f923f934ae83b5489f7207",
+    "bytes": 47467,
+    "lines": 1127,
+    "identity_match": true,
+    "unchanged_during_measurement": true
+  },
+  "locked_inputs": {
+    "manifest_path": "C:/Users/Admin/Code/AI Challenge-search-v2-phase0b-measurement/runs/search_v2_phase0b/20260825T1007_ec4bdb9/input_identity_manifest.json",
+    "manifest_sha256": "f603024b033aca77b905a55116b39b525c537b63d7500b5aa8cb01dc89481f46",
+    "recovery_root": "C:/Users/Admin/AppData/Local/Temp/aic_p2b_latency_gov_20260827/recovery",
+    "before_off_match_count": "881/881",
+    "before_on_match_count": "881/881",
+    "model_identity_match_count_before_off": "21/21",
+    "model_identity_match_count_before_on": "21/21",
+    "arm1_corpus_exact_before_both_modes": true,
+    "so400m_corpus_exact_before_both_modes": true,
+    "object_index_exact_before_both_modes": true,
+    "media_info_exact_before_both_modes": true,
+    "current_year_query_authority_exact_before_both_modes": true,
+    "near_match_substitution_used": false
+  },
+  "junctions": [
+    {
+      "path": "C:/Users/Admin/Code/AI Challenge-search-v2-postrem-performance-20260827T175632/data/aic_corpus",
+      "target": "C:/Users/Admin/AppData/Local/Temp/aic_p2b_latency_gov_20260827/recovery/data/aic_corpus",
+      "path_resolve_before_measurement": "C:/Users/Admin/AppData/Local/Temp/aic_p2b_latency_gov_20260827/recovery/data/aic_corpus",
+      "exists_and_exact_before_off": true,
+      "exists_and_exact_before_on": true
+    },
+    {
+      "path": "C:/Users/Admin/Code/AI Challenge-search-v2-postrem-performance-20260827T175632/data/aic_corpus_so400m_reshot",
+      "target": "C:/Users/Admin/AppData/Local/Temp/aic_p2b_latency_gov_20260827/recovery/data/aic_corpus_so400m_reshot",
+      "path_resolve_before_measurement": "C:/Users/Admin/AppData/Local/Temp/aic_p2b_latency_gov_20260827/recovery/data/aic_corpus_so400m_reshot",
+      "exists_and_exact_before_off": true,
+      "exists_and_exact_before_on": true
+    },
+    {
+      "path": "C:/Users/Admin/Code/AI Challenge-search-v2-postrem-performance-20260827T175632/data/media-info-aic25-b1",
+      "target": "C:/Users/Admin/AppData/Local/Temp/aic_p2b_latency_gov_20260827/recovery/data/media-info-aic25-b1",
+      "path_resolve_before_measurement": "C:/Users/Admin/AppData/Local/Temp/aic_p2b_latency_gov_20260827/recovery/data/media-info-aic25-b1",
+      "exists_and_exact_before_off": true,
+      "exists_and_exact_before_on": true
+    }
+  ],
+  "methodology": {
+    "arms": ["arm1", "arm2", "arm3"],
+    "clock": "time.perf_counter_ns",
+    "warmup_passes_per_mode": 1,
+    "measured_passes_per_mode": 3,
+    "measured_query_samples_per_mode": 75,
+    "percentile": "nearest-rank; no interpolation",
+    "p95_rank_for_75": 72,
+    "rss_pid": "same route process",
+    "rss_api": "psutil.Process(pid).memory_info().rss",
+    "rss_interval_ms": 50,
+    "retries": "none",
+    "exclusions": "none",
+    "source_order": "frozen 1..25",
+    "legacy_route_invocations_per_query": 1,
+    "query_type": "current-year frozen authority",
+    "q16": "TRAKE; n_events=3",
+    "request_timeout_injected": false,
+    "phase2a_deadlines_authoritative_when_on": true
+  },
+  "environment": {
+    "static_identity_match": true,
+    "configuration_match": true,
+    "no_deliberate_environment_tuning": true,
+    "common": {
+      "cpu": "Intel(R) Core(TM) Ultra 5 125H",
+      "physical_cores": 14,
+      "logical_cores": 18,
+      "ram_total_bytes": 33945935872,
+      "os": "Microsoft Windows 11 Home 10.0.26200 build 26200 64-bit",
+      "python": "3.14.2",
+      "python_executable": "C:/Users/Admin/Code/AI Challenge/.venv/Scripts/python.exe",
+      "packages": {
+        "torch": "2.12.0",
+        "transformers": "5.14.1",
+        "numpy": "2.4.5",
+        "open-clip-torch": "3.3.0",
+        "psutil": "7.2.2"
+      },
+      "environment_variables": {
+        "HF_HOME": "D:/hf-cache",
+        "HF_HUB_OFFLINE": "<UNSET>",
+        "TRANSFORMERS_OFFLINE": "<UNSET>",
+        "OMP_NUM_THREADS": "<UNSET>",
+        "MKL_NUM_THREADS": "<UNSET>",
+        "PYTHONHASHSEED": "<UNSET>",
+        "CUDA_VISIBLE_DEVICES": "<UNSET>"
+      },
+      "power_plan": "Balanced; 381b4222-f694-41f0-9685-ff5bb260df2e",
+      "ac_power": true,
+      "battery_percent": 100
+    },
+    "before_off": {
+      "capture_sha256": "bf2df947892a469b98c0365b2f21065af6087cdf31c9d6de73609d95920fbde9",
+      "ram_available_bytes": 12785971200,
+      "process_count": 362,
+      "cpu_frequency_mhz_observed": 1200.0
+    },
+    "before_on": {
+      "capture_sha256": "9876b762eb1225010bf0fe9fb6165e497c2a3567ea22a65a2d4a6d8c51f8ac5b",
+      "ram_available_bytes": 12957814784,
+      "process_count": 353,
+      "cpu_frequency_mhz_observed": 1200.0
+    }
+  },
+  "execution": {
+    "evidence_root": "C:/Users/Admin/AppData/Local/Temp/aic_search_v2_phase2b_postrem_performance_20260827T175825",
+    "off_started_at": "2026-08-27T17:59:07.6864567+07:00",
+    "off_ended_at": "2026-08-27T18:04:34.1050410+07:00",
+    "on_started_at": "2026-08-27T18:05:54.7963212+07:00",
+    "on_ended_at": "2026-08-27T18:14:43.8047264+07:00",
+    "off_to_on_gap_seconds": 80.6912802,
+    "off_exit_code": 0,
+    "on_exit_code": 0,
+    "fresh_off_warmup_used_by_on": true,
+    "pre_execution_launch_rejection": {
+      "root": "C:/Users/Admin/AppData/Local/Temp/aic_search_v2_phase2b_postrem_performance_20260827T175632",
+      "reason": "unchanged harness refused pre-created mode directory before route import or any query",
+      "official_samples": 0,
+      "preserved_without_reuse_or_cleanup": true
+    }
+  },
+  "off": {
+    "sample_count": 75,
+    "mean_ms": 2437.1120346666667,
+    "median_ms": 2148.4309,
+    "p50_ms": 2148.4309,
+    "p95_ms": 5621.9167,
+    "max_ms": 9013.2861,
+    "min_ms": 718.8706,
+    "peak_measured_warm_rss_bytes": 4892635136,
+    "peak_measured_warm_rss_mib": 4665.98046875,
+    "measured_rss_sample_count": 2934,
+    "timing_summary_recompute_match": true,
+    "rss_summary_recompute_match": true,
+    "warmup_semantic_gate": "PASS",
+    "measured_pass_validations": ["PASS", "PASS", "PASS"]
+  },
+  "on": {
+    "sample_count": 75,
+    "mean_ms": 4833.015310666667,
+    "median_ms": 4142.6774,
+    "p50_ms": 4142.6774,
+    "p95_ms": 11254.941,
+    "max_ms": 14079.0409,
+    "min_ms": 936.0845,
+    "peak_measured_warm_rss_bytes": 5144039424,
+    "peak_measured_warm_rss_mib": 4905.73828125,
+    "measured_rss_sample_count": 5676,
+    "timing_summary_recompute_match": true,
+    "rss_summary_recompute_match": true,
+    "warmup_semantic_gate": "PASS",
+    "measured_pass_validations": ["PASS", "PASS", "PASS"]
+  },
+  "same_environment_comparison": {
+    "on_minus_off_mean_ms": 2395.903276,
+    "on_minus_off_p50_ms": 1994.2465,
+    "on_minus_off_p95_ms": 5633.0243,
+    "on_minus_off_max_ms": 5065.7548,
+    "on_to_off_mean_ratio": 1.9830911512969067,
+    "on_to_off_p50_ratio": 1.9282339497165117,
+    "on_to_off_p95_ratio": 2.001975767446003,
+    "on_minus_off_peak_rss_mib": 239.7578125
+  },
+  "frozen_gates": {
+    "latency_ceiling_ms": 2812.0,
+    "latency_margin_ms": -8442.941,
+    "latency_gate": "FAIL",
+    "rss_ceiling_mib": 4891,
+    "rss_ceiling_bytes": 5128585216,
+    "rss_margin_mib": -14.73828125,
+    "rss_gate": "FAIL"
+  },
+  "semantic_validity": {
+    "status": "PASS",
+    "off_rows": 25,
+    "off_sidecars": 0,
+    "off_native_requests": 0,
+    "on_rows": 25,
+    "on_clues": 41,
+    "p1b_mismatch": 0,
+    "p1c_mismatch": 0,
+    "p2a_mismatch": 0,
+    "authority_failure": 0,
+    "q16_status": "complete",
+    "q16_clues": 3,
+    "q16_n_events": 3,
+    "q17_ocr": 1,
+    "q12_ocr": 0,
+    "accounting_mismatch": 0,
+    "false_complete": 0,
+    "production_order_mismatch": 0,
+    "production_identity_mismatch": 0,
+    "candidate_invariant_failure": 0,
+    "evidence_lineage_failure": 0,
+    "visual_contract_failure": 0,
+    "phase3_fusion": 0,
+    "early_modality_intersection": 0,
+    "asr_runtime_calls": 0
+  },
+  "known_p2_findings": {
+    "f1": {
+      "arm1_authorized_provenance_count": 41,
+      "arm2_authorized_provenance_count": 41,
+      "arm1_original_vi_count": 0,
+      "arm2_original_vi_count": 0,
+      "arm3_original_vi_count": 41,
+      "ocr_b_original_vi_ocr_count": 7,
+      "case_correct_provenance_audit": "PASS"
+    },
+    "f2": {
+      "status_counts": {"complete": 24, "partial": 1},
+      "partial_query_ids": ["query-p1-22-kis"],
+      "stop_reason_counts": {
+        "ASR_EXECUTION_UNAVAILABLE": 1,
+        "ASR_REQUESTED_UNAVAILABLE": 1
+      },
+      "q22_status": "partial",
+      "q22_stop_reasons": ["ASR_EXECUTION_UNAVAILABLE", "ASR_REQUESTED_UNAVAILABLE"],
+      "q22_authority_conformant": true
+    },
+    "f3": {
+      "q16_warnings": ["TRAKE runs one tower, not a fusion: ran arm2 (the measured TRAKE arm) rather than the 3-arm profile arm1, arm2, arm3"],
+      "warning_byte_identical_off_on": true,
+      "production_order_identity_match": true,
+      "production_identity_sha256": "8de42852833bb0efb338dccc5a747540b1e28723fe994594f83e76b63a303132"
+    },
+    "disposition": "DEFERRED_NON_BLOCKING_HARNESS_OR_REPORT_HYGIENE"
+  },
+  "raw_artifacts": {
+    "off": {
+      "summary.json": "0e61baa471680434faf3fad99eff9517772ddf21815a74765eb6bacc30dc124d",
+      "semantic_gate.json": "7f8962a1af971848880b8994839a1eb32ec8607e6690f817759c6274c3ba63cd",
+      "warmup_replay.jsonl": "576d1115a90939a501ccd702cbb73d1388a88107b5b0235a89582859a4e87b98",
+      "measured_timings.jsonl": "d9c3b0e49a060cff43c0c021242f41512bb86a4a211a1b8a0ae84905ef9a523b",
+      "rss_samples.jsonl": "08b9424769036768bbcfbf67e80083cf21086d01ecb32de71f98bc85af6633fe"
+    },
+    "on": {
+      "summary.json": "f958a511ec26c5806e8d9f3a5beaabb72ec074d04b91def80365a5dc0303f414",
+      "semantic_gate.json": "6476483c5280db1410f0d7c4e131c30e71bf249608d1650cf23c3d59c4bf8451",
+      "warmup_replay.jsonl": "f945d9ea81b97b389d0b3237c8c523184951ee6e384e8cbe844e24a70e552ffc",
+      "measured_timings.jsonl": "a13d27113cd313c4d1bd607db42c47d94aadacd8313491a58a391da0b456d7bb",
+      "rss_samples.jsonl": "f567625ffba3c79093ccab63f188ab14ade68718b01adc0220de9cd26f9b3ee0"
+    },
+    "independent_recomputation_sha256": "02dce6fb1b00e436e2bdbc324b7294c7b307e766637a2e66d9ae81a9e8dc865c"
+  },
+  "primary_safety": {
+    "before": "c4b2b760c64665421ee810f3e7f4b62b267d923c962f2b0ffcb617edf2813bea",
+    "after_off": "c4b2b760c64665421ee810f3e7f4b62b267d923c962f2b0ffcb617edf2813bea",
+    "after_on": "c4b2b760c64665421ee810f3e7f4b62b267d923c962f2b0ffcb617edf2813bea",
+    "record_count": 9216,
+    "racy_count": 0,
+    "git_stderr_bytes": 0,
+    "all_equal_through_after_on": true,
+    "primary_content_written": false
+  },
+  "post_run_safety_observation": {
+    "observed_after_valid_on_completion": true,
+    "recovery_files_present": "874/881",
+    "missing_count": 7,
+    "missing": [
+      "data/aic_corpus/features.npy",
+      "data/aic_corpus/rows.jsonl",
+      "data/aic_corpus/meta.json",
+      "data/aic_corpus/objects.jsonl",
+      "data/aic_corpus_so400m_reshot/features.npy",
+      "data/aic_corpus_so400m_reshot/rows.jsonl",
+      "data/aic_corpus_so400m_reshot/meta.json"
+    ],
+    "deletion_or_cleanup_command_issued_by_measurement_engineer": false,
+    "cause": "UNDETERMINED",
+    "restoration_or_cleanup_performed": false,
+    "independent_review_required": true
+  },
+  "state": {
+    "performance_remeasurement_complete": true,
+    "performance_evidence_independently_verified": false,
+    "human_latency_policy_decision_ready": false,
+    "latency_ceiling_changed": false,
+    "rss_ceiling_changed": false,
+    "precompute_implemented": false,
+    "ready_for_phase_2b_runtime_go": false,
+    "phase3_implementation_authorized": false,
+    "production_code_changed": false,
+    "test_code_changed": false,
+    "fixtures_changed": false,
+    "authorities_changed": false,
+    "canonical_harness_changed": false,
+    "pushed": false,
+    "merged": false,
+    "next_action": "INDEPENDENT_REVIEW_OF_POST_REMEDIATION_PERFORMANCE_EVIDENCE"
+  }
+}
