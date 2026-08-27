@@ -4,7 +4,7 @@
 > This document summarizes current state but does not override exact code,
 > pinned Git SHAs, frozen fixture hashes, approved authority, or test evidence.
 
-Last updated: `2026-08-27` — Phase 2B bounded performance remediation INDEPENDENTLY VERIFIED (persistent native workers + request-local exact embedding reuse); the RSS leak mechanism is independently confirmed fixed but the official RSS promotion gate was NOT re-run (locked corpus unavailable), the ON P95 latency finding remains open and needs an architecture decision; runtime GO remains blocked
+Last updated: `2026-08-27` — Phase 2B bounded performance remediation INDEPENDENTLY VERIFIED (persistent native workers + request-local exact embedding reuse); the RSS leak mechanism is independently confirmed fixed but the official RSS promotion gate was NOT re-run (locked corpus unavailable); the ON P95 latency architecture decision is now RECORDED and recommends an import-time precomputed per-clue embedding authority (projected P95 `2230.9 ms`, margin `+581.1 ms`, no ceiling/model/index change) but is NOT authorized for implementation and requires human decisions OD-1/OD-2; runtime GO remains blocked
 
 ## Authority hierarchy
 
@@ -2082,3 +2082,82 @@ fresh Windows worktree checks fixtures out as CRLF and breaks three byte-identit
 tests (pre-existing, not caused by A+B); `queued_task_count` docstring is slightly
 more absolute than the structure; concurrent identical-text encodes inside one
 request all miss (correct but a missed reuse opportunity).
+
+## Phase 2B latency architecture decision — 2026-08-27
+
+Survey, measurement and architecture decision only, from base
+`22cc4309d1e120e95f160959fde6e35f5d5f0377` in a dedicated analysis worktree. No
+production code, test code, defaults, ceilings or locked runtime data changed.
+Decision record: `docs/Plans/AIC_SearchV2_Phase2B_Latency_Architecture_Decision_2026-08-27.md`.
+
+The P95 budget was reconstructed from official telemetry plus shape-faithful
+component probes. The Search V2 increment at P95 is `2603.2306 ms` over an
+irreducible legacy floor of `1637.6527 ms`; the sidecar so400m text encode is
+`77.2%` of it, vector search `9.7%`, post-search `1.7%`, materialization and
+serialization `0.15%`. Solving the official P50 and P95 telemetry against measured
+per-channel retrieval cost (`34.17 ms` so400m, `29.07 ms` CLIP) puts the so400m
+unit cost at `325-332 ms`, at the top of the accepted `221-344 ms` band.
+
+Every tower-preserving optimization was measured and fails: dynamic int8 gives
+`1.782x` per-tensor / `1.286x` per-channel with mean cosine `0.8736` / `0.8708`
+against fp32; bfloat16 is `17x slower`; `torch.compile` cannot build on this
+platform. A tower change needs `3.59x` at the ceiling and `4.94x` with a 150 ms
+margin, and any different model needs a full 177,321-frame index rebuild because
+the text tower must stay in the corpus embedding space. Legacy/sidecar physical
+unification is already exhausted by fix B: the remaining texts genuinely differ.
+
+```text
+RECOMMENDED_ARCHITECTURE=IMPORT_TIME_PRECOMPUTED_PER_CLUE_EMBEDDING_AUTHORITY
+RECOMMENDED_ARCHITECTURE_FIRST_QUERY_P95_PROJECTION_MS=2230.9
+P95_PROJECTED_MARGIN_MS=581.1
+PRECOMPUTE_BREAK_EVEN_UNIT_COST_MS=233.15
+INDEX_REBUILD_REQUIRED=false
+MODEL_CHANGE_REQUIRED=false
+PERFORMANCE_CEILING_CHANGE_REQUIRED=false
+PRECOMPUTE_METHODOLOGY_CHANGE_REQUIRED=true
+CEILING_REDERIVATION_TECHNICALLY_JUSTIFIABLE=true
+CEILING_REDERIVATION_GOVERNANCE_REQUIRED=true
+IMPLEMENTATION_TASK_COUNT=9
+BLOCKER_COUNT=0
+P0_COUNT=0
+P1_COUNT=1
+P2_COUNT=2
+OPEN_DECISIONS=7
+ARCHITECTURE_DECISION_READY=true
+IMPLEMENTATION_AUTHORIZED=false
+PRODUCTION_CODE_CHANGED=false
+TEST_CODE_CHANGED=false
+CEILINGS_CHANGED=false
+LOCKED_DATA_REPOPULATED=false
+PUSHED=false
+MERGED=false
+CURRENT_ACTIVE_PHASE=PHASE_2B_LATENCY_ARCHITECTURE_DECISION
+NEXT_ACTION=HUMAN_DECIDE_OD1_OD2_THEN_AUTHORIZE_IMPLEMENTATION
+```
+
+The recommendation reaches the locked `2812 ms` ceiling without changing it, without
+changing the model, index, top-K, clue set, evidence, K=4 zero-wait contract or the
+OFF path. It does **not** make the system faster: it moves ~2010 ms of P95 encode
+work from the search call into the existing workspace import step, which is a real
+and separate operator action (`POST /workspace/{id}/import` → human review →
+`POST /workspace/{id}/query/{id}/search`). It therefore gives no benefit in the
+paste-then-search-immediately path, and it must not be promoted under the current
+methodology: preparation cost and the zero-gap case have to be measured and
+published (OD-2). Feasibility rests on the per-clue encoder inputs being derivable
+before Search — the Phase 1B/1C/2A planner is pure/offline and the per-clue English
+is a human-locked artifact with `41/41` current-year bindings resolved and zero
+fallback use.
+
+A new P2 was recorded: the locked ceiling's reference environment is not reproduced
+by the promotion harness. Phase 0B OFF P95 was `2556.1643 ms` (ceiling = OFF x 1.100)
+while the promotion rerun OFF P95 was `1637.6527 ms` (ceiling = OFF x 1.717). This
+does not excuse the failure — the promotion machine was faster — but OFF and ON must
+be captured in the same session and both readings restated at promotion.
+
+Locked runtime data remains unavailable (`data/aic_corpus`,
+`data/aic_corpus_so400m_reshot`, `data/media-info-aic25-b1` all empty) and the
+retained so400m copy is still not digest-equivalent (`features_sha256` matches,
+`rows_sha256` does not). Nothing was repopulated or substituted. The pinned so400m
+weights were recomputed and match `ARM2_ARM3_MODEL_WEIGHT_SHA256`
+`9f4f4a49f908ef0c979bce8ff5a5c0e88882dc6c5dc4304387cbbd152558e2c2`, so the tower
+needed to produce the recommended artifact is verified present.
