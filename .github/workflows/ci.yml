@@ -46,8 +46,13 @@ jobs:
         # (not opencv-python: no libGL on this runner) backs the frame-exact
         # gate — without it, test_aic_frame_probe.py and test_aic_filmstrip.py
         # hit `pytest.importorskip("cv2")` and silently SKIP, leaving the
-        # decode/parity path with no CI coverage at all.
-        run: pip install pytest numpy opencv-python-headless fastapi pydantic pydantic-settings python-dotenv httpx
+        # decode/parity path with no CI coverage at all. huggingface_hub is
+        # pure-Python (it does not pull torch) and is imported by the per-clue
+        # English authority's pinned-fallback path; the test monkeypatches
+        # snapshot_download, so the module only has to be importable — without
+        # it test_pinned_fallback_snapshot_lookup_is_exact_revision_and_local_only
+        # errors out instead of covering the exact-revision/local-only contract.
+        run: pip install pytest numpy opencv-python-headless fastapi pydantic pydantic-settings python-dotenv httpx huggingface_hub
 
       - name: Run AIC + submission-guard tests
         run: pytest tests/test_aic_*.py tests/test_submission_path_guard.py -q
