@@ -1,6 +1,6 @@
 # Handoff — máy 24 GB
 
-**Cập nhật:** 2026-08-27
+**Cập nhật:** 2026-08-28
 
 ```text
 HANDOFF_STATUS=NOT_YET_RELEASED
@@ -8,6 +8,10 @@ CURRENT_OWNER_MACHINE=32GB
 SHARED_DEVELOPMENT_BRANCH=phase2-plus
 STABLE_BRANCH=develop
 PARALLEL_WRITERS_ALLOWED=false
+CURRENT_PHASE=PHASE_2B_5_INTERFACE_LOCK
+PHASE2B_RUNTIME_GO=true
+PHASE2B_5_AUTHORIZED=false
+PHASE3_AUTHORIZED=false
 ```
 
 **Chưa bàn giao.** Máy 32 GB đang giữ quyền ghi. Máy 24 GB đọc file này để biết
@@ -50,7 +54,7 @@ hỏi**, đừng tự merge/rebase.
 
 Xem [`NEXT_TASK.md`](NEXT_TASK.md).
 
-Hiện tại:
+Final Functional Review đã `PASS` và Phase 2B có Runtime GO. Hiện tại:
 
 ```text
 NEXT_TASK=WAIT_FOR_PHASE2B_5_INTERFACE_LOCK

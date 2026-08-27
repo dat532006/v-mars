@@ -3,6 +3,10 @@
 ```text
 HANDOFF_STATUS=NOT_YET_RELEASED
 NEXT_TASK=WAIT_FOR_PHASE2B_5_INTERFACE_LOCK
+CURRENT_PHASE=PHASE_2B_5_INTERFACE_LOCK
+PHASE2B_RUNTIME_GO=true
+PHASE2B_5_AUTHORIZED=false
+PHASE3_AUTHORIZED=false
 ```
 
 ## Hiện tại: chờ
@@ -16,8 +20,8 @@ chốt. Bắt đầu trước khi interface được khoá là chắc chắn ph�
 ## Trình tự phải đi qua trước
 
 ```text
-1. Phase 2B Final Functional Review (Accuracy-First)   <- đang chờ, máy 32 GB
-2. Runtime GO                                          <- chưa có
+1. Phase 2B Final Functional Review (Accuracy-First)   <- PASS
+2. Runtime GO                                          <- true tại 5090a74...
 3. Phase 2B.5 Interface Lock                           <- chưa bắt đầu
 4. Chia làn theo máy                                   <- mở khoá việc của 24 GB
 ```

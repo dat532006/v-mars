@@ -1,6 +1,6 @@
 # CURRENT WORKING STATE — AIC Search V2
 
-**Cập nhật:** 2026-08-27
+**Cập nhật:** 2026-08-28
 
 Bản ngắn, đọc trong 2 phút. Chi tiết lịch sử từng phase nằm ở
 [`docs/Plans/AIC_SearchV2_Working_State.md`](../AIC_SearchV2_Working_State.md)
@@ -17,6 +17,7 @@ ACTIVE_DEVELOPMENT_BRANCH=phase2-plus
 NORMAL_WORKDIR=C:/Users/Admin/Code/AI Challenge
 PHASE2_PLUS_BASE=303ef056a5aa8b1b74074a9ec059a238b8b4327a
 CURRENT_OWNER_MACHINE=32GB
+CURRENT_PHASE=PHASE_2B_5_INTERFACE_LOCK
 ```
 
 `develop` là nhánh ổn định, chỉ để đối chiếu. **Mọi công việc Phase 2 trở đi
@@ -33,6 +34,9 @@ Phase1=DONE
 Phase2A=DONE
 Phase2B_IMPLEMENTATION=DONE
 PHASE2B_SEMANTIC_VALIDATION=PASS
+PHASE2B_FINAL_FUNCTIONAL_REVIEW=PASS
+PHASE2B_RUNTIME_GO=true
+PHASE2B_RUNTIME_GO_SHA=5090a74eddf46f80b7de601f13e314da4a6c22dd
 DURABLE_AUTHORITY_ARCHIVE=DONE
 RECOVERY=881/881
 MODEL_IDENTITY=21/21
@@ -65,30 +69,25 @@ Chi tiết và lý do:
 ## Cái gì chưa xong
 
 ```text
-PHASE2B_RUNTIME_GO=NOT_YET
 PHASE2B_5=NOT_STARTED
 PHASE3=NOT_STARTED
 ```
 
-Phase 2B đã trượt promotion hai lần **chỉ vì** latency/RSS vượt trần cũ, trong
-khi phần semantic/correctness đã `PASS`. Hai trần đó nay đã nghỉ hưu, nên
-Phase 2B **không còn bị chặn vì lý do hiệu năng** — nhưng vẫn **chưa có GO**, vì
-chưa ai chạy vòng review chức năng cuối theo tiêu chí Accuracy-First.
+Final Functional Review tại exact runtime/code SHA `5090a74...` đã independently
+`PASS`; Phase 2B có Runtime GO theo policy Accuracy-First. Kết quả này **không**
+tự cấp phép bắt đầu Phase 2B.5 hoặc Phase 3.
 
 ---
 
 ## Bước tiếp theo
 
 ```text
-NEXT_ACTION=PHASE_2B_FINAL_FUNCTIONAL_REVIEW_ACCURACY_FIRST
+NEXT_ACTION=PHASE_2B_5_INTERFACE_LOCK
 ```
 
-Nội dung vòng review đó (chưa được cấp phép bắt đầu trong phiên này): xem xét
-Phase 2B theo đúng thứ tự ưu tiên Accuracy-First — recall, định vị video/frame,
-semantic correctness, provenance, ổn định vận hành — và chỉ khi đó mới quyết
-định Runtime GO.
-
-Sau GO mới tới `Phase 2B.5 Interface Lock`, rồi mới tới việc chia làn theo máy.
+`Phase 2B.5 Interface Lock` là gate kế tiếp nhưng vẫn `NOT_STARTED` và chưa được
+cấp phép triển khai trong phiên review. Chỉ sau khi interface được human-lock
+mới tới việc chia làn theo máy.
 
 ---
 

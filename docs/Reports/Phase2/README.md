@@ -43,6 +43,7 @@ remediation → review lại, lặp cho tới khi gate đóng.
 | 26 | 2026-08-27 | Fix | [Phase 2B Recovery-File Disappearance — Filesystem Safety Forensics](Fix/AIC_SearchV2_Phase2B_Recovery_File_Disappearance_Forensics_2026-08-27.md) | Forensics thuần đọc; không khôi phục/xoá/di chuyển bất cứ thứ gì |
 | 27 | 2026-08-27 | Fix | [Phase 2B Durable Authority Preservation và Recovery Restore](Fix/AIC_SearchV2_Phase2B_Durable_Authority_Preservation_and_Recovery_2026-08-27.md) | **DURABLE ARCHIVE VERIFIED — RECOVERY RESTORED TO EXACT 881/881**; model 21/21; source giữ nguyên |
 | 28 | 2026-08-27 | Fix | [Phase 2B Pre-GO Consolidation](Fix/AIC_SearchV2_Phase2B_PreGO_Consolidation_2026-08-27.md) | Tạo nhánh `phase2-plus`, kiểm kê 12 report untracked, audit commit orphan `33a49c5d` (`INTEGRATION_REQUIRED=false`), ban hành chính sách Accuracy-First. **Không** cấp Runtime GO |
+| 29 | 2026-08-28 | Review | [Phase 2B Final Functional Review — Accuracy-First](Review/AIC_SearchV2_Phase2B_Final_Functional_Review_Accuracy_First_2026-08-28.md) | **PASS — PHASE2B_RUNTIME_GO=true** tại runtime/code SHA `5090a74...`; Phase 2B.5/Phase 3 chưa được cấp phép, 24 GB chưa release |
 
 ## Đọc nhanh nếu chỉ có 10 phút
 
@@ -52,11 +53,12 @@ remediation → review lại, lặp cho tới khi gate đóng.
 4. Mục **26** cho rủi ro filesystem đang treo quanh evidence authority, rồi mục
    **27** cho cách nó được xử lý: bảy file bị Storage Sense xóa đã được khôi phục
    exact và có thêm một bản durable ngoài Recycle Bin.
+5. Mục **29** là final functional verdict hiện hành theo policy Accuracy-First.
 
 ## Lưu ý
 
-- Chưa có Runtime GO cho Phase 2B tại thời điểm báo cáo cuối cùng trong bảng.
-  Không báo cáo nào ở đây cấp quyền bắt đầu Phase 3.
+- Runtime GO đã được cấp ở mục **29** tại exact reviewed runtime/code SHA
+  `5090a74...`. Kết quả đó không cấp quyền bắt đầu Phase 2B.5 hoặc Phase 3.
 - **Mục 15 và 16 đọc theo chính sách mới.** Hai lần `PROMOTION_STATUS=FAILED` ở
   mục 15 là do ON P95 latency và ON peak RSS vượt trần Phase 0B. Từ 2026-08-27,
   hai trần đó đã `RETIRED` theo

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated": "2026-08-27",
+  "updated": "2026-08-28",
   "handoff_status": "NOT_YET_RELEASED",
   "current_owner_machine": "32GB",
   "receiving_machine": "24GB",
@@ -9,13 +9,17 @@
   "parallel_writers_allowed": false,
   "normal_workdir": "C:/Users/Admin/Code/AI Challenge",
   "phase2_plus_base_sha": "303ef056a5aa8b1b74074a9ec059a238b8b4327a",
+  "current_phase": "PHASE_2B_5_INTERFACE_LOCK",
+  "phase2b_final_functional_review": "PASS",
+  "phase2b_runtime_go": true,
+  "phase2b_runtime_go_sha": "5090a74eddf46f80b7de601f13e314da4a6c22dd",
+  "phase2b_5_authorized": false,
+  "phase3_authorized": false,
   "handoff_sha": null,
   "handoff_sha_note": "Null until the 32GB machine actually releases the branch. The releasing machine writes its exact pushed HEAD here.",
   "next_task": "WAIT_FOR_PHASE2B_5_INTERFACE_LOCK",
   "next_task_authorized": false,
   "blocking_sequence": [
-    "PHASE_2B_FINAL_FUNCTIONAL_REVIEW_ACCURACY_FIRST",
-    "RUNTIME_GO",
     "PHASE_2B_5_INTERFACE_LOCK",
     "MACHINE_LANE_SPLIT"
   ],
@@ -32,7 +36,7 @@
     "PYTHONUTF8=1 pytest tests/test_aic_*.py tests/test_submission_path_guard.py -q"
   ],
   "known_test_baseline": {
-    "at_sha": "303ef056a5aa8b1b74074a9ec059a238b8b4327a",
+    "at_sha": "5090a74eddf46f80b7de601f13e314da4a6c22dd",
     "passed": 1660,
     "skipped": 3,
     "exit_code": 0
