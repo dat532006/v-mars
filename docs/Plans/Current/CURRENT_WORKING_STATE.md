@@ -17,7 +17,7 @@ ACTIVE_DEVELOPMENT_BRANCH=phase2-plus
 NORMAL_WORKDIR=C:/Users/Admin/Code/AI Challenge
 PHASE2_PLUS_BASE=303ef056a5aa8b1b74074a9ec059a238b8b4327a
 CURRENT_OWNER_MACHINE=32GB
-CURRENT_PHASE=PHASE_2B_5_INTERFACE_LOCK
+CURRENT_PHASE=PHASE_3_PLUS_DETAILED_PLANNING
 ```
 
 `develop` là nhánh ổn định, chỉ để đối chiếu. **Mọi công việc Phase 2 trở đi
@@ -37,6 +37,9 @@ PHASE2B_SEMANTIC_VALIDATION=PASS
 PHASE2B_FINAL_FUNCTIONAL_REVIEW=PASS
 PHASE2B_RUNTIME_GO=true
 PHASE2B_RUNTIME_GO_SHA=5090a74eddf46f80b7de601f13e314da4a6c22dd
+PHASE2B_5_INTERFACE_LOCK=PASS
+PHASE2B_5_INTERFACE_VERSION=search-v2-interface-lock-v1
+PHASE2B_5_INTERFACE_SCHEMA_VERSION=1
 DURABLE_AUTHORITY_ARCHIVE=DONE
 RECOVERY=881/881
 MODEL_IDENTITY=21/21
@@ -69,25 +72,34 @@ Chi tiết và lý do:
 ## Cái gì chưa xong
 
 ```text
-PHASE2B_5=NOT_STARTED
 PHASE3=NOT_STARTED
+PHASE3_AUTHORIZED=false
+HANDOFF_24GB_RELEASED=false
 ```
 
 Final Functional Review tại exact runtime/code SHA `5090a74...` đã independently
-`PASS`; Phase 2B có Runtime GO theo policy Accuracy-First. Kết quả này **không**
-tự cấp phép bắt đầu Phase 2B.5 hoặc Phase 3.
+`PASS`; Phase 2B có Runtime GO theo policy Accuracy-First.
+
+`Phase 2B.5 Interface Lock` đã `PASS`: contract cross-phase được đóng băng ở
+`backend/aic/search_v2/interfaces.py`, có 59 test C01–C18 trong
+`tests/test_aic_search_v2_interfaces.py`. Thay đổi là additive và
+behavior-neutral — không file production nào của Phase 2A/2B bị sửa. Kết quả này
+**không** tự cấp phép bắt đầu Phase 3.
+
+Chi tiết:
+[`AIC_SearchV2_Phase2B5_Interface_Lock_V1_2026-08-28.md`](AIC_SearchV2_Phase2B5_Interface_Lock_V1_2026-08-28.md).
 
 ---
 
 ## Bước tiếp theo
 
 ```text
-NEXT_ACTION=PHASE_2B_5_INTERFACE_LOCK
+NEXT_ACTION=FULL_PHASE3_PLUS_DETAILED_IMPLEMENTATION_PLAN_AND_32GB_24GB_TASK_DIVISION
 ```
 
-`Phase 2B.5 Interface Lock` là gate kế tiếp nhưng vẫn `NOT_STARTED` và chưa được
-cấp phép triển khai trong phiên review. Chỉ sau khi interface được human-lock
-mới tới việc chia làn theo máy.
+Interface đã khoá, nên bước kế tiếp là **kế hoạch chi tiết Phase 3+ kèm chia làn
+32 GB / 24 GB**: quyết tasks, dependency, máy sở hữu, thứ tự thực thi và các
+checkpoint bàn giao. Không bắt đầu implement Phase 3 trước khi có kế hoạch đó.
 
 ---
 
@@ -96,7 +108,8 @@ mới tới việc chia làn theo máy.
 ```text
 CURRENT_OWNER_MACHINE=32GB
 PARALLEL_WRITERS_ALLOWED=false
-HANDOFF_STATUS=NOT_YET_RELEASED
+HANDOFF_STATUS=WAITING_FOR_PHASE3_PLUS_DETAILED_PLAN
+HANDOFF_24GB_RELEASED=false
 ```
 
 Máy 32 GB đang giữ quyền ghi/push `phase2-plus`. Máy 24 GB **chưa** được bàn

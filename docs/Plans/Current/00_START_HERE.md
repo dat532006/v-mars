@@ -5,9 +5,10 @@ Bạn là một agent/người vừa vào dự án AIC Search V2. Đọc file n�
 ```text
 ACTIVE_BRANCH=phase2-plus
 STABLE_BRANCH=develop
-CURRENT_PHASE=PHASE_2B_5_INTERFACE_LOCK
+CURRENT_PHASE=PHASE_3_PLUS_DETAILED_PLANNING
 PHASE2B_RUNTIME_GO=true
-PHASE2B_5_AUTHORIZED=false
+PHASE2B_5_INTERFACE_LOCK=PASS
+PHASE2B_5_INTERFACE_VERSION=search-v2-interface-lock-v1
 PHASE3_AUTHORIZED=false
 DO_NOT_CREATE_PHASE_BRANCHES=true
 DO_NOT_READ_ALL_HISTORICAL_REPORTS_FIRST=true
@@ -17,13 +18,20 @@ DO_NOT_READ_ALL_HISTORICAL_REPORTS_FIRST=true
 
 1. [`CURRENT_WORKING_STATE.md`](CURRENT_WORKING_STATE.md)
    — đang ở đâu, xong gì, làm gì tiếp, máy nào đang giữ quyền ghi.
-2. [`docs/Plans/AIC_SearchV2_Implementation_Plan_REVIEWED_2026-08-24.md`](../AIC_SearchV2_Implementation_Plan_REVIEWED_2026-08-24.md)
+2. [`AIC_SearchV2_Phase2B5_Interface_Lock_V1_2026-08-28.md`](AIC_SearchV2_Phase2B5_Interface_Lock_V1_2026-08-28.md)
+   — contract cross-phase đã đóng băng. **Bắt buộc đọc trước khi lập kế hoạch
+   Phase 3+**: nó quyết định dữ liệu đi qua mỗi ranh giới nghĩa là gì.
+3. [`docs/Plans/AIC_SearchV2_Implementation_Plan_REVIEWED_2026-08-24.md`](../AIC_SearchV2_Implementation_Plan_REVIEWED_2026-08-24.md)
    — master plan Search V2 hiện hành.
-3. [`AIC_SearchV2_Accuracy_First_Runtime_Policy_2026-08-27.md`](AIC_SearchV2_Accuracy_First_Runtime_Policy_2026-08-27.md)
+4. [`AIC_SearchV2_Accuracy_First_Runtime_Policy_2026-08-27.md`](AIC_SearchV2_Accuracy_First_Runtime_Policy_2026-08-27.md)
    — độ chính xác ưu tiên hơn latency; trần 2812 ms và 4891 MiB đã **RETIRED**.
-4. **Chỉ khi đang ở máy 24 GB:** [`docs/Handoff/24GB/`](../../Handoff/24GB/README.md).
+5. **Chỉ khi đang ở máy 24 GB:** [`docs/Handoff/24GB/`](../../Handoff/24GB/README.md).
 
-Bốn file đó là đủ để bắt đầu làm việc.
+Bốn file đầu là đủ để bắt đầu lập kế hoạch Phase 3+.
+
+Contract máy đọc được nằm ở `backend/aic/search_v2/interfaces.py`; test ép nằm ở
+`tests/test_aic_search_v2_interfaces.py`. Phase 3+ phải đọc `RetrievalBundleV1`
+chứ không thò tay vào internal state của Phase 2B.
 
 ## Đừng làm những việc sau
 

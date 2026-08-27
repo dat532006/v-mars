@@ -1,33 +1,42 @@
 # NEXT TASK — máy 24 GB
 
 ```text
-HANDOFF_STATUS=NOT_YET_RELEASED
-NEXT_TASK=WAIT_FOR_PHASE2B_5_INTERFACE_LOCK
-CURRENT_PHASE=PHASE_2B_5_INTERFACE_LOCK
+HANDOFF_STATUS=WAITING_FOR_PHASE3_PLUS_DETAILED_PLAN
+INTERFACE_LOCK_STATUS=PASS
+INTERFACE_VERSION=search-v2-interface-lock-v1
+ACTIVE_BRANCH=phase2-plus
+NEXT_TASK=WAIT_FOR_EXPLICIT_24GB_TASK_ASSIGNMENT_FROM_PHASE3_PLUS_DETAILED_PLAN
+CURRENT_PHASE=PHASE_3_PLUS_DETAILED_PLANNING
 PHASE2B_RUNTIME_GO=true
-PHASE2B_5_AUTHORIZED=false
 PHASE3_AUTHORIZED=false
+HANDOFF_24GB_RELEASED=false
 ```
 
-## Hiện tại: chờ
+## Hiện tại: chờ (nhưng đã đọc được interface)
 
 Máy 24 GB **chưa có việc được cấp phép**. Không bắt đầu Phase 7, Phase 8A hay
 Phase 8B. Không bắt đầu verifier framework.
 
-Lý do: các việc đó phụ thuộc vào interface mà `Phase 2B.5 Interface Lock` sẽ
-chốt. Bắt đầu trước khi interface được khoá là chắc chắn phải làm lại.
+Khác với trước: `Phase 2B.5 Interface Lock` đã `PASS`, nên máy 24 GB **được phép
+đọc** contract để hiểu mình sẽ nhận gì:
+
+- [`docs/Plans/Current/AIC_SearchV2_Phase2B5_Interface_Lock_V1_2026-08-28.md`](../../Plans/Current/AIC_SearchV2_Phase2B5_Interface_Lock_V1_2026-08-28.md)
+- `backend/aic/search_v2/interfaces.py` — `VerifierRequestV1` và
+  `VerifierResultV1` là hai interface của làn 24 GB.
+
+**Đọc được ≠ được triển khai.** Quyền sở hữu implementation chưa chuyển giao.
 
 ## Trình tự phải đi qua trước
 
 ```text
 1. Phase 2B Final Functional Review (Accuracy-First)   <- PASS
 2. Runtime GO                                          <- true tại 5090a74...
-3. Phase 2B.5 Interface Lock                           <- chưa bắt đầu
-4. Chia làn theo máy                                   <- mở khoá việc của 24 GB
+3. Phase 2B.5 Interface Lock                           <- PASS
+4. Phase 3+ detailed plan + chia làn theo máy          <- chưa bắt đầu
 ```
 
-Chỉ khi bước 3 xong, `NEXT_TASK` ở file này mới được đổi và
-`HANDOFF_STATUS` mới chuyển sang `RELEASED`.
+Chỉ khi bước 4 xong, `NEXT_TASK` ở file này mới được đổi và `HANDOFF_STATUS` mới
+chuyển sang `RELEASED`.
 
 ## Việc dự kiến của máy 24 GB — CHƯA ĐƯỢC CẤP PHÉP
 

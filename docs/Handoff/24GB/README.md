@@ -3,14 +3,16 @@
 **Cập nhật:** 2026-08-28
 
 ```text
-HANDOFF_STATUS=NOT_YET_RELEASED
+HANDOFF_STATUS=WAITING_FOR_PHASE3_PLUS_DETAILED_PLAN
+HANDOFF_24GB_RELEASED=false
 CURRENT_OWNER_MACHINE=32GB
 SHARED_DEVELOPMENT_BRANCH=phase2-plus
 STABLE_BRANCH=develop
 PARALLEL_WRITERS_ALLOWED=false
-CURRENT_PHASE=PHASE_2B_5_INTERFACE_LOCK
+CURRENT_PHASE=PHASE_3_PLUS_DETAILED_PLANNING
 PHASE2B_RUNTIME_GO=true
-PHASE2B_5_AUTHORIZED=false
+INTERFACE_LOCK_STATUS=PASS
+INTERFACE_VERSION=search-v2-interface-lock-v1
 PHASE3_AUTHORIZED=false
 ```
 
@@ -54,11 +56,15 @@ hỏi**, đừng tự merge/rebase.
 
 Xem [`NEXT_TASK.md`](NEXT_TASK.md).
 
-Final Functional Review đã `PASS` và Phase 2B có Runtime GO. Hiện tại:
+Final Functional Review đã `PASS`, Phase 2B có Runtime GO, và Phase 2B.5
+Interface Lock đã `PASS`. Hiện tại:
 
 ```text
-NEXT_TASK=WAIT_FOR_PHASE2B_5_INTERFACE_LOCK
+NEXT_TASK=WAIT_FOR_EXPLICIT_24GB_TASK_ASSIGNMENT_FROM_PHASE3_PLUS_DETAILED_PLAN
 ```
+
+Interface lock đã có thể **đọc** (xem `NEXT_TASK.md`), nhưng quyền triển khai
+chưa chuyển giao.
 
 ## 4. Cổng bắt buộc trước mỗi lần push
 
