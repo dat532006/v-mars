@@ -23,10 +23,17 @@ from backend.aic.fusion import fuse_loaded, rrf, rrf_detailed
 from backend.aic.ocr_index import OcrHit, OcrRecord, OcrSourceOccurrence
 from backend.aic.provenance import DECODE_LEDGER
 from backend.aic.request_embeddings import RequestEmbeddingCache
+from backend.aic.search_v2.interfaces import (
+    INTERFACE_VERSION,
+    RAW_AUTHORITATIVE_STATUSES,
+    InterfaceLockError,
+)
 from backend.aic.search_v2.runtime import (
     CANONICAL_SOURCE_IDENTITY_MISMATCH,
     SearchV2ChannelRequest,
+    SearchV2ChannelResult,
     SearchV2ChannelUnavailable,
+    SearchV2RetrievedRow,
 )
 from backend.aic.service import (
     DEFAULT_ARMS,
@@ -407,6 +414,59 @@ def client(service):
     aic_routes.set_service(None)
 
 
+def _phase1c_current_year_row(query_id: str) -> dict:
+    path = Path(__file__).parent / "fixtures" / "aic_search_v2_phase1c_intents_v1.jsonl"
+    return next(
+        json.loads(line)
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if f'"query_id":"{query_id}"' in line and '"fixture_class":"current_year_plan"' in line
+    )
+
+
+def _install_t31_sidecar_runners(service, monkeypatch) -> list[str]:
+    calls: list[str] = []
+
+    def visual(request, **_kwargs):
+        calls.append(request.channel_id)
+        row = SearchV2RetrievedRow(
+            video_id="L01_V001",
+            frame_idx=100,
+            official_n=7,
+            rank=1,
+            score=1.0,
+        )
+        return SearchV2ChannelResult(rows=(row,), returned_row_count=1)
+
+    def ocr(request):
+        calls.append(request.channel_id)
+        assert request.mark_native_call_started() is True
+        rows = (
+            SearchV2RetrievedRow(
+                video_id="L01_V001",
+                frame_idx=100,
+                official_n=7,
+                source_video_id="L01_V001",
+                source_n=7,
+                rank=1,
+                score=0.9,
+            ),
+            SearchV2RetrievedRow(
+                video_id="L01_V001",
+                frame_idx=100,
+                official_n=7,
+                source_video_id="L01_V001",
+                source_n=8,
+                rank=2,
+                score=0.8,
+            ),
+        )
+        return SearchV2ChannelResult(rows=rows, returned_row_count=len(rows))
+
+    monkeypatch.setattr(service, "_search_v2_visual_channel", visual)
+    monkeypatch.setattr(service, "_search_v2_ocr_channel", ocr)
+    return calls
+
+
 def test_mapped_preview_endpoint_is_timestamp_first_and_mapped(client) -> None:
     response = client.get("/api/aic/mapped-preview/L21_V001", params={"timestamp": "10.4"})
 
@@ -482,6 +542,180 @@ def test_search_v2_absent_and_false_are_the_exact_legacy_off_path(
     )
     assert arm_inputs[:2] == arm_inputs[2:]
     assert absent.json()["search_v2"] is None
+
+
+@pytest.mark.parametrize(
+    (
+        "query_id",
+        "expected_status",
+        "expected_visual_calls",
+        "expected_ocr_calls",
+        "expected_evidence",
+    ),
+    [
+        ("query-p1-12-kis", "complete", 3, 0, 3),
+        ("query-p1-16-trake", "complete", 9, 0, 9),
+        ("query-p1-17-qa", "complete", 6, 1, 8),
+        ("query-p1-22-kis", "partial", 3, 0, 3),
+    ],
+)
+def test_t31_sidecar_outcome_builds_valid_bundle_from_the_single_runtime_result(
+    service,
+    monkeypatch,
+    query_id,
+    expected_status,
+    expected_visual_calls,
+    expected_ocr_calls,
+    expected_evidence,
+) -> None:
+    row = _phase1c_current_year_row(query_id)
+    calls = _install_t31_sidecar_runners(service, monkeypatch)
+
+    outcome = service._search_v2_sidecar_outcome(
+        query_id=query_id,
+        query_type=row["query_type"],
+        source_text=row["source_text"],
+        source_text_sha256=hashlib.sha256(row["source_text"].encode("utf-8")).hexdigest(),
+    )
+
+    assert outcome.record["status"] == expected_status
+    assert outcome.bundle is not None
+    outcome.bundle.validate()
+    assert outcome.bundle.interface_version == INTERFACE_VERSION
+    assert outcome.bundle.status == expected_status
+    assert outcome.bundle.query.query_id == query_id
+    assert len(outcome.bundle.candidates) == 1
+    assert len(outcome.bundle.evidence) == expected_evidence
+    assert calls.count("ocr_b") == expected_ocr_calls
+    assert len(calls) - calls.count("ocr_b") == expected_visual_calls
+    assert outcome.record["usage"]["raw_baseline_invocation_count"] == 1
+    assert outcome.record["usage"]["supplemental_retrieval_call_count"] == len(calls)
+    assert outcome.record["usage"]["per_channel_calls"]["asr"] == 0
+    assert outcome.record["asr_runtime_call_count"] == 0
+    if query_id == "query-p1-17-qa":
+        ocr_source_ns = [
+            item.frame.source_n for item in outcome.bundle.evidence if item.channel_id == "ocr_b"
+        ]
+        assert ocr_source_ns == [7, 8]
+
+
+def test_t31_public_sidecar_record_is_the_exact_single_runtime_record(service, monkeypatch) -> None:
+    import backend.aic.search_v2.runtime as runtime_module
+    import backend.aic.service as service_module
+
+    row = _phase1c_current_year_row("query-p1-12-kis")
+    calls = _install_t31_sidecar_runners(service, monkeypatch)
+    runtime_results = []
+    bundle_inputs = []
+    real_execute = runtime_module.execute_search_v2_runtime
+    real_build = service_module.build_retrieval_bundle_v1
+
+    def capturing_execute(**kwargs):
+        result = real_execute(**kwargs)
+        runtime_results.append(result)
+        return result
+
+    def capturing_build(**kwargs):
+        bundle_inputs.append(kwargs)
+        return real_build(**kwargs)
+
+    monkeypatch.setattr(runtime_module, "execute_search_v2_runtime", capturing_execute)
+    monkeypatch.setattr(service_module, "build_retrieval_bundle_v1", capturing_build)
+
+    record = service.search_v2_sidecar(
+        query_id=row["query_id"],
+        query_type=row["query_type"],
+        source_text=row["source_text"],
+    )
+
+    assert len(runtime_results) == 1
+    assert len(bundle_inputs) == 1
+    assert bundle_inputs[0]["result"] is runtime_results[0]
+    assert record == runtime_results[0].to_record()
+    assert record["usage"]["raw_baseline_invocation_count"] == 1
+    assert record["usage"]["supplemental_retrieval_call_count"] == len(calls) == 3
+    assert record["production_order_replaced"] is False
+    assert record["early_modality_intersection_used"] is False
+    assert record["phase3_fusion_applied"] is False
+
+
+def test_t31_bundle_digest_is_deterministic(service, monkeypatch) -> None:
+    row = _phase1c_current_year_row("query-p1-12-kis")
+    calls = _install_t31_sidecar_runners(service, monkeypatch)
+    kwargs = {
+        "query_id": row["query_id"],
+        "query_type": row["query_type"],
+        "source_text": row["source_text"],
+    }
+
+    first = service._search_v2_sidecar_outcome(**kwargs)
+    second = service._search_v2_sidecar_outcome(**kwargs)
+
+    assert first.bundle is not None
+    assert second.bundle is not None
+    assert first.record == second.record
+    assert first.bundle.canonical_digest == second.bundle.canonical_digest
+    assert len(calls) == 6
+
+
+def test_t31_interface_lock_failure_keeps_the_approved_record(service, monkeypatch, caplog) -> None:
+    import backend.aic.search_v2.runtime as runtime_module
+    import backend.aic.service as service_module
+
+    row = _phase1c_current_year_row("query-p1-12-kis")
+    calls = _install_t31_sidecar_runners(service, monkeypatch)
+    runtime_results = []
+    real_execute = runtime_module.execute_search_v2_runtime
+
+    def capturing_execute(**kwargs):
+        result = real_execute(**kwargs)
+        runtime_results.append(result)
+        return result
+
+    def reject_bundle(**_kwargs):
+        raise InterfaceLockError("test-only invalid bundle")
+
+    monkeypatch.setattr(runtime_module, "execute_search_v2_runtime", capturing_execute)
+    monkeypatch.setattr(service_module, "build_retrieval_bundle_v1", reject_bundle)
+
+    outcome = service._search_v2_sidecar_outcome(
+        query_id=row["query_id"],
+        query_type=row["query_type"],
+        source_text=row["source_text"],
+    )
+
+    assert len(runtime_results) == 1
+    assert outcome.record == runtime_results[0].to_record()
+    assert outcome.record["status"] == "complete"
+    assert outcome.bundle is None
+    assert len(calls) == 3
+    assert "failed Interface Lock validation" in caplog.text
+
+
+def test_t31_runtime_raw_authoritative_result_never_builds_a_bundle(service, monkeypatch) -> None:
+    import backend.aic.service as service_module
+
+    row = _phase1c_current_year_row("query-p1-12-kis")
+
+    def unavailable_visual(_request, **_kwargs):
+        raise SearchV2ChannelUnavailable("test-only required visual unavailable")
+
+    def forbidden_bundle(**_kwargs):
+        raise AssertionError("raw-authoritative runtime result reached the bundle builder")
+
+    monkeypatch.setattr(service, "_search_v2_visual_channel", unavailable_visual)
+    monkeypatch.setattr(service_module, "build_retrieval_bundle_v1", forbidden_bundle)
+
+    outcome = service._search_v2_sidecar_outcome(
+        query_id=row["query_id"],
+        query_type=row["query_type"],
+        source_text=row["source_text"],
+    )
+
+    assert outcome.record["status"] in RAW_AUTHORITATIVE_STATUSES
+    assert outcome.record["candidates"] == []
+    assert outcome.record["evidence"] == []
+    assert outcome.bundle is None
 
 
 def test_search_v2_flag_on_keeps_legacy_results_and_adds_bounded_sidecar(
@@ -759,6 +993,11 @@ def test_search_v2_authority_load_failure_keeps_raw_baseline_and_makes_zero_call
         raise authority_module.PerClueEnglishAuthorityError("tampered authority")
 
     monkeypatch.setattr(authority_module, "load_per_clue_english_authority", reject_authority)
+    seam = service._search_v2_sidecar_outcome(
+        query_id=row["query_id"],
+        query_type=row["query_type"],
+        source_text=row["source_text"],
+    )
     outcome = service.search(
         query_vi=row["source_text"],
         query_en="typed legacy English",
@@ -766,6 +1005,10 @@ def test_search_v2_authority_load_failure_keeps_raw_baseline_and_makes_zero_call
         enable_search_v2=True,
     )
 
+    assert seam.bundle is None
+    assert seam.record["status"] == "authority_failure"
+    assert seam.record["candidates"] == []
+    assert seam.record["evidence"] == []
     assert outcome.fused
     assert outcome.search_v2["status"] == "authority_failure"
     assert outcome.search_v2["usage"]["raw_baseline_invocation_count"] == 1

@@ -22,6 +22,7 @@ Two layers live here:
 from __future__ import annotations
 
 import csv
+import logging
 import os
 import threading
 import time
@@ -81,6 +82,12 @@ from backend.aic.retrieval import (
     retrieve_candidates,
 )
 from backend.aic.scoring import KISAnswer, QAAnswer
+from backend.aic.search_v2.interfaces import (
+    RAW_AUTHORITATIVE_STATUSES,
+    InterfaceLockError,
+    RetrievalBundleV1,
+    build_retrieval_bundle_v1,
+)
 
 CANDIDATE_POOL_SIZE = 3000  # generous recall pool fed into the slot builder (H4)
 DEFAULT_REVIEW_TOP = 30
@@ -680,6 +687,14 @@ class SearchOutcome:
         looks exactly like a good run.
         """
         return bool(self.arms_failed) or self.supplemental_degraded
+
+
+@dataclass(frozen=True)
+class SearchV2SidecarOutcome:
+    """Internal Phase 3 seam over one approved Phase 2B sidecar execution."""
+
+    record: dict
+    bundle: RetrievalBundleV1 | None
 
 
 @dataclass
@@ -1302,6 +1317,25 @@ class AicSearchService:
         source_text_sha256: str | None = None,
         embedding_cache: RequestEmbeddingCache | None = None,
     ) -> dict:
+        """Keep the approved public sidecar signature and record behavior unchanged."""
+
+        return self._search_v2_sidecar_outcome(
+            query_id=query_id,
+            query_type=query_type,
+            source_text=source_text,
+            source_text_sha256=source_text_sha256,
+            embedding_cache=embedding_cache,
+        ).record
+
+    def _search_v2_sidecar_outcome(
+        self,
+        *,
+        query_id: str,
+        query_type: str,
+        source_text: str,
+        source_text_sha256: str | None = None,
+        embedding_cache: RequestEmbeddingCache | None = None,
+    ) -> SearchV2SidecarOutcome:
         """Build and execute the experimental sidecar after one legacy baseline.
 
         ``embedding_cache`` is the caller's request-local cache when the legacy
@@ -1351,10 +1385,13 @@ class AicSearchService:
                     )
                 resolver = self._search_v2_resolver
         except PerClueEnglishAuthorityError:
-            return self._search_v2_failure_record(
-                pipeline,
-                status=STATUS_AUTHORITY_FAILURE,
-                reason=AUTHORITY_BINDING_FAILURE,
+            return SearchV2SidecarOutcome(
+                record=self._search_v2_failure_record(
+                    pipeline,
+                    status=STATUS_AUTHORITY_FAILURE,
+                    reason=AUTHORITY_BINDING_FAILURE,
+                ),
+                bundle=None,
             )
         try:
             require_current_year_source_identity(
@@ -1364,29 +1401,47 @@ class AicSearchService:
                 source_sha256=pipeline.source_plan.base_plan.source_sha256,
             )
         except PerClueEnglishSourceIdentityMismatch:
-            return self._search_v2_failure_record(
-                pipeline,
-                status=STATUS_AUTHORITY_FAILURE,
-                reason=CANONICAL_SOURCE_IDENTITY_MISMATCH,
+            return SearchV2SidecarOutcome(
+                record=self._search_v2_failure_record(
+                    pipeline,
+                    status=STATUS_AUTHORITY_FAILURE,
+                    reason=CANONICAL_SOURCE_IDENTITY_MISMATCH,
+                ),
+                bundle=None,
             )
         try:
 
             def visual_runner(request):
                 return self._search_v2_visual_channel(request, embedding_cache=embedding_cache)
 
-            return execute_search_v2_runtime(
+            result = execute_search_v2_runtime(
                 query_id=query_id,
                 pipeline=pipeline,
                 resolver=resolver,
                 visual_runner=visual_runner,
                 ocr_runner=self._search_v2_ocr_channel,
                 raw_baseline_invocation_count=1,
-            ).to_record()
+            )
+            record = result.to_record()
+            if result.status in RAW_AUTHORITATIVE_STATUSES:
+                return SearchV2SidecarOutcome(record=record, bundle=None)
+            try:
+                bundle = build_retrieval_bundle_v1(pipeline=pipeline, result=result)
+            except InterfaceLockError:
+                logging.getLogger(__name__).warning(
+                    "Search V2 retrieval bundle failed Interface Lock validation",
+                    exc_info=True,
+                )
+                bundle = None
+            return SearchV2SidecarOutcome(record=record, bundle=bundle)
         except Exception:
-            return self._search_v2_failure_record(
-                pipeline,
-                status=STATUS_REFUSED,
-                reason=CHANNEL_FAILURE,
+            return SearchV2SidecarOutcome(
+                record=self._search_v2_failure_record(
+                    pipeline,
+                    status=STATUS_REFUSED,
+                    reason=CHANNEL_FAILURE,
+                ),
+                bundle=None,
             )
 
     def search(

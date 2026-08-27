@@ -17,7 +17,9 @@ ACTIVE_DEVELOPMENT_BRANCH=phase2-plus
 NORMAL_WORKDIR=C:/Users/Admin/Code/AI Challenge
 PHASE2_PLUS_BASE=303ef056a5aa8b1b74074a9ec059a238b8b4327a
 CURRENT_OWNER_MACHINE=32GB
-CURRENT_PHASE=PHASE_3_PLUS_PLANNED_NOT_STARTED
+CURRENT_PHASE=PHASE_3_IMPLEMENTATION_IN_PROGRESS
+CURRENT_BATCH=H0
+CURRENT_TASK=T3.2
 ```
 
 `develop` là nhánh ổn định, chỉ để đối chiếu. **Mọi công việc Phase 2 trở đi
@@ -75,11 +77,15 @@ Chi tiết và lý do:
 
 ---
 
-## Cái gì chưa xong
+## Trạng thái triển khai hiện tại
 
 ```text
-PHASE3_IMPLEMENTATION_STARTED=false
-PHASE3_AUTHORIZED=false
+PHASE3_IMPLEMENTATION_STARTED=true
+PHASE3_AUTHORIZED=true
+CURRENT_OWNER_MACHINE=32GB
+CURRENT_BATCH=H0
+CURRENT_TASK=T3.2
+T3_1_STATUS=DONE
 HANDOFF_24GB_RELEASED=false
 ```
 
@@ -88,8 +94,9 @@ HANDOFF_24GB_RELEASED=false
 `tests/test_aic_search_v2_interfaces.py`.
 
 Kế hoạch Phase 3+ đã `COMPLETE`: **54 task**, 33 thuộc máy 32 GB và 21 thuộc máy
-24 GB, 6 checkpoint bàn giao. Kết quả này **không** tự cấp phép bắt đầu Phase 3 —
-`PHASE3_AUTHORIZED` vẫn `false` cho tới khi người quyết định.
+24 GB, 6 checkpoint bàn giao. Phase 3 đã được cấp phép ngày 2026-08-28; `T3.1`
+đã hoàn tất và máy 32 GB tiếp tục với `T3.2` trong batch H0. Máy 24 GB vẫn chưa
+được bàn giao.
 
 Ba quyết định kiến trúc đáng nhớ nhất của kế hoạch:
 
@@ -109,19 +116,20 @@ Chi tiết:
 ## Bước tiếp theo
 
 ```text
-NEXT_ACTION=IMPLEMENT_T3.1
-NEXT_TASK_TITLE=Nối build_retrieval_bundle_v1 vào seam sidecar
+NEXT_ACTION=IMPLEMENT_T3.2
+NEXT_TASK_TITLE=Module aggregation: nạp, validate, cổng status
 NEXT_TASK_OWNER=32GB
 NEXT_TASK_BATCH=H0
 ```
 
-`build_retrieval_bundle_v1` đã tồn tại nhưng **chưa nối vào đường production
-nào**: `search_v2_sidecar()` trả `.to_record()` rồi bỏ object đi, nên không có
-`RetrievalBundleV1` thật ở đâu ngoài test. Mọi task Phase 3+ khác đều nhận bundle
-làm input, nên T3.1 đi trước.
+T3.1 đã nối `build_retrieval_bundle_v1` vào seam nội bộ từ cùng
+`SearchV2Pipeline` + `SearchV2RuntimeResult` của một lần chạy. Public
+`search_v2_sidecar()` vẫn trả dict cũ; raw-authoritative status không phát bundle.
+T3.2 phải tiêu thụ duy nhất `RetrievalBundleV1` đã validate và không truy cập
+shape private của Phase 2B.
 
-Đặc tả: §9 của master plan. Hướng dẫn máy:
-[`docs/Handoff/32GB/NEXT_TASK.md`](../../Handoff/32GB/NEXT_TASK.md).
+Đặc tả: §9 của master plan. Trạng thái vận hành chi tiết nằm trong
+[Draft PR #66](https://github.com/dat532006/v-mars/pull/66).
 
 ---
 

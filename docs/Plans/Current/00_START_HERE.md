@@ -5,17 +5,22 @@ Bạn là một agent/người vừa vào dự án AIC Search V2. Đọc file n�
 ```text
 ACTIVE_BRANCH=phase2-plus
 STABLE_BRANCH=develop
-CURRENT_PHASE=PHASE_3_PLUS_PLANNED_NOT_STARTED
+CURRENT_PHASE=PHASE_3_IMPLEMENTATION_IN_PROGRESS
 CURRENT_OWNER_MACHINE=32GB
+CURRENT_BATCH=H0
+CURRENT_TASK=T3.2
+T3_1_STATUS=DONE
 PHASE2B_RUNTIME_GO=true
 PHASE2B_5_INTERFACE_LOCK=PASS
 PHASE2B_5_INTERFACE_VERSION=search-v2-interface-lock-v1
 PHASE3_PLUS_DETAILED_PLAN=COMPLETE
-PHASE3_AUTHORIZED=false
+PHASE3_AUTHORIZED=true
+PHASE3_IMPLEMENTATION_STARTED=true
+HANDOFF_24GB_RELEASED=false
 PARALLEL_WRITERS_ALLOWED=false
 DO_NOT_CREATE_PHASE_BRANCHES=true
 DO_NOT_READ_ALL_HISTORICAL_REPORTS_FIRST=true
-NEXT_ACTION=IMPLEMENT_T3.1
+NEXT_ACTION=IMPLEMENT_T3.2
 ```
 
 ## Đọc theo đúng thứ tự này
@@ -28,9 +33,9 @@ NEXT_ACTION=IMPLEMENT_T3.1
 3. [`AIC_SearchV2_Phase3Plus_Detailed_Implementation_Plan_2026-08-28.md`](AIC_SearchV2_Phase3Plus_Detailed_Implementation_Plan_2026-08-28.md)
    — **implementation authority của Phase 3+**: 54 task, dependency, chia làn
    32 GB / 24 GB, thứ tự thực thi, 6 checkpoint bàn giao.
-4. `NEXT_TASK` của **máy bạn đang ngồi**:
-   - máy 32 GB → [`docs/Handoff/32GB/NEXT_TASK.md`](../../Handoff/32GB/NEXT_TASK.md)
-   - máy 24 GB → [`docs/Handoff/24GB/NEXT_TASK.md`](../../Handoff/24GB/NEXT_TASK.md)
+4. [Draft PR #66](https://github.com/dat532006/v-mars/pull/66)
+   — bảng task/handoff sống của Phase 3+. Các file `docs/Handoff/` hiện có chỉ
+   là reference cho checkpoint, không thay thế `CURRENT_TASK` trong PR.
 5. **Khi cần**, không phải mặc định:
    [`AIC_SearchV2_Accuracy_First_Runtime_Policy_2026-08-27.md`](AIC_SearchV2_Accuracy_First_Runtime_Policy_2026-08-27.md)
    — độ chính xác ưu tiên hơn latency; trần 2812 ms và 4891 MiB đã **RETIRED**.
@@ -46,11 +51,12 @@ chứ không thò tay vào internal state của Phase 2B.
 ## Việc tiếp theo, một dòng
 
 ```text
-T3.1 — Nối build_retrieval_bundle_v1 vào seam sidecar   (32GB, batch H0)
+T3.2 — Module aggregation: nạp, validate, cổng status   (32GB, batch H0)
 ```
 
-`build_retrieval_bundle_v1` đã tồn tại từ Phase 2B.5 nhưng chưa đường production
-nào gọi nó. Đặc tả đầy đủ: §9 của master plan.
+T3.1 đã tạo seam nội bộ phát `RetrievalBundleV1` đã validate từ đúng một lần
+chạy sidecar, đồng thời giữ nguyên dict public. T3.2 chỉ nhận bundle đã khoá này
+và phải fail-closed với raw-authoritative status. Đặc tả đầy đủ: §9 master plan.
 
 ## Đừng làm những việc sau
 
