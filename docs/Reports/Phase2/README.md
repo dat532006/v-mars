@@ -41,13 +41,16 @@ remediation → review lại, lặp cho tới khi gate đóng.
 | 24 | 2026-08-27 | Implement | [Phase 2B Post-Remediation Performance Remeasurement](Implement/AIC_SearchV2_Phase2B_PostRemediation_Performance_Remeasurement_2026-08-27.md) | Thực thi đo OFF/ON cùng môi trường và thu evidence; **không** phải review, **không** cấp Runtime GO |
 | 25 | 2026-08-27 | Review | [Phase 2B Post-Remediation Performance Evidence Independent Review](Review/AIC_SearchV2_Phase2B_PostRemediation_Performance_Evidence_Independent_Review_2026-08-27.md) | `REVIEW_VERDICT=APPROVE_EVIDENCE_ONLY_MORE_CONTEXT_REQUIRED` |
 | 26 | 2026-08-27 | Fix | [Phase 2B Recovery-File Disappearance — Filesystem Safety Forensics](Fix/AIC_SearchV2_Phase2B_Recovery_File_Disappearance_Forensics_2026-08-27.md) | Forensics thuần đọc; không khôi phục/xoá/di chuyển bất cứ thứ gì |
+| 27 | 2026-08-27 | Fix | [Phase 2B Durable Authority Preservation và Recovery Restore](Fix/AIC_SearchV2_Phase2B_Durable_Authority_Preservation_and_Recovery_2026-08-27.md) | **DURABLE ARCHIVE VERIFIED — RECOVERY RESTORED TO EXACT 881/881**; model 21/21; source giữ nguyên |
 
 ## Đọc nhanh nếu chỉ có 10 phút
 
 1. Mục **10** và **15** để hiểu vì sao promotion trượt hai lần.
 2. Mục **19** cho root cause của lần fail-closed ở semantic replay.
 3. Mục **23** và **25** cho trạng thái review mới nhất.
-4. Mục **26** cho rủi ro filesystem đang treo quanh evidence authority.
+4. Mục **26** cho rủi ro filesystem đang treo quanh evidence authority, rồi mục
+   **27** cho cách nó được xử lý: bảy file bị Storage Sense xóa đã được khôi phục
+   exact và có thêm một bản durable ngoài Recycle Bin.
 
 ## Lưu ý
 
