@@ -3,10 +3,14 @@
 from backend.aic.search_v2.aggregation import (
     AggregationError,
     AggregationInput,
+    AggregationScores,
+    ChannelScoreKey,
     GroupedEvidence,
     GroupKey,
     group_evidence,
     prepare,
+    rrf_weight,
+    score_groups,
 )
 from backend.aic.search_v2.capability_intents import (
     C3_INTENT_ORDER,
@@ -192,6 +196,8 @@ __all__ = [
     "AggregationBundleV1",
     "AggregationError",
     "AggregationInput",
+    "AggregationScores",
+    "ChannelScoreKey",
     "GroupedEvidence",
     "GroupKey",
     "CandidateRecordV1",
@@ -325,6 +331,8 @@ __all__ = [
     "plan_execution_v1",
     "group_evidence",
     "prepare",
+    "rrf_weight",
+    "score_groups",
     "structure_query_plan",
     "structure_query_plan_v1",
     "validate_query_plan_envelope_v1",

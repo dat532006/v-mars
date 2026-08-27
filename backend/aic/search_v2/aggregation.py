@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from backend.aic.fusion import DEFAULT_RRF_K
 from backend.aic.search_v2.interfaces import (
     INTERFACE_SCHEMA_VERSION,
     CandidateRecordV1,
@@ -38,6 +39,17 @@ class GroupedEvidence:
     candidate_ids_by_group: dict[GroupKey, tuple[str, ...]]
     present_clue_ids_by_video: dict[str, set[str]]
     missing_clue_ids_by_video: dict[str, tuple[str, ...]]
+
+
+ChannelScoreKey = tuple[str, str, str]
+
+
+@dataclass(frozen=True)
+class AggregationScores:
+    """Rank-normalized scores without changing observed retrieval scores."""
+
+    channel_scores: dict[ChannelScoreKey, float]
+    clue_scores: dict[GroupKey, float]
 
 
 def prepare(bundle: RetrievalBundleV1) -> AggregationInput:
@@ -130,11 +142,39 @@ def group_evidence(prepared: AggregationInput) -> GroupedEvidence:
     )
 
 
+def rrf_weight(rank1: int) -> float:
+    """Return the existing RRF kernel weight for a locked 1-based rank."""
+
+    if isinstance(rank1, bool) or not isinstance(rank1, int) or rank1 < 1:
+        raise AggregationError("evidence rank must be an integer greater than or equal to 1")
+    return 1.0 / (DEFAULT_RRF_K + (rank1 - 1))
+
+
+def score_groups(grouped: GroupedEvidence) -> AggregationScores:
+    """Normalize evidence by rank, then sum the modality union per clue."""
+
+    channel_scores: dict[ChannelScoreKey, float] = {}
+    clue_scores: dict[GroupKey, float] = {}
+    for (video_id, clue_id), items in grouped.groups.items():
+        clue_score = 0.0
+        for item in items:
+            key = (video_id, clue_id, item.channel_id)
+            weight = rrf_weight(item.rank)
+            channel_scores[key] = channel_scores.get(key, 0.0) + weight
+            clue_score += weight
+        clue_scores[(video_id, clue_id)] = clue_score
+    return AggregationScores(channel_scores=channel_scores, clue_scores=clue_scores)
+
+
 __all__ = [
     "AggregationError",
     "AggregationInput",
+    "AggregationScores",
+    "ChannelScoreKey",
     "GroupedEvidence",
     "GroupKey",
     "group_evidence",
     "prepare",
+    "rrf_weight",
+    "score_groups",
 ]

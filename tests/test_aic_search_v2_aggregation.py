@@ -6,7 +6,14 @@ from dataclasses import replace
 
 import pytest
 
-from backend.aic.search_v2.aggregation import AggregationError, group_evidence, prepare
+from backend.aic.fusion import DEFAULT_RRF_K, rrf_detailed
+from backend.aic.search_v2.aggregation import (
+    AggregationError,
+    group_evidence,
+    prepare,
+    rrf_weight,
+    score_groups,
+)
 from backend.aic.search_v2.interfaces import (
     INTERFACE_STATUS_ORDER,
     RAW_AUTHORITATIVE_STATUSES,
@@ -105,3 +112,51 @@ def test_group_evidence_conserves_every_record(query_id: str, ocr_runner) -> Non
             for item in bundle.evidence
             if item.frame.video_id == video_id and item.clue_id == clue_id
         ]
+
+
+def test_rrf_weight_has_parity_with_existing_rrf_kernel() -> None:
+    target = ("L01_V001", "100")
+    ranked_lists = [
+        [target],
+        [("other", "1"), target],
+        [("other", "2"), ("other", "3"), target],
+    ]
+    fused = rrf_detailed(ranked_lists, k=DEFAULT_RRF_K, top=10)
+    observed = next(item.score for item in fused if item.item == target)
+
+    assert observed == pytest.approx(sum(rrf_weight(rank) for rank in (1, 2, 3)), abs=1e-12)
+
+
+def test_score_groups_keeps_visual_score_when_ocr_channel_is_missing() -> None:
+    bundle = _bundle(Q17, ocr_runner=_ocr_one_to_many)
+    grouped = group_evidence(prepare(bundle))
+    scores = score_groups(grouped)
+
+    visual_score = sum(
+        scores.channel_scores[("L01_V001", "sem-002", channel)]
+        for channel in ("arm1", "arm2", "arm3")
+    )
+    assert scores.clue_scores[("L01_V001", "sem-002")] == visual_score
+
+
+def test_score_groups_counts_distinct_ocr_occurrences() -> None:
+    bundle = _bundle(Q17, ocr_runner=_ocr_one_to_many)
+    grouped = group_evidence(prepare(bundle))
+    scores = score_groups(grouped)
+
+    two_occurrences = scores.channel_scores[("L01_V001", "sem-001", "ocr_b")]
+    assert two_occurrences == rrf_weight(1) + rrf_weight(2)
+    assert two_occurrences > rrf_weight(1)
+
+
+def test_score_groups_is_independent_of_raw_score_scale() -> None:
+    source = _bundle(Q12)
+    changed_evidence = tuple(
+        replace(item, score=item.score * 1_000_000) for item in source.evidence
+    )
+    changed = _replace_with_valid_digest(source, evidence=changed_evidence)
+
+    original_scores = score_groups(group_evidence(prepare(source)))
+    changed_scores = score_groups(group_evidence(prepare(changed)))
+
+    assert changed_scores == original_scores
