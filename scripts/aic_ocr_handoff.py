@@ -16,7 +16,7 @@ Ordering is explicit (``--priority-batches``) rather than plain sorted: if the
 job has to be cut short, what survives should be the batches holding the
 text-bearing questions, not whatever happened to sort first.
 
-Handoff contract: docs/Reports/21-8-24GB_OCR_Rerank_Density.md section 3.3-3.6.
+Handoff contract: docs/Reports/Round1/21-8-24GB_OCR_Rerank_Density.md section 3.3-3.6.
 """
 
 import argparse

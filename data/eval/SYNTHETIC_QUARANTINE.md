@@ -49,7 +49,7 @@ ghi rõ "measured on synthetic GT"**.
 | Phiếu annotate GT thật (mọi `t` còn `null`) | `gt_timestamps_btc_real.jsonl` |
 
 Nguồn gốc 88 câu: `docs/Competition/btc_queries_2025/R{1,2,3}.txt`.
-Báo cáo: `docs/Reports/BTC_Real_88_Eval_Final_Report.md`.
+Báo cáo: `docs/Reports/Round1/BTC_Real_88_Eval_Final_Report.md`.
 
 > `queries_btc_kis.jsonl` (`q101`–`q200`) **cũng không phải đề BTC** — commit
 > `38f6414` gọi đúng tên nó là "derived BTC-style". Đừng dùng nó làm chuẩn văn

@@ -10,7 +10,7 @@ Fusion only needs the rank, so it merges them without any calibration.
 
 Measured on the 100-query BTC set: fusing vinai→CLIP+objects, vinai→so400m and
 raw-VI→so400m gives 0.5040 at k=3, and 0.5240 once the raw-VI arm uses
-``--query-chunking mean`` (docs/Reports/_archive/tongketfinaltest.md §11.2).
+``--query-chunking mean`` (docs/Reports/Round1/_archive/tongketfinaltest.md §11.2).
 
 :func:`rrf_detailed` is the primitive. It returns, for every fused item, which
 arms contributed it and at what rank — the provenance the operator UI shows so
@@ -33,7 +33,7 @@ FIELDNAMES = ["query_id", "rank", "video_id", "frame_id", "answer_text"]
 
 #: RRF damping used for every reported score in the reports. Smaller trusts the
 #: very top of each input list more; the measured plateau is k ∈ {1, 2, 3} with
-#: the peak at 3 (docs/Reports/_archive/tongketfinaltest.md §2.3).
+#: the peak at 3 (docs/Reports/Round1/_archive/tongketfinaltest.md §2.3).
 DEFAULT_RRF_K = 3
 
 #: Official ceiling on submitted answers per query.

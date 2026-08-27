@@ -15,7 +15,7 @@
 2. Quyết định trade-off "150s → 458s đổi lấy CER 36.1% → 28.3%": **TỪ CHỐI làm gate W2 ở local CPU.** Lý do: 458s/15 video không scale được lên dataset BTC thật (5000 video → ~42h CPU), nên W2 phải chuyển sang artifact Kaggle/GPU có evidence runtime.
 3. Hướng đi mới (pivot — §3): **W2 primary path = Kaggle/GPU OCR artifact + CPU fallback**. Kaggle/GPU là đường chính để tạo artifact W2 nhanh và reproducible; CPU fallback chỉ giữ 2 sửa kỹ thuật còn cần: Q1 và Q3.
 4. Phase 2 (W3) — bỏ RealESRGAN, mở Tier-B brand correction ở Retrieval layer (không quay lại OCR post-correct). GPU enablement không còn tách W3: được kéo vào W2 qua Kaggle runbook và phải có preflight/runtime evidence.
-5. Optimization report (`docs/Reports/phase1/w2_ocr_optimization_report.md`) phải sửa hoặc rút lại — claim "Full HD 1920×1080" + "UNBLOCKED" hiện sai sự thật (artifact thực 1280×720, Re-review #6 verdict cuối là CONDITIONAL).
+5. Optimization report (`docs/Reports/Round1/phase1/w2_ocr_optimization_report.md`) phải sửa hoặc rút lại — claim "Full HD 1920×1080" + "UNBLOCKED" hiện sai sự thật (artifact thực 1280×720, Re-review #6 verdict cuối là CONDITIONAL).
 
 ---
 
@@ -45,7 +45,7 @@ P0-2 của review lần trước ("GT-coord mismatch") **đã được resolve**
 | ID | Vị trí | Mô tả | Acceptance |
 |---|---|---|---|
 | **P0-A** | [tests/test_ocr.py:12-15](../../../../../tests/test_ocr.py) | Import từ `pipelines.ocr_manifest` và `pipelines.ocr_process` — **cả 2 module không tồn tại**. Test fail collection ngay. Vi phạm Workflow §4.1 + DoD "lint pass + pipeline chạy được". | `pytest tests/test_ocr.py -q` pass; test mới gọi `pipelines.ocr_utils.parse_timestamp` + `pipelines.ocr_engine.process_video_frames` với signature mới |
-| **P0-B** | [docs/Reports/phase1/w2_ocr_optimization_report.md](../../../../Reports/phase1/w2_ocr_optimization_report.md) | (i) Claim "Full HD 1920×1080" — artifact thực 1280×720; (ii) Claim "UNBLOCKED" — verdict cuối cùng Re-review #6 là CONDITIONAL. Vi phạm Guideline §Golden Rules "Single Source of Truth". | Sửa resolution thành "HD 720p (1280×720)"; verdict đổi thành "CONDITIONAL pending speed-pivot §3 contract này"; số liệu khớp experiment_log Exp 7 |
+| **P0-B** | [docs/Reports/Round1/phase1/w2_ocr_optimization_report.md](../../../../Reports/phase1/w2_ocr_optimization_report.md) | (i) Claim "Full HD 1920×1080" — artifact thực 1280×720; (ii) Claim "UNBLOCKED" — verdict cuối cùng Re-review #6 là CONDITIONAL. Vi phạm Guideline §Golden Rules "Single Source of Truth". | Sửa resolution thành "HD 720p (1280×720)"; verdict đổi thành "CONDITIONAL pending speed-pivot §3 contract này"; số liệu khớp experiment_log Exp 7 |
 | **P0-C** | [docs/ContractForAI/MultimediaEngineer/phase1/W2/w2_ocr_rereview6_unblock_pending_contract.md](../../../MultimediaEngineer/phase1/W2/w2_ocr_rereview6_unblock_pending_contract.md) §3.2 | Docstring `needs_vietocr` viết `>=0.8`, code [pipelines/ocr_cascade.py:19](../../../../../pipelines/ocr_cascade.py) thực `>=0.95`. Người đọc hiểu sai routing → review sai. Re-review #6 đã chỉ ra — chưa actioned. | Docstring khớp code (0.95); commit kèm acceptance log Re-review #6 §3.2 đóng |
 
 ### 2.2 P1 — phải đóng cùng PR fix
@@ -56,7 +56,7 @@ P0-2 của review lần trước ("GT-coord mismatch") **đã được resolve**
 | **P1-B** | [pipelines/run_ocr.py:122-128](../../../../../pipelines/run_ocr.py) | Manifest hard-code `"paddleocr": "2.6.2"`, `"vietocr": "vgg_seq2seq"` bất kể `--recognizer` paddle-only/vietocr-only. Engine field cũng không phản ánh thực engine đã chạy → mất reproducibility (vi phạm `data_pipeline.md` §4.1). | Đọc version động (`paddleocr.__version__`); chỉ list model đã thực sự load; engine field theo recognizer thực |
 | **P1-C** | [pipelines/ocr_engine.py:168-179](../../../../../pipelines/ocr_engine.py) | OCR record thiếu field `language` so với `OcrMatch` ở [api_contract.md:96-107](../../../../Architecture/api_contract.md). Đẩy nợ kỹ thuật sang Retrieval/Leader. | Thêm `"language": "vi" if has_vietnamese_diacritic(text) else "en"`. Tận dụng helper đang dead code (P1-A) → kill 2 birds |
 | **P1-D** | `data/ocr/` không có trong tree (gitignored) + DoD bắt bàn giao `sample_v001_ocr_sample.json` | Reviewer/CI không thể smoke FTS từ checkout sạch — phải dựa OCRV4.zip out-of-band. | Commit `data/ocr/sample_v001_ocr_sample.json` và `data/ocr/ocr_run_manifest.json` (override gitignore cho 2 file này); per-video JSON vẫn giữ ignored vì lớn |
-| **P1-E** | [docs/Reports/phase1/w2_ocr_accuracy_optimization_report.md](../../../../Reports/phase1/w2_ocr_accuracy_optimization_report.md) §4.3 | Claim "Cơ chế backup auto đẩy file cũ vào `data/ocr/_backup_v0/`" — `grep -r backup pipelines/` rỗng. Code không có. | Hoặc implement backup thật (rename `data/ocr/` → `data/ocr/_backup_v0/` trước khi ghi mới), hoặc xoá claim khỏi report |
+| **P1-E** | [docs/Reports/Round1/phase1/w2_ocr_accuracy_optimization_report.md](../../../../Reports/phase1/w2_ocr_accuracy_optimization_report.md) §4.3 | Claim "Cơ chế backup auto đẩy file cũ vào `data/ocr/_backup_v0/`" — `grep -r backup pipelines/` rỗng. Code không có. | Hoặc implement backup thật (rename `data/ocr/` → `data/ocr/_backup_v0/` trước khi ghi mới), hoặc xoá claim khỏi report |
 
 ### 2.3 P2 — nên đóng, không chặn merge nếu được note
 
@@ -186,7 +186,7 @@ def process_cascade_batch(img, boxes_and_texts, recognizer, viet_rec, batch_size
 ## 6. ACCEPTANCE (re-review checklist)
 
 - [ ] **P0-A:** `pytest tests/test_ocr.py -q` PASS từ checkout sạch.
-- [ ] **P0-B:** `docs/Reports/phase1/w2_ocr_optimization_report.md` — resolution "HD 720p (1280×720)"; verdict "CONDITIONAL"; số liệu khớp Exp 7.
+- [ ] **P0-B:** `docs/Reports/Round1/phase1/w2_ocr_optimization_report.md` — resolution "HD 720p (1280×720)"; verdict "CONDITIONAL"; số liệu khớp Exp 7.
 - [ ] **P0-C:** Docstring `needs_vietocr` khớp threshold thực hiện tại (`0.95`) nếu không đổi routing.
 - [ ] **P1-A:** `_iou` consolidated; `_LATIN_NUM` single source; `has_vietnamese_diacritic` xoá hoặc dùng cho P1-C.
 - [ ] **P1-B:** Manifest đọc version động + engine field phản ánh recognizer thực.

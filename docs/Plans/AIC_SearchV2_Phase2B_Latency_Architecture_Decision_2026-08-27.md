@@ -22,7 +22,7 @@ PRIMARY_WORKTREE_TOUCHED=false
 `codex/search-v2-bounded-performance-independent-review`. Its first parent is
 `1d68109`, the bounded-performance implementation head. The short checkpoint is a
 docs-only commit (`docs/Plans/AIC_SearchV2_Working_State.md` +
-`docs/Reports/AIC_SearchV2_Phase2B_Bounded_Performance_Independent_Review_2026-08-27.md`,
+`docs/Reports/Phase2/Review/AIC_SearchV2_Phase2B_Bounded_Performance_Independent_Review_2026-08-27.md`,
 2 files, +692/-8), so it is the canonical Working-State checkpoint and was used as
 the survey base. Direct chain:
 

@@ -132,7 +132,7 @@ def main() -> None:
             "comma-separated per-tier frame density. Default '1,1,1,1,1' submits "
             "only real keyframe frame_ids (mapped-only, safe). Pass e.g. '1,1,1,2,3' "
             "to interpolate extra frame_ids into the cheap tail tiers — but those "
-            "ids may not be BTC-valid (Q-05); see docs/Reports/Problem.md."
+            "ids may not be BTC-valid (Q-05); see docs/Reports/Round1/Problem.md."
         ),
     )
     parser.add_argument(

@@ -1,7 +1,7 @@
 """Build the round-1 silver labels, re-checking every claim (T2.2).
 
 The labels themselves come from human analysis recorded in
-``docs/Reports/PlanSauDot1.md`` section T2.2 -- contact sheets, keyframe
+``docs/Reports/Round1/PlanSauDot1.md`` section T2.2 -- contact sheets, keyframe
 mappings, a shot-collapse probe. This script does not invent any of them. What
 it does is refuse to copy them: each claim ("q12's answer is frame 6261 of
 L22_V029, keyframe 54, at 208.7s") is re-derived from BTC's own

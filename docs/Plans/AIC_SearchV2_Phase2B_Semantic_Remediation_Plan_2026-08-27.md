@@ -5,7 +5,7 @@ Date: `2026-08-27`
 Status: **PLAN ONLY — NOT IMPLEMENTED, NOT AUTHORIZED**
 
 Companion to
-`docs/Reports/AIC_SearchV2_Phase2B_Semantic_Replay_Failure_Diagnosis_2026-08-27.md`.
+`docs/Reports/Phase2/Fix/AIC_SearchV2_Phase2B_Semantic_Replay_Failure_Diagnosis_2026-08-27.md`.
 
 Root-cause confidence: **HIGH** for both causes. Both are `CATEGORY=HARNESS`.
 No production code, test, fixture, authority, model, corpus, ceiling or default

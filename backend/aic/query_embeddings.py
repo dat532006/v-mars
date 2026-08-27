@@ -4,7 +4,7 @@ Why this exists: two of the three arms need the SigLIP2-so400m text tower, whose
 cold load is ~29.7 s and which a 4 GB machine cannot hold at all. If the query
 vectors are computed once on a capable machine and shipped, a weak machine can
 run the full three-arm fusion with **no text tower loaded** — the gap
-``docs/Reports/_archive/FinalTest.md §3.4`` asked for, which did not exist when
+``docs/Reports/Round1/_archive/FinalTest.md §3.4`` asked for, which did not exist when
 that report was written because no producer, loader or CLI existed yet.
 
 The artifact mirrors the corpus contract in ``backend/aic/corpus.py`` on purpose,

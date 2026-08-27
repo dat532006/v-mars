@@ -1,6 +1,6 @@
 """Generate anti-bias ground-truth variants to stress-test mapped-only scoring.
 
-Why this exists (docs/Reports/_archive/home_eval_2026-08-08.md, §2): the internal GT was
+Why this exists (docs/Reports/Round1/_archive/home_eval_2026-08-08.md, §2): the internal GT was
 annotated by *opening a shipped keyframe image and reading its timestamp*, so
 86/100 GT centers land exactly on a keyframe and 100/100 within one frame. BTC's
 real GT marks an arbitrary moment in the original video, with no such pull toward

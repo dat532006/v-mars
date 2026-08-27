@@ -47,7 +47,7 @@ INTERPOLATING_DENSITY_PLAN: tuple[int, ...] = (1, 1, 1, 2, 3)
 # (density > 1) are frame indices with no shipped keyframe/image; whether BTC
 # accepts them is unresolved (Q-05), and an unmapped id could fail the whole
 # file. aic_search defaults to this; a user can opt into INTERPOLATING_DENSITY_PLAN
-# (or any plan) explicitly once Q-05 is answered. See docs/Reports/Problem.md.
+# (or any plan) explicitly once Q-05 is answered. See docs/Reports/Round1/Problem.md.
 MAPPED_ONLY_DENSITY_PLAN: tuple[int, ...] = (1, 1, 1, 1, 1)
 
 

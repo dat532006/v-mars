@@ -12,7 +12,7 @@
 > - `docs/Modules/3.InterfaceLayer/M12_SearchUI.md`
 > - `docs/Modules/1.OfflineLayer/M03_OCR.md`
 > - `docs/Data/query_batch_workflow.md`
-> - `docs/Reports/phase1/W1_to_W2_handoff_report.md`
+> - `docs/Reports/Round1/phase1/W1_to_W2_handoff_report.md`
 
 ---
 

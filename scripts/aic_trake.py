@@ -574,7 +574,7 @@ def main() -> None:
         choices=RANKING_STRATEGIES,
         default="hamming",
         help="tuple ordering: 'hamming' (default) or 'expected_gain' (confidence-"
-        "aware, UNVALIDATED on real GT — see docs/Reports/Problem.md)",
+        "aware, UNVALIDATED on real GT — see docs/Reports/Round1/Problem.md)",
     )
     parser.add_argument(
         "--density",
@@ -584,7 +584,7 @@ def main() -> None:
         "frame_ids (mapped-only, safe). >1 interpolates extra frame_ids between "
         "keyframes into each event's candidates so a narrow [s,e] event window "
         "can be hit where keyframes are sparse — but those ids have no shipped "
-        "keyframe and BTC may reject them (Q-05); see docs/Reports/Problem.md.",
+        "keyframe and BTC may reject them (Q-05); see docs/Reports/Round1/Problem.md.",
     )
     args = parser.parse_args()
 

@@ -203,7 +203,7 @@ python scripts/validate_submission.py submissions/sub_001.csv
 > ViT-B/32 + SigLIP2-so400m làm encoder, không dùng FAISS (vector search thuần
 > numpy trên corpus BTC), object detection lấy từ Faster R-CNN pretrained sẵn
 > của BTC (không tự chạy YOLO), Python 3.14.2. Xem
-> [`docs/Reports/AIC_Operator_Runbook.md`](docs/Reports/AIC_Operator_Runbook.md).
+> [`docs/Reports/Round1/AIC_Operator_Runbook.md`](docs/Reports/Round1/AIC_Operator_Runbook.md).
 
 | Layer | Công nghệ |
 |-------|-----------|

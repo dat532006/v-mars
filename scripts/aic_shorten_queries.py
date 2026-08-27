@@ -3,7 +3,7 @@
 Plan32GB §4 experiment 2. The BTC descriptions are dense paragraphs and every
 tower truncates them: 80/100 exceed CLIP's 77-token context and 100/100 exceed
 SigLIP's 64 when written in Vietnamese
-(docs/Reports/_archive/tongketfinaltest.md §11.2). Two opposite remedies are possible and
+(docs/Reports/Round1/_archive/tongketfinaltest.md §11.2). Two opposite remedies are possible and
 only measurement separates them:
 
 * keep everything and pool the chunks (``--query-chunking mean``) — measured

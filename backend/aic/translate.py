@@ -12,7 +12,7 @@ vinai's card states the model is sentence-level, so a multi-sentence BTC query i
 split, translated per sentence and rejoined; a paragraph fed in whole loses the
 tail sentences.
 
-Cost on this CPU: **11.5 s/query** (docs/Reports/_archive/tongketfinaltest.md §4). That is
+Cost on this CPU: **11.5 s/query** (docs/Reports/Round1/_archive/tongketfinaltest.md §4). That is
 why :class:`VinaiTranslator` keeps the model resident and why the service treats
 live NMT as opt-in rather than a default.
 """

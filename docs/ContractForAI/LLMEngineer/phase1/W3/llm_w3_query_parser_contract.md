@@ -20,7 +20,7 @@
 7. `docs/TaskBrief/LLMEngineer/phase1/w3.md`
 8. `docs/TaskBrief/Leader/phase1/w3.md`
 9. `docs/ContractForAI/LLMEngineer/phase1/W2/retrieval_handoff_w2.md`
-10. `docs/Reports/phase1/W2_weekly_report.md`
+10. `docs/Reports/Round1/phase1/W2_weekly_report.md`
 11. `backend/utils/translation.py`
 12. `backend/utils/translation_rules.py`
 13. `backend/utils/translation_dict.py`

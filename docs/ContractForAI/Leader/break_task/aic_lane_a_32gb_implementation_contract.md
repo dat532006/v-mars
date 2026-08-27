@@ -7,7 +7,7 @@
 
 ## 1. Phạm vi
 
-Triển khai incremental các phần việc Làn A trong `docs/Reports/PlanSauDot1.md`,
+Triển khai incremental các phần việc Làn A trong `docs/Reports/Round1/PlanSauDot1.md`,
 theo authority: current code > PlanSauDot1 > Dot1fix > evidence Round 1.
 
 ### Nhóm A — Submission fail-closed
@@ -46,7 +46,7 @@ theo authority: current code > PlanSauDot1 > Dot1fix > evidence Round 1.
 ### Nhóm F — Release
 
 - Full regression, E2E, independent release review
-- `[NEW] docs/Reports/AIC_LaneA_32GB_Implementation_2026-08-22.md`
+- `[NEW] docs/Reports/Round1/AIC_LaneA_32GB_Implementation_2026-08-22.md`
 - Local commits theo semantic diff; không push
 
 ## 2. Safety invariants

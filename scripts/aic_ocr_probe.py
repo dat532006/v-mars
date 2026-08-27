@@ -14,8 +14,8 @@ unchanged when the artifact grows from a partial run to 873/873:
 
 Exit code 1 when a ``--find`` term is missing, so this can be a gate.
 
-Spec: docs/Reports/21-8-24GB_OCR_Rerank_Density.md section 3.6,
-docs/Reports/PlanSauDot1.md section 7.4 (the q12 check on L22_V029 kf051-054).
+Spec: docs/Reports/Round1/21-8-24GB_OCR_Rerank_Density.md section 3.6,
+docs/Reports/Round1/PlanSauDot1.md section 7.4 (the q12 check on L22_V029 kf051-054).
 """
 
 import argparse

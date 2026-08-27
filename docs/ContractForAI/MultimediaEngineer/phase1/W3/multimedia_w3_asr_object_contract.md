@@ -36,7 +36,7 @@
 - [ ] Output: `data/objects/<video_id>_objects.json` tuân thủ đúng schema bảng `objects`.
 
 ### 1.3. Carryover W2: Đóng nợ OCR (Task 3.R1)
-- [ ] SỬA `docs/Reports/phase1/w2_ocr_accuracy_optimization_report.md`: Sửa các claim chưa chuẩn (ví dụ "Full HD 1920x1080" / "UNBLOCKED" thành "HD 720p" / "CONDITIONAL").
+- [ ] SỬA `docs/Reports/Round1/phase1/w2_ocr_accuracy_optimization_report.md`: Sửa các claim chưa chuẩn (ví dụ "Full HD 1920x1080" / "UNBLOCKED" thành "HD 720p" / "CONDITIONAL").
 - [ ] SỬA `data/eval/ocr_ground_truth.jsonl`: Quy đổi toạ độ bbox về hệ toạ độ 336 (hệ toạ độ artifact chuẩn).
 
 ---

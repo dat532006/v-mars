@@ -8,7 +8,7 @@ thật có đúng một chủ sở hữu"* (`docs/Reports/README.md`).
 
 Giữ `docs/Competition/` làm bản chính vì `.gitattributes` đặt `-text` cho path
 đó — sha256 công bố trong
-[`BTC_Real_88_Eval_Final_Report.md`](../../docs/Reports/BTC_Real_88_Eval_Final_Report.md)
+[`BTC_Real_88_Eval_Final_Report.md`](../../docs/Reports/Round1/BTC_Real_88_Eval_Final_Report.md)
 (R1 `aa8fe36f`, R2 `0687d9a6`, R3 `f569b643`) verify được từ clone. Bản đã xoá
 bị LF-normalise nên không có tính chất đó.
 

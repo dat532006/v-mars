@@ -15,7 +15,7 @@ Two layers live here:
 * **:class:`AicSearchService`** — the long-lived, hot layer. One process loads
   the CLIP tower, the SigLIP2-so400m tower, both corpora, the object index and
   the media-info store *once* and serves many queries. A cold so400m load costs
-  ~29.7 s (docs/Reports/_archive/tongketfinaltest.md §4); reloading that per HTTP request
+  ~29.7 s (docs/Reports/Round1/_archive/tongketfinaltest.md §4); reloading that per HTTP request
   would make the operator UI unusable.
 """
 
@@ -94,7 +94,7 @@ LONG_QUERY_WORD_WARN = 55
 # --query-chunking: opt-in fix for the truncation warn_long_query only warns
 # about. Measured on the 100 BTC KIS queries with the real tokenizers: 80/100
 # exceed CLIP's 77-token context, 97/100 exceed SigLIP's 64, and the raw-VI arm
-# overflows 100/100 (docs/Reports/_archive/tongketfinaltest.md §11.2).
+# overflows 100/100 (docs/Reports/Round1/_archive/tongketfinaltest.md §11.2).
 #   "off"  (default) - encode whole text, let the tower truncate.
 #   "mean" - split into chunks, mean-pool their vectors into one query vector.
 #   "max"  - split into chunks, search each and max-pool the per-row cosine
@@ -173,7 +173,7 @@ def long_query_warning(qid: str, text: str, encoder=None) -> str | None:
     use* when one is given. The previous hard-coded "CLIP truncates at 77
     tokens" text was printed even on so400m runs, where the real context is 64
     — an operator reading the log would calibrate against the wrong number
-    (docs/Reports/_archive/tongketfinaltest.md §6.2).
+    (docs/Reports/Round1/_archive/tongketfinaltest.md §6.2).
     """
     budget = getattr(encoder, "max_content_tokens", None)
     tower = type(encoder).__name__ if encoder is not None else "CLIP"
@@ -525,7 +525,7 @@ QUERY_SOURCES = ("en", "vi")
 #: ``query_lang.query_texts`` fell back to English for the lexical channel too.
 #: Feeding those arms Vietnamese instead (the ``queries_btc_vinai_lexvi.jsonl``
 #: merged file) scores 0.4240 rather than 0.4260 on so400m
-#: (docs/Reports/_archive/tongketfinaltest.md §5.3), because the metadata boost only
+#: (docs/Reports/Round1/_archive/tongketfinaltest.md §5.3), because the metadata boost only
 #: really fires when the query tokens are in the same language as BTC's
 #: Vietnamese media-info — and the P2-05 ablation showed that boost is worth
 #: ~0.004 either way.
@@ -571,7 +571,7 @@ class ArmSpec:
 
 #: The measured best defensible configuration: arm1 `off` + arm2 `off` +
 #: arm3 `mean`, cos 0.883, gap 8 s, RRF k=3 → 0.5240 on the canonical GT and a
-#: win on all six anti-bias GT variants (docs/Reports/_archive/tongketfinaltest.md §11.2).
+#: win on all six anti-bias GT variants (docs/Reports/Round1/_archive/tongketfinaltest.md §11.2).
 DEFAULT_ARMS: tuple[ArmSpec, ...] = (
     ArmSpec(
         name="arm1",

@@ -107,7 +107,7 @@ class ExpectedGainOracleTests(unittest.TestCase):
         # per-case universal win over Hamming (it can lose by epsilon on flat,
         # near-tie distributions). What holds is an aggregate net benefit and a
         # large win/loss asymmetry. This mirrors the real limitation recorded in
-        # docs/Reports/Problem.md: the strategy is unvalidated on real GT and
+        # docs/Reports/Round1/Problem.md: the strategy is unvalidated on real GT and
         # ships default-OFF.
         rng = random.Random(1234)
         eg_total = ham_total = 0.0

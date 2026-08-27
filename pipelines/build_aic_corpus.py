@@ -112,7 +112,7 @@ def main() -> None:
         help="'btc' (default) uses frame_idx verbatim from map-keyframes CSVs, unchanged "
         "behavior. 'decoded' recomputes it as round(pts_time * fps) — see "
         "backend/aic/keyframe_map.py module docstring and "
-        "docs/Reports/btc_questions_2026-08-16.md P1-1 before flipping this.",
+        "docs/Reports/Round1/btc_questions_2026-08-16.md P1-1 before flipping this.",
     )
     args = parser.parse_args()
 

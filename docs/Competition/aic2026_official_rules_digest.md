@@ -154,7 +154,7 @@ Cửa sổ nộp 2025 **co lại** qua các đợt (4h → 3h → 3h) trong khi 
 điểm mỗi container (`execution_time_limit`) lại **tăng** (600 → 1.200 → 1.600 s)
 — hai con số đi ngược chiều nhau, nên `execution_time_limit` không thể là ngân
 sách của đội; nó là ngân sách của **container chấm điểm BTC** (xem
-`docs/Reports/AIC_Operator_Runbook.md` §7).
+`docs/Reports/Round1/AIC_Operator_Runbook.md` §7).
 
 ⚠️ Giờ 2026 (tối) khác hẳn khung giờ 2025 (sáng) — **đừng suy ra** độ dài cửa sổ
 hay số lượt/ngày 2026 từ Codabench 2025 chỉ vì ngày tháng khớp mẫu 3 đợt. Độ
@@ -166,7 +166,7 @@ dài mỗi cửa sổ 2026 và có "lượt nộp thử nghiệm" hay không **�
 **R1 tối đa 25 câu** (23 thu được, thiếu số 3 và 21) · **R2 = 30/30** ·
 **R3 = 35/35**. Không phải 25 câu cố định cho cả 3 đợt — **tăng dần 25→30→35**.
 2026 `[chưa biết]` — **không hard-code** con số nào làm mặc định; đọc trực tiếp
-số dòng của gói BTC phát mỗi đợt (`docs/Reports/AIC_Operator_Runbook.md` §2.0).
+số dòng của gói BTC phát mỗi đợt (`docs/Reports/Round1/AIC_Operator_Runbook.md` §2.0).
 
 Phân bố **theo loại** của 88 câu đó, đo lại 2026-08-12 bằng
 `py scripts/aic_import_btc_real.py` → `data/eval/queries_btc_real_2025.jsonl`:
@@ -185,7 +185,7 @@ Phân bố **theo loại** của 88 câu đó, đo lại 2026-08-12 bằng
 **kỳ vọng lịch sử, không phải kết quả đo**: truy 88 câu đó trên corpus hiện tại
 mới ra **7 câu** tới được một `video_id` (81 `unsure`, 0 `not_in_batch1`, **0
 ground truth thật**) — chủ sở hữu con số này là
-[`docs/Reports/BTC_Real_88_Eval_Final_Report.md`](../Reports/BTC_Real_88_Eval_Final_Report.md).
+[`docs/Reports/Round1/BTC_Real_88_Eval_Final_Report.md`](../Reports/Round1/BTC_Real_88_Eval_Final_Report.md).
 
 ### 5.3 Số lượt nộp, Force_Last, leaderboard
 
@@ -198,7 +198,7 @@ ground truth thật**) — chủ sở hữu con số này là
 - Đúng **1 tài khoản Codabench** mỗi đội; đội tối đa **5 thành viên**.
 
 2026 `[chưa biết]` liệu các luật trên có giữ nguyên — đây là nội dung chính của
-thư hỏi BTC (`docs/Reports/btc_email_questions_2026-08-09.md`).
+thư hỏi BTC (`docs/Reports/Round1/btc_email_questions_2026-08-09.md`).
 
 ### 5.4 Định dạng nộp bài
 
@@ -218,7 +218,7 @@ thư hỏi BTC (`docs/Reports/btc_email_questions_2026-08-09.md`).
 theo tên `query-<N>-<kis|qa|trake>.txt`, đội **trả lời** bằng
 `query-<N>-<type>.csv` cùng số N đó. `backend/aic/submission.py:23-29` và
 `scripts/aic_pack_submission.py:18-21` hiện ghi mapping này là "a guess" — cần
-sửa (theo dõi ở `docs/Reports/Problem.md`).
+sửa (theo dõi ở `docs/Reports/Round1/Problem.md`).
 
 ### 5.5 Ba dạng truy vấn — không có AVS
 

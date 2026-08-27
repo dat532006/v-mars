@@ -38,7 +38,7 @@ Các identity sau được đọc từ Git-object bytes tại
 | Authority packet | `docs/Plans/AIC_SearchV2_Phase0B_Measurement_Authority_Packet_DRAFT_2026-08-25.md` | `ace3fd1ee433322d8a972866eec97c3a2fd7e0e2` | `521f45211e47f253dd3b0733396294e470bdc1b7d9912faff9284da3e061a175` | 20773 | 257 | 0 | true | false |
 | Reviewed manifest | `docs/Plans/AIC_SearchV2_Phase0B_Measurement_Manifest_CANDIDATE_2026-08-25.json` | `b733127b8658f16cc9ab9b4014d5cb537ddab45c` | `27042736862507dbf93f8f72ba26728d49355964ce746d5ec6335336d464c8f0` | 27282 | 367 | 0 | true | false |
 | Human decision sheet | `docs/Plans/AIC_SearchV2_Phase0B_Human_Decision_Sheet_DRAFT_2026-08-25.md` | `a4cf01fea886e9b708c537f3f5bf5a3ec64ab57d` | `e30eded86d72c917e6d7a5b4fdb7816a76d247d73f6f2bd905f4ac0890e3cad0` | 22282 | 363 | 0 | true | false |
-| Exact-current baseline report | `docs/Reports/AIC_SearchV2_Phase0B_Exact_Current_Baseline_2026-08-25.md` | `910c845454379d1654e398beb8f62a5d56f3989f` | `11a072177c0821bd0ef61cc1c2ee9394b5bbc058615d863b5dea9802d54eb672` | 14899 | 239 | 0 | true | false |
+| Exact-current baseline report | `docs/Reports/Phase0/Implement/AIC_SearchV2_Phase0B_Exact_Current_Baseline_2026-08-25.md` | `910c845454379d1654e398beb8f62a5d56f3989f` | `11a072177c0821bd0ef61cc1c2ee9394b5bbc058615d863b5dea9802d54eb672` | 14899 | 239 | 0 | true | false |
 
 The pre-lock Working State was reviewed as a handoff input and is intentionally
 updated by this lock action; it is not one of the four frozen authority

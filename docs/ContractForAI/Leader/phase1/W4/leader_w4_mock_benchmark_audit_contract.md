@@ -6,7 +6,7 @@
 > **Review Buddy:** cross-role (Retrieval/LLM/UI/Multimedia)
 > **Nguồn taskbrief:** `docs/TaskBrief/Leader/phase1/w4.md` (Task 4.0/4.8/4.9), `docs/RoadMap/phase1_foundation/W4_RerankUI.md` (QĐ-W4-1/2/3), `docs/Evaluation/evaluation_protocol.md` (§2 QĐ-W4-1 + §6 mock)
 > **Trạng thái:** ✅ **APPROVED (2026-06-13)** — người duyệt: dat532006 (Leader, qua phiên review). Phạm vi approve: phần Leader-owned codeable (hit@10 + KPI gate, `rerank_mode`, doc sync). Các mục cần data thật (50 GT, mock 16/6, perf audit GPU, benchmark real) vẫn OPEN tới khi có evidence — KHÔNG claim DONE.
-> **Ref W3 (APPROVED):** `leader_w3_integration_benchmark_contract.md`, `w3_milestone_system_review_and_fix_contract.md`, `docs/Reports/phase1/W3_weekly_report.md`
+> **Ref W3 (APPROVED):** `leader_w3_integration_benchmark_contract.md`, `w3_milestone_system_review_and_fix_contract.md`, `docs/Reports/Round1/phase1/W3_weekly_report.md`
 
 ---
 
@@ -34,7 +34,7 @@
 | `docs/Architecture/api_contract.md` | [MODIFY] | Đồng bộ `rerank_mode` doc ↔ models; delta dispatch nếu có |
 | `backend/database/schema.sql` | [—] | **W4 Leader KHÔNG đổi schema** (§5) trừ khi mock/submission cần — hiện không cần |
 | `docs/Evaluation/experiment_log.md` | [MODIFY] | Entry W4 4 mốc, real model, nhãn smoke/quality |
-| `docs/Reports/phase1/*` | [NEW] | Mock report + performance report + (W4 weekly cuối tuần) |
+| `docs/Reports/Round1/phase1/*` | [NEW] | Mock report + performance report + (W4 weekly cuối tuần) |
 | `data/eval/ground_truth_w2_verified.jsonl` (hoặc file 50 GT mới) | [MODIFY/NEW] | 28 → 50, annotate shot/range (phối hợp LLM) |
 | mock protocol / query set mock | [NEW] | `data/eval/` query set + GT cho mock 16/6 |
 

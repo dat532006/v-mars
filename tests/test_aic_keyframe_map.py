@@ -141,7 +141,7 @@ class FrameIndexModeTests(unittest.TestCase):
         DEFAULT_MAP_KEYFRAMES_DIR.exists(), f"{DEFAULT_MAP_KEYFRAMES_DIR} not in this checkout"
     )
     def test_decoded_mode_matches_the_measured_batch1_drift(self) -> None:
-        # The exact numbers from docs/Reports/btc_questions_2026-08-16.md
+        # The exact numbers from docs/Reports/Round1/btc_questions_2026-08-16.md
         # Phụ lục A / R11 comment on PR #63: over all 177 321 map-keyframes
         # rows, decoded disagrees with the shipped column on exactly 22 922
         # rows (12.93%), always by exactly +1 (btc = decoded - 1), never more.

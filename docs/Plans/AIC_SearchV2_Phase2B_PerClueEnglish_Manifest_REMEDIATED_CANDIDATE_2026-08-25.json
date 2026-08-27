@@ -31,7 +31,7 @@
   "fixture_sha256": "2b0232be2806bfb83cf7ee646d65da7777c3e88df6e1fcb37408562ae1109d50",
   "forensic_checkpoint_sha": "b5d9250a89caf31b3a0de3ae92efb60f500baf1d",
   "forensic_classification": "CASE_A",
-  "forensic_report_path": "docs/Reports/AIC_SearchV2_Primary_Worktree_Fingerprint_Forensic_2026-08-25.md",
+  "forensic_report_path": "docs/Reports/Phase2/Fix/AIC_SearchV2_Primary_Worktree_Fingerprint_Forensic_2026-08-25.md",
   "hf_snapshot_mutated": false,
   "high_attention_rows": [
     "P2B-EN-C010",

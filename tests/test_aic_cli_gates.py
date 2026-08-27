@@ -2,7 +2,7 @@
 
 Both fixes shipped in commit ``8b6e101`` verified only by running the commands
 by hand. An independent review (see
-``docs/Reports/_archive/Plan50Query_Codex_Review_Verification.md``, finding F-08) found
+``docs/Reports/Round1/_archive/Plan50Query_Codex_Review_Verification.md``, finding F-08) found
 no automated coverage for either, meaning both could regress silently while the
 full suite stayed green. These tests exercise the real argument parsers through
 a subprocess, so they fail if the flag is dropped or its semantics drift.

@@ -38,8 +38,8 @@ tra, copy byte-for-byte và pin trong source-pin commit riêng:
 | Source | Trạng thái sau human review | SHA-256 exact bytes |
 |---|---|---|
 | `docs/Plans/AIC_SearchV2_Implementation_Plan_REVIEWED_2026-08-24.md` | Git-pinned at `0e4a006e`; input evidence | `599d81c7860dba868dbb76ccf3def1b9b081249d902ec215434c48bc52675dc7` |
-| `docs/Reports/AIC_Current_Architecture_PostT32_Audit_2026-08-24.md` | Git-pinned at `0e4a006e`; historical snapshot | `a7cf20fd7aafa62e412897a48ce7de53cd35f245dbc301cce7e54d798b7f5c28` |
-| `docs/Reports/AIC_SearchV2_Current_Target_Gap_2026-08-24.md` | Git-pinned at `0e4a006e`; historical snapshot | `264e09a2e2cbc3ae3c36d80cd4e71f3ecdc2d85f8cb7303961979c2997e9a340` |
+| `docs/Reports/Phase0/Review/AIC_Current_Architecture_PostT32_Audit_2026-08-24.md` | Git-pinned at `0e4a006e`; historical snapshot | `a7cf20fd7aafa62e412897a48ce7de53cd35f245dbc301cce7e54d798b7f5c28` |
+| `docs/Reports/Phase0/Review/AIC_SearchV2_Current_Target_Gap_2026-08-24.md` | Git-pinned at `0e4a006e`; historical snapshot | `264e09a2e2cbc3ae3c36d80cd4e71f3ecdc2d85f8cb7303961979c2997e9a340` |
 
 Pinning không biến mọi historical claim thành current truth. Master plan còn
 ghi preferred base `b23483b`; architecture audit và gap report còn mô tả

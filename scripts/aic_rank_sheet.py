@@ -10,7 +10,7 @@ rank order, across whatever videos the engine returned.
 Why one sheet instead of a hundred URLs: a reviewer who reads text -- banners,
 lower-thirds, station logos, subtitles -- is reading the one channel CLIP/SigLIP
 is worst at, and that channel is what ~7/24 queries and 3/3 Q&A hang on
-(``docs/Reports/SoiMat_24Cau_Dem_21_8_2026.md`` §5). A person does that across a
+(``docs/Reports/Round1/SoiMat_24Cau_Dem_21_8_2026.md`` §5). A person does that across a
 grid of thumbnails at a glance. An assistant working over the CLI does it one
 image at a time unless the images arrive pre-tiled, which is what this writes:
 20 candidates in one file, each tile captioned with its rank and the

@@ -26,7 +26,7 @@ fusion are not always the machines that can hold a 4.5 GB text tower or pay
 0.5040/0.5240 used the **standalone** file (``id``/``query_en``/``type``, no
 ``query_vi``), which makes the lexical channel fall back to English. Emitting a
 merged file that keeps ``query_vi`` changes arm2 from 0.4260 to 0.4240
-(docs/Reports/_archive/tongketfinaltest.md §5.3). ``--keep-vi`` produces the merged shape
+(docs/Reports/Round1/_archive/tongketfinaltest.md §5.3). ``--keep-vi`` produces the merged shape
 and prints that warning; the default reproduces the measured runs.
 
 Ownership: this is the **producer**. The consumer-side
@@ -180,7 +180,7 @@ def emit_translations(args: argparse.Namespace) -> int:
             "[precompute] WARNING: --keep-vi emits the merged shape (query_vi retained). "
             "That routes the lexical/BM25 channel to Vietnamese and measured 0.4240 on "
             "arm2 instead of the 0.4260 behind the 0.5040/0.5240 evidence "
-            "(docs/Reports/_archive/tongketfinaltest.md §5.3).",
+            "(docs/Reports/Round1/_archive/tongketfinaltest.md §5.3).",
             file=sys.stderr,
         )
 

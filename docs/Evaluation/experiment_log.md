@@ -397,4 +397,4 @@ Mỗi entry theo format:
 - **Bằng chứng:** develop `53afd2f` (sau PR #52). Toàn bộ code MVP4 (rerank/SigLIP/fusion v2/submit) đã merge; gate kỹ thuật xanh.
 - **KPI QĐ-W4-1 (`hit@10≥0.5 & MRR≥0.4`):** **KHÔNG đo được** — GT = 28 < 50 ⇒ `kpi_claimable=false`. **KHÔNG claim MVP4 đạt.**
 - **RT-P1-1:** code weighted fusion + SigLIP đã merge (#52) nhưng **chưa có run thật post-fix** — số real cuối cùng vẫn là hybrid RRF 06-11 (p@10 0.0286 < vector_only 0.0714). Gate vẫn OPEN.
-- **Carryover W5:** 50 GT, ASR rerun (env 3.12+CUDA), SigLIP/rerank GPU encode + benchmark, mock 16/6. Chi tiết: `docs/Reports/phase1/W4_weekly_report.md`.
+- **Carryover W5:** 50 GT, ASR rerun (env 3.12+CUDA), SigLIP/rerank GPU encode + benchmark, mock 16/6. Chi tiết: `docs/Reports/Round1/phase1/W4_weekly_report.md`.

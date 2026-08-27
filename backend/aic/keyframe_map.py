@@ -26,7 +26,7 @@ unresolved: measured over the full batch-1 map-keyframes (177 321 rows),
 - 1`` — the shipped column is systematically one frame earlier than the
 keyframe image BTC serves for the same ``n``. Whether that costs points
 depends on whether BTC's ground truth was authored against this column or
-against decode time (see docs/Reports/btc_questions_2026-08-16.md P1-1) — an
+against decode time (see docs/Reports/Round1/btc_questions_2026-08-16.md P1-1) — an
 open question for the organizers, not something this repo should guess at by
 changing the default. ``frame_index_mode="decoded"`` recomputes via
 ``round(pts_time * fps)`` using exact decimal arithmetic (float reproduces the

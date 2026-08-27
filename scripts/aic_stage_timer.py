@@ -1,7 +1,7 @@
 """Run one rehearsal stage, and record how long it took and how much RAM it took.
 
 The per-stage timing table is the deliverable of the 18/8 baseline rehearsal
-(``docs/Reports/18-8-32GB.md`` V3), and the 20/8 candidate rehearsal has to be
+(``docs/Reports/Round1/18-8-32GB.md`` V3), and the 20/8 candidate rehearsal has to be
 compared against it stage by stage. Two things make that hard to do by hand on
 this machine:
 

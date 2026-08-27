@@ -50,7 +50,7 @@ def _objects_meta_path(jsonl_path: Path) -> Path:
 
     ``objects.jsonl`` -> ``objects.meta.json``, next to it. Deliberately a
     separate file from the corpus's own ``meta.json`` (P0-05 residual, see
-    docs/Reports/Problem.md): objects.jsonl has its own build step
+    docs/Reports/Round1/Problem.md): objects.jsonl has its own build step
     (``pipelines/build_aic_objects.py``) and its own refresh cadence — a
     corpus rebuild does not rebuild it, so coupling its hash into the
     corpus's meta.json would make every objects-only update also require

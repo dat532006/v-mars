@@ -104,7 +104,7 @@ PHASE0B_MEASUREMENT_MANIFEST_CANONICAL_DIGEST=be6c9e098ac321d492659c718571ddb723
 PHASE0B_REVIEWED_MANIFEST_SHA256=27042736862507dbf93f8f72ba26728d49355964ce746d5ec6335336d464c8f0
 PHASE0B_REVIEWED_MANIFEST_CANONICAL_DIGEST=be6c9e098ac321d492659c718571ddb72376db591577c35e0bcf00d59607fd6b
 PHASE0B_AUTHORITY_PACKET=docs/Plans/AIC_SearchV2_Phase0B_Measurement_Authority_Packet_DRAFT_2026-08-25.md
-PHASE0B_BASELINE_REPORT=docs/Reports/AIC_SearchV2_Phase0B_Exact_Current_Baseline_2026-08-25.md
+PHASE0B_BASELINE_REPORT=docs/Reports/Phase0/Implement/AIC_SearchV2_Phase0B_Exact_Current_Baseline_2026-08-25.md
 PHASE0B_HUMAN_DECISION_SHEET=docs/Plans/AIC_SearchV2_Phase0B_Human_Decision_Sheet_DRAFT_2026-08-25.md
 PHASE0B_AUTHORITY_LOCK_RECORD=docs/Plans/AIC_SearchV2_Phase0B_Authority_Lock_2026-08-25.md
 PHASE0B_RUN_DIRECTORY=runs/search_v2_phase0b/20260825T1007_ec4bdb9
@@ -174,14 +174,14 @@ PHASE_2B_IMPLEMENTATION_STARTED=true
 PHASE_2B_IMPLEMENTATION_STATUS=BOUNDED_PERFORMANCE_REMEDIATION_INDEPENDENTLY_VERIFIED
 PHASE_2B_STATUS=BOUNDED_PERFORMANCE_REMEDIATION_PENDING_INDEPENDENT_REVIEW
 PHASE_2B_IMPLEMENTATION_CODE_HEAD=3c78e0fde9f3efbc847464c60213a8cc3b48022e
-PHASE_2B_IMPLEMENTATION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Implementation_2026-08-25.md
-PHASE_2B_REMEDIATION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Remediation_2026-08-25.md
+PHASE_2B_IMPLEMENTATION_REPORT=docs/Reports/Phase2/Implement/AIC_SearchV2_Phase2B_Runtime_Implementation_2026-08-25.md
+PHASE_2B_REMEDIATION_REPORT=docs/Reports/Phase2/Fix/AIC_SearchV2_Phase2B_Runtime_Remediation_2026-08-25.md
 PHASE_2B_FINAL_P1_REMEDIATION_BASE_SHA=a9e9359255e873df4f23ed026341f589faab7c85
 PHASE_2B_FINAL_P1_CODE_HEAD=3a39d88ab0e728f78a7a6ff822ecca6a018ca8ec
-PHASE_2B_FINAL_P1_REMEDIATION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Final_P1_Remediation_2026-08-25.md
+PHASE_2B_FINAL_P1_REMEDIATION_REPORT=docs/Reports/Phase2/Fix/AIC_SearchV2_Phase2B_Final_P1_Remediation_2026-08-25.md
 PHASE_2B_FINAL_P1_SELF_TEST_STATUS=PASS
 PHASE_2B_FINAL_P1_INDEPENDENTLY_REVIEWED=false
-PHASE_2B_FINAL_P1_INDEPENDENT_REVIEW_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Final_P1_Independent_Review_2026-08-25.md
+PHASE_2B_FINAL_P1_INDEPENDENT_REVIEW_REPORT=docs/Reports/Phase2/Review/AIC_SearchV2_Phase2B_Final_P1_Independent_Review_2026-08-25.md
 PHASE_2B_FINAL_P1_REVIEW_BLOCKER_COUNT=0
 PHASE_2B_FINAL_P1_REVIEW_P0_COUNT=0
 PHASE_2B_FINAL_P1_REVIEW_P1_COUNT=1
@@ -189,15 +189,15 @@ PHASE_2B_FINAL_P1_REVIEW_P2_COUNT=1
 PHASE_2B_FINAL_P1_REVIEW_OPEN_P1=RELEASE_LEASE_SETUP_FAILURE_CAPACITY_LEAK
 PHASE_2B_LEASE_SETUP_REMEDIATION_BASE_SHA=7077e5561dac7ae25886ec61b26de7952e37aa06
 PHASE_2B_LEASE_SETUP_CODE_HEAD=3c78e0fde9f3efbc847464c60213a8cc3b48022e
-PHASE_2B_LEASE_SETUP_REMEDIATION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Lease_Setup_Gap_Remediation_2026-08-25.md
+PHASE_2B_LEASE_SETUP_REMEDIATION_REPORT=docs/Reports/Phase2/Fix/AIC_SearchV2_Phase2B_Lease_Setup_Gap_Remediation_2026-08-25.md
 PHASE_2B_LEASE_SETUP_SELF_TEST_STATUS=PASS
 PHASE_2B_LEASE_SETUP_INDEPENDENTLY_REVIEWED=true
 PHASE_2B_LEASE_SETUP_INDEPENDENT_REVIEW_BASE_SHA=caefa38c2f2e140a235aa90011d8a6fedec2f90c
-PHASE_2B_LEASE_SETUP_INDEPENDENT_REVIEW_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Lease_Setup_Gap_Independent_Review_2026-08-25.md
+PHASE_2B_LEASE_SETUP_INDEPENDENT_REVIEW_REPORT=docs/Reports/Phase2/Review/AIC_SearchV2_Phase2B_Lease_Setup_Gap_Independent_Review_2026-08-25.md
 PHASE_2B_LEASE_SETUP_INDEPENDENT_REVIEW_STATUS=PASS
 PHASE_2B_IMPLEMENTATION_INDEPENDENTLY_REVIEWED=true
-PHASE_2B_INDEPENDENT_REVIEW_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Independent_Review_2026-08-25.md
-PHASE_2B_REMEDIATION_INDEPENDENT_REVIEW_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Remediation_Independent_Review_2026-08-25.md
+PHASE_2B_INDEPENDENT_REVIEW_REPORT=docs/Reports/Phase2/Review/AIC_SearchV2_Phase2B_Runtime_Independent_Review_2026-08-25.md
+PHASE_2B_REMEDIATION_INDEPENDENT_REVIEW_REPORT=docs/Reports/Phase2/Review/AIC_SearchV2_Phase2B_Runtime_Remediation_Independent_Review_2026-08-25.md
 PHASE_2B_INDEPENDENT_REVIEW_BLOCKER_COUNT=0
 PHASE_2B_INDEPENDENT_REVIEW_P0_COUNT=0
 PHASE_2B_INDEPENDENT_REVIEW_P1_COUNT=3
@@ -221,7 +221,7 @@ PRIMARY_WORKTREE_FINGERPRINT_ROOT_CAUSE=FINGERPRINT_METHOD_DEFECT
 PRIMARY_HISTORICAL_CONTENT_UNCHANGED_PROVEN=true
 Q16_LOCK_SAFETY_HOLD=false
 Q16_LOCK_SAFE_TO_USE_AS_NEXT_BASE=true
-PRIMARY_WORKTREE_FINGERPRINT_FORENSIC_REPORT=docs/Reports/AIC_SearchV2_Primary_Worktree_Fingerprint_Forensic_2026-08-25.md
+PRIMARY_WORKTREE_FINGERPRINT_FORENSIC_REPORT=docs/Reports/Phase2/Fix/AIC_SearchV2_Primary_Worktree_Fingerprint_Forensic_2026-08-25.md
 PRIMARY_WORKTREE_FINGERPRINT_V2=c4b2b760c64665421ee810f3e7f4b62b267d923c962f2b0ffcb617edf2813bea
 BTC_Q16_TRAKE_AUTHORITY_STATUS=HUMAN_LOCKED
 BTC_Q16_TRAKE_N_EVENTS=3
@@ -261,7 +261,7 @@ REMAINING_BLOCKER_COUNT=0
 REMAINING_BLOCKER=NONE
 PHASE_2B_SOURCE_IDENTITY_INDEPENDENT_REVIEW_BASE_SHA=0af23f9d73fb5408c2eeaf3c83bcf4efb0ef81bf
 PHASE_2B_SOURCE_IDENTITY_INDEPENDENT_REVIEW_STATUS=PASS
-PHASE_2B_SOURCE_IDENTITY_INDEPENDENT_REVIEW_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Source_Identity_Independent_Review_2026-08-26.md
+PHASE_2B_SOURCE_IDENTITY_INDEPENDENT_REVIEW_REPORT=docs/Reports/Phase2/Review/AIC_SearchV2_Phase2B_Source_Identity_Independent_Review_2026-08-26.md
 PHASE_2B_SOURCE_IDENTITY_INDEPENDENT_REVIEW_BLOCKER_COUNT=0
 PHASE_2B_SOURCE_IDENTITY_INDEPENDENT_REVIEW_P0_COUNT=0
 PHASE_2B_SOURCE_IDENTITY_INDEPENDENT_REVIEW_P1_COUNT=0
@@ -367,7 +367,7 @@ PRIMARY_CURRENT_V2=c4b2b760c64665421ee810f3e7f4b62b267d923c962f2b0ffcb617edf2813
 PRIMARY_CURRENT_RECORD_COUNT=9216
 PRIMARY_CURRENT_RACY_COUNT=0
 PRIMARY_FINGERPRINT_CAPTURE_RELIABILITY_DEFECT=true
-PRIMARY_FINGERPRINT_RECONCILIATION_REPORT=docs/Reports/AIC_Primary_V2_Fingerprint_Reconciliation_2026-08-26.md
+PRIMARY_FINGERPRINT_RECONCILIATION_REPORT=docs/Reports/Phase2/Fix/AIC_Primary_V2_Fingerprint_Reconciliation_2026-08-26.md
 PROMOTION_BLOCKER_COUNT=0
 PROMOTION_P0_COUNT=0
 PROMOTION_P1_COUNT=2
@@ -383,12 +383,12 @@ SOURCE_IDENTITY_INDEPENDENT_REVIEW_AUTHORIZED=true
 SOURCE_IDENTITY_INDEPENDENT_REVIEW_COMPLETE=true
 PROCEED_TO_SOURCE_IDENTITY_INDEPENDENT_REVIEW=true
 SOURCE_IDENTITY_REMEDIATION_CODE_HEAD=26ac2b56d3b0956ced8f683eebd845a9480e14bc
-SOURCE_IDENTITY_REMEDIATION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Source_Identity_Remediation_2026-08-25.md
-PHASE_2B_PROMOTION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Promotion_Rerun_2026-08-26.md
+SOURCE_IDENTITY_REMEDIATION_REPORT=docs/Reports/Phase2/Fix/AIC_SearchV2_Phase2B_Source_Identity_Remediation_2026-08-25.md
+PHASE_2B_PROMOTION_REPORT=docs/Reports/Phase2/Review/AIC_SearchV2_Phase2B_Promotion_Rerun_2026-08-26.md
 
 PHASE_2B_PERFORMANCE_REMEDIATION_BASE_SHA=da0e7f1b94dbb624a1aaa4a6e7dcea1a64f9c09c
 PHASE_2B_PERFORMANCE_REMEDIATION_BRANCH=codex/search-v2-phase2b-performance-remediation
-PHASE_2B_PERFORMANCE_REMEDIATION_REPORT=docs/Reports/AIC_SearchV2_Phase2B_Bounded_Performance_Remediation_2026-08-26.md
+PHASE_2B_PERFORMANCE_REMEDIATION_REPORT=docs/Reports/Phase2/Fix/AIC_SearchV2_Phase2B_Bounded_Performance_Remediation_2026-08-26.md
 PHASE_2B_PERFORMANCE_REMEDIATION_AUTHORIZED_FIX_SET=PERSISTENT_WORKERS;REQUEST_LOCAL_EXACT_EMBEDDING_REUSE
 PHASE_2B_PERFORMANCE_REMEDIATION_SELF_TEST_STATUS=PASS
 PHASE_2B_PERFORMANCE_REMEDIATION_INDEPENDENTLY_REVIEWED=false
@@ -451,14 +451,14 @@ PHASE1B_AUTHORITY_SHA=71d720601a2fda92433b31c7dafbe17feb2b426c
 PHASE1B_AUTHORITY_FIXTURE_SHA256=bd85da0ba27fc77e9e008b5535e686b23b2d8a0fb06f2a1be9a175eb6c296b11
 PHASE1B_IMPLEMENTATION_SHA=4e443e0a0d7c8f9deedaaaa8a6daff7646f6334f
 PHASE1B_PROMOTED_FIXTURE_SHA256=bd85da0ba27fc77e9e008b5535e686b23b2d8a0fb06f2a1be9a175eb6c296b11
-PHASE1B_INDEPENDENT_REVIEW_REPORT=docs/Reports/AIC_SearchV2_Phase1B_Independent_Review_2026-08-24.md
+PHASE1B_INDEPENDENT_REVIEW_REPORT=docs/Reports/Phase1/Review/AIC_SearchV2_Phase1B_Independent_Review_2026-08-24.md
 
 PHASE1C_LOCKED_AUTHORITY_CONTENT_SHA=a88459671832744fb9ce4804aae0d44865a96919
 PHASE1C_AUTHORITY_LOCK_RECORD_SHA=4224118ca7143d0cf97fa8080c090eade4f452d2
 PHASE1C_LOCKED_REVIEW_JSONL_SHA256=e6d5a492e3cff80b7237247626b218c45c90f3004189d986c82f45e270ac9df4
 PHASE1C_IMPLEMENTATION_SHA=4b14e9fdfe2ec62b23d8455b716b08beccad81d5
 PHASE1C_PROMOTED_FIXTURE_SHA256=737bf2aa9964d4f1e7a905d10bcac341b03c41a648270fbb7cfe53ba92dcf996
-PHASE1C_INDEPENDENT_REVIEW_REPORT=docs/Reports/AIC_SearchV2_Phase1C_Independent_Review_2026-08-25.md
+PHASE1C_INDEPENDENT_REVIEW_REPORT=docs/Reports/Phase1/Review/AIC_SearchV2_Phase1C_Independent_Review_2026-08-25.md
 
 PHASE2A_LOCKED_AUTHORITY_CONTENT_SHA=ae1af4def81c6d5170308312ec4c9eeefd5b8ab9
 PHASE2A_AUTHORITY_LOCK_RECORD_SHA=0847e57c29594faf1b85184a41b334bedd77ab38
@@ -467,7 +467,7 @@ PHASE2A_LOCKED_REVIEW_JSONL_SHA256=33ed9c35e490f232e6b4ad7121ec413e538d8b23b196a
 PHASE2A_LOCKED_PROFILE_DIGEST=035b691e0b4e65f0b9db53217c1fb7d85d92572426ec928996de612ba8167756
 PHASE2A_IMPLEMENTATION_SHA=613cf9c140973985d03c9801a12a0fd3922f737e
 PHASE2A_PROMOTED_FIXTURE_SHA256=1d055110711713af58e9c2d86c6dff6362979a77dca1f5ebb4c30dd974c3e3df
-PHASE2A_INDEPENDENT_REVIEW_REPORT=docs/Reports/AIC_SearchV2_Phase2A_Independent_Review_2026-08-25.md
+PHASE2A_INDEPENDENT_REVIEW_REPORT=docs/Reports/Phase2/Review/AIC_SearchV2_Phase2A_Independent_Review_2026-08-25.md
 ```
 
 The Phase 1B implementation commit has parent `71d720601a2fda92433b31c7dafbe17feb2b426c`. Its authority fixture and promoted fixture have the same Git blob and the same approved SHA-256. The Phase 1C implementation commit has exact parent `4224118ca7143d0cf97fa8080c090eade4f452d2`; its promoted fixture is a deterministic fixed-record expansion and therefore has a new hash.
@@ -692,7 +692,7 @@ Phase 1B/1C, or `.gitattributes`.
 INDEPENDENT_IMPLEMENTATION_REVIEW=PASS
 REVIEW_START_SHA=7b7269b0e430a3d78e5169672a7d22b16fe3b3d9
 REVIEWED_IMPLEMENTATION_SHA=613cf9c140973985d03c9801a12a0fd3922f737e
-PHASE2A_INDEPENDENT_REVIEW_REPORT=docs/Reports/AIC_SearchV2_Phase2A_Independent_Review_2026-08-25.md
+PHASE2A_INDEPENDENT_REVIEW_REPORT=docs/Reports/Phase2/Review/AIC_SearchV2_Phase2A_Independent_Review_2026-08-25.md
 
 FROZEN_AUTHORITY_BLOB_AUDIT=PASS — packet 37219bffbe1a1aacff44db0033f6ddfd3bdb1659; decision 3aa4872129cc8ce29a22da576cba0040528ff915; JSONL c655c8bba771fe66d0b85ba201af9486353b15b6
 PROMOTION_AUDIT=PASS — independently reconstructed 56/56 records; semantic and byte match; SHA-256 1d055110711713af58e9c2d86c6dff6362979a77dca1f5ebb4c30dd974c3e3df
@@ -925,7 +925,7 @@ tests, fixtures, authority or Phase 1B.
 INDEPENDENT_IMPLEMENTATION_REVIEW=PASS
 REVIEW_START_SHA=4ddac4c65958333210677d3b25fd2e084c7eeaae
 REVIEWED_IMPLEMENTATION_SHA=4b14e9fdfe2ec62b23d8455b716b08beccad81d5
-PHASE1C_INDEPENDENT_REVIEW_REPORT=docs/Reports/AIC_SearchV2_Phase1C_Independent_Review_2026-08-25.md
+PHASE1C_INDEPENDENT_REVIEW_REPORT=docs/Reports/Phase1/Review/AIC_SearchV2_Phase1C_Independent_Review_2026-08-25.md
 
 FROZEN_AUTHORITY_BLOB_AUDIT=PASS — blob 3cdb9f9585ca328d94c7828eb77856252daa89f4; SHA-256 e6d5a492e3cff80b7237247626b218c45c90f3004189d986c82f45e270ac9df4
 PROMOTION_AUDIT=PASS — independently reconstructed 48/48 records; semantic and byte match
@@ -1043,7 +1043,7 @@ Phase 3 is not authorized.
 ```text
 Remediation base=da0e7f1b94dbb624a1aaa4a6e7dcea1a64f9c09c
 Branch=codex/search-v2-phase2b-performance-remediation
-Report=docs/Reports/AIC_SearchV2_Phase2B_Bounded_Performance_Remediation_2026-08-26.md
+Report=docs/Reports/Phase2/Fix/AIC_SearchV2_Phase2B_Bounded_Performance_Remediation_2026-08-26.md
 Authorized fix set=PERSISTENT_WORKERS;REQUEST_LOCAL_EXACT_EMBEDDING_REUSE
 Production files changed=backend/aic/search_v2/runtime.py;backend/aic/service.py;backend/aic/request_embeddings.py
 Native worker design=FOUR_PERSISTENT_WORKER_SLOTS;NON_BLOCKING_CHECKOUT;NO_QUEUE
@@ -1089,7 +1089,7 @@ Next action=INDEPENDENT_REVIEW_PHASE_2B_BOUNDED_PERFORMANCE_REMEDIATION
 
 ```text
 Promotion base=9e5031d5965d64568a4d1ff63a0b43b449a64425
-Report=docs/Reports/AIC_SearchV2_Phase2B_Promotion_Rerun_2026-08-26.md
+Report=docs/Reports/Phase2/Review/AIC_SearchV2_Phase2B_Promotion_Rerun_2026-08-26.md
 Forensic classification=CASE_A
 Historical primary equality gate=FAILED
 Phase0B method reconstructed=true
@@ -1130,7 +1130,7 @@ Next action=REMEDIATE_PHASE_2B_PROMOTION_FINDINGS
 ```text
 Review base=0af23f9d73fb5408c2eeaf3c83bcf4efb0ef81bf
 Reviewed remediation head=d6b09286acaf65a69704309103917dfaa1ecdf7d
-Report=docs/Reports/AIC_SearchV2_Phase2B_Source_Identity_Independent_Review_2026-08-26.md
+Report=docs/Reports/Phase2/Review/AIC_SearchV2_Phase2B_Source_Identity_Independent_Review_2026-08-26.md
 Lineage=PASS
 Forensic classification=CASE_A
 Historical primary equality gate=FAILED
@@ -1168,7 +1168,7 @@ Next action=RERUN_PHASE_2B_SEMANTIC_REPLAY_AND_PERFORMANCE_PROMOTION_GATES
 
 ```text
 Forensic base=d6b09286acaf65a69704309103917dfaa1ecdf7d
-Report=docs/Reports/AIC_Primary_V2_Fingerprint_Reconciliation_2026-08-26.md
+Report=docs/Reports/Phase2/Fix/AIC_Primary_V2_Fingerprint_Reconciliation_2026-08-26.md
 Historical primary equality gate=FAILED
 Historical before=15cea7cd25dbd72d3e6ccf08ee0bc62a3de05a151b7dc79976fb283b1f8fd930;1464 records;racy 0
 Historical after=c4b2b760c64665421ee810f3e7f4b62b267d923c962f2b0ffcb617edf2813bea;9216 records;racy 0
@@ -1200,7 +1200,7 @@ Exact base=c33868fc9934dfdf9ca8bbde3b4ca8f4a878f2e2
 Direct parent=2937b91e32ca538c1d24ef7c435c16c7b7db67d4
 Code commit=d22113b fix(aic): preserve semantic source identity
 Test commit=26ac2b5 test(aic): cover source identity replay
-Report=docs/Reports/AIC_SearchV2_Phase2B_Source_Identity_Remediation_2026-08-25.md
+Report=docs/Reports/Phase2/Fix/AIC_SearchV2_Phase2B_Source_Identity_Remediation_2026-08-25.md
 Root cause=scripts/aic_make_benchmark.py::normalize/read_package collapses whitespace including CRLF
 Design=query-bound exact decoded-text semantic_source separated from legacy query_vi display/retrieval text
 Manual special cases=false
@@ -1239,7 +1239,7 @@ Next=RECONCILE_PRIMARY_V2_DISCREPANCY_THEN_INDEPENDENT_REVIEW_PHASE_2B_SOURCE_ID
 
 ```text
 Promotion base=2937b91e32ca538c1d24ef7c435c16c7b7db67d4
-Report=docs/Reports/AIC_SearchV2_Phase2B_Semantic_Replay_Performance_Promotion_2026-08-25.md
+Report=docs/Reports/Phase2/Review/AIC_SearchV2_Phase2B_Semantic_Replay_Performance_Promotion_2026-08-25.md
 Environment comparable=true
 Phase0B method reconstructed=true
 Query authority=25 records;24 unique;benchmark Git blob 38c3f34aaaf9c29ca5a53dee8e21ed2b84df3e75
@@ -1284,7 +1284,7 @@ Phase3 implemented=false
 ```text
 Review base=caefa38c2f2e140a235aa90011d8a6fedec2f90c
 Code/test commit=3c78e0fde9f3efbc847464c60213a8cc3b48022e
-Report=docs/Reports/AIC_SearchV2_Phase2B_Lease_Setup_Gap_Independent_Review_2026-08-25.md
+Report=docs/Reports/Phase2/Review/AIC_SearchV2_Phase2B_Lease_Setup_Gap_Independent_Review_2026-08-25.md
 Lineage=PASS
 Static owner-before-admission invariant=PASS
 Fallible operations between successful acquire and owner=0
@@ -1315,7 +1315,7 @@ Next=RUN_PHASE_2B_SEMANTIC_REPLAY_AND_PERFORMANCE_PROMOTION_GATES
 ```text
 Base=7077e5561dac7ae25886ec61b26de7952e37aa06
 Code/test commit=3c78e0fde9f3efbc847464c60213a8cc3b48022e
-Report=docs/Reports/AIC_SearchV2_Phase2B_Lease_Setup_Gap_Remediation_2026-08-25.md
+Report=docs/Reports/Phase2/Fix/AIC_SearchV2_Phase2B_Lease_Setup_Gap_Remediation_2026-08-25.md
 Pre-fix reproduction=cap 1; release-lock setup raises; in-flight 0->1; fresh call refused
 Ownership fix=release lock/state/closure/native wrapper fully initialized before admission
 Post-acquire/pre-owner operations=NONE; owner exists before acquire
@@ -1352,7 +1352,7 @@ Next=INDEPENDENT_REVIEW_PHASE_2B_LEASE_SETUP_CAPACITY_FIX
 ```text
 Review base=da82966d64e7c35a796f137d9904b747c8e59b68
 Code/test commit=3a39d88ab0e728f78a7a6ff822ecca6a018ca8ec
-Report=docs/Reports/AIC_SearchV2_Phase2B_Final_P1_Independent_Review_2026-08-25.md
+Report=docs/Reports/Phase2/Review/AIC_SearchV2_Phase2B_Final_P1_Independent_Review_2026-08-25.md
 Lineage=PASS
 Diff scope=PASS
 Executor constructor failure=PASS; 12 consecutive failures; fresh call PASS
@@ -1388,7 +1388,7 @@ Next=REMEDIATE_PHASE_2B_REMAINING_INDEPENDENT_FINDINGS
 Base=a9e9359255e873df4f23ed026341f589faab7c85
 Direct parent=10a7494dcef511f44c1eb961b3d0a85e62ff4684
 Code/test commit=3a39d88ab0e728f78a7a6ff822ecca6a018ca8ec
-Report=docs/Reports/AIC_SearchV2_Phase2B_Final_P1_Remediation_2026-08-25.md
+Report=docs/Reports/Phase2/Fix/AIC_SearchV2_Phase2B_Final_P1_Remediation_2026-08-25.md
 Pre-fix constructor failure=capacity 1->0 available; in-flight 0->1; fresh call refused
 Ownership fix=locked release-once owner; caller before submit; native task finalizer after submit
 Constructor failure recovery=PASS; 12 consecutive failures; zero in-flight after each
@@ -1419,7 +1419,7 @@ P2=CHECKOUT_EOL_HYGIENE_FOR_HASHED_JSONL
 
 ```text
 Review base=10a7494dcef511f44c1eb961b3d0a85e62ff4684
-Report=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Remediation_Independent_Review_2026-08-25.md
+Report=docs/Reports/Phase2/Review/AIC_SearchV2_Phase2B_Runtime_Remediation_Independent_Review_2026-08-25.md
 Lineage=PASS
 Remediation diff scope=PASS
 Frozen authority=PASS
@@ -1449,7 +1449,7 @@ Remediation base=b3feaa745c4ecf11f4ec6b6dd241aabd550e6d1d
 Bounded native execution commit=d43bda224cedd32b8dc90ab89a8ea5c2ab55195a
 Serialized translator fallback commit=fe43aa12a9982883e1235ee5effad5bde608f089
 OCR authority/accounting commit=b219e4575502d217420c7c993123d4128dbac236
-Report=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Remediation_2026-08-25.md
+Report=docs/Reports/Phase2/Fix/AIC_SearchV2_Phase2B_Runtime_Remediation_2026-08-25.md
 State=REMEDIATED_PENDING_INDEPENDENT_REVIEW
 K=4
 Maximum observed native in-flight=4
@@ -1480,7 +1480,7 @@ Next=INDEPENDENT_REVIEW_PHASE_2B_RUNTIME_REMEDIATION
 
 ```text
 Review base=f5a5f061fd8cbf0f633646ba87dcd6bbaff011de
-Report=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Independent_Review_2026-08-25.md
+Report=docs/Reports/Phase2/Review/AIC_SearchV2_Phase2B_Runtime_Independent_Review_2026-08-25.md
 Lineage=PASS
 Frozen authority=PASS
 OFF path/raw baseline once/41 bindings/visual evidence atomicity/Phase2A caps=PASS
@@ -1506,7 +1506,7 @@ Next=REMEDIATE_PHASE_2B_INDEPENDENT_REVIEW_FINDINGS
 Start/base=096f7fa45db919e9c4953ae30c1758c5c7bb0339
 Authority/resolver commit=912fe41fcbb15559b45ac8e29e5fe8178e47e125
 Runtime/API commit=6cc3b74c1251c4c90dc0d3b771ac7bc6b92c4846
-Report=docs/Reports/AIC_SearchV2_Phase2B_Runtime_Implementation_2026-08-25.md
+Report=docs/Reports/Phase2/Implement/AIC_SearchV2_Phase2B_Runtime_Implementation_2026-08-25.md
 State=IMPLEMENTED_PENDING_INDEPENDENT_REVIEW_AND_PROMOTION_GATES
 Feature flag=experimental_search_v2
 Feature flag default=false
@@ -1784,7 +1784,7 @@ Reviewed authority content=ae1af4def81c6d5170308312ec4c9eeefd5b8ab9
 Reviewed authority lock=0847e57c29594faf1b85184a41b334bedd77ab38
 Reviewed implementation=613cf9c140973985d03c9801a12a0fd3922f737e
 Independent implementation review=PASS
-Report=docs/Reports/AIC_SearchV2_Phase2A_Independent_Review_2026-08-25.md
+Report=docs/Reports/Phase2/Review/AIC_SearchV2_Phase2A_Independent_Review_2026-08-25.md
 Fixture reconstruction=56/56 semantic and byte match
 Current-year replay=25/25 queries; 41/41 required clues
 Synthetic audit=30/30
@@ -1895,7 +1895,7 @@ Next=Human review Phase 2A budget authority
 Review start=4ddac4c65958333210677d3b25fd2e084c7eeaae
 Reviewed implementation=4b14e9fdfe2ec62b23d8455b716b08beccad81d5
 Independent implementation review=PASS
-Report=docs/Reports/AIC_SearchV2_Phase1C_Independent_Review_2026-08-25.md
+Report=docs/Reports/Phase1/Review/AIC_SearchV2_Phase1C_Independent_Review_2026-08-25.md
 State=VERIFIED
 Authority independently verified=false
 Ready for Phase 2A=true
@@ -1968,7 +1968,7 @@ Next=Human review Phase 1C authority / intent labels
 Reviewed implementation=4e443e0a0d7c8f9deedaaaa8a6daff7646f6334f
 Verdict=PASS
 State transition=IMPLEMENTED_SELF_VALIDATED -> VERIFIED
-Independent review report=docs/Reports/AIC_SearchV2_Phase1B_Independent_Review_2026-08-24.md
+Independent review report=docs/Reports/Phase1/Review/AIC_SearchV2_Phase1B_Independent_Review_2026-08-24.md
 Next=Phase 1C gate
 FINAL_INDEPENDENT_AUTHORITY_REVIEW_SKIPPED_BY_HUMAN=true
 ```
@@ -1986,7 +1986,7 @@ Next=Phase 1C
 
 ## Phase 2B bounded performance — independent review (2026-08-27)
 
-Report: `docs/Reports/AIC_SearchV2_Phase2B_Bounded_Performance_Independent_Review_2026-08-27.md`
+Report: `docs/Reports/Phase2/Review/AIC_SearchV2_Phase2B_Bounded_Performance_Independent_Review_2026-08-27.md`
 
 ```text
 REVIEWED_IMPLEMENTATION_HEAD_FULL_SHA=1d6810903d0fde4b21c7956742b01e3556289ad7

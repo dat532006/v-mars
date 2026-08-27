@@ -159,7 +159,7 @@ QUERY_ID_RE = re.compile(r"^[A-Za-z]{0,4}([0-9]{1,4})$")
 #: above still fail this. It is deliberately wider than :data:`QUERY_ID_RE`:
 #: BTC's 2026 query files carry a phase prefix in the id itself
 #: (``query-p1-5-kis``, set by ``scripts/aic_import_btc_package.py`` to the
-#: file's own stem — see docs/Reports/SoiMat_24Cau_Dem_21_8_2026.md §0), which
+#: file's own stem — see docs/Reports/Round1/SoiMat_24Cau_Dem_21_8_2026.md §0), which
 #: QUERY_ID_RE cannot parse at all. Rejecting that shape at the edge would make
 #: it impossible to ever export a 2026-numbered query, official filename or
 #: not. What actually decides the filename is unchanged: either an exact match

@@ -150,7 +150,7 @@ def load_official_config(*, env: dict[str, str] | None = None) -> OfficialConfig
     # per round (docs/Competition/aic2026_official_rules_digest.md §5.2); 2026
     # is unconfirmed. Always set AIC_EXPECTED_QUERIES from the BTC-issued
     # manifest before packing a real submission — see
-    # docs/Reports/AIC_Operator_Runbook.md §2.0.
+    # docs/Reports/Round1/AIC_Operator_Runbook.md §2.0.
     count_raw = source.get("AIC_EXPECTED_QUERIES", "").strip() or "100"
     try:
         expected_queries = int(count_raw)

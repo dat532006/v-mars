@@ -92,7 +92,7 @@ Liệt kê **đường dẫn cụ thể** không "đọc các tài liệu liên 
 9. `docs/Evaluation/{evaluation_protocol.md, ranking_fusion.md, experiment_log.md}`
 10. Module docs liên quan trực tiếp (vd review M09 phải đọc `M09_HybridRetrieval.md`)
 11. **Contract tuần trước** đã APPROVED của role đó (làm mẫu format + biết carryover)
-12. `docs/Reports/phase1/W<Y-1>_weekly_report.md` (trạng thái thừa hưởng)
+12. `docs/Reports/Round1/phase1/W<Y-1>_weekly_report.md` (trạng thái thừa hưởng)
 13. `docs/ContractForAI/Leader/phase2/event_temporal_retrieval_upgrade_contract.md` nếu liên quan Tier 0/1
 14. **Source code hiện có** để biết baseline (liệt kê file cụ thể, đừng "all source")
 
@@ -329,7 +329,7 @@ Bạn đang vào vai <ROLE> của dự án V-MARS, tuần W<N> (<dates>), milest
 8. docs/RoadMap/MasterRoadMap.md §"Nâng cấp Event/Temporal"
 9. docs/Evaluation/{evaluation_protocol.md, ranking_fusion.md}
 10. Module docs liên quan trực tiếp: <list>
-11. docs/Reports/phase1/W<N-1>_weekly_report.md
+11. docs/Reports/Round1/phase1/W<N-1>_weekly_report.md
 12. Contract tuần trước APPROVED của <Role>: <path>
 13. Source code baseline: <list cụ thể>
 
@@ -438,7 +438,7 @@ Verdict mặc định khi KHÔNG đủ bằng chứng runtime: BLOCKED. Đây l�
 5. docs/RoadMap/phase1_foundation/W<N>_*.md   ← nguồn KPI/DoD milestone
 6. TaskBrief W<N> CẢ 5 role: docs/TaskBrief/{Leader,MultimediaEngineer,RetrievalEngineer,LLMEngineer,UIEngineer}/phase1/w<N>.md
 7. Contract W<N> CẢ 5 role: docs/ContractForAI/*/phase1/W<N>/*.md — từng contract PHẢI có `Trạng thái:.*APPROVED` + người ký + ngày. Thiếu role nào → P0 role đó.
-8. docs/Reports/phase1/W<N-1>_weekly_report.md (carryover → đối chiếu đã đóng chưa)
+8. docs/Reports/Round1/phase1/W<N-1>_weekly_report.md (carryover → đối chiếu đã đóng chưa)
 9. Review findings đã có trong W<N> (đọc để KHÔNG lặp lại, chỉ verify resolution): docs/ContractForAI/*/phase1/W<N>/*review*.md
 10. docs/Evaluation/experiment_log.md + benchmark artifacts data/eval/reports/
 

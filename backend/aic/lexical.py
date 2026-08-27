@@ -25,7 +25,7 @@ description from outranking a precise short title purely on term count.
 The score is normalized into ``[0, 1]`` by the query's own maximum attainable
 BM25 mass, so it is a drop-in replacement for the overlap fraction and keeps
 ``METADATA_BOOST_WEIGHT`` on the same scale it was tuned (such as it was —
-the weight itself is still unvalidated, see P2-05 in docs/Reports/Problem.md).
+the weight itself is still unvalidated, see P2-05 in docs/Reports/Round1/Problem.md).
 This stays a *soft additive boost*, never a filter (§6.1 H4).
 """
 

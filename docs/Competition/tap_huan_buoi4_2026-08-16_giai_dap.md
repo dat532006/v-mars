@@ -453,7 +453,7 @@ có mạng ổn định là **hỏng toàn tập**, dù hợp lệ về luật.
 | 7 | Gửi văn bản 7 câu ở §5.2 | người | 0,5 | ⏳ P0-2 vẫn là rủi ro `Cao` |
 | 8 | Lấy notebook FiftyOne trên Drive, đọc phần vector DB | bất kỳ | 1 | ⏳ giao máy 32GB — §A5, link Colab ở §4.6 |
 
-Brief giao việc cho máy 32GB từ 17/8 tới đợt 1: **`docs/Reports/Brief_May32GB_17_21_8_2026.md`**.
+Brief giao việc cho máy 32GB từ 17/8 tới đợt 1: **`docs/Reports/Round1/Brief_May32GB_17_21_8_2026.md`**.
 Nó thay phần phân công máy 32GB trong `KeHoach_14_16_8_2026.md` §4, và giải thích
 vì sao §4.3 (việc 5) được xếp **trên** việc dựng arm thứ tư.
 
