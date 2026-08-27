@@ -3906,7 +3906,7 @@ không đổi số lần gọi retrieval, không đổi thứ tự kết quả �
 bị chặn ngay tại gate G-3.1.
 
 ```text
-REQUIRED_BASE_SHA=<commit của tài liệu này trên phase2-plus>
+REQUIRED_BASE_SHA=8f161025d9f126118262e992a058e2d2fca90e7d
 ```
 
 Chi tiết đầy đủ: §9, mục **T3.1**. Không đọc lại tài liệu Phase 0/1/2 lịch sử

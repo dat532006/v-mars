@@ -8,8 +8,12 @@ PARALLEL_WRITERS_ALLOWED=false
 NEXT_TASK_ID=T3.1
 NEXT_TASK_TITLE=Nối build_retrieval_bundle_v1 vào seam sidecar
 HANDOFF_BATCH=H0
+REQUIRED_BASE_SHA=8f161025d9f126118262e992a058e2d2fca90e7d
 PHASE3_IMPLEMENTATION_STARTED=false
 ```
+
+`REQUIRED_BASE_SHA` là commit chứa master plan. Bắt đầu T3.1 tại commit đó hoặc
+sau nó — không lùi về trước.
 
 Máy 32 GB **đang giữ quyền ghi** `phase2-plus`. Bắt đầu được ngay.
 
