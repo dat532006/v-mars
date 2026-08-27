@@ -1,65 +1,163 @@
 # NEXT TASK — máy 24 GB
 
 ```text
-HANDOFF_STATUS=WAITING_FOR_PHASE3_PLUS_DETAILED_PLAN
+HANDOFF_STATUS=WAITING_FOR_ASSIGNED_CHECKPOINT
+REQUIRED_HANDOFF_CHECKPOINT=H1
+HANDOFF_24GB_RELEASED=false
+CURRENT_OWNER_MACHINE=32GB
+ACTIVE_BRANCH=phase2-plus
+PARALLEL_WRITERS_ALLOWED=false
 INTERFACE_LOCK_STATUS=PASS
 INTERFACE_VERSION=search-v2-interface-lock-v1
-ACTIVE_BRANCH=phase2-plus
-NEXT_TASK=WAIT_FOR_EXPLICIT_24GB_TASK_ASSIGNMENT_FROM_PHASE3_PLUS_DETAILED_PLAN
-CURRENT_PHASE=PHASE_3_PLUS_DETAILED_PLANNING
-PHASE2B_RUNTIME_GO=true
-PHASE3_AUTHORIZED=false
-HANDOFF_24GB_RELEASED=false
+PHASE3_PLUS_DETAILED_PLAN=COMPLETE
+FIRST_24GB_TASK_ID=TVF.1
+FUTURE_OWNER_TASKS=TVF.1,TVF.2,TVF.3,TVF.4,TVF.5,TVF.6,T7.0,X1,T7.1,T7.2,T7.3,T7.4,T8A.1,T8A.2,T8A.3,T8A.4,T8B.1,T8B.2,T8B.3,T8B.4
+DEFERRED_TASKS=T7.5
 ```
 
-## Hiện tại: chờ (nhưng đã đọc được interface)
+## Hiện tại: vẫn chờ — nhưng đã có việc được đặt tên
 
-Máy 24 GB **chưa có việc được cấp phép**. Không bắt đầu Phase 7, Phase 8A hay
-Phase 8B. Không bắt đầu verifier framework.
+Kế hoạch Phase 3+ **đã xong**, làn 24 GB **đã được chia**, nhưng quyền ghi
+`phase2-plus` **chưa** chuyển giao. Máy 32 GB đang chạy batch **H0**
+(`T3.1…T3.10 + X6`).
 
-Khác với trước: `Phase 2B.5 Interface Lock` đã `PASS`, nên máy 24 GB **được phép
-đọc** contract để hiểu mình sẽ nhận gì:
+Chưa bắt đầu code. Đọc để biết mình sắp nhận gì.
 
-- [`docs/Plans/Current/AIC_SearchV2_Phase2B5_Interface_Lock_V1_2026-08-28.md`](../../Plans/Current/AIC_SearchV2_Phase2B5_Interface_Lock_V1_2026-08-28.md)
-- `backend/aic/search_v2/interfaces.py` — `VerifierRequestV1` và
-  `VerifierResultV1` là hai interface của làn 24 GB.
+## Việc của bạn: 21 task
 
-**Đọc được ≠ được triển khai.** Quyền sở hữu implementation chưa chuyển giao.
+| Nhóm | Task | Batch |
+|---|---|---|
+| Verifier framework | `TVF.1` … `TVF.6` | H1 |
+| Detection index (instance + box) | `T7.0` | H1 |
+| Fan-out localization → VerifierRequest | `X1` | H3 |
+| Verifier chuyên biệt | `T7.1` count · `T7.2` relation · `T7.3` negation · `T7.4` comparison | H3 |
+| TRAKE | `T8A.1` … `T8A.4` | H5 |
+| QA | `T8B.1` … `T8B.4` | H5 |
+
+`T7.5` (symbolic_sequence) là **`DEFERRED`** — đo được `plan:symbolic = 0/25`
+query current-year. Không implement.
+
+Đặc tả đầy đủ: §13–§16 của master plan
+[`docs/Plans/Current/AIC_SearchV2_Phase3Plus_Detailed_Implementation_Plan_2026-08-28.md`](../../Plans/Current/AIC_SearchV2_Phase3Plus_Detailed_Implementation_Plan_2026-08-28.md).
+File này **không** chép lại đặc tả — master plan là authority duy nhất.
+
+## Task đầu tiên khi được bàn giao
+
+```text
+FIRST_24GB_TASK_ID=TVF.1
+TITLE=Dựng VerifierRequestV1 từ LocalizationBundleV1
+REQUIRED_HANDOFF_CHECKPOINT=H1
+```
+
+**Bạn không phải chờ hết Phase 5.** `VerifierRequestV1`, `VerifierResultV1` và
+`LocalizationBundleV1` đã đóng băng từ Phase 2B.5, nên làn 24 GB chỉ cần **hình
+dạng**. Task `X6` của máy 32 GB phát fixture đó ở cuối batch H0:
+
+`tests/fixtures/aic_search_v2_phase3plus_bundles_v1.jsonl`
+
+Toàn bộ `TVF.1…TVF.6` và `T7.0` chạy được trên fixture này, không cần Phase 4/5
+chạy thật.
+
+## Hai điều nên biết trước
+
+**1. Trigger verifier đã có sẵn, đừng xây lại.**
+`backend/aic/search_v2/capability_intents.py` đã phát intent
+`count`/`relation`/`negation`/`comparison`/`symbolic`/`qa`/`trake`. Ánh xạ sang
+`VERIFIER_TYPES` gần như 1:1 (chỉ `symbolic → symbolic_sequence`). Không cần
+tầng phát hiện mới.
+
+**2. `ObjectIndex` không đủ để đếm hay đo quan hệ — nhưng dữ liệu gốc thì có.**
+`backend/aic/objects.py` khử trùng lặp nhãn và bỏ hết score/box. Artifact gốc
+`data/objects-aic25-b1/objects/<video>/<n:03d>.json` (873 video) có đủ 100
+detection kèm `detection_scores` và `detection_boxes`. Đó là lý do `T7.0` tồn
+tại — và lý do nó **tuyệt đối không được** ghi đè artifact của `ObjectIndex`.
 
 ## Trình tự phải đi qua trước
 
 ```text
-1. Phase 2B Final Functional Review (Accuracy-First)   <- PASS
-2. Runtime GO                                          <- true tại 5090a74...
-3. Phase 2B.5 Interface Lock                           <- PASS
-4. Phase 3+ detailed plan + chia làn theo máy          <- chưa bắt đầu
+1. Phase 2B Final Functional Review        <- PASS
+2. Runtime GO tại 5090a74...               <- true
+3. Phase 2B.5 Interface Lock               <- PASS
+4. Phase 3+ detailed plan + chia làn       <- COMPLETE
+5. Máy 32 GB hoàn tất batch H0             <- ĐANG CHẠY
+6. Checkpoint H1 → bàn giao                <- chưa
 ```
-
-Chỉ khi bước 4 xong, `NEXT_TASK` ở file này mới được đổi và `HANDOFF_STATUS` mới
-chuyển sang `RELEASED`.
-
-## Việc dự kiến của máy 24 GB — CHƯA ĐƯỢC CẤP PHÉP
-
-Ghi ở đây để máy 24 GB biết hướng, **không phải** để bắt đầu:
-
-| Hạng mục | Nội dung |
-|---|---|
-| Verifier framework | khung kiểm chứng kết quả trên bounded evidence |
-| Phase 7 | count / relation / negation / comparison / symbolic reasoning |
-| Phase 8A | TRAKE (chuỗi sự kiện E1..En trong một video) |
-| Phase 8B | QA (trả lời câu hỏi từ nội dung video) |
-
-Cơ sở kiến trúc cho các hạng mục này:
-[`docs/Reports/Phase0/Review/AIC_R2_R3_Research_Architecture_Report_v1.1_2026-08-24.md`](../../Reports/Phase0/Review/AIC_R2_R3_Research_Architecture_Report_v1.1_2026-08-24.md)
-— đọc khi tới lượt, không cần đọc bây giờ.
 
 ## Khi được bàn giao thì làm gì
 
-1. `git fetch origin`
-2. `git switch phase2-plus`
-3. `git pull --ff-only origin phase2-plus`
-4. `git rev-parse HEAD` — so với `handoff_sha` trong
-   [`handoff_manifest.json`](handoff_manifest.json)
-5. Chỉ khi khớp: đọc lại file này (nó sẽ đã được cập nhật), rồi bắt đầu.
+```bash
+git fetch origin
+```
 
-Nếu HEAD không khớp: **dừng và hỏi**. Không merge, không rebase, không force.
+```bash
+git switch phase2-plus
+```
+
+```bash
+git pull --ff-only origin phase2-plus
+```
+
+```bash
+git rev-parse HEAD
+```
+
+So với `handoff_sha` trong [`handoff_manifest.json`](handoff_manifest.json).
+**Chỉ khi khớp** mới bắt đầu. Lệch → **dừng và hỏi**. Không merge, không rebase,
+không force.
+
+Smoke check của H1:
+
+```bash
+PYTHONUTF8=1 pytest tests/test_aic_search_v2_interfaces.py -q
+```
+
+```bash
+PYTHONUTF8=1 python -c "import json; [json.loads(l) for l in open('tests/fixtures/aic_search_v2_phase3plus_bundles_v1.jsonl', encoding='utf-8')]"
+```
+
+## Đọc gì khi tới lượt
+
+1. [`docs/Plans/Current/CURRENT_WORKING_STATE.md`](../../Plans/Current/CURRENT_WORKING_STATE.md)
+2. [`docs/Plans/Current/AIC_SearchV2_Phase2B5_Interface_Lock_V1_2026-08-28.md`](../../Plans/Current/AIC_SearchV2_Phase2B5_Interface_Lock_V1_2026-08-28.md)
+   — §13 (`VerifierRequestV1`), §14 (`VerifierResultV1`), §19 (biến đổi bị cấm)
+3. Master plan §13–§16
+4. File này
+
+Nền kiến trúc cho verifier:
+[`docs/Reports/Phase0/Review/AIC_R2_R3_Research_Architecture_Report_v1.1_2026-08-24.md`](../../Reports/Phase0/Review/AIC_R2_R3_Research_Architecture_Report_v1.1_2026-08-24.md)
+— đọc §6 và §10 khi tới lượt, không cần đọc bây giờ.
+
+## Cổng bắt buộc trước mỗi lần push
+
+```bash
+ruff check backend/ scripts/ pipelines/ tests/
+```
+
+```bash
+ruff format --check backend/ scripts/ pipelines/ tests/
+```
+
+```bash
+PYTHONUTF8=1 pytest tests/test_aic_*.py tests/test_submission_path_guard.py -q
+```
+
+Baseline tại `START_HEAD` của kế hoạch: **1719 passed, 3 skipped, 407 subtests
+passed, exit 0**. Sau batch H0 con số sẽ cao hơn — lấy con số trong
+`handoff_manifest.json` lúc bàn giao làm chuẩn.
+
+## Ràng buộc luôn đúng
+
+- **Không** `git add .` / `git add -A`.
+- `runs/d1/manifest.jsonl` và `runs/d1/queries.jsonl` cố tình dirty — để yên.
+- Không sửa/rename hàng loạt chạm file authority bị pin (`sha256` +
+  `byte_count` + Git blob). Kiểm trước:
+  `grep -rn "git_blob\|byte_count" backend/ tests/ --include=*.py`
+- Không sửa module đóng băng (danh sách ở §25 master plan). Riêng làn này:
+  **không** sửa `trake.py`, `objects.py`, `interfaces.py`.
+- Không tạo nhánh mới; không merge vào `develop`; không force push.
+- Không ghi attribution AI/model ở bất cứ đâu.
+
+## Khi nào trả nhánh
+
+Sau `TVF.6` và `T7.0` (hết batch H1): commit → push → ghi `handoff_sha` mới →
+đổi `current_owner_machine` về `32GB` → **ngừng ghi**. Chi tiết H2: §22 master plan.

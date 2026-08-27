@@ -44,6 +44,8 @@ remediation → review lại, lặp cho tới khi gate đóng.
 | 27 | 2026-08-27 | Fix | [Phase 2B Durable Authority Preservation và Recovery Restore](Fix/AIC_SearchV2_Phase2B_Durable_Authority_Preservation_and_Recovery_2026-08-27.md) | **DURABLE ARCHIVE VERIFIED — RECOVERY RESTORED TO EXACT 881/881**; model 21/21; source giữ nguyên |
 | 28 | 2026-08-27 | Fix | [Phase 2B Pre-GO Consolidation](Fix/AIC_SearchV2_Phase2B_PreGO_Consolidation_2026-08-27.md) | Tạo nhánh `phase2-plus`, kiểm kê 12 report untracked, audit commit orphan `33a49c5d` (`INTEGRATION_REQUIRED=false`), ban hành chính sách Accuracy-First. **Không** cấp Runtime GO |
 | 29 | 2026-08-28 | Review | [Phase 2B Final Functional Review — Accuracy-First](Review/AIC_SearchV2_Phase2B_Final_Functional_Review_Accuracy_First_2026-08-28.md) | **PASS — PHASE2B_RUNTIME_GO=true** tại runtime/code SHA `5090a74...`; Phase 2B.5/Phase 3 chưa được cấp phép, 24 GB chưa release |
+| 30 | 2026-08-28 | Implement | [Phase 2B.5 Interface Lock Implementation](Implement/AIC_SearchV2_Phase2B5_Interface_Lock_Implementation_2026-08-28.md) | `PHASE2B_5_INTERFACE_LOCK=PASS`; additive và behavior-neutral, 59 test C01–C18; `BLOCKING_INTERFACE_FINDING_COUNT=0`, 3 nợ không chặn chuyển sang Phase 3+ |
+| 31 | 2026-08-28 | Implement | [Phase 3+ Detailed Planning và chia làn 32 GB / 24 GB](Implement/AIC_SearchV2_Phase3Plus_Detailed_Planning_and_Lane_Division_2026-08-28.md) | `PHASE3_PLUS_DETAILED_PLAN=COMPLETE` — 54 task, 6 checkpoint bàn giao; `PHASE6_DECISION=ABSORBED_INTO_PHASE5`; planning-only, `PRODUCTION_CODE_CHANGED=false`. **Không** cấp phép bắt đầu Phase 3 |
 
 ## Đọc nhanh nếu chỉ có 10 phút
 
@@ -54,11 +56,16 @@ remediation → review lại, lặp cho tới khi gate đóng.
    **27** cho cách nó được xử lý: bảy file bị Storage Sense xóa đã được khôi phục
    exact và có thêm một bản durable ngoài Recycle Bin.
 5. Mục **29** là final functional verdict hiện hành theo policy Accuracy-First.
+6. Mục **30** cho contract cross-phase đã đóng băng, và mục **31** cho kế hoạch
+   Phase 3+ cùng cách chia việc giữa hai máy.
 
 ## Lưu ý
 
 - Runtime GO đã được cấp ở mục **29** tại exact reviewed runtime/code SHA
-  `5090a74...`. Kết quả đó không cấp quyền bắt đầu Phase 2B.5 hoặc Phase 3.
+  `5090a74...`. Kết quả đó không cấp quyền bắt đầu Phase 3.
+- Mục **31** là báo cáo **planning-only**: không sửa production code, không sửa
+  test, và `PHASE3_AUTHORIZED` vẫn `false`. Nó nằm ở `Phase2/` vì Phase 3 chưa
+  bắt đầu — `docs/Reports/Phase3/` sẽ do task `T3.8` tạo.
 - **Mục 15 và 16 đọc theo chính sách mới.** Hai lần `PROMOTION_STATUS=FAILED` ở
   mục 15 là do ON P95 latency và ON peak RSS vượt trần Phase 0B. Từ 2026-08-27,
   hai trần đó đã `RETIRED` theo

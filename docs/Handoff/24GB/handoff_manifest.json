@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "updated": "2026-08-28",
-  "handoff_status": "WAITING_FOR_PHASE3_PLUS_DETAILED_PLAN",
+  "handoff_status": "WAITING_FOR_ASSIGNED_CHECKPOINT",
   "current_owner_machine": "32GB",
   "receiving_machine": "24GB",
   "shared_development_branch": "phase2-plus",
@@ -9,26 +9,54 @@
   "parallel_writers_allowed": false,
   "normal_workdir": "C:/Users/Admin/Code/AI Challenge",
   "phase2_plus_base_sha": "303ef056a5aa8b1b74074a9ec059a238b8b4327a",
-  "current_phase": "PHASE_3_PLUS_DETAILED_PLANNING",
+  "current_phase": "PHASE_3_PLUS_PLANNED_NOT_STARTED",
   "phase2b_final_functional_review": "PASS",
   "phase2b_runtime_go": true,
   "phase2b_runtime_go_sha": "5090a74eddf46f80b7de601f13e314da4a6c22dd",
   "phase3_authorized": false,
+  "phase3_implementation_started": false,
   "handoff_sha": null,
-  "handoff_sha_note": "Null until the 32GB machine actually releases the branch. The releasing machine writes its exact pushed HEAD here.",
-  "next_task": "WAIT_FOR_EXPLICIT_24GB_TASK_ASSIGNMENT_FROM_PHASE3_PLUS_DETAILED_PLAN",
+  "handoff_sha_note": "Null until the 32GB machine actually releases the branch at checkpoint H1. The releasing machine writes its exact pushed HEAD here.",
+  "required_handoff_checkpoint": "H1",
+  "next_task": "TVF.1",
+  "next_task_title": "Dung VerifierRequestV1 tu LocalizationBundleV1",
   "next_task_authorized": false,
   "blocking_sequence": [
-    "PHASE3_PLUS_DETAILED_PLAN",
-    "MACHINE_LANE_SPLIT"
+    "32GB completes batch H0 (T3.1..T3.10 + X6)",
+    "X6 fixture published and validating",
+    "PHASE3_STATUS=GO signed by human at T3.10",
+    "checkpoint H1 released"
   ],
-  "intended_later_ownership": [
-    "verifier_framework",
-    "phase7_count_relation_negation_comparison_symbolic",
-    "phase8a_trake",
-    "phase8b_qa"
+  "phase3plus_plan": {
+    "status": "COMPLETE",
+    "path": "docs/Plans/Current/AIC_SearchV2_Phase3Plus_Detailed_Implementation_Plan_2026-08-28.md",
+    "plan_version": "phase3plus-detailed-v1",
+    "planned_at_sha": "b8575555b4dffff49b1cf86344bc91a839c24d68",
+    "report_path": "docs/Reports/Phase2/Implement/AIC_SearchV2_Phase3Plus_Detailed_Planning_and_Lane_Division_2026-08-28.md",
+    "total_task_count": 54,
+    "owner_32gb_task_count": 33,
+    "owner_24gb_task_count": 21,
+    "owner_24gb_task_count_note": "21 = 20 scheduled across H1/H3/H5 plus T7.5, which is assigned to this lane but DEFERRED and must not be implemented.",
+    "handoff_checkpoint_count": 6,
+    "first_handoff_checkpoint": "H1",
+    "phase6_decision": "ABSORBED_INTO_PHASE5",
+    "asr_status": "DEFERRED_UNTIL_AUTHORITY"
+  },
+  "owner_24gb_tasks": {
+    "H1": ["TVF.1", "TVF.2", "TVF.3", "TVF.4", "TVF.5", "TVF.6", "T7.0"],
+    "H3": ["X1", "T7.1", "T7.2", "T7.3", "T7.4"],
+    "H5": ["T8A.1", "T8A.2", "T8A.3", "T8A.4", "T8B.1", "T8B.2", "T8B.3", "T8B.4"],
+    "deferred": ["T7.5"]
+  },
+  "handoff_checkpoints": [
+    {"id": "H0", "owner": "32GB", "tasks": "T3.1..T3.10 + X6", "status": "IN_PROGRESS"},
+    {"id": "H1", "from": "32GB", "to": "24GB", "receiver_first_task": "TVF.1", "status": "PENDING"},
+    {"id": "H2", "from": "24GB", "to": "32GB", "receiver_first_task": "T4.1", "status": "PENDING"},
+    {"id": "H3", "from": "32GB", "to": "24GB", "receiver_first_task": "X1", "status": "PENDING"},
+    {"id": "H4", "from": "24GB", "to": "32GB", "receiver_first_task": "X2", "status": "PENDING"},
+    {"id": "H5", "from": "32GB", "to": "24GB", "receiver_first_task": "T8A.1", "status": "PENDING"},
+    {"id": "H6", "from": "24GB", "to": "32GB", "receiver_first_task": "X5", "status": "PENDING"}
   ],
-  "intended_later_ownership_authorized": false,
   "required_gates_before_push": [
     "ruff check backend/ scripts/ pipelines/ tests/",
     "ruff format --check backend/ scripts/ pipelines/ tests/",
@@ -39,6 +67,22 @@
     "passed": 1660,
     "skipped": 3,
     "exit_code": 0
+  },
+  "test_baseline_after_interface_lock": {
+    "passed": 1719,
+    "skipped": 3,
+    "subtests_passed": 407,
+    "exit_code": 0,
+    "delta_note": "+59 new interface contract tests (C01-C18)"
+  },
+  "test_baseline_at_planning_head": {
+    "at_sha": "b8575555b4dffff49b1cf86344bc91a839c24d68",
+    "passed": 1719,
+    "skipped": 3,
+    "subtests_passed": 407,
+    "exit_code": 0,
+    "duration_s": 164.01,
+    "note": "Re-verified during the Phase 3+ planning session; unchanged because that session wrote documentation only."
   },
   "ci_at_base": {
     "conclusion": "success",
@@ -57,7 +101,7 @@
     "docs/Plans/Current/00_START_HERE.md",
     "docs/Plans/Current/CURRENT_WORKING_STATE.md",
     "docs/Plans/Current/AIC_SearchV2_Phase2B5_Interface_Lock_V1_2026-08-28.md",
-    "docs/Plans/Current/AIC_SearchV2_Accuracy_First_Runtime_Policy_2026-08-27.md",
+    "docs/Plans/Current/AIC_SearchV2_Phase3Plus_Detailed_Implementation_Plan_2026-08-28.md",
     "docs/Handoff/24GB/NEXT_TASK.md"
   ],
   "hard_constraints": [
@@ -66,7 +110,8 @@
     "no bulk path rewrite touching byte/blob-pinned authority artifacts",
     "no AI or model attribution in commits, PRs or docs",
     "no merge of phase2-plus into develop without a human request",
-    "no new branches per phase, per fix or per machine"
+    "no new branches per phase, per fix or per machine",
+    "do not modify frozen modules: runtime.py, execution_budget.py, query_plan.py, english_authority.py, semantic_structurer.py, capability_intents.py, interfaces.py, frame_identity.py, trake.py, fusion.py, objects.py, submission.py"
   ],
   "interface_lock_status": "PASS",
   "interface_version": "search-v2-interface-lock-v1",
@@ -79,12 +124,5 @@
     "tests/test_aic_search_v2_interfaces.py"
   ],
   "interface_lock_readable_by_24gb": true,
-  "interface_lock_implementation_transferred": false,
-  "test_baseline_after_interface_lock": {
-    "passed": 1719,
-    "skipped": 3,
-    "subtests_passed": 407,
-    "exit_code": 0,
-    "delta_note": "+59 new interface contract tests (C01-C18)"
-  }
+  "interface_lock_implementation_transferred": false
 }
