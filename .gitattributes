@@ -173,3 +173,24 @@ data/eval/ocr_gate_q3_manual_authority_r3.json -text -whitespace
 # across Windows/Linux checkouts before these runs are first committed.
 runs/t32_ocr_baseline_20260824_80776_codex_r2/** -text -whitespace
 runs/t32_ocr_sweep_20260824_80776_*/**           -text -whitespace
+
+# Phase2-plus Pre-GO report consolidation. These nine files were audited and
+# classified by their original SHA-256 before being moved into the canonical
+# documentation tree. Preserve those exact source bytes across platforms and
+# do not reinterpret CRLF terminators or intentional Markdown hard breaks as
+# whitespace defects.
+docs/Competition/btc_queries_2026/R1_NEW.txt -text -whitespace
+docs/Reports/Phase0/Review/AIC_R2_R3_Research_Architecture_Report_v1.1_2026-08-24.md -text -whitespace
+docs/Reports/Phase0/Review/AIC_SearchV2_Implementation_Plan_Independent_Review_2026-08-24.md -text -whitespace
+docs/Reports/Round1/AIC_BTC_Round1_Postmortem_2026-08-21.md -text -whitespace
+docs/Reports/Round1/AIC_BTC_Round1_Query_Forensics_2026-08-21.csv -text -whitespace
+docs/Reports/Round1/AIC_BTC_Round1_Search_Regression_Set_2026-08-21.json -text -whitespace
+docs/Reports/Round1/AIC_CLI_E2E_Acceptance_2026-08-21.md -text -whitespace
+docs/Reports/Round1/AIC_LaneA_PreT32_Review_Fixes_2026-08-23.md -text -whitespace
+docs/Reports/Round1/AIC_UI_CLI_Round1_Operational_Audit_2026-08-20.md -text -whitespace
+
+# Pre-existing operator run inputs intentionally remain dirty and unstaged.
+# Preserve their current exact bytes; do not treat CRLF terminators as a reason
+# to rewrite user-owned working data during repository-wide diff checks.
+runs/d1/manifest.jsonl -text -whitespace
+runs/d1/queries.jsonl  -text -whitespace

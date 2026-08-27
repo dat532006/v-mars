@@ -45,7 +45,10 @@ Chính sách nhánh hiện hành: [`docs/Plans/AIC_Canonical_Development_Branch_
 | Câu hỏi | Mở file |
 |---|---|
 | **Luật cuộc thi, công thức chấm điểm, lịch 3 đợt, định dạng nộp** | [`docs/Competition/aic2026_official_rules_digest.md`](../Competition/aic2026_official_rules_digest.md) — chủ sở hữu duy nhất của mọi luật |
-| **Trạng thái Search V2 đang ở đâu, việc gì đang mở** | [`docs/Plans/AIC_SearchV2_Working_State.md`](../Plans/AIC_SearchV2_Working_State.md) — nguồn sự thật cho trạng thái hiện tại |
+| **Bắt đầu một phiên mới, chưa biết gì** | [`docs/Plans/Current/00_START_HERE.md`](../Plans/Current/00_START_HERE.md) — đọc trước, đừng đọc hết report lịch sử |
+| **Trạng thái Search V2 đang ở đâu, việc gì đang mở** | [`docs/Plans/Current/CURRENT_WORKING_STATE.md`](../Plans/Current/CURRENT_WORKING_STATE.md) — bản ngắn, nguồn sự thật cho trạng thái hiện tại. Chi tiết lịch sử ở [`docs/Plans/AIC_SearchV2_Working_State.md`](../Plans/AIC_SearchV2_Working_State.md) |
+| **Latency/RAM có chặn promotion không** | [`docs/Plans/Current/AIC_SearchV2_Accuracy_First_Runtime_Policy_2026-08-27.md`](../Plans/Current/AIC_SearchV2_Accuracy_First_Runtime_Policy_2026-08-27.md) — chủ sở hữu duy nhất của câu trả lời. Trần 2812 ms và 4891 MiB đã **RETIRED** |
+| **Bốn bộ query lịch sử (`R1_OLD/R2_OLD/R3_OLD/R1_NEW`)** | [`docs/Competition/btc_queries_2025/`](../Competition/btc_queries_2025/) và [`docs/Competition/btc_queries_2026/R1_NEW.txt`](../Competition/btc_queries_2026/R1_NEW.txt) — **không** nằm trong `docs/Reports/` |
 | **Kết quả đo hiệu năng mới nhất và người review nó nói gì** | [`Phase2/Implement/AIC_SearchV2_Phase2B_PostRemediation_Performance_Remeasurement_2026-08-27.md`](Phase2/Implement/AIC_SearchV2_Phase2B_PostRemediation_Performance_Remeasurement_2026-08-27.md) rồi tới [`Phase2/Review/AIC_SearchV2_Phase2B_PostRemediation_Performance_Evidence_Independent_Review_2026-08-27.md`](Phase2/Review/AIC_SearchV2_Phase2B_PostRemediation_Performance_Evidence_Independent_Review_2026-08-27.md) |
 | **Máy nào dùng được, ai giữ máy nào, SSD/GPU đội có gì** | [`Round1/TRANG_THAI_DOI.md`](Round1/TRANG_THAI_DOI.md) |
 | **Sắp thi tối nay — quy trình vận hành máy** | [`Round1/AIC_Operator_Runbook.md`](Round1/AIC_Operator_Runbook.md) |

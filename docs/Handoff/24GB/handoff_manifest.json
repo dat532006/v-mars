@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "updated": "2026-08-27",
+  "handoff_status": "NOT_YET_RELEASED",
+  "current_owner_machine": "32GB",
+  "receiving_machine": "24GB",
+  "shared_development_branch": "phase2-plus",
+  "stable_branch": "develop",
+  "parallel_writers_allowed": false,
+  "normal_workdir": "C:/Users/Admin/Code/AI Challenge",
+  "phase2_plus_base_sha": "303ef056a5aa8b1b74074a9ec059a238b8b4327a",
+  "handoff_sha": null,
+  "handoff_sha_note": "Null until the 32GB machine actually releases the branch. The releasing machine writes its exact pushed HEAD here.",
+  "next_task": "WAIT_FOR_PHASE2B_5_INTERFACE_LOCK",
+  "next_task_authorized": false,
+  "blocking_sequence": [
+    "PHASE_2B_FINAL_FUNCTIONAL_REVIEW_ACCURACY_FIRST",
+    "RUNTIME_GO",
+    "PHASE_2B_5_INTERFACE_LOCK",
+    "MACHINE_LANE_SPLIT"
+  ],
+  "intended_later_ownership": [
+    "verifier_framework",
+    "phase7_count_relation_negation_comparison_symbolic",
+    "phase8a_trake",
+    "phase8b_qa"
+  ],
+  "intended_later_ownership_authorized": false,
+  "required_gates_before_push": [
+    "ruff check backend/ scripts/ pipelines/ tests/",
+    "ruff format --check backend/ scripts/ pipelines/ tests/",
+    "PYTHONUTF8=1 pytest tests/test_aic_*.py tests/test_submission_path_guard.py -q"
+  ],
+  "known_test_baseline": {
+    "at_sha": "303ef056a5aa8b1b74074a9ec059a238b8b4327a",
+    "passed": 1660,
+    "skipped": 3,
+    "exit_code": 0
+  },
+  "ci_at_base": {
+    "conclusion": "success",
+    "jobs_green": 5,
+    "jobs_total": 5
+  },
+  "accuracy_first_policy": {
+    "active": true,
+    "path": "docs/Plans/Current/AIC_SearchV2_Accuracy_First_Runtime_Policy_2026-08-27.md",
+    "p95_2812ms_hard_gate": "RETIRED",
+    "rss_4891mib_hard_gate": "RETIRED",
+    "human_latency_governance_required": false,
+    "performance_remeasurement_required_for_runtime_go": false
+  },
+  "read_first": [
+    "docs/Plans/Current/00_START_HERE.md",
+    "docs/Plans/Current/CURRENT_WORKING_STATE.md",
+    "docs/Plans/Current/AIC_SearchV2_Accuracy_First_Runtime_Policy_2026-08-27.md",
+    "docs/Handoff/24GB/NEXT_TASK.md"
+  ],
+  "hard_constraints": [
+    "never git add . or git add -A",
+    "runs/d1/manifest.jsonl and runs/d1/queries.jsonl stay dirty and untouched",
+    "no bulk path rewrite touching byte/blob-pinned authority artifacts",
+    "no AI or model attribution in commits, PRs or docs",
+    "no merge of phase2-plus into develop without a human request",
+    "no new branches per phase, per fix or per machine"
+  ]
+}

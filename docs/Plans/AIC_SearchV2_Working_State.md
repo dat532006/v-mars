@@ -4,6 +4,17 @@
 > This document summarizes current state but does not override exact code,
 > pinned Git SHAs, frozen fixture hashes, approved authority, or test evidence.
 
+> **2026-08-27 — đọc trước:** bản ngắn của trạng thái hiện tại nay nằm ở
+> [`Current/CURRENT_WORKING_STATE.md`](Current/CURRENT_WORKING_STATE.md), điểm
+> vào cho phiên mới là [`Current/00_START_HERE.md`](Current/00_START_HERE.md).
+> File này vẫn là bản chi tiết theo phase và **không bị sửa nội dung lịch sử**.
+> Hai thay đổi có hiệu lực ngay, ghi ở nơi khác chứ không viết đè vào thân bài
+> dưới đây: nhánh phát triển Phase 2 trở đi là **`phase2-plus`** (không phải
+> `develop`), và trần latency `2812 ms` / RSS `4891 MiB` đã **RETIRED** theo
+> [`Current/AIC_SearchV2_Accuracy_First_Runtime_Policy_2026-08-27.md`](Current/AIC_SearchV2_Accuracy_First_Runtime_Policy_2026-08-27.md).
+> Mọi dòng bên dưới nói "runtime GO blocked vì latency/RSS" phải đọc như bằng
+> chứng tại thời điểm viết, không phải điều kiện hôm nay.
+
 Last updated: `2026-08-27` — Phase 2B bounded performance remediation INDEPENDENTLY VERIFIED (persistent native workers + request-local exact embedding reuse); the RSS leak mechanism is independently confirmed fixed but the official RSS promotion gate was NOT re-run (locked corpus unavailable); the ON P95 latency architecture decision is now RECORDED and recommends an import-time precomputed per-clue embedding authority (projected P95 `2230.9 ms`, margin `+581.1 ms`, no ceiling/model/index change) but is NOT authorized for implementation and requires human decisions OD-1/OD-2; runtime GO remains blocked
 
 ## Authority hierarchy

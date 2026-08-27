@@ -42,6 +42,7 @@ remediation → review lại, lặp cho tới khi gate đóng.
 | 25 | 2026-08-27 | Review | [Phase 2B Post-Remediation Performance Evidence Independent Review](Review/AIC_SearchV2_Phase2B_PostRemediation_Performance_Evidence_Independent_Review_2026-08-27.md) | `REVIEW_VERDICT=APPROVE_EVIDENCE_ONLY_MORE_CONTEXT_REQUIRED` |
 | 26 | 2026-08-27 | Fix | [Phase 2B Recovery-File Disappearance — Filesystem Safety Forensics](Fix/AIC_SearchV2_Phase2B_Recovery_File_Disappearance_Forensics_2026-08-27.md) | Forensics thuần đọc; không khôi phục/xoá/di chuyển bất cứ thứ gì |
 | 27 | 2026-08-27 | Fix | [Phase 2B Durable Authority Preservation và Recovery Restore](Fix/AIC_SearchV2_Phase2B_Durable_Authority_Preservation_and_Recovery_2026-08-27.md) | **DURABLE ARCHIVE VERIFIED — RECOVERY RESTORED TO EXACT 881/881**; model 21/21; source giữ nguyên |
+| 28 | 2026-08-27 | Fix | [Phase 2B Pre-GO Consolidation](Fix/AIC_SearchV2_Phase2B_PreGO_Consolidation_2026-08-27.md) | Tạo nhánh `phase2-plus`, kiểm kê 12 report untracked, audit commit orphan `33a49c5d` (`INTEGRATION_REQUIRED=false`), ban hành chính sách Accuracy-First. **Không** cấp Runtime GO |
 
 ## Đọc nhanh nếu chỉ có 10 phút
 
@@ -56,5 +57,11 @@ remediation → review lại, lặp cho tới khi gate đóng.
 
 - Chưa có Runtime GO cho Phase 2B tại thời điểm báo cáo cuối cùng trong bảng.
   Không báo cáo nào ở đây cấp quyền bắt đầu Phase 3.
+- **Mục 15 và 16 đọc theo chính sách mới.** Hai lần `PROMOTION_STATUS=FAILED` ở
+  mục 15 là do ON P95 latency và ON peak RSS vượt trần Phase 0B. Từ 2026-08-27,
+  hai trần đó đã `RETIRED` theo
+  [`docs/Plans/Current/AIC_SearchV2_Accuracy_First_Runtime_Policy_2026-08-27.md`](../../Plans/Current/AIC_SearchV2_Accuracy_First_Runtime_Policy_2026-08-27.md).
+  Thân bài các báo cáo cũ **không bị sửa** — chúng vẫn ghi đúng điều đo được lúc
+  đó. Nhưng con số vượt trần **không còn là lý do chặn promotion**.
 - Mục **12** và **14** là điều tra về chính primary checkout chứ không phải về
   chất lượng retrieval; xếp vào `Fix/` vì chúng là điều tra sự cố.

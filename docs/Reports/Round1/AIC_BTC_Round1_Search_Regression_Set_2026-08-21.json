@@ -1,0 +1,249 @@
+{
+  "schema_version": 1,
+  "round": "AIC 2026 So tuyen 1 (BTC Round 1)",
+  "contest_date_local": "2026-08-21",
+  "workspace_id": "ws-20260821-123706-0db71d",
+  "contest_code_commit": "374488ab0a237c6228284ad4d856c540a204e7ab",
+  "ground_truth_available": false,
+  "warning": "Khong co ground truth per-query cua BTC. Moi expected_ground_truth deu la NEEDS_GROUND_TRUTH. KHONG dung file nay lam oracle cho toi khi co dap an that.",
+  "cases": [
+    {
+      "query_id": "query-p1-16-trake",
+      "type": "trake",
+      "btc_source_text": "Đoạn video bắt đầu bằng ảnh cận đầu một con lân trắng, mũi đỏ, bên cạnh lá cờ trắng viền đỏ.\nE1: Khoảnh khắc đầu tiên xuất hiện đầy đủ hai con rồng vàng đang xoay vòng.\nE2: Khoảnh khắc đầu tiên con lân hoàn tất cú xoay người trên các thanh trụ (thời điểm đâu tiên các chân của lân đặt trên trụ sau khi xoay).\nE3: Khoảnh khắc đầu tiên dùi chạm vào kẻng đồng múa lân.",
+      "search_text_en_round1": "opening close-up of a white lion dance head with a red nose beside a white flag with red trim; two golden dragons spinning fully in view; the lion landing its feet back on the poles after a spin; a mallet striking a bronze gong",
+      "round1_submitted": {
+        "video_id": "L24_V043",
+        "frame_id": 6695,
+        "frame_ids": [
+          6695,
+          6820,
+          8867,
+          15500
+        ],
+        "answer": null
+      },
+      "round1_machine_top1_arms": [
+        "arm2"
+      ],
+      "round1_machine_top1_arm_ranks": {
+        "arm2": 0
+      },
+      "deepest_human_rescue_rank": null,
+      "failure_class": "trake-localization",
+      "why": "Dot 1 nop 3 frame ID trong khi n_events=4 -> BTC loai vi sai dinh dang. Dot 2 du 4 ID nhung E2 (hai rong vang xoay) va E4 (dui cham keng dong) chua bao gio duoc xac minh ton tai trong L24_V043; top-100 chi trai tren DUNG 2 video.",
+      "expected_ground_truth": "NEEDS_GROUND_TRUTH",
+      "target_metric": "4 event frame dung thu tu tren mot video co du ca 4 moc"
+    },
+    {
+      "query_id": "query-p1-1-kis",
+      "type": "kis",
+      "btc_source_text": "Cảnh quay một nhóm hơn 5 người xếp thành hàng tập thể dục, cùng thực hiện động tác hai tay chạm mũi chân. Trong nhóm chỉ có một người đeo kính và ba người đội nón có màu đỏ.",
+      "search_text_en_round1": "a group of more than five people standing in a row doing exercises together, bending forward with both hands touching their toes; one person wears glasses and three wear red hats",
+      "round1_submitted": {
+        "video_id": "L30_V046",
+        "frame_id": 1773,
+        "frame_ids": [
+          1773
+        ],
+        "answer": null
+      },
+      "round1_machine_top1_arms": [
+        "arm1",
+        "arm2",
+        "arm3"
+      ],
+      "round1_machine_top1_arm_ranks": {
+        "arm1": 6,
+        "arm2": 0,
+        "arm3": 0
+      },
+      "deepest_human_rescue_rank": null,
+      "failure_class": "suspected-retrieval-or-query-formulation",
+      "why": "Giai ma toan bo L30_V046: khong co khung nao vua 'hai tay cham mui chan' vua co 3 non do. Hang co kinh + non do dang gio tay/da chan (t=194.6-205.0); hang cui gap (t=205.4-207.4) doi non xanh.",
+      "expected_ground_truth": "NEEDS_GROUND_TRUTH",
+      "target_metric": "ung vien dung phai vao top-5 cua tap 100"
+    },
+    {
+      "query_id": "query-p1-2-kis",
+      "type": "kis",
+      "btc_source_text": "Đoạn phim bắt đầu bằng một bản đồ, trên đó một loại công trình thủy lợi lần lượt xuất hiện bốn lần. Sau đó chuyển sang cảnh một con đập được quay từ trên cao, tiếp đến là cảnh cận con đập dưới trời mưa.",
+      "search_text_en_round1": "a map on which an irrigation structure appears four times in turn, then an aerial shot of a dam, then a close shot of the same dam in the rain",
+      "round1_submitted": {
+        "video_id": "L21_V003",
+        "frame_id": 1739,
+        "frame_ids": [
+          1739
+        ],
+        "answer": null
+      },
+      "round1_machine_top1_arms": [
+        "arm1",
+        "arm2"
+      ],
+      "round1_machine_top1_arm_ranks": {
+        "arm1": 4,
+        "arm2": 2
+      },
+      "deepest_human_rescue_rank": null,
+      "failure_class": "suspected-retrieval-miss",
+      "why": "Frame nop f1739 (n=21) la bang chu overlay 'DEN 18h NGAY 2/8 - HO THUY DIEN...', khong phai 'ban do co mot loai cong trinh thuy loi lan luot xuat hien bon lan'.",
+      "expected_ground_truth": "NEEDS_GROUND_TRUTH",
+      "target_metric": "ung vien dung phai vao top-5 cua tap 100"
+    },
+    {
+      "query_id": "query-p1-3-qa",
+      "type": "qa",
+      "btc_source_text": "Hình ảnh một con cá được đặt lên cân, sau đó có cảnh một con cá khác cùng loại bị một người cầm đuôi. Con số hiển thị cuối cùng trên cân là bao nhiêu?",
+      "search_text_en_round1": "a fish placed on a weighing scale showing a number, then another fish of the same kind held up by its tail",
+      "round1_submitted": {
+        "video_id": "L21_V023",
+        "frame_id": 25995,
+        "frame_ids": [
+          25995
+        ],
+        "answer": "5"
+      },
+      "round1_machine_top1_arms": [
+        "arm2"
+      ],
+      "round1_machine_top1_arm_ranks": {
+        "arm2": 3
+      },
+      "deepest_human_rescue_rank": 12,
+      "failure_class": "qa-answer + mapped-keyframe-sparsity",
+      "why": "Operator bao dap an dung la 5; mat can o frame nop (f25995/n=204) doc ra 3. Canh can chi keo dai t=866.9-868.6s va trong khoang do CHI CO DUNG 1 mapped keyframe (n=204, t=866.533).",
+      "expected_ground_truth": "NEEDS_GROUND_TRUTH",
+      "target_metric": "frame nop phai la frame hien so cuoi cung tren can"
+    },
+    {
+      "query_id": "query-p1-7-kis",
+      "type": "kis",
+      "btc_source_text": "Đoạn clip bắt đầu bằng cảnh cà rốt cắt hình ngôi sao đang được luộc trong nồi nước sôi, đặt trong rổ lưới kim loại và được đảo bằng đôi đũa gỗ. \nĐoạn clip kết thúc bằng hình ảnh đĩa rau củ luộc và đồ chiên được trình bày đẹp mắt, gồm đậu bắp, súp lơ, cà rốt hình ngôi sao, bí xanh, chén nước chấm màu hồng ở giữa và đôi đũa màu hồng nhạt đặt bên phải",
+      "search_text_en_round1": "star shaped carrot slices boiling in a pot of water inside a metal mesh basket stirred with wooden chopsticks, ending with a plate of boiled and fried vegetables with okra, cauliflower, star shaped carrot and zucchini, a small bowl of pink dipping sauce in the middle and pale pink chopsticks on the right",
+      "round1_submitted": {
+        "video_id": "L26_V041",
+        "frame_id": 3645,
+        "frame_ids": [
+          3645
+        ],
+        "answer": null
+      },
+      "round1_machine_top1_arms": [
+        "arm2",
+        "arm3"
+      ],
+      "round1_machine_top1_arm_ranks": {
+        "arm2": 0,
+        "arm3": 40
+      },
+      "deepest_human_rescue_rank": 91,
+      "failure_class": "ranking-quality",
+      "why": "Operator phai keo ung vien tu hang 91 len top; machine top-1 bi nguoi bac bo.",
+      "expected_ground_truth": "NEEDS_GROUND_TRUTH",
+      "target_metric": "ung vien nguoi chon phai nam trong top-5 cua ranking may"
+    },
+    {
+      "query_id": "query-p1-17-qa",
+      "type": "qa",
+      "btc_source_text": "Đoạn clip mô tả hậu quả của hiện tượng sạt lở đất nghiêm trọng, đất đá tràn xuống gây tắc nghẽn hoàn toàn một đoạn đường đèo. Trong một cảnh quay cận, có thể thấy một cột mốc đường bộ với phần đỉnh màu đỏ chỉ còn lộ ra phần trên, phần lớn đã bị đất đá vùi lấp. Ở cảnh quay cuối, một người đi xe máy đang vật lộn để điều khiển phương tiện vượt qua khu vực bùn lầy, trên chiếc xe máy có treo một vật màu xanh lá. Tên của con đèo là gì?",
+      "search_text_en_round1": "landslide debris burying and completely blocking a mountain pass road, a close shot of a roadside marker post with a red top almost buried, and a motorbike rider struggling through the mud with a green object hanging on the bike",
+      "round1_submitted": {
+        "video_id": "L22_V008",
+        "frame_id": 6090,
+        "frame_ids": [
+          6090
+        ],
+        "answer": "TÀ PỨA"
+      },
+      "round1_machine_top1_arms": [
+        "arm2",
+        "arm3"
+      ],
+      "round1_machine_top1_arm_ranks": {
+        "arm2": 0,
+        "arm3": 0
+      },
+      "deepest_human_rescue_rank": 87,
+      "failure_class": "ranking-quality",
+      "why": "Operator phai keo ung vien tu hang 87 len top; machine top-1 bi nguoi bac bo.",
+      "expected_ground_truth": "NEEDS_GROUND_TRUTH",
+      "target_metric": "ung vien nguoi chon phai nam trong top-5 cua ranking may"
+    },
+    {
+      "query_id": "query-p1-21-kis",
+      "type": "kis",
+      "btc_source_text": "Cảnh quay bắt đầu bằng cảnh những con tôm đã được lột vỏ và nấu chín đang nằm trên dĩa, phía sau là người đầu bếp đang đặt 3 ổ bánh mì lên bàn. Sau đó là cảnh quay các đầu bếp, có người thì trang trí món ăn, có người thì chế biến món ăn. Những con tôm được cắt làm đôi và được nướng trên bếp.",
+      "search_text_en_round1": "peeled cooked prawns lying on a plate while behind them a cook puts three loaves of bread on the table, then cooks garnishing and cooking, and prawns cut in half and grilled over a fire",
+      "round1_submitted": {
+        "video_id": "L26_V212",
+        "frame_id": 6528,
+        "frame_ids": [
+          6528
+        ],
+        "answer": null
+      },
+      "round1_machine_top1_arms": [
+        "arm2"
+      ],
+      "round1_machine_top1_arm_ranks": {
+        "arm2": 26
+      },
+      "deepest_human_rescue_rank": 80,
+      "failure_class": "ranking-quality",
+      "why": "Operator phai keo ung vien tu hang 80 len top; machine top-1 bi nguoi bac bo.",
+      "expected_ground_truth": "NEEDS_GROUND_TRUTH",
+      "target_metric": "ung vien nguoi chon phai nam trong top-5 cua ranking may"
+    },
+    {
+      "query_id": "query-p1-8-kis",
+      "type": "kis",
+      "btc_source_text": "Người đầu bếp lần lượt đặt các miếng nguyên liệu dạng thanh và những lát cắt hình hoa vào một đĩa đang được hấp trong nồi.\nCác nguyên liệu được dùng đũa sắp xếp xen kẽ xung quanh phần thức ăn đã có sẵn trên đĩa.\nSau đó, đầu bếp dùng muỗng lấy thêm một loại nguyên liệu mềm từ tô thủy tinh.\nPhần nguyên liệu này được đặt vào giữa đĩa, xung quanh là các miếng dạng thanh và hình hoa đã được sắp xếp trước đó.",
+      "search_text_en_round1": "a cook placing stick shaped pieces and flower shaped slices onto a plate steaming inside a pot, arranging them alternately with chopsticks around the food already on the plate, then spooning a soft ingredient from a glass bowl into the middle of the plate",
+      "round1_submitted": {
+        "video_id": "L26_V171",
+        "frame_id": 5760,
+        "frame_ids": [
+          5760
+        ],
+        "answer": null
+      },
+      "round1_machine_top1_arms": [
+        "arm3"
+      ],
+      "round1_machine_top1_arm_ranks": {
+        "arm3": 14
+      },
+      "deepest_human_rescue_rank": 47,
+      "failure_class": "ranking-quality",
+      "why": "Operator phai keo ung vien tu hang 47 len top; machine top-1 bi nguoi bac bo.",
+      "expected_ground_truth": "NEEDS_GROUND_TRUTH",
+      "target_metric": "ung vien nguoi chon phai nam trong top-5 cua ranking may"
+    },
+    {
+      "query_id": "query-p1-14-kis",
+      "type": "kis",
+      "btc_source_text": "Người đầu bếp lần lượt đặt các miếng nguyên liệu dạng thanh và những lát cắt hình hoa vào một đĩa đang được hấp trong nồi.\nCác nguyên liệu được dùng đũa sắp xếp xen kẽ xung quanh phần thức ăn đã có sẵn trên đĩa.\nSau đó, đầu bếp dùng muỗng lấy thêm một loại nguyên liệu mềm từ tô thủy tinh.\nPhần nguyên liệu này được đặt vào giữa đĩa, xung quanh là các miếng dạng thanh và hình hoa đã được sắp xếp trước đó.",
+      "search_text_en_round1": "a cook placing stick shaped pieces and flower shaped slices onto a plate steaming inside a pot, arranging them alternately with chopsticks around the food already on the plate, then spooning a soft ingredient from a glass bowl into the middle of the plate",
+      "round1_submitted": {
+        "video_id": "L26_V171",
+        "frame_id": 5888,
+        "frame_ids": [
+          5888
+        ],
+        "answer": null
+      },
+      "round1_machine_top1_arms": [
+        "arm3"
+      ],
+      "round1_machine_top1_arm_ranks": {
+        "arm3": 8
+      },
+      "deepest_human_rescue_rank": 36,
+      "failure_class": "ranking-quality",
+      "why": "Operator phai keo ung vien tu hang 36 len top; machine top-1 bi nguoi bac bo.",
+      "expected_ground_truth": "NEEDS_GROUND_TRUTH",
+      "target_metric": "ung vien nguoi chon phai nam trong top-5 cua ranking may"
+    }
+  ]
+}
