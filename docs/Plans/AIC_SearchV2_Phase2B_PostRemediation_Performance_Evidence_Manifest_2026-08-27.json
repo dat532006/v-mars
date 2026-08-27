@@ -2,7 +2,7 @@
   "schema": "aic-search-v2-phase2b-postrem-performance-evidence-manifest-v1",
   "created_date": "2026-08-27",
   "authorization": {
-    "path": "docs/Reports/Phase2/Review/AIC_SearchV2_Phase2B_PostRemediation_Semantic_PASS_Independent_Review_2026-08-27.md",
+    "path": "docs/Reports/AIC_SearchV2_Phase2B_PostRemediation_Semantic_PASS_Independent_Review_2026-08-27.md",
     "sha": "adfa34a7d73790058b4ffb87964e771fa0cca601",
     "descends_from_semantic_replay_docs_sha": "368e2e2c03f9e317ab2bd2f10f7b63f4f2c55726",
     "docs_only_delta": true,

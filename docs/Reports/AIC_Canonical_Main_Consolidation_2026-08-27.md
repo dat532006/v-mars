@@ -515,3 +515,80 @@ Việc consolidation kho mã đã xong. Việc còn treo, theo thứ tự ưu ti
 ```text
 NEXT_ACTION=DURABLE_RECOVERY_AUTHORITY_PRESERVATION_AND_RESTORATION
 ```
+
+## 16. Đính chính (2026-08-27, sau khi CI chạy)
+
+Thân bài §1–§15 ở trên giữ nguyên. Phần này **thêm vào**, không viết đè.
+
+### Lỗi
+
+Pass cập nhật tham chiếu ở §9 đã sửa nhầm **ba locked authority artifact** dưới
+`docs/Plans/`, vì chúng chứa chuỗi đường dẫn báo cáo và lọt vào scope của `sed`:
+
+```text
+docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Manifest_HUMAN_REVIEWED_CANDIDATE_2026-08-25.json
+docs/Plans/AIC_SearchV2_Phase2B_PerClueEnglish_Manifest_REMEDIATED_CANDIDATE_2026-08-25.json
+docs/Plans/AIC_SearchV2_Phase2B_PostRemediation_Performance_Evidence_Manifest_2026-08-27.json
+```
+
+File thứ nhất bị pin **theo byte và theo Git blob** trong
+`backend/aic/search_v2/english_authority.py`:
+
+```text
+MANIFEST_SPEC = LockedArtifactSpec(
+    MANIFEST_PATH,
+    "1772d2d504d6f038b83cec984e685f3ec76cc502",
+    "b7e844b8a6fbc541f665cd61d1ec4f0d0e8dc9c2506ce59b8f8014f929c08908",
+    24843,
+)
+```
+
+Đổi đúng **một dòng** `forensic_report_path` làm blob chuyển từ `1772d2d` sang
+`c26ed86`, khiến `git cat-file blob 1772d2d…` trả về exit 128 và authority
+fail-closed. Đây là hành vi **đúng** của cơ chế khoá — nó bắt được đúng thứ nó
+sinh ra để bắt.
+
+Hệ quả trên CI của commit `b06a876`: **44 failed / 1612 passed** trong job
+`AIC Unit Tests`, hầu hết là `PerClueEnglishAuthorityError: locked artifact Git
+binding mismatch`, cộng các test hạ nguồn trong `test_aic_request_embeddings.py`,
+`test_aic_search_v2_runtime.py`, `test_aic_search_v2_source_identity.py` và
+`test_aic_service_api.py`.
+
+### Sửa
+
+Ba file được khôi phục về **đúng byte trước lần sắp xếp** bằng
+`git checkout af4da00e -- <paths>`. Không sửa production code, không sửa test,
+không nới lỏng hay đổi bất kỳ locked spec nào.
+
+```text
+1772d2d504d6f038b83cec984e685f3ec76cc502  == af4da00e blob  (HUMAN_REVIEWED_CANDIDATE)
+89402e6538200bc885338987c30ef7cc41436f46  == af4da00e blob  (REMEDIATED_CANDIDATE)
+5a7709b937c1f7aa59d8ee6ace3d5ef2e823fdfd  == af4da00e blob  (PostRemediation_Performance_Evidence)
+```
+
+### Số liệu §9 được đính chính
+
+```text
+REFERENCE_UPDATED_FILE_COUNT: 56  ->  53
+```
+
+`BROKEN_OLD_REPORT_REFERENCE_COUNT=0` ở §9 **không còn đúng theo nghĩa đen**. Ba
+manifest trên cố ý giữ lại đường dẫn báo cáo **thời trước khi sắp xếp**. Đây là
+cùng nguyên tắc đã áp dụng cho thân bài báo cáo lịch sử ở §9: artifact bất biến
+thì không được sửa để làm đẹp liên kết. Mọi báo cáo giữ nguyên tên file, nên tìm
+theo tên file vẫn ra đúng tài liệu.
+
+### Bài học cho lần sau
+
+Scope của bất kỳ pass sửa đường dẫn hàng loạt nào phải **loại trừ**:
+
+- thân bài báo cáo lịch sử (`docs/Reports/**`) — đã loại trừ từ đầu;
+- **locked/frozen authority artifact** — lần này bị bỏ sót.
+
+Cách kiểm nhanh trước khi commit một pass như vậy:
+
+```bash
+grep -rn "git_blob\|byte_count" backend/ tests/ --include=*.py
+```
+
+rồi đối chiếu mọi path bị pin với danh sách file sắp sửa.
