@@ -83,6 +83,36 @@ function q8Moves(): Map<number, CenterMove> {
 }
 
 describe("loading a pinned ranking", () => {
+  it("preserves all 100 X3 rows in their received order and official identity", () => {
+    const results = Array.from({ length: 100 }, (_, index) =>
+      result({
+        rank: index + 1,
+        video_id: index % 2 === 0 ? "L21_V001" : "L21_V002",
+        frame_id: 900_099 - index,
+        frame_ids: [900_099 - index],
+        score: index + 1,
+        arms: ["phase5", index % 2 === 0 ? "arm2" : "arm3"],
+        arm_ranks: {},
+        n: null,
+        pts_time: null,
+      }),
+    );
+
+    const slots = loadMachineSlots(results);
+
+    assert.equal(slots.length, 100);
+    assert.deepEqual(
+      slots.map((slot) => [
+        slot.originalRank,
+        slot.machine?.videoId,
+        slot.machine?.frameId,
+      ]),
+      results.map((item) => [item.rank, item.video_id, item.frame_id]),
+    );
+    assert.equal(slots.every((slot) => slot.removed === false), true);
+    assert.equal(slots.every((slot) => slot.machine?.n === null), true);
+  });
+
   it("records the engine's frame and approves nothing", () => {
     const [slot] = q8();
     assert.equal(machineFrameId(slot), 2986);

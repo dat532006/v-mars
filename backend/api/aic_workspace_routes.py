@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import math
 from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
@@ -55,12 +56,16 @@ from backend.aic.snapshot import snapshot_id
 from backend.aic.submission import MAX_ANSWER_CHARS, export_answers_aic_ranked_csv
 from backend.api.aic_models import (
     AicExportRequest,
+    AicResultItem,
     AicSearchRequest,
+    AicSearchResponse,
+    AicSearchV2Phase3,
     AicWithinVideoItem,
     AicWithinVideoRequest,
     AicWithinVideoResponse,
 )
 from backend.api.aic_workspace_models import (
+    MAX_SLOTS,
     AnswerRequest,
     BlockerModel,
     ConfirmReviewRequest,
@@ -89,6 +94,71 @@ router = APIRouter(tags=["aic-workspace"])
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _operator_machine_results(
+    response: AicSearchResponse, *, experimental_search_v2: bool
+) -> tuple[list[dict[str, Any]], str, str]:
+    """Choose the workspace's initial machine ranking without recomputing it.
+
+    The legacy response remains authoritative while the flag is off. With the
+    flag on, a valid 100-slot X3 output is projected into the existing operator
+    row shape in its received order. The projection copies X3 rank, official
+    identity, score, and sources exactly; it never resolves ``n`` from
+    ``frame_idx``. Existing legacy decoration is reused only when that exact
+    official identity was already present in the same response.
+    """
+
+    legacy = [item.model_dump() for item in response.results]
+    if not experimental_search_v2:
+        return legacy, "legacy", ""
+
+    raw_phase3 = response.search_v2_phase3
+    try:
+        phase3 = AicSearchV2Phase3.model_validate(
+            raw_phase3.model_dump() if hasattr(raw_phase3, "model_dump") else raw_phase3
+        )
+    except Exception:  # noqa: BLE001 - malformed optional output must fall back safely
+        return legacy, "legacy_search_v2_fallback", "Search V2 X3 output was invalid; using legacy slots"
+
+    slots = phase3.final_slots
+    usable = (
+        phase3.status in {"complete", "partial"}
+        and not phase3.fallback_used
+        and len(slots) == MAX_SLOTS
+        and phase3.usage.final_slot_count == MAX_SLOTS
+        and all(
+            slot.rank == index
+            and bool(VIDEO_ID_RE.fullmatch(slot.video_id))
+            and slot.frame_idx >= 0
+            and math.isfinite(slot.score)
+            for index, slot in enumerate(slots, start=1)
+        )
+    )
+    if not usable:
+        return (
+            legacy,
+            "legacy_search_v2_fallback",
+            "Search V2 X3 output was missing a usable 100-slot final ranking; using legacy slots",
+        )
+
+    decorated = {(item["video_id"], item["frame_id"]): item for item in legacy}
+    projected: list[dict[str, Any]] = []
+    for slot in slots:
+        item = deepcopy(decorated.get((slot.video_id, slot.frame_idx), {}))
+        item.update(
+            {
+                "rank": slot.rank,
+                "video_id": slot.video_id,
+                "frame_id": slot.frame_idx,
+                "frame_ids": [slot.frame_idx],
+                "score": slot.score,
+                "arms": list(slot.sources),
+                "arm_ranks": {},
+            }
+        )
+        projected.append(AicResultItem.model_validate(item).model_dump())
+    return projected, "search_v2_x3_final_slots", ""
 
 
 # --------------------------------------------------------------------------
@@ -883,6 +953,7 @@ def search_query(workspace_id: str, query_id: str, request: SearchQueryRequest) 
         trake_prior_weight=trake_prior_weight,
         trake_fusion=trake_fusion,
         max_slots_per_video=max_slots_per_video,
+        experimental_search_v2=request.experimental_search_v2,
     )
     try:
         response = aic_search(payload)
@@ -910,7 +981,10 @@ def search_query(workspace_id: str, query_id: str, request: SearchQueryRequest) 
         _save(workspace)
         return _view(workspace)
 
-    results = [item.model_dump() for item in response.results]
+    results, machine_result_source, search_v2_fallback_warning = _operator_machine_results(
+        response,
+        experimental_search_v2=request.experimental_search_v2,
+    )
     ok_arms = [arm for arm in response.arms if arm.ok]
     if not results or not ok_arms:
         # Three ways to have no usable answer, and they are one state: the
@@ -938,7 +1012,8 @@ def search_query(workspace_id: str, query_id: str, request: SearchQueryRequest) 
         "degraded": response.degraded,
         "elapsed_ms": response.elapsed_ms,
         "arms": [arm.model_dump() for arm in response.arms],
-        "warnings": list(response.warnings),
+        "warnings": list(response.warnings)
+        + ([search_v2_fallback_warning] if search_v2_fallback_warning else []),
         "searched_at": _now(),
         "profile": profile,
         "profile_used": {
@@ -949,8 +1024,14 @@ def search_query(workspace_id: str, query_id: str, request: SearchQueryRequest) 
             "trake_prior_weight": trake_prior_weight,
             "trake_fusion": trake_fusion,
             "max_slots_per_video": max_slots_per_video,
+            "experimental_search_v2": request.experimental_search_v2,
         },
         "non_standard": non_standard,
+        "experimental_search_v2": request.experimental_search_v2,
+        "machine_result_source": machine_result_source,
+        "search_v2_final_slot_count": (
+            len(results) if machine_result_source == "search_v2_x3_final_slots" else 0
+        ),
         "results": results,
     }
     if response.ocr_provenance is not None:

@@ -455,6 +455,7 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
     "additive",
   );
   const [maxSlotsPerVideo, setMaxSlotsPerVideo] = useState("");
+  const [searchV2, setSearchV2] = useState(false);
 
   if (!view) return null;
   if (!selected) {
@@ -466,6 +467,7 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
   }
 
   const query = selected;
+  const useSearchV2 = searchV2 && query.query_type !== "trake";
   const results = query.search_meta.results ?? [];
   const degraded = query.state === "machine_result_degraded";
   const duplicateSource = query.duplicate_of
@@ -494,6 +496,10 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
               {query.query_type.toUpperCase()}
             </span>
             <StateTag state={query.state} />
+            {query.search_meta.machine_result_source ===
+              "search_v2_x3_final_slots" && (
+              <span className="aic-tag aic-tag-accent">Search V2 · X3</span>
+            )}
             <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
               {duplicateSource?.human_review_confirmed && (
                 <BlockedButton
@@ -513,12 +519,36 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
               <BlockedButton
                 variant={degraded ? "secondary" : "primary"}
                 blockedReason=""
-                onClick={() => void ctrl.search(query.query_id)}
+                onClick={() =>
+                  void ctrl.search(query.query_id, {
+                    experimentalSearchV2: useSearchV2,
+                  })
+                }
                 title="run the round's retrieval profile for this query"
               >
                 <Icon path={ICONS.search} size={13} />{" "}
                 {query.state === "not_searched" ? "Search" : "Search lại"}
               </BlockedButton>
+              {query.query_type !== "trake" && (
+                <label
+                  htmlFor="aic-search-v2"
+                  className="mono"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 5,
+                    fontSize: 11,
+                  }}
+                >
+                  <input
+                    id="aic-search-v2"
+                    type="checkbox"
+                    checked={searchV2}
+                    onChange={(event) => setSearchV2(event.target.checked)}
+                  />
+                  Search V2 · X3 final slots
+                </label>
+              )}
               <button
                 type="button"
                 className="aic-btn aic-btn-sm"
@@ -600,16 +630,19 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
                 blockedReason=""
                 onClick={() =>
                   void ctrl.search(query.query_id, {
-                    k: advK,
-                    trakePriorWeight,
-                    trakeFusion,
-                    maxSlotsPerVideo:
-                      query.query_type !== "trake" && maxSlotsPerVideo
-                        ? Math.max(
-                            1,
-                            Math.min(100, Number(maxSlotsPerVideo) || 1),
-                          )
-                        : null,
+                    experimentalSearchV2: useSearchV2,
+                    advanced: {
+                      k: advK,
+                      trakePriorWeight,
+                      trakeFusion,
+                      maxSlotsPerVideo:
+                        query.query_type !== "trake" && maxSlotsPerVideo
+                          ? Math.max(
+                              1,
+                              Math.min(100, Number(maxSlotsPerVideo) || 1),
+                            )
+                          : null,
+                    },
                   })
                 }
                 title="the resulting ranking carries NON-STANDARD everywhere and can never enter an official pack"
@@ -660,7 +693,11 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
                   <BlockedButton
                     variant="primary"
                     blockedReason=""
-                    onClick={() => void ctrl.search(query.query_id)}
+                    onClick={() =>
+                      void ctrl.search(query.query_id, {
+                        experimentalSearchV2: useSearchV2,
+                      })
+                    }
                   >
                     Search lại
                   </BlockedButton>

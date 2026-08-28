@@ -126,6 +126,10 @@ class SearchQueryRequest(BaseModel):
     """
 
     advanced: bool = False
+    #: The same opt-in carried by ``AicSearchRequest``. False is the exact
+    #: legacy workspace path; true lets the workspace consume X3 final slots
+    #: when the Search V2 response contains a complete usable set.
+    experimental_search_v2: bool = False
     #: Only read when ``advanced`` is true.
     arms: list[str] = Field(default_factory=list, max_length=8)
     k: int | None = Field(None, ge=1, le=60)

@@ -22,6 +22,7 @@ from backend.aic.corpus import Corpus, CorpusRow, save_corpus
 from backend.aic.ocr_provenance import ocr_provenance_digest
 from backend.aic.service import AicSearchService, ArmSpec
 from backend.api import aic_routes
+from backend.api.aic_models import AicSearchV2Phase3
 from scripts.aic_import_btc_package import build_rows
 
 
@@ -71,6 +72,33 @@ def _slot(rank: int, video: str, frame: int, **extra) -> dict:
     }
     slot.update(extra)
     return slot
+
+
+def _slot_from_result(result: dict) -> dict:
+    """The exact shape ``loadMachineSlots`` creates from one API result."""
+
+    return {
+        **deepcopy(result),
+        "originalRank": result["rank"],
+        "removed": False,
+        "machine": {
+            "videoId": result["video_id"],
+            "frameId": result["frame_id"],
+            "frameIds": list(result["frame_ids"]),
+            "n": result["n"],
+            "ptsTime": result["pts_time"],
+            "keyframeUrl": result["keyframe_url"],
+            "keyframePath": result["keyframe_path"],
+            "keyframeAvailable": result["keyframe_available"],
+            "ocrEvidence": result.get("ocr_evidence"),
+        },
+        "centerSuggestedFrameId": result.get("center_suggested_frame_id"),
+        "centerSuggestedMeta": None,
+        "approvedFrameId": None,
+        "approvedVideoId": None,
+        "approvalSource": None,
+        "collisionGroupId": None,
+    }
 
 
 def _ocr_provenance() -> dict:
@@ -1008,6 +1036,69 @@ def _search(client, workspace_id: str, query_id: str = "query-p1-2-kis") -> dict
     return client.post(f"/api/aic/workspace/{workspace_id}/query/{query_id}/search", json={}).json()
 
 
+def _x3_phase3(*, offset: int = 0) -> AicSearchV2Phase3:
+    slots = [
+        {
+            "rank": rank,
+            "video_id": "L21_V001" if rank % 2 else "L21_V002",
+            # Deliberately decreases as rank increases, so sorting by identity
+            # cannot accidentally pass the order assertion.
+            "frame_idx": offset + 900_000 + (100 - rank),
+            "score": float(rank),
+            "sources": ["phase5", "arm2" if rank % 2 else "arm3"],
+        }
+        for rank in range(1, 101)
+    ]
+    return AicSearchV2Phase3.model_validate(
+        {
+            "status": "complete",
+            "aggregation": {},
+            "temporal": {},
+            "refinement": {},
+            "rematch": {},
+            "localization": {},
+            "verifier_results": [],
+            "verifier_weights": {
+                "supported": 1.0,
+                "abstain": 1.0,
+                "contradicted": 1.0,
+                "unavailable": 1.0,
+            },
+            "final_slots": slots,
+            "usage": {
+                "phase2b_candidate_count": 100,
+                "phase3_video_count": 2,
+                "phase4_hypothesis_count": 0,
+                "phase5_target_count": 0,
+                "rows_scored": 100,
+                "localization_count": 0,
+                "verifier_result_count": 0,
+                "final_slot_count": 100,
+            },
+            "stop_reasons": [],
+            "fallback_used": False,
+            "legacy_baseline_used": True,
+            "global_retrieval_duplicated": False,
+        }
+    )
+
+
+def _install_workspace_search_v2(monkeypatch, phase3):
+    real_search = aic_routes.aic_search
+
+    def search_with_phase3(request):
+        # Keep the fixture independent from Search V2 authority files. The
+        # workspace seam under test receives the same validated X4 model the
+        # real route returns after the legacy call has run once.
+        legacy = real_search(request.model_copy(update={"experimental_search_v2": False}))
+        if not request.experimental_search_v2:
+            return legacy
+        selected = phase3(request) if callable(phase3) else phase3
+        return legacy.model_copy(update={"search_v2_phase3": selected})
+
+    monkeypatch.setattr(aic_routes, "aic_search", search_with_phase3)
+
+
 def test_duplicate_badge_and_copy_reuse_the_reviewed_order(client) -> None:
     workspace_id = _new_workspace(client)
     prompt = "cùng một mô tả  có khoảng trắng"
@@ -1076,6 +1167,153 @@ def test_search_stores_the_machine_result_on_the_query(client) -> None:
     locked = _query_of(_lock(client, workspace_id), "query-p1-2-kis")
     assert locked["locked"] is True
     assert "results" not in locked["search_meta"]
+
+
+def test_workspace_search_v2_off_keeps_the_exact_legacy_machine_ranking(
+    client, monkeypatch
+) -> None:
+    _install_workspace_search_v2(monkeypatch, _x3_phase3())
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+
+    response = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/search",
+        json={"experimental_search_v2": False},
+    )
+
+    assert response.status_code == 200, response.json()
+    query = _query_of(response.json(), "query-p1-2-kis")
+    stored = ws.load(workspace_id).queries["query-p1-2-kis"].search_meta["results"]
+    assert query["search_meta"]["results"] == stored
+    assert query["search_meta"]["machine_result_source"] == "legacy"
+    assert query["search_meta"]["experimental_search_v2"] is False
+    assert all(result["frame_id"] < 900_000 for result in stored)
+
+
+def test_workspace_search_v2_on_uses_all_x3_slots_in_received_order_and_identity(
+    client, monkeypatch
+) -> None:
+    phase3 = _x3_phase3()
+    _install_workspace_search_v2(monkeypatch, phase3)
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+
+    response = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/search",
+        json={"experimental_search_v2": True},
+    )
+
+    assert response.status_code == 200, response.json()
+    query = _query_of(response.json(), "query-p1-2-kis")
+    stored = ws.load(workspace_id).queries["query-p1-2-kis"].search_meta["results"]
+    expected = [(slot.rank, slot.video_id, slot.frame_idx) for slot in phase3.final_slots]
+    actual = [(item["rank"], item["video_id"], item["frame_id"]) for item in stored]
+    assert len(stored) == 100
+    assert actual == expected
+    assert [item["score"] for item in stored] == [slot.score for slot in phase3.final_slots]
+    assert [item["arms"] for item in stored] == [slot.sources for slot in phase3.final_slots]
+    assert all(item["n"] is None and item["pts_time"] is None for item in stored)
+    assert query["search_meta"]["results"] == stored
+    assert query["search_meta"]["machine_result_source"] == "search_v2_x3_final_slots"
+    assert query["search_meta"]["search_v2_final_slot_count"] == 100
+
+
+@pytest.mark.parametrize("phase3", [None, {"status": "complete", "final_slots": "bad"}])
+def test_workspace_search_v2_missing_or_malformed_output_falls_back_to_legacy(
+    client, monkeypatch, phase3
+) -> None:
+    _install_workspace_search_v2(monkeypatch, phase3)
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+
+    response = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/search",
+        json={"experimental_search_v2": True},
+    )
+
+    assert response.status_code == 200, response.json()
+    query = _query_of(response.json(), "query-p1-2-kis")
+    results = query["search_meta"]["results"]
+    assert results
+    assert query["search_meta"]["machine_result_source"] == "legacy_search_v2_fallback"
+    assert all(result["frame_id"] < 900_000 for result in results)
+    assert any("using legacy slots" in warning for warning in query["search_meta"]["warnings"])
+
+
+def test_search_v2_slots_still_support_human_reorder_and_exclude(client, monkeypatch) -> None:
+    _install_workspace_search_v2(monkeypatch, _x3_phase3())
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    searched = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/search",
+        json={"experimental_search_v2": True},
+    ).json()
+    results = _query_of(searched, "query-p1-2-kis")["search_meta"]["results"]
+    slots = [_slot_from_result(result) for result in results]
+
+    locked = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/lock",
+        json={"slots": slots},
+    )
+    assert locked.status_code == 200, locked.json()
+    locked_query = _query_of(locked.json(), "query-p1-2-kis")
+    reordered = deepcopy(locked_query["slots"])
+    reordered[0], reordered[1] = reordered[1], reordered[0]
+    moved = client.put(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/review",
+        json={"slots": reordered, "kind": "rank", "revision": locked.json()["revision"]},
+    )
+    assert moved.status_code == 200, moved.json()
+    moved_query = _query_of(moved.json(), "query-p1-2-kis")
+    assert [slot["originalRank"] for slot in moved_query["slots"][:2]] == [2, 1]
+
+    excluded = deepcopy(moved_query["slots"])
+    excluded[0]["removed"] = True
+    saved = client.put(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/review",
+        json={"slots": excluded, "kind": "exclude", "revision": moved.json()["revision"]},
+    )
+    assert saved.status_code == 200, saved.json()
+    saved_query = _query_of(saved.json(), "query-p1-2-kis")
+    assert saved_query["slots"][0]["removed"] is True
+    assert saved_query["slots"][0]["machine"]["frameId"] == results[1]["frame_id"]
+
+
+def test_new_query_does_not_inherit_prior_search_v2_workspace_results(
+    client, monkeypatch
+) -> None:
+    _install_workspace_search_v2(
+        monkeypatch,
+        lambda request: _x3_phase3(offset=0 if request.query_id == "query-p1-2-kis" else 10_000),
+    )
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _paste(
+        client,
+        workspace_id,
+        query_id="query-p1-4-kis",
+        btc_source_text="một truy vấn khác",
+        search_text_vi="một truy vấn khác",
+        search_text_en="a different query",
+    )
+
+    _search_v2 = {"experimental_search_v2": True}
+    first = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/search", json=_search_v2
+    )
+    second = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-4-kis/search", json=_search_v2
+    )
+
+    assert first.status_code == second.status_code == 200
+    view = second.json()
+    first_results = _query_of(view, "query-p1-2-kis")["search_meta"]["results"]
+    second_results = _query_of(view, "query-p1-4-kis")["search_meta"]["results"]
+    assert first_results[0]["frame_id"] == 900_099
+    assert second_results[0]["frame_id"] == 910_099
+    assert {(item["video_id"], item["frame_id"]) for item in first_results}.isdisjoint(
+        {(item["video_id"], item["frame_id"]) for item in second_results}
+    )
 
 
 def test_lock_is_refused_when_a_slot_claims_a_frame_the_engine_never_returned(client) -> None:

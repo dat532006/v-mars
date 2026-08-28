@@ -10,6 +10,10 @@
  */
 
 import aicApi, { AIC_API_BASE_URL } from "./api";
+import {
+  workspaceSearchPayload,
+  type WorkspaceSearchOptions,
+} from "./searchRequest";
 import type { OperatorSlot } from "./types";
 import type {
   ImportResponse,
@@ -155,30 +159,11 @@ export async function importQueries(
 export async function searchQuery(
   workspaceId: string,
   queryId: string,
-  advanced?: {
-    arms?: string[];
-    k?: number;
-    top?: number;
-    allowNmt?: boolean;
-    trakePriorWeight?: number;
-    trakeFusion?: "additive" | "rrf";
-    maxSlotsPerVideo?: number | null;
-  },
+  options?: WorkspaceSearchOptions,
 ): Promise<WorkspaceView> {
   const { data } = await aicApi.post<WorkspaceView>(
     `${BASE}/workspace/${workspaceId}/query/${encodeURIComponent(queryId)}/search`,
-    advanced
-      ? {
-          advanced: true,
-          arms: advanced.arms ?? [],
-          k: advanced.k ?? null,
-          top: advanced.top ?? null,
-          allow_nmt: advanced.allowNmt ?? false,
-          trake_prior_weight: advanced.trakePriorWeight ?? 0,
-          trake_fusion: advanced.trakeFusion ?? "additive",
-          max_slots_per_video: advanced.maxSlotsPerVideo ?? null,
-        }
-      : { advanced: false },
+    workspaceSearchPayload(options),
   );
   return data;
 }

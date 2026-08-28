@@ -72,9 +72,17 @@ export interface SearchMeta {
     trake_prior_weight?: number;
     trake_fusion?: "additive" | "rrf";
     max_slots_per_video?: number | null;
+    experimental_search_v2?: boolean;
   };
   /** The ranking came from something other than the round's baseline profile. */
   non_standard?: boolean;
+  /** Which server-owned machine ranking initialized `results`. */
+  machine_result_source?:
+    | "legacy"
+    | "search_v2_x3_final_slots"
+    | "legacy_search_v2_fallback";
+  experimental_search_v2?: boolean;
+  search_v2_final_slot_count?: number;
   failed_at?: string;
   /** Set when a mutation reopened a gate and dropped the review confirmation. */
   review_reopened?: string;
