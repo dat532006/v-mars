@@ -1,7 +1,9 @@
 # AIC Search V2 — Phase 3 Bound Calibration
 
-**Ngày đo:** 2026-08-28  
-**Task:** `T3.8`  
+**Ngày đo:** 2026-08-28
+
+**Task:** `T3.8`
+
 **Phạm vi:** đo bound và ba chiến lược fusion của Phase 3; không đổi production
 default; không dùng lựa chọn Round 1 làm ground truth.
 
