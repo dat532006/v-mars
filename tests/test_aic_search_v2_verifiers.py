@@ -24,6 +24,7 @@ from backend.aic.search_v2.interfaces import (
     OfficialFrameRefV1,
     RetrievalBundleV1,
     VerifierRequestV1,
+    VerifierResultV1,
 )
 from backend.aic.search_v2.verifiers.framework import (
     INTENT_TO_VERIFIER,
@@ -586,3 +587,171 @@ def test_the_reason_vocabulary_is_exactly_the_seven_documented_codes() -> None:
         "CONTRADICTORY_EVIDENCE",
     )
     assert VERIFIER_REASON_CODES == set(VERIFIER_REASON_CODE_ORDER)
+
+
+# ---------------------------------------------------------------------------
+# TVF.5 -- the shared harness every T7/T8 verifier is tested through
+# ---------------------------------------------------------------------------
+#
+# Six verifiers writing six harnesses would drift apart, and the invariants
+# that matter most here are exactly the ones a verifier author is least likely
+# to re-derive: that a missing lookup abstains rather than contradicts, and
+# that two runs agree byte for byte. Importing these helpers is how a new
+# verifier inherits them.
+
+
+def make_request(
+    verifier_type: str = "count",
+    *,
+    query_id: str = "query-p1-12-kis",
+    with_evidence: bool = True,
+) -> VerifierRequestV1:
+    """One golden VerifierRequestV1, optionally stripped of its evidence.
+
+    Built from the X6 fixture rather than from a hand-written bundle, so every
+    verifier is exercised against the same evidence Phase 3 actually emitted.
+    ``with_evidence=False`` produces the no-evidence case every verifier must
+    abstain on; the bound is retightened to match, because validate() compares
+    the evidence count against it.
+    """
+    request = _requests(query_id, verifier_type=verifier_type)[0]
+    if with_evidence:
+        return request
+    stripped = replace(
+        request,
+        evidence=(),
+        bounds=replace(request.bounds, max_evidence_records=0),
+    )
+    stripped.validate()
+    return stripped
+
+
+def assert_verifier_contract(impl, request: VerifierRequestV1, *, detections=None):
+    """Run one verifier and assert every invariant shared across all of them.
+
+    Returns the result so a caller can make its own verifier-specific
+    assertions on top.
+    """
+    context = build_context(request, detections=detections)
+    result = impl.verify(request, context)
+
+    result.validate()
+
+    # The result must answer the request it was given, not a neighbouring one.
+    assert result.request_id == request.request_id
+    assert result.video_id == request.video_id
+    assert result.verifier_type == request.verifier_type
+    assert result.query.query_id == request.query.query_id
+
+    # A verifier may narrow the frames it reports but never invent one.
+    assert len(result.frames) <= request.bounds.max_unique_candidates
+    assert {_key(frame) for frame in result.frames} <= {_key(f) for f in request.frames}
+    assert {frame.video_id for frame in result.frames} <= {request.video_id}
+
+    # Cited evidence must come from the request; nothing may be conjured.
+    known = {item.evidence_id for item in request.evidence}
+    assert set(result.supporting_evidence_ids) <= known
+    assert set(result.contradicting_evidence_ids) <= known
+
+    assert result.reason_code in VERIFIER_REASON_CODES
+
+    # Determinism: a fresh context over the same request must agree byte for
+    # byte, because X2 replays these results when it adjusts ranking.
+    again = impl.verify(request, build_context(request, detections=detections))
+    assert again.canonical_bytes() == result.canonical_bytes()
+
+    return result
+
+
+def assert_abstains_without_evidence(impl, verifier_type: str = "count") -> None:
+    """No verifier may reach a conclusion from an empty evidence set.
+
+    Absence of evidence is not evidence of absence: a verdict of supported or
+    contradicted here would be an assertion nothing in the request backs.
+    """
+    request = make_request(verifier_type, with_evidence=False)
+
+    result = assert_verifier_contract(impl, request)
+
+    assert result.verdict in {"abstain", "unavailable"}
+    assert result.status == "partial"
+    assert result.supporting_evidence_ids == ()
+
+
+class _StubVerifier:
+    """A minimal verifier used to prove the contract suite actually bites."""
+
+    verifier_type = "count"
+    verifier_version = "stub-verifier-v1"
+
+    def verify(self, request: VerifierRequestV1, context) -> VerifierResultV1:
+        supporting = tuple(context.evidence_by_id)
+        if not supporting:
+            return abstain_result(
+                request,
+                reason_code=REASON_NO_EVIDENCE,
+                verifier_version=self.verifier_version,
+            )
+        return supported_result(
+            request,
+            supporting_evidence_ids=supporting,
+            confidence=1.0,
+            verifier_version=self.verifier_version,
+        )
+
+
+def test_the_stub_verifier_passes_the_whole_shared_contract() -> None:
+    result = assert_verifier_contract(_StubVerifier(), make_request())
+
+    assert result.verdict == "supported"
+    assert result.verifier_version == "stub-verifier-v1"
+
+
+def test_the_stub_verifier_abstains_when_the_request_carries_no_evidence() -> None:
+    assert_abstains_without_evidence(_StubVerifier())
+
+
+@pytest.mark.parametrize("query_id", GOLDEN_QUERY_IDS)
+def test_the_shared_contract_holds_on_every_golden_query(query_id: str) -> None:
+    assert_verifier_contract(_StubVerifier(), make_request(query_id=query_id))
+
+
+def test_the_contract_catches_a_verifier_that_invents_evidence() -> None:
+    """The suite must fail a bad verifier, or it proves nothing about a good one."""
+
+    class _FabricatingVerifier:
+        verifier_type = "count"
+        verifier_version = "fabricating-v1"
+
+        def verify(self, request: VerifierRequestV1, context) -> VerifierResultV1:
+            return replace(
+                supported_result(
+                    request,
+                    supporting_evidence_ids=tuple(context.evidence_by_id),
+                    confidence=1.0,
+                ),
+                supporting_evidence_ids=("ev-fabricated",),
+            )
+
+    with pytest.raises(AssertionError):
+        assert_verifier_contract(_FabricatingVerifier(), make_request())
+
+
+def test_the_contract_catches_a_nondeterministic_verifier() -> None:
+    class _DriftingVerifier:
+        verifier_type = "count"
+        verifier_version = "drifting-v1"
+
+        def __init__(self) -> None:
+            self._calls = 0
+
+        def verify(self, request: VerifierRequestV1, context) -> VerifierResultV1:
+            self._calls += 1
+            return supported_result(
+                request,
+                supporting_evidence_ids=tuple(context.evidence_by_id),
+                confidence=1.0 / self._calls,
+            )
+
+    with pytest.raises(AssertionError):
+        assert_verifier_contract(_DriftingVerifier(), make_request())
