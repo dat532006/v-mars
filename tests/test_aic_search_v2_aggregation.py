@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -21,12 +24,16 @@ from backend.aic.search_v2.aggregation import (
 from backend.aic.search_v2.interfaces import (
     INTERFACE_STATUS_ORDER,
     RAW_AUTHORITATIVE_STATUSES,
+    AggregationBundleV1,
     ClueContributionV1,
     ClueIdentityV1,
     InterfaceLockError,
+    LocalizationBundleV1,
+    LocalizationRecordV1,
+    RetrievalBundleV1,
     VideoAggregateV1,
 )
-from backend.aic.search_v2.query_plan import canonical_payload_sha256
+from backend.aic.search_v2.query_plan import canonical_json_bytes, canonical_payload_sha256
 from tests.test_aic_search_v2_interfaces import (
     Q12,
     Q17,
@@ -37,6 +44,8 @@ from tests.test_aic_search_v2_interfaces import (
 )
 
 CURRENT_QUERY_IDS = tuple(_rows())
+GOLDEN_QUERY_IDS = (Q12, "query-p1-16-trake", Q17, Q22)
+GOLDEN_FIXTURE = Path(__file__).parent / "fixtures" / "aic_search_v2_phase3plus_bundles_v1.jsonl"
 
 
 def _replace_with_valid_digest(bundle, **changes):
@@ -445,3 +454,86 @@ def test_q17_ocr_occurrences_survive_complete_aggregation() -> None:
     assert {item.evidence_id for item in source.evidence if item.channel_id == "ocr_b"}.issubset(
         cited
     )
+
+
+def _localization_fixture_bundle(
+    source: RetrievalBundleV1,
+    aggregation: AggregationBundleV1,
+) -> LocalizationBundleV1:
+    evidence_by_id = {item.evidence_id: item for item in source.evidence}
+    localizations: list[LocalizationRecordV1] = []
+    if aggregation.videos:
+        for order_index, contribution in enumerate(aggregation.videos[0].contributions):
+            frame = evidence_by_id[contribution.evidence_ids[0]].frame
+            localization = LocalizationRecordV1(
+                localization_id=f"loc-{order_index + 1:03d}",
+                video_id=aggregation.videos[0].video_id,
+                clue_id=contribution.clue_id,
+                frame=frame,
+                evidence_ids=contribution.evidence_ids,
+                score=contribution.score,
+                order_index=order_index,
+                extensions={"fixture_role": "phase5-contract-shape"},
+            )
+            localization.validate()
+            localizations.append(localization)
+    bundle = LocalizationBundleV1(
+        schema_version=aggregation.schema_version,
+        interface_version=aggregation.interface_version,
+        query=aggregation.query,
+        status=aggregation.status,
+        stop_reasons=aggregation.stop_reasons,
+        localizations=tuple(localizations),
+        bounds=aggregation.bounds,
+        provenance=replace(
+            aggregation.provenance,
+            producer="search-v2-phase5-golden-fixture",
+            producer_version="phase5-localization-fixture-v1",
+        ),
+        source_bundle_digest=hashlib.sha256(aggregation.canonical_bytes()).hexdigest(),
+        extensions={"fixture_role": "24gb-lane-contract"},
+    )
+    bundle.validate()
+    return bundle
+
+
+def _golden_records() -> list[dict]:
+    records: list[dict] = []
+    for query_id in GOLDEN_QUERY_IDS:
+        source = _bundle(query_id, ocr_runner=_ocr_one_to_many)
+        aggregation = aggregate_retrieval_bundle(source)
+        localization = _localization_fixture_bundle(source, aggregation)
+        records.extend((source.to_record(), aggregation.to_record(), localization.to_record()))
+    return records
+
+
+def test_x6_golden_fixture_has_12_canonical_valid_stable_records() -> None:
+    fixture_bytes = GOLDEN_FIXTURE.read_bytes()
+    expected_bytes = b"".join(canonical_json_bytes(record) + b"\n" for record in _golden_records())
+
+    assert b"\r" not in fixture_bytes
+    assert fixture_bytes.endswith(b"\n")
+    assert fixture_bytes == expected_bytes
+
+    records = [json.loads(line) for line in fixture_bytes.decode("utf-8").splitlines()]
+    assert len(records) == 12
+    query_ids: list[str] = []
+    type_counts = {"retrieval": 0, "aggregation": 0, "localization": 0}
+    for record in records:
+        query_ids.append(record["query"]["query_id"])
+        if "canonical_digest" in record:
+            bundle = RetrievalBundleV1.from_record(record)
+            assert bundle.canonical_digest == canonical_payload_sha256(
+                bundle.to_record(include_digest=False)
+            )
+            type_counts["retrieval"] += 1
+        elif "videos" in record:
+            bundle = AggregationBundleV1.from_record(record)
+            type_counts["aggregation"] += 1
+        else:
+            bundle = LocalizationBundleV1.from_record(record)
+            type_counts["localization"] += 1
+        bundle.validate()
+
+    assert type_counts == {"retrieval": 4, "aggregation": 4, "localization": 4}
+    assert query_ids == [query_id for query_id in GOLDEN_QUERY_IDS for _ in range(3)]
