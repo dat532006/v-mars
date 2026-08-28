@@ -32,9 +32,9 @@ from backend.api.aic_routes import get_service
 from backend.api.aic_routes import router as aic_router
 from backend.api.aic_workspace_routes import router as aic_workspace_router
 
-#: Warm the towers at startup unless explicitly disabled. A cold so400m load is
-#: ~29.7 s; paying it during boot is right, paying it on the operator's first
-#: keystroke is not. Set AIC_WARMUP=0 for a fast start (tests, status checks).
+#: Warm visual towers and OCR at startup unless explicitly disabled. Paying a
+#: cold load during boot is right; paying it on the operator's first query is
+#: not. Set AIC_WARMUP=0 for a fast start (tests, status checks).
 WARMUP_ON_STARTUP = os.getenv("AIC_WARMUP", "1") not in ("0", "false", "False")
 
 
@@ -43,14 +43,14 @@ async def lifespan(app: FastAPI):
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     log = logging.getLogger("aic")
     if WARMUP_ON_STARTUP:
-        log.info("warming AIC arms (corpora + text towers) ...")
+        log.info("warming AIC resources (visual arms + OCR index) ...")
         errors = get_service().warmup()
         for name, message in errors.items():
-            log.error("arm %s unavailable: %s", name, message)
+            log.error("resource %s unavailable: %s", name, message)
         if not errors:
-            log.info("all AIC arms hot")
+            log.info("all AIC resources hot")
     else:
-        log.info("AIC_WARMUP=0 — arms will load lazily on first query")
+        log.info("AIC_WARMUP=0 — resources will load lazily on first query")
     yield
 
 

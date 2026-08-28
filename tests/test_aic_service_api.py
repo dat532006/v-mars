@@ -2713,6 +2713,48 @@ def test_encoder_loaded_is_false_when_the_weights_never_loaded(
     assert svc.status()["arms"][0]["encoder_loaded"] is True
 
 
+def test_standard_warmup_preloads_the_cached_ocr_runtime_once(monkeypatch) -> None:
+    svc = AicSearchService(arms=())
+    sentinel = object()
+    loads = 0
+    monkeypatch.setattr(svc, "media", lambda: object())
+
+    def load_ocr():
+        nonlocal loads
+        if svc._ocr_index is None:
+            loads += 1
+            svc._ocr_index = sentinel
+        return svc._ocr_index
+
+    monkeypatch.setattr(svc, "ocr_index", load_ocr)
+
+    assert svc.warmup() == {}
+    assert svc.warmup() == {}
+    assert loads == 1
+    assert svc.status()["ocr"]["loaded"] is True
+    assert svc.status()["ocr"]["load_error"] == ""
+
+
+def test_standard_warmup_reports_ocr_initialization_failure(monkeypatch) -> None:
+    svc = AicSearchService(arms=())
+    monkeypatch.setattr(svc, "media", lambda: object())
+
+    def fail_ocr():
+        raise RuntimeError("sealed OCR index unavailable")
+
+    monkeypatch.setattr(svc, "ocr_index", fail_ocr)
+    monkeypatch.setattr(aic_routes, "get_service", lambda: svc)
+
+    result = aic_routes.aic_warmup()
+
+    assert result["success"] is False
+    assert result["data"]["errors"] == {"ocr": "RuntimeError: sealed OCR index unavailable"}
+    assert result["data"]["status"]["ocr"]["loaded"] is False
+    assert result["data"]["status"]["ocr"]["load_error"] == (
+        "RuntimeError: sealed OCR index unavailable"
+    )
+
+
 def test_trake_defaults_to_the_so400m_arm_not_whichever_arm_is_first(
     tiny_corpus_dir, tiny_media_dir, monkeypatch
 ) -> None:

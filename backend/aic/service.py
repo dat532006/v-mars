@@ -1001,11 +1001,12 @@ class AicSearchService:
         return self._encoder_locks[(arm.encoder, arm.corpus_dir)]
 
     def warmup(self, arm_names: list[str] | None = None) -> dict[str, str]:
-        """Eagerly load everything the named arms need; return per-arm errors.
+        """Eagerly load visual arms and the OCR index; return resource errors.
 
         Called at API startup so the first operator query does not pay the
-        ~29.7 s so400m load. Failures are recorded, not raised: one broken arm
-        must not stop the other two from serving.
+        ~29.7 s so400m load or OCR artifact/index construction. Failures are
+        recorded, not raised: one broken resource must not stop the others from
+        loading, and readiness callers receive every failure explicitly.
         """
         errors: dict[str, str] = {}
         names = arm_names if arm_names is not None else list(self.arms)
@@ -1027,6 +1028,13 @@ class AicSearchService:
                     encoder.encode_one("warmup")
             except Exception as exc:  # noqa: BLE001 - reported, never swallowed
                 errors[name] = f"{type(exc).__name__}: {exc}"
+        try:
+            # The real Search V2 OCR channel calls this same cached loader.
+            # OcrIndex.load validates the sealed artifact, resolves official
+            # identities, and constructs BM25, so no hidden query is needed.
+            self.ocr_index()
+        except Exception as exc:  # noqa: BLE001 - reported, never swallowed
+            errors["ocr"] = f"{type(exc).__name__}: {exc}"
         self.load_errors = errors
         return errors
 
@@ -1093,6 +1101,7 @@ class AicSearchService:
             "ocr": {
                 "opt_in": True,
                 "loaded": self._ocr_index is not None,
+                "load_error": self.load_errors.get("ocr", ""),
                 "artifact_path": self.ocr_artifact_path,
                 "target_arm": self.ocr_config.target_arm,
                 "score_config": self.ocr_config.score_config,

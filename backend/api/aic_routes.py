@@ -173,7 +173,7 @@ async def aic_config() -> AicConfigResponse:
 
 @router.post("/warmup")
 def aic_warmup(arms: list[str] | None = None) -> dict:
-    """Force the towers/corpora to load now instead of on the first query.
+    """Force visual towers/corpora and OCR to load before the first query.
 
     Plain ``def``, so Starlette runs it in the threadpool. As ``async def`` this
     held the event loop for the whole ~30 s so400m load, during which
