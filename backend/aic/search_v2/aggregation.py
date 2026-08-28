@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 from backend.aic.fusion import DEFAULT_RRF_K
 from backend.aic.search_v2.interfaces import (
     CHANNEL_ORDER,
     INTERFACE_SCHEMA_VERSION,
+    RESERVED_EXTENSION_KEYS,
     CandidateRecordV1,
     ClueContributionV1,
+    ClueIdentityV1,
     EvidenceRecordV1,
     RetrievalBundleV1,
+    VideoAggregateV1,
 )
 from backend.aic.search_v2.query_plan import canonical_payload_sha256
 
@@ -52,6 +56,15 @@ class AggregationScores:
 
     channel_scores: dict[ChannelScoreKey, float]
     clue_scores: dict[GroupKey, float]
+
+
+FUSION_STRATEGIES = (
+    "clue_rrf_sum",
+    "normalized_soft_coverage",
+    "weighted_coverage_penalty",
+)
+DEFAULT_FUSION_STRATEGY = FUSION_STRATEGIES[0]
+FUSION_VERSION = "phase3-fusion-v1"
 
 
 def prepare(bundle: RetrievalBundleV1) -> AggregationInput:
@@ -208,14 +221,119 @@ def build_contributions(
     return contributions_by_video
 
 
+def _score_clue_rrf_sum(
+    contributions: tuple[ClueContributionV1, ...],
+    _max_score_by_clue: dict[str, float],
+    _coverage: float,
+) -> float:
+    return sum(item.score for item in contributions)
+
+
+def _score_normalized_soft_coverage(
+    contributions: tuple[ClueContributionV1, ...],
+    max_score_by_clue: dict[str, float],
+    coverage: float,
+) -> float:
+    denominator = sum(max_score_by_clue.values())
+    if denominator == 0.0:
+        return 0.0
+    return (sum(item.score for item in contributions) / denominator) * coverage
+
+
+def fuse_video_aggregates(
+    contributions_by_video: dict[str, tuple[ClueContributionV1, ...]],
+    missing_clue_ids_by_video: dict[str, tuple[str, ...]],
+    clues: tuple[ClueIdentityV1, ...],
+    *,
+    strategy: str,
+    required_clue_penalty: float = 1.0,
+) -> tuple[VideoAggregateV1, ...]:
+    """Fuse per-clue support into validated video aggregates.
+
+    ``strategy`` is deliberately mandatory.  The top-level Phase 3 entrypoint
+    chooses the conservative default explicitly rather than hiding a fallback
+    inside this function.
+    """
+
+    if strategy not in FUSION_STRATEGIES:
+        raise AggregationError(f"unknown Phase 3 fusion strategy {strategy!r}")
+    if (
+        isinstance(required_clue_penalty, bool)
+        or not isinstance(required_clue_penalty, (int, float))
+        or not math.isfinite(float(required_clue_penalty))
+        or not 0.0 <= float(required_clue_penalty) <= 1.0
+    ):
+        raise AggregationError("required_clue_penalty must be finite and within [0, 1]")
+
+    clue_by_id = {clue.clue_id: clue for clue in clues}
+    max_score_by_clue = {clue.clue_id: 0.0 for clue in clues}
+    for contributions in contributions_by_video.values():
+        for contribution in contributions:
+            if contribution.clue_id not in clue_by_id:
+                raise AggregationError(
+                    f"contribution references unknown clue {contribution.clue_id!r}"
+                )
+            max_score_by_clue[contribution.clue_id] = max(
+                max_score_by_clue[contribution.clue_id], contribution.score
+            )
+
+    aggregates: list[VideoAggregateV1] = []
+    for video_id, contributions in contributions_by_video.items():
+        missing = missing_clue_ids_by_video.get(video_id)
+        if missing is None:
+            raise AggregationError(f"missing-clue accounting absent for video {video_id!r}")
+        present_ids = {item.clue_id for item in contributions}
+        unknown_missing = set(missing) - set(clue_by_id)
+        if unknown_missing:
+            raise AggregationError(f"unknown missing clue ids for video {video_id!r}")
+        if present_ids.intersection(missing):
+            raise AggregationError(f"video {video_id!r} marks a contributing clue as missing")
+
+        coverage = len(present_ids) / len(clues) if clues else 0.0
+        if strategy == "clue_rrf_sum":
+            score = _score_clue_rrf_sum(contributions, max_score_by_clue, coverage)
+        else:
+            score = _score_normalized_soft_coverage(contributions, max_score_by_clue, coverage)
+            if strategy == "weighted_coverage_penalty":
+                missing_required_count = sum(
+                    1 for clue_id in missing if clue_by_id[clue_id].required
+                )
+                score *= float(required_clue_penalty) ** missing_required_count
+
+        extensions = {
+            "fusion_strategy": strategy,
+            "fusion_version": FUSION_VERSION,
+            "rrf_k": DEFAULT_RRF_K,
+            "clue_scores": {item.clue_id: item.score for item in contributions},
+            "coverage": coverage,
+            "required_clue_penalty": float(required_clue_penalty),
+        }
+        if RESERVED_EXTENSION_KEYS.intersection(extensions):
+            raise AggregationError("fusion extensions use a reserved identity key")
+        aggregate = VideoAggregateV1(
+            video_id=video_id,
+            contributions=contributions,
+            missing_clue_ids=missing,
+            score=score,
+            extensions=extensions,
+        )
+        aggregate.validate()
+        aggregates.append(aggregate)
+    return tuple(aggregates)
+
+
 __all__ = [
     "AggregationError",
     "AggregationInput",
     "AggregationScores",
     "ChannelScoreKey",
+    "DEFAULT_FUSION_STRATEGY",
+    "FUSION_STRATEGIES",
+    "FUSION_VERSION",
     "GroupedEvidence",
     "GroupKey",
     "build_contributions",
+    "fuse_video_aggregates",
     "group_evidence",
     "prepare",
     "rrf_weight",

@@ -10,6 +10,7 @@ from backend.aic.fusion import DEFAULT_RRF_K, rrf_detailed
 from backend.aic.search_v2.aggregation import (
     AggregationError,
     build_contributions,
+    fuse_video_aggregates,
     group_evidence,
     prepare,
     rrf_weight,
@@ -19,6 +20,7 @@ from backend.aic.search_v2.interfaces import (
     INTERFACE_STATUS_ORDER,
     RAW_AUTHORITATIVE_STATUSES,
     ClueContributionV1,
+    ClueIdentityV1,
     InterfaceLockError,
 )
 from backend.aic.search_v2.query_plan import canonical_payload_sha256
@@ -208,3 +210,114 @@ def test_empty_contribution_evidence_is_rejected() -> None:
 
     with pytest.raises(InterfaceLockError, match="at least one evidence"):
         contribution.validate()
+
+
+def _contribution(clue_id: str, score: float) -> ClueContributionV1:
+    return ClueContributionV1(
+        clue_id=clue_id,
+        candidate_ids=(f"candidate-{clue_id}",),
+        evidence_ids=(f"evidence-{clue_id}",),
+        channel_ids=("arm1",),
+        score=score,
+    )
+
+
+def _fusion_order(
+    contributions_by_video,
+    missing_by_video,
+    clues,
+    strategy: str,
+    *,
+    penalty: float = 1.0,
+) -> tuple[str, ...]:
+    aggregates = fuse_video_aggregates(
+        contributions_by_video,
+        missing_by_video,
+        clues,
+        strategy=strategy,
+        required_clue_penalty=penalty,
+    )
+    return tuple(
+        item.video_id for item in sorted(aggregates, key=lambda item: (-item.score, item.video_id))
+    )
+
+
+def test_three_named_fusion_strategies_can_produce_distinct_orders() -> None:
+    source_clues = _bundle(Q17, ocr_runner=_ocr_one_to_many).clues
+    clues = (
+        replace(source_clues[0], required=True),
+        replace(source_clues[1], required=False),
+    )
+    contributions = {
+        "A": (_contribution(clues[0].clue_id, 20.0),),
+        "B": (
+            _contribution(clues[0].clue_id, 8.0),
+            _contribution(clues[1].clue_id, 8.0),
+        ),
+        "C": (_contribution(clues[1].clue_id, 30.0),),
+    }
+    missing = {
+        "A": (clues[1].clue_id,),
+        "B": (),
+        "C": (clues[0].clue_id,),
+    }
+
+    s1 = _fusion_order(contributions, missing, clues, "clue_rrf_sum")
+    s2 = _fusion_order(contributions, missing, clues, "normalized_soft_coverage")
+    s3 = _fusion_order(
+        contributions,
+        missing,
+        clues,
+        "weighted_coverage_penalty",
+        penalty=0.5,
+    )
+
+    assert s1 == ("C", "A", "B")
+    assert s2 == ("B", "C", "A")
+    assert s3 == ("B", "A", "C")
+
+
+def test_soft_coverage_can_rank_full_coverage_above_a_high_single_clue() -> None:
+    clues: tuple[ClueIdentityV1, ...] = _bundle(Q17, ocr_runner=_ocr_one_to_many).clues
+    contributions = {
+        "single": (_contribution(clues[0].clue_id, 20.0),),
+        "complete": (
+            _contribution(clues[0].clue_id, 8.0),
+            _contribution(clues[1].clue_id, 8.0),
+        ),
+    }
+    missing = {"single": (clues[1].clue_id,), "complete": ()}
+
+    assert _fusion_order(contributions, missing, clues, "normalized_soft_coverage")[0] == "complete"
+
+
+def test_fusion_extensions_are_explicit_valid_and_deterministic() -> None:
+    bundle = _bundle(Q17, ocr_runner=_ocr_one_to_many)
+    prepared = prepare(bundle)
+    grouped = group_evidence(prepared)
+    contributions = build_contributions(prepared, grouped, score_groups(grouped))
+
+    first = fuse_video_aggregates(
+        contributions,
+        grouped.missing_clue_ids_by_video,
+        bundle.clues,
+        strategy="clue_rrf_sum",
+    )
+    second = fuse_video_aggregates(
+        contributions,
+        grouped.missing_clue_ids_by_video,
+        bundle.clues,
+        strategy="clue_rrf_sum",
+    )
+
+    assert first == second
+    assert first[0].extensions["fusion_strategy"] == "clue_rrf_sum"
+    assert first[0].extensions["fusion_version"] == "phase3-fusion-v1"
+    assert not set(first[0].extensions).intersection(
+        {"query_id", "video_id", "clue_id", "evidence_ids"}
+    )
+
+
+def test_unknown_fusion_strategy_fails_closed() -> None:
+    with pytest.raises(AggregationError, match="unknown"):
+        fuse_video_aggregates({}, {}, (), strategy="automatic")

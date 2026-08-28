@@ -1,6 +1,9 @@
 """Versioned Search V2 contracts with explicit opt-in runtime wiring."""
 
 from backend.aic.search_v2.aggregation import (
+    DEFAULT_FUSION_STRATEGY,
+    FUSION_STRATEGIES,
+    FUSION_VERSION,
     AggregationError,
     AggregationInput,
     AggregationScores,
@@ -8,6 +11,7 @@ from backend.aic.search_v2.aggregation import (
     GroupedEvidence,
     GroupKey,
     build_contributions,
+    fuse_video_aggregates,
     group_evidence,
     prepare,
     rrf_weight,
@@ -199,6 +203,9 @@ __all__ = [
     "AggregationInput",
     "AggregationScores",
     "ChannelScoreKey",
+    "DEFAULT_FUSION_STRATEGY",
+    "FUSION_STRATEGIES",
+    "FUSION_VERSION",
     "GroupedEvidence",
     "GroupKey",
     "CandidateRecordV1",
@@ -328,6 +335,7 @@ __all__ = [
     "canonical_payload_sha256",
     "detect_capability_intents",
     "detect_capability_intents_v1",
+    "fuse_video_aggregates",
     "locked_execution_budget_profile_v1",
     "plan_execution",
     "plan_execution_v1",
