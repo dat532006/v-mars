@@ -39,11 +39,14 @@ HUMAN_DECISION_PENDING=true
 
 ```text
 TECHNICAL_PROPOSAL_MAX_VIDEOS=50
-TECHNICAL_PROPOSAL_RANGE=20..50
+TECHNICAL_PROPOSAL_RANGE=20..50 (endpoints measured; 21..49 not swept)
 TECHNICAL_PROPOSAL_FUSION=S2_normalized_soft_coverage
 TECHNICAL_PROPOSAL_APPLIED=false
 FINAL_SELECTION_AUTHORITY=HUMAN
 ```
+
+Khoảng `20..50` ở đây chỉ là khoảng suy xét kỹ thuật: các endpoint `20` và `50`
+đã được đo trực tiếp, còn các giá trị `21..49` chưa được sweep.
 
 Đây không phải quyết định promotion. `max_videos=5` kế thừa từ Phase 2A và S1
 vẫn là default hiện hành. X6 chưa phát lại với bound khác vì chưa có lựa chọn của
@@ -124,7 +127,8 @@ theo BTC.
 ## 5. Giới hạn bằng chứng
 
 ```text
-EXPECTED_GROUND_TRUTH=NEEDS_GROUND_TRUTH (9/9)
+EXPECTED_GROUND_TRUTH=NEEDS_GROUND_TRUTH (9/9 Round 1 cases)
+NON_REGRESSION_ROWS_GROUND_TRUTH=null (không được diễn giải là ground truth)
 ROUND1_SUBMITTED_IS_OPERATOR_SELECTION=true
 ABSOLUTE_CORRECTNESS_CLAIM_ALLOWED=false
 ACCURACY_CLAIM_ALLOWED=false
@@ -156,5 +160,5 @@ G-3.8_MEASURED_NOT_INVENTED=PASS
 G-3.8_NO_GT_OVERCLAIM=PASS
 G-3.8_HUMAN_DECISION_PENDING=PASS
 T3.8_STATUS=DONE_AWAITING_HUMAN_DECISION
-NEXT_TASK=T3.10
+NEXT_TASK=T3.10 / HUMAN_GATE
 ```

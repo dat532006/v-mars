@@ -17,9 +17,9 @@ ACTIVE_DEVELOPMENT_BRANCH=phase2-plus
 NORMAL_WORKDIR=C:/Users/Admin/Code/AI Challenge
 PHASE2_PLUS_BASE=303ef056a5aa8b1b74074a9ec059a238b8b4327a
 CURRENT_OWNER_MACHINE=32GB
-CURRENT_PHASE=PHASE_3_IMPLEMENTATION_IN_PROGRESS
+CURRENT_PHASE=PHASE_3_TECHNICAL_IMPLEMENTATION_COMPLETE
 CURRENT_BATCH=H0
-CURRENT_TASK=T3.2
+CURRENT_TASK=T3.10 / HUMAN_GATE
 ```
 
 `develop` là nhánh ổn định, chỉ để đối chiếu. **Mọi công việc Phase 2 trở đi
@@ -84,9 +84,17 @@ PHASE3_IMPLEMENTATION_STARTED=true
 PHASE3_AUTHORIZED=true
 CURRENT_OWNER_MACHINE=32GB
 CURRENT_BATCH=H0
-CURRENT_TASK=T3.2
-T3_1_STATUS=DONE
+CURRENT_TASK=T3.10 / HUMAN_GATE
+T3_1_TO_T3_10_TECHNICAL_STATUS=COMPLETE
+X6_STATUS=VALID
+PHASE3_IMPLEMENTATION_STATUS=TECHNICALLY_COMPLETE
+T3_10_STATUS=TECHNICALLY_COMPLETE_AWAITING_HUMAN_DECISION
+PHASE3_PROMOTION_DECISION=PENDING_HUMAN_DECISION
+PHASE3_STATUS=AWAITING_HUMAN_DECISION
+HUMAN_DECISION_REQUIRED=true
+HUMAN_DECISION_PRESENT=false
 HANDOFF_24GB_RELEASED=false
+H1_READY=false
 ```
 
 `Phase 2B.5 Interface Lock` đã `PASS`: contract cross-phase được đóng băng ở
@@ -95,8 +103,10 @@ HANDOFF_24GB_RELEASED=false
 
 Kế hoạch Phase 3+ đã `COMPLETE`: **54 task**, 33 thuộc máy 32 GB và 21 thuộc máy
 24 GB, 6 checkpoint bàn giao. Phase 3 đã được cấp phép ngày 2026-08-28; `T3.1`
-đã hoàn tất và máy 32 GB tiếp tục với `T3.2` trong batch H0. Máy 24 GB vẫn chưa
-được bàn giao.
+đến `T3.10` cùng X6 đã hoàn tất về mặt kỹ thuật. Calibration đã đo 25 live
+retrieval bundle × 12 tổ hợp = 300 aggregation run; không có ground truth
+per-query và chưa có quyết định promotion của người. Máy 24 GB vẫn chưa được
+bàn giao.
 
 Ba quyết định kiến trúc đáng nhớ nhất của kế hoạch:
 
@@ -116,17 +126,16 @@ Chi tiết:
 ## Bước tiếp theo
 
 ```text
-NEXT_ACTION=IMPLEMENT_T3.2
-NEXT_TASK_TITLE=Module aggregation: nạp, validate, cổng status
-NEXT_TASK_OWNER=32GB
-NEXT_TASK_BATCH=H0
+NEXT_ACTION=HUMAN_REVIEW_PHASE3_CALIBRATION_AND_PROMOTION
+NEXT_TASK_TITLE=Human review Phase 3 calibration and promotion
+NEXT_TASK_OWNER=HUMAN_DECISION_MAKER
+NEXT_TASK_BATCH=H0_GATE
 ```
 
-T3.1 đã nối `build_retrieval_bundle_v1` vào seam nội bộ từ cùng
-`SearchV2Pipeline` + `SearchV2RuntimeResult` của một lần chạy. Public
-`search_v2_sidecar()` vẫn trả dict cũ; raw-authoritative status không phát bundle.
-T3.2 phải tiêu thụ duy nhất `RetrievalBundleV1` đã validate và không truy cập
-shape private của Phase 2B.
+Implementation Phase 3 chỉ tiêu thụ `RetrievalBundleV1` đã validate, giữ
+lineage, dùng RRF theo rank, phát bundle bounded và không thay production
+ordering. X6 có 12 canonical record cho q12/q16/q17/q22. T3.8 đề xuất kỹ thuật
+`max_videos=50` và S2 nhưng chưa áp dụng; default vẫn `max_videos=5` + S1.
 
 Đặc tả: §9 của master plan. Trạng thái vận hành chi tiết nằm trong
 [Draft PR #66](https://github.com/dat532006/v-mars/pull/66).
@@ -144,9 +153,10 @@ FIRST_HANDOFF_CHECKPOINT=H1
 FIRST_24GB_TASK_ID=TVF.1
 ```
 
-Máy 32 GB đang giữ quyền ghi/push `phase2-plus` và chạy batch **H0**
-(`T3.1…T3.10 + X6`). Máy 24 GB **chưa** được bàn giao; nó nhận nhánh tại
-checkpoint **H1**, việc đầu tiên là `TVF.1`.
+Máy 32 GB vẫn giữ quyền ghi/push `phase2-plus` tại gate cuối batch **H0**.
+Máy 24 GB **chưa** được bàn giao. H1 chỉ có thể được xem xét sau quyết định
+promotion rõ ràng của người, bound/fusion được chốt, X6 được phát lại nếu cần,
+và full gate xanh; việc đầu tiên khi đó mới là `TVF.1`.
 
 Lịch bàn giao đầy đủ (H1–H6): §22 của master plan. Quy trình:
 [`docs/Handoff/24GB/README.md`](../../Handoff/24GB/README.md).

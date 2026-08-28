@@ -5,11 +5,13 @@ Bạn là một agent/người vừa vào dự án AIC Search V2. Đọc file n�
 ```text
 ACTIVE_BRANCH=phase2-plus
 STABLE_BRANCH=develop
-CURRENT_PHASE=PHASE_3_IMPLEMENTATION_IN_PROGRESS
+CURRENT_PHASE=PHASE_3_TECHNICAL_IMPLEMENTATION_COMPLETE
 CURRENT_OWNER_MACHINE=32GB
 CURRENT_BATCH=H0
-CURRENT_TASK=T3.2
-T3_1_STATUS=DONE
+CURRENT_TASK=T3.10 / HUMAN_GATE
+T3_1_TO_T3_10_TECHNICAL_STATUS=COMPLETE
+X6_STATUS=VALID
+PHASE3_IMPLEMENTATION_STATUS=TECHNICALLY_COMPLETE
 PHASE2B_RUNTIME_GO=true
 PHASE2B_5_INTERFACE_LOCK=PASS
 PHASE2B_5_INTERFACE_VERSION=search-v2-interface-lock-v1
@@ -17,10 +19,16 @@ PHASE3_PLUS_DETAILED_PLAN=COMPLETE
 PHASE3_AUTHORIZED=true
 PHASE3_IMPLEMENTATION_STARTED=true
 HANDOFF_24GB_RELEASED=false
+PHASE3_PROMOTION_DECISION=PENDING_HUMAN_DECISION
+PHASE3_STATUS=AWAITING_HUMAN_DECISION
+HUMAN_DECISION_REQUIRED=true
+HUMAN_DECISION_PRESENT=false
+T3_10_STATUS=TECHNICALLY_COMPLETE_AWAITING_HUMAN_DECISION
+H1_READY=false
 PARALLEL_WRITERS_ALLOWED=false
 DO_NOT_CREATE_PHASE_BRANCHES=true
 DO_NOT_READ_ALL_HISTORICAL_REPORTS_FIRST=true
-NEXT_ACTION=IMPLEMENT_T3.2
+NEXT_ACTION=HUMAN_REVIEW_PHASE3_CALIBRATION_AND_PROMOTION
 ```
 
 ## Đọc theo đúng thứ tự này
@@ -51,12 +59,13 @@ chứ không thò tay vào internal state của Phase 2B.
 ## Việc tiếp theo, một dòng
 
 ```text
-T3.2 — Module aggregation: nạp, validate, cổng status   (32GB, batch H0)
+HUMAN_REVIEW_PHASE3_CALIBRATION_AND_PROMOTION   (32GB giữ quyền, H1 chưa mở)
 ```
 
-T3.1 đã tạo seam nội bộ phát `RetrievalBundleV1` đã validate từ đúng một lần
-chạy sidecar, đồng thời giữ nguyên dict public. T3.2 chỉ nhận bundle đã khoá này
-và phải fail-closed với raw-authoritative status. Đặc tả đầy đủ: §9 master plan.
+T3.1…T3.10 và X6 đã hoàn tất về mặt kỹ thuật. Calibration đo 25 live retrieval
+bundle và 300 aggregation run, nhưng không có ground truth per-query. Đề xuất
+`max_videos=50` + S2 **chưa được áp dụng**. Không tự ký `GO`; không mở H1,
+TVF.1 hay T4.1 khi chưa có quyết định rõ ràng của người.
 
 ## Đừng làm những việc sau
 
