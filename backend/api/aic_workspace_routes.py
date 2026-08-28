@@ -119,7 +119,11 @@ def _operator_machine_results(
             raw_phase3.model_dump() if hasattr(raw_phase3, "model_dump") else raw_phase3
         )
     except Exception:  # noqa: BLE001 - malformed optional output must fall back safely
-        return legacy, "legacy_search_v2_fallback", "Search V2 X3 output was invalid; using legacy slots"
+        return (
+            legacy,
+            "legacy_search_v2_fallback",
+            "Search V2 X3 output was invalid; using legacy slots",
+        )
 
     slots = phase3.final_slots
     usable = (

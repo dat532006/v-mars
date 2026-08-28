@@ -1279,9 +1279,7 @@ def test_search_v2_slots_still_support_human_reorder_and_exclude(client, monkeyp
     assert saved_query["slots"][0]["machine"]["frameId"] == results[1]["frame_id"]
 
 
-def test_new_query_does_not_inherit_prior_search_v2_workspace_results(
-    client, monkeypatch
-) -> None:
+def test_new_query_does_not_inherit_prior_search_v2_workspace_results(client, monkeypatch) -> None:
     _install_workspace_search_v2(
         monkeypatch,
         lambda request: _x3_phase3(offset=0 if request.query_id == "query-p1-2-kis" else 10_000),
