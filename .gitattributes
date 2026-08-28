@@ -194,3 +194,13 @@ docs/Reports/Round1/AIC_UI_CLI_Round1_Operational_Audit_2026-08-20.md -text -whi
 # to rewrite user-owned working data during repository-wide diff checks.
 runs/d1/manifest.jsonl -text -whitespace
 runs/d1/queries.jsonl  -text -whitespace
+
+# Phase 2B.5 interface fixtures are byte-pinned. Four test modules hash the
+# raw bytes of these files against a sha256 written into the test itself, and
+# test_aic_search_v2_aggregation.py asserts outright that the fixture carries
+# no carriage return at all, so the LF terminator is part of the contract
+# rather than a formatting preference. A Windows clone with core.autocrlf=true
+# rewrites LF to CRLF on checkout and turns a correct tree into four failing
+# gate tests. Same reason as every -text entry above: the digest is taken
+# over bytes.
+tests/fixtures/** -text -whitespace
