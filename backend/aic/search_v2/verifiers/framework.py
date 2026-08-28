@@ -631,6 +631,7 @@ def _build_result(
     contradicting_evidence_ids: tuple[str, ...] = (),
     verifier_version: str = FRAMEWORK_VERSION,
     payload: Mapping[str, Any] | None = None,
+    frames: tuple[OfficialFrameRefV1, ...] | None = None,
 ) -> VerifierResultV1:
     """Construct and validate every :class:`VerifierResultV1` the framework emits.
 
@@ -663,7 +664,7 @@ def _build_result(
         confidence=confidence,
         supporting_evidence_ids=supporting_evidence_ids,
         contradicting_evidence_ids=contradicting_evidence_ids,
-        frames=request.frames,
+        frames=request.frames if frames is None else frames,
         payload=dict(payload or {}),
     )
     result.validate()
@@ -679,6 +680,7 @@ def supported_result(
     contradicting_evidence_ids: tuple[str, ...] = (),
     verifier_version: str = FRAMEWORK_VERSION,
     payload: Mapping[str, Any] | None = None,
+    frames: tuple[OfficialFrameRefV1, ...] | None = None,
 ) -> VerifierResultV1:
     """A verdict of ``supported``, which must cite the evidence supporting it.
 
@@ -698,6 +700,7 @@ def supported_result(
         contradicting_evidence_ids=contradicting_evidence_ids,
         verifier_version=verifier_version,
         payload=payload,
+        frames=frames,
     )
 
 
@@ -709,6 +712,7 @@ def contradicted_result(
     reason_code: str = REASON_CONTRADICTORY_EVIDENCE,
     verifier_version: str = FRAMEWORK_VERSION,
     payload: Mapping[str, Any] | None = None,
+    frames: tuple[OfficialFrameRefV1, ...] | None = None,
 ) -> VerifierResultV1:
     """A verdict of ``contradicted``: the evidence was read and it disagrees.
 
@@ -725,6 +729,7 @@ def contradicted_result(
         contradicting_evidence_ids=contradicting_evidence_ids,
         verifier_version=verifier_version,
         payload=payload,
+        frames=frames,
     )
 
 

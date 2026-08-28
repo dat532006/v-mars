@@ -10,6 +10,12 @@ caller rather than imported here.
 
 from __future__ import annotations
 
+from backend.aic.search_v2.verifiers.count import (
+    COUNT_LABEL_MAP_V1,
+    COUNT_LABEL_MAP_VERSION,
+    COUNT_VERIFIER_VERSION,
+    CountVerifier,
+)
 from backend.aic.search_v2.verifiers.framework import (
     BONUS_VERIFIER_TYPE_ORDER,
     FRAMEWORK_VERSION,
@@ -26,6 +32,10 @@ from backend.aic.search_v2.verifiers.framework import (
 
 __all__ = [
     "BONUS_VERIFIER_TYPE_ORDER",
+    "COUNT_LABEL_MAP_V1",
+    "COUNT_LABEL_MAP_VERSION",
+    "COUNT_VERIFIER_VERSION",
+    "CountVerifier",
     "FRAMEWORK_VERSION",
     "REQUEST_SKIP_NO_CLUE_IDENTITY",
     "REQUEST_SKIP_REASONS",
