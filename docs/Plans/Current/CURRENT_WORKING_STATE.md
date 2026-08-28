@@ -24,7 +24,9 @@ CURRENT_TASK=TVF.1
 
 `develop` là nhánh ổn định, chỉ để đối chiếu. **Mọi công việc Phase 2 trở đi
 commit lên `phase2-plus`.** Không tạo nhánh riêng cho từng phase, không tạo
-nhánh riêng cho từng máy.
+nhánh riêng cho từng máy — ngoại lệ duy nhất đang có hiệu lực là
+`parallel/t4-32gb` cho lane Phase 4 của máy 32 GB
+(`PARALLEL_BRANCH_COUNT_ALLOWED=1`), xem amendment ở mục dưới.
 
 ---
 
@@ -104,6 +106,27 @@ PHASE4_IMPLEMENTATION_STARTED=false
 NEXT_ACTION=24GB_RECEIVE_H1_AND_IMPLEMENT_TVF1
 ```
 
+Từ 2026-08-28, thực thi song song cách ly theo nhánh được cấp phép:
+
+```text
+CROSS_BRANCH_PARALLEL_EXECUTION_ALLOWED=true
+SAME_BRANCH_PARALLEL_WRITERS_ALLOWED=false
+PHASE2_PLUS_OWNER=24GB
+PHASE2_PLUS_BATCH=H1
+PARALLEL_T4_OWNER=32GB
+PARALLEL_T4_BRANCH=parallel/t4-32gb
+PARALLEL_T4_STATUS=AUTHORIZED_NOT_STARTED
+PARALLEL_T4_INTEGRATION_CHECKPOINT=H2
+T4_IN_PHASE2_PLUS=false
+DEVELOP_WRITES_ALLOWED=false
+```
+
+Luật đầy đủ, kèm audit DAG và bảng phân chia file:
+[`AIC_SearchV2_Parallel_Execution_Amendment_2026-08-28.md`](AIC_SearchV2_Parallel_Execution_Amendment_2026-08-28.md).
+Điểm cần nhớ: 32 GB **không** sửa `CURRENT_WORKING_STATE.md`, `00_START_HERE.md`,
+`docs/Handoff/**`, `backend/aic/search_v2/__init__.py` hay PR body trong suốt
+H1 — đó là bốn bề mặt dùng chung mà audit tìm ra, và 24 GB giữ chúng.
+
 `Phase 2B.5 Interface Lock` đã `PASS`: contract cross-phase được đóng băng ở
 `backend/aic/search_v2/interfaces.py`, có 59 test C01–C18 trong
 `tests/test_aic_search_v2_interfaces.py`.
@@ -173,7 +196,8 @@ Hệ quả downstream đã biết: master plan dẫn xuất Phase 4
 
 ```text
 CURRENT_OWNER_MACHINE=24GB
-PARALLEL_WRITERS_ALLOWED=false
+SAME_BRANCH_PARALLEL_WRITERS_ALLOWED=false
+CROSS_BRANCH_PARALLEL_EXECUTION_ALLOWED=true
 HANDOFF_STATUS=H1_RELEASED
 HANDOFF_24GB_RELEASED=true
 COMPLETED_HANDOFF_CHECKPOINT=H1

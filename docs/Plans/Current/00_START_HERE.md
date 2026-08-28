@@ -30,7 +30,16 @@ H1_READY=true
 PHASE4_IMPLEMENTATION_STARTED=false
 TVF_1_IMPLEMENTED=false
 T4_1_IMPLEMENTED=false
-PARALLEL_WRITERS_ALLOWED=false
+CROSS_BRANCH_PARALLEL_EXECUTION_ALLOWED=true
+SAME_BRANCH_PARALLEL_WRITERS_ALLOWED=false
+PHASE2_PLUS_OWNER=24GB
+PHASE2_PLUS_BATCH=H1
+PARALLEL_T4_OWNER=32GB
+PARALLEL_T4_BRANCH=parallel/t4-32gb
+PARALLEL_T4_STATUS=AUTHORIZED_NOT_STARTED
+PARALLEL_T4_INTEGRATION_CHECKPOINT=H2
+T4_IN_PHASE2_PLUS=false
+DEVELOP_WRITES_ALLOWED=false
 DO_NOT_CREATE_PHASE_BRANCHES=true
 DO_NOT_READ_ALL_HISTORICAL_REPORTS_FIRST=true
 NEXT_ACTION=24GB_RECEIVE_H1_AND_IMPLEMENT_TVF1
@@ -70,9 +79,15 @@ chứ không thò tay vào internal state của Phase 2B.
 Phase 3 đã `GO`. Người quyết định chọn `max_videos=50` + `S2
 normalized_soft_coverage` ngày 2026-08-28; cấu hình **đã được áp dụng** vào
 `backend/aic/search_v2/aggregation.py` và X6 đã phát lại. Máy 24 GB nhận branch
-tại checkpoint H1 và làm `TVF.1` trước. **Phase 4 chưa bắt đầu** — `T4.1` chỉ mở
-sau H2, tức sau khi `TVF.1…TVF.6 + T7.0` xanh. Quy trình nhận branch:
+tại checkpoint H1 và làm `TVF.1` trước. Quy trình nhận branch:
 [`docs/Handoff/24GB/NEXT_TASK.md`](../../Handoff/24GB/NEXT_TASK.md).
+
+Từ 2026-08-28, người quyết định cho phép **song song cách ly theo nhánh**: 32 GB
+được làm `T4.1…T4.9` trên nhánh riêng `parallel/t4-32gb` **song song** với H1.
+`PHASE4_IMPLEMENTED=false` và `T4_IN_PHASE2_PLUS=false` — công việc đó **chưa
+được tích hợp** vào `phase2-plus`, tích hợp chỉ xảy ra tại **H2** bằng
+cherry-pick đúng thứ tự. Luật đầy đủ:
+[`AIC_SearchV2_Parallel_Execution_Amendment_2026-08-28.md`](AIC_SearchV2_Parallel_Execution_Amendment_2026-08-28.md).
 
 ## Đừng làm những việc sau
 
@@ -81,9 +96,14 @@ sau H2, tức sau khi `TVF.1…TVF.6 + T7.0` xanh. Quy trình nhận branch:
   [`docs/Reports/README.md`](../../Reports/README.md), nó là bảng tra "câu hỏi X
   → mở file Y".
 - **Đừng tạo nhánh mới.** Không nhánh per-phase, không nhánh per-fix, không
-  nhánh per-máy. Mọi việc Phase 2 trở đi nằm trên `phase2-plus`.
-- **Đừng ghi khi không phải chủ nhánh.** `PARALLEL_WRITERS_ALLOWED=false` —
-  kiểm `CURRENT_OWNER_MACHINE` trước khi commit.
+  nhánh per-máy. Ngoại lệ **duy nhất** đang có hiệu lực là `parallel/t4-32gb`,
+  được cấp phép bởi
+  [`AIC_SearchV2_Parallel_Execution_Amendment_2026-08-28.md`](AIC_SearchV2_Parallel_Execution_Amendment_2026-08-28.md).
+  `PARALLEL_BRANCH_COUNT_ALLOWED=1`. Mọi việc khác vẫn nằm trên `phase2-plus`.
+- **Đừng ghi khi không phải chủ nhánh.**
+  `SAME_BRANCH_PARALLEL_WRITERS_ALLOWED=false` — kiểm `CURRENT_OWNER_MACHINE`
+  trước khi commit. 32 GB không push `phase2-plus`; 24 GB không push
+  `parallel/t4-32gb`.
 - **Đừng merge `phase2-plus` vào `develop`** nếu không được người yêu cầu.
 - **Đừng trích số đo** từ một report bất kỳ mà không kiểm lại ở chủ sở hữu của
   con số đó (README của `docs/Reports` chỉ rõ ai sở hữu cái gì).
