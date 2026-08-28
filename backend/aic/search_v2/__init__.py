@@ -163,6 +163,17 @@ from backend.aic.search_v2.semantic_structurer import (
     structure_query_plan,
     structure_query_plan_v1,
 )
+from backend.aic.search_v2.verifiers.framework import (
+    FRAMEWORK_VERSION,
+    REQUEST_SKIP_NO_CLUE_IDENTITY,
+    REQUEST_SKIP_REASON_ORDER,
+    REQUEST_SKIP_REASONS,
+    REQUEST_SKIP_VALIDATION_FAILED,
+    RequestBuildOutcome,
+    RequestBuildSkip,
+    build_verifier_requests,
+    build_verifier_requests_with_skips,
+)
 
 __all__ = [
     "ACTIVE_RUNTIME_WARNING_CODES",
@@ -318,4 +329,13 @@ __all__ = [
     "validate_capability_intent_envelope_v1",
     "validate_execution_budget_profile_v1",
     "validate_execution_plan_envelope_v1",
+    "FRAMEWORK_VERSION",
+    "REQUEST_SKIP_NO_CLUE_IDENTITY",
+    "REQUEST_SKIP_REASONS",
+    "REQUEST_SKIP_REASON_ORDER",
+    "REQUEST_SKIP_VALIDATION_FAILED",
+    "RequestBuildOutcome",
+    "RequestBuildSkip",
+    "build_verifier_requests",
+    "build_verifier_requests_with_skips",
 ]

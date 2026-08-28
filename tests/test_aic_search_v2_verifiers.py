@@ -1,0 +1,243 @@
+"""Verifier framework tests against the locked X6 golden bundles.
+
+The X6 fixture is loaded directly through ``from_record`` rather than by running
+the Phase 2B runtime, matching ``test_aic_search_v2_aggregation.py``: these are
+contract tests over bundle shapes, and standing a real service up would make
+them slow without making them stricter.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+from backend.aic.search_v2.interfaces import (
+    InterfaceLockError,
+    LocalizationBundleV1,
+    LocalizationRecordV1,
+    OfficialFrameRefV1,
+    RetrievalBundleV1,
+    VerifierRequestV1,
+)
+from backend.aic.search_v2.verifiers.framework import (
+    REQUEST_SKIP_NO_CLUE_IDENTITY,
+    build_verifier_requests,
+    build_verifier_requests_with_skips,
+)
+
+GOLDEN_FIXTURE = Path(__file__).parent / "fixtures" / "aic_search_v2_phase3plus_bundles_v1.jsonl"
+GOLDEN_QUERY_IDS = (
+    "query-p1-12-kis",
+    "query-p1-16-trake",
+    "query-p1-17-qa",
+    "query-p1-22-kis",
+)
+
+#: A video the golden fixture never mentions.  The fixture localizes exactly one
+#: video, so any "does it mix two videos" assertion has to introduce the second
+#: one itself.
+FOREIGN_VIDEO_ID = "L02_V009"
+
+
+def _golden_pairs() -> dict[str, tuple[RetrievalBundleV1, LocalizationBundleV1]]:
+    """Map each golden query to its (retrieval, localization) bundle pair.
+
+    Record discrimination follows the same three-way test the X6 golden test
+    uses: a retrieval bundle is the only one carrying ``canonical_digest``, and
+    an aggregation bundle is the only one carrying ``videos``.
+    """
+    retrieval: dict[str, RetrievalBundleV1] = {}
+    localization: dict[str, LocalizationBundleV1] = {}
+    for line in GOLDEN_FIXTURE.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        record = json.loads(line)
+        query_id = record["query"]["query_id"]
+        if "canonical_digest" in record:
+            retrieval[query_id] = RetrievalBundleV1.from_record(record)
+        elif "videos" not in record:
+            localization[query_id] = LocalizationBundleV1.from_record(record)
+    return {query_id: (retrieval[query_id], localization[query_id]) for query_id in retrieval}
+
+
+GOLDEN_PAIRS = _golden_pairs()
+
+
+def _pair(query_id: str) -> tuple[RetrievalBundleV1, LocalizationBundleV1]:
+    return GOLDEN_PAIRS[query_id]
+
+
+def _requests(query_id: str, verifier_type: str = "count") -> tuple[VerifierRequestV1, ...]:
+    refinement, localization = _pair(query_id)
+    return build_verifier_requests(localization, refinement, verifier_type, refinement.clues)
+
+
+def test_the_fixture_supplies_every_golden_query() -> None:
+    assert tuple(sorted(GOLDEN_PAIRS)) == tuple(sorted(GOLDEN_QUERY_IDS))
+
+
+@pytest.mark.parametrize("query_id", GOLDEN_QUERY_IDS)
+def test_requests_validate_and_round_trip_for_every_golden_query(query_id: str) -> None:
+    requests = _requests(query_id)
+
+    assert requests, f"{query_id} localizes at least one video"
+    for request in requests:
+        request.validate()
+        assert VerifierRequestV1.from_record(request.to_record()) == request
+        assert request.query.query_id == query_id
+        assert request.verifier_type == "count"
+
+
+@pytest.mark.parametrize("query_id", GOLDEN_QUERY_IDS)
+def test_declared_bounds_cover_the_frames_and_evidence_actually_carried(query_id: str) -> None:
+    """The bound is tightened to what the request carries, never below it.
+
+    ``validate()`` raises when ``len(frames)`` exceeds ``max_unique_candidates``,
+    so a bound computed before truncation would describe a different request
+    than the one being emitted.
+    """
+    for request in _requests(query_id):
+        assert len(request.frames) == request.bounds.max_unique_candidates
+        assert len(request.evidence) == request.bounds.max_evidence_records
+
+
+@pytest.mark.parametrize("query_id", GOLDEN_QUERY_IDS)
+def test_payload_is_empty_because_the_framework_knows_no_verifier(query_id: str) -> None:
+    for request in _requests(query_id):
+        assert request.payload == {}
+
+
+@pytest.mark.parametrize("query_id", GOLDEN_QUERY_IDS)
+def test_evidence_ids_pass_through_verbatim_and_in_source_order(query_id: str) -> None:
+    """Evidence keeps the identity Phase 2B gave it.
+
+    Renumbering would sever the link back to the producing record, which is the
+    only way an answer can be audited later.
+    """
+    refinement, _ = _pair(query_id)
+    source_order = [item.evidence_id for item in refinement.evidence]
+
+    for request in _requests(query_id):
+        carried = [item.evidence_id for item in request.evidence]
+        assert carried == [item for item in source_order if item in set(carried)]
+        by_id = {item.evidence_id: item for item in refinement.evidence}
+        for item in request.evidence:
+            assert item == by_id[item.evidence_id]
+
+
+def _two_video_localization(
+    localization: LocalizationBundleV1,
+) -> LocalizationBundleV1:
+    """Add a second video to a golden localization bundle.
+
+    The frame identity is copied from the first record and only ``video_id`` is
+    changed, so the resulting bundle differs from the original in exactly the
+    dimension under test.
+    """
+    first = localization.localizations[0]
+    foreign = LocalizationRecordV1(
+        localization_id=f"{first.localization_id}-foreign",
+        video_id=FOREIGN_VIDEO_ID,
+        clue_id=first.clue_id,
+        frame=replace(first.frame, video_id=FOREIGN_VIDEO_ID),
+        evidence_ids=first.evidence_ids,
+        score=first.score,
+        order_index=first.order_index,
+        extensions={},
+    )
+    return replace(localization, localizations=(*localization.localizations, foreign))
+
+
+def test_two_videos_produce_two_requests_and_never_one_mixed_request() -> None:
+    refinement, localization = _pair("query-p1-12-kis")
+    mixed = _two_video_localization(localization)
+
+    requests = build_verifier_requests(mixed, refinement, "count", refinement.clues)
+
+    assert [request.video_id for request in requests] == ["L01_V001", FOREIGN_VIDEO_ID]
+    for request in requests:
+        request.validate()
+        assert {frame.video_id for frame in request.frames} == {request.video_id}
+        assert {item.frame.video_id for item in request.evidence} <= {request.video_id}
+
+    # The fixture holds evidence for L01_V001 only, so the foreign video must
+    # come back with none rather than borrowing its neighbour's.
+    foreign = requests[1]
+    assert foreign.evidence == ()
+    assert foreign.bounds.max_evidence_records == 0
+
+
+def test_a_frame_from_another_video_is_refused_by_the_locked_validator() -> None:
+    request = _requests("query-p1-12-kis")[0]
+
+    mixed = replace(
+        request,
+        frames=(OfficialFrameRefV1(video_id=FOREIGN_VIDEO_ID, frame_idx=5, official_n=1),),
+    )
+
+    with pytest.raises(InterfaceLockError, match="different video"):
+        mixed.validate()
+
+
+def test_a_refinement_bundle_for_another_query_is_refused() -> None:
+    refinement, _ = _pair("query-p1-12-kis")
+    _, localization = _pair("query-p1-17-qa")
+
+    with pytest.raises(InterfaceLockError, match="different queries"):
+        build_verifier_requests(localization, refinement, "count", refinement.clues)
+
+
+def test_an_unknown_verifier_type_is_refused() -> None:
+    refinement, localization = _pair("query-p1-12-kis")
+
+    with pytest.raises(InterfaceLockError, match="unknown verifier_type"):
+        build_verifier_requests(localization, refinement, "nonexistent", refinement.clues)
+
+
+def test_a_video_with_no_clue_identity_is_skipped_with_a_named_reason() -> None:
+    """A missing clue identity drops the video loudly, not silently.
+
+    ``VerifierRequestV1`` requires at least one clue, so the alternative to
+    skipping is emitting a request that cannot validate.
+    """
+    refinement, localization = _pair("query-p1-12-kis")
+
+    outcome = build_verifier_requests_with_skips(localization, refinement, "count", ())
+
+    assert outcome.requests == ()
+    assert [skip.reason_code for skip in outcome.skips] == [REQUEST_SKIP_NO_CLUE_IDENTITY]
+    assert outcome.skips[0].video_id == "L01_V001"
+
+
+def test_repeated_frames_within_one_video_are_deduplicated_once() -> None:
+    refinement, localization = _pair("query-p1-12-kis")
+    first = localization.localizations[0]
+    duplicated = replace(
+        localization,
+        localizations=(
+            *localization.localizations,
+            replace(first, localization_id=f"{first.localization_id}-again"),
+        ),
+    )
+
+    requests = build_verifier_requests(duplicated, refinement, "count", refinement.clues)
+
+    assert len(requests) == 1
+    assert len(requests[0].frames) == len({_key(frame) for frame in requests[0].frames})
+    assert requests[0].frames == _requests("query-p1-12-kis")[0].frames
+
+
+def _key(frame: OfficialFrameRefV1) -> tuple[int, int, str | None, int | None]:
+    return (frame.frame_idx, frame.official_n, frame.source_video_id, frame.source_n)
+
+
+@pytest.mark.parametrize("query_id", GOLDEN_QUERY_IDS)
+def test_building_twice_is_byte_identical(query_id: str) -> None:
+    """Determinism is a contract, not an accident: fusion replays these later."""
+    first = [request.canonical_bytes() for request in _requests(query_id)]
+    second = [request.canonical_bytes() for request in _requests(query_id)]
+
+    assert first == second
