@@ -693,3 +693,58 @@ def test_g48_phase3_promoted_configuration_is_untouched() -> None:
         canonical_payload_sha256(aggregation.to_record())
         == hashlib.sha256(canonical_json_bytes(aggregation.to_record())).hexdigest()
     )
+
+
+@pytest.mark.parametrize("query_id", CURRENT_YEAR_QUERY_IDS)
+def test_g48_every_step_candidate_id_resolves_to_the_source_bundle(query_id: str) -> None:
+    bundle, source = _phase4(query_id, beam_width=2, max_frames_per_step=2, plan=TEMPORAL_PLAN)
+
+    candidate_ids = {item.candidate_id for item in source.candidates}
+    for hypothesis in bundle.hypotheses:
+        for step in hypothesis.steps:
+            assert step.candidate_ids
+            for candidate_id in step.candidate_ids:
+                assert candidate_id in candidate_ids
+
+
+@pytest.mark.parametrize("query_id", CURRENT_YEAR_QUERY_IDS)
+def test_g48_every_step_frame_belongs_to_its_own_video(query_id: str) -> None:
+    bundle, source = _phase4(query_id, beam_width=2, max_frames_per_step=2, plan=TEMPORAL_PLAN)
+
+    evidence_by_id = {item.evidence_id: item for item in source.evidence}
+    for hypothesis in bundle.hypotheses:
+        for step in hypothesis.steps:
+            assert step.frame is not None
+            assert step.frame.video_id == hypothesis.video_id
+            for evidence_id in step.evidence_ids:
+                assert evidence_by_id[evidence_id].frame.video_id == hypothesis.video_id
+                assert evidence_by_id[evidence_id].clue_id == step.clue_id
+
+
+@pytest.mark.parametrize(
+    ("beam_width", "max_frames_per_step", "order_weight"),
+    [(1, 1, "neutral"), (2, 2, "neutral"), (4, 4, "linear"), (8, 4, "quadratic")],
+)
+def test_g48_all_25_queries_stay_bounded_across_swept_configurations(
+    beam_width: int, max_frames_per_step: int, order_weight: str
+) -> None:
+    for query_id in CURRENT_YEAR_QUERY_IDS:
+        bundle, _ = _phase4(
+            query_id,
+            beam_width=beam_width,
+            max_frames_per_step=max_frames_per_step,
+            order_weight=order_weight,
+            plan=TEMPORAL_PLAN,
+        )
+        bundle.validate()
+        assert bundle.bounds.max_hypotheses == DEFAULT_MAX_VIDEOS * beam_width
+        assert len(bundle.hypotheses) <= bundle.bounds.max_hypotheses
+        assert PHASE4_BOUND_TRUNCATED not in bundle.stop_reasons
+
+
+def test_g48_missing_clue_ids_never_overlap_the_emitted_steps() -> None:
+    for query_id in CURRENT_YEAR_QUERY_IDS:
+        bundle, _ = _phase4(query_id, beam_width=2, max_frames_per_step=2, plan=TEMPORAL_PLAN)
+        for hypothesis in bundle.hypotheses:
+            step_clue_ids = {step.clue_id for step in hypothesis.steps}
+            assert not step_clue_ids.intersection(hypothesis.missing_clue_ids)
