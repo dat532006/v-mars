@@ -477,13 +477,17 @@ def test_request_local_reuse_lowers_physical_encodes_without_changing_logical_wo
     assert reusing.search_v2["evidence"] == control.search_v2["evidence"]
     assert [item.item for item in reusing.fused] == [item.item for item in control.fused]
 
-    # Physical encoder work is strictly lower, and only where the sidecar
-    # repeated an encoder input the legacy baseline had already produced.
+    # Physical encoder work is strictly lower. The three Phase 2B channels
+    # reuse legacy inputs, then Phase 5 reuses the same exact clue for each of
+    # the two admitted videos instead of encoding it once per video.
     assert reusing_encodes < control_encodes
     assert len(caches) == 1
     cache = caches[0]
-    assert cache.hits == 3  # arm1 + arm2 + arm3, all legacy -> sidecar duplicates
-    assert cache.hits_by_space == {CLIP_SPACE: 1, SO400M_SPACE: 2}
+    assert reusing.search_v2_phase3 is not None
+    assert reusing.search_v2_phase3["usage"]["phase5_target_count"] == 2
+    assert reusing.search_v2_phase3["usage"]["rows_scored"] == 60
+    assert cache.hits == 5  # three Phase 2B hits + two Phase 5 video-target hits
+    assert cache.hits_by_space == {CLIP_SPACE: 1, SO400M_SPACE: 4}
     assert cache.misses == 3
     assert cache.misses_by_space == {CLIP_SPACE: 1, SO400M_SPACE: 2}
 

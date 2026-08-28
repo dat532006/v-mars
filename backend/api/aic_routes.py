@@ -528,6 +528,7 @@ def aic_search(request: AicSearchRequest) -> AicSearchResponse:
         warnings=outcome.warnings,
         ocr_provenance=outcome.ocr_provenance,
         search_v2=outcome.search_v2,
+        search_v2_phase3=outcome.search_v2_phase3,
     )
 
 
