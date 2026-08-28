@@ -589,6 +589,167 @@ def contradicted_result(
     )
 
 
+# ---------------------------------------------------------------------------
+# TVF.6 -- collect VerifierResultV1, deterministically and without fusing
+# ---------------------------------------------------------------------------
+
+
+class Verifier(Protocol):
+    """What a registered verifier must offer.  Structural, so nothing imports it."""
+
+    verifier_type: str
+    verifier_version: str
+
+    def verify(  # pragma: no cover - protocol
+        self, request: VerifierRequestV1, context: VerifierContext
+    ) -> VerifierResultV1: ...
+
+
+@dataclass(frozen=True)
+class VerifierRunFailure:
+    """One verifier that raised, recorded so the failure is never silent."""
+
+    request_id: str
+    verifier_type: str
+    exception_type: str
+    detail: str
+
+
+@dataclass(frozen=True)
+class VerifierRunUsage:
+    """How much verification actually happened, counted rather than estimated."""
+
+    requests_seen: int
+    verifiers_run: int
+    supported: int
+    contradicted: int
+    abstained: int
+    unavailable: int
+    requests_over_cap: int
+
+    def to_record(self) -> dict[str, int]:
+        return {
+            "requests_seen": self.requests_seen,
+            "verifiers_run": self.verifiers_run,
+            "supported": self.supported,
+            "contradicted": self.contradicted,
+            "abstained": self.abstained,
+            "unavailable": self.unavailable,
+            "requests_over_cap": self.requests_over_cap,
+        }
+
+
+@dataclass(frozen=True)
+class VerifierRunOutcome:
+    """Results in locked order, plus the usage and failures behind them."""
+
+    results: tuple[VerifierResultV1, ...]
+    usage: VerifierRunUsage
+    failures: tuple[VerifierRunFailure, ...]
+
+
+def _run_order(request: VerifierRequestV1) -> tuple[int, str, str]:
+    """Sort key: verifier type first, then video, then request id.
+
+    Determinism is required rather than tidy.  X2 consumes these results to
+    adjust ranking, so a run whose order depended on dict iteration or on which
+    verifier happened to be registered first would make a ranking irreproducible
+    from the same bundle.
+    """
+    return (VERIFIER_TYPE_ORDER.index(request.verifier_type), request.video_id, request.request_id)
+
+
+def run_verifiers_with_usage(
+    requests: Sequence[VerifierRequestV1],
+    registry: VerifierRegistry,
+    *,
+    detections: DetectionSource | None = None,
+) -> VerifierRunOutcome:
+    """Run every selected verifier and collect the results.
+
+    This function decides *nothing* about ranking.  Turning a verdict into a
+    score change is X2's job, and keeping the two apart is what stops a
+    collection bug from silently becoming a ranking change.
+
+    One verifier raising does not end the run: the exception becomes an
+    ``unavailable`` result for that request and every other verifier still
+    executes.  The exception is recorded in ``failures`` rather than discarded,
+    so an isolated failure is contained but never silent.
+    """
+    ordered = sorted(requests, key=_run_order)
+
+    # 7 verifier types x the video bound the bundle already declared.  Derived
+    # from data that is already locked, so there is no new number to calibrate.
+    max_videos = max((request.bounds.max_videos for request in ordered), default=0)
+    cap = len(VERIFIER_TYPE_ORDER) * max_videos
+
+    results: list[VerifierResultV1] = []
+    failures: list[VerifierRunFailure] = []
+    counts = {VERDICT_SUPPORTED: 0, VERDICT_CONTRADICTED: 0, VERDICT_ABSTAIN: 0}
+    unavailable = 0
+    verifiers_run = 0
+
+    for request in ordered[:cap]:
+        impl = registry.resolve(request.verifier_type)
+        if impl is None:
+            results.append(unavailable_result(request, reason_code=VERIFIER_NOT_REGISTERED))
+            unavailable += 1
+            continue
+
+        verifier_version = getattr(impl, "verifier_version", FRAMEWORK_VERSION)
+        try:
+            result = impl.verify(request, build_context(request, detections=detections))
+            # Validate even a registered verifier's own output: an invalid
+            # result must not reach fusion just because something returned it.
+            result.validate()
+        except Exception as exc:  # noqa: BLE001 - isolation is the whole point
+            failures.append(
+                VerifierRunFailure(
+                    request_id=request.request_id,
+                    verifier_type=request.verifier_type,
+                    exception_type=type(exc).__name__,
+                    detail=str(exc),
+                )
+            )
+            results.append(
+                unavailable_result(
+                    request,
+                    reason_code=REASON_CAPABILITY_UNAVAILABLE,
+                    verifier_version=verifier_version,
+                )
+            )
+            unavailable += 1
+            continue
+
+        verifiers_run += 1
+        if result.verdict == VERDICT_UNAVAILABLE:
+            unavailable += 1
+        else:
+            counts[result.verdict] += 1
+        results.append(result)
+
+    usage = VerifierRunUsage(
+        requests_seen=len(ordered),
+        verifiers_run=verifiers_run,
+        supported=counts[VERDICT_SUPPORTED],
+        contradicted=counts[VERDICT_CONTRADICTED],
+        abstained=counts[VERDICT_ABSTAIN],
+        unavailable=unavailable,
+        requests_over_cap=max(0, len(ordered) - cap),
+    )
+    return VerifierRunOutcome(results=tuple(results), usage=usage, failures=tuple(failures))
+
+
+def run_verifiers(
+    requests: Sequence[VerifierRequestV1],
+    registry: VerifierRegistry,
+    *,
+    detections: DetectionSource | None = None,
+) -> tuple[VerifierResultV1, ...]:
+    """Results only, in locked order.  See :func:`run_verifiers_with_usage`."""
+    return run_verifiers_with_usage(requests, registry, detections=detections).results
+
+
 __all__ = [
     "FRAMEWORK_VERSION",
     "INTENT_TO_VERIFIER",
@@ -601,10 +762,16 @@ __all__ = [
     "VERIFIER_REASON_CODES",
     "VERIFIER_REASON_CODE_ORDER",
     "DetectionSource",
+    "Verifier",
     "VerifierContext",
+    "VerifierRunFailure",
+    "VerifierRunOutcome",
+    "VerifierRunUsage",
     "abstain_result",
     "build_context",
     "contradicted_result",
+    "run_verifiers",
+    "run_verifiers_with_usage",
     "supported_result",
     "REQUEST_SKIP_NO_CLUE_IDENTITY",
     "REQUEST_SKIP_REASONS",

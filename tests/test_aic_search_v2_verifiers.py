@@ -40,6 +40,8 @@ from backend.aic.search_v2.verifiers.framework import (
     build_verifier_requests,
     build_verifier_requests_with_skips,
     contradicted_result,
+    run_verifiers,
+    run_verifiers_with_usage,
     select,
     supported_result,
     unavailable_result,
@@ -755,3 +757,160 @@ def test_the_contract_catches_a_nondeterministic_verifier() -> None:
 
     with pytest.raises(AssertionError):
         assert_verifier_contract(_DriftingVerifier(), make_request())
+
+
+# ---------------------------------------------------------------------------
+# TVF.6 -- collecting results, deterministically and without fusing
+# ---------------------------------------------------------------------------
+
+
+class _RaisingVerifier:
+    verifier_type = "relation"
+    verifier_version = "raising-v1"
+
+    def verify(self, request: VerifierRequestV1, context) -> VerifierResultV1:
+        raise RuntimeError("detector exploded")
+
+
+def _registry(**impls) -> VerifierRegistry:
+    registry = VerifierRegistry()
+    for verifier_type, impl in impls.items():
+        registry.register(verifier_type, impl)
+    return registry
+
+
+def _mixed_requests() -> tuple[VerifierRequestV1, ...]:
+    """One request per verifier type, deliberately built out of locked order."""
+    return (
+        make_request("qa"),
+        make_request("count"),
+        make_request("relation"),
+    )
+
+
+def test_one_verifier_raising_does_not_end_the_run() -> None:
+    """An isolated failure stays isolated, and is recorded rather than swallowed."""
+    requests = _mixed_requests()
+    registry = _registry(count=_StubVerifier(), relation=_RaisingVerifier())
+
+    outcome = run_verifiers_with_usage(requests, registry)
+
+    by_type = {result.verifier_type: result for result in outcome.results}
+    assert by_type["relation"].verdict == "unavailable"
+    assert by_type["relation"].reason_code == "CAPABILITY_UNAVAILABLE"
+    assert by_type["relation"].status == "partial"
+
+    # The other two still ran: the failure did not spread.
+    assert by_type["count"].verdict == "supported"
+    assert by_type["qa"].reason_code == VERIFIER_NOT_REGISTERED
+
+    assert [failure.exception_type for failure in outcome.failures] == ["RuntimeError"]
+    assert outcome.failures[0].detail == "detector exploded"
+    assert outcome.failures[0].verifier_type == "relation"
+
+
+def test_results_come_back_in_locked_verifier_order() -> None:
+    """Order must not depend on input order or on registration order.
+
+    X2 replays these to adjust ranking, so an order that varied per run would
+    make a ranking irreproducible from the same bundle.
+    """
+    requests = _mixed_requests()
+    registry = _registry(count=_StubVerifier())
+
+    results = run_verifiers(requests, registry)
+
+    assert [result.verifier_type for result in results] == ["count", "relation", "qa"]
+
+    shuffled = run_verifiers(tuple(reversed(requests)), registry)
+    assert [result.canonical_bytes() for result in shuffled] == [
+        result.canonical_bytes() for result in results
+    ]
+
+
+def test_usage_counts_what_actually_happened() -> None:
+    requests = _mixed_requests()
+    registry = _registry(count=_StubVerifier(), relation=_RaisingVerifier())
+
+    usage = run_verifiers_with_usage(requests, registry).usage
+
+    assert usage.requests_seen == 3
+    # Only the stub completed; the raiser and the unregistered type did not.
+    assert usage.verifiers_run == 1
+    assert usage.supported == 1
+    assert usage.unavailable == 2
+    assert usage.abstained == 0
+    assert usage.contradicted == 0
+    assert usage.requests_over_cap == 0
+
+
+def test_an_abstention_is_counted_apart_from_an_unavailable_result() -> None:
+    registry = _registry(count=_StubVerifier())
+
+    usage = run_verifiers_with_usage((make_request("count", with_evidence=False),), registry).usage
+
+    assert usage.abstained == 1
+    assert usage.unavailable == 0
+    assert usage.verifiers_run == 1
+
+
+def test_every_collected_result_validates() -> None:
+    requests = _mixed_requests()
+    registry = _registry(count=_StubVerifier(), relation=_RaisingVerifier())
+
+    for result in run_verifiers(requests, registry):
+        result.validate()
+
+
+def test_a_verifier_returning_an_invalid_result_is_contained_not_propagated() -> None:
+    """An invalid result must not reach fusion just because something returned it."""
+
+    class _InvalidVerifier:
+        verifier_type = "count"
+        verifier_version = "invalid-v1"
+
+        def verify(self, request: VerifierRequestV1, context) -> VerifierResultV1:
+            # supported with no supporting evidence -- forbidden by the lock.
+            return replace(
+                supported_result(
+                    request,
+                    supporting_evidence_ids=tuple(context.evidence_by_id),
+                    confidence=1.0,
+                ),
+                supporting_evidence_ids=(),
+            )
+
+    registry = _registry(count=_InvalidVerifier())
+
+    outcome = run_verifiers_with_usage((make_request("count"),), registry)
+
+    assert outcome.results[0].verdict == "unavailable"
+    assert outcome.failures[0].exception_type == "InterfaceLockError"
+
+
+def test_the_run_is_capped_at_seven_verifiers_per_video_bound() -> None:
+    """The cap is derived from a bound already locked, not a new number."""
+    request = make_request("count")
+    tiny = replace(request, bounds=replace(request.bounds, max_videos=0))
+    tiny.validate()
+
+    outcome = run_verifiers_with_usage((tiny,), _registry(count=_StubVerifier()))
+
+    assert outcome.results == ()
+    assert outcome.usage.requests_over_cap == 1
+    assert outcome.usage.verifiers_run == 0
+
+
+def test_running_verifiers_does_not_touch_ranking() -> None:
+    """Collection is separate from use; X2 owns the score change, not this."""
+    requests = _mixed_requests()
+    registry = _registry(count=_StubVerifier())
+
+    results = run_verifiers(requests, registry)
+
+    # Nothing here carries a rank or a score adjustment: a result names a
+    # verdict and its evidence, and stops there.
+    for result in results:
+        assert not hasattr(result, "rank")
+        assert not hasattr(result, "score_delta")
+        assert result.payload == {}
