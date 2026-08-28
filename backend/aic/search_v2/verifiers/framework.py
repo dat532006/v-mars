@@ -23,9 +23,13 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 
+from backend.aic.search_v2.capability_intents import CapabilityIntentEnvelopeV1
 from backend.aic.search_v2.interfaces import (
     INTERFACE_SCHEMA_VERSION,
     INTERFACE_VERSION,
+    STATUS_PARTIAL,
+    VERDICT_UNAVAILABLE,
+    VERIFIER_TYPE_ORDER,
     VERIFIER_TYPES,
     ClueIdentityV1,
     EvidenceRecordV1,
@@ -35,6 +39,7 @@ from backend.aic.search_v2.interfaces import (
     OfficialFrameRefV1,
     RetrievalBundleV1,
     VerifierRequestV1,
+    VerifierResultV1,
 )
 
 FRAMEWORK_VERSION = "verifier-framework-v1"
@@ -251,14 +256,132 @@ def build_verifier_requests(
     ).requests
 
 
+# ---------------------------------------------------------------------------
+# TVF.2 -- registry and dispatch driven by the Phase 1C intent envelope
+# ---------------------------------------------------------------------------
+
+#: Phase 1C already decides which capabilities a query needs, so verifier
+#: selection is a lookup rather than a second detector.  Building a new trigger
+#: layer here would let two components disagree about the same query, and the
+#: one that never saw the authority would win half the time.
+#:
+#: Only intents that name a *verifiable claim* appear.  ``visual``, ``ocr``,
+#: ``asr``, ``temporal`` and ``multi_shot`` describe how to retrieve evidence,
+#: not a proposition to check, so they map to nothing.
+INTENT_TO_VERIFIER = {
+    "count": "count",
+    "relation": "relation",
+    "negation": "negation",
+    "comparison": "comparison",
+    "symbolic": "symbolic_sequence",
+    "trake": "trake",
+    "qa": "qa",
+}
+
+VERIFIER_NOT_REGISTERED = "VERIFIER_NOT_REGISTERED"
+
+
+def select(envelope: CapabilityIntentEnvelopeV1) -> tuple[str, ...]:
+    """Verifier types the Phase 1C envelope asks for, in locked order.
+
+    Plan-scope and clue-scope intents are both consulted: ``qa``, ``trake`` and
+    ``symbolic`` are properties of the whole query, while ``count``,
+    ``relation``, ``comparison`` and ``negation`` are raised per clue.  Reading
+    only one scope would silently drop half the vocabulary.
+
+    The result is ordered by ``VERIFIER_TYPE_ORDER`` rather than by discovery,
+    so the same envelope always selects the same sequence.
+    """
+    selected: set[str] = set()
+    for record in envelope.plan_intents:
+        if record.enabled and record.intent in INTENT_TO_VERIFIER:
+            selected.add(INTENT_TO_VERIFIER[record.intent])
+    for clue_set in envelope.clue_intents:
+        for record in clue_set.intents:
+            if record.enabled and record.intent in INTENT_TO_VERIFIER:
+                selected.add(INTENT_TO_VERIFIER[record.intent])
+    return tuple(name for name in VERIFIER_TYPE_ORDER if name in selected)
+
+
+class VerifierRegistry:
+    """Maps a verifier type to the callable that implements it.
+
+    An instance rather than module-level state, so one test registering a stub
+    cannot change what another test resolves.
+    """
+
+    def __init__(self) -> None:
+        self._impls: dict[str, object] = {}
+
+    def register(self, verifier_type: str, impl: object) -> None:
+        if verifier_type not in VERIFIER_TYPES:
+            raise InterfaceLockError(f"unknown verifier_type {verifier_type!r}")
+        if verifier_type in self._impls:
+            raise InterfaceLockError(f"verifier_type {verifier_type!r} is already registered")
+        self._impls[verifier_type] = impl
+
+    def resolve(self, verifier_type: str) -> object | None:
+        """The registered implementation, or ``None`` if there is not one.
+
+        Returning ``None`` rather than raising keeps "not built yet" a reportable
+        outcome: the caller turns it into an ``unavailable`` result that names
+        itself, instead of an exception that ends the whole run.
+        """
+        return self._impls.get(verifier_type)
+
+    def registered_types(self) -> tuple[str, ...]:
+        return tuple(name for name in VERIFIER_TYPE_ORDER if name in self._impls)
+
+
+def unavailable_result(
+    request: VerifierRequestV1,
+    *,
+    reason_code: str,
+    verifier_version: str = FRAMEWORK_VERSION,
+) -> VerifierResultV1:
+    """A verdict of ``unavailable``, reported as ``partial``, never ``complete``.
+
+    ``unavailable`` means the question was never actually asked.  Reporting it
+    as a complete status would let a later fusion step read "we could not check"
+    as "we checked and found nothing", which is the single most expensive
+    confusion available in this pipeline.  The locked validator refuses the
+    combination outright; this helper simply never constructs it.
+    """
+    result = VerifierResultV1(
+        schema_version=INTERFACE_SCHEMA_VERSION,
+        interface_version=INTERFACE_VERSION,
+        request_id=request.request_id,
+        verifier_type=request.verifier_type,
+        verifier_version=verifier_version,
+        query=request.query,
+        video_id=request.video_id,
+        clue_ids=tuple(clue.clue_id for clue in request.clues),
+        verdict=VERDICT_UNAVAILABLE,
+        status=STATUS_PARTIAL,
+        reason_code=reason_code,
+        confidence=0.0,
+        supporting_evidence_ids=(),
+        contradicting_evidence_ids=(),
+        frames=request.frames,
+        payload={},
+    )
+    result.validate()
+    return result
+
+
 __all__ = [
     "FRAMEWORK_VERSION",
+    "INTENT_TO_VERIFIER",
     "REQUEST_SKIP_NO_CLUE_IDENTITY",
     "REQUEST_SKIP_REASONS",
     "REQUEST_SKIP_REASON_ORDER",
     "REQUEST_SKIP_VALIDATION_FAILED",
+    "VERIFIER_NOT_REGISTERED",
     "RequestBuildOutcome",
     "RequestBuildSkip",
+    "VerifierRegistry",
     "build_verifier_requests",
     "build_verifier_requests_with_skips",
+    "select",
+    "unavailable_result",
 ]

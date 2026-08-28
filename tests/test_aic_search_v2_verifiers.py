@@ -15,6 +15,8 @@ from pathlib import Path
 import pytest
 
 from backend.aic.search_v2.interfaces import (
+    VERIFIER_TYPE_ORDER,
+    VERIFIER_TYPES,
     InterfaceLockError,
     LocalizationBundleV1,
     LocalizationRecordV1,
@@ -23,10 +25,16 @@ from backend.aic.search_v2.interfaces import (
     VerifierRequestV1,
 )
 from backend.aic.search_v2.verifiers.framework import (
+    INTENT_TO_VERIFIER,
     REQUEST_SKIP_NO_CLUE_IDENTITY,
+    VERIFIER_NOT_REGISTERED,
+    VerifierRegistry,
     build_verifier_requests,
     build_verifier_requests_with_skips,
+    select,
+    unavailable_result,
 )
+from tests.test_aic_search_v2_capability_intents import _actual_for_query
 
 GOLDEN_FIXTURE = Path(__file__).parent / "fixtures" / "aic_search_v2_phase3plus_bundles_v1.jsonl"
 GOLDEN_QUERY_IDS = (
@@ -241,3 +249,97 @@ def test_building_twice_is_byte_identical(query_id: str) -> None:
     second = [request.canonical_bytes() for request in _requests(query_id)]
 
     assert first == second
+
+
+# ---------------------------------------------------------------------------
+# TVF.2 -- registry and dispatch driven by the Phase 1C intent envelope
+# ---------------------------------------------------------------------------
+
+
+def test_every_verifier_type_is_reachable_from_some_phase1c_intent() -> None:
+    """No verifier can be defined that nothing is able to select.
+
+    The reverse direction is deliberately not asserted: retrieval intents such
+    as ``visual`` and ``ocr`` describe how to find evidence, not a claim to
+    check, so they correctly map to no verifier at all.
+    """
+    assert set(INTENT_TO_VERIFIER.values()) == set(VERIFIER_TYPES)
+    assert len(VERIFIER_TYPES) == 7
+
+
+def test_a_clue_scope_query_selects_exactly_its_three_verifiers() -> None:
+    _, envelope = _actual_for_query("query-p1-1-kis")
+
+    assert select(envelope) == ("count", "relation", "comparison")
+
+
+def test_a_query_with_only_retrieval_intents_selects_nothing() -> None:
+    """visual and asr say how to search, not what to verify."""
+    _, envelope = _actual_for_query("query-p1-22-kis")
+
+    assert select(envelope) == ()
+
+
+def test_plan_scope_and_clue_scope_intents_are_both_consulted() -> None:
+    """trake is plan-scope, count is clue-scope; reading one scope drops one."""
+    _, envelope = _actual_for_query("query-p1-16-trake")
+
+    assert select(envelope) == ("count", "trake")
+
+
+def test_selection_is_ordered_by_the_locked_verifier_order() -> None:
+    _, envelope = _actual_for_query("query-p1-1-kis")
+
+    selected = select(envelope)
+
+    positions = [VERIFIER_TYPE_ORDER.index(name) for name in selected]
+    assert positions == sorted(positions)
+
+
+def test_an_unregistered_verifier_reports_itself_instead_of_disappearing() -> None:
+    """A verifier that does not exist yet still owes a named, partial verdict."""
+    request = _requests("query-p1-12-kis", verifier_type="relation")[0]
+    registry = VerifierRegistry()
+
+    assert registry.resolve("relation") is None
+
+    result = unavailable_result(request, reason_code=VERIFIER_NOT_REGISTERED)
+
+    result.validate()
+    assert result.verdict == "unavailable"
+    assert result.status == "partial"
+    assert result.reason_code == VERIFIER_NOT_REGISTERED
+    assert result.confidence == 0.0
+    assert result.request_id == request.request_id
+    assert result.clue_ids == tuple(clue.clue_id for clue in request.clues)
+
+
+def test_an_unavailable_verdict_can_never_be_reported_as_complete() -> None:
+    """The expensive confusion is reading "could not check" as "checked, nothing"."""
+    request = _requests("query-p1-12-kis")[0]
+    result = unavailable_result(request, reason_code=VERIFIER_NOT_REGISTERED)
+
+    with pytest.raises(InterfaceLockError, match="complete status"):
+        replace(result, status="complete").validate()
+
+
+def test_the_registry_resolves_only_what_was_registered() -> None:
+    registry = VerifierRegistry()
+    sentinel = object()
+
+    registry.register("count", sentinel)
+
+    assert registry.resolve("count") is sentinel
+    assert registry.resolve("relation") is None
+    assert registry.registered_types() == ("count",)
+
+
+def test_the_registry_refuses_an_unknown_or_duplicate_verifier_type() -> None:
+    registry = VerifierRegistry()
+    registry.register("count", object())
+
+    with pytest.raises(InterfaceLockError, match="unknown verifier_type"):
+        registry.register("nonexistent", object())
+
+    with pytest.raises(InterfaceLockError, match="already registered"):
+        registry.register("count", object())
