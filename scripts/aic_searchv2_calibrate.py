@@ -1,4 +1,10 @@
-"""Measure Phase 3 video bounds and named fusion strategies without ground-truth claims."""
+"""Measure Phase 3 and Phase 4 bounds without making any ground-truth claim.
+
+Phase 3 sweeps ``max_videos`` and the named fusion strategies.  Phase 4 sweeps
+``beam_width``, ``max_frames_per_step`` and ``order_weight`` on top of the
+already-promoted Phase 3 configuration, reusing retrieval bundles that were
+built once rather than re-running retrieval for every configuration.
+"""
 
 from __future__ import annotations
 
@@ -15,9 +21,14 @@ if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from backend.aic.atomic_io import atomic_write_text
-from backend.aic.search_v2.aggregation import aggregate_retrieval_bundle
-from backend.aic.search_v2.interfaces import RetrievalBundleV1
+from backend.aic.search_v2.aggregation import (
+    DEFAULT_FUSION_STRATEGY,
+    DEFAULT_MAX_VIDEOS,
+    aggregate_retrieval_bundle,
+)
+from backend.aic.search_v2.interfaces import AggregationBundleV1, RetrievalBundleV1
 from backend.aic.search_v2.query_plan import canonical_json_bytes
+from backend.aic.search_v2.temporal import build_temporal_bundle
 
 MAX_VIDEOS_SWEEP = (5, 10, 20, 50)
 STRATEGY_SWEEP = (
@@ -25,6 +36,11 @@ STRATEGY_SWEEP = (
     ("S2", "normalized_soft_coverage"),
     ("S3", "weighted_coverage_penalty"),
 )
+#: Phase 4 sweep, fixed by T4.7: 4 x 3 x 3 = 36 configurations.
+BEAM_WIDTH_SWEEP = (1, 2, 4, 8)
+MAX_FRAMES_PER_STEP_SWEEP = (1, 2, 4)
+ORDER_WEIGHT_SWEEP = ("neutral", "linear", "quadratic")
+
 EXPECTED_CURRENT_YEAR_QUERIES = 25
 EXPECTED_REGRESSION_CASES = 9
 LOCKED_ORIGINAL_MANIFEST_SHA256 = "f603024b033aca77b905a55116b39b525c537b63d7500b5aa8cb01dc89481f46"
@@ -355,6 +371,266 @@ def run_sweep(
     return summary
 
 
+def load_retrieval_bundles(path: Path) -> list[RetrievalBundleV1]:
+    """Load retrieval bundles a previous run already built and validated."""
+
+    bundles = [RetrievalBundleV1.from_record(row) for row in _jsonl_rows(path)]
+    for bundle in bundles:
+        bundle.validate()
+    if not bundles:
+        raise CalibrationBlocked(f"no retrieval bundles in {path}")
+    return bundles
+
+
+def _phase4_ordering_stats(hypotheses: Sequence[Any]) -> dict[str, Any]:
+    """Directly measurable ordering statistics, with no derived quality claim."""
+
+    if not hypotheses:
+        return {
+            "mean_order_term": None,
+            "mean_coverage_term": None,
+            "order_violation_count": 0,
+            "order_violation_rate": None,
+            "full_coverage_count": 0,
+            "mean_step_count": None,
+            "max_repeat_positions": None,
+        }
+    order_terms = [float(item.extensions["order_term"]) for item in hypotheses]
+    coverage_terms = [float(item.extensions["coverage_term"]) for item in hypotheses]
+    violations = sum(1 for item in hypotheses if item.extensions["order_violation"])
+    repeats = [
+        count
+        for item in hypotheses
+        for count in dict(item.extensions.get("repeat_candidates", {})).values()
+    ]
+    return {
+        "mean_order_term": sum(order_terms) / len(order_terms),
+        "mean_coverage_term": sum(coverage_terms) / len(coverage_terms),
+        "order_violation_count": violations,
+        "order_violation_rate": violations / len(hypotheses),
+        "full_coverage_count": sum(1 for value in coverage_terms if value == 1.0),
+        "mean_step_count": sum(len(item.steps) for item in hypotheses) / len(hypotheses),
+        "max_repeat_positions": max(repeats, default=None),
+    }
+
+
+def run_phase4_sweep(
+    *,
+    bundles: Sequence[RetrievalBundleV1],
+    regression_cases: Sequence[dict[str, Any]],
+    output_dir: Path,
+    beam_widths: Sequence[int] = BEAM_WIDTH_SWEEP,
+    max_frames_values: Sequence[int] = MAX_FRAMES_PER_STEP_SWEEP,
+    order_weights: Sequence[str] = ORDER_WEIGHT_SWEEP,
+    aggregation_strategy: str = DEFAULT_FUSION_STRATEGY,
+    max_videos: int = DEFAULT_MAX_VIDEOS,
+) -> dict[str, Any]:
+    """Sweep the three Phase 4 parameters over pre-built retrieval bundles.
+
+    Phase 3 aggregation runs once per query and is reused by every Phase 4
+    configuration, so the sweep measures Phase 4 rather than re-measuring
+    retrieval.
+    """
+
+    output_dir = _validate_output_dir(output_dir)
+    regression_by_query = {case["query_id"]: case for case in regression_cases}
+
+    aggregations: list[tuple[RetrievalBundleV1, AggregationBundleV1]] = []
+    for bundle in bundles:
+        aggregation = aggregate_retrieval_bundle(
+            bundle,
+            strategy=aggregation_strategy,
+            required_clue_penalty=1.0,
+            max_videos=max_videos,
+        )
+        aggregation.validate()
+        aggregations.append((bundle, aggregation))
+
+    measurements: list[dict[str, Any]] = []
+    for bundle, aggregation in aggregations:
+        case = regression_by_query.get(bundle.query.query_id)
+        submitted_video_id = (
+            case.get("round1_submitted", {}).get("video_id") if case is not None else None
+        )
+        expected_ground_truth = case.get("expected_ground_truth") if case is not None else None
+        for beam_width in beam_widths:
+            for max_frames_per_step in max_frames_values:
+                for order_weight in order_weights:
+                    started = time.perf_counter()
+                    temporal = build_temporal_bundle(
+                        aggregation,
+                        bundle.evidence,
+                        beam_width=beam_width,
+                        max_frames_per_step=max_frames_per_step,
+                        order_weight=order_weight,
+                    )
+                    elapsed_ms = (time.perf_counter() - started) * 1000.0
+                    temporal.validate()
+
+                    video_rank = next(
+                        (
+                            rank
+                            for rank, hypothesis in enumerate(temporal.hypotheses, start=1)
+                            if hypothesis.video_id == submitted_video_id
+                        ),
+                        None,
+                    )
+                    # A wider beam emits more hypotheses per video, which inflates
+                    # hypothesis-level rank for mechanical reasons rather than for
+                    # ranking-quality reasons.  Collapsing to each video best
+                    # hypothesis gives a rank comparable across beam widths.
+                    video_order: list[str] = []
+                    for hypothesis in temporal.hypotheses:
+                        if hypothesis.video_id not in video_order:
+                            video_order.append(hypothesis.video_id)
+                    collapsed_rank = (
+                        video_order.index(submitted_video_id) + 1
+                        if submitted_video_id in video_order
+                        else None
+                    )
+                    row = {
+                        "query_id": bundle.query.query_id,
+                        "query_type": bundle.query.query_type,
+                        "beam_width": beam_width,
+                        "max_frames_per_step": max_frames_per_step,
+                        "order_weight": order_weight,
+                        "status": temporal.status,
+                        "aggregated_video_count": len(aggregation.videos),
+                        "ordered_clue_count": sum(
+                            1 for clue in bundle.clues if clue.temporal_role == "event"
+                        ),
+                        "hypothesis_count": len(temporal.hypotheses),
+                        "max_hypotheses": temporal.bounds.max_hypotheses,
+                        "distinct_hypothesis_videos": len(
+                            {item.video_id for item in temporal.hypotheses}
+                        ),
+                        "truncated": temporal.bounds.truncated,
+                        "phase4_bound_truncated": (
+                            "PHASE4_HYPOTHESIS_BOUND_TRUNCATED" in temporal.stop_reasons
+                        ),
+                        "elapsed_ms": elapsed_ms,
+                        "round1_submitted_video_id": submitted_video_id,
+                        "video_rank_of_round1_submission": video_rank,
+                        "collapsed_video_rank_of_round1_submission": collapsed_rank,
+                        "expected_ground_truth": expected_ground_truth,
+                    }
+                    row.update(_phase4_ordering_stats(temporal.hypotheses))
+                    measurements.append(row)
+
+    combination_summary: list[dict[str, Any]] = []
+    for beam_width in beam_widths:
+        for max_frames_per_step in max_frames_values:
+            for order_weight in order_weights:
+                rows = [
+                    row
+                    for row in measurements
+                    if row["beam_width"] == beam_width
+                    and row["max_frames_per_step"] == max_frames_per_step
+                    and row["order_weight"] == order_weight
+                ]
+                regression_rows = [
+                    row for row in rows if row["round1_submitted_video_id"] is not None
+                ]
+                observed_ranks = [
+                    row["video_rank_of_round1_submission"]
+                    for row in regression_rows
+                    if row["video_rank_of_round1_submission"] is not None
+                ]
+                collapsed_ranks = [
+                    row["collapsed_video_rank_of_round1_submission"]
+                    for row in regression_rows
+                    if row["collapsed_video_rank_of_round1_submission"] is not None
+                ]
+                order_terms = [
+                    row["mean_order_term"] for row in rows if row["mean_order_term"] is not None
+                ]
+                combination_summary.append(
+                    {
+                        "beam_width": beam_width,
+                        "max_frames_per_step": max_frames_per_step,
+                        "order_weight": order_weight,
+                        "query_count": len(rows),
+                        "regression_case_count": len(regression_rows),
+                        "round1_submission_in_bound_count": len(observed_ranks),
+                        "round1_submission_not_observed_count": (
+                            len(regression_rows) - len(observed_ranks)
+                        ),
+                        "worst_observed_round1_submission_rank": max(observed_ranks, default=None),
+                        "mean_observed_round1_submission_rank": (
+                            sum(observed_ranks) / len(observed_ranks) if observed_ranks else None
+                        ),
+                        "worst_collapsed_round1_submission_rank": max(
+                            collapsed_ranks, default=None
+                        ),
+                        "mean_collapsed_round1_submission_rank": (
+                            sum(collapsed_ranks) / len(collapsed_ranks) if collapsed_ranks else None
+                        ),
+                        "collapsed_rank_top1_count": sum(
+                            1 for rank in collapsed_ranks if rank == 1
+                        ),
+                        "collapsed_rank_top5_count": sum(
+                            1 for rank in collapsed_ranks if rank <= 5
+                        ),
+                        "total_hypothesis_count": sum(row["hypothesis_count"] for row in rows),
+                        "max_hypothesis_count": max(
+                            (row["hypothesis_count"] for row in rows), default=None
+                        ),
+                        "truncated_query_count": sum(bool(row["truncated"]) for row in rows),
+                        "phase4_bound_truncated_query_count": sum(
+                            bool(row["phase4_bound_truncated"]) for row in rows
+                        ),
+                        "phase4_bound_truncated_rate": (
+                            sum(bool(row["phase4_bound_truncated"]) for row in rows) / len(rows)
+                            if rows
+                            else None
+                        ),
+                        "mean_order_term": (
+                            sum(order_terms) / len(order_terms) if order_terms else None
+                        ),
+                        "order_violation_query_count": sum(
+                            bool(row["order_violation_count"]) for row in rows
+                        ),
+                        "mean_temporal_elapsed_ms": (
+                            sum(float(row["elapsed_ms"]) for row in rows) / len(rows)
+                            if rows
+                            else None
+                        ),
+                        "max_temporal_elapsed_ms": max(
+                            (float(row["elapsed_ms"]) for row in rows), default=None
+                        ),
+                    }
+                )
+
+    summary = {
+        "status": "MEASURED_AWAITING_HUMAN_DECISION",
+        "phase": "phase4",
+        "metric_name": "video_rank_of_round1_submission",
+        "metric_is_accuracy": False,
+        "ground_truth_available": False,
+        "evidence_limit": (
+            "round1_submitted.video_id is an operator selection, not BTC ground truth"
+        ),
+        "aggregation_strategy": aggregation_strategy,
+        "aggregation_max_videos": max_videos,
+        "retrieval_bundle_count": len(bundles),
+        "temporal_run_count": len(measurements),
+        "configuration_count": len(combination_summary),
+        "regression_case_count": len(regression_cases),
+        "beam_width_sweep": list(beam_widths),
+        "max_frames_per_step_sweep": list(max_frames_values),
+        "order_weight_sweep": list(order_weights),
+        "human_decision_pending": True,
+        "combination_summary": combination_summary,
+    }
+
+    with atomic_write_text(output_dir / "temporal_measurements.jsonl", newline="\n") as handle:
+        for row in measurements:
+            handle.write(canonical_json_bytes(row).decode("utf-8") + "\n")
+    with atomic_write_text(output_dir / "summary.json", newline="\n") as handle:
+        handle.write(json.dumps(summary, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+    return summary
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -368,6 +644,20 @@ def _parser() -> argparse.ArgumentParser:
         default=Path("docs/Reports/Round1/AIC_BTC_Round1_Search_Regression_Set_2026-08-21.json"),
     )
     parser.add_argument("--out-dir", type=Path, default=Path("runs/phase3_calib"))
+    parser.add_argument(
+        "--mode",
+        choices=("phase3", "phase4"),
+        default="phase3",
+        help="phase3 sweeps max_videos x fusion strategy; phase4 sweeps the temporal budgets",
+    )
+    parser.add_argument(
+        "--bundles",
+        type=Path,
+        help=(
+            "retrieval_bundles.jsonl from an earlier run, reused by --mode phase4 so retrieval "
+            "is not re-executed once per configuration"
+        ),
+    )
     parser.add_argument(
         "--authority-archive-root",
         type=Path,
@@ -398,6 +688,19 @@ def main(argv: Sequence[str] | None = None) -> int:
             raise CalibrationBlocked(
                 "--authority-archive-root and --media-dir must be supplied together"
             )
+        if args.mode == "phase4":
+            if args.bundles is None:
+                raise CalibrationBlocked("--mode phase4 requires --bundles")
+            phase4 = run_phase4_sweep(
+                bundles=load_retrieval_bundles(args.bundles),
+                regression_cases=cases,
+                output_dir=args.out_dir,
+            )
+            print(f"RETRIEVAL_BUNDLE_COUNT={phase4['retrieval_bundle_count']}")
+            print(f"CONFIGURATION_COUNT={phase4['configuration_count']}")
+            print(f"TEMPORAL_RUN_COUNT={phase4['temporal_run_count']}")
+            print("CALIBRATION_STATUS=MEASURED_AWAITING_HUMAN_DECISION")
+            return 0
         authority_audit = (
             verify_archived_authority(args.authority_archive_root, args.media_dir)
             if args.authority_archive_root is not None

@@ -77,6 +77,15 @@ FUSION_VERSION = "phase3-fusion-v1"
 #: inside the bound.  Callers may still pass an explicit ``max_videos``.
 DEFAULT_MAX_VIDEOS = 50
 
+#: ``AggregationBundleV1`` has no ``clues`` field, so Phase 3 forwards the exact
+#: ``ClueIdentityV1`` records it was given under this controlled extension key.
+#: Phase 4 needs ``temporal_role`` and the source clue order to decide which
+#: clues carry an order constraint, and re-parsing the query text to recover
+#: them would invent an ordering the authority never asserted.  The records are
+#: kept in list-of-record form because ``clue_id`` is a reserved extension key
+#: and must never appear as a top-level extension name.
+CLUES_EXTENSION_KEY = "clues"
+
 
 def prepare(bundle: RetrievalBundleV1) -> AggregationInput:
     """Validate and index one locked retrieval bundle, failing closed.
@@ -404,7 +413,7 @@ def build_aggregation_bundle(
         ),
         provenance=_aggregation_provenance(prepared.bundle.provenance),
         source_bundle_digest=prepared.bundle.canonical_digest,
-        extensions={},
+        extensions={CLUES_EXTENSION_KEY: [clue.to_record() for clue in prepared.bundle.clues]},
     )
     aggregation.validate()
     return aggregation
@@ -439,6 +448,7 @@ __all__ = [
     "AggregationInput",
     "AggregationScores",
     "ChannelScoreKey",
+    "CLUES_EXTENSION_KEY",
     "DEFAULT_FUSION_STRATEGY",
     "DEFAULT_MAX_VIDEOS",
     "FUSION_STRATEGIES",
