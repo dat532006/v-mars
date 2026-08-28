@@ -11,6 +11,9 @@ import pytest
 
 from backend.aic.fusion import DEFAULT_RRF_K, rrf_detailed
 from backend.aic.search_v2.aggregation import (
+    DEFAULT_FUSION_STRATEGY,
+    DEFAULT_MAX_VIDEOS,
+    FUSION_STRATEGIES,
     AggregationError,
     aggregate_retrieval_bundle,
     build_aggregation_bundle,
@@ -353,12 +356,54 @@ def test_aggregation_bundle_is_bounded_and_signals_truncation() -> None:
         for index in range(6)
     )
 
-    output = build_aggregation_bundle(prepared, videos)
+    output = build_aggregation_bundle(prepared, videos, max_videos=5)
 
-    assert len(output.videos) == source.bounds.max_videos == 5
+    assert len(output.videos) == 5
+    assert output.bounds.max_videos == 5
     assert output.bounds.truncated is True
     assert "PHASE3_VIDEO_BOUND_TRUNCATED" in output.stop_reasons
     assert [item.video_id for item in output.videos] == [f"video-{index}" for index in range(5)]
+
+
+def test_phase3_owns_its_video_bound_instead_of_inheriting_phase2a() -> None:
+    source = _bundle(Q12)
+    prepared = prepare(source)
+    contribution = _contributions(source)["L01_V001"]
+    videos = tuple(
+        VideoAggregateV1(
+            video_id=f"video-{index:03d}",
+            contributions=contribution,
+            missing_clue_ids=(),
+            score=float(100 - index),
+            extensions={"fusion_strategy": DEFAULT_FUSION_STRATEGY},
+        )
+        for index in range(60)
+    )
+
+    output = build_aggregation_bundle(prepared, videos)
+
+    # Phase 2A's max_videos_for_refinement is a Phase 5 budget, not the Phase 3
+    # funnel width.  The promoted Phase 3 bound must not track it.
+    assert source.bounds.max_videos == 5
+    assert DEFAULT_MAX_VIDEOS == 50
+    assert output.bounds.max_videos == 50
+    assert len(output.videos) == 50
+    assert output.bounds.truncated is True
+    assert "PHASE3_VIDEO_BOUND_TRUNCATED" in output.stop_reasons
+
+
+def test_promoted_default_fusion_strategy_is_normalized_soft_coverage() -> None:
+    source = _bundle(Q17, ocr_runner=_ocr_one_to_many)
+
+    output = aggregate_retrieval_bundle(source)
+
+    assert DEFAULT_FUSION_STRATEGY == "normalized_soft_coverage"
+    assert DEFAULT_FUSION_STRATEGY in FUSION_STRATEGIES
+    assert output.videos
+    for video in output.videos:
+        assert video.extensions["fusion_strategy"] == "normalized_soft_coverage"
+        assert video.extensions["fusion_version"] == "phase3-fusion-v1"
+        assert video.extensions["required_clue_penalty"] == 1.0
 
 
 def test_aggregation_bundle_chains_digest_and_authority_provenance() -> None:

@@ -66,8 +66,16 @@ FUSION_STRATEGIES = (
     "normalized_soft_coverage",
     "weighted_coverage_penalty",
 )
-DEFAULT_FUSION_STRATEGY = FUSION_STRATEGIES[0]
+DEFAULT_FUSION_STRATEGY = "normalized_soft_coverage"
 FUSION_VERSION = "phase3-fusion-v1"
+
+#: Phase 3 owns its own funnel width.  It deliberately does **not** inherit
+#: ``bounds.max_videos`` from the source bundle: that value is Phase 2A's
+#: ``max_videos_for_refinement``, which is a Phase 5 within-video scoring budget
+#: and not the number of videos Phase 3 may forward.  Calibration T3.8 measured
+#: {5, 10, 20, 50}; 50 is the only swept value that kept every Round 1 selection
+#: inside the bound.  Callers may still pass an explicit ``max_videos``.
+DEFAULT_MAX_VIDEOS = 50
 
 
 def prepare(bundle: RetrievalBundleV1) -> AggregationInput:
@@ -369,7 +377,7 @@ def build_aggregation_bundle(
         raise AggregationError("raw-authoritative retrieval status cannot aggregate videos")
 
     if max_videos is None:
-        effective_max_videos = prepared.bundle.bounds.max_videos
+        effective_max_videos = DEFAULT_MAX_VIDEOS
     elif isinstance(max_videos, bool) or not isinstance(max_videos, int) or max_videos < 0:
         raise AggregationError("max_videos must be an integer greater than or equal to 0")
     else:
@@ -432,6 +440,7 @@ __all__ = [
     "AggregationScores",
     "ChannelScoreKey",
     "DEFAULT_FUSION_STRATEGY",
+    "DEFAULT_MAX_VIDEOS",
     "FUSION_STRATEGIES",
     "FUSION_VERSION",
     "GroupedEvidence",
