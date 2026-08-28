@@ -39,6 +39,7 @@ from backend.aic.service import (
     DEFAULT_ARMS,
     AicSearchService,
     ArmSpec,
+    SearchV2SidecarOutcome,
     TranslationUnavailable,
     arms_for_chunking_profile,
     long_query_warning,
@@ -542,6 +543,7 @@ def test_search_v2_absent_and_false_are_the_exact_legacy_off_path(
     )
     assert arm_inputs[:2] == arm_inputs[2:]
     assert absent.json()["search_v2"] is None
+    assert absent.json()["search_v2_phase3"] is None
 
 
 @pytest.mark.parametrize(
@@ -767,11 +769,11 @@ def test_search_v2_flag_on_keeps_legacy_results_and_adds_bounded_sidecar(
     }
     sidecar_calls: list[dict] = []
 
-    def fake_sidecar(**kwargs):
+    def fake_sidecar_outcome(**kwargs):
         sidecar_calls.append(kwargs)
-        return sidecar
+        return SearchV2SidecarOutcome(record=sidecar, bundle=None)
 
-    monkeypatch.setattr(service, "search_v2_sidecar", fake_sidecar)
+    monkeypatch.setattr(service, "_search_v2_sidecar_outcome", fake_sidecar_outcome)
     payload = {
         "query_id": "query-p1-1-kis",
         "query_vi": "nguoi dan chuong trinh",
@@ -816,7 +818,57 @@ def test_search_v2_flag_on_keeps_legacy_results_and_adds_bounded_sidecar(
         "source_text_sha256": canonical_sha256,
     }
     assert enabled_body["search_v2"] == sidecar
+    assert enabled_body["search_v2_phase3"] is None
     assert enabled_body["results"] == legacy_body["results"]
+
+
+def test_x4_flag_on_exposes_separate_phase3_record_from_one_sidecar_run(
+    client, service, monkeypatch
+) -> None:
+    row = _phase1c_current_year_row("query-p1-12-kis")
+    runtime_calls = _install_t31_sidecar_runners(service, monkeypatch)
+    seam_calls = 0
+    real_seam = service._search_v2_sidecar_outcome
+
+    def one_seam(**kwargs):
+        nonlocal seam_calls
+        seam_calls += 1
+        return real_seam(**kwargs)
+
+    monkeypatch.setattr(service, "_search_v2_sidecar_outcome", one_seam)
+    response = client.post(
+        "/api/aic/search",
+        json={
+            "query_id": row["query_id"],
+            "query_type": row["query_type"],
+            "query_vi": row["source_text"],
+            "query_en": "typed legacy English",
+            "top": 5,
+            "experimental_search_v2": True,
+            "semantic_source": {
+                "query_id": row["query_id"],
+                "text": row["source_text"],
+                "text_sha256": hashlib.sha256(row["source_text"].encode()).hexdigest(),
+            },
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert seam_calls == 1
+    assert len(runtime_calls) == 3
+    assert body["search_v2"]["phase3_fusion_applied"] is False
+    phase3 = body["search_v2_phase3"]
+    assert phase3 is not None
+    assert phase3["global_retrieval_duplicated"] is False
+    assert phase3["verifier_results"] == []
+    assert phase3["verifier_weights"] == {
+        "supported": 1.0,
+        "abstain": 1.0,
+        "contradicted": 1.0,
+        "unavailable": 1.0,
+    }
+    assert phase3["usage"]["rows_scored"] <= 9480
 
 
 @pytest.mark.parametrize(

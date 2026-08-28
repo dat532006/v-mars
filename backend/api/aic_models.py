@@ -11,7 +11,7 @@ vs ``aic_ranked_csv`` naming trap that ``backend/aic/submission.py`` warns about
 from __future__ import annotations
 
 import hashlib
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -395,6 +395,76 @@ class AicSearchV2Sidecar(BaseModel):
     asr_runtime_call_count: Literal[0]
 
 
+class AicSearchV2Phase3Slot(BaseModel):
+    """One official frame in the bounded X3 contest output."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    rank: int = Field(..., ge=1, le=MAX_SLOTS)
+    video_id: str
+    frame_idx: int = Field(..., ge=0)
+    score: float
+    sources: list[str]
+
+
+class AicSearchV2Phase3Usage(BaseModel):
+    """Observable work and output counts for the Phase 3+ contest cut."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    phase2b_candidate_count: int = Field(..., ge=0)
+    phase3_video_count: int = Field(..., ge=0, le=50)
+    phase4_hypothesis_count: int = Field(..., ge=0)
+    phase5_target_count: int = Field(..., ge=0, le=15)
+    rows_scored: int = Field(..., ge=0, le=9480)
+    localization_count: int = Field(..., ge=0, le=15)
+    verifier_result_count: int = Field(..., ge=0)
+    final_slot_count: int = Field(..., ge=0, le=MAX_SLOTS)
+
+
+class AicSearchV2VerifierWeights(BaseModel):
+    """Explicit X2 weights; the contest path uses the all-neutral record."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    supported: float = Field(..., ge=0)
+    abstain: float = Field(..., ge=0)
+    contradicted: float = Field(..., ge=0)
+    unavailable: float = Field(..., ge=0)
+
+
+class AicSearchV2Phase3(BaseModel):
+    """Separate Phase 3+ result; the locked Phase 2B sidecar stays unchanged."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["complete", "partial", "raw_only", "refused", "authority_failure"]
+    aggregation: dict[str, Any]
+    temporal: dict[str, Any]
+    refinement: dict[str, Any]
+    rematch: dict[str, Any]
+    localization: dict[str, Any]
+    verifier_results: list[dict[str, Any]]
+    verifier_weights: AicSearchV2VerifierWeights
+    final_slots: list[AicSearchV2Phase3Slot]
+    usage: AicSearchV2Phase3Usage
+    stop_reasons: list[str]
+    fallback_used: bool
+    legacy_baseline_used: bool
+    global_retrieval_duplicated: Literal[False]
+
+    @model_validator(mode="after")
+    def _final_slots_match_declared_usage(self) -> AicSearchV2Phase3:
+        if len(self.final_slots) != self.usage.final_slot_count:
+            raise ValueError("Phase 3+ final slot count does not match usage")
+        if [item.rank for item in self.final_slots] != list(range(1, len(self.final_slots) + 1)):
+            raise ValueError("Phase 3+ final slot ranks must be dense from one")
+        identities = {(item.video_id, item.frame_idx) for item in self.final_slots}
+        if len(identities) != len(self.final_slots):
+            raise ValueError("Phase 3+ final slots contain a duplicate official frame")
+        return self
+
+
 class AicSearchResponse(BaseModel):
     query_id: str
     query_type: QueryType = "kis"
@@ -418,6 +488,8 @@ class AicSearchResponse(BaseModel):
     ocr_provenance: AicOcrProvenance | None = None
     #: Present only when ``experimental_search_v2=true``.
     search_v2: AicSearchV2Sidecar | None = None
+    #: Separate bounded Phase 3+ output. The Phase 2B sidecar schema is unchanged.
+    search_v2_phase3: AicSearchV2Phase3 | None = None
 
     @model_validator(mode="after")
     def _ocr_evidence_matches_run(self) -> AicSearchResponse:
