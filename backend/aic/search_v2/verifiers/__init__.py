@@ -29,6 +29,12 @@ from backend.aic.search_v2.verifiers.framework import (
     build_verifier_requests_with_skips,
     prepare_bonus_verifier_requests,
 )
+from backend.aic.search_v2.verifiers.relation import (
+    RELATION_VERIFIER_VERSION,
+    SUPPORTED_RELATIONS,
+    RelationVerifier,
+    relation_holds,
+)
 
 __all__ = [
     "BONUS_VERIFIER_TYPE_ORDER",
@@ -41,9 +47,13 @@ __all__ = [
     "REQUEST_SKIP_REASONS",
     "REQUEST_SKIP_REASON_ORDER",
     "REQUEST_SKIP_VALIDATION_FAILED",
+    "RELATION_VERIFIER_VERSION",
     "RequestBuildOutcome",
     "RequestBuildSkip",
+    "RelationVerifier",
+    "SUPPORTED_RELATIONS",
     "build_verifier_requests",
     "build_verifier_requests_with_skips",
     "prepare_bonus_verifier_requests",
+    "relation_holds",
 ]
