@@ -29,8 +29,11 @@ from backend.aic.search_v2.capability_intents import CapabilityIntentEnvelopeV1
 from backend.aic.search_v2.interfaces import (
     INTERFACE_SCHEMA_VERSION,
     INTERFACE_VERSION,
+    STATUS_COMPLETE,
     STATUS_PARTIAL,
     VERDICT_ABSTAIN,
+    VERDICT_CONTRADICTED,
+    VERDICT_SUPPORTED,
     VERDICT_UNAVAILABLE,
     VERIFIER_TYPE_ORDER,
     VERIFIER_TYPES,
@@ -282,7 +285,26 @@ INTENT_TO_VERIFIER = {
     "qa": "qa",
 }
 
+#: The whole reason vocabulary a verdict may cite.  A free-text reason would be
+#: unusable by fusion, which has to act on the distinction between "no evidence
+#: reached me" and "evidence reached me and disagreed" without parsing prose.
+REASON_OK = "OK"
+REASON_NO_EVIDENCE = "NO_EVIDENCE"
+REASON_EVIDENCE_INSUFFICIENT = "EVIDENCE_INSUFFICIENT"
+REASON_CAPABILITY_UNAVAILABLE = "CAPABILITY_UNAVAILABLE"
 VERIFIER_NOT_REGISTERED = "VERIFIER_NOT_REGISTERED"
+REASON_BOUND_EXHAUSTED = "BOUND_EXHAUSTED"
+REASON_CONTRADICTORY_EVIDENCE = "CONTRADICTORY_EVIDENCE"
+VERIFIER_REASON_CODE_ORDER = (
+    REASON_OK,
+    REASON_NO_EVIDENCE,
+    REASON_EVIDENCE_INSUFFICIENT,
+    REASON_CAPABILITY_UNAVAILABLE,
+    VERIFIER_NOT_REGISTERED,
+    REASON_BOUND_EXHAUSTED,
+    REASON_CONTRADICTORY_EVIDENCE,
+)
+VERIFIER_REASON_CODES = frozenset(VERIFIER_REASON_CODE_ORDER)
 
 
 def select(envelope: CapabilityIntentEnvelopeV1) -> tuple[str, ...]:
@@ -351,26 +373,14 @@ def unavailable_result(
     confusion available in this pipeline.  The locked validator refuses the
     combination outright; this helper simply never constructs it.
     """
-    result = VerifierResultV1(
-        schema_version=INTERFACE_SCHEMA_VERSION,
-        interface_version=INTERFACE_VERSION,
-        request_id=request.request_id,
-        verifier_type=request.verifier_type,
-        verifier_version=verifier_version,
-        query=request.query,
-        video_id=request.video_id,
-        clue_ids=tuple(clue.clue_id for clue in request.clues),
+    return _build_result(
+        request,
         verdict=VERDICT_UNAVAILABLE,
         status=STATUS_PARTIAL,
         reason_code=reason_code,
         confidence=0.0,
-        supporting_evidence_ids=(),
-        contradicting_evidence_ids=(),
-        frames=request.frames,
-        payload={},
+        verifier_version=verifier_version,
     )
-    result.validate()
-    return result
 
 
 # ---------------------------------------------------------------------------
@@ -455,6 +465,50 @@ def abstain_result(
     ``contradicting_evidence_ids`` is still carried when the caller has some:
     accuracy-first keeps contradictions rather than discarding them.
     """
+    return _build_result(
+        request,
+        verdict=VERDICT_ABSTAIN,
+        status=STATUS_PARTIAL,
+        reason_code=reason_code,
+        confidence=0.0,
+        contradicting_evidence_ids=contradicting_evidence_ids,
+        verifier_version=verifier_version,
+    )
+
+
+# ---------------------------------------------------------------------------
+# TVF.4 -- the one place a verdict, status and reason code are decided
+# ---------------------------------------------------------------------------
+
+
+def _build_result(
+    request: VerifierRequestV1,
+    *,
+    verdict: str,
+    status: str,
+    reason_code: str,
+    confidence: float,
+    supporting_evidence_ids: tuple[str, ...] = (),
+    contradicting_evidence_ids: tuple[str, ...] = (),
+    verifier_version: str = FRAMEWORK_VERSION,
+    payload: Mapping[str, Any] | None = None,
+) -> VerifierResultV1:
+    """Construct and validate every :class:`VerifierResultV1` the framework emits.
+
+    Every builder below routes through here so the verdict/status/reason triple
+    is decided in exactly one place.  Four verifiers each deciding it privately
+    is four chances to emit a combination the locked validator forbids, and to
+    discover it only once a real query runs.
+
+    ``reason_code`` is checked against the closed vocabulary before the record is
+    built: an unrecognised code would reach fusion as an unhandled branch and be
+    treated as whatever its fallback happens to be.
+    """
+    if reason_code not in VERIFIER_REASON_CODES:
+        raise InterfaceLockError(
+            f"unknown verifier reason_code {reason_code!r}; "
+            f"expected one of {sorted(VERIFIER_REASON_CODES)}"
+        )
     result = VerifierResultV1(
         schema_version=INTERFACE_SCHEMA_VERSION,
         interface_version=INTERFACE_VERSION,
@@ -464,26 +518,94 @@ def abstain_result(
         query=request.query,
         video_id=request.video_id,
         clue_ids=tuple(clue.clue_id for clue in request.clues),
-        verdict=VERDICT_ABSTAIN,
-        status=STATUS_PARTIAL,
+        verdict=verdict,
+        status=status,
         reason_code=reason_code,
-        confidence=0.0,
-        supporting_evidence_ids=(),
+        confidence=confidence,
+        supporting_evidence_ids=supporting_evidence_ids,
         contradicting_evidence_ids=contradicting_evidence_ids,
         frames=request.frames,
-        payload={},
+        payload=dict(payload or {}),
     )
     result.validate()
     return result
 
 
+def supported_result(
+    request: VerifierRequestV1,
+    *,
+    supporting_evidence_ids: tuple[str, ...],
+    confidence: float,
+    reason_code: str = REASON_OK,
+    contradicting_evidence_ids: tuple[str, ...] = (),
+    verifier_version: str = FRAMEWORK_VERSION,
+    payload: Mapping[str, Any] | None = None,
+) -> VerifierResultV1:
+    """A verdict of ``supported``, which must cite the evidence supporting it.
+
+    The locked validator rejects a supported verdict with no supporting
+    evidence, so a claim can never be asserted here without something to point
+    at.  Contradicting ids may accompany it: evidence that mostly agrees and
+    partly disagrees is a real state, and flattening it would throw away the
+    disagreement a reviewer most needs to see.
+    """
+    return _build_result(
+        request,
+        verdict=VERDICT_SUPPORTED,
+        status=STATUS_COMPLETE,
+        reason_code=reason_code,
+        confidence=confidence,
+        supporting_evidence_ids=supporting_evidence_ids,
+        contradicting_evidence_ids=contradicting_evidence_ids,
+        verifier_version=verifier_version,
+        payload=payload,
+    )
+
+
+def contradicted_result(
+    request: VerifierRequestV1,
+    *,
+    contradicting_evidence_ids: tuple[str, ...],
+    confidence: float,
+    reason_code: str = REASON_CONTRADICTORY_EVIDENCE,
+    verifier_version: str = FRAMEWORK_VERSION,
+    payload: Mapping[str, Any] | None = None,
+) -> VerifierResultV1:
+    """A verdict of ``contradicted``: the evidence was read and it disagrees.
+
+    Distinct from ``abstain`` in the one way that matters downstream. An
+    abstention is silence and should leave a video's ranking alone; a
+    contradiction is a finding and is allowed to move it.
+    """
+    return _build_result(
+        request,
+        verdict=VERDICT_CONTRADICTED,
+        status=STATUS_COMPLETE,
+        reason_code=reason_code,
+        confidence=confidence,
+        contradicting_evidence_ids=contradicting_evidence_ids,
+        verifier_version=verifier_version,
+        payload=payload,
+    )
+
+
 __all__ = [
     "FRAMEWORK_VERSION",
     "INTENT_TO_VERIFIER",
+    "REASON_BOUND_EXHAUSTED",
+    "REASON_CAPABILITY_UNAVAILABLE",
+    "REASON_CONTRADICTORY_EVIDENCE",
+    "REASON_EVIDENCE_INSUFFICIENT",
+    "REASON_NO_EVIDENCE",
+    "REASON_OK",
+    "VERIFIER_REASON_CODES",
+    "VERIFIER_REASON_CODE_ORDER",
     "DetectionSource",
     "VerifierContext",
     "abstain_result",
     "build_context",
+    "contradicted_result",
+    "supported_result",
     "REQUEST_SKIP_NO_CLUE_IDENTITY",
     "REQUEST_SKIP_REASONS",
     "REQUEST_SKIP_REASON_ORDER",

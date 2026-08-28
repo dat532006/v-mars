@@ -27,14 +27,20 @@ from backend.aic.search_v2.interfaces import (
 )
 from backend.aic.search_v2.verifiers.framework import (
     INTENT_TO_VERIFIER,
+    REASON_EVIDENCE_INSUFFICIENT,
+    REASON_NO_EVIDENCE,
     REQUEST_SKIP_NO_CLUE_IDENTITY,
     VERIFIER_NOT_REGISTERED,
+    VERIFIER_REASON_CODE_ORDER,
+    VERIFIER_REASON_CODES,
     VerifierRegistry,
     abstain_result,
     build_context,
     build_verifier_requests,
     build_verifier_requests_with_skips,
+    contradicted_result,
     select,
+    supported_result,
     unavailable_result,
 )
 from tests.test_aic_search_v2_capability_intents import _actual_for_query
@@ -479,3 +485,104 @@ def test_an_injected_detection_store_is_reachable_without_being_imported() -> No
 
     assert context.detections is store
     assert context.detections.get("L01_V001", 7) == ()
+
+
+# ---------------------------------------------------------------------------
+# TVF.4 -- unsupported / failure / fallback
+# ---------------------------------------------------------------------------
+
+
+def _evidence_ids(request: VerifierRequestV1) -> tuple[str, ...]:
+    return tuple(item.evidence_id for item in request.evidence)
+
+
+def test_a_supported_verdict_must_cite_the_evidence_that_supports_it() -> None:
+    request = _requests("query-p1-12-kis")[0]
+    supporting = _evidence_ids(request)
+    assert supporting, "the golden request carries evidence"
+
+    result = supported_result(request, supporting_evidence_ids=supporting, confidence=0.9)
+
+    result.validate()
+    assert result.verdict == "supported"
+    assert result.status == "complete"
+    assert result.supporting_evidence_ids == supporting
+
+    with pytest.raises(InterfaceLockError, match="must cite supporting evidence"):
+        replace(result, supporting_evidence_ids=()).validate()
+
+
+def test_evidence_can_never_both_support_and_contradict() -> None:
+    request = _requests("query-p1-12-kis")[0]
+    shared = _evidence_ids(request)[:1]
+
+    with pytest.raises(InterfaceLockError, match="both support and contradict"):
+        supported_result(
+            request,
+            supporting_evidence_ids=shared,
+            contradicting_evidence_ids=shared,
+            confidence=0.5,
+        )
+
+
+def test_abstain_and_contradicted_stay_distinct_verdicts() -> None:
+    """Silence and disagreement must not collapse into one another.
+
+    An abstention should leave a video's ranking alone; a contradiction is a
+    finding and is allowed to move it. Fusion can only honour that difference
+    if the two arrive as different verdicts.
+    """
+    request = _requests("query-p1-12-kis")[0]
+    contradicting = _evidence_ids(request)[:1]
+
+    abstained = abstain_result(request, reason_code=REASON_NO_EVIDENCE)
+    contradicted = contradicted_result(
+        request, contradicting_evidence_ids=contradicting, confidence=0.8
+    )
+
+    assert abstained.verdict == "abstain"
+    assert contradicted.verdict == "contradicted"
+    assert abstained.verdict != contradicted.verdict
+    assert abstained.status == "partial"
+    assert contradicted.status == "complete"
+    assert abstained.confidence == 0.0
+
+
+def test_an_abstention_still_carries_contradicting_evidence_when_it_has_some() -> None:
+    """Accuracy-first keeps contradictions rather than discarding them."""
+    request = _requests("query-p1-12-kis")[0]
+    contradicting = _evidence_ids(request)[:1]
+
+    result = abstain_result(
+        request,
+        reason_code=REASON_EVIDENCE_INSUFFICIENT,
+        contradicting_evidence_ids=contradicting,
+    )
+
+    result.validate()
+    assert result.contradicting_evidence_ids == contradicting
+    assert result.supporting_evidence_ids == ()
+
+
+def test_a_reason_code_outside_the_closed_vocabulary_is_refused() -> None:
+    """An unrecognised code would reach fusion as an unhandled branch."""
+    request = _requests("query-p1-12-kis")[0]
+
+    with pytest.raises(InterfaceLockError, match="unknown verifier reason_code"):
+        abstain_result(request, reason_code="MADE_UP_REASON")
+
+    with pytest.raises(InterfaceLockError, match="unknown verifier reason_code"):
+        unavailable_result(request, reason_code="MADE_UP_REASON")
+
+
+def test_the_reason_vocabulary_is_exactly_the_seven_documented_codes() -> None:
+    assert VERIFIER_REASON_CODE_ORDER == (
+        "OK",
+        "NO_EVIDENCE",
+        "EVIDENCE_INSUFFICIENT",
+        "CAPABILITY_UNAVAILABLE",
+        "VERIFIER_NOT_REGISTERED",
+        "BOUND_EXHAUSTED",
+        "CONTRADICTORY_EVIDENCE",
+    )
+    assert VERIFIER_REASON_CODES == set(VERIFIER_REASON_CODE_ORDER)
