@@ -38,7 +38,13 @@ from backend.aic.keyframes import (
 )
 from backend.aic.provenance import DECODE_LEDGER, FRAME_DECODED, FRAME_MAPPED
 from backend.aic.scoring import KISAnswer, QAAnswer, TrakeAnswer
-from backend.aic.service import AicSearchService, TranslationUnavailable, official_corpus_dir
+from backend.aic.service import (
+    AicSearchService,
+    TranslationUnavailable,
+    configured_default_arms,
+    configured_media_info_dir,
+    official_corpus_dir,
+)
 from backend.aic.snapshot import matches_identity, snapshot_id
 from backend.aic.submission import (
     export_answers_aic_official,
@@ -110,7 +116,10 @@ def get_service() -> AicSearchService:
     if _service is None:
         with _service_lock:
             if _service is None:
-                _service = AicSearchService()
+                _service = AicSearchService(
+                    arms=configured_default_arms(),
+                    media_dir=configured_media_info_dir(),
+                )
     return _service
 
 
