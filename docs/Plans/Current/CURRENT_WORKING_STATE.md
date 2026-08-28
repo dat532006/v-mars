@@ -16,10 +16,10 @@ STABLE_BRANCH=develop
 ACTIVE_DEVELOPMENT_BRANCH=phase2-plus
 NORMAL_WORKDIR=C:/Users/Admin/Code/AI Challenge
 PHASE2_PLUS_BASE=303ef056a5aa8b1b74074a9ec059a238b8b4327a
-CURRENT_OWNER_MACHINE=32GB
-CURRENT_PHASE=PHASE_3_TECHNICAL_IMPLEMENTATION_COMPLETE
-CURRENT_BATCH=H0
-CURRENT_TASK=T3.10 / HUMAN_GATE
+CURRENT_OWNER_MACHINE=24GB
+CURRENT_PHASE=PHASE_3_PROMOTED_H1_RELEASED
+CURRENT_BATCH=H1
+CURRENT_TASK=TVF.1
 ```
 
 `develop` là nhánh ổn định, chỉ để đối chiếu. **Mọi công việc Phase 2 trở đi
@@ -43,12 +43,15 @@ PHASE2B_5_INTERFACE_LOCK=PASS
 PHASE2B_5_INTERFACE_VERSION=search-v2-interface-lock-v1
 PHASE2B_5_INTERFACE_SCHEMA_VERSION=1
 PHASE3_PLUS_DETAILED_PLAN=COMPLETE
+Phase3=GO
 DURABLE_AUTHORITY_ARCHIVE=DONE
 RECOVERY=881/881
 MODEL_IDENTITY=21/21
 CI_AT_PHASE2_PLUS_BASE=GREEN
 CI_JOBS=5/5
-LOCAL_FULL_TEST=1719 passed, 3 skipped, 407 subtests passed
+LOCAL_FULL_TEST=1790 passed, 3 skipped, 408 subtests passed
+LOCAL_FULL_TEST_EXIT_CODE=0
+LOCAL_FULL_TEST_NOTE=sau promotion Phase 3; 1719/407 là mốc cũ tại Interface Lock
 ```
 
 - Semantic replay của Phase 2B đã `PASS` và đã qua independent review.
@@ -82,19 +85,23 @@ Chi tiết và lý do:
 ```text
 PHASE3_IMPLEMENTATION_STARTED=true
 PHASE3_AUTHORIZED=true
-CURRENT_OWNER_MACHINE=32GB
-CURRENT_BATCH=H0
-CURRENT_TASK=T3.10 / HUMAN_GATE
+CURRENT_OWNER_MACHINE=24GB
+CURRENT_BATCH=H1
+CURRENT_TASK=TVF.1
 T3_1_TO_T3_10_TECHNICAL_STATUS=COMPLETE
 X6_STATUS=VALID
-PHASE3_IMPLEMENTATION_STATUS=TECHNICALLY_COMPLETE
-T3_10_STATUS=TECHNICALLY_COMPLETE_AWAITING_HUMAN_DECISION
-PHASE3_PROMOTION_DECISION=PENDING_HUMAN_DECISION
-PHASE3_STATUS=AWAITING_HUMAN_DECISION
+PHASE3_IMPLEMENTATION_STATUS=COMPLETE
+T3_10_STATUS=PASS
+PHASE3_PROMOTION_DECISION=APPROVED
+PHASE3_STATUS=GO
 HUMAN_DECISION_REQUIRED=true
-HUMAN_DECISION_PRESENT=false
-HANDOFF_24GB_RELEASED=false
-H1_READY=false
+HUMAN_DECISION_PRESENT=true
+PHASE3_SELECTED_MAX_VIDEOS=50
+PHASE3_SELECTED_FUSION=S2_normalized_soft_coverage
+HANDOFF_24GB_RELEASED=true
+H1_READY=true
+PHASE4_IMPLEMENTATION_STARTED=false
+NEXT_ACTION=24GB_RECEIVE_H1_AND_IMPLEMENT_TVF1
 ```
 
 `Phase 2B.5 Interface Lock` đã `PASS`: contract cross-phase được đóng băng ở
@@ -126,16 +133,36 @@ Chi tiết:
 ## Bước tiếp theo
 
 ```text
-NEXT_ACTION=HUMAN_REVIEW_PHASE3_CALIBRATION_AND_PROMOTION
-NEXT_TASK_TITLE=Human review Phase 3 calibration and promotion
-NEXT_TASK_OWNER=HUMAN_DECISION_MAKER
-NEXT_TASK_BATCH=H0_GATE
+NEXT_ACTION=24GB_RECEIVE_H1_AND_IMPLEMENT_TVF1
+NEXT_TASK_TITLE=Dựng VerifierRequestV1 từ LocalizationBundleV1
+NEXT_TASK_OWNER=24GB
+NEXT_TASK_BATCH=H1
 ```
 
 Implementation Phase 3 chỉ tiêu thụ `RetrievalBundleV1` đã validate, giữ
 lineage, dùng RRF theo rank, phát bundle bounded và không thay production
-ordering. X6 có 12 canonical record cho q12/q16/q17/q22. T3.8 đề xuất kỹ thuật
-`max_videos=50` và S2 nhưng chưa áp dụng; default vẫn `max_videos=5` + S1.
+ordering. X6 có 12 canonical record cho q12/q16/q17/q22.
+
+Người quyết định đã chốt đề xuất T3.8 ngày 2026-08-28 và cấu hình **đã áp
+dụng**:
+
+```text
+PHASE3_SELECTED_MAX_VIDEOS=50
+PHASE3_SELECTED_FUSION=S2_normalized_soft_coverage
+CONFIG_SEAM=backend/aic/search_v2/aggregation.py (DEFAULT_MAX_VIDEOS, DEFAULT_FUSION_STRATEGY)
+X6_REGENERATED=true
+X6_SHA256=f76da431374682776bad5459c1288f8c75de6249fc794ec0b9280f14116e72a4
+```
+
+`DEFAULT_MAX_VIDEOS` là hằng số **của riêng Phase 3**. Trước đây Phase 3 thừa
+kế `bounds.max_videos` từ `max_videos_for_refinement` của Phase 2A — nhưng con
+số đó là ngân sách chấm điểm trong-video của Phase 5, không phải độ rộng phễu
+của Phase 3. Locked profile Phase 2A **không bị sửa**.
+
+Hệ quả downstream đã biết: master plan dẫn xuất Phase 4
+`max_hypotheses = max_videos × beam_width` và Phase 5 target
+`≤ max_videos × max_clues_per_video`. Với bound 50 thì hai con số đó **phải
+được T4.7 / T5.x hiệu chỉnh riêng**, không được thừa kế ngầm.
 
 Đặc tả: §9 của master plan. Trạng thái vận hành chi tiết nằm trong
 [Draft PR #66](https://github.com/dat532006/v-mars/pull/66).
@@ -145,18 +172,24 @@ ordering. X6 có 12 canonical record cho q12/q16/q17/q22. T3.8 đề xuất kỹ
 ## Ai đang giữ quyền làm việc
 
 ```text
-CURRENT_OWNER_MACHINE=32GB
+CURRENT_OWNER_MACHINE=24GB
 PARALLEL_WRITERS_ALLOWED=false
-HANDOFF_STATUS=WAITING_FOR_ASSIGNED_CHECKPOINT
-HANDOFF_24GB_RELEASED=false
-FIRST_HANDOFF_CHECKPOINT=H1
+HANDOFF_STATUS=H1_RELEASED
+HANDOFF_24GB_RELEASED=true
+COMPLETED_HANDOFF_CHECKPOINT=H1
 FIRST_24GB_TASK_ID=TVF.1
+H1_RECEIVER_BATCH=TVF.1,TVF.2,TVF.3,TVF.4,TVF.5,TVF.6,T7.0
+NEXT_HANDOFF=H2
+NEXT_OWNER_MACHINE=32GB
 ```
 
-Máy 32 GB vẫn giữ quyền ghi/push `phase2-plus` tại gate cuối batch **H0**.
-Máy 24 GB **chưa** được bàn giao. H1 chỉ có thể được xem xét sau quyết định
-promotion rõ ràng của người, bound/fusion được chốt, X6 được phát lại nếu cần,
-và full gate xanh; việc đầu tiên khi đó mới là `TVF.1`.
+Checkpoint **H1 đã mở**: máy 24 GB hiện là chủ `phase2-plus`, máy 32 GB **đã
+dừng ghi**. `LAST_HANDOFF_SHA` chính xác nằm ở khối đầu
+[Draft PR #66](https://github.com/dat532006/v-mars/pull/66) — máy 24 GB phải
+`git rev-parse HEAD` và đối chiếu đúng SHA đó trước khi code.
+
+24 GB giữ branch cho **cả batch H1** (`TVF.1…TVF.6 + T7.0`), không trả lại sau
+TVF.1. Branch chỉ quay về 32 GB tại **H2**, và chỉ khi đó `T4.1` mới mở.
 
 Lịch bàn giao đầy đủ (H1–H6): §22 của master plan. Quy trình:
 [`docs/Handoff/24GB/README.md`](../../Handoff/24GB/README.md).

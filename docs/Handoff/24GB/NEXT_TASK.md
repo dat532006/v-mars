@@ -1,27 +1,44 @@
 # NEXT TASK — máy 24 GB
 
 ```text
-HANDOFF_STATUS=WAITING_FOR_ASSIGNED_CHECKPOINT
-REQUIRED_HANDOFF_CHECKPOINT=H1
-HANDOFF_24GB_RELEASED=false
-CURRENT_OWNER_MACHINE=32GB
+HANDOFF_STATUS=H1_RELEASED
+COMPLETED_HANDOFF_CHECKPOINT=H1
+HANDOFF_24GB_RELEASED=true
+CURRENT_OWNER_MACHINE=24GB
+CURRENT_BATCH=H1
+CURRENT_TASK=TVF.1
 ACTIVE_BRANCH=phase2-plus
 PARALLEL_WRITERS_ALLOWED=false
 INTERFACE_LOCK_STATUS=PASS
 INTERFACE_VERSION=search-v2-interface-lock-v1
 PHASE3_PLUS_DETAILED_PLAN=COMPLETE
+PHASE3_STATUS=GO
+PHASE3_SELECTED_MAX_VIDEOS=50
+PHASE3_SELECTED_FUSION=S2_normalized_soft_coverage
 FIRST_24GB_TASK_ID=TVF.1
+H1_RECEIVER_BATCH=TVF.1,TVF.2,TVF.3,TVF.4,TVF.5,TVF.6,T7.0
+NEXT_HANDOFF=H2
+NEXT_OWNER_MACHINE=32GB
 FUTURE_OWNER_TASKS=TVF.1,TVF.2,TVF.3,TVF.4,TVF.5,TVF.6,T7.0,X1,T7.1,T7.2,T7.3,T7.4,T8A.1,T8A.2,T8A.3,T8A.4,T8B.1,T8B.2,T8B.3,T8B.4
 DEFERRED_TASKS=T7.5
+T4_1_IMPLEMENTED=false
+TVF_1_IMPLEMENTED=false
 ```
 
-## Hiện tại: vẫn chờ — nhưng đã có việc được đặt tên
+## Hiện tại: tới lượt bạn
 
-Kế hoạch Phase 3+ **đã xong**, làn 24 GB **đã được chia**, nhưng quyền ghi
-`phase2-plus` **chưa** chuyển giao. Máy 32 GB đang chạy batch **H0**
-(`T3.1…T3.10 + X6`).
+Batch **H0 đã xong** (`T3.1…T3.10 + X6`), Phase 3 đã `GO` sau quyết định của
+người ngày 2026-08-28 (`max_videos=50`, fusion `S2 normalized_soft_coverage`).
+Checkpoint **H1 đã mở**: máy 32 GB **đã dừng ghi**, máy 24 GB là chủ
+`phase2-plus`.
 
-Chưa bắt đầu code. Đọc để biết mình sắp nhận gì.
+`LAST_HANDOFF_SHA` chính xác nằm ở khối đầu
+[Draft PR #66](https://github.com/dat532006/v-mars/pull/66). Đối chiếu SHA đó
+trước khi viết dòng code đầu tiên.
+
+Bạn giữ branch cho **cả batch H1**, không trả lại sau `TVF.1`. Branch chỉ quay
+về 32 GB tại **H2**, sau khi `TVF.1…TVF.6 + T7.0` xanh. **Không implement
+Phase 4** — `T4.1` là việc của 32 GB sau H2.
 
 ## Việc của bạn: 21 task
 
@@ -79,11 +96,12 @@ tại — và lý do nó **tuyệt đối không được** ghi đè artifact c�
 2. Runtime GO tại 5090a74...               <- true
 3. Phase 2B.5 Interface Lock               <- PASS
 4. Phase 3+ detailed plan + chia làn       <- COMPLETE
-5. Máy 32 GB hoàn tất batch H0             <- ĐANG CHẠY
-6. Checkpoint H1 → bàn giao                <- chưa
+5. Máy 32 GB hoàn tất batch H0             <- COMPLETE
+6. Phase 3 promotion do người ký           <- APPROVED (50 / S2)
+7. Checkpoint H1 → bàn giao                <- RELEASED
 ```
 
-## Khi được bàn giao thì làm gì
+## Nhận branch: làm đúng các bước này
 
 ```bash
 git fetch origin

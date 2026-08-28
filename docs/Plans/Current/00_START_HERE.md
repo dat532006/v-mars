@@ -5,30 +5,35 @@ Bạn là một agent/người vừa vào dự án AIC Search V2. Đọc file n�
 ```text
 ACTIVE_BRANCH=phase2-plus
 STABLE_BRANCH=develop
-CURRENT_PHASE=PHASE_3_TECHNICAL_IMPLEMENTATION_COMPLETE
-CURRENT_OWNER_MACHINE=32GB
-CURRENT_BATCH=H0
-CURRENT_TASK=T3.10 / HUMAN_GATE
+CURRENT_PHASE=PHASE_3_PROMOTED_H1_RELEASED
+CURRENT_OWNER_MACHINE=24GB
+CURRENT_BATCH=H1
+CURRENT_TASK=TVF.1
 T3_1_TO_T3_10_TECHNICAL_STATUS=COMPLETE
 X6_STATUS=VALID
-PHASE3_IMPLEMENTATION_STATUS=TECHNICALLY_COMPLETE
+PHASE3_IMPLEMENTATION_STATUS=COMPLETE
 PHASE2B_RUNTIME_GO=true
 PHASE2B_5_INTERFACE_LOCK=PASS
 PHASE2B_5_INTERFACE_VERSION=search-v2-interface-lock-v1
 PHASE3_PLUS_DETAILED_PLAN=COMPLETE
 PHASE3_AUTHORIZED=true
 PHASE3_IMPLEMENTATION_STARTED=true
-HANDOFF_24GB_RELEASED=false
-PHASE3_PROMOTION_DECISION=PENDING_HUMAN_DECISION
-PHASE3_STATUS=AWAITING_HUMAN_DECISION
+HANDOFF_24GB_RELEASED=true
+PHASE3_PROMOTION_DECISION=APPROVED
+PHASE3_STATUS=GO
 HUMAN_DECISION_REQUIRED=true
-HUMAN_DECISION_PRESENT=false
-T3_10_STATUS=TECHNICALLY_COMPLETE_AWAITING_HUMAN_DECISION
-H1_READY=false
+HUMAN_DECISION_PRESENT=true
+PHASE3_SELECTED_MAX_VIDEOS=50
+PHASE3_SELECTED_FUSION=S2_normalized_soft_coverage
+T3_10_STATUS=PASS
+H1_READY=true
+PHASE4_IMPLEMENTATION_STARTED=false
+TVF_1_IMPLEMENTED=false
+T4_1_IMPLEMENTED=false
 PARALLEL_WRITERS_ALLOWED=false
 DO_NOT_CREATE_PHASE_BRANCHES=true
 DO_NOT_READ_ALL_HISTORICAL_REPORTS_FIRST=true
-NEXT_ACTION=HUMAN_REVIEW_PHASE3_CALIBRATION_AND_PROMOTION
+NEXT_ACTION=24GB_RECEIVE_H1_AND_IMPLEMENT_TVF1
 ```
 
 ## Đọc theo đúng thứ tự này
@@ -59,13 +64,15 @@ chứ không thò tay vào internal state của Phase 2B.
 ## Việc tiếp theo, một dòng
 
 ```text
-HUMAN_REVIEW_PHASE3_CALIBRATION_AND_PROMOTION   (32GB giữ quyền, H1 chưa mở)
+24GB_RECEIVE_H1_AND_IMPLEMENT_TVF1   (24GB giữ quyền ghi, 32GB đã dừng)
 ```
 
-T3.1…T3.10 và X6 đã hoàn tất về mặt kỹ thuật. Calibration đo 25 live retrieval
-bundle và 300 aggregation run, nhưng không có ground truth per-query. Đề xuất
-`max_videos=50` + S2 **chưa được áp dụng**. Không tự ký `GO`; không mở H1,
-TVF.1 hay T4.1 khi chưa có quyết định rõ ràng của người.
+Phase 3 đã `GO`. Người quyết định chọn `max_videos=50` + `S2
+normalized_soft_coverage` ngày 2026-08-28; cấu hình **đã được áp dụng** vào
+`backend/aic/search_v2/aggregation.py` và X6 đã phát lại. Máy 24 GB nhận branch
+tại checkpoint H1 và làm `TVF.1` trước. **Phase 4 chưa bắt đầu** — `T4.1` chỉ mở
+sau H2, tức sau khi `TVF.1…TVF.6 + T7.0` xanh. Quy trình nhận branch:
+[`docs/Handoff/24GB/NEXT_TASK.md`](../../Handoff/24GB/NEXT_TASK.md).
 
 ## Đừng làm những việc sau
 
