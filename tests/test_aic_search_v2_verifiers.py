@@ -8,8 +8,9 @@ them slow without making them stricter.
 
 from __future__ import annotations
 
+import ast
 import json
-from dataclasses import replace
+from dataclasses import FrozenInstanceError, replace
 from pathlib import Path
 
 import pytest
@@ -29,6 +30,8 @@ from backend.aic.search_v2.verifiers.framework import (
     REQUEST_SKIP_NO_CLUE_IDENTITY,
     VERIFIER_NOT_REGISTERED,
     VerifierRegistry,
+    abstain_result,
+    build_context,
     build_verifier_requests,
     build_verifier_requests_with_skips,
     select,
@@ -343,3 +346,136 @@ def test_the_registry_refuses_an_unknown_or_duplicate_verifier_type() -> None:
 
     with pytest.raises(InterfaceLockError, match="already registered"):
         registry.register("count", object())
+
+
+# ---------------------------------------------------------------------------
+# TVF.3 -- bounded, read-only access to one request's evidence and frames
+# ---------------------------------------------------------------------------
+
+VERIFIER_PACKAGE_DIR = (
+    Path(__file__).resolve().parents[1] / "backend" / "aic" / "search_v2" / "verifiers"
+)
+
+#: A verifier judges only what travelled inside its request.  Reaching the
+#: service or the corpus directly would make it unreplayable from a stored
+#: bundle, and reading a file would make its verdict depend on the machine it
+#: ran on rather than on the evidence.
+FORBIDDEN_IMPORT_PREFIXES = (
+    "backend.aic.service",
+    "backend.api",
+    "backend.aic.ocr",
+    "backend.aic.corpus",
+    "torch",
+    "numpy",
+)
+FORBIDDEN_CALL_NAMES = frozenset({"open", "eval", "exec", "compile"})
+FORBIDDEN_ATTRIBUTE_CALLS = frozenset({"read_text", "read_bytes", "open", "iterdir", "glob"})
+
+
+def _verifier_sources() -> list[Path]:
+    sources = sorted(VERIFIER_PACKAGE_DIR.glob("*.py"))
+    assert sources, "the verifiers package must contain at least one module"
+    return sources
+
+
+def _imported_modules(tree: ast.AST) -> set[str]:
+    modules: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            modules.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            modules.add(node.module)
+    return modules
+
+
+@pytest.mark.parametrize("source", _verifier_sources(), ids=lambda path: path.name)
+def test_no_verifier_module_reaches_the_service_corpus_or_filesystem(source: Path) -> None:
+    """A static scan, because an import that only fires at runtime still counts.
+
+    The concrete DetectionStore is injected rather than imported for exactly
+    this reason: it lives behind a Protocol here, so the store can read files
+    while no verifier module ever does.
+    """
+    tree = ast.parse(source.read_text(encoding="utf-8"), filename=str(source))
+
+    for module in _imported_modules(tree):
+        assert not module.startswith(FORBIDDEN_IMPORT_PREFIXES), f"{source.name} imports {module}"
+
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if isinstance(func, ast.Name):
+            assert func.id not in FORBIDDEN_CALL_NAMES, f"{source.name} calls {func.id}()"
+        elif isinstance(func, ast.Attribute):
+            assert func.attr not in FORBIDDEN_ATTRIBUTE_CALLS, f"{source.name} calls .{func.attr}()"
+
+
+def test_the_context_indexes_exactly_what_the_request_carries() -> None:
+    request = _requests("query-p1-12-kis")[0]
+
+    context = build_context(request)
+
+    assert set(context.evidence_by_id) == {item.evidence_id for item in request.evidence}
+    assert set(context.clue_by_id) == {clue.clue_id for clue in request.clues}
+    assert context.frames == request.frames
+    assert context.bounds == request.bounds
+    assert context.detections is None
+
+
+def test_the_context_cannot_be_mutated_by_the_verifier_it_is_handed_to() -> None:
+    """A verifier must not be able to edit the evidence it was asked to judge."""
+    request = _requests("query-p1-12-kis")[0]
+    context = build_context(request)
+    evidence_id = next(iter(context.evidence_by_id))
+
+    with pytest.raises(TypeError):
+        context.evidence_by_id["forged"] = context.evidence_by_id[evidence_id]
+
+    with pytest.raises(TypeError):
+        del context.clue_by_id[next(iter(context.clue_by_id))]
+
+    with pytest.raises(FrozenInstanceError):
+        context.bounds = None
+
+
+def test_an_unknown_evidence_id_raises_rather_than_returning_a_default() -> None:
+    request = _requests("query-p1-12-kis")[0]
+    context = build_context(request)
+
+    with pytest.raises(KeyError):
+        context.evidence("ev-does-not-exist")
+
+    with pytest.raises(KeyError):
+        context.clue("sem-does-not-exist")
+
+
+def test_a_missing_lookup_becomes_an_abstention_not_a_guess() -> None:
+    """The verifier catches KeyError and abstains; it never invents a value."""
+    request = _requests("query-p1-12-kis")[0]
+    context = build_context(request)
+
+    try:
+        context.evidence("ev-does-not-exist")
+    except KeyError:
+        result = abstain_result(request, reason_code="NO_EVIDENCE")
+
+    result.validate()
+    assert result.verdict == "abstain"
+    assert result.status == "partial"
+    assert result.confidence == 0.0
+    assert result.supporting_evidence_ids == ()
+
+
+def test_an_injected_detection_store_is_reachable_without_being_imported() -> None:
+    class _StubDetections:
+        def get(self, video_id: str, n: int) -> tuple[object, ...]:
+            return ()
+
+    request = _requests("query-p1-12-kis")[0]
+    store = _StubDetections()
+
+    context = build_context(request, detections=store)
+
+    assert context.detections is store
+    assert context.detections.get("L01_V001", 7) == ()

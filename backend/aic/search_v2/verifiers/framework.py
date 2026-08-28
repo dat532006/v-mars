@@ -20,14 +20,17 @@ rather than an optional one.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from types import MappingProxyType
+from typing import Any, Protocol
 
 from backend.aic.search_v2.capability_intents import CapabilityIntentEnvelopeV1
 from backend.aic.search_v2.interfaces import (
     INTERFACE_SCHEMA_VERSION,
     INTERFACE_VERSION,
     STATUS_PARTIAL,
+    VERDICT_ABSTAIN,
     VERDICT_UNAVAILABLE,
     VERIFIER_TYPE_ORDER,
     VERIFIER_TYPES,
@@ -37,6 +40,7 @@ from backend.aic.search_v2.interfaces import (
     LocalizationBundleV1,
     LocalizationRecordV1,
     OfficialFrameRefV1,
+    ResourceBoundsV1,
     RetrievalBundleV1,
     VerifierRequestV1,
     VerifierResultV1,
@@ -369,9 +373,117 @@ def unavailable_result(
     return result
 
 
+# ---------------------------------------------------------------------------
+# TVF.3 -- bounded, read-only access to one request's evidence and frames
+# ---------------------------------------------------------------------------
+
+
+class DetectionSource(Protocol):
+    """The only external store a verifier may reach, and it is injected.
+
+    Declared structurally on purpose.  Importing ``backend.aic.detections``
+    here would pull the corpus layer into every verifier and break the package
+    purity contract, so the concrete store is passed in by the caller and this
+    module never names it.
+    """
+
+    def get(self, video_id: str, n: int) -> tuple[Any, ...]:  # pragma: no cover - protocol
+        ...
+
+
+@dataclass(frozen=True)
+class VerifierContext:
+    """Read-only view of exactly one :class:`VerifierRequestV1`.
+
+    Built once per request and never refreshed.  It holds no reference to a
+    service, a corpus or a session: everything a verifier is allowed to see
+    already travelled inside the request, which is what makes a verifier
+    replayable from a stored bundle alone.
+
+    Lookup by an unknown id raises :class:`KeyError` rather than returning a
+    default.  A verifier catches that and abstains; inventing a neutral value
+    would let a missing record read as a present one.
+    """
+
+    evidence_by_id: Mapping[str, EvidenceRecordV1]
+    frames: tuple[OfficialFrameRefV1, ...]
+    clue_by_id: Mapping[str, ClueIdentityV1]
+    bounds: ResourceBoundsV1
+    detections: DetectionSource | None = None
+
+    def evidence(self, evidence_id: str) -> EvidenceRecordV1:
+        return self.evidence_by_id[evidence_id]
+
+    def clue(self, clue_id: str) -> ClueIdentityV1:
+        return self.clue_by_id[clue_id]
+
+
+def build_context(
+    request: VerifierRequestV1,
+    *,
+    detections: DetectionSource | None = None,
+) -> VerifierContext:
+    """Index one request once, behind read-only mappings.
+
+    ``MappingProxyType`` is used rather than a plain ``dict`` so a verifier
+    cannot edit the evidence it was asked to judge, even by accident.
+    """
+    return VerifierContext(
+        evidence_by_id=MappingProxyType({item.evidence_id: item for item in request.evidence}),
+        frames=request.frames,
+        clue_by_id=MappingProxyType({clue.clue_id: clue for clue in request.clues}),
+        bounds=request.bounds,
+        detections=detections,
+    )
+
+
+def abstain_result(
+    request: VerifierRequestV1,
+    *,
+    reason_code: str,
+    verifier_version: str = FRAMEWORK_VERSION,
+    contradicting_evidence_ids: tuple[str, ...] = (),
+) -> VerifierResultV1:
+    """A verdict of ``abstain``: asked, but the evidence does not decide it.
+
+    ``abstain`` is not ``contradicted``.  Abstaining says the evidence is
+    insufficient; contradiction says the evidence actively disagrees. Collapsing
+    them would make fusion penalise a correct video for a question nobody could
+    answer, so the two stay distinct all the way to the verdict.
+
+    ``confidence`` is 0.0 because an abstention asserts nothing.
+    ``contradicting_evidence_ids`` is still carried when the caller has some:
+    accuracy-first keeps contradictions rather than discarding them.
+    """
+    result = VerifierResultV1(
+        schema_version=INTERFACE_SCHEMA_VERSION,
+        interface_version=INTERFACE_VERSION,
+        request_id=request.request_id,
+        verifier_type=request.verifier_type,
+        verifier_version=verifier_version,
+        query=request.query,
+        video_id=request.video_id,
+        clue_ids=tuple(clue.clue_id for clue in request.clues),
+        verdict=VERDICT_ABSTAIN,
+        status=STATUS_PARTIAL,
+        reason_code=reason_code,
+        confidence=0.0,
+        supporting_evidence_ids=(),
+        contradicting_evidence_ids=contradicting_evidence_ids,
+        frames=request.frames,
+        payload={},
+    )
+    result.validate()
+    return result
+
+
 __all__ = [
     "FRAMEWORK_VERSION",
     "INTENT_TO_VERIFIER",
+    "DetectionSource",
+    "VerifierContext",
+    "abstain_result",
+    "build_context",
     "REQUEST_SKIP_NO_CLUE_IDENTITY",
     "REQUEST_SKIP_REASONS",
     "REQUEST_SKIP_REASON_ORDER",
