@@ -53,6 +53,26 @@ UNORDERED_TEMPORAL_ROLES = frozenset({"none", "context"})
 ORDER_WEIGHT_EXPONENTS = {"neutral": 0, "linear": 1, "quadratic": 2}
 ORDER_WEIGHTS = tuple(ORDER_WEIGHT_EXPONENTS)
 
+#: Phase 4 configuration seam.  T4.3 and T4.4 deliberately shipped with no
+#: default at all, because a budget nobody measured is a budget nobody approved.
+#: T4.7 measured the full 36-configuration grid over 25 queries and a human
+#: selected these three values on 2026-08-28, so they are recorded here as the
+#: promoted configuration rather than left implicit.
+#:
+#: ``neutral`` is the human-selected order weight because the shaped weights
+#: multiply ``evidence_term`` by exactly zero on a fully order-violating
+#: hypothesis.  For the 9 of 25 queries with two or more ordered clues and no
+#: unordered clue nothing survives that multiplication, which is a hard filter
+#: wearing a soft constraint's clothes.  See the T4.7 calibration report.
+#:
+#: These are the values the top-level entrypoint falls back to.  The beam itself
+#: still refuses to run without explicit budgets, so no inner code path can
+#: acquire a silent default.
+PHASE4_SELECTED_BEAM_WIDTH = 2
+PHASE4_SELECTED_MAX_FRAMES_PER_STEP = 2
+PHASE4_SELECTED_ORDER_WEIGHT = "neutral"
+PHASE4_CONFIG_VERSION = "phase4-config-v1"
+
 STOP_REASON_NO_HYPOTHESIS = "PHASE4_NO_HYPOTHESIS"
 STOP_REASON_BOUND_TRUNCATED = "PHASE4_HYPOTHESIS_BOUND_TRUNCATED"
 
@@ -431,18 +451,26 @@ def build_temporal_bundle(
     aggregation: AggregationBundleV1,
     evidence: Iterable[EvidenceRecordV1],
     *,
-    beam_width: int,
-    max_frames_per_step: int,
-    order_weight: str,
+    beam_width: int | None = None,
+    max_frames_per_step: int | None = None,
+    order_weight: str | None = None,
     clues: Sequence[ClueIdentityV1] | None = None,
 ) -> TemporalBundleV1:
     """Run the complete bounded Phase 4 pipeline for one aggregation bundle.
 
-    ``beam_width``, ``max_frames_per_step`` and ``order_weight`` are mandatory
-    keyword arguments with no module-level default: T4.7 measures them and a
-    human selects them, so a silent production default would be a budget nobody
-    approved.
+    Omitting a budget selects the promoted Phase 4 configuration recorded in
+    ``PHASE4_SELECTED_*``, which a human chose from the T4.7 measurements.  It
+    is a named, versioned, testable value rather than a number invented at the
+    call site.  Callers may still pass any of the three explicitly, which is how
+    the calibration sweep drives the whole grid.
     """
+
+    if beam_width is None:
+        beam_width = PHASE4_SELECTED_BEAM_WIDTH
+    if max_frames_per_step is None:
+        max_frames_per_step = PHASE4_SELECTED_MAX_FRAMES_PER_STEP
+    if order_weight is None:
+        order_weight = PHASE4_SELECTED_ORDER_WEIGHT
 
     aggregation.validate()
     if aggregation.schema_version != INTERFACE_SCHEMA_VERSION:
@@ -538,6 +566,7 @@ def build_temporal_bundle(
             "max_frames_per_step": max_frames_per_step,
             "order_weight": order_weight,
             "temporal_version": TEMPORAL_VERSION,
+            "config_version": PHASE4_CONFIG_VERSION,
         },
     )
     bundle.validate()
@@ -547,6 +576,10 @@ def build_temporal_bundle(
 __all__ = [
     "CLUES_EXTENSION_KEY",
     "ORDERED_TEMPORAL_ROLE",
+    "PHASE4_CONFIG_VERSION",
+    "PHASE4_SELECTED_BEAM_WIDTH",
+    "PHASE4_SELECTED_MAX_FRAMES_PER_STEP",
+    "PHASE4_SELECTED_ORDER_WEIGHT",
     "ORDER_WEIGHTS",
     "ORDER_WEIGHT_EXPONENTS",
     "STOP_REASON_BOUND_TRUNCATED",

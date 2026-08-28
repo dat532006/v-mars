@@ -41,6 +41,10 @@ from backend.aic.search_v2.runtime import (
 )
 from backend.aic.search_v2.temporal import (
     ORDER_WEIGHTS,
+    PHASE4_CONFIG_VERSION,
+    PHASE4_SELECTED_BEAM_WIDTH,
+    PHASE4_SELECTED_MAX_FRAMES_PER_STEP,
+    PHASE4_SELECTED_ORDER_WEIGHT,
     TEMPORAL_PRODUCER,
     TEMPORAL_VERSION,
     OrderedClueModel,
@@ -283,16 +287,35 @@ def test_g42_unknown_temporal_role_is_refused_not_guessed() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_g43_budget_parameters_have_no_hidden_default() -> None:
-    source = _retrieval(Q16)
-    aggregation = aggregate_retrieval_bundle(source)
+def test_g43_budget_parameters_have_no_silent_default() -> None:
+    """Omitting a budget selects the recorded human decision, never a guess."""
 
+    source = _retrieval(Q16, visual_runner=_plan_runner(TEMPORAL_PLAN))
+    aggregation = aggregate_retrieval_bundle(source)
+    model = build_ordered_clue_model(source.clues)
+    evidence_by_id = {item.evidence_id: item for item in source.evidence}
+
+    # The beam itself still refuses to run without explicit budgets, so no inner
+    # code path can acquire a default the human never approved.
     with pytest.raises(TypeError):
-        build_temporal_bundle(aggregation, source.evidence)  # type: ignore[call-arg]
-    with pytest.raises(TypeError):
-        build_temporal_bundle(  # type: ignore[call-arg]
-            aggregation, source.evidence, beam_width=1, order_weight="neutral"
+        generate_video_hypotheses(  # type: ignore[call-arg]
+            aggregation.videos[0], model, evidence_by_id, order_weight="neutral"
         )
+
+    # The entrypoint resolves to the promoted configuration, and to nothing else.
+    implicit = build_temporal_bundle(aggregation, source.evidence)
+    explicit = build_temporal_bundle(
+        aggregation,
+        source.evidence,
+        beam_width=PHASE4_SELECTED_BEAM_WIDTH,
+        max_frames_per_step=PHASE4_SELECTED_MAX_FRAMES_PER_STEP,
+        order_weight=PHASE4_SELECTED_ORDER_WEIGHT,
+    )
+    assert implicit.canonical_bytes() == explicit.canonical_bytes()
+    assert implicit.extensions["beam_width"] == PHASE4_SELECTED_BEAM_WIDTH
+    assert implicit.extensions["max_frames_per_step"] == PHASE4_SELECTED_MAX_FRAMES_PER_STEP
+    assert implicit.extensions["order_weight"] == PHASE4_SELECTED_ORDER_WEIGHT
+
     with pytest.raises(TemporalError, match="beam_width"):
         build_temporal_bundle(
             aggregation,
@@ -301,6 +324,36 @@ def test_g43_budget_parameters_have_no_hidden_default() -> None:
             max_frames_per_step=1,
             order_weight="neutral",
         )
+
+
+def test_g43_promoted_configuration_matches_the_human_decision() -> None:
+    """The seam records exactly what the human selected from T4.7, nothing else."""
+
+    assert PHASE4_SELECTED_BEAM_WIDTH == 2
+    assert PHASE4_SELECTED_MAX_FRAMES_PER_STEP == 2
+    assert PHASE4_SELECTED_ORDER_WEIGHT == "neutral"
+    assert PHASE4_SELECTED_ORDER_WEIGHT in ORDER_WEIGHTS
+    assert PHASE4_CONFIG_VERSION == "phase4-config-v1"
+
+    # Every selected value must be one the T4.7 grid actually measured.
+    assert PHASE4_SELECTED_BEAM_WIDTH in (1, 2, 4, 8)
+    assert PHASE4_SELECTED_MAX_FRAMES_PER_STEP in (1, 2, 4)
+
+    # max_frames_per_step must exceed 1, or beam_width would be inert.
+    assert PHASE4_SELECTED_MAX_FRAMES_PER_STEP > 1
+
+    bundle, _ = _phase4(
+        Q16,
+        beam_width=PHASE4_SELECTED_BEAM_WIDTH,
+        max_frames_per_step=PHASE4_SELECTED_MAX_FRAMES_PER_STEP,
+        order_weight=PHASE4_SELECTED_ORDER_WEIGHT,
+        plan=TEMPORAL_PLAN,
+    )
+    assert bundle.extensions["config_version"] == PHASE4_CONFIG_VERSION
+    assert bundle.bounds.max_hypotheses == DEFAULT_MAX_VIDEOS * PHASE4_SELECTED_BEAM_WIDTH
+    # The promoted weight is the neutral one, so ranking stays evidence-driven.
+    for hypothesis in bundle.hypotheses:
+        assert hypothesis.extensions["order_weight_multiplier"] == 1.0
 
 
 @pytest.mark.parametrize("beam_width", [1, 2, 4])

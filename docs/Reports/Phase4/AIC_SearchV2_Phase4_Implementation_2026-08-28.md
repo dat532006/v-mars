@@ -6,20 +6,23 @@
 
 ```text
 PHASE4_TECHNICAL_IMPLEMENTATION=COMPLETE
-PHASE4_IMPLEMENTATION_STATUS=TECHNICALLY_COMPLETE
+PHASE4_IMPLEMENTATION_STATUS=COMPLETE
 T4_1_STATUS=DONE
 T4_2_STATUS=DONE
 T4_3_STATUS=DONE
 T4_4_STATUS=DONE
 T4_5_STATUS=DONE
 T4_6_STATUS=DONE
-T4_7_STATUS=MEASURED
+T4_7_STATUS=DONE
 T4_8_STATUS=DONE
-T4_9_STATUS=TECHNICALLY_COMPLETE
-PHASE4_PROMOTION_DECISION=PENDING_HUMAN_DECISION
-PHASE4_STATUS=AWAITING_HUMAN_DECISION
+T4_9_STATUS=PASS
+PHASE4_PROMOTION_DECISION=APPROVED
+PHASE4_STATUS=GO
 HUMAN_DECISION_REQUIRED=true
-HUMAN_DECISION_PRESENT=false
+HUMAN_DECISION_PRESENT=true
+PHASE4_SELECTED_BEAM_WIDTH=2
+PHASE4_SELECTED_MAX_FRAMES_PER_STEP=2
+PHASE4_SELECTED_ORDER_WEIGHT=neutral
 PARALLEL_BRANCH=parallel/t4-32gb
 PARALLEL_BASE_SHA=1403d43ea9f2dae059fd9b649639a25c7741e484
 PARALLEL_T4_INTEGRATED=false
@@ -27,8 +30,8 @@ PHASE5_STARTED=false
 ```
 
 Technical completion **không phải** `PHASE4_STATUS=GO`. §1–§7 là bằng chứng kỹ
-thuật. Verdict promotion chỉ có hiệu lực sau §9 — quyết định của người. Báo cáo
-này **không** tự ký `HUMAN_APPROVED` và **không** tự ký `GO`.
+thuật của phần technical. Verdict `GO` chỉ có hiệu lực nhờ §9 — quyết định của
+người ngày 2026-08-28 — chứ **không** do báo cáo tự ký.
 
 ## 1. Nơi Phase 4 sống
 
@@ -127,8 +130,13 @@ G-4.2  CONTEXT_CLUE_EXCLUDED_FROM_ORDER=true  SOURCE_ORDER_PRESERVED=true
 
 ## 4. T4.3 + T4.5 — beam có bound, thứ tự mềm (G-4.3, G-4.5)
 
-`beam_width` và `max_frames_per_step` là **keyword bắt buộc**, không có default
-ở tầng module. Gọi thiếu → `TypeError`; giá trị `0` → `TemporalError`.
+`beam_width` và `max_frames_per_step` **không có default ngầm ở bất kỳ đâu**.
+`generate_video_hypotheses` — beam thật sự — vẫn `TypeError` khi thiếu chúng, kể
+cả sau promotion. Ở entrypoint, bỏ trống nghĩa là chọn cấu hình người đã duyệt ở
+§9, không phải một con số tự nghĩ ra. Giá trị sai (`0`) → `TemporalError`.
+
+*(Trước quyết định ở §9, entrypoint cũng bắt buộc ba tham số này. Việc đổi
+assertion đó được ghi đầy đủ ở §9.)*
 
 Công việc mỗi video ≤ `beam_width × max_frames_per_step × len(ordered)` với
 `len(ordered) ≤ 3` trên toàn bộ fixture.
@@ -160,7 +168,8 @@ Clue không có evidence → vào `missing_clue_ids`, không sinh step giả;
 `order_index` vẫn dense từ 0 trên các step thực có.
 
 ```text
-G-4.3  BOUNDED_HYPOTHESES=true  NO_DEFAULT_BUDGET=true  SOFT_NOT_HARD_ORDER=true  PASS
+G-4.3  BOUNDED_HYPOTHESES=true  NO_SILENT_DEFAULT_BUDGET=true
+       SOFT_NOT_HARD_ORDER=true                                                   PASS
 G-4.5  DISTINCT_FRAME_PER_STEP=true  NO_GAP_CEILING=true                          PASS
 ```
 
@@ -347,27 +356,107 @@ trị nhưng TVF.1 chỉ **sao chép** nó chứ không tính lại. Dù vậy �
 điểm file mà audit overlap của amendment song song **chưa liệt kê**, nên nó phải
 được xử lý có ý thức ở H2 thay vì phát hiện lúc cherry-pick. Xem §10.
 
-## 9. Quyết định thuộc về người
+## 9. Quyết định của người và promotion
 
 `T4.7` đề xuất `beam_width=2`, `max_frames_per_step=2`, `order_weight=neutral`,
-confidence **MEDIUM** (thành phần `order_weight` là HIGH, hai thành phần bound là
-LOW — xem §8 của báo cáo calibration).
-
-Không giá trị nào trong ba giá trị đó được ghi vào code như default sản xuất.
-Người chọn đúng một trong:
+confidence **MEDIUM** (`order_weight` HIGH, hai tham số bound LOW — xem §8 báo
+cáo calibration). Người trả lời:
 
 ```text
-APPROVE_RECOMMENDATION
-APPROVE_CUSTOM beam_width=<1|2|4|8> max_frames_per_step=<1|2|4> order_weight=<neutral|linear|quadratic>
-RETAIN_STRUCTURAL_MINIMUM        (1 / 1 / neutral)
-BLOCK_PHASE4
+HUMAN_DECISION=APPROVE_RECOMMENDATION
+HUMAN_DECISION_DATE=2026-08-28
+PHASE4_SELECTED_BEAM_WIDTH=2
+PHASE4_SELECTED_MAX_FRAMES_PER_STEP=2
+PHASE4_SELECTED_ORDER_WEIGHT=neutral
 ```
 
-```text
-HUMAN_APPROVED=false
-PHASE4_PROMOTION_DECISION=PENDING_HUMAN_DECISION
-PHASE4_STATUS=AWAITING_HUMAN_DECISION
+### Seam đã áp dụng
+
+Ba giá trị được ghi vào **một chỗ duy nhất**, là seam do Phase 4 sở hữu trong
+`backend/aic/search_v2/temporal.py`, theo đúng tiền lệ `DEFAULT_MAX_VIDEOS` của
+Phase 3:
+
+```python
+PHASE4_SELECTED_BEAM_WIDTH = 2
+PHASE4_SELECTED_MAX_FRAMES_PER_STEP = 2
+PHASE4_SELECTED_ORDER_WEIGHT = "neutral"
+PHASE4_CONFIG_VERSION = "phase4-config-v1"
 ```
+
+`build_temporal_bundle` nhận ba tham số này là `None` → giải về hằng số trên.
+Caller vẫn truyền được giá trị tường minh — đó là cách sweep T4.7 chạy cả lưới.
+Bundle phát ra ghi `extensions["config_version"] = "phase4-config-v1"` nên cấu
+hình đã dùng luôn đọc lại được từ artifact.
+
+**Không** đụng Phase 2A profile, Phase 2B runtime, Interface Lock, và không giấu
+giá trị nào vào code không liên quan.
+
+### Một gate assertion đã đổi, và vì sao
+
+`T4.3` yêu cầu `NO_DEFAULT_BUDGET=true`, và trước quyết định của người, test
+`test_g43_budget_parameters_have_no_hidden_default` khẳng định gọi
+`build_temporal_bundle` mà thiếu budget sẽ `TypeError`. Áp dụng seam làm
+assertion đó sai. Nó được thay bằng
+`test_g43_budget_parameters_have_no_silent_default`, giữ đúng bất biến mà điều
+khoản gốc bảo vệ:
+
+- `generate_video_hypotheses` — **beam thật sự** — vẫn `TypeError` khi thiếu
+  budget, nên không code path bên trong nào có thể nhặt được default;
+- entrypoint giải đúng về hằng số đã ghi, chứng minh bằng so sánh
+  `canonical_bytes()` giữa lần gọi ngầm và lần gọi tường minh;
+- giá trị sai (`beam_width=0`) vẫn `TemporalError`.
+
+Thêm `test_g43_promoted_configuration_matches_the_human_decision` khẳng định ba
+hằng số **đúng bằng** giá trị người chọn, và mỗi giá trị **nằm trong lưới T4.7
+đã thật sự đo** — không giá trị nào chưa từng được sweep có thể lọt vào.
+
+Ghi ra ở đây thay vì sửa test lặng lẽ: đây là thay đổi một assertion gate, có
+chủ đích, sau khi điều kiện mà nó bảo vệ đã được thoả.
+
+### Smoke cấu hình đã chọn
+
+Chạy lại sweep chỉ với cấu hình đã chọn, trên đúng 25 bundle của T3.8:
+
+```text
+selected: beam_width=2  max_frames_per_step=2  order_weight=neutral
+runs 25 / configs 1
+
+hyp_total        1700   (khớp bảng §2 báo cáo calibration: 1700)
+hyp_max            99   (khớp: 99)
+r1_in_bound       9/9
+vrank_worst        31   (khớp: 31)
+vrank_mean     10.333   (khớp: 10.333)
+top1 / top5     2 / 6   (khớp: 2 / 6)
+bound truncated     0   (khớp: 0)
+```
+
+Mọi con số tái lập chính xác. Artifact: `runs/phase4_selected/` (untracked).
+
+### Gate sau khi áp dụng
+
+```text
+$ PYTHONUTF8=1 python -m pytest tests/test_aic_*.py tests/test_submission_path_guard.py -q
+1932 passed, 7 skipped, 408 subtests passed in 161.36s
+PYTEST_EXIT=0
+
+$ pytest tests/test_aic_search_v2_temporal.py -q       142 passed
+$ ruff check backend/ scripts/ pipelines/ tests/       All checks passed!
+$ ruff format --check ...                              278 files already formatted
+$ git diff --check                                     exit 0
+```
+
+X6 **không đổi** sau khi áp dụng cấu hình (`sha256 0566a9c1…` giữ nguyên) — đúng
+như mong đợi, vì X6 chỉ chứa record Phase 2B/3/5 chứ không chứa record Phase 4.
+
+```text
+HUMAN_APPROVED=true
+PHASE4_PROMOTION_DECISION=APPROVED
+PHASE4_STATUS=GO
+T4_9_STATUS=PASS
+```
+
+SHA cuối cùng của nhánh được ghi ở comment `[PARALLEL-T4]` trên Draft PR #66 để
+tránh commit tự tham chiếu chính nó.
 
 ## 10. Việc còn lại, không thuộc phiên này
 
