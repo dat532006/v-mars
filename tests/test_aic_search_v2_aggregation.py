@@ -393,6 +393,16 @@ def test_aggregation_bundle_bytes_are_deterministic() -> None:
     assert len(first.videos) <= first.bounds.max_videos
 
 
+def test_calibration_can_override_output_bound_without_mutating_source() -> None:
+    source = _bundle(Q12)
+
+    output = aggregate_retrieval_bundle(source, max_videos=50)
+
+    assert source.bounds.max_videos == 5
+    assert output.bounds.max_videos == 50
+    assert output.source_bundle_digest == source.canonical_digest
+
+
 @pytest.mark.parametrize("query_id", CURRENT_QUERY_IDS)
 def test_all_25_current_year_queries_aggregate_losslessly(query_id: str) -> None:
     source = _bundle(query_id, ocr_runner=_ocr_one_to_many)

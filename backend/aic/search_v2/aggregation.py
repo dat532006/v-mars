@@ -325,12 +325,17 @@ def fuse_video_aggregates(
     return tuple(aggregates)
 
 
-def _aggregation_bounds(source: ResourceBoundsV1, *, truncated: bool) -> ResourceBoundsV1:
+def _aggregation_bounds(
+    source: ResourceBoundsV1,
+    *,
+    max_videos: int,
+    truncated: bool,
+) -> ResourceBoundsV1:
     return ResourceBoundsV1(
         max_unique_candidates=source.max_unique_candidates,
         max_evidence_records=source.max_evidence_records,
         max_evidence_bytes=source.max_evidence_bytes,
-        max_videos=source.max_videos,
+        max_videos=max_videos,
         max_clues_per_video=source.max_clues_per_video,
         max_hypotheses=source.max_hypotheses,
         total_deadline_ms=source.total_deadline_ms,
@@ -355,16 +360,24 @@ def _aggregation_provenance(source: ProvenanceV1) -> ProvenanceV1:
 def build_aggregation_bundle(
     prepared: AggregationInput,
     videos: tuple[VideoAggregateV1, ...],
+    *,
+    max_videos: int | None = None,
 ) -> AggregationBundleV1:
     """Sort, bound, provenance-chain, and validate the Phase 3 output."""
 
     if not prepared.permitted and videos:
         raise AggregationError("raw-authoritative retrieval status cannot aggregate videos")
 
+    if max_videos is None:
+        effective_max_videos = prepared.bundle.bounds.max_videos
+    elif isinstance(max_videos, bool) or not isinstance(max_videos, int) or max_videos < 0:
+        raise AggregationError("max_videos must be an integer greater than or equal to 0")
+    else:
+        effective_max_videos = max_videos
+
     ordered = sorted(videos, key=lambda item: (-item.score, item.video_id))
-    max_videos = prepared.bundle.bounds.max_videos
-    was_cut = len(ordered) > max_videos
-    bounded_videos = tuple(ordered[:max_videos]) if prepared.permitted else ()
+    was_cut = len(ordered) > effective_max_videos
+    bounded_videos = tuple(ordered[:effective_max_videos]) if prepared.permitted else ()
     stop_reasons = list(prepared.bundle.stop_reasons)
     if was_cut and "PHASE3_VIDEO_BOUND_TRUNCATED" not in stop_reasons:
         stop_reasons.append("PHASE3_VIDEO_BOUND_TRUNCATED")
@@ -378,6 +391,7 @@ def build_aggregation_bundle(
         videos=bounded_videos,
         bounds=_aggregation_bounds(
             prepared.bundle.bounds,
+            max_videos=effective_max_videos,
             truncated=prepared.bundle.bounds.truncated or was_cut,
         ),
         provenance=_aggregation_provenance(prepared.bundle.provenance),
@@ -393,12 +407,13 @@ def aggregate_retrieval_bundle(
     *,
     strategy: str = DEFAULT_FUSION_STRATEGY,
     required_clue_penalty: float = 1.0,
+    max_videos: int | None = None,
 ) -> AggregationBundleV1:
     """Run the complete bounded Phase 3 aggregation pipeline."""
 
     prepared = prepare(bundle)
     if not prepared.permitted:
-        return build_aggregation_bundle(prepared, ())
+        return build_aggregation_bundle(prepared, (), max_videos=max_videos)
     grouped = group_evidence(prepared)
     contributions = build_contributions(prepared, grouped, score_groups(grouped))
     videos = fuse_video_aggregates(
@@ -408,7 +423,7 @@ def aggregate_retrieval_bundle(
         strategy=strategy,
         required_clue_penalty=required_clue_penalty,
     )
-    return build_aggregation_bundle(prepared, videos)
+    return build_aggregation_bundle(prepared, videos, max_videos=max_videos)
 
 
 __all__ = [
