@@ -42,6 +42,8 @@ from backend.aic.service import (
     SearchV2SidecarOutcome,
     TranslationUnavailable,
     arms_for_chunking_profile,
+    configured_default_arms,
+    configured_media_info_dir,
     long_query_warning,
 )
 from backend.aic.snapshot import matches_identity, snapshot_id
@@ -196,6 +198,32 @@ def test_service_loads_each_corpus_and_tower_exactly_once(service) -> None:
     assert len(service._corpora) == 1
     # Both arms share a corpus_dir but differ in nothing else, so one tower.
     assert _StubEncoder.loads == 1
+
+
+def test_runtime_data_root_overrides_preserve_defaults_and_follow_arm1_objects(
+    monkeypatch,
+) -> None:
+    for name in (
+        "AIC_ARM1_CORPUS_ROOT",
+        "AIC_ARM2_CORPUS_ROOT",
+        "AIC_ARM3_CORPUS_ROOT",
+        "AIC_ARM1_OBJECTS_INDEX",
+        "AIC_MEDIA_INFO_ROOT",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    assert configured_default_arms() == DEFAULT_ARMS
+
+    monkeypatch.setenv("AIC_ARM1_CORPUS_ROOT", "D:/locked/clip")
+    monkeypatch.setenv("AIC_ARM2_CORPUS_ROOT", "D:/locked/so400m")
+    monkeypatch.setenv("AIC_ARM3_CORPUS_ROOT", "D:/locked/so400m")
+    monkeypatch.setenv("AIC_MEDIA_INFO_ROOT", "D:/locked/media-info")
+    arms = {arm.name: arm for arm in configured_default_arms()}
+
+    assert arms["arm1"].corpus_dir == "D:/locked/clip"
+    assert arms["arm1"].objects_index == str(Path("D:/locked/clip") / "objects.jsonl")
+    assert arms["arm2"].corpus_dir == "D:/locked/so400m"
+    assert arms["arm3"].corpus_dir == "D:/locked/so400m"
+    assert configured_media_info_dir() == "D:/locked/media-info"
 
 
 def test_search_fuses_both_arms_and_reports_provenance(service) -> None:

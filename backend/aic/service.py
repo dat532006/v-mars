@@ -26,6 +26,7 @@ import logging
 import os
 import threading
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -608,6 +609,39 @@ DEFAULT_ARMS: tuple[ArmSpec, ...] = (
         query_chunking="mean",
     ),
 )
+
+AIC_ARM_CORPUS_ROOT_ENV = {
+    "arm1": "AIC_ARM1_CORPUS_ROOT",
+    "arm2": "AIC_ARM2_CORPUS_ROOT",
+    "arm3": "AIC_ARM3_CORPUS_ROOT",
+}
+AIC_ARM1_OBJECTS_INDEX_ENV = "AIC_ARM1_OBJECTS_INDEX"
+AIC_MEDIA_INFO_ROOT_ENV = "AIC_MEDIA_INFO_ROOT"
+
+
+def configured_default_arms(environment: Mapping[str, str] | None = None) -> tuple[ArmSpec, ...]:
+    """Apply explicit runtime data-root overrides without changing defaults."""
+
+    values = os.environ if environment is None else environment
+    configured: list[ArmSpec] = []
+    for arm in DEFAULT_ARMS:
+        corpus_root = values.get(AIC_ARM_CORPUS_ROOT_ENV[arm.name], "").strip()
+        changes = {"corpus_dir": corpus_root} if corpus_root else {}
+        if arm.name == "arm1":
+            objects_index = values.get(AIC_ARM1_OBJECTS_INDEX_ENV, "").strip()
+            if not objects_index and corpus_root:
+                objects_index = str(Path(corpus_root) / "objects.jsonl")
+            if objects_index:
+                changes["objects_index"] = objects_index
+        configured.append(replace(arm, **changes) if changes else arm)
+    return tuple(configured)
+
+
+def configured_media_info_dir(environment: Mapping[str, str] | None = None) -> str:
+    """Return the explicit media-info root, or the unchanged repository default."""
+
+    values = os.environ if environment is None else environment
+    return values.get(AIC_MEDIA_INFO_ROOT_ENV, "").strip() or str(DEFAULT_MEDIA_INFO_DIR)
 
 
 #: Arm that ``trake_search`` runs when the caller names none.
