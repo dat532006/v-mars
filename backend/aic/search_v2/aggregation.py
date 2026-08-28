@@ -10,10 +10,13 @@ from backend.aic.search_v2.interfaces import (
     CHANNEL_ORDER,
     INTERFACE_SCHEMA_VERSION,
     RESERVED_EXTENSION_KEYS,
+    AggregationBundleV1,
     CandidateRecordV1,
     ClueContributionV1,
     ClueIdentityV1,
     EvidenceRecordV1,
+    ProvenanceV1,
+    ResourceBoundsV1,
     RetrievalBundleV1,
     VideoAggregateV1,
 )
@@ -322,6 +325,92 @@ def fuse_video_aggregates(
     return tuple(aggregates)
 
 
+def _aggregation_bounds(source: ResourceBoundsV1, *, truncated: bool) -> ResourceBoundsV1:
+    return ResourceBoundsV1(
+        max_unique_candidates=source.max_unique_candidates,
+        max_evidence_records=source.max_evidence_records,
+        max_evidence_bytes=source.max_evidence_bytes,
+        max_videos=source.max_videos,
+        max_clues_per_video=source.max_clues_per_video,
+        max_hypotheses=source.max_hypotheses,
+        total_deadline_ms=source.total_deadline_ms,
+        truncated=truncated,
+    )
+
+
+def _aggregation_provenance(source: ProvenanceV1) -> ProvenanceV1:
+    return ProvenanceV1(
+        producer="search-v2-phase3-aggregation",
+        producer_version="phase3-aggregation-v1",
+        budget_profile_id=source.budget_profile_id,
+        budget_profile_digest=source.budget_profile_digest,
+        authority_lock_sha=source.authority_lock_sha,
+        authority_fixture_sha256=source.authority_fixture_sha256,
+        authority_manifest_sha256=source.authority_manifest_sha256,
+        authority_manifest_digest=source.authority_manifest_digest,
+        authority_freeze_digest=source.authority_freeze_digest,
+    )
+
+
+def build_aggregation_bundle(
+    prepared: AggregationInput,
+    videos: tuple[VideoAggregateV1, ...],
+) -> AggregationBundleV1:
+    """Sort, bound, provenance-chain, and validate the Phase 3 output."""
+
+    if not prepared.permitted and videos:
+        raise AggregationError("raw-authoritative retrieval status cannot aggregate videos")
+
+    ordered = sorted(videos, key=lambda item: (-item.score, item.video_id))
+    max_videos = prepared.bundle.bounds.max_videos
+    was_cut = len(ordered) > max_videos
+    bounded_videos = tuple(ordered[:max_videos]) if prepared.permitted else ()
+    stop_reasons = list(prepared.bundle.stop_reasons)
+    if was_cut and "PHASE3_VIDEO_BOUND_TRUNCATED" not in stop_reasons:
+        stop_reasons.append("PHASE3_VIDEO_BOUND_TRUNCATED")
+
+    aggregation = AggregationBundleV1(
+        schema_version=INTERFACE_SCHEMA_VERSION,
+        interface_version=prepared.bundle.interface_version,
+        query=prepared.bundle.query,
+        status=prepared.bundle.status,
+        stop_reasons=tuple(stop_reasons),
+        videos=bounded_videos,
+        bounds=_aggregation_bounds(
+            prepared.bundle.bounds,
+            truncated=prepared.bundle.bounds.truncated or was_cut,
+        ),
+        provenance=_aggregation_provenance(prepared.bundle.provenance),
+        source_bundle_digest=prepared.bundle.canonical_digest,
+        extensions={},
+    )
+    aggregation.validate()
+    return aggregation
+
+
+def aggregate_retrieval_bundle(
+    bundle: RetrievalBundleV1,
+    *,
+    strategy: str = DEFAULT_FUSION_STRATEGY,
+    required_clue_penalty: float = 1.0,
+) -> AggregationBundleV1:
+    """Run the complete bounded Phase 3 aggregation pipeline."""
+
+    prepared = prepare(bundle)
+    if not prepared.permitted:
+        return build_aggregation_bundle(prepared, ())
+    grouped = group_evidence(prepared)
+    contributions = build_contributions(prepared, grouped, score_groups(grouped))
+    videos = fuse_video_aggregates(
+        contributions,
+        grouped.missing_clue_ids_by_video,
+        bundle.clues,
+        strategy=strategy,
+        required_clue_penalty=required_clue_penalty,
+    )
+    return build_aggregation_bundle(prepared, videos)
+
+
 __all__ = [
     "AggregationError",
     "AggregationInput",
@@ -332,6 +421,8 @@ __all__ = [
     "FUSION_VERSION",
     "GroupedEvidence",
     "GroupKey",
+    "aggregate_retrieval_bundle",
+    "build_aggregation_bundle",
     "build_contributions",
     "fuse_video_aggregates",
     "group_evidence",

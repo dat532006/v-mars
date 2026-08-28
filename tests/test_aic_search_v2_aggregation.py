@@ -9,6 +9,8 @@ import pytest
 from backend.aic.fusion import DEFAULT_RRF_K, rrf_detailed
 from backend.aic.search_v2.aggregation import (
     AggregationError,
+    aggregate_retrieval_bundle,
+    build_aggregation_bundle,
     build_contributions,
     fuse_video_aggregates,
     group_evidence,
@@ -22,6 +24,7 @@ from backend.aic.search_v2.interfaces import (
     ClueContributionV1,
     ClueIdentityV1,
     InterfaceLockError,
+    VideoAggregateV1,
 )
 from backend.aic.search_v2.query_plan import canonical_payload_sha256
 from tests.test_aic_search_v2_interfaces import (
@@ -321,3 +324,58 @@ def test_fusion_extensions_are_explicit_valid_and_deterministic() -> None:
 def test_unknown_fusion_strategy_fails_closed() -> None:
     with pytest.raises(AggregationError, match="unknown"):
         fuse_video_aggregates({}, {}, (), strategy="automatic")
+
+
+def test_aggregation_bundle_is_bounded_and_signals_truncation() -> None:
+    source = _bundle(Q12)
+    prepared = prepare(source)
+    contribution = _contributions(source)["L01_V001"]
+    videos = tuple(
+        VideoAggregateV1(
+            video_id=f"video-{index}",
+            contributions=contribution,
+            missing_clue_ids=(),
+            score=float(10 - index),
+            extensions={"fusion_strategy": "clue_rrf_sum"},
+        )
+        for index in range(6)
+    )
+
+    output = build_aggregation_bundle(prepared, videos)
+
+    assert len(output.videos) == source.bounds.max_videos == 5
+    assert output.bounds.truncated is True
+    assert "PHASE3_VIDEO_BOUND_TRUNCATED" in output.stop_reasons
+    assert [item.video_id for item in output.videos] == [f"video-{index}" for index in range(5)]
+
+
+def test_aggregation_bundle_chains_digest_and_authority_provenance() -> None:
+    source = _bundle(Q17, ocr_runner=_ocr_one_to_many)
+    output = aggregate_retrieval_bundle(source)
+
+    assert output.source_bundle_digest == source.canonical_digest
+    assert output.provenance.producer == "search-v2-phase3-aggregation"
+    assert output.provenance.producer_version == "phase3-aggregation-v1"
+    assert output.provenance.budget_profile_digest == source.provenance.budget_profile_digest
+    assert output.provenance.authority_freeze_digest == source.provenance.authority_freeze_digest
+
+
+def test_raw_authoritative_status_emits_valid_empty_aggregation() -> None:
+    source = _bundle(Q12)
+    raw = _replace_with_valid_digest(source, status="raw_only", candidates=(), evidence=())
+
+    output = aggregate_retrieval_bundle(raw)
+
+    assert output.status == "raw_only"
+    assert output.videos == ()
+    output.validate()
+
+
+def test_aggregation_bundle_bytes_are_deterministic() -> None:
+    source = _bundle(Q17, ocr_runner=_ocr_one_to_many)
+
+    first = aggregate_retrieval_bundle(source)
+    second = aggregate_retrieval_bundle(source)
+
+    assert first.canonical_bytes() == second.canonical_bytes()
+    assert len(first.videos) <= first.bounds.max_videos
