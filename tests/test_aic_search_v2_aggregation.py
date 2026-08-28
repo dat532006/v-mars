@@ -33,7 +33,10 @@ from tests.test_aic_search_v2_interfaces import (
     Q22,
     _bundle,
     _ocr_one_to_many,
+    _rows,
 )
+
+CURRENT_QUERY_IDS = tuple(_rows())
 
 
 def _replace_with_valid_digest(bundle, **changes):
@@ -379,3 +382,66 @@ def test_aggregation_bundle_bytes_are_deterministic() -> None:
 
     assert first.canonical_bytes() == second.canonical_bytes()
     assert len(first.videos) <= first.bounds.max_videos
+
+
+@pytest.mark.parametrize("query_id", CURRENT_QUERY_IDS)
+def test_all_25_current_year_queries_aggregate_losslessly(query_id: str) -> None:
+    source = _bundle(query_id, ocr_runner=_ocr_one_to_many)
+
+    first = aggregate_retrieval_bundle(source)
+    second = aggregate_retrieval_bundle(source)
+
+    first.validate()
+    assert first.canonical_bytes() == second.canonical_bytes()
+    assert len(first.videos) <= first.bounds.max_videos
+    cited_ids = [
+        evidence_id
+        for video in first.videos
+        for contribution in video.contributions
+        for evidence_id in contribution.evidence_ids
+    ]
+    assert len(cited_ids) == len(source.evidence)
+    assert set(cited_ids) == {item.evidence_id for item in source.evidence}
+
+
+def test_q24_context_clue_survives_aggregation() -> None:
+    source = _bundle("query-p1-24-kis", ocr_runner=_ocr_one_to_many)
+    context_ids = {clue.clue_id for clue in source.clues if clue.temporal_role == "context"}
+    output = aggregate_retrieval_bundle(source)
+
+    assert context_ids
+    assert context_ids.issubset(
+        {contribution.clue_id for video in output.videos for contribution in video.contributions}
+    )
+
+
+def test_q22_partial_status_survives_aggregation() -> None:
+    output = aggregate_retrieval_bundle(_bundle(Q22, ocr_runner=_ocr_one_to_many))
+
+    assert output.status == "partial"
+    assert output.videos
+
+
+def test_q16_all_three_clues_survive_aggregation() -> None:
+    source = _bundle("query-p1-16-trake", ocr_runner=_ocr_one_to_many)
+    output = aggregate_retrieval_bundle(source)
+
+    assert len(source.clues) == 3
+    assert {item.clue_id for item in output.videos[0].contributions} == {
+        item.clue_id for item in source.clues
+    }
+
+
+def test_q17_ocr_occurrences_survive_complete_aggregation() -> None:
+    source = _bundle(Q17, ocr_runner=_ocr_one_to_many)
+    output = aggregate_retrieval_bundle(source)
+    cited = {
+        evidence_id
+        for video in output.videos
+        for contribution in video.contributions
+        for evidence_id in contribution.evidence_ids
+    }
+
+    assert {item.evidence_id for item in source.evidence if item.channel_id == "ocr_b"}.issubset(
+        cited
+    )
