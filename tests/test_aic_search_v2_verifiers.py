@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from backend.aic.search_v2.interfaces import (
+    RESERVED_EXTENSION_KEYS,
     VERIFIER_TYPE_ORDER,
     VERIFIER_TYPES,
     InterfaceLockError,
@@ -40,6 +41,7 @@ from backend.aic.search_v2.verifiers.framework import (
     build_verifier_requests,
     build_verifier_requests_with_skips,
     contradicted_result,
+    prepare_bonus_verifier_requests,
     run_verifiers,
     run_verifiers_with_usage,
     select,
@@ -914,3 +916,90 @@ def test_running_verifiers_does_not_touch_ranking() -> None:
         assert not hasattr(result, "rank")
         assert not hasattr(result, "score_delta")
         assert result.payload == {}
+
+
+# ---------------------------------------------------------------------------
+# X1 preparation -- authority-only payloads before real Phase 5 integration
+# ---------------------------------------------------------------------------
+
+
+def _payload_keys(value) -> set[str]:
+    keys: set[str] = set()
+    if isinstance(value, dict):
+        keys.update(value)
+        for item in value.values():
+            keys.update(_payload_keys(item))
+    elif isinstance(value, list):
+        for item in value:
+            keys.update(_payload_keys(item))
+    return keys
+
+
+def test_x1_prepares_only_selected_bonus_verifiers_with_bounded_identity() -> None:
+    refinement, localization = _pair("query-p1-12-kis")
+    source, envelope = _actual_for_query("query-p1-12-kis")
+
+    requests = prepare_bonus_verifier_requests(
+        localization,
+        refinement,
+        envelope,
+        source.semantic_clues,
+    )
+
+    assert {request.verifier_type for request in requests} == {"count", "relation"}
+    assert len(requests) <= 2 * localization.bounds.max_videos
+    for request in requests:
+        request.validate()
+        assert request.video_id == localization.localizations[0].video_id
+        assert len(request.frames) <= request.bounds.max_unique_candidates
+        assert len(request.evidence) <= request.bounds.max_evidence_records
+
+
+def test_x1_copies_quantity_authority_but_does_not_invent_numeric_semantics() -> None:
+    refinement, localization = _pair("query-p1-12-kis")
+    source, envelope = _actual_for_query("query-p1-12-kis")
+
+    requests = prepare_bonus_verifier_requests(
+        localization,
+        refinement,
+        envelope,
+        source.semantic_clues,
+    )
+    count_request = next(request for request in requests if request.verifier_type == "count")
+
+    assert count_request.payload["payload_version"] == "x1-count-source-constraints-v1"
+    constraints = count_request.payload["quantity_constraints"]
+    assert constraints
+    assert all(item["operator"] == "literal" for item in constraints)
+    assert all(set(item) == {"constraint_ref", "operator", "value_text"} for item in constraints)
+    assert all("value" not in item and "concept" not in item for item in constraints)
+
+
+def test_x1_relation_fails_closed_when_authority_has_no_typed_relation() -> None:
+    refinement, localization = _pair("query-p1-12-kis")
+    source, envelope = _actual_for_query("query-p1-12-kis")
+
+    requests = prepare_bonus_verifier_requests(
+        localization,
+        refinement,
+        envelope,
+        source.semantic_clues,
+    )
+    relation_request = next(request for request in requests if request.verifier_type == "relation")
+
+    assert relation_request.payload == {}
+
+
+def test_x1_payload_never_hides_core_identity_in_extensions() -> None:
+    refinement, localization = _pair("query-p1-12-kis")
+    source, envelope = _actual_for_query("query-p1-12-kis")
+
+    requests = prepare_bonus_verifier_requests(
+        localization,
+        refinement,
+        envelope,
+        source.semantic_clues,
+    )
+
+    for request in requests:
+        assert _payload_keys(request.payload).isdisjoint(RESERVED_EXTENSION_KEYS)

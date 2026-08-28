@@ -11,6 +11,7 @@ caller rather than imported here.
 from __future__ import annotations
 
 from backend.aic.search_v2.verifiers.framework import (
+    BONUS_VERIFIER_TYPE_ORDER,
     FRAMEWORK_VERSION,
     REQUEST_SKIP_NO_CLUE_IDENTITY,
     REQUEST_SKIP_REASON_ORDER,
@@ -20,9 +21,11 @@ from backend.aic.search_v2.verifiers.framework import (
     RequestBuildSkip,
     build_verifier_requests,
     build_verifier_requests_with_skips,
+    prepare_bonus_verifier_requests,
 )
 
 __all__ = [
+    "BONUS_VERIFIER_TYPE_ORDER",
     "FRAMEWORK_VERSION",
     "REQUEST_SKIP_NO_CLUE_IDENTITY",
     "REQUEST_SKIP_REASONS",
@@ -32,4 +35,5 @@ __all__ = [
     "RequestBuildSkip",
     "build_verifier_requests",
     "build_verifier_requests_with_skips",
+    "prepare_bonus_verifier_requests",
 ]

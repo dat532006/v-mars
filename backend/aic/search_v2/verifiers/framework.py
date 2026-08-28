@@ -48,6 +48,7 @@ from backend.aic.search_v2.interfaces import (
     VerifierRequestV1,
     VerifierResultV1,
 )
+from backend.aic.search_v2.query_plan import SemanticClueV1
 
 FRAMEWORK_VERSION = "verifier-framework-v1"
 
@@ -327,6 +328,144 @@ def select(envelope: CapabilityIntentEnvelopeV1) -> tuple[str, ...]:
             if record.enabled and record.intent in INTENT_TO_VERIFIER:
                 selected.add(INTENT_TO_VERIFIER[record.intent])
     return tuple(name for name in VERIFIER_TYPE_ORDER if name in selected)
+
+
+# ---------------------------------------------------------------------------
+# X1 -- prepare bounded Count/Relation requests from existing semantic authority
+# ---------------------------------------------------------------------------
+
+BONUS_VERIFIER_TYPE_ORDER = ("count", "relation")
+X1_COUNT_PAYLOAD_VERSION = "x1-count-source-constraints-v1"
+
+
+def _enabled_clue_ids(
+    envelope: CapabilityIntentEnvelopeV1,
+    verifier_type: str,
+) -> frozenset[str]:
+    """Clues whose Phase 1C authority enables ``verifier_type``.
+
+    Count and relation are clue-scope intents. Looking only at the aggregate
+    selection would attach one clue's constraint to every clue in the request,
+    so X1 keeps the clue-level authority boundary intact.
+    """
+    enabled: set[str] = set()
+    for clue_set in envelope.clue_intents:
+        if any(
+            record.enabled and INTENT_TO_VERIFIER.get(record.intent) == verifier_type
+            for record in clue_set.intents
+        ):
+            enabled.add(clue_set.clue_id)
+    return frozenset(enabled)
+
+
+def _semantic_clues_by_id(
+    semantic_clues: Iterable[SemanticClueV1],
+) -> dict[str, SemanticClueV1]:
+    by_id: dict[str, SemanticClueV1] = {}
+    for clue in semantic_clues:
+        if clue.clue_id in by_id:
+            raise InterfaceLockError(f"duplicate semantic clue authority {clue.clue_id!r}")
+        by_id[clue.clue_id] = clue
+    return by_id
+
+
+def _count_payload(
+    request: VerifierRequestV1,
+    *,
+    semantic_by_id: Mapping[str, SemanticClueV1],
+    enabled_clue_ids: frozenset[str],
+) -> dict[str, Any]:
+    """Copy quantity authority without interpreting its source literal.
+
+    The executable Phase 1B lock currently permits only
+    ``quantity_marker/operator=literal``. X1 therefore preserves ``operator``
+    and ``value_text`` exactly, but does not turn Vietnamese text into a number,
+    comparator or detector label. CountVerifier will abstain until a future
+    controlled authority supplies those machine-readable fields.
+    """
+    constraints: list[dict[str, str]] = []
+    for clue_identity in request.clues:
+        if clue_identity.clue_id not in enabled_clue_ids:
+            continue
+        semantic = semantic_by_id.get(clue_identity.clue_id)
+        if semantic is None:
+            continue
+        if semantic.excerpt_sha256 != clue_identity.clue_excerpt_sha256:
+            raise InterfaceLockError(
+                f"semantic authority digest mismatch for clue {clue_identity.clue_id!r}"
+            )
+        for constraint in semantic.constraints:
+            if constraint.kind != "quantity_marker":
+                continue
+            constraints.append(
+                {
+                    "constraint_ref": constraint.constraint_id,
+                    "operator": constraint.operator,
+                    "value_text": constraint.value_text,
+                }
+            )
+    if not constraints:
+        return {}
+    return {
+        "payload_version": X1_COUNT_PAYLOAD_VERSION,
+        "quantity_constraints": constraints,
+    }
+
+
+def prepare_bonus_verifier_requests(
+    localization: LocalizationBundleV1,
+    refinement: RetrievalBundleV1,
+    envelope: CapabilityIntentEnvelopeV1,
+    semantic_clues: Iterable[SemanticClueV1],
+) -> tuple[VerifierRequestV1, ...]:
+    """Prepare X1 requests for the authorized Count/Relation bonus lane.
+
+    This is deliberately narrower than a future all-verifier X1 integration:
+    tonight's lane owns only Count and Relation. Relation intent is currently
+    lexical authority without typed subject/object/relation fields, so its
+    request remains payload-empty and the verifier must abstain. No query text
+    is reparsed here.
+    """
+    envelope.validate()
+    if envelope.source_plan_digest != localization.query.source_plan_digest:
+        raise InterfaceLockError("intent envelope and localization use different source plans")
+    if refinement.query.source_plan_digest != localization.query.source_plan_digest:
+        raise InterfaceLockError("refinement and localization use different source plans")
+
+    semantic_by_id = _semantic_clues_by_id(semantic_clues)
+    selected = tuple(
+        verifier_type
+        for verifier_type in select(envelope)
+        if verifier_type in BONUS_VERIFIER_TYPE_ORDER
+    )
+    prepared: list[VerifierRequestV1] = []
+    for verifier_type in selected:
+        enabled_clues = _enabled_clue_ids(envelope, verifier_type)
+        for request in build_verifier_requests(
+            localization,
+            refinement,
+            verifier_type,
+            refinement.clues,
+        ):
+            payload = (
+                _count_payload(
+                    request,
+                    semantic_by_id=semantic_by_id,
+                    enabled_clue_ids=enabled_clues,
+                )
+                if verifier_type == "count"
+                else {}
+            )
+            prepared_request = replace(request, payload=payload)
+            prepared_request.validate()
+            prepared.append(prepared_request)
+
+    cap = len(BONUS_VERIFIER_TYPE_ORDER) * localization.bounds.max_videos
+    if len(prepared) > cap:
+        raise InterfaceLockError(
+            f"X1 prepared {len(prepared)} requests, exceeding its declared cap {cap}"
+        )
+    return tuple(prepared)
 
 
 class VerifierRegistry:
@@ -751,6 +890,7 @@ def run_verifiers(
 
 
 __all__ = [
+    "BONUS_VERIFIER_TYPE_ORDER",
     "FRAMEWORK_VERSION",
     "INTENT_TO_VERIFIER",
     "REASON_BOUND_EXHAUSTED",
@@ -761,6 +901,7 @@ __all__ = [
     "REASON_OK",
     "VERIFIER_REASON_CODES",
     "VERIFIER_REASON_CODE_ORDER",
+    "X1_COUNT_PAYLOAD_VERSION",
     "DetectionSource",
     "Verifier",
     "VerifierContext",
@@ -770,6 +911,7 @@ __all__ = [
     "abstain_result",
     "build_context",
     "contradicted_result",
+    "prepare_bonus_verifier_requests",
     "run_verifiers",
     "run_verifiers_with_usage",
     "supported_result",
