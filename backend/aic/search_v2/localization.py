@@ -24,6 +24,7 @@ from backend.aic.fusion import (
     diversify_by_shot,
     rrf_detailed,
 )
+from backend.aic.scoring import RANK_THRESHOLDS
 from backend.aic.search_v2.aggregation import aggregate_retrieval_bundle
 from backend.aic.search_v2.interfaces import (
     DOWNSTREAM_PERMITTED_STATUSES,
@@ -48,6 +49,13 @@ from backend.aic.search_v2.temporal import (
     PHASE4_SELECTED_MAX_FRAMES_PER_STEP,
     PHASE4_SELECTED_ORDER_WEIGHT,
     build_temporal_bundle,
+)
+from backend.aic.search_v2.x3_policy import (
+    X3_A0_POLICY_ID,
+    X3_A2_BEST_SOURCE_PREFIX_K,
+    X3_A2_POLICY_ID,
+    X3_PRODUCTION_POLICY_ID,
+    X3_SUPPORTED_POLICY_IDS,
 )
 
 PHASE5_CONTEST_MAX_REFINEMENT_VIDEOS = 5
@@ -186,6 +194,7 @@ class FinalSlotSelection:
     fallback_used: bool
     baseline_used: bool
     stop_reasons: tuple[str, ...]
+    policy_id: str = X3_A0_POLICY_ID
 
 
 @dataclass(frozen=True)
@@ -815,19 +824,103 @@ def apply_verifier_adjustments(
     return output
 
 
+def _x3_identity(item: FusedItem) -> tuple[str, int]:
+    try:
+        return item.video_id, int(item.frame_id)
+    except ValueError as exc:
+        raise LocalizationError("X3 requires official integer frame identities") from exc
+
+
+def _x3_remaining_tier_sizes(prefix_size: int) -> tuple[int, ...]:
+    previous = 0
+    sizes: list[int] = []
+    for threshold in RANK_THRESHOLDS:
+        consumed = max(0, min(prefix_size, threshold) - previous)
+        remaining = (threshold - previous) - consumed
+        if remaining:
+            sizes.append(remaining)
+        previous = threshold
+    if sum(sizes) != DEFAULT_TOP - prefix_size:
+        raise LocalizationError("protected prefix exceeded the X3 final bound")
+    return tuple(sizes)
+
+
+def _x3_shot_key(
+    item: FusedItem,
+    shot_map: Mapping[tuple[str, int], int],
+    *,
+    unknown_ordinal: int,
+) -> tuple[str, int]:
+    identity = _x3_identity(item)
+    if identity in shot_map:
+        return identity[0], int(shot_map[identity])
+    return identity[0], -unknown_ordinal
+
+
+def _x3_diversify_tail(
+    protected: Sequence[FusedItem],
+    tail: Sequence[FusedItem],
+    *,
+    shot_map: Mapping[tuple[str, int], int],
+) -> list[FusedItem]:
+    """Run the existing tier diversity over the tail, seeded by A2's prefix."""
+
+    used_frames = {_x3_identity(item) for item in protected}
+    used_shots = {
+        _x3_shot_key(item, shot_map, unknown_ordinal=index + 1)
+        for index, item in enumerate(protected)
+    }
+    selected = list(protected)
+    tail_items = list(tail)
+    for size in _x3_remaining_tier_sizes(len(protected)):
+        picked: list[FusedItem] = []
+        for index, item in enumerate(tail_items):
+            identity = _x3_identity(item)
+            shot = _x3_shot_key(
+                item,
+                shot_map,
+                unknown_ordinal=DEFAULT_TOP + index + 1,
+            )
+            if len(picked) >= size:
+                break
+            if identity in used_frames or shot in used_shots:
+                continue
+            picked.append(item)
+            used_frames.add(identity)
+            used_shots.add(shot)
+        if len(picked) < size:
+            for item in tail_items:
+                identity = _x3_identity(item)
+                if len(picked) >= size:
+                    break
+                if identity in used_frames:
+                    continue
+                picked.append(item)
+                used_frames.add(identity)
+        selected.extend(picked)
+    return selected
+
+
 def select_final_slots(
     localization: LocalizationBundleV1,
     legacy_fused: Sequence[FusedItem],
     *,
     shot_map: Mapping[tuple[str, int], int] | None,
     top: int = DEFAULT_TOP,
+    policy_id: str = X3_A0_POLICY_ID,
 ) -> FinalSlotSelection:
-    """Merge localization with the legacy baseline and preserve slot semantics."""
+    """Merge localization with legacy using an explicit, versioned X3 policy.
+
+    A0 remains the default for direct callers and deterministic rollback.  The
+    real Search V2 orchestrator explicitly selects the reviewed production A2.
+    """
 
     baseline = tuple(legacy_fused)
     reasons: list[str] = []
     try:
         localization.validate()
+        if policy_id not in X3_SUPPORTED_POLICY_IDS:
+            raise LocalizationError(f"unsupported X3 policy {policy_id!r}")
         if top < 1:
             raise LocalizationError("final slot count must be positive")
         if len(baseline) < top:
@@ -850,15 +943,72 @@ def select_final_slots(
             if identity not in seen_localization:
                 seen_localization.add(identity)
                 localization_ranked.append(identity)
-        baseline_ranked = [(item.video_id, str(item.frame_id)) for item in baseline]
-        merged = rrf_detailed(
-            [localization_ranked, baseline_ranked],
-            k=DEFAULT_RRF_K,
-            top=top,
-            names=["search_v2_phase5", "legacy_fused"],
-        )
-        if shot_map is not None:
-            merged = diversify_by_shot(merged, dict(shot_map))
+
+        if policy_id == X3_A0_POLICY_ID:
+            baseline_ranked = [(item.video_id, str(item.frame_id)) for item in baseline]
+            merged = rrf_detailed(
+                [localization_ranked, baseline_ranked],
+                k=DEFAULT_RRF_K,
+                top=top,
+                names=["search_v2_phase5", "legacy_fused"],
+            )
+            if shot_map is not None:
+                merged = diversify_by_shot(merged, dict(shot_map))
+        else:
+            if top != DEFAULT_TOP or shot_map is None:
+                raise LocalizationError(
+                    "K10 rank protection requires the dense official X3 top100 and shot map"
+                )
+            localization_ranks = {
+                (video_id, int(frame_idx)): rank
+                for rank, (video_id, frame_idx) in enumerate(localization_ranked, start=1)
+            }
+            baseline_ranked = []
+            baseline_ranks: dict[tuple[str, int], int] = {}
+            for item in baseline:
+                identity = _x3_identity(item)
+                if identity not in baseline_ranks:
+                    baseline_ranks[identity] = len(baseline_ranked) + 1
+                    baseline_ranked.append((identity[0], str(identity[1])))
+            merged = rrf_detailed(
+                [localization_ranked, baseline_ranked],
+                k=DEFAULT_RRF_K,
+                top=top,
+                names=["search_v2_phase5", "legacy_fused"],
+            )
+            if len(merged) != top:
+                raise LocalizationError("current X3 pre-diversity list is not dense")
+            rank_by_identity = {
+                _x3_identity(item): rank for rank, item in enumerate(merged, start=1)
+            }
+
+            def best_source_rank(item: FusedItem) -> int:
+                identity = _x3_identity(item)
+                return min(
+                    rank
+                    for rank in (
+                        localization_ranks.get(identity),
+                        baseline_ranks.get(identity),
+                    )
+                    if rank is not None
+                )
+
+            protected = [
+                item for item in merged if best_source_rank(item) <= X3_A2_BEST_SOURCE_PREFIX_K
+            ]
+            protected.sort(
+                key=lambda item: (
+                    best_source_rank(item),
+                    rank_by_identity[_x3_identity(item)],
+                )
+            )
+            protected_ids = {_x3_identity(item) for item in protected}
+            tail = [item for item in merged if _x3_identity(item) not in protected_ids]
+            pre_diversity_ids = set(rank_by_identity)
+            merged = _x3_diversify_tail(protected, tail, shot_map=shot_map)[:top]
+            if {_x3_identity(item) for item in merged} != pre_diversity_ids:
+                raise LocalizationError("K10 rank protection changed current top100 membership")
+
         merged = merged[:top]
         identities = [(item.video_id, item.frame_id) for item in merged]
         if len(merged) != top or len(set(identities)) != len(identities):
@@ -871,6 +1021,7 @@ def select_final_slots(
             fallback_used=False,
             baseline_used=True,
             stop_reasons=tuple(reasons),
+            policy_id=policy_id,
         )
     except Exception:
         _append_reason(reasons, STOP_X3_FALLBACK)
@@ -879,6 +1030,7 @@ def select_final_slots(
             fallback_used=True,
             baseline_used=bool(baseline),
             stop_reasons=tuple(reasons),
+            policy_id=policy_id,
         )
 
 
@@ -944,6 +1096,7 @@ def run_phase3_plus_contest_cut(
         legacy_fused,
         shot_map=shot_map,
         top=DEFAULT_TOP,
+        policy_id=X3_PRODUCTION_POLICY_ID,
     )
     return Phase3PlusContestOutcome(
         source_candidate_count=len(source.candidates),
@@ -983,6 +1136,7 @@ def phase3_plus_record(outcome: Phase3PlusContestOutcome) -> dict[str, Any]:
     ]
     return {
         "status": outcome.localization.status,
+        "x3_policy_id": outcome.final_selection.policy_id,
         "aggregation": outcome.aggregation.to_record(),
         "temporal": outcome.temporal.to_record(),
         "refinement": outcome.refinement.to_record(),
@@ -1022,6 +1176,10 @@ __all__ = [
     "RematchOutcome",
     "TargetSelection",
     "VerifierWeights",
+    "X3_A0_POLICY_ID",
+    "X3_A2_BEST_SOURCE_PREFIX_K",
+    "X3_A2_POLICY_ID",
+    "X3_PRODUCTION_POLICY_ID",
     "apply_verifier_adjustments",
     "build_localization_bundle",
     "build_refinement_bundle",

@@ -439,6 +439,10 @@ class AicSearchV2Phase3(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     status: Literal["complete", "partial", "raw_only", "refused", "authority_failure"]
+    x3_policy_id: Literal[
+        "search-v2-x3-current-a0-v1",
+        "search-v2-x3-best-source-prefix-k10-v1",
+    ] = "search-v2-x3-current-a0-v1"
     aggregation: dict[str, Any]
     temporal: dict[str, Any]
     refinement: dict[str, Any]
