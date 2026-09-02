@@ -302,6 +302,17 @@ def score(args: argparse.Namespace) -> dict[str, Any]:
         str(trace["query_id"]): int(trace["reference"]["shot_id"]) for trace in traces
     }
     result = score_x3_outputs(records, outputs, ledgers, reference_shot_by_query=reference_shots)
+    for row in result["query_rows"]:
+        if row["best_source_rank"] is None:
+            row["mechanical_explanation"] = "EXACT_IDENTITY_ABSENT_FROM_X3_INPUT"
+        elif row["rrf_rank"] is None:
+            row["mechanical_explanation"] = "FINAL_CUT"
+        elif row["rrf_rank"] - row["rank_after_identity_dedup"] >= 10:
+            row["mechanical_explanation"] = "RRF_SCORE_BURY"
+        elif row["shot_diversity_rank"] - row["rrf_rank"] >= 10:
+            row["mechanical_explanation"] = "SHOT_DIVERSITY_REORDER"
+        else:
+            row["mechanical_explanation"] = "NO_MATERIAL_X3_SUBSTAGE_BURIAL"
     result.update(
         {
             "evaluation_mode": "RETROSPECTIVE_SILVER_REFERENCE_X3_PAIRED_ABLATION",

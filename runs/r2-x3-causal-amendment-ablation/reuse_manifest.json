@@ -47,5 +47,5 @@
   "silver_fixture": "tests\\fixtures\\aic_r2_silver_gt_v1.jsonl",
   "silver_fixture_sha256": "b8bfd97e9e90bd370fb71a1c8b207e131ccecbe1b017ae7f70b7366db12216cd",
   "start_branch": "phase2-plus",
-  "start_head": "2e43523900429c759b7c1998e7217f043c85d195"
+  "start_head": "023d25ad2f2f17f115324b6a83593ddcb884308c"
 }
