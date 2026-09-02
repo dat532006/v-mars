@@ -322,3 +322,30 @@ NEXT_TASK_SUPPORTING_QUERY_IDS=q2,q4,q11,q28
 K3 retained new exact evidence for `q4,q11,q28`, and all three exact identities survived rematch into final slots with localization contribution. The final effect was mixed: `q11` improved exact rank `25→8`, `q28` improved `3→1`, but `q4` moved only `100→95` despite entering X3 at localization rank 4 beside legacy rank 2. Aggregate Top5/20/50/100 stayed unchanged, same-shot fell `19→18`, P90 delta worsened `422→560`, and `q24` lost its prior same-shot result. Therefore K3 is not recommended for production or promotion review.
 
 The one next task is an `X3_AMENDMENT` study that explains and corrects the q4 burial while preserving q11/q28 gains and preventing q24-class regressions. This Working State does not authorize that amendment, formal Phase5 promotion, or a production 5x3 config change. The authoritative report is `docs/Reports/Round2/AIC_SearchV2_Phase5_5x1_vs_5x3_FrameDepth_Calibration_2026-09-02.md`.
+
+## 17. R2 X3 causal amendment + paired ablation
+
+The separately authorized X3 study is complete over the exact current 5x1 inputs for all 28 KIS/QA queries. Phase A decomposed current X3 into raw source occurrences, identity dedup, RRF pre-diversity top100, authoritative shot diversity and final validation. It found that shot diversity—not RRF—is the dominant burial stage for all five prior strong/partial anchors: q4 `dedup 6 → RRF 4 → diversity 100`, q26 `13 → 13 → 96`, q1 `24 → 24 → 92`, q6 `51 → 51 → 95`, q20 `85 → 85 → 97`.
+
+```text
+X3_AMENDMENT_STUDY_COMPLETE=true
+CURRENT_PHASE5_POLICY=5x1
+PHASE5_REOPENED=false
+X3_INPUT_REUSE_SAFE=true
+SAME_UPSTREAM_EVIDENCE=true
+SAME_X3_INPUT_OCCURRENCES=true
+ADDITIONAL_RUNTIME_REQUIRED=NONE
+A0_REPLAY_BYTE_IDENTICAL=true
+A1_REPLAY_BYTE_IDENTICAL=true
+A2_REPLAY_BYTE_IDENTICAL=true
+A3_POLICY=NOT_JUSTIFIED_BY_PHASE_A
+X3_RECOMMENDATION=RECOMMEND_X3_A2
+PRODUCTION_X3_CHANGED=false
+CURRENT_X3_DEFAULT_UNCHANGED=true
+```
+
+A1 protects unique candidates whose best source rank is ≤5; A2 uses ≤10. Both preserve protected-prefix membership/order and run current shot diversity over the unprotected tail, seeded with protected shots. They do not change final top100 membership, distinct-shot count, source evidence, fallback or production code path.
+
+A2 rescues q4 exact `100→3` and q26 `96→13`. Across all 433 input occurrences with best-source rank ≤10, outside-Top20 count falls `18→0`, demotion ≥10 falls `22→2`, mean demotion falls `6.56→3.42`. Exact Top5/20/50 improves `4/5/7→5/6/9`; Top1/Top100 stays `1/13`; same-shot hit remains 19/28; median/P90 nearest delta remains 13/422; severe regressions are zero. q24 and q2 are unchanged, q28 improves `3→2`, while q11 moves slightly `25→26`. The same-shot median shifts `17→19`, so the recommendation is for human review only, not automatic promotion.
+
+ONE next task is `INDEPENDENT_X3_AMENDMENT_PROMOTION_REVIEW` over the frozen policy/evidence. Do not enable A2, change defaults, reopen Phase5, or continue into Legacy Fusion, QA, TRAKE or video rescue from this study. The authoritative report is `docs/Reports/Round2/AIC_SearchV2_R2_X3_Causal_Amendment_Ablation_2026-09-02.md`.
