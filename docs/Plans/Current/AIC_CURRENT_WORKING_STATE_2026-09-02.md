@@ -376,3 +376,30 @@ NEXT_TASK=EXPLICIT_HUMAN_APPROVED_A2_PRODUCTION_PROMOTION
 ```
 
 A2 remains experimental/default-off. The review does not formally promote or wire it. The only authorized next frontier is a separate human-approved production-promotion task with a narrow allowlist and its own validation gate. Do not infer authority to change Phase5, Legacy Fusion, QA, TRAKE, video rescue, or Search V2 default. The authoritative review is `docs/Reports/Round2/AIC_SearchV2_X3_A2_Independent_Promotion_Review_2026-09-03.md`.
+
+## 19. X3 A2 production promotion (2026-09-03)
+
+The explicitly authorized narrow production promotion is complete on isolated branch `codex/x3-a2-production-promotion-20260903`, based on the exact reviewed final HEAD `263ad061`. Search V2 ON for KIS/QA now selects the frozen A2 policy at the existing X3 seam; Search V2 OFF/defaults, Phase5, Legacy Fusion, QA, TRAKE and rescue behavior remain unchanged.
+
+```text
+X3_A2_PRODUCTION_PROMOTED=true
+X3_PRODUCTION_POLICY=BEST_SOURCE_PREFIX_PROTECTION_K10
+X3_PRODUCTION_POLICY_ID=search-v2-x3-best-source-prefix-k10-v1
+CURRENT_PHASE5_POLICY=5x1
+SEARCH_V2_DEFAULT=false
+A0_ROLLBACK_AVAILABLE=true
+PRODUCTION_A2_REPLAY_MATCHES_REVIEWED_A2=true
+Q4_REPRODUCED=100_TO_3
+Q26_REPRODUCED=96_TO_13
+A2_SEVERE_REGRESSIONS=0
+FINAL_MEMBERSHIP_CHANGED=0
+FULL_AIC_TEST_RESULT=PASS_2131_PASSED_9_SKIPPED_415_SUBTESTS
+PUSHED=false
+MERGED=false
+```
+
+Production replay matches reviewed A2 for all 28 canonical ranked outputs and recomputes the reviewed aggregate exactly: Top1/5/20/50/100 `1/5/6/9/13`, same-shot hit 19, median same-shot rank 19, median/P90 nearest delta `13/422`, zero severe regression, zero membership change and 2,566 distinct final shots. The real service/API code-path integration exposes the A2 policy ID and preserves the 100-slot operator contract; controlled invalid states still fall back to the exact legacy prefix.
+
+Historical A0 remains explicit as `search-v2-x3-current-a0-v1`; rollback is a narrow production-policy constant change and is not exposed as an operator tuning control. The pre-existing primary `service.py` TRAKE-only edit was not included. Protected `runs/d1` files remain outside staging and unchanged.
+
+This closes only the X3 A2 production-promotion frontier. It does not mark Search V2 or Phase3+ formally complete and grants no authority to enable the default or continue into Legacy Fusion, QA, TRAKE, video rescue, Phase5, X5 or another ranking policy. The authoritative promotion report is `docs/Reports/Round2/AIC_SearchV2_X3_A2_Production_Promotion_2026-09-03.md`.
