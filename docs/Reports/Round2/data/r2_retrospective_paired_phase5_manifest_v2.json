@@ -9,10 +9,10 @@
     "backend\\aic\\r2_paired_phase5.py": "63cc4e5d2761b02e7dfe3e6bae8c3859067cfd7314620759b287d6d8301590c4",
     "backend\\aic\\search_v2\\interfaces.py": "b2ec00df6e0959339f5018c910d35cb423ace95f5fc36057be78e2d931469119",
     "backend\\aic\\search_v2\\localization.py": "ef30b2e62c37dcad813d4969b3737cac09c8a9c5147bbb4056ac717b27aefdbb",
-    "scripts\\aic_r2_phase5_paired.py": "21d598da3b896ae23567039a433796b12c1b2233142a26a5ac127c0d7a99d2bf",
+    "scripts\\aic_r2_phase5_paired.py": "ac5e20c0c08e51c49f97e67e7658e2166ff11078dbf1ba885d09eff7672ce92a",
     "tests\\fixtures\\aic_r2_silver_gt_v1.jsonl": "b8bfd97e9e90bd370fb71a1c8b207e131ccecbe1b017ae7f70b7366db12216cd"
   },
-  "frozen_from_head": "34a1b5ea70d0986ad924b2a15e33829f202adb73",
+  "frozen_from_head": "65438fc58acee052936e42a8a9a521ea366853be",
   "max_clues_per_video": 3,
   "max_rows_scored": 9480,
   "metric_definitions": {

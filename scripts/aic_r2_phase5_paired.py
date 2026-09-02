@@ -254,6 +254,7 @@ def generate_neutral(args: argparse.Namespace) -> dict[str, Any]:
     expected_ids = manifest["phase5_applicable_query_ids"]
     query_manifest = {row["query_id"]: row for row in manifest["queries"]}
     index_rows = []
+    blockers = []
     for position, query_id in enumerate(expected_ids, start=1):
         path = args.out_dir / "neutral" / f"{query_id}.json"
         if path.exists():
@@ -306,9 +307,20 @@ def generate_neutral(args: argparse.Namespace) -> dict[str, Any]:
         )
         sidecar_ms = (time.perf_counter() - sidecar_started) * 1000.0
         if sidecar.bundle is None or sidecar.resolver is None:
-            raise CalibrationBlocked(
-                f"validated Phase2B bundle unavailable for {query_id}: {sidecar.record}"
+            blockers.append(
+                {
+                    "query_id": query_id,
+                    "stage": "PHASE2B",
+                    "status": sidecar.record.get("status"),
+                    "stop_reasons": sidecar.record.get("stop_reasons", []),
+                    "reason": "Validated Phase2B bundle is unavailable; no neutral checkpoint can be reconstructed.",
+                }
             )
+            print(
+                f"R2_NEUTRAL={position}/{len(expected_ids)} QUERY={query_id} CHECKPOINT=BLOCKED STOP_REASONS={sidecar.record.get('stop_reasons', [])}",
+                flush=True,
+            )
+            continue
         phase34_started = time.perf_counter()
         aggregation = aggregate_retrieval_bundle(sidecar.bundle)
         temporal = build_temporal_bundle(
@@ -392,6 +404,8 @@ def generate_neutral(args: argparse.Namespace) -> dict[str, Any]:
             flush=True,
         )
 
+    completed_ids = [row["query_id"] for row in index_rows]
+    missing_ids = [query_id for query_id in expected_ids if query_id not in completed_ids]
     index = {
         "schema": CHECKPOINT_INDEX_SCHEMA,
         "engine_head": engine_head,
@@ -399,34 +413,52 @@ def generate_neutral(args: argparse.Namespace) -> dict[str, Any]:
         "manifest_sha256": _sha256(args.manifest),
         "query_count": len(index_rows),
         "expected_query_ids": expected_ids,
+        "completed_query_ids": completed_ids,
+        "missing_query_ids": missing_ids,
         "checkpoints": index_rows,
-        "valid": len(index_rows) == len(expected_ids),
+        "blockers": blockers,
+        "valid": not missing_ids,
+        "main_paired_benchmark_valid": not missing_ids,
     }
     _write_json(args.out_dir / "neutral_checkpoint_index.json", index)
     print(f"NEUTRAL_CHECKPOINT_INDEX={args.out_dir / 'neutral_checkpoint_index.json'}")
     return index
 
 
-def _load_checkpoints(args: argparse.Namespace, manifest: Mapping[str, Any]) -> dict[str, Any]:
+def _load_checkpoints(
+    args: argparse.Namespace,
+    manifest: Mapping[str, Any],
+    *,
+    expected_query_ids: list[str] | None = None,
+) -> dict[str, Any]:
     checkpoints = {}
-    for query_id in manifest["phase5_applicable_query_ids"]:
+    expected = expected_query_ids or manifest["phase5_applicable_query_ids"]
+    for query_id in expected:
         path = args.out_dir / "neutral" / f"{query_id}.json"
         if path.exists():
             checkpoints[query_id] = json.loads(path.read_text(encoding="utf-8"))
-    validate_checkpoint_set(checkpoints, manifest["phase5_applicable_query_ids"])
+    validate_checkpoint_set(checkpoints, expected)
     return checkpoints
 
 
 def replay(args: argparse.Namespace) -> dict[str, Any]:
     manifest = _load_manifest(args)
-    checkpoints = _load_checkpoints(args, manifest)
+    checkpoint_index = json.loads(
+        (args.out_dir / "neutral_checkpoint_index.json").read_text(encoding="utf-8")
+    )
+    replay_query_ids = list(checkpoint_index["completed_query_ids"])
+    checkpoints = _load_checkpoints(
+        args,
+        manifest,
+        expected_query_ids=replay_query_ids,
+    )
     timings: dict[str, list[float]] = {policy.policy_id: [] for policy in PAIRED_POLICIES}
     hashes: dict[str, list[dict[str, str]]] = {policy.policy_id: [] for policy in PAIRED_POLICIES}
     for run_number in (1, 2):
         for policy in PAIRED_POLICIES:
             run_hashes = {}
             started = time.perf_counter()
-            for query_id in manifest["phase5_applicable_query_ids"]:
+            for query_id in replay_query_ids:
                 output, _ = replay_policy(checkpoints[query_id], policy)
                 path = (
                     args.out_dir
@@ -451,6 +483,11 @@ def replay(args: argparse.Namespace) -> dict[str, Any]:
         "schema": REPLAY_SUMMARY_SCHEMA,
         "manifest_sha256": _sha256(args.manifest),
         "query_count": len(checkpoints),
+        "expected_query_count": manifest["phase5_applicable_query_count"],
+        "query_ids": replay_query_ids,
+        "missing_query_ids": checkpoint_index["missing_query_ids"],
+        "blockers": checkpoint_index["blockers"],
+        "main_paired_benchmark_valid": checkpoint_index["main_paired_benchmark_valid"],
         "same_checkpoint_feeds_both_policies": True,
         "only_policy_difference_max_videos": policy_difference_only_max_videos(),
         "baseline_replay_byte_identical": baseline_identical,
@@ -466,10 +503,12 @@ def replay(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def _policy_outputs(
-    args: argparse.Namespace, manifest: Mapping[str, Any], policy_id: str
+    args: argparse.Namespace,
+    query_ids: list[str],
+    policy_id: str,
 ) -> dict[str, Any]:
     outputs = {}
-    for query_id in manifest["phase5_applicable_query_ids"]:
+    for query_id in query_ids:
         path = args.out_dir / "replays" / policy_id.lower() / "run-1" / f"{query_id}.json"
         outputs[query_id] = json.loads(path.read_text(encoding="utf-8"))
     return outputs
@@ -483,9 +522,15 @@ def score(args: argparse.Namespace) -> dict[str, Any]:
         and replay_summary.get("candidate_replay_byte_identical")
     ):
         raise CalibrationBlocked("cannot score non-deterministic paired outputs")
-    baseline = _policy_outputs(args, manifest, BASELINE_5X1.policy_id)
-    candidate = _policy_outputs(args, manifest, CANDIDATE_10X1.policy_id)
-    records = load_silver_gt(args.fixture)
+    completed_query_ids = list(replay_summary["query_ids"])
+    baseline = _policy_outputs(args, completed_query_ids, BASELINE_5X1.policy_id)
+    candidate = _policy_outputs(args, completed_query_ids, CANDIDATE_10X1.policy_id)
+    all_records = load_silver_gt(args.fixture)
+    records = tuple(
+        record
+        for record in all_records
+        if record.query_id in completed_query_ids or record.query_type == "TRAKE"
+    )
     authority = verify_archived_authority(args.authority_archive_root, args.media_dir)
     shot_map = load_shot_map(authority["so400m_corpus_dir"])
     result = score_paired_outputs(
@@ -515,6 +560,41 @@ def score(args: argparse.Namespace) -> dict[str, Any]:
     result["old_holdout_reused"] = False
     result["official_gt"] = False
     result["evaluation_mode"] = "RETROSPECTIVE_SILVER_REFERENCE_PAIRED_BENCHMARK"
+    result["expected_applicable_query_count"] = manifest["phase5_applicable_query_count"]
+    result["evaluated_applicable_query_count"] = len(completed_query_ids)
+    result["missing_query_ids"] = replay_summary["missing_query_ids"]
+    result["blockers"] = replay_summary["blockers"]
+    result["main_paired_benchmark_valid"] = replay_summary["main_paired_benchmark_valid"]
+    by_id = {record.query_id: record for record in all_records}
+    for query_id in replay_summary["missing_query_ids"]:
+        record = by_id[query_id]
+        result["paired_rows"].append(
+            {
+                "query_id": query_id,
+                "query_type": record.query_type,
+                "silver_reference_video": record.video_id,
+                "silver_reference_frame": record.mapped_frame_ids[0],
+                "baseline_video_present": None,
+                "candidate_video_present": None,
+                "baseline_nearest_frame_delta": None,
+                "candidate_nearest_frame_delta": None,
+                "baseline_final_rank": None,
+                "candidate_final_rank": None,
+                "baseline_top5": None,
+                "candidate_top5": None,
+                "baseline_top20": None,
+                "candidate_top20": None,
+                "baseline_top100": None,
+                "candidate_top100": None,
+                "baseline_same_shot": None,
+                "candidate_same_shot": None,
+                "winner": "UNRESOLVED",
+                "regression_severity": "UNRESOLVED",
+                "notes": "Neutral checkpoint unavailable: REQUIRED_CLUES_EXCEED_CAP.",
+            }
+        )
+    result["paired_rows"].sort(key=lambda row: int(row["query_id"][1:]))
+    result["unresolved_count"] += len(replay_summary["missing_query_ids"])
     result["result_digest"] = canonical_sha256(result)
 
     candidate_better = any(
@@ -532,7 +612,9 @@ def score(args: argparse.Namespace) -> dict[str, Any]:
         and result["candidate_expected_live_cost"]["rows_scored"]
         <= PHASE5_MAX_ROWS_SCORED * result["applicable_query_count"]
     )
-    if candidate_better and multi_query_benefit and regressions_bounded and cost_practical:
+    if not result["main_paired_benchmark_valid"]:
+        recommendation = "INCONCLUSIVE"
+    elif candidate_better and multi_query_benefit and regressions_bounded and cost_practical:
         recommendation = "RECOMMEND_10X1"
     elif result["unresolved_count"] or not result["applicable_query_count"]:
         recommendation = "INCONCLUSIVE"
