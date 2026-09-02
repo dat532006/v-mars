@@ -49,6 +49,7 @@ _BLOCK_START_LITERALS = (
     "Đoạn clip kết thúc",
     "Đoạn phim kết thúc",
 )
+_COALESCIBLE_QA_TRANSITION_LITERALS = ("Sau đó", "Ngay sau")
 _HARD_STOP_LITERAL = "Trước đó"
 _COREFERENCE_LITERALS = ("trong đó", "của họ", "Phần nguyên liệu này")
 _TRAKE_LINE_RE = re.compile(r"^E[1-9][0-9]*[ \t]+[^\r\n]+$")
@@ -448,6 +449,48 @@ def _generic_blocks(source_text: str) -> tuple[tuple[_Block, ...], set[str], boo
     return tuple(blocks), warnings, hard_stopped
 
 
+def _coalesce_repeated_qa_transitions(
+    source_text: str,
+    blocks: tuple[_Block, ...],
+) -> tuple[_Block, ...]:
+    """Keep one lossless clue for a repeated QA transition run.
+
+    A repeated ``Sau đó``/``Ngay sau`` run describes one answer-bearing
+    sequence, not one independent retrieval requirement per sentence.  The
+    merged span stays contiguous and constraint extraction below retains every
+    transition marker with its original source offsets.
+    """
+
+    coalesced: list[_Block] = []
+    cursor = 0
+    while cursor < len(blocks):
+        block = blocks[cursor]
+        literal = next(
+            (
+                candidate
+                for candidate in _COALESCIBLE_QA_TRANSITION_LITERALS
+                if not block.terminal_qa and _span_starts_with(source_text, block, candidate)
+            ),
+            None,
+        )
+        run_end = cursor + 1
+        if literal is not None:
+            while run_end < len(blocks):
+                next_block = blocks[run_end]
+                if next_block.terminal_qa or not _span_starts_with(
+                    source_text, next_block, literal
+                ):
+                    break
+                run_end += 1
+        if run_end - cursor >= 2:
+            coalesced.append(_Block(block.start, blocks[run_end - 1].end))
+            cursor = run_end
+        else:
+            coalesced.append(block)
+            cursor += 1
+    return tuple(coalesced)
+
+
 def _temporal_role(
     base_plan: QueryPlanEnvelopeV1,
     *,
@@ -630,6 +673,8 @@ def structure_query_plan_v1(
         return _structure_trake(base_plan, warning_set)
 
     blocks, structural_warnings, _ = _generic_blocks(base_plan.source_text)
+    if base_plan.query_type == "qa":
+        blocks = _coalesce_repeated_qa_transitions(base_plan.source_text, blocks)
     warning_set.update(structural_warnings)
     clues = tuple(
         _semantic_clue(
