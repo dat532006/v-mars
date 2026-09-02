@@ -392,7 +392,11 @@ def score(args: argparse.Namespace) -> dict[str, Any]:
     _write_json(args.out_dir / "paired_result.json", result)
     table = args.out_dir / "paired_query_table.csv"
     with table.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(result["paired_rows"][0]))
+        writer = csv.DictWriter(
+            handle,
+            fieldnames=list(result["paired_rows"][0]),
+            lineterminator="\n",
+        )
         writer.writeheader()
         writer.writerows(result["paired_rows"])
     _write_text(
