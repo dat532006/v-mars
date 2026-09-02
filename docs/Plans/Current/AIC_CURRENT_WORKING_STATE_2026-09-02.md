@@ -259,3 +259,36 @@ Full result: candidate wins 2, baseline wins 17, ties 9, unresolved 0; reference
 Current validation passed: focused q30/shared-contract tests `260 passed`; paired replay tests `9 passed`; full AIC suite `2097 passed, 3 skipped`; Ruff check/format and `git diff --check` passed. Frontend was not touched. The authoritative closeout is `docs/Reports/Round2/AIC_SearchV2_Phase5_5x1_vs_10x1_R2_Closeout_28of28_2026-09-02.md`.
 
 Next priority is a separately authorized Boundary/X3 diagnostic task because the correct video is already present for 27/28 queries while exact-frame/rank depth remains weak. Do not continue into X3, QA answer logic, TRAKE, symbolic handling, OCR/ASR authority, video rescue, Phase3 fusion or Phase4 settings from this closeout.
+
+## 15. R2 Boundary / X3 causal diagnostic closeout
+
+The separately authorized diagnostic has now completed over all 28 KIS/QA queries. It did not modify production ranking, Phase5 configuration, X3, Phase3/4, q30 structuring, QA/TRAKE logic, or the immutable V3 checkpoints.
+
+```text
+BOUNDARY_X3_DIAGNOSTIC_COMPLETE=true
+BOUNDARY_DIAGNOSTIC_QUERY_COUNT=28
+TRAKE_EXCLUDED_QUERY_IDS=q8,q21
+CURRENT_PHASE5_POLICY=5x1
+GLOBAL_10X1_REOPENED=false
+CHECKPOINT_REUSE_STATUS=B0_MINIMAL_RAW_ARM_REPLAY;B1_B11_FULL_V3_REUSE;B12_CONTRACT_ALIAS
+X3_STRONG_CAUSAL_COUNT=2
+X3_PARTIAL_CAUSAL_COUNT=3
+X3_NEUTRAL_COUNT=13
+X3_IMPROVES_COUNT=1
+X3_NOT_REACHED_COUNT=9
+PHASE5_RETAIN1_LOSS_COUNT=13
+WITHIN_VIDEO_EXACT_AT_DEPTH_1=1/14
+WITHIN_VIDEO_EXACT_AT_DEPTH_3=4/14
+WITHIN_VIDEO_EXACT_AT_DEPTH_5=4/14
+WITHIN_VIDEO_SAME_SHOT_AT_DEPTH_1=3/14
+WITHIN_VIDEO_SAME_SHOT_AT_DEPTH_3=5/14
+WITHIN_VIDEO_SAME_SHOT_AT_DEPTH_5=6/14
+PRODUCTION_RANKING_CHANGED=false
+NEXT_ACCURACY_TASK=PHASE5_FRAME_DEPTH_CALIBRATION
+```
+
+The causal picture is mixed. First-major frequency is legacy fusion 9, retain-1 8, Phase5 target selection 6, Phase3 video aggregation 2, raw miss 1, X3 merge 1, and no-major-loss 1. X3 has two strong exact-frame regressions (`q4` 2→100, `q26` 8→96) plus three partial cases (`q1,q6,q20`), so X3 remains a real secondary frontier rather than the sole primary cause.
+
+Among the 14 queries whose reference video reaches the current top-5 targets, retain-1 loses exact or authoritative same-shot evidence in 13. A depth-3 counterfactual preserves three additional exact references (`q4,q11,q28`) and two additional same-shot references (`q11,q28`); depth 5 adds same-shot preservation for `q2`. Therefore the one next engineering task is a separately gated `PHASE5_FRAME_DEPTH_CALIBRATION`, likely a controlled `5x1 vs 5x3` experiment. This diagnostic does not authorize running it, does not claim downstream improvement, and does not reopen 10x1.
+
+Special cases: `q15` is a raw-arm video miss and does not reach X3; `q30` is correctly structured under the current fix but its reference video ranks 13 at Phase3 and 22 at Phase4, remains outside top-5 Phase5 targets, and is `X3_NOT_REACHED`. The authoritative report is `docs/Reports/Round2/AIC_SearchV2_R2_Boundary_X3_Diagnostics_2026-09-02.md`; the versioned ledger is `runs/r2-boundary-x3-diagnostics-official-v4/boundary_ledger.jsonl`.
