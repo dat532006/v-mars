@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 
@@ -23,6 +24,7 @@ from backend.aic.search_v2.localization import (
     build_localization_bundle,
     build_refinement_bundle,
     rematch_refinement,
+    retain_within_video_candidates,
     run_within_video_refinement,
     select_final_slots,
     select_refinement_targets,
@@ -176,6 +178,52 @@ def test_t52_reuses_existing_full_row_engine_and_request_embedding_cache(service
     assert cache.hits == 1
     assert all(frame.candidate.row.n >= 1 for run in runs.runs for frame in run.frames)
     assert all(frame.candidate.row.frame_idx >= 0 for run in runs.runs for frame in run.frames)
+
+
+def test_phase5_multi_frame_retention_preserves_original_ranks_and_bound() -> None:
+    candidates = tuple(
+        SimpleNamespace(row=SimpleNamespace(video_id="L21_V001", frame_idx=value))
+        for value in (10, 20, 30, 40, 50, 60)
+    )
+    retained, truncated = retain_within_video_candidates(candidates, max_frames_per_clue=3)
+    assert [rank for rank, _ in retained] == [1, 2, 3]
+    assert [item.row.frame_idx for _, item in retained] == [10, 20, 30]
+    assert truncated is True
+
+
+def test_phase5_shot_diverse_retention_prefers_distinct_known_shots() -> None:
+    candidates = tuple(
+        SimpleNamespace(row=SimpleNamespace(video_id="L21_V001", frame_idx=value))
+        for value in (10, 20, 30, 40, 50)
+    )
+    shot_map = {
+        ("L21_V001", 10): 1,
+        ("L21_V001", 20): 1,
+        ("L21_V001", 30): 2,
+        ("L21_V001", 40): 2,
+        ("L21_V001", 50): 3,
+    }
+    retained, truncated = retain_within_video_candidates(
+        candidates,
+        max_frames_per_clue=3,
+        shot_map=shot_map,
+        shot_diverse=True,
+    )
+    assert [rank for rank, _ in retained] == [1, 3, 5]
+    assert truncated is True
+
+
+def test_phase5_rows_bound_skips_whole_video_instead_of_partial_scoring(service) -> None:
+    target = _target(Q12, video_id="L21_V001")
+    runs = run_within_video_refinement(
+        service,
+        TargetSelection(targets=(target,), stop_reasons=(), admitted_video_ids=(target.video_id,)),
+        max_frames_per_clue=5,
+        max_rows_scored=29,
+    )
+    assert runs.rows_scored == 0
+    assert runs.runs == ()
+    assert "PHASE5_ROW_BUDGET_EXHAUSTED" in runs.stop_reasons
 
 
 @pytest.mark.parametrize("query_id", (Q12, Q16, Q17, Q22, Q24))

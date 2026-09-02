@@ -121,6 +121,7 @@ class RetainedFrame:
 class WithinVideoRun:
     target: RefinementTarget
     frames: tuple[RetainedFrame, ...]
+    observed_candidates: tuple[Any, ...]
     rows_scored: int
     arm: str
     truncated: bool
@@ -305,13 +306,45 @@ def retain_within_video_candidates(
     candidates: Sequence[Any],
     *,
     max_frames_per_clue: int,
+    shot_map: Mapping[tuple[str, int], int] | None = None,
+    shot_diverse: bool = False,
 ) -> tuple[tuple[tuple[int, Any], ...], bool]:
-    """Retain the authoritative existing order and signal every truncation."""
+    """Retain bounded candidates, optionally preferring distinct known shots.
+
+    Original within-video ranks are preserved in the returned pairs.  Missing
+    shot metadata fails neutral and the default remains the historical prefix.
+    """
 
     if max_frames_per_clue < 1:
         raise LocalizationError("max_frames_per_clue must be at least one")
-    retained = tuple((rank, item) for rank, item in enumerate(candidates, start=1))
-    return retained[:max_frames_per_clue], len(retained) > max_frames_per_clue
+    ranked = tuple((rank, item) for rank, item in enumerate(candidates, start=1))
+    if not shot_diverse or shot_map is None:
+        return ranked[:max_frames_per_clue], len(ranked) > max_frames_per_clue
+
+    selected: list[tuple[int, Any]] = []
+    selected_ranks: set[int] = set()
+    seen_shots: set[tuple[str, int]] = set()
+    for rank, item in ranked:
+        row = item.row
+        shot_id = shot_map.get((row.video_id, row.frame_idx))
+        if shot_id is None:
+            continue
+        shot_identity = (row.video_id, shot_id)
+        if shot_identity in seen_shots:
+            continue
+        seen_shots.add(shot_identity)
+        selected.append((rank, item))
+        selected_ranks.add(rank)
+        if len(selected) >= max_frames_per_clue:
+            break
+    if len(selected) < max_frames_per_clue:
+        for rank, item in ranked:
+            if rank in selected_ranks:
+                continue
+            selected.append((rank, item))
+            if len(selected) >= max_frames_per_clue:
+                break
+    return tuple(sorted(selected, key=lambda pair: pair[0])), len(ranked) > max_frames_per_clue
 
 
 def run_within_video_refinement(
@@ -322,6 +355,8 @@ def run_within_video_refinement(
     max_rows_scored: int = PHASE5_MAX_ROWS_SCORED,
     arm_name: str | None = None,
     embedding_cache: Any | None = None,
+    shot_map: Mapping[tuple[str, int], int] | None = None,
+    shot_diverse: bool = False,
 ) -> RefinementRuns:
     """Call the existing full-row within-video engine under the locked budget."""
 
@@ -378,6 +413,8 @@ def run_within_video_refinement(
         retained, truncated = retain_within_video_candidates(
             outcome.candidates,
             max_frames_per_clue=max_frames_per_clue,
+            shot_map=shot_map,
+            shot_diverse=shot_diverse,
         )
         runs.append(
             WithinVideoRun(
@@ -391,6 +428,7 @@ def run_within_video_refinement(
                     )
                     for rank, candidate in retained
                 ),
+                observed_candidates=tuple(outcome.candidates),
                 rows_scored=observed,
                 arm=outcome.arm,
                 truncated=truncated,
@@ -428,6 +466,7 @@ def build_refinement_bundle(
     max_videos: int = PHASE5_CONTEST_MAX_REFINEMENT_VIDEOS,
     max_clues_per_video: int = PHASE5_CONTEST_MAX_CLUES_PER_VIDEO,
     max_frames_per_clue: int = PHASE5_CONTEST_MAX_FRAMES_PER_CLUE,
+    max_rows_scored: int = PHASE5_MAX_ROWS_SCORED,
 ) -> RetrievalBundleV1:
     """Package retained within-video observations as a second locked bundle."""
 
@@ -518,7 +557,7 @@ def build_refinement_bundle(
     )
     usage = {
         "rows_scored": refinement.rows_scored,
-        "max_rows_scored": PHASE5_MAX_ROWS_SCORED,
+        "max_rows_scored": max_rows_scored,
         "targets_run": len(refinement.runs),
         "retained_frames": len(evidence),
         "embedding_cache": dict(refinement.embedding_cache_diagnostics),
@@ -540,7 +579,7 @@ def build_refinement_bundle(
             "temporal_bundle_digest": _temporal_digest(temporal),
             "contest_max_refinement_videos": max_videos,
             "contest_max_frames_per_clue": max_frames_per_clue,
-            "max_rows_scored": PHASE5_MAX_ROWS_SCORED,
+            "max_rows_scored": max_rows_scored,
         },
         canonical_digest="0" * 64,
     )
@@ -555,6 +594,8 @@ def build_refinement_bundle(
 def rematch_refinement(
     refinement: RetrievalBundleV1,
     original_temporal: TemporalBundleV1,
+    *,
+    max_videos: int = PHASE5_CONTEST_MAX_REFINEMENT_VIDEOS,
 ) -> RematchOutcome:
     """Reuse the promoted Phase 3 and Phase 4 engines on denser evidence."""
 
@@ -562,7 +603,7 @@ def rematch_refinement(
     try:
         aggregation = aggregate_retrieval_bundle(
             refinement,
-            max_videos=PHASE5_CONTEST_MAX_REFINEMENT_VIDEOS,
+            max_videos=max_videos,
         )
         rematch = build_temporal_bundle(
             aggregation,
@@ -852,6 +893,11 @@ def run_phase3_plus_contest_cut(
     shot_map: Mapping[tuple[str, int], int] | None,
     embedding_cache: Any | None = None,
     arm_name: str | None = None,
+    max_refinement_videos: int = PHASE5_CONTEST_MAX_REFINEMENT_VIDEOS,
+    max_clues_per_video: int = PHASE5_CONTEST_MAX_CLUES_PER_VIDEO,
+    max_frames_per_clue: int = PHASE5_CONTEST_MAX_FRAMES_PER_CLUE,
+    max_rows_scored: int = PHASE5_MAX_ROWS_SCORED,
+    shot_diverse: bool = False,
 ) -> Phase3PlusContestOutcome:
     """Run Phase 3→4→5→neutral X2→X3 from one existing retrieval bundle."""
 
@@ -863,21 +909,35 @@ def run_phase3_plus_contest_cut(
         source_clues=source.clues,
         clue_text_by_id=clue_text_by_id,
         resolver=resolver,
+        max_videos=max_refinement_videos,
+        max_clues_per_video=max_clues_per_video,
     )
     runs = run_within_video_refinement(
         service,
         selection,
         embedding_cache=embedding_cache,
         arm_name=arm_name,
+        max_frames_per_clue=max_frames_per_clue,
+        max_rows_scored=max_rows_scored,
+        shot_map=shot_map,
+        shot_diverse=shot_diverse,
     )
     refinement = build_refinement_bundle(
         source,
         temporal,
         runs,
         frame_resolver=frame_resolver,
+        max_videos=max_refinement_videos,
+        max_clues_per_video=max_clues_per_video,
+        max_frames_per_clue=max_frames_per_clue,
+        max_rows_scored=max_rows_scored,
     )
-    rematch = rematch_refinement(refinement, temporal)
-    localization = build_localization_bundle(refinement, rematch)
+    rematch = rematch_refinement(refinement, temporal, max_videos=max_refinement_videos)
+    localization = build_localization_bundle(
+        refinement,
+        rematch,
+        max_frames_per_clue=max_frames_per_clue,
+    )
     adjusted = apply_verifier_adjustments(localization, ())
     final = select_final_slots(
         adjusted,
