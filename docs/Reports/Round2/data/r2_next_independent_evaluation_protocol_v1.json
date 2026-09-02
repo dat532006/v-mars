@@ -1,0 +1,41 @@
+{
+  "schema": "aic.r2.independent_evaluation_protocol.v1",
+  "purpose": "Future paired comparison after the original R2 holdout was consumed without a saved baseline",
+  "original_holdout_status": "CONSUMED_INCOMPLETE",
+  "original_holdout_may_be_reused": false,
+  "retuning_from_original_holdout_allowed": false,
+  "required_new_evaluation_set": "A newly sealed, independent set whose labels and outcomes were not used for configuration selection",
+  "policies_to_freeze_before_open": [
+    {
+      "policy_id": "BASELINE_5X1",
+      "max_videos": 5,
+      "frames_per_clue": 1,
+      "shot_diverse": false
+    },
+    {
+      "policy_id": "CANDIDATE_10X1",
+      "max_videos": 10,
+      "frames_per_clue": 1,
+      "shot_diverse": false
+    }
+  ],
+  "neutral_checkpoint_required_before_scoring": [
+    "complete query/source identity and canonical bundle digests",
+    "complete legacy fused list with official frame identities",
+    "Phase3 aggregation and Phase4 temporal records",
+    "ordered Phase5 target list for at least 10 videos",
+    "full within-video candidate records for the shared 10-video superset",
+    "authoritative shot identifiers for every candidate in either policy pool",
+    "frame resolver and corpus/model/engine identity hashes",
+    "row counts, truncation flags, and deterministic tie-break fields"
+  ],
+  "execution_order": [
+    "Freeze both policy definitions, replay code, metric code, and evaluation-set manifest in a commit.",
+    "Run retrieval once per query to create the neutral pre-policy checkpoint; do not score yet.",
+    "Replay both policies from that same checkpoint and require deterministic byte-identical reruns.",
+    "Verify the candidate replay against its saved policy output before reading labels.",
+    "Open labels once and score baseline and candidate as paired per-query results.",
+    "Publish absolute metrics, paired deltas, regressions, exclusions, and artifact hashes without retuning."
+  ],
+  "promotion_gate": "No production parameter change unless the new paired independent evaluation and historical regressions support it."
+}
