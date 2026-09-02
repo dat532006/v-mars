@@ -888,6 +888,7 @@ def test_x4_flag_on_exposes_separate_phase3_record_from_one_sidecar_run(
     assert body["search_v2"]["phase3_fusion_applied"] is False
     phase3 = body["search_v2_phase3"]
     assert phase3 is not None
+    assert phase3["x3_policy_id"] == "search-v2-x3-best-source-prefix-k10-v1"
     assert phase3["global_retrieval_duplicated"] is False
     assert phase3["verifier_results"] == []
     assert phase3["verifier_weights"] == {

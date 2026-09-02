@@ -162,7 +162,7 @@ def test_frozen_result_meets_the_material_promotion_metrics() -> None:
     assert (le10_a0["outside_top20"], le10_a2["outside_top20"]) == (18, 0)
 
 
-def test_a2_is_not_wired_to_current_service_and_defaults_remain_off() -> None:
+def test_a2_is_wired_only_at_the_production_x3_seam_and_defaults_remain_off() -> None:
     policy_source = (ROOT / "backend/aic/r2_x3_amendment.py").read_text(encoding="utf-8").lower()
     localization_source = (ROOT / "backend/aic/search_v2/localization.py").read_text(
         encoding="utf-8"
@@ -176,6 +176,10 @@ def test_a2_is_not_wired_to_current_service_and_defaults_remain_off() -> None:
     assert "q4" not in policy_source and "q26" not in policy_source
     assert "r2_x3_amendment" not in localization_source
     assert "r2_x3_amendment" not in service_source
+    assert "policy_id=X3_PRODUCTION_POLICY_ID" in localization_source
+    assert "X3_PRODUCTION_POLICY_ID = X3_A2_POLICY_ID" in (
+        ROOT / "backend/aic/search_v2/x3_policy.py"
+    ).read_text(encoding="utf-8")
     assert "experimental_search_v2: bool = False" in api_models
     assert "experimental_search_v2: bool = False" in workspace_models
     assert "useState(false)" in frontend
