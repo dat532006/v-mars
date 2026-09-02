@@ -154,9 +154,19 @@ def freeze_manifest(args: argparse.Namespace) -> dict[str, Any]:
 
     code_paths = (
         Path("backend/aic/r2_paired_phase5.py"),
-        Path("scripts/aic_r2_phase5_paired.py"),
-        Path("backend/aic/search_v2/localization.py"),
+        Path("backend/aic/request_embeddings.py"),
+        Path("backend/aic/search_v2/aggregation.py"),
+        Path("backend/aic/search_v2/capability_intents.py"),
+        Path("backend/aic/search_v2/english_authority.py"),
+        Path("backend/aic/search_v2/execution_budget.py"),
         Path("backend/aic/search_v2/interfaces.py"),
+        Path("backend/aic/search_v2/localization.py"),
+        Path("backend/aic/search_v2/query_plan.py"),
+        Path("backend/aic/search_v2/runtime.py"),
+        Path("backend/aic/search_v2/semantic_structurer.py"),
+        Path("backend/aic/search_v2/temporal.py"),
+        Path("backend/aic/service.py"),
+        Path("scripts/aic_r2_phase5_paired.py"),
         Path("tests/fixtures/aic_r2_silver_gt_v1.jsonl"),
     )
     manifest = {
