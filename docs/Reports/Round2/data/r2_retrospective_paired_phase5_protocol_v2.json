@@ -1,0 +1,57 @@
+{
+  "schema": "aic.r2.retrospective_paired_phase5.v2",
+  "external_independent_set_available": false,
+  "reason": "R2 is the only real 30-query BTC dataset available; a second independent R2 set does not exist.",
+  "old_holdout_status": "CONSUMED_INCOMPLETE",
+  "old_holdout_comparison_valid": false,
+  "old_holdout_reused": false,
+  "old_holdout_artifacts": {
+    "marker": "runs/r2-silver-calibration/HOLDOUT_OPENED.json",
+    "superseded_protocol": "docs/Reports/Round2/data/r2_next_independent_evaluation_protocol_v1.json",
+    "preservation": "HISTORICAL_EVIDENCE_ONLY"
+  },
+  "evaluation_mode": "RETROSPECTIVE_SILVER_REFERENCE_PAIRED_BENCHMARK",
+  "r2_total_query_count": 30,
+  "phase5_applicable_query_types": [
+    "KIS",
+    "QA"
+  ],
+  "phase5_inapplicable_query_type": "TRAKE",
+  "primary_comparison": "BASELINE_5X1_vs_CANDIDATE_10X1",
+  "policies": [
+    {
+      "policy_id": "BASELINE_5X1",
+      "max_refinement_videos": 5,
+      "max_frames_per_clue": 1,
+      "shot_diverse": false
+    },
+    {
+      "policy_id": "CANDIDATE_10X1",
+      "max_refinement_videos": 10,
+      "max_frames_per_clue": 1,
+      "shot_diverse": false
+    }
+  ],
+  "neutral_checkpoint_required": true,
+  "neutral_checkpoint_labels_forbidden": true,
+  "retrieval_calls_during_policy_replay": false,
+  "minimum_replays_per_policy": 2,
+  "claims_allowed": [
+    "retrospective R2 Silver Reference benchmark comparison",
+    "Policy X performs better or worse on the retrospective R2 Silver Reference benchmark"
+  ],
+  "claims_not_allowed": [
+    "official BTC accuracy",
+    "official ground truth",
+    "unseen-query generalization proof",
+    "independent holdout"
+  ],
+  "silver_reference_semantics": {
+    "silver_reference": true,
+    "engineering_reference": true,
+    "official_gt": false
+  },
+  "production_config_change_allowed": false,
+  "promotion_requires_later_explicit_human_decision": true,
+  "required_limitation_statement": "These results demonstrate measured behavior on the real R2 retrospective Silver Reference benchmark. They do not prove generalization to unseen BTC queries."
+}
