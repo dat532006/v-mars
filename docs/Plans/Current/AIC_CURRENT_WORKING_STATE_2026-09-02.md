@@ -292,3 +292,33 @@ The causal picture is mixed. First-major frequency is legacy fusion 9, retain-1 
 Among the 14 queries whose reference video reaches the current top-5 targets, retain-1 loses exact or authoritative same-shot evidence in 13. A depth-3 counterfactual preserves three additional exact references (`q4,q11,q28`) and two additional same-shot references (`q11,q28`); depth 5 adds same-shot preservation for `q2`. Therefore the one next engineering task is a separately gated `PHASE5_FRAME_DEPTH_CALIBRATION`, likely a controlled `5x1 vs 5x3` experiment. This diagnostic does not authorize running it, does not claim downstream improvement, and does not reopen 10x1.
 
 Special cases: `q15` is a raw-arm video miss and does not reach X3; `q30` is correctly structured under the current fix but its reference video ranks 13 at Phase3 and 22 at Phase4, remains outside top-5 Phase5 targets, and is `X3_NOT_REACHED`. The authoritative report is `docs/Reports/Round2/AIC_SearchV2_R2_Boundary_X3_Diagnostics_2026-09-02.md`; the versioned ledger is `runs/r2-boundary-x3-diagnostics-official-v4/boundary_ledger.jsonl`.
+
+## 16. R2 Phase5 frame-depth calibration 5x1 vs 5x3
+
+The separately authorized downstream calibration is complete over all 28 KIS/QA queries. It reused the immutable V3 full ordered within-video evidence; both policy replays were byte-identical twice and made no retrieval/model calls. Production/default remains 5x1.
+
+```text
+PHASE5_FRAME_DEPTH_RESULT=KEEP_5X1
+BASELINE_POLICY=5x1
+CANDIDATE_POLICY=5x3
+ONLY_POLICY_DIFFERENCE_MAX_FRAMES_PER_CLUE=true
+CHECKPOINT_REUSE_SAFE=true
+SAME_UPSTREAM_EVIDENCE=true
+SAME_PHASE5_TARGET_VIDEOS=true
+SAME_WITHIN_VIDEO_ORDER=true
+BASELINE_REPLAY_BYTE_IDENTICAL=true
+CANDIDATE_REPLAY_BYTE_IDENTICAL=true
+CANDIDATE_WIN_COUNT=5
+BASELINE_WIN_COUNT=18
+TIE_COUNT=5
+UNRESOLVED_COUNT=0
+SEVERE_CANDIDATE_REGRESSIONS=1
+PRODUCTION_CONFIG_CHANGED=false
+PRODUCTION_MAX_FRAMES_PER_CLUE=1
+NEXT_TASK=X3_AMENDMENT
+NEXT_TASK_SUPPORTING_QUERY_IDS=q2,q4,q11,q28
+```
+
+K3 retained new exact evidence for `q4,q11,q28`, and all three exact identities survived rematch into final slots with localization contribution. The final effect was mixed: `q11` improved exact rank `25→8`, `q28` improved `3→1`, but `q4` moved only `100→95` despite entering X3 at localization rank 4 beside legacy rank 2. Aggregate Top5/20/50/100 stayed unchanged, same-shot fell `19→18`, P90 delta worsened `422→560`, and `q24` lost its prior same-shot result. Therefore K3 is not recommended for production or promotion review.
+
+The one next task is an `X3_AMENDMENT` study that explains and corrects the q4 burial while preserving q11/q28 gains and preventing q24-class regressions. This Working State does not authorize that amendment, formal Phase5 promotion, or a production 5x3 config change. The authoritative report is `docs/Reports/Round2/AIC_SearchV2_Phase5_5x1_vs_5x3_FrameDepth_Calibration_2026-09-02.md`.
