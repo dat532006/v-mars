@@ -5,9 +5,9 @@
 | Key | Value |
 |---|---|
 | Branch | `phase2-plus` |
-| Audited code HEAD | `66c716814d0765b75a8aac7c7e5a22326119e407` |
+| Audited runtime/benchmark engine HEAD | `26133b479413319cdf33631a1dc5e6b340bb5064` |
 | Fetched `origin/phase2-plus` | `5a9d982e5f4d70db032185af5f3a0dd78d14adb1` |
-| Initial relation | local behind remote by one docs-only postmortem commit |
+| Closeout engine relation | local ahead of fetched remote by 12 commits, behind by 0 |
 | Master plan | `AIC_SearchV2_Phase3Plus_Detailed_Implementation_Plan_2026-08-28.md` |
 | Plan version | `phase3plus-detailed-v1` |
 | Registry | 54 entries; 53 PLANNED completion tasks plus T7.5 DEFERRED |
@@ -110,7 +110,7 @@ Legend: I=implemented, G=integrated, R=runtime reachable, T=tested, P=promoted, 
 | Contest data overrides | `9cc71d9` | none | contest runtime | yes |
 | OCR prewarm | `ba055bc` | none | standard startup | yes |
 | Operator formatting/runbook | `a8be98a`,`66c7168` | none | frontend/workspace | yes |
-| Post-contest remote report | `5a9d982` | n/a | **not in audited local HEAD** | no, fetched origin only |
+| Post-contest remote report | `5a9d982` | n/a | report lineage | yes |
 
 ## 6. Contest deviation matrix (15 verified items)
 
@@ -150,7 +150,7 @@ T7.5 is not counted as a contest deviation because the master plan already marke
 | G-PHASE8B | human PASS | absent | no | T8B files absent | all T8B tasks |
 | G-INTEGRATION | human PASS | absent | no | contest cut only | upstream gates and X5 |
 | X5 25-query replay | pass | script/test absent | no | `scripts/aic_searchv2_replay.py` absent | X5 |
-| Full current AIC suite | green | 2073 pass, 3 skip, 409 subtests | yes | 2026-09-02 command | not a substitute for X5 |
+| Full current AIC suite | green | 2097 pass, 3 skip across 96 resolved AIC test files | yes | 2026-09-02 closeout command | not a substitute for X5 |
 | Legacy OFF byte-identical | proven | current OFF regression tests pass | yes for current tested scope | workspace/runtime tests | no new full X5 replay |
 | Bounded | all layers finite | code/tests enforce 50,100,5/3/1,9480,100 | yes for implemented path | aggregation/temporal/localization/TRAKE tests | quality not implied |
 | No interface contradiction | formal integration proof | unit/contract suite green, final independent gate absent | no | interfaces/tests | G-INTEGRATION/X5 |
@@ -176,7 +176,7 @@ T7.5 is not counted as a contest deviation because the master plan already marke
 | TRAKE | `test_aic_trake*.py` | yes | yes | generator/pipeline | synthetic | no T8A, no official R2 GT quality |
 | X5 | none | no | no | no | no | script absent |
 
-Current validation: full AIC scope `2073 passed, 3 skipped, 409 subtests passed`; frontend `172/172`, lint PASS, build PASS; Ruff check/format PASS; `git diff --check` PASS. The literal Windows wildcard invocation initially ran 0 tests and exit 1; the resolved-file invocation is the authoritative result.
+Current validation: full AIC scope `2097 passed, 3 skipped` across 96 resolved `test_aic*.py` files; Ruff check/format PASS; `git diff --check` PASS. Frontend was not touched in the Phase5 closeout; the earlier audited frontend result remains historical rather than rerun evidence. The system `python` invocation lacked pytest and stopped before collection; the authoritative run used the repository `.venv` with `PYTHONUTF8=1`.
 
 ## 9. Current runtime mode and defaults
 
@@ -216,7 +216,7 @@ Secondary P2: replan symbolic T7.5 from q27; integrate Count/Relation only after
 
 ## 12. Blockers and uncertainties
 
-- The fetched postmortem is one commit ahead of audited local HEAD; it is evidence, not current-code authority.
+- The fetched remote remains behind the local closeout lineage; the exact benchmark authority is the V3 manifest and engine HEAD recorded below, not branch-name freshness alone.
 - The 14.8/15 submission is a proxy reference, not official ground truth or accuracy.
 - 27/30 same-video and rank 39/92/100 are manual proxy observations; they support prioritization, not confirmed root cause.
 - No real-corpus runtime smoke or X5 replay was run in this audit; large asset/cache loading was avoided. Test evidence cannot promote Phase5+.
@@ -228,24 +228,34 @@ Secondary P2: replan symbolic T7.5 from q27; integrate Count/Relation only after
 
 The safe frontier is an amended, evidence-first R2 diagnostic/calibration phase—not the next numeric task in the old plan. Keep Search V2 default OFF, preserve existing promoted Phase3/4 contracts, first quantify where useful frame/video identities are lost, then gate Phase5/X3 changes and the low-cost QA/TRAKE submission fixes. Rebuild X5 and formal integration gates only after those decisions; do not use contest E2E success as Phase3+ completion.
 
-## 14. R2 retrospective paired Phase5 update
+## 14. R2 retrospective paired Phase5 closeout 28/28
 
-The 2026-09-02 retrospective 5x1-vs-10x1 run supersedes the unavailable-independent-set requirement but does not promote Phase5.
+The 2026-09-02 closeout supersedes the separate incomplete 27/28 report for current Phase5 policy interpretation. It closes the benchmark but does not formally promote Phase5 or change the production default.
 
 ```text
 R2_EVALUATION_MODE=RETROSPECTIVE_SILVER_REFERENCE_PAIRED_BENCHMARK
 R2_TOTAL_QUERY_COUNT=30
-PHASE5_EXPECTED_APPLICABLE_QUERY_COUNT=28
-NEUTRAL_CHECKPOINT_QUERY_COUNT=27
-MISSING_APPLICABLE_QUERY_IDS=q30
-Q30_STOP_REASON=REQUIRED_CLUES_EXCEED_CAP
-MAIN_PAIRED_BENCHMARK_VALID=false
-WORKING_STATE=PHASE5_COMPARISON_INCONCLUSIVE
+PHASE5_APPLICABLE_QUERY_COUNT=28
+TRAKE_CONTROL_QUERY_IDS=q8,q21
+NEUTRAL_CHECKPOINT_QUERY_COUNT=28
+MISSING_APPLICABLE_QUERY_IDS=
+Q30_ROOT_CAUSE_CLASS=A. STRUCTURER_OVER_SPLIT
+Q30_RESOLUTION=GENERAL_QA_REPEATED_TRANSITION_RUN_COALESCING
+GLOBAL_MAX_CLUES_CHANGED=false
+CHECKPOINT_REUSE_SAFE=false
+CHECKPOINT_REGENERATION_SCOPE=ALL_28
+MAIN_PAIRED_BENCHMARK_VALID=true
+WORKING_STATE=PHASE5_5X1_RETAINED_PENDING_HUMAN_REVIEW
+PHASE5_RECOMMENDATION=KEEP_5X1
 PRODUCTION_CONFIG_CHANGED=false
 ```
 
-The neutral checkpoint and deterministic replay gates passed for 27 KIS/QA queries. Both 5x1 and 10x1 replayed byte-identically twice from the same evidence, and the only policy difference was `max_refinement_videos`. q30 could not produce the current Phase2B bundle, so completeness failed closed rather than silently reducing the main denominator.
+q30's three consecutive answer-bearing QA sentences beginning with the same `Sau đó` transition had been over-split into three independent required clues. Together with context and terminal question, that produced 5 required clues against the locked cap of 3. A narrow QA grammar rule now coalesces repeated identical transition runs while preserving raw SHA, full contiguous source span and every individual temporal-marker span. The locked cap remains 3; mixed-transition genuinely-over-cap input still fails closed; no q30/query-id/text/hash special case exists.
 
-Secondary 27-query evidence: candidate wins 2, baseline wins 16, ties 9; video hit 26/27 for both; Top1 1→2, Top5 4→4, Top20 5→4, Top100 13→13, same-shot 19→18, P90 delta 352→422. 10x1 nearly doubled within-video work from 45,205 rows/185 calls to 88,774 rows/370 calls. Full current AIC regression passed with 2,104 tests, 3 skipped and 412 subtests; Ruff check/format passed.
+Because shared structurer code changed, all 28 KIS/QA neutral checkpoints were regenerated under one exact V3 manifest rather than mixing the prior 27 with q30. Both policies replayed byte-identically twice, with `max_refinement_videos=5` versus `10` as the only policy difference and no retrieval/model calls during replay.
 
-The next authorized work must first define the q30 upstream-cap behavior or supply a human-approved coverage amendment, then rerun 28/28 under the frozen protocol. Separately, the secondary evidence makes boundary/X3 diagnostics a higher-value frontier than a global 10-video promotion. QA, TRAKE, symbolic handling and video rescue remain separate unstarted amendments.
+Full result: candidate wins 2, baseline wins 17, ties 9, unresolved 0; reference-video hit 27/28 for both; Top1 1→2, Top5 4→4, Top20 5→4, Top50 7→7, Top100 13→13, same-shot 19→18, median delta 13→13 and P90 delta 422→560. 10x1 doubles within-video calls (200→400) and increases rows 49,774→97,528 without rescuing any previously missed reference video. The five references found in target positions 6–10 were already present in 5x1 outputs through legacy evidence.
+
+Current validation passed: focused q30/shared-contract tests `260 passed`; paired replay tests `9 passed`; full AIC suite `2097 passed, 3 skipped`; Ruff check/format and `git diff --check` passed. Frontend was not touched. The authoritative closeout is `docs/Reports/Round2/AIC_SearchV2_Phase5_5x1_vs_10x1_R2_Closeout_28of28_2026-09-02.md`.
+
+Next priority is a separately authorized Boundary/X3 diagnostic task because the correct video is already present for 27/28 queries while exact-frame/rank depth remains weak. Do not continue into X3, QA answer logic, TRAKE, symbolic handling, OCR/ASR authority, video rescue, Phase3 fusion or Phase4 settings from this closeout.
