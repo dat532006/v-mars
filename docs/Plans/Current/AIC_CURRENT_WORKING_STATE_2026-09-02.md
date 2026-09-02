@@ -349,3 +349,30 @@ A1 protects unique candidates whose best source rank is ≤5; A2 uses ≤10. Bot
 A2 rescues q4 exact `100→3` and q26 `96→13`. Across all 433 input occurrences with best-source rank ≤10, outside-Top20 count falls `18→0`, demotion ≥10 falls `22→2`, mean demotion falls `6.56→3.42`. Exact Top5/20/50 improves `4/5/7→5/6/9`; Top1/Top100 stays `1/13`; same-shot hit remains 19/28; median/P90 nearest delta remains 13/422; severe regressions are zero. q24 and q2 are unchanged, q28 improves `3→2`, while q11 moves slightly `25→26`. The same-shot median shifts `17→19`, so the recommendation is for human review only, not automatic promotion.
 
 ONE next task is `INDEPENDENT_X3_AMENDMENT_PROMOTION_REVIEW` over the frozen policy/evidence. Do not enable A2, change defaults, reopen Phase5, or continue into Legacy Fusion, QA, TRAKE or video rescue from this study. The authoritative report is `docs/Reports/Round2/AIC_SearchV2_R2_X3_Causal_Amendment_Ablation_2026-09-02.md`.
+
+## 18. X3 A2 independent promotion review (2026-09-03)
+
+The separately authorized independent process promotion review has completed on frozen A2 and exact R2 Silver evidence. It used an isolated worktree pinned to `284f719`, preserved the dirty primary checkout, and made no production/default change.
+
+```text
+X3_A2_PROMOTION_REVIEW=PASS_RECOMMEND_PROMOTION
+REVIEW_TYPE=INDEPENDENT_PROCESS_PROMOTION_REVIEW
+EXTERNAL_INDEPENDENT_R2_SET_AVAILABLE=false
+FROZEN_A2_INTEGRITY=true
+A0_REVIEW_REPLAY_MATCHES_FROZEN_A0=true
+A2_REVIEW_REPLAY_BYTE_IDENTICAL=true
+A2_REVIEW_REPLAY_MATCHES_ORIGINAL_STUDY=true
+Q4_REPRODUCED=100_TO_3
+Q26_REPRODUCED=96_TO_13
+A2_SEVERE_REGRESSIONS=0
+FINAL_MEMBERSHIP_CHANGED=0
+FINAL_DISTINCT_SHOTS_BASELINE=2566
+FINAL_DISTINCT_SHOTS_A2=2566
+FULL_AIC_TEST_RESULT=PASS_2120_PASSED_9_SKIPPED_415_SUBTESTS
+PRODUCTION_X3_CHANGED=false
+CURRENT_X3_DEFAULT_UNCHANGED=true
+SEARCH_V2_DEFAULT_UNCHANGED=true
+NEXT_TASK=EXPLICIT_HUMAN_APPROVED_A2_PRODUCTION_PROMOTION
+```
+
+A2 remains experimental/default-off. The review does not formally promote or wire it. The only authorized next frontier is a separate human-approved production-promotion task with a narrow allowlist and its own validation gate. Do not infer authority to change Phase5, Legacy Fusion, QA, TRAKE, video rescue, or Search V2 default. The authoritative review is `docs/Reports/Round2/AIC_SearchV2_X3_A2_Independent_Promotion_Review_2026-09-03.md`.
