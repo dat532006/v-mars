@@ -227,3 +227,25 @@ Secondary P2: replan symbolic T7.5 from q27; integrate Count/Relation only after
 ## 13. Working-state verdict
 
 The safe frontier is an amended, evidence-first R2 diagnostic/calibration phase—not the next numeric task in the old plan. Keep Search V2 default OFF, preserve existing promoted Phase3/4 contracts, first quantify where useful frame/video identities are lost, then gate Phase5/X3 changes and the low-cost QA/TRAKE submission fixes. Rebuild X5 and formal integration gates only after those decisions; do not use contest E2E success as Phase3+ completion.
+
+## 14. R2 retrospective paired Phase5 update
+
+The 2026-09-02 retrospective 5x1-vs-10x1 run supersedes the unavailable-independent-set requirement but does not promote Phase5.
+
+```text
+R2_EVALUATION_MODE=RETROSPECTIVE_SILVER_REFERENCE_PAIRED_BENCHMARK
+R2_TOTAL_QUERY_COUNT=30
+PHASE5_EXPECTED_APPLICABLE_QUERY_COUNT=28
+NEUTRAL_CHECKPOINT_QUERY_COUNT=27
+MISSING_APPLICABLE_QUERY_IDS=q30
+Q30_STOP_REASON=REQUIRED_CLUES_EXCEED_CAP
+MAIN_PAIRED_BENCHMARK_VALID=false
+WORKING_STATE=PHASE5_COMPARISON_INCONCLUSIVE
+PRODUCTION_CONFIG_CHANGED=false
+```
+
+The neutral checkpoint and deterministic replay gates passed for 27 KIS/QA queries. Both 5x1 and 10x1 replayed byte-identically twice from the same evidence, and the only policy difference was `max_refinement_videos`. q30 could not produce the current Phase2B bundle, so completeness failed closed rather than silently reducing the main denominator.
+
+Secondary 27-query evidence: candidate wins 2, baseline wins 16, ties 9; video hit 26/27 for both; Top1 1→2, Top5 4→4, Top20 5→4, Top100 13→13, same-shot 19→18, P90 delta 352→422. 10x1 nearly doubled within-video work from 45,205 rows/185 calls to 88,774 rows/370 calls. Full current AIC regression passed with 2,104 tests, 3 skipped and 412 subtests; Ruff check/format passed.
+
+The next authorized work must first define the q30 upstream-cap behavior or supply a human-approved coverage amendment, then rerun 28/28 under the frozen protocol. Separately, the secondary evidence makes boundary/X3 diagnostics a higher-value frontier than a global 10-video promotion. QA, TRAKE, symbolic handling and video rescue remain separate unstarted amendments.

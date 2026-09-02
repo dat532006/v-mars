@@ -1,0 +1,246 @@
+{
+  "blockers": [
+    {
+      "query_id": "q30",
+      "reason": "Validated Phase2B bundle is unavailable; no neutral checkpoint can be reconstructed.",
+      "stage": "PHASE2B",
+      "status": "refused",
+      "stop_reasons": [
+        "REQUIRED_CLUES_EXCEED_CAP"
+      ]
+    }
+  ],
+  "checkpoints": [
+    {
+      "checkpoint_digest": "5ec83162dfa0dca13309854bb96033bb80c7a0ae828f3f6d1164b047f21f2813",
+      "path": "runs\\r2-retrospective-phase5-paired\\neutral\\q1.json",
+      "query_id": "q1",
+      "sha256": "80ab3cd8c79c0082651631303d0b2b0c86f8f53325d507eeddad85ef9336f262"
+    },
+    {
+      "checkpoint_digest": "14ad0f1d8ed64bfd3c9ff51335aeb98cf7aeb297f9b79b24bcf9bb9976a2a417",
+      "path": "runs\\r2-retrospective-phase5-paired\\neutral\\q2.json",
+      "query_id": "q2",
+      "sha256": "47c0cf2c4743547fcfe3d929913da741b6f517707f4f738ecd77eebdcfd194f0"
+    },
+    {
+      "checkpoint_digest": "48a603129c99a540e219b17829bd3856b41e2aed74dfd026ef8f5aed92c9f386",
+      "path": "runs\\r2-retrospective-phase5-paired\\neutral\\q3.json",
+      "query_id": "q3",
+      "sha256": "f228d8e61c828d2543f0ce61b23d739bec61e97644f7d50f15e37354a6153b4a"
+    },
+    {
+      "checkpoint_digest": "613e9b35cfc1c1d1b9e95a933ecbb83314484ac7862c04aa070b5621658ebbe1",
+      "path": "runs\\r2-retrospective-phase5-paired\\neutral\\q4.json",
+      "query_id": "q4",
+      "sha256": "3158f605b7b70ea995b36be303b58d753254bdb800d5524ba1e7f8600c125477"
+    },
+    {
+      "checkpoint_digest": "760434cfb97bd4141d36369a5e331e38704749c11e5230b15b9fa16ae503adf8",
+      "path": "runs\\r2-retrospective-phase5-paired\\neutral\\q5.json",
+      "query_id": "q5",
+      "sha256": "d958582b1a72cda1b98e2e75ecf10192853e73a970d55ee00f245623ab97a9c2"
+    },
+    {
+      "checkpoint_digest": "ddf659a82343029b4781441b43e13654b5ecefe53a142d5fa4f8789a2170ebad",
+      "path": "runs\\r2-retrospective-phase5-paired\\neutral\\q6.json",
+      "query_id": "q6",
+      "sha256": "cc79e440a8d63d1e42d84b9d0ea7d0a62ace903993c5c3a3764051dd8ee83c67"
+    },
+    {
+      "checkpoint_digest": "06d96c1af9ae87d2c59c6961dd272262e017bcc4e83ca8cb65f330be09e6da03",
+      "path": "runs\\r2-retrospective-phase5-paired\\neutral\\q7.json",
+      "query_id": "q7",
+      "sha256": "ac3a46b99c56b9c04c3cf04703ef48689f572115c6c5f43c15c8435e83f83634"
+    },
+    {
+      "checkpoint_digest": "83bbfa1596b92341ba9a0f6262a5cc85cdcf330d6b460b064d5a63f965491b49",
+      "path": "runs\\r2-retrospective-phase5-paired\\neutral\\q9.json",
+      "query_id": "q9",
+      "sha256": "1ee5d483f3c1268145b561c53d891f568246701cfb0793db4dbbdbeab2e29cbd"
+    },
+    {
+      "checkpoint_digest": "d0c64fa3b341e446a44d0398119cc952429ecc7ff69bbac559c8a65c828d4bb0",
+      "path": "runs\\r2-retrospective-phase5-paired\\neutral\\q10.json",
+      "query_id": "q10",
+      "sha256": "f4ec145391b50ff6126410224cbe5ba6f6c948e2d460e29b0f31c65794cc39b1"
+    },
+    {
+      "checkpoint_digest": "1bce181f89650790c080eef700094f77b29a6051f43a50af27b9c525bc60c0b9",
+      "path": "runs\\r2-retrospective-phase5-paired\\neutral\\q11.json",
+      "query_id": "q11",
+      "sha256": "9effd00ee38d98eb8e16024628fa5a47bd1f91e0b707df65abc83d021f9c985b"
+    },
+    {
+      "checkpoint_digest": "77e8e4354e48201bf6b35e20a3cdd79b07ff58a1de117e6b3a697db7000d8fc5",
+      "path": "runs\\r2-retrospective-phase5-paired\\neutral\\q12.json",
+      "query_id": "q12",
+      "sha256": "7eebaee0b7df121e03fe0efe80c28ebd7cee00d287b4c6c1c109d9c7639cb4c5"
+    },
+    {
+      "checkpoint_digest": "d0eeb8e34f325eb6c97a324cca4b11b4c3d2f8ca6f5b1dcfd15d55799d9ee3b1",
+      "path": "runs\\r2-retrospective-phase5-paired\\neutral\\q13.json",
+      "query_id": "q13",
+      "sha256": "65405f17b3f1815dd481e2ee403a5cb77358d837d6c979c31885c59f9ef59df7"
+    },
+    {
+      "checkpoint_digest": "c143d357ace0468ab5405f78e86f5cbca217b95597acda1c50547246ae8c9406",
+      "path": "runs\\r2-retrospective-phase5-paired\\neutral\\q14.json",
+      "query_id": "q14",
+      "sha256": "fbdff82b1bc200e35c885add3d793fc4df26e9919d6bedf081cc1d5d8329876c"
+    },
+    {
+      "checkpoint_digest": "89c2c0148f363adb49ae76a9df50e73a6bb1992658c0f3cc643c9ad416603cc8",
+      "path": "runs\\r2-retrospective-phase5-paired\\neutral\\q15.json",
+      "query_id": "q15",
+      "sha256": "f4255667dd6b20d9996457488a727855cb883ae222568e1d08ce1aa0f44b35e3"
+    },
+    {
+      "checkpoint_digest": "0002589110c60d346c3e56c5147e1ee2e5a1f59ad23c6ba13cf909f515a599df",
+      "path": "runs\\r2-retrospective-phase5-paired\\neutral\\q16.json",
+      "query_id": "q16",
+      "sha256": "28394509531d8af436aa74c85e24c46277653202edf55eae4dc13b3c6cefe413"
+    },
+    {
+      "checkpoint_digest": "448c756c584c8265a8a22ebe39d68680fed55ede0a4a0d00f25e5551403cbc40",
+      "path": "runs\\r2-retrospective-phase5-paired\\neutral\\q17.json",
+      "query_id": "q17",
+      "sha256": "cb090e3a58b2a4702f98c5a9de9ccd16a0a8216deb797a63c139021b856a242b"
+    },
+    {
+      "checkpoint_digest": "db7f8af0f2b03f4f4f6ce01153ebc986ddebb3ee9f2f321dde9eaebf3669b1e8",
+      "path": "runs\\r2-retrospective-phase5-paired\\neutral\\q18.json",
+      "query_id": "q18",
+      "sha256": "72bb17d4e541738b36d974aa19e610f6fb17442f7f22cf92314dfd92938e6fe0"
+    },
+    {
+      "checkpoint_digest": "389b893585d97786fd41493d5d912a29859248f8370e141c9f822251b9994de5",
+      "path": "runs\\r2-retrospective-phase5-paired\\neutral\\q19.json",
+      "query_id": "q19",
+      "sha256": "f283a2ec7741bcb27149175308ccb992d0aa266d4c2df6e7eda97654dfb492b2"
+    },
+    {
+      "checkpoint_digest": "f78f5f8f3f5ece11f8d29879d29e55ada4c8e3783d0bb2f59c81c6a358754971",
+      "path": "runs\\r2-retrospective-phase5-paired\\neutral\\q20.json",
+      "query_id": "q20",
+      "sha256": "7781b077f6a251e3eab239d4c47a70128c9506440b1ed10d90d2d9ad067a06da"
+    },
+    {
+      "checkpoint_digest": "925dab23f6cb37e120b6a54904237c6cd4515152e401885c11004dc0bc6f90a1",
+      "path": "runs\\r2-retrospective-phase5-paired\\neutral\\q22.json",
+      "query_id": "q22",
+      "sha256": "770886c7c0d5c91bc7067ea9234fc72ab7533efadbed7357579c8a5bec0601a4"
+    },
+    {
+      "checkpoint_digest": "f8891c2d4aa1ad96bef4ccede813b9ff554e7251f19be9aadb2a8a1c61a882f1",
+      "path": "runs\\r2-retrospective-phase5-paired\\neutral\\q23.json",
+      "query_id": "q23",
+      "sha256": "25ae574b605985eeb1e9624b1fc531008611541d07dcc3856ed1217eb5d0345b"
+    },
+    {
+      "checkpoint_digest": "920836a90cd537d414c16fa27656a90f9c178514775c221b3127215487b8709f",
+      "path": "runs\\r2-retrospective-phase5-paired\\neutral\\q24.json",
+      "query_id": "q24",
+      "sha256": "14a8d60a026cac487978af096fae8546946bf9a29f29e023bf9c63526e73b77d"
+    },
+    {
+      "checkpoint_digest": "02d0e4a42934fc351cd9cf9517909d9c26a9982252f68bfdaf26b1dae32917fe",
+      "path": "runs\\r2-retrospective-phase5-paired\\neutral\\q25.json",
+      "query_id": "q25",
+      "sha256": "f14843f8839d2954086ef8b5bfe8385059dadc70d255cd5b497390caec2a4ab3"
+    },
+    {
+      "checkpoint_digest": "550a64d6a38aa371454fe70c3ea13614db41d7b1784d273b60332868e7fd226c",
+      "path": "runs\\r2-retrospective-phase5-paired\\neutral\\q26.json",
+      "query_id": "q26",
+      "sha256": "61b9112969c43255eeb27517a2ae6795c2aaddaf37d6bc75731f97af4a4af4c8"
+    },
+    {
+      "checkpoint_digest": "8de57f16c0ff24ece4a00c30b59e279624290fe68a367c62db53521e23258ae7",
+      "path": "runs\\r2-retrospective-phase5-paired\\neutral\\q27.json",
+      "query_id": "q27",
+      "sha256": "496c1b0fcc9e67583b2586f3c299055bc9304c86c12cfbe2c5f825c46e57d65d"
+    },
+    {
+      "checkpoint_digest": "690c7d2fa8c66e70c4fa7fc07325909c184ca4d423dffcea63965f14c556fb24",
+      "path": "runs\\r2-retrospective-phase5-paired\\neutral\\q28.json",
+      "query_id": "q28",
+      "sha256": "6399986a86526174975bb40f29c68fa5824f130bd32f3ca0ced9ae3a4d3e84a3"
+    },
+    {
+      "checkpoint_digest": "97ec310871bc7d12bb83d14535ccfb876684743100877ec681f1aec659a1646a",
+      "path": "runs\\r2-retrospective-phase5-paired\\neutral\\q29.json",
+      "query_id": "q29",
+      "sha256": "3527d3f79cdeed0d0b318681adfa6ae30ac5eac5d43f6a1fc453caeb786e5e8c"
+    }
+  ],
+  "completed_query_ids": [
+    "q1",
+    "q2",
+    "q3",
+    "q4",
+    "q5",
+    "q6",
+    "q7",
+    "q9",
+    "q10",
+    "q11",
+    "q12",
+    "q13",
+    "q14",
+    "q15",
+    "q16",
+    "q17",
+    "q18",
+    "q19",
+    "q20",
+    "q22",
+    "q23",
+    "q24",
+    "q25",
+    "q26",
+    "q27",
+    "q28",
+    "q29"
+  ],
+  "engine_head": "65438fc58acee052936e42a8a9a521ea366853be",
+  "expected_query_ids": [
+    "q1",
+    "q2",
+    "q3",
+    "q4",
+    "q5",
+    "q6",
+    "q7",
+    "q9",
+    "q10",
+    "q11",
+    "q12",
+    "q13",
+    "q14",
+    "q15",
+    "q16",
+    "q17",
+    "q18",
+    "q19",
+    "q20",
+    "q22",
+    "q23",
+    "q24",
+    "q25",
+    "q26",
+    "q27",
+    "q28",
+    "q29",
+    "q30"
+  ],
+  "main_paired_benchmark_valid": false,
+  "manifest": "docs\\Reports\\Round2\\data\\r2_retrospective_paired_phase5_manifest_v2.json",
+  "manifest_sha256": "da4ec71d731c277e7d75868869c7a99279afe09230ed7674b78cbcb82db903c9",
+  "missing_query_ids": [
+    "q30"
+  ],
+  "query_count": 27,
+  "schema": "aic.r2.phase5_neutral_checkpoint_index.v2",
+  "valid": false
+}
