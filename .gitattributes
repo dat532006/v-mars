@@ -212,3 +212,8 @@ tests/fixtures/** -text -whitespace
 # whitespace diagnostics, following the evidence conventions above.
 docs/Reports/Round2/data/r2_query_sources/query-p2-21-trake.txt -text -whitespace
 docs/Reports/Round2/data/r2_retrospective_paired_phase5_query_table_v2.csv -text -whitespace
+
+# Frozen X3 replay inputs are hashed as evidence and must remain identical in
+# Windows worktrees and Linux CI checkouts.
+runs/r2-retrospective-phase5-paired-closeout-28of28/** -text -whitespace
+runs/r2-silver-calibration/HOLDOUT_OPENED.json          -text -whitespace

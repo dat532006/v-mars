@@ -1,0 +1,16 @@
+{
+  "count": 1,
+  "status": "CONSUMED_INCOMPLETE",
+  "comparison_valid": false,
+  "candidate_config": {
+    "max_videos": 10,
+    "frames_per_clue": 1,
+    "shot_diverse": false
+  },
+  "expected_kis_qa_query_count": 9,
+  "checkpoint_query_ids": ["q4", "q9", "q11", "q20", "q22", "q24", "q27"],
+  "missing_checkpoint_query_ids": ["q28", "q30"],
+  "baseline_5x1_available": false,
+  "improvement_claim_valid": false,
+  "reason": "The sealed split was opened without a paired 5x1 baseline. The interrupted local run left only seven candidate-specific checkpoints and no final report; missing results must not be estimated and this split must not be reopened."
+}
