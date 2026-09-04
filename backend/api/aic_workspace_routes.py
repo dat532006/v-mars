@@ -942,9 +942,7 @@ def temporal_neighbors(
         "video_id": video_id,
         "radius_seconds": radius,
         "center": _official_frame_row(center, center_time=float(center.pts_time)),
-        "items": [
-            _official_frame_row(row, center_time=float(center.pts_time)) for row in ordered
-        ],
+        "items": [_official_frame_row(row, center_time=float(center.pts_time)) for row in ordered],
     }
 
 
@@ -1380,7 +1378,9 @@ def lock_query(workspace_id: str, query_id: str, request: LockRequest) -> Worksp
             status_code=422,
             detail="use_stored_results and client-provided slots are mutually exclusive",
         )
-    slots = _machine_slots_from_results(list(stored)) if request.use_stored_results else request.slots
+    slots = (
+        _machine_slots_from_results(list(stored)) if request.use_stored_results else request.slots
+    )
     degraded = bool(query.search_meta.get("degraded"))
     non_standard = bool(query.search_meta.get("non_standard"))
     if query.search_state == ws.SEARCH_FAILED:
@@ -2068,14 +2068,18 @@ def pack_workspace(workspace_id: str, request: PackSubmissionRequest) -> Workspa
     mode = request.package_mode or (
         "test" if request.debug_export or not request.require_complete else "final"
     )
-    rehearsal = bool(freeze.get("rehearsal") or freeze.get("incomplete") or freeze.get("unreviewed"))
+    rehearsal = bool(
+        freeze.get("rehearsal") or freeze.get("incomplete") or freeze.get("unreviewed")
+    )
     if mode == "final" and rehearsal:
         raise HTTPException(
             status_code=409,
             detail="Final ZIP requires a new fully REVIEWED, complete, non-rehearsal freeze",
         )
     if mode == "final" and (request.debug_export or not request.require_complete):
-        raise HTTPException(status_code=422, detail="Final ZIP cannot waive coverage or use debug export")
+        raise HTTPException(
+            status_code=422, detail="Final ZIP cannot waive coverage or use debug export"
+        )
     if freeze.get("revision") != workspace.revision:
         raise HTTPException(
             status_code=409,
