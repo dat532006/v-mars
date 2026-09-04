@@ -45,6 +45,12 @@ import {
   type ApprovalSource,
   type FrameMeta,
 } from "./reviewFrame.ts";
+import {
+  queueBatchItems,
+  runSequentialBatch,
+  type BatchQueryItem,
+  type BatchSearchState,
+} from "./batchSearch.ts";
 import type { AicQueryType, OperatorSlot } from "./types";
 import * as api from "./workspaceApi.ts";
 import type { QueryView, WorkspaceView } from "./workspaceTypes";
@@ -105,6 +111,7 @@ export function useWorkspace() {
    */
   const [draft, setDraft] = useState<OperatorSlot[] | null>(null);
   const [focus, setFocus] = useState(0);
+  const [batchSearch, setBatchSearch] = useState<BatchSearchState | null>(null);
 
   /**
    * Monotonic request counter. A slow response for the query the operator has
@@ -113,6 +120,7 @@ export function useWorkspace() {
    * to every workspace call rather than only to search.
    */
   const seq = useRef(0);
+  const batchActive = useRef(false);
 
   const apply = useCallback((next: WorkspaceView) => {
     setView(next);
@@ -123,6 +131,7 @@ export function useWorkspace() {
 
   const run = useCallback(
     async <T>(label: string, task: () => Promise<T>): Promise<T | null> => {
+      if (batchActive.current) return null;
       const mine = ++seq.current;
       setBusy(label);
       setError("");
@@ -442,6 +451,33 @@ export function useWorkspace() {
     [slots, commit],
   );
 
+  const importKeyframe = useCallback(
+    async (
+      queryId: string,
+      videoId: string,
+      frameIdx: number,
+      destinationRank: number,
+    ) => {
+      if (!view) return null;
+      const next = await mutate("importing frame", () =>
+        api.importKeyframe(view.workspace_id, queryId, {
+          videoId,
+          frameIdx,
+          destinationRank,
+          revision: view.revision,
+        }),
+      );
+      if (next) {
+        setFocus(Math.max(0, destinationRank - 1));
+        setNotice(
+          `Đã thêm ${videoId}:${frameIdx} tại rank ${destinationRank}; candidate cuối đã rời danh sách.`,
+        );
+      }
+      return next;
+    },
+    [view, mutate],
+  );
+
   // --- workspace-level actions --------------------------------------------
 
   const createWorkspace = useCallback(
@@ -457,10 +493,17 @@ export function useWorkspace() {
 
   const openWorkspace = useCallback(
     async (id: string) => {
-      setSelectedId("");
-      await refresh(id);
+      if (busy || batchSearch?.running) return null;
+      const next = await run("opening workspace", () => api.getWorkspace(id));
+      if (next) {
+        apply(next);
+        setSelectedId("");
+        setDraft(null);
+        if (id !== workspaceId) setBatchSearch(null);
+      }
+      return next;
     },
-    [refresh],
+    [apply, batchSearch?.running, busy, run, workspaceId],
   );
 
   const createQuery = useCallback(
@@ -512,11 +555,143 @@ export function useWorkspace() {
       advanced?: Parameters<typeof api.searchQuery>[2],
     ) => {
       if (!view) return null;
-      return mutate("searching", () =>
+      const next = await mutate("searching", () =>
         api.searchQuery(view.workspace_id, queryId, advanced),
       );
+      const query = next?.queries.find((item) => item.query_id === queryId);
+      if (query?.search_meta.auto_lock_error) {
+        setError(
+          `SEARCHED_LOCK_FAILED · ${queryId}: ${query.search_meta.auto_lock_error.message}`,
+        );
+      }
+      return next;
     },
     [view, mutate],
+  );
+
+  const runSearchBatch = useCallback(
+    async (mode: "all" | "retry_failed") => {
+      if (!view || busy || batchActive.current) return null;
+      const workspaceIdAtStart = view.workspace_id;
+      let items = queueBatchItems(view, mode, batchSearch?.items ?? []);
+      const queued = items.filter((item) => item.state === "QUEUED");
+      setBatchSearch({ running: queued.length > 0, mode, items });
+      if (queued.length === 0) {
+        setNotice(
+          mode === "retry_failed"
+            ? "Không có query lỗi để thử lại."
+            : "Không có query an toàn nào cần Search.",
+        );
+        return view;
+      }
+
+      batchActive.current = true;
+
+      setBusy(mode === "all" ? "searching all" : "retrying failed");
+      setError("");
+      setNotice("");
+      let latest: WorkspaceView = view;
+
+      const update = (queryId: string, patch: Partial<BatchQueryItem>) => {
+        items = items.map((item) =>
+          item.queryId === queryId ? { ...item, ...patch } : item,
+        );
+        setBatchSearch({ running: true, mode, items });
+      };
+
+      // Intentionally sequential. The encoder/model initialization path is
+      // serialized and GPU-heavy; concurrency=1 is the bounded safe setting.
+      await runSequentialBatch(
+        queued,
+        async (queuedItem) => {
+          update(queuedItem.queryId, {
+            state: "SEARCHING",
+            stage: queuedItem.action === "retry_lock" ? "lock" : "search",
+            errorCategory: "",
+            message: "",
+          });
+          latest =
+            queuedItem.action === "retry_lock"
+              ? await api.retryStoredLock(
+                  workspaceIdAtStart,
+                  queuedItem.queryId,
+                )
+              : await api.searchQuery(workspaceIdAtStart, queuedItem.queryId, {
+                  autoLock: true,
+                });
+          apply(latest);
+          const query = latest.queries.find(
+            (item) => item.query_id === queuedItem.queryId,
+          );
+          if (!query) {
+            update(queuedItem.queryId, {
+              state: "FAILED",
+              stage: "search",
+              errorCategory: "MISSING_QUERY",
+              message: "Backend không trả lại query sau thao tác.",
+            });
+          } else if (query.search_state === "search_failed") {
+            update(queuedItem.queryId, {
+              state: "FAILED",
+              stage: "search",
+              errorCategory: "SEARCH_FAILED",
+              message: query.search_error || "Search thất bại.",
+            });
+          } else if (query.search_meta.auto_lock_error) {
+            update(queuedItem.queryId, {
+              state: "SEARCHED_LOCK_FAILED",
+              stage: "lock",
+              errorCategory: query.search_meta.auto_lock_error.category,
+              message: query.search_meta.auto_lock_error.message,
+            });
+          } else if (query.locked) {
+            update(queuedItem.queryId, {
+              state: query.state === "needs_review" ? "NEEDS_REVIEW" : "LOCKED",
+              stage: "",
+              errorCategory: "",
+              message: "Search + Auto-LOCK hoàn tất.",
+            });
+          } else {
+            update(queuedItem.queryId, {
+              state: "SEARCHED_LOCK_FAILED",
+              stage: "lock",
+              errorCategory: "LOCK_NOT_APPLIED",
+              message: "Search xong nhưng query chưa LOCK; thử lại LOCK.",
+            });
+          }
+        },
+        (queuedItem, err) => {
+          const message = api.apiErrorMessage(err);
+          update(queuedItem.queryId, {
+            state:
+              queuedItem.action === "retry_lock"
+                ? "SEARCHED_LOCK_FAILED"
+                : "FAILED",
+            stage: queuedItem.action === "retry_lock" ? "lock" : "search",
+            errorCategory: api.isOffline(err) ? "OFFLINE" : "REQUEST_FAILED",
+            message,
+          });
+          if (api.isOffline(err)) setOffline(true);
+        },
+      );
+
+      setBatchSearch({ running: false, mode, items });
+      batchActive.current = false;
+      setBusy("");
+      setNotice(
+        mode === "all"
+          ? "Search tất cả đã kết thúc; mở chi tiết để xem từng query."
+          : "Đã thử lại đúng các query lỗi.",
+      );
+      return latest;
+    },
+    [view, batchSearch, busy, apply],
+  );
+
+  const searchAll = useCallback(() => runSearchBatch("all"), [runSearchBatch]);
+  const retryFailedSearches = useCallback(
+    () => runSearchBatch("retry_failed"),
+    [runSearchBatch],
   );
 
   /**
@@ -543,6 +718,16 @@ export function useWorkspace() {
       const slotsToLock = loadMachineSlots(results);
       return mutate("locking", () =>
         api.lockQuery(view.workspace_id, query.query_id, slotsToLock, options),
+      );
+    },
+    [view, mutate],
+  );
+
+  const retryLock = useCallback(
+    async (queryId: string) => {
+      if (!view) return null;
+      return mutate("retrying lock", () =>
+        api.retryStoredLock(view.workspace_id, queryId),
       );
     },
     [view, mutate],
@@ -603,24 +788,35 @@ export function useWorkspace() {
    * not on a view three writes stale — and it stops at the first refusal so a
    * half-packed round is never mistaken for a full one.
    */
-  const packEveryLockedQuery = useCallback(async () => {
-    if (!view) return null;
-    const pending = view.queries.filter((q) => q.locked && !q.in_pack);
-    let last: WorkspaceView | null = null;
-    for (const query of pending) {
-      last = await mutate("updating pack", () =>
-        api.setPack(
-          view.workspace_id,
-          query.query_id,
-          true,
-          "safety pack",
-          true,
-        ),
+  const packEveryLockedQuery = useCallback(
+    async (allowUnreviewed = true) => {
+      if (!view) return null;
+      const pending = view.queries.filter(
+        (q) =>
+          q.locked &&
+          !q.in_pack &&
+          !q.blockers.length &&
+          (allowUnreviewed || q.human_review_confirmed),
       );
-      if (!last) return null;
-    }
-    return last;
-  }, [view, mutate]);
+      let last: WorkspaceView | null = null;
+      for (const query of pending) {
+        last = await mutate("updating pack", () =>
+          api.setPack(
+            view.workspace_id,
+            query.query_id,
+            true,
+            allowUnreviewed
+              ? "test pack preparation"
+              : "reviewed final pack preparation",
+            allowUnreviewed,
+          ),
+        );
+        if (!last) return null;
+      }
+      return last;
+    },
+    [view, mutate],
+  );
 
   const freeze = useCallback(
     async (note = "", allowIncomplete = false) => {
@@ -633,13 +829,14 @@ export function useWorkspace() {
   );
 
   const pack = useCallback(
-    async (args: { requireComplete: boolean; debugExport: boolean }) => {
+    async (packageMode: "test" | "final") => {
       if (!view?.freeze) return null;
       return mutate("packing", () =>
         api.packWorkspace(view.workspace_id, {
           expectReviewedSha256: view.freeze!.reviewed_sha256,
-          requireComplete: args.requireComplete,
-          debugExport: args.debugExport,
+          requireComplete: packageMode === "final",
+          debugExport: packageMode === "test",
+          packageMode,
         }),
       );
     },
@@ -741,9 +938,13 @@ export function useWorkspace() {
     removeQuery,
     copyDuplicateReview,
     importFiles,
+    batchSearch,
+    searchAll,
+    retryFailedSearches,
     // query lifecycle
     search,
     lock,
+    retryLock,
     discardLock,
     confirmReview,
     setAnswer,
@@ -761,6 +962,7 @@ export function useWorkspace() {
     setSlotFrame,
     injectMapped,
     approveWithinVideo,
+    importKeyframe,
     // derived
     exportable,
     reorderedCount,

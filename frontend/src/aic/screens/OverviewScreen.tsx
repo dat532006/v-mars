@@ -15,6 +15,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Banner, Icon, Num, StateTag } from "../components/ConsoleBits";
 import { ICONS } from "../components/icons";
 import { compareRisk, queryRisk } from "../riskOrder";
+import { roundMapQueryPresentation } from "../roundMapPresentation";
 import type { WorkspaceController } from "../useWorkspace";
 import type { QueryView, RoundCounts } from "../workspaceTypes";
 
@@ -286,30 +287,55 @@ export default function OverviewScreen({
       )}
 
       <div className="aic-card">
-        <div className="aic-kicker">
+        <div className="aic-kicker aic-map-heading">
           Bản đồ vòng — {view.queries.length} query
         </div>
         <div className="aic-map">
-          {view.queries.map((query) => (
-            <button
-              key={query.query_id}
-              type="button"
-              className="aic-map-cell"
-              data-state={query.state}
-              data-selected={query.query_id === ctrl.selectedId}
-              onClick={() => onOpen(query.query_id)}
-              title={`${query.query_id} · ${query.query_type.toUpperCase()} · ${query.state}${
-                query.blockers.length
-                  ? ` · ${query.blockers.map((b) => b.code).join(", ")}`
-                  : ""
-              }`}
-            >
-              <span className="mono">
-                {query.query_id.replace(/^query-/, "")}
-              </span>
-              {query.in_pack && <Icon path={ICONS.package} size={10} />}
-            </button>
-          ))}
+          {view.queries.map((query) => {
+            const presentation = roundMapQueryPresentation(query);
+            const selected = query.query_id === ctrl.selectedId;
+            const completed =
+              query.state === "reviewed" || query.state === "ready";
+            const warning =
+              query.state === "search_failed" ||
+              query.state === "machine_result_degraded";
+
+            return (
+              <button
+                key={query.query_id}
+                type="button"
+                className="aic-map-cell"
+                data-state={query.state}
+                data-selected={selected}
+                data-type={query.query_type}
+                aria-current={selected ? "true" : undefined}
+                aria-label={presentation.ariaLabel}
+                onClick={() => onOpen(query.query_id)}
+                title={presentation.title}
+              >
+                <span className="aic-map-id">{presentation.label}</span>
+                <span className="aic-map-meta" aria-hidden="true">
+                  <span className="aic-map-type" data-type={query.query_type}>
+                    {presentation.typeLabel}
+                  </span>
+                  <span className="aic-map-state" data-state={query.state}>
+                    {completed ? (
+                      <Icon path={ICONS.check} size={9} />
+                    ) : warning ? (
+                      "!"
+                    ) : (
+                      <span className="aic-map-state-dot" />
+                    )}
+                  </span>
+                </span>
+                {query.in_pack && (
+                  <span className="aic-map-pack" aria-hidden="true">
+                    <Icon path={ICONS.package} size={10} />
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
 

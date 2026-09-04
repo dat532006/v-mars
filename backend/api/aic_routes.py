@@ -924,6 +924,11 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
     # behind: a half-written runs/ui_export_* is exactly the kind of artifact
     # someone uploads at 2 a.m. because it looked like the newest one.
     manifest_path = _resolve_manifest(request.manifest_path) if request.manifest_path else None
+    if request.test_package and (not request.debug_export or request.require_complete):
+        raise HTTPException(
+            status_code=422,
+            detail="test_package requires debug_export=true and require_complete=false",
+        )
     if request.require_complete and manifest_path is None:
         # R3-01: the coverage gate is computed against the manifest, so with no
         # manifest `missing` is empty for arithmetic reasons and `coverage_ok`
@@ -1131,12 +1136,21 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
 
         try:
             btc_names = load_btc_query_files(BTC_QUERY_FILES_DIR)
-            filenames = btc_filenames(BTC_QUERY_FILES_DIR, query_types)
+            filenames = btc_filenames(
+                BTC_QUERY_FILES_DIR,
+                query_types,
+                allow_partial=request.debug_export and not request.require_complete,
+            )
         except ValueError as exc:
             raise HTTPException(
                 status_code=422,
                 detail=f"AIC_BTC_QUERY_FILES={BTC_QUERY_FILES_DIR!r}: {exc}",
             ) from exc
+    elif request.test_package:
+        # These are explicitly diagnostic names, not an assertion that BTC
+        # accepts them. AicExportQuery already validates safe path components;
+        # the unchanged validators still report missing/wrong round authority.
+        filenames = {query_id: f"{query_id}.csv" for query_id in query_types}
     else:
         # No BTC-shipped names configured: every id must resolve through the
         # guessed query-<N>-<type> pattern. SAFE_QUERY_ID_RE (the edge check

@@ -130,6 +130,11 @@ class SearchQueryRequest(BaseModel):
     #: legacy workspace path; true lets the workspace consume X3 final slots
     #: when the Search V2 response contains a complete usable set.
     experimental_search_v2: bool = False
+    #: The operator UI's normal path. Search still persists first, then asks
+    #: the existing Machine LOCK contract to lock the stored ranking. Keeping
+    #: this opt-in preserves API callers that intentionally inspect the
+    #: MACHINE_RESULT state before locking.
+    auto_lock: bool = False
     #: Only read when ``advanced`` is true.
     arms: list[str] = Field(default_factory=list, max_length=8)
     k: int | None = Field(None, ge=1, le=60)
@@ -151,6 +156,10 @@ class LockRequest(BaseModel):
     """
 
     slots: list[dict[str, Any]] = Field(default_factory=list, max_length=MAX_SLOTS)
+    #: Server-authored equivalent of ``loadMachineSlots(results)``. Used only
+    #: by Search -> auto-LOCK and Retry LOCK; all validation below remains the
+    #: same validation used for client-projected manual Machine LOCK.
+    use_stored_results: bool = False
     #: The escape hatch for a degraded ranking. Explicit, and it stamps the
     #: query NON-STANDARD + DEGRADED for good.
     debug_lock: bool = False
@@ -179,6 +188,15 @@ class ReviewSaveRequest(BaseModel):
     source: str = Field("", max_length=40)
     reason: str = Field("", max_length=500)
     #: The revision the client last read. Refused if the file has moved on.
+    revision: int | None = None
+
+
+class ManualFrameImportRequest(BaseModel):
+    """Insert one authoritative mapped frame into a locked review list."""
+
+    video_id: str = Field(..., min_length=1, max_length=64)
+    frame_idx: int = Field(..., ge=0)
+    destination_rank: int = Field(..., ge=1, le=MAX_SLOTS)
     revision: int | None = None
 
 
@@ -262,6 +280,9 @@ class PackSubmissionRequest(BaseModel):
     require_complete: bool = True
     #: Never remembered between requests — the client must ask again each time.
     debug_export: bool = False
+    #: Explicit UI intent. Legacy callers retain their flags, but any rehearsal
+    #: request is permanently test-only and cannot be promoted by flag changes.
+    package_mode: Literal["test", "final"] | None = None
 
 
 class BlockerModel(BaseModel):

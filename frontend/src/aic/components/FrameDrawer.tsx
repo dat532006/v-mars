@@ -32,6 +32,7 @@ import {
 } from "../api";
 import { parseTimestamp } from "../mappedRescue";
 import { exportFrameId, exportVideoId, type FrameMeta } from "../reviewFrame";
+import { temporalNeighbors } from "../workspaceApi";
 import type {
   AicFilmstrip,
   AicFrameContext,
@@ -39,13 +40,16 @@ import type {
   AicWithinVideoResponse,
   OperatorSlot,
 } from "../types";
+import type { TemporalNeighborsResponse } from "../workspaceTypes";
 import { BlockedButton, Icon } from "./ConsoleBits";
 import { ICONS } from "./icons";
+import KeyframeBrowser from "./KeyframeBrowser";
 
 export interface FrameDrawerProps {
   workspaceId: string;
   queryId: string;
   slot: OperatorSlot;
+  allSlots: OperatorSlot[];
   index: number;
   /** Frames other members of this slot's collision group have vacated. */
   groupCandidates: { frameId: number; fromRank: number; keyframeUrl: string }[];
@@ -68,6 +72,12 @@ export interface FrameDrawerProps {
     frameId: number,
     meta: FrameMeta,
   ) => void;
+  onImportKeyframe: (
+    queryId: string,
+    videoId: string,
+    frameIdx: number,
+    destinationRank: number,
+  ) => Promise<unknown>;
   onUnapprove: (index: number) => void;
   onReason: (reason: string) => void;
   /** TRAKE: which moment of the tuple a pick replaces. */
@@ -79,6 +89,7 @@ export default function FrameDrawer({
   workspaceId,
   queryId,
   slot,
+  allSlots,
   index,
   groupCandidates,
   mappedOnly,
@@ -89,6 +100,7 @@ export default function FrameDrawer({
   onPickDecoded,
   onInjectMapped,
   onApproveWithinVideo,
+  onImportKeyframe,
   onUnapprove,
   onReason,
   eventIndex,
@@ -139,9 +151,39 @@ export default function FrameDrawer({
   }>({ key: "", data: null, error: "" });
   const [timelineBusy, setTimelineBusy] = useState("");
   const [timelineOrder, setTimelineOrder] = useState<"score" | "time">("score");
+  const [neighborRadius, setNeighborRadius] = useState<2 | 5 | 15>(2);
+  const [neighbors, setNeighbors] = useState<{
+    key: string;
+    data: TemporalNeighborsResponse | null;
+    error: string;
+  }>({ key: "", data: null, error: "" });
+  const [showBrowser, setShowBrowser] = useState(false);
 
   const activeVideo = exportVideoId(slot);
   const key = `${activeVideo}:${slot.frame_id}`;
+  const submitted = exportFrameId(slot);
+  const neighborKey = `${activeVideo}:${submitted}:${neighborRadius}`;
+
+  useEffect(() => {
+    if (!activeVideo || slot.frame_ids.length > 1) return;
+    let cancelled = false;
+    temporalNeighbors(activeVideo, submitted, neighborRadius)
+      .then((data) => {
+        if (!cancelled) setNeighbors({ key: neighborKey, data, error: "" });
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setNeighbors({
+            key: neighborKey,
+            data: null,
+            error: (err as Error)?.message ?? "temporal neighbours failed",
+          });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeVideo, neighborKey, neighborRadius, slot.frame_ids.length, submitted]);
 
   useEffect(() => {
     let cancelled = false;
@@ -251,8 +293,9 @@ export default function FrameDrawer({
 
   const machine = slot.machine;
   const suggested = slot.centerSuggestedFrameId;
-  const submitted = exportFrameId(slot);
   const isTrake = slot.frame_ids.length > 1;
+  const neighborData = neighbors.key === neighborKey ? neighbors.data : null;
+  const neighborError = neighbors.key === neighborKey ? neighbors.error : "";
 
   const decodedBlocked =
     mappedOnly === null
@@ -448,6 +491,86 @@ export default function FrameDrawer({
         )}
 
         {!isTrake && (
+          <section className="aic-neighbor-panel">
+            <div className="aic-stage-heading">
+              <div>
+                <div className="aic-card-title">Frame lân cận thật</div>
+                <div className="aic-muted">
+                  Center {activeVideo}:{submitted} · official mapped keyframes
+                </div>
+              </div>
+              <div className="aic-seg" aria-label="Temporal neighbour radius">
+                {([2, 5, 15] as const).map((radius) => (
+                  <button
+                    key={radius}
+                    type="button"
+                    aria-pressed={neighborRadius === radius}
+                    onClick={() => setNeighborRadius(radius)}
+                  >
+                    ±{radius}s
+                  </button>
+                ))}
+              </div>
+            </div>
+            {neighborError && <div className="aic-gate-error">{neighborError}</div>}
+            <div className="aic-neighbor-strip">
+              {(neighborData?.items ?? []).map((item) => {
+                const center = item.frame_idx === neighborData?.center.frame_idx;
+                const delta = item.relative_seconds ?? 0;
+                return (
+                  <article
+                    key={`${item.video_id}:${item.n}`}
+                    className="aic-neighbor-card"
+                    data-center={center}
+                  >
+                    {item.keyframe_url ? (
+                      <img
+                        src={aicAssetUrl(item.keyframe_url)}
+                        alt={`${item.video_id} n=${item.n}`}
+                      />
+                    ) : (
+                      <div className="aic-keyframe-placeholder">OFFICIAL n={item.n}</div>
+                    )}
+                    <div className="mono">
+                      {center
+                        ? "CENTER"
+                        : `${delta > 0 ? "+" : ""}${delta.toFixed(3)}s`}
+                      <br />
+                      {item.pts_time.toFixed(3)}s · n={item.n}
+                      <br />
+                      frame {item.frame_idx}
+                    </div>
+                    {!center && (
+                      <BlockedButton
+                        small
+                        blockedReason=""
+                        onClick={() =>
+                          commitReason(() =>
+                            onApproveWithinVideo(
+                              index,
+                              item.video_id,
+                              item.frame_idx,
+                              {
+                                n: item.n,
+                                ptsTime: item.pts_time,
+                                keyframeUrl: item.keyframe_url,
+                                keyframePath: item.keyframe_path,
+                              },
+                            ),
+                          )
+                        }
+                      >
+                        Chọn official
+                      </BlockedButton>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {!isTrake && (
           <div
             style={{
               display: "grid",
@@ -526,6 +649,33 @@ export default function FrameDrawer({
               Preview mapped
             </BlockedButton>
           </div>
+        )}
+
+        {!isTrake && (
+          <div>
+            <BlockedButton
+              small
+              blockedReason=""
+              onClick={() => setShowBrowser((value) => !value)}
+            >
+              {showBrowser ? "Đóng kho frame" : "Thêm frame từ kho"}
+            </BlockedButton>
+          </div>
+        )}
+        {showBrowser && !isTrake && (
+          <KeyframeBrowser
+            currentVideo={activeVideo}
+            currentRank={index + 1}
+            slotCount={slotCount}
+            existing={allSlots.map((candidate, candidateIndex) => ({
+              videoId: exportVideoId(candidate),
+              frameIdx: exportFrameId(candidate),
+              rank: candidateIndex + 1,
+            }))}
+            onImport={(videoId, frameIdx, destinationRank) =>
+              onImportKeyframe(queryId, videoId, frameIdx, destinationRank)
+            }
+          />
         )}
         {mappedBusy && <span className="aic-spin" />}
         {mappedError && (
@@ -637,9 +787,9 @@ export default function FrameDrawer({
                       type="button"
                       aria-pressed={timelineOrder === "time"}
                       onClick={() => setTimelineOrder("time")}
-                      title="temporal order exposes the official neighbours"
+                      title="sort the complete semantic result for this video by time"
                     >
-                      timeline/neighbours
+                      thời gian · toàn video
                     </button>
                   </div>
                 </>
@@ -755,11 +905,11 @@ export default function FrameDrawer({
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <BlockedButton
             small
-            blockedReason={decodedBlocked}
+            blockedReason={activeVideo ? "" : "slot has no video identity"}
             onClick={() => void loadStrip()}
-            title="decode real frames around this keyframe and pick one"
+            title="inspect a bounded raw-frame window around this keyframe"
           >
-            <Icon path={ICONS.image} size={12} /> Giải mã ±{stripRadius}s
+            <Icon path={ICONS.image} size={12} /> Inspect raw ±{stripRadius}s
           </BlockedButton>
           {[2, 5, 15].map((radius) => (
             <button
@@ -775,7 +925,8 @@ export default function FrameDrawer({
           {loading && <span className="aic-spin" />}
           {decodedBlocked && (
             <span style={{ fontSize: 10, color: "var(--color-accent-200)" }}>
-              {decodedBlocked}
+              INSPECT ONLY · {decodedBlocked}. Dùng “Chọn official” hoặc kho
+              keyframe để đưa frame vào bài.
             </span>
           )}
           {filmstripError && (

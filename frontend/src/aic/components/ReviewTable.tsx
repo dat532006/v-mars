@@ -19,6 +19,7 @@
 import { Fragment, useState } from "react";
 import type { RoledGroup } from "../collisionRoles";
 import { exportFrameId, exportVideoId, type FrameMeta } from "../reviewFrame";
+import { reviewVideoTitle } from "../reviewTitle";
 import type { AicResultItem, OperatorSlot } from "../types";
 import FrameDrawer from "./FrameDrawer";
 import { Thumb } from "./ConsoleBits";
@@ -141,6 +142,12 @@ export interface ReviewTableProps {
     frameId: number,
     meta: FrameMeta,
   ) => void;
+  onImportKeyframe: (
+    queryId: string,
+    videoId: string,
+    frameIdx: number,
+    destinationRank: number,
+  ) => Promise<unknown>;
   onUnapprove: (index: number) => void;
   onReason: (reason: string) => void;
 }
@@ -162,6 +169,7 @@ export default function ReviewTable({
   onPickDecoded,
   onInjectMapped,
   onApproveWithinVideo,
+  onImportKeyframe,
   onUnapprove,
   onReason,
 }: ReviewTableProps) {
@@ -216,6 +224,7 @@ export default function ReviewTable({
           <th style={{ width: 180 }}>M / S / A</th>
           <th style={{ width: 130 }}>Nhóm</th>
           <th style={{ width: 66 }}>Score</th>
+          <th>Tiêu đề</th>
           <th style={{ width: 130 }}>Arms</th>
           <th style={{ width: 60 }} />
         </tr>
@@ -224,8 +233,10 @@ export default function ReviewTable({
         {slots.map((slot, index) => {
           const focused = index === focus;
           const submitted = exportFrameId(slot);
+          const videoTitle = reviewVideoTitle(slot, slots);
           const role = roleOf(slot);
           const decoded = slot.approvalSource === "decoded_manual";
+          const manualImport = slot.approvalSource === "manual_keyframe_import";
           const decodedBlocked = decoded && mappedOnly !== false;
           return (
             <Fragment key={`${slot.originalRank}-${slot.video_id}`}>
@@ -312,6 +323,14 @@ export default function ReviewTable({
                       A {slot.approvedFrameId ?? "—"}
                     </span>
                   </span>
+                  {manualImport && (
+                    <span
+                      className="aic-tag aic-tag-outline"
+                      title="Human review edit; immutable machine evidence is retained separately"
+                    >
+                      HUMAN IMPORT
+                    </span>
+                  )}
                   {decoded && (
                     <span
                       className="aic-tag aic-tag-outline"
@@ -357,12 +376,33 @@ export default function ReviewTable({
                     </span>
                   )}
                 </td>
-                <td className="mono">{slot.score.toFixed(4)}</td>
+                <td
+                  className="mono"
+                  title={
+                    manualImport
+                      ? "No retrieval score for a human-imported frame"
+                      : undefined
+                  }
+                >
+                  {manualImport ? "—" : slot.score.toFixed(4)}
+                </td>
+                <td
+                  title={videoTitle || "Chưa có tiêu đề cho video này"}
+                  style={{
+                    minWidth: 160,
+                    maxWidth: 320,
+                    whiteSpace: "normal",
+                    overflowWrap: "anywhere",
+                    color: "var(--color-neutral-400)",
+                  }}
+                >
+                  {videoTitle || "—"}
+                </td>
                 <td
                   className="mono"
                   style={{ color: "var(--color-neutral-500)", fontSize: 10 }}
                 >
-                  {armSummary(slot)}
+                  {manualImport ? "human edit" : armSummary(slot)}
                 </td>
                 <td>
                   <button
@@ -384,11 +424,12 @@ export default function ReviewTable({
               </tr>
               {focused && (
                 <tr>
-                  <td colSpan={9} style={{ padding: "6px 16px 12px" }}>
+                  <td colSpan={10} style={{ padding: "6px 16px 12px" }}>
                     <FrameDrawer
                       workspaceId={workspaceId}
                       queryId={queryId}
                       slot={slot}
+                      allSlots={slots}
                       index={index}
                       groupCandidates={candidatesFor(slot)}
                       mappedOnly={mappedOnly}
@@ -399,6 +440,7 @@ export default function ReviewTable({
                       onPickDecoded={onPickDecoded}
                       onInjectMapped={onInjectMapped}
                       onApproveWithinVideo={onApproveWithinVideo}
+                      onImportKeyframe={onImportKeyframe}
                       onUnapprove={onUnapprove}
                       onReason={onReason}
                       eventIndex={eventIndex}

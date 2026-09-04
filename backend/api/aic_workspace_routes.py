@@ -32,6 +32,7 @@ implementation of each of those and it is not in this file.
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import math
 from copy import deepcopy
@@ -43,7 +44,12 @@ from fastapi import APIRouter, HTTPException, Query
 
 from backend.aic import official, query_intake
 from backend.aic import workspace as ws
-from backend.aic.keyframes import VIDEO_ID_RE
+from backend.aic.keyframes import (
+    VIDEO_ID_RE,
+    btc_keyframe_path,
+    keyframe_url,
+    keyframes_root,
+)
 from backend.aic.ocr_provenance import (
     OcrProvenanceError,
     canonical_ocr_evidence,
@@ -75,6 +81,7 @@ from backend.api.aic_workspace_models import (
     ImportVerdict,
     LedgerResponse,
     LockRequest,
+    ManualFrameImportRequest,
     PackRequest,
     PackSubmissionRequest,
     QueryCreateRequest,
@@ -874,6 +881,140 @@ def search_in_video(request: AicWithinVideoRequest) -> AicWithinVideoResponse:
     )
 
 
+def _official_frame_row(row: Any, *, center_time: float | None = None) -> dict[str, Any]:
+    image_url = keyframe_url(row.video_id, row.n)
+    return {
+        "video_id": row.video_id,
+        "n": row.n,
+        "frame_idx": row.frame_idx,
+        "pts_time": round(float(row.pts_time), 3),
+        "relative_seconds": (
+            round(float(row.pts_time) - center_time, 3) if center_time is not None else None
+        ),
+        "shot_id": row.shot_id,
+        "keyframe_path": btc_keyframe_path(row.video_id, row.n),
+        "keyframe_url": image_url,
+        "keyframe_available": bool(image_url),
+        "official_mapped": True,
+        "inspect_only": False,
+        "provenance": "official_corpus_keyframe",
+    }
+
+
+@router.get("/temporal-neighbors/{video_id}")
+def temporal_neighbors(
+    video_id: str,
+    center_frame_idx: int = Query(..., ge=0),
+    radius: float = Query(2.0, ge=0.1, le=15.0),
+    limit: int = Query(41, ge=3, le=81),
+) -> dict[str, Any]:
+    """Official keyframes in a true time window around one selected result."""
+
+    if not VIDEO_ID_RE.fullmatch(video_id):
+        raise HTTPException(status_code=422, detail=f"video_id {video_id!r} is not a video id")
+    from backend.api.aic_routes import get_service
+
+    service = get_service()
+    corpus_dir = service.default_corpus_dir()
+    rows = service.video_rows(corpus_dir).get(video_id)
+    if not rows:
+        raise HTTPException(status_code=404, detail=f"video {video_id!r} is not in the corpus")
+    center = next((row for row in rows if row.frame_idx == center_frame_idx), None)
+    if center is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"{video_id}:{center_frame_idx} is not an official mapped frame",
+        )
+    selected = [row for row in rows if abs(float(row.pts_time) - float(center.pts_time)) <= radius]
+    # Corpus identity is (video_id, n). Keep the closest copy if a malformed
+    # artifact ever repeats it, then order earlier -> center -> later.
+    unique: dict[tuple[str, int], Any] = {}
+    for row in selected:
+        unique.setdefault((row.video_id, row.n), row)
+    nearest = sorted(
+        unique.values(),
+        key=lambda row: (abs(float(row.pts_time) - float(center.pts_time)), row.n),
+    )[:limit]
+    ordered = sorted(nearest, key=lambda row: (row.pts_time, row.n, row.frame_idx))
+    return {
+        "source": "official_corpus_keyframes",
+        "corpus_dir": corpus_dir,
+        "video_id": video_id,
+        "radius_seconds": radius,
+        "center": _official_frame_row(center, center_time=float(center.pts_time)),
+        "items": [
+            _official_frame_row(row, center_time=float(center.pts_time)) for row in ordered
+        ],
+    }
+
+
+@router.get("/keyframes")
+def browse_authorized_keyframes(
+    video_id: str = Query("", max_length=64),
+    video_query: str = Query("", max_length=64),
+    keyframe_n: int | None = Query(None, ge=1),
+    frame_idx: int | None = Query(None, ge=0),
+    pts_from: float | None = Query(None, ge=0, allow_inf_nan=False),
+    pts_to: float | None = Query(None, ge=0, allow_inf_nan=False),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(24, ge=1, le=60),
+    path: str | None = Query(None, max_length=512),
+) -> dict[str, Any]:
+    """Paginate the configured official keyframe authority, never the disk."""
+
+    if path is not None:
+        raise HTTPException(
+            status_code=422,
+            detail="arbitrary filesystem paths are not accepted; browse canonical video/frame ids",
+        )
+    if video_id and not VIDEO_ID_RE.fullmatch(video_id):
+        raise HTTPException(status_code=422, detail=f"video_id {video_id!r} is not a video id")
+    if video_query and not VIDEO_ID_RE.fullmatch(video_query):
+        raise HTTPException(status_code=422, detail="video_query contains unsupported characters")
+    if pts_from is not None and pts_to is not None and pts_from > pts_to:
+        raise HTTPException(status_code=422, detail="timestamp range must have pts_from <= pts_to")
+    from backend.api.aic_routes import get_service
+
+    service = get_service()
+    corpus_dir = service.default_corpus_dir()
+    by_video = service.video_rows(corpus_dir)
+    if video_id and video_id not in by_video:
+        raise HTTPException(status_code=404, detail=f"unknown video {video_id!r}")
+    needle = video_query.casefold()
+    candidates: list[Any] = []
+    video_ids = [video_id] if video_id else sorted(by_video)
+    for candidate_video in video_ids:
+        if needle and needle not in candidate_video.casefold():
+            continue
+        for row in by_video[candidate_video]:
+            if keyframe_n is not None and row.n != keyframe_n:
+                continue
+            if frame_idx is not None and row.frame_idx != frame_idx:
+                continue
+            if pts_from is not None and row.pts_time < pts_from:
+                continue
+            if pts_to is not None and row.pts_time > pts_to:
+                continue
+            candidates.append(row)
+    candidates.sort(key=lambda row: (row.video_id, row.pts_time, row.n))
+    total = len(candidates)
+    start = (page - 1) * page_size
+    window = candidates[start : start + page_size]
+    root = keyframes_root().resolve()
+    return {
+        "authorized_root": str(root),
+        "root_present": root.is_dir(),
+        "arbitrary_filesystem_access": False,
+        "corpus_dir": corpus_dir,
+        "video_id": video_id,
+        "video_query": video_query,
+        "page": page,
+        "page_size": page_size,
+        "total": total,
+        "items": [_official_frame_row(row) for row in window],
+    }
+
+
 @router.post("/workspace/{workspace_id}/query/{query_id}/search", response_model=WorkspaceView)
 def search_query(workspace_id: str, query_id: str, request: SearchQueryRequest) -> WorkspaceView:
     """Run the round's retrieval profile for one query and store what came back.
@@ -1053,7 +1194,104 @@ def search_query(workspace_id: str, query_id: str, request: SearchQueryRequest) 
             "snapshot_id": response.snapshot_id,
         },
     )
-    return _view(workspace)
+    if not request.auto_lock or query.search_state == ws.SEARCH_FAILED:
+        return _view(workspace)
+
+    # Search has already been persisted. Auto-LOCK is deliberately a call to
+    # the same route function and validator as the Machine LOCK button, not a
+    # second interpretation of what a lock means.
+    try:
+        return lock_query(
+            workspace_id,
+            query_id,
+            LockRequest(
+                use_stored_results=True,
+                reason="automatic after successful Search",
+            ),
+        )
+    except HTTPException as exc:
+        failed = _load(workspace_id)
+        failed_query = _query(failed, query_id)
+        failed_query.search_meta["auto_lock_error"] = {
+            "at": _now(),
+            "stage": "lock",
+            "category": "LOCK_REFUSED",
+            "message": str(exc.detail),
+        }
+        failed_query.updated_at = _now()
+        _save(failed)
+        ws.append_ledger(
+            workspace_id,
+            {
+                "kind": "auto_lock_failed",
+                "query_id": query_id,
+                "to": "SEARCHED_LOCK_FAILED",
+                "source": "machine",
+                "reason": str(exc.detail),
+            },
+        )
+        return _view(failed)
+    except Exception as exc:  # pragma: no cover - defensive boundary
+        logger.exception("workspace auto-lock failed for %s", query_id)
+        failed = _load(workspace_id)
+        failed_query = _query(failed, query_id)
+        failed_query.search_meta["auto_lock_error"] = {
+            "at": _now(),
+            "stage": "lock",
+            "category": type(exc).__name__,
+            "message": "Auto-LOCK failed; retry LOCK without rerunning Search.",
+        }
+        failed_query.updated_at = _now()
+        _save(failed)
+        return _view(failed)
+
+
+def _machine_slots_from_results(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The server-authored twin of ``loadMachineSlots`` for auto-LOCK.
+
+    This projection decides no ranking and approves no frame. It only carries
+    every stored result field into the review shape that the existing lock
+    validator checks rank-by-rank. A parity test holds it byte-for-byte against
+    the manual Machine LOCK shape.
+    """
+
+    slots: list[dict[str, Any]] = []
+    for result in results:
+        slot = deepcopy(result)
+        slot.update(
+            {
+                "originalRank": result.get("rank"),
+                "removed": False,
+                "machine": {
+                    "videoId": result.get("video_id", ""),
+                    "frameId": result.get("frame_id"),
+                    "frameIds": list(result.get("frame_ids") or []),
+                    "n": result.get("n"),
+                    "ptsTime": result.get("pts_time"),
+                    "keyframeUrl": result.get("keyframe_url", ""),
+                    "keyframePath": result.get("keyframe_path", ""),
+                    "keyframeAvailable": bool(result.get("keyframe_available")),
+                    "ocrEvidence": result.get("ocr_evidence"),
+                },
+                "centerSuggestedFrameId": result.get("center_suggested_frame_id"),
+                "centerSuggestedMeta": (
+                    {
+                        "n": result.get("center_suggested_n"),
+                        "ptsTime": result.get("center_suggested_pts_time"),
+                        "keyframeUrl": result.get("center_suggested_keyframe_url", ""),
+                        "keyframePath": result.get("center_suggested_keyframe_path", ""),
+                    }
+                    if result.get("center_suggested_frame_id") is not None
+                    else None
+                ),
+                "approvedFrameId": None,
+                "approvedVideoId": None,
+                "approvalSource": None,
+                "collisionGroupId": None,
+            }
+        )
+        slots.append(slot)
+    return slots
 
 
 def _machine_key(slot: dict[str, Any]) -> tuple:
@@ -1079,7 +1317,11 @@ def _expected_machine_key(result: dict[str, Any]) -> tuple:
     )
 
 
-_MAPPED_HUMAN_SOURCES = {"manual_injection", "within_video_search"}
+_MAPPED_HUMAN_SOURCES = {
+    "manual_injection",
+    "manual_keyframe_import",
+    "within_video_search",
+}
 
 
 def _validate_mapped_human_slots(slots: list[dict[str, Any]]) -> None:
@@ -1133,6 +1375,12 @@ def lock_query(workspace_id: str, query_id: str, request: LockRequest) -> Worksp
             status_code=409,
             detail=f"{query_id} has no machine result to lock — run Search first",
         )
+    if request.use_stored_results and request.slots:
+        raise HTTPException(
+            status_code=422,
+            detail="use_stored_results and client-provided slots are mutually exclusive",
+        )
+    slots = _machine_slots_from_results(list(stored)) if request.use_stored_results else request.slots
     degraded = bool(query.search_meta.get("degraded"))
     non_standard = bool(query.search_meta.get("non_standard"))
     if query.search_state == ws.SEARCH_FAILED:
@@ -1152,11 +1400,11 @@ def lock_query(workspace_id: str, query_id: str, request: LockRequest) -> Worksp
             ),
         )
 
-    if len(request.slots) != len(stored):
+    if len(slots) != len(stored):
         raise HTTPException(
             status_code=422,
             detail=(
-                f"{query_id}: lock carries {len(request.slots)} slot(s) but the search "
+                f"{query_id}: lock carries {len(slots)} slot(s) but the search "
                 f"returned {len(stored)}. The machine ranking is locked whole or not at all."
             ),
         )
@@ -1171,7 +1419,7 @@ def lock_query(workspace_id: str, query_id: str, request: LockRequest) -> Worksp
             detail=f"{query_id}: stored OCR provenance is invalid: {exc}",
         ) from exc
 
-    for index, (slot, result) in enumerate(zip(request.slots, stored)):
+    for index, (slot, result) in enumerate(zip(slots, stored)):
         if slot.get("machine") is None:
             raise HTTPException(
                 status_code=422,
@@ -1225,7 +1473,7 @@ def lock_query(workspace_id: str, query_id: str, request: LockRequest) -> Worksp
     query.locked = True
     try:
         machine_evidence_sha256 = ws.machine_evidence_digest(
-            request.slots,
+            slots,
             ocr_provenance=run_ocr_provenance,
         )
     except ws.WorkspaceError as exc:
@@ -1239,10 +1487,11 @@ def lock_query(workspace_id: str, query_id: str, request: LockRequest) -> Worksp
         "non_standard": marked_non_standard,
         "profile": query.search_meta.get("profile_used", {}),
         "operator": workspace.operator,
-        "slots": len(request.slots),
+        "slots": len(slots),
         "machine_evidence_sha256": machine_evidence_sha256,
     }
-    query.slots = list(request.slots)
+    query.slots = list(slots)
+    query.search_meta.pop("auto_lock_error", None)
     query.human_touched = False
     query.human_review_confirmed = False
     query.updated_at = _now()
@@ -1256,7 +1505,7 @@ def lock_query(workspace_id: str, query_id: str, request: LockRequest) -> Worksp
             "source": "machine",
             "reason": request.reason,
             "snapshot_id": query.lock["snapshot_id"],
-            "slots": len(request.slots),
+            "slots": len(slots),
         },
     )
     return _view(workspace)
@@ -1332,6 +1581,113 @@ def save_review(workspace_id: str, query_id: str, request: ReviewSaveRequest) ->
             "reason": request.reason,
             "state_before": before,
             "state_after": ws.query_state(query, mapped_only=mapped_only),
+        },
+    )
+    return _view(workspace)
+
+
+@router.post(
+    "/workspace/{workspace_id}/query/{query_id}/import-frame",
+    response_model=WorkspaceView,
+)
+def import_manual_frame(
+    workspace_id: str,
+    query_id: str,
+    request: ManualFrameImportRequest,
+) -> WorkspaceView:
+    """Replace the tail carrier with one canonical keyframe at an explicit rank."""
+
+    workspace = _load(workspace_id)
+    if request.revision is not None and request.revision != workspace.revision:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"this workspace has moved on (revision {workspace.revision}, you have "
+                f"{request.revision}) — reload before importing"
+            ),
+        )
+    query = _query(workspace, query_id)
+    if not query.locked or not query.slots:
+        raise HTTPException(status_code=409, detail="Import frame requires a Machine LOCK")
+    if query.query_type == "trake":
+        raise HTTPException(
+            status_code=409,
+            detail="TRAKE tuples use per-event frame editing; candidate insertion is KIS/Q&A only",
+        )
+    if request.destination_rank > len(query.slots):
+        raise HTTPException(
+            status_code=422,
+            detail=f"destination rank must be between 1 and {len(query.slots)}",
+        )
+    if not VIDEO_ID_RE.fullmatch(request.video_id):
+        raise HTTPException(status_code=422, detail="invalid canonical video_id")
+
+    for rank, slot in enumerate(query.slots, start=1):
+        if (
+            ws.export_video_id(slot) == request.video_id
+            and ws.export_frame_id(slot) == request.frame_idx
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail=f"Already in candidate list — rank {rank}",
+            )
+
+    from backend.api.aic_routes import get_service
+
+    service = get_service()
+    corpus_dir = service.default_corpus_dir()
+    row = service.frame_row(corpus_dir, request.video_id, request.frame_idx)
+    if row is None:
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                f"unknown official frame {request.video_id}:{request.frame_idx}; "
+                "the configured corpus is authoritative"
+            ),
+        )
+
+    carrier = deepcopy(query.slots[-1])
+    image_url = keyframe_url(row.video_id, row.n)
+    carrier.update(
+        {
+            "approvedFrameId": row.frame_idx,
+            "approvedVideoId": row.video_id,
+            "approvalSource": "manual_keyframe_import",
+            "removed": False,
+            "frame_id": row.frame_idx,
+            "frame_ids": [row.frame_idx],
+            "n": row.n,
+            "pts_time": round(float(row.pts_time), 3),
+            "shot_id": row.shot_id,
+            "keyframe_url": image_url,
+            "keyframe_path": btc_keyframe_path(row.video_id, row.n),
+            "keyframe_available": bool(image_url),
+        }
+    )
+    carrier.pop("pickedFrame", None)
+    carrier.pop("pickedFrameIds", None)
+    updated = list(query.slots[:-1])
+    updated.insert(request.destination_rank - 1, carrier)
+    _validate_mapped_human_slots(updated)
+    before = ws.query_state(query, mapped_only=_policy_flag()[0])
+    try:
+        ws.save_review(query, updated, touched=True)
+    except ws.WorkspaceError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    ws.invalidate_review_confirmation(query, reason="manual keyframe import changed the ranking")
+    _save(workspace)
+    ws.append_ledger(
+        workspace_id,
+        {
+            "kind": "manual_injection",
+            "query_id": query_id,
+            "rank": request.destination_rank,
+            "from": "tail candidate",
+            "to": f"{row.video_id}:{row.frame_idx}",
+            "source": "manual_keyframe_import",
+            "reason": "explicit import from authorized keyframe browser",
+            "state_before": before,
+            "state_after": ws.query_state(query, mapped_only=_policy_flag()[0]),
         },
     )
     return _view(workspace)
@@ -1668,6 +2024,7 @@ def freeze_workspace(workspace_id: str, request: FreezeRequest) -> WorkspaceView
         # things to whoever reads the record later: one is "some queries are
         # missing", the other is "nobody has looked at these".
         "unreviewed": sorted(q.query_id for q in packed if not q.human_review_confirmed),
+        "rehearsal": request.allow_incomplete,
     }
     # A new freeze invalidates whatever the previous one packed: keeping the old
     # submission card on screen beside a newer freeze is how someone uploads the
@@ -1708,6 +2065,22 @@ def pack_workspace(workspace_id: str, request: PackSubmissionRequest) -> Workspa
         raise HTTPException(
             status_code=409, detail="nothing has been frozen yet — Freeze before Pack"
         )
+    mode = request.package_mode or (
+        "test" if request.debug_export or not request.require_complete else "final"
+    )
+    rehearsal = bool(freeze.get("rehearsal") or freeze.get("incomplete") or freeze.get("unreviewed"))
+    if mode == "final" and rehearsal:
+        raise HTTPException(
+            status_code=409,
+            detail="Final ZIP requires a new fully REVIEWED, complete, non-rehearsal freeze",
+        )
+    if mode == "final" and (request.debug_export or not request.require_complete):
+        raise HTTPException(status_code=422, detail="Final ZIP cannot waive coverage or use debug export")
+    if freeze.get("revision") != workspace.revision:
+        raise HTTPException(
+            status_code=409,
+            detail="workspace revision changed since the freeze — freeze the current rows again",
+        )
     if freeze["reviewed_sha256"] != request.expect_reviewed_sha256:
         raise HTTPException(
             status_code=409,
@@ -1739,7 +2112,7 @@ def pack_workspace(workspace_id: str, request: PackSubmissionRequest) -> Workspa
     # rehearsal freeze that already waived it must not be refused here for the
     # one thing it was allowed to be short of, or the switch does nothing and
     # the rehearsal path stays unreachable.
-    blockers = _freeze_blockers(workspace, allow_incomplete=bool(freeze.get("incomplete")))
+    blockers = _freeze_blockers(workspace, allow_incomplete=mode == "test")
     if blockers:
         raise HTTPException(
             status_code=409,
@@ -1771,25 +2144,39 @@ def pack_workspace(workspace_id: str, request: PackSubmissionRequest) -> Workspa
         ],
         manifest_path=request.manifest_path
         or str(workspace.config_snapshot.get("official_manifest", "")),
-        require_complete=request.require_complete,
-        debug_export=request.debug_export,
-        label=f"ws_{workspace_id[-8:]}",
+        require_complete=mode == "final",
+        debug_export=mode == "test",
+        test_package=mode == "test",
+        label=f"{mode}_ws_{workspace_id[-8:]}",
     )
     result = aic_export(export_request)
 
     packed_result = result.model_dump()
-    if freeze.get("incomplete") and packed_result.get("upload_ready"):
-        # Belt and braces: `/export` already refuses on coverage when
-        # `require_complete` is set, but the promise "an incomplete freeze can
-        # never be upload_ready" must not depend on which checkbox was ticked
-        # two screens ago.
+    if mode == "test":
         packed_result["upload_ready"] = False
-        packed_result["coverage_ok"] = False
+        test_zip = Path(result.zip_path).with_name("submission_TEST_DO_NOT_UPLOAD.zip")
+        Path(result.zip_path).rename(test_zip)
+        packed_result["zip_path"] = str(test_zip)
+        # The filename, server record, and portable sidecar all say TEST.
+        from backend.aic.atomic_io import atomic_write_text
+
+        manifest_file = Path(result.out_dir) / "export_manifest.json"
+        export_meta = json.loads(manifest_file.read_text(encoding="utf-8"))
+        export_meta.update(
+            package_mode="test",
+            upload_ready=False,
+            unreviewed_queries=list(freeze.get("unreviewed") or []),
+            zip_path=str(test_zip),
+        )
+        with atomic_write_text(manifest_file, newline="\n") as handle:
+            json.dump(export_meta, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
 
     workspace.submission = {
         "packed_at": _now(),
         "reviewed_sha256": freeze["reviewed_sha256"],
-        "debug_export": request.debug_export,
+        "debug_export": mode == "test",
+        "package_mode": mode,
         "from_incomplete_freeze": bool(freeze.get("incomplete")),
         **packed_result,
     }
@@ -1799,10 +2186,11 @@ def pack_workspace(workspace_id: str, request: PackSubmissionRequest) -> Workspa
         {
             "kind": "validation",
             "query_id": "",
-            "to": "UPLOAD_READY" if result.upload_ready else "NOT_UPLOAD_READY",
+            "to": "UPLOAD_READY" if packed_result["upload_ready"] else "NOT_UPLOAD_READY",
             "source": "server",
             "reason": f"zip {result.zip_sha256[:12]}…, {result.total_rows} rows",
-            "upload_ready": result.upload_ready,
+            "upload_ready": packed_result["upload_ready"],
+            "package_mode": mode,
             "zip_sha256": result.zip_sha256,
         },
     )

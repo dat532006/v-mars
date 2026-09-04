@@ -31,7 +31,7 @@ import LedgerScreen from "./screens/LedgerScreen";
 import OverviewScreen from "./screens/OverviewScreen";
 import ReviewScreen from "./screens/ReviewScreen";
 import SubmissionScreen from "./screens/SubmissionScreen";
-import WorkspaceScreen from "./screens/WorkspaceScreen";
+import WorkspaceScreen, { WorkspaceChooser } from "./screens/WorkspaceScreen";
 import { useWorkspace } from "./useWorkspace";
 import { AIC_API_BASE_URL } from "./api";
 
@@ -70,6 +70,7 @@ export default function AicOperatorApp() {
   const ctrl = useWorkspace();
   const [screen, setScreen] = useState<ScreenId>("workspace");
   const [showHelp, setShowHelp] = useState(false);
+  const [workspaceList, setWorkspaceList] = useState(false);
 
   const { view, selected } = ctrl;
 
@@ -136,7 +137,7 @@ export default function AicOperatorApp() {
 
       // Everything below acts on the focused row, which only exists once a
       // machine ranking has been locked into slots.
-      if (!selected?.locked || ctrl.slots.length === 0) return;
+      if (!selected?.locked || ctrl.slots.length === 0 || ctrl.busy || ctrl.batchSearch?.running) return;
       const last = ctrl.slots.length - 1;
 
       switch (event.key) {
@@ -218,14 +219,29 @@ export default function AicOperatorApp() {
 
       <div className="aic-main">
         <header className="aic-header">
+          <button
+            type="button"
+            className="aic-btn aic-btn-sm aic-workspace-switch"
+            disabled={Boolean(ctrl.busy || ctrl.batchSearch?.running)}
+            onClick={() => setWorkspaceList(true)}
+            title="Mở danh sách workspace; mọi review đã lưu vẫn ở server"
+          >
+            ← Tất cả workspace
+          </button>
           <span className="aic-brand mono">AIC · {view?.name ?? "chưa mở round nào"}</span>
           {selected ? (
             <>
               <span className="mono aic-tag aic-tag-neutral">{selected.query_id}</span>
               <span className="aic-tag aic-tag-accent">{selected.query_type.toUpperCase()}</span>
-              <span className="aic-header-query" title={selected.btc_source_text}>
-                {selected.btc_source_text}
-              </span>
+              {screen === "review" ? (
+                <span className="aic-header-query aic-muted">
+                  Query đầy đủ được ghim trong vùng Review
+                </span>
+              ) : (
+                <span className="aic-header-query" title={selected.btc_source_text}>
+                  {selected.btc_source_text}
+                </span>
+              )}
             </>
           ) : (
             <span className="aic-header-query" style={{ color: "var(--color-neutral-500)" }}>
@@ -272,11 +288,23 @@ export default function AicOperatorApp() {
                 <span className="mono" style={{ fontSize: 12, color: "var(--color-accent-200)" }}>
                   {score.passed} / {score.applicable}
                 </span>
-                {lights.map((light) => (
+                {lights.filter((light) => light.state !== "pass").map((light) => (
                   <GateChip key={light.id} state={light.state} title={light.detail}>
                     {light.label}
                   </GateChip>
                 ))}
+                {lights.some((light) => light.state === "pass") && (
+                  <details className="aic-inline-details">
+                    <summary>Gate đã qua</summary>
+                    <span className="aic-inline-gates">
+                      {lights.filter((light) => light.state === "pass").map((light) => (
+                        <GateChip key={light.id} state={light.state} title={light.detail}>
+                          {light.label}
+                        </GateChip>
+                      ))}
+                    </span>
+                  </details>
+                )}
               </>
             ) : (
               <>
@@ -356,12 +384,20 @@ export default function AicOperatorApp() {
         </div>
 
         <main className="aic-content">
-          {screen === "workspace" && <WorkspaceScreen ctrl={ctrl} onOpen={openQuery} />}
+          {workspaceList ? (
+            <WorkspaceChooser
+              ctrl={ctrl}
+              onBack={() => setWorkspaceList(false)}
+              onOpened={() => { setWorkspaceList(false); setScreen("workspace"); }}
+            />
+          ) : (<>
+          {screen === "workspace" && <WorkspaceScreen ctrl={ctrl} onOpen={openQuery} onWorkspaceList={() => setWorkspaceList(true)} />}
           {screen === "review" && <ReviewScreen ctrl={ctrl} />}
           {screen === "collision" && <CollisionScreen ctrl={ctrl} />}
           {screen === "overview" && <OverviewScreen ctrl={ctrl} onOpen={openQuery} />}
           {screen === "ledger" && <LedgerScreen ctrl={ctrl} />}
           {screen === "submission" && <SubmissionScreen ctrl={ctrl} />}
+          </>)}
 
           {showHelp && (
             <div className="aic-card" style={{ marginTop: 12 }}>

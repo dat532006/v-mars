@@ -7,10 +7,12 @@ describe("workspace Search V2 request seam", () => {
     assert.deepEqual(workspaceSearchPayload(), {
       advanced: false,
       experimental_search_v2: false,
+      auto_lock: true,
     });
     assert.deepEqual(workspaceSearchPayload({ experimentalSearchV2: false }), {
       advanced: false,
       experimental_search_v2: false,
+      auto_lock: true,
     });
   });
 
@@ -18,6 +20,7 @@ describe("workspace Search V2 request seam", () => {
     assert.deepEqual(workspaceSearchPayload({ experimentalSearchV2: true }), {
       advanced: false,
       experimental_search_v2: true,
+      auto_lock: true,
     });
   });
 
@@ -30,6 +33,7 @@ describe("workspace Search V2 request seam", () => {
       {
         advanced: true,
         experimental_search_v2: true,
+        auto_lock: true,
         arms: [],
         k: 17,
         top: null,

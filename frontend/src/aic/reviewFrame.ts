@@ -34,6 +34,7 @@ export type ApprovalSource =
   | "group_reassignment"
   | "decoded_manual"
   | "manual_injection"
+  | "manual_keyframe_import"
   | "within_video_search";
 
 export const APPROVAL_SOURCES: ApprovalSource[] = [
@@ -42,6 +43,7 @@ export const APPROVAL_SOURCES: ApprovalSource[] = [
   "group_reassignment",
   "decoded_manual",
   "manual_injection",
+  "manual_keyframe_import",
   "within_video_search",
 ];
 
@@ -306,7 +308,10 @@ export function approveMappedFrame(
   videoId: string,
   frameId: number,
   meta: FrameMeta,
-  source: "manual_injection" | "within_video_search",
+  source:
+    | "manual_injection"
+    | "manual_keyframe_import"
+    | "within_video_search",
 ): OperatorSlot[] {
   if (!videoId || !Number.isInteger(frameId) || frameId < 0) return slots;
   return replace(slots, index, (slot, machine) =>
@@ -362,6 +367,7 @@ export function approvalCounts(slots: OperatorSlot[]): {
     group_reassignment: 0,
     decoded_manual: 0,
     manual_injection: 0,
+    manual_keyframe_import: 0,
     within_video_search: 0,
   };
   let approved = 0;

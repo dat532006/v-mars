@@ -17,7 +17,9 @@ import {
 import type { OperatorSlot } from "./types";
 import type {
   ImportResponse,
+  KeyframeBrowserResponse,
   LedgerResponse,
+  TemporalNeighborsResponse,
   WorkspaceSummary,
   WorkspaceView,
 } from "./workspaceTypes";
@@ -194,6 +196,84 @@ export async function lockQuery(
   return data;
 }
 
+/** Retry only Machine LOCK against the already persisted search result. */
+export async function retryStoredLock(
+  workspaceId: string,
+  queryId: string,
+): Promise<WorkspaceView> {
+  const { data } = await aicApi.post<WorkspaceView>(
+    `${BASE}/workspace/${workspaceId}/query/${encodeURIComponent(queryId)}/lock`,
+    {
+      slots: [],
+      use_stored_results: true,
+      reason: "retry Auto-LOCK without rerunning Search",
+    },
+  );
+  return data;
+}
+
+export async function temporalNeighbors(
+  videoId: string,
+  centerFrameIdx: number,
+  radius: 2 | 5 | 15,
+): Promise<TemporalNeighborsResponse> {
+  const { data } = await aicApi.get<TemporalNeighborsResponse>(
+    `${BASE}/temporal-neighbors/${encodeURIComponent(videoId)}`,
+    { params: { center_frame_idx: centerFrameIdx, radius } },
+  );
+  return data;
+}
+
+export async function browseKeyframes(args: {
+  videoId?: string;
+  videoQuery?: string;
+  keyframeN?: number | null;
+  frameIdx?: number | null;
+  ptsFrom?: number | null;
+  ptsTo?: number | null;
+  page?: number;
+  pageSize?: number;
+}): Promise<KeyframeBrowserResponse> {
+  const { data } = await aicApi.get<KeyframeBrowserResponse>(
+    `${BASE}/keyframes`,
+    {
+      params: {
+        video_id: args.videoId ?? "",
+        video_query: args.videoQuery ?? "",
+        keyframe_n: args.keyframeN ?? undefined,
+        frame_idx: args.frameIdx ?? undefined,
+        pts_from: args.ptsFrom ?? undefined,
+        pts_to: args.ptsTo ?? undefined,
+        page: args.page ?? 1,
+        page_size: args.pageSize ?? 24,
+      },
+    },
+  );
+  return data;
+}
+
+export async function importKeyframe(
+  workspaceId: string,
+  queryId: string,
+  args: {
+    videoId: string;
+    frameIdx: number;
+    destinationRank: number;
+    revision: number;
+  },
+): Promise<WorkspaceView> {
+  const { data } = await aicApi.post<WorkspaceView>(
+    `${BASE}/workspace/${workspaceId}/query/${encodeURIComponent(queryId)}/import-frame`,
+    {
+      video_id: args.videoId,
+      frame_idx: args.frameIdx,
+      destination_rank: args.destinationRank,
+      revision: args.revision,
+    },
+  );
+  return data;
+}
+
 export async function discardLock(
   workspaceId: string,
   queryId: string,
@@ -339,6 +419,7 @@ export async function packWorkspace(
     manifestPath?: string;
     requireComplete?: boolean;
     debugExport?: boolean;
+    packageMode?: "test" | "final";
   },
 ): Promise<WorkspaceView> {
   const { data } = await aicApi.post<WorkspaceView>(
@@ -348,6 +429,7 @@ export async function packWorkspace(
       manifest_path: args.manifestPath ?? "",
       require_complete: args.requireComplete ?? true,
       debug_export: args.debugExport ?? false,
+      package_mode: args.packageMode,
     },
   );
   return data;
@@ -366,9 +448,9 @@ export function apiErrorMessage(err: unknown): string {
   }
   if (isOffline(err)) {
     return (
-      `không gọi được backend tại ${AIC_API_BASE_URL} — thao tác vừa rồi ` +
-      `KHÔNG được lưu. Round Workspace trên đĩa vẫn nguyên vẹn; bật lại backend ` +
-      `rồi thử lại.`
+      `Không nhận được phản hồi từ backend tại ${AIC_API_BASE_URL}. ` +
+      `Chưa xác định thao tác đã được lưu hay chưa. Mở lại workspace từ ` +
+      `“Tất cả workspace” để đọc trạng thái server trước khi thử lại.`
     );
   }
   const message = (err as Error)?.message;
@@ -376,13 +458,11 @@ export function apiErrorMessage(err: unknown): string {
 }
 
 /**
- * True when the request never reached the server.
+ * True when no response was received; a write may already have reached the server.
  *
  * Worth telling apart from a refusal: a 409 means the server looked and said
- * no, and the screen should show what it said. A dead socket means nobody
- * looked, the operator's last action did not happen, and the console must stop
- * pretending otherwise — the raw "Network Error" axios puts in `message` says
- * neither.
+ * no, and the screen should show what it said. A dead socket leaves the write
+ * outcome uncertain: reload server state before retrying a mutation.
  */
 export function isOffline(err: unknown): boolean {
   const e = err as { response?: unknown; code?: string; message?: string };

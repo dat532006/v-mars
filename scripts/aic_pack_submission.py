@@ -101,7 +101,9 @@ def load_manifest(path: Path) -> dict[str, str]:
     return types
 
 
-def btc_filenames(spec: str, query_types: dict[str, str]) -> dict[str, str]:
+def btc_filenames(
+    spec: str, query_types: dict[str, str], *, allow_partial: bool = False
+) -> dict[str, str]:
     """``{query_id: csv name}`` taken from the query files BTC shipped.
 
     ``spec`` is the same directory-or-glob :func:`scripts.validate_submission.
@@ -160,7 +162,7 @@ def btc_filenames(spec: str, query_types: dict[str, str]) -> dict[str, str]:
         used.add(name)
 
     leftover = sorted(set(wanted) - used)
-    if leftover:
+    if leftover and not allow_partial:
         raise ValueError(f"query file(s) with no manifest query: {', '.join(leftover)}")
     return filenames
 

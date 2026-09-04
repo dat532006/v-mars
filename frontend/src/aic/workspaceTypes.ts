@@ -86,6 +86,12 @@ export interface SearchMeta {
   failed_at?: string;
   /** Set when a mutation reopened a gate and dropped the review confirmation. */
   review_reopened?: string;
+  auto_lock_error?: {
+    at: string;
+    stage: "lock";
+    category: string;
+    message: string;
+  };
   /**
    * The engine's ranking, present only while the query is **unlocked**.
    *
@@ -198,10 +204,13 @@ export interface FreezeRecord {
   note: string;
   /** Frozen without covering the manifest — a rehearsal, never a submission. */
   incomplete?: boolean;
+  rehearsal?: boolean;
+  unreviewed?: string[];
 }
 
 /** `AicExportResponse` plus how the pack was reached. */
 export interface SubmissionRecord {
+  package_mode?: "test" | "final";
   packed_at: string;
   reviewed_sha256: string;
   out_dir: string;
@@ -323,4 +332,41 @@ export interface LedgerResponse {
   workspace_id: string;
   entries: LedgerEntry[];
   total: number;
+}
+
+export interface OfficialKeyframeItem {
+  video_id: string;
+  n: number;
+  frame_idx: number;
+  pts_time: number;
+  relative_seconds: number | null;
+  shot_id: number | null;
+  keyframe_path: string;
+  keyframe_url: string;
+  keyframe_available: boolean;
+  official_mapped: true;
+  inspect_only: false;
+  provenance: "official_corpus_keyframe";
+}
+
+export interface TemporalNeighborsResponse {
+  source: "official_corpus_keyframes";
+  corpus_dir: string;
+  video_id: string;
+  radius_seconds: number;
+  center: OfficialKeyframeItem;
+  items: OfficialKeyframeItem[];
+}
+
+export interface KeyframeBrowserResponse {
+  authorized_root: string;
+  root_present: boolean;
+  arbitrary_filesystem_access: false;
+  corpus_dir: string;
+  video_id: string;
+  video_query: string;
+  page: number;
+  page_size: number;
+  total: number;
+  items: OfficialKeyframeItem[];
 }

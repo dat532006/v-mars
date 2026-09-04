@@ -758,6 +758,9 @@ class AicExportRequest(BaseModel):
     #: outright rather than emitted with a softer verdict, because the artifact
     #: on disk outlives the response that explained it.
     debug_export: bool = False
+    #: Explicit non-uploadable operator test package. Allows safe query-id
+    #: filenames when a BTC filename authority has not been configured yet.
+    test_package: bool = False
     label: str = Field("", max_length=MAX_QUERY_ID_CHARS)
 
     @field_validator("queries")

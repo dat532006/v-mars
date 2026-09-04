@@ -11,6 +11,8 @@ export interface WorkspaceSearchAdvanced {
 export interface WorkspaceSearchOptions {
   experimentalSearchV2?: boolean;
   advanced?: WorkspaceSearchAdvanced;
+  /** Normal operator flow; API-only callers may explicitly leave it false. */
+  autoLock?: boolean;
 }
 
 /** Wire payload for the one workspace search endpoint. */
@@ -19,6 +21,7 @@ export function workspaceSearchPayload(options?: WorkspaceSearchOptions) {
   return {
     advanced: advanced !== undefined,
     experimental_search_v2: options?.experimentalSearchV2 ?? false,
+    auto_lock: options?.autoLock ?? true,
     ...(advanced
       ? {
           arms: advanced.arms ?? [],
