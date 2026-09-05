@@ -22,17 +22,19 @@ trusted to assert about itself is whether the result is still the same ranking,
 so :func:`backend.aic.workspace.save_review` re-checks every machine record on
 every save.
 
-**Nothing here decides a submission.** Freeze re-runs the review gates
-server-side and writes an immutable reviewed CSV with its sha; pack hands that
-sha and those rows to the existing ``/api/aic/export`` route, which owns
-coverage, provenance, both validators and ``upload_ready``. There is exactly one
-implementation of each of those and it is not in this file.
+**One composer decides submission rows.** The selection layer in
+``backend.aic.submission_selection`` produces the preview and the exact rows
+captured by Freeze. Pack consumes that frozen snapshot and hands it to the
+existing ``/api/aic/export`` route, which still owns coverage, provenance, both
+validators and ``upload_ready``.
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
+import math
 from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
@@ -40,9 +42,14 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query
 
-from backend.aic import official, query_intake
+from backend.aic import candidate_identity, official, query_intake, workspace_manifest
 from backend.aic import workspace as ws
-from backend.aic.keyframes import VIDEO_ID_RE
+from backend.aic.keyframes import (
+    VIDEO_ID_RE,
+    btc_keyframe_path,
+    keyframe_url,
+    keyframes_root,
+)
 from backend.aic.ocr_provenance import (
     OcrProvenanceError,
     canonical_ocr_evidence,
@@ -55,28 +62,39 @@ from backend.aic.snapshot import snapshot_id
 from backend.aic.submission import MAX_ANSWER_CHARS, export_answers_aic_ranked_csv
 from backend.api.aic_models import (
     AicExportRequest,
+    AicResultItem,
     AicSearchRequest,
+    AicSearchResponse,
+    AicSearchV2Phase3,
     AicWithinVideoItem,
     AicWithinVideoRequest,
     AicWithinVideoResponse,
 )
 from backend.api.aic_workspace_models import (
+    MAX_SLOTS,
     AnswerRequest,
     BlockerModel,
     ConfirmReviewRequest,
+    FramePolicyRequest,
     FreezeRequest,
+    GlobalSubmissionPolicyRequest,
     ImportRequest,
     ImportResponse,
     ImportVerdict,
     LedgerResponse,
     LockRequest,
+    ManifestBindingRequest,
+    ManualFrameImportRequest,
     PackRequest,
     PackSubmissionRequest,
     QueryCreateRequest,
+    QueryReviewNotesRequest,
+    QuerySubmissionPolicyRequest,
     QueryUpdateRequest,
     QueryView,
     ReviewSaveRequest,
     SearchQueryRequest,
+    SubmissionSelectionRequest,
     WorkspaceCreateRequest,
     WorkspaceSummary,
     WorkspaceView,
@@ -89,6 +107,75 @@ router = APIRouter(tags=["aic-workspace"])
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _operator_machine_results(
+    response: AicSearchResponse, *, experimental_search_v2: bool
+) -> tuple[list[dict[str, Any]], str, str]:
+    """Choose the workspace's initial machine ranking without recomputing it.
+
+    The legacy response remains authoritative while the flag is off. With the
+    flag on, a valid 100-slot X3 output is projected into the existing operator
+    row shape in its received order. The projection copies X3 rank, official
+    identity, score, and sources exactly; it never resolves ``n`` from
+    ``frame_idx``. Existing legacy decoration is reused only when that exact
+    official identity was already present in the same response.
+    """
+
+    legacy = [item.model_dump() for item in response.results]
+    if not experimental_search_v2:
+        return legacy, "legacy", ""
+
+    raw_phase3 = response.search_v2_phase3
+    try:
+        phase3 = AicSearchV2Phase3.model_validate(
+            raw_phase3.model_dump() if hasattr(raw_phase3, "model_dump") else raw_phase3
+        )
+    except Exception:  # noqa: BLE001 - malformed optional output must fall back safely
+        return (
+            legacy,
+            "legacy_search_v2_fallback",
+            "Search V2 X3 output was invalid; using legacy slots",
+        )
+
+    slots = phase3.final_slots
+    usable = (
+        phase3.status in {"complete", "partial"}
+        and not phase3.fallback_used
+        and len(slots) == MAX_SLOTS
+        and phase3.usage.final_slot_count == MAX_SLOTS
+        and all(
+            slot.rank == index
+            and bool(VIDEO_ID_RE.fullmatch(slot.video_id))
+            and slot.frame_idx >= 0
+            and math.isfinite(slot.score)
+            for index, slot in enumerate(slots, start=1)
+        )
+    )
+    if not usable:
+        return (
+            legacy,
+            "legacy_search_v2_fallback",
+            "Search V2 X3 output was missing a usable 100-slot final ranking; using legacy slots",
+        )
+
+    decorated = {(item["video_id"], item["frame_id"]): item for item in legacy}
+    projected: list[dict[str, Any]] = []
+    for slot in slots:
+        item = deepcopy(decorated.get((slot.video_id, slot.frame_idx), {}))
+        item.update(
+            {
+                "rank": slot.rank,
+                "video_id": slot.video_id,
+                "frame_id": slot.frame_idx,
+                "frame_ids": [slot.frame_idx],
+                "score": slot.score,
+                "arms": list(slot.sources),
+                "arm_ranks": {},
+            }
+        )
+        projected.append(AicResultItem.model_validate(item).model_dump())
+    return projected, "search_v2_x3_final_slots", ""
 
 
 # --------------------------------------------------------------------------
@@ -117,6 +204,11 @@ def round_policy() -> dict[str, Any]:
     return {
         "mapped_only": raw not in ("0", "false", "no", "off"),
         "btc_query_files": os.environ.get("AIC_BTC_QUERY_FILES", "").strip(),
+        "default_submission_frame_policy": ws.DEFAULT_SUBMISSION_FRAME_POLICY,
+        "validated_intermediate_kis_qa_available": True,
+        "intermediate_trake": False,
+        "intermediate_kis_qa_final_authority": ws.INTERMEDIATE_KIS_QA_FINAL_AUTHORITY,
+        "experimental_frame_serialization_rule": "DECODER_ORDINAL_N",
     }
 
 
@@ -177,10 +269,51 @@ def _policy_flag() -> tuple[bool | None, bool]:
         return None, False
 
 
+def _workspace_policy_flag(workspace: ws.Workspace) -> tuple[bool, bool]:
+    """Persisted workspace policy; old workspaces default safe in ``from_dict``."""
+    return workspace.submission_frame_policy == ws.SAFE_MAPPED_ONLY, True
+
+
+def _selection_issues(composition: Any) -> list[dict[str, Any]]:
+    """Fail closed on selection errors and surface skipped duplicate candidates.
+
+    The composer skips a repeated machine identity while continuing its
+    deterministic fallback scan.  That keeps the effective list unique, but a
+    collision in the reviewed pool is still operator-visible and remains a
+    gate, matching the pre-selection review contract.
+    """
+
+    return list(composition.blocking_issues)
+
+
 def _query_view(
-    query: ws.RoundQuery, *, mapped_only: bool | None, duplicate_of: str = ""
+    workspace: ws.Workspace,
+    query: ws.RoundQuery,
+    *,
+    mapped_only: bool | None,
+    duplicate_of: str = "",
 ) -> QueryView:
-    status, message = ws.qa_status(query)
+    composition = ws.compose_query_submission(workspace, query) if query.locked else None
+    submission_rows = composition.slots if composition is not None else None
+    status, message = ws.qa_status(query, submission_rows=submission_rows)
+    selection_blockers = [
+        BlockerModel(
+            code=(
+                "collision"
+                if error.get("code") == "DUPLICATE_CANDIDATE"
+                else str(error["code"]).lower()
+            ),
+            message=str(error["message"]),
+        )
+        for error in (_selection_issues(composition) if composition is not None else [])
+    ]
+    blockers = selection_blockers + [
+        BlockerModel(code=b.code, message=b.message)
+        for b in ws.query_blockers(query, mapped_only=mapped_only, submission_rows=submission_rows)
+    ]
+    state = ws.query_state(query, mapped_only=mapped_only, submission_rows=submission_rows)
+    if selection_blockers and query.locked:
+        state = ws.NEEDS_REVIEW
     return QueryView(
         query_id=query.query_id,
         query_type=query.query_type,
@@ -188,6 +321,9 @@ def _query_view(
         btc_source_sha256=query.btc_source_sha256,
         search_text_vi=query.search_text_vi,
         search_text_en=query.search_text_en,
+        source_note=query.source_note,
+        ambiguity_flag=query.ambiguity_flag,
+        interpretation_note=query.interpretation_note,
         events=list(query.events),
         events_en=list(query.events_en),
         n_events=query.n_events,
@@ -196,12 +332,9 @@ def _query_view(
         source_filename=query.source_filename,
         created_at=query.created_at,
         updated_at=query.updated_at,
-        state=ws.query_state(query, mapped_only=mapped_only),
+        state=state,
         badges=ws.query_badges(query) + ([f"TRÙNG {duplicate_of}"] if duplicate_of else []),
-        blockers=[
-            BlockerModel(code=b.code, message=b.message)
-            for b in ws.query_blockers(query, mapped_only=mapped_only)
-        ],
+        blockers=blockers,
         search_state=query.search_state,
         search_error=query.search_error,
         # The raw results are the biggest thing in the record. They travel while
@@ -225,17 +358,41 @@ def _query_view(
         review_confirmed_by=query.review_confirmed_by,
         answer=query.answer,
         answer_confirmation=query.answer_confirmation,
+        qa_visual_sha256=ws.qa_visual_digest(submission_rows or []),
         qa_status=status,
         qa_message=message,
-        trake_problems=ws.trake_problems(query),
-        duplicate_slots=ws.duplicate_slot_count(query.slots, query.query_type),
+        trake_problems=ws.trake_problems(query, submission_rows=submission_rows),
+        duplicate_slots=(
+            ws.duplicate_slot_count(submission_rows or [], query.query_type)
+            + sum(
+                issue.get("code") == "DUPLICATE_CANDIDATE"
+                for issue in (_selection_issues(composition) if composition is not None else [])
+            )
+        ),
         in_pack=query.in_pack,
+        selected_for_submission=list(query.selected_for_submission),
+        submission_policy_override=query.submission_policy_override,
+        submission_selection_explicit=query.submission_selection_explicit,
+        submission_policy_source=(
+            "query_override" if query.submission_policy_override is not None else "global"
+        ),
+        submission_preview=(composition.preview() if composition is not None else {}),
     )
 
 
 def _view(workspace: ws.Workspace) -> WorkspaceView:
-    mapped_only, readable = _policy_flag()
+    mapped_only, readable = _workspace_policy_flag(workspace)
     peers = ws.duplicate_peers(workspace)
+    try:
+        policy = round_policy()
+    except Exception:  # pragma: no cover - defensive only
+        logger.exception("round policy unreadable")
+        policy = {}
+        readable = False
+    policy.update(
+        mapped_only=mapped_only,
+        submission_frame_policy=workspace.submission_frame_policy,
+    )
     return WorkspaceView(
         schema_version=ws.SCHEMA_VERSION,
         workspace_id=workspace.workspace_id,
@@ -245,14 +402,23 @@ def _view(workspace: ws.Workspace) -> WorkspaceView:
         revision=workspace.revision,
         operator=workspace.operator,
         config_snapshot=workspace.config_snapshot,
+        manifest_status=workspace_manifest.status(workspace),
         queries=[
-            _query_view(q, mapped_only=mapped_only, duplicate_of=peers.get(q.query_id, ""))
+            _query_view(
+                workspace,
+                q,
+                mapped_only=mapped_only,
+                duplicate_of=peers.get(q.query_id, ""),
+            )
             for q in workspace.queries.values()
         ],
         counts=ws.round_counts(workspace, mapped_only=mapped_only),
         freeze=workspace.freeze,
         submission=workspace.submission,
-        round_policy=round_policy() if readable else {},
+        submission_frame_policy=workspace.submission_frame_policy,
+        submission_policy=workspace.submission_policy,
+        submission_attempts=list(workspace.submission_attempts),
+        round_policy=policy if readable else {},
         policy_readable=readable,
     )
 
@@ -279,12 +445,47 @@ def _query(workspace: ws.Workspace, query_id: str) -> ws.RoundQuery:
 
 
 def _save(workspace: ws.Workspace, *, expected_revision: int | None = None) -> ws.Workspace:
+    for query in workspace.queries.values():
+        if query.query_type == "qa" and query.answer_confirmation:
+            rows = ws.compose_query_submission(workspace, query).slots
+            if ws.qa_status(query, submission_rows=rows)[
+                0
+            ] == "stale" or query.answer_confirmation.get(
+                "visual_selection_sha256"
+            ) != ws.qa_visual_digest(rows):
+                query.answer_confirmation.setdefault("invalidated_at", _now())
+                ws.invalidate_review_confirmation(
+                    query, reason="QA review stale — visual selection changed"
+                )
     try:
         return ws.save(workspace, expected_revision=expected_revision)
     except ws.WorkspaceConflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
     except ws.WorkspaceError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+def _check_revision(workspace: ws.Workspace, revision: int | None, action: str) -> None:
+    if revision is not None and revision != workspace.revision:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"this workspace has moved on (revision {workspace.revision}, you have "
+                f"{revision}) — reload before {action}"
+            ),
+        )
+
+
+def _invalidate_mutable_package(workspace: ws.Workspace) -> None:
+    """A mutation makes an existing freeze stale and removes any derived ZIP.
+
+    Keep the frozen snapshot as immutable evidence so the UI can compare its
+    recorded revision with the live workspace and say *stale*.  The dedicated
+    frame-policy transition deliberately clears Freeze because that older
+    contract requires a fresh policy acknowledgement.
+    """
+
+    workspace.submission = None
 
 
 # --------------------------------------------------------------------------
@@ -314,6 +515,23 @@ def create_workspace(request: WorkspaceCreateRequest) -> WorkspaceView:
         "captured_at": _now(),
     }
     workspace = ws.create(name=request.name, operator=request.operator, config_snapshot=snapshot)
+    # Only an explicitly pinned startup authority may seed a new binding.
+    if OFFICIAL_MANIFEST_SHA256_PIN:
+        from backend.api.aic_routes import _resolve_manifest
+
+        try:
+            workspace.config_snapshot["manifest_binding"] = workspace_manifest.bind(
+                workspace_id=workspace.workspace_id,
+                round_id=request.name or workspace.workspace_id,
+                path=_resolve_manifest(str(OFFICIAL_MANIFEST)),
+                digest=OFFICIAL_MANIFEST_SHA256_PIN,
+                expected=EXPECTED_QUERY_COUNT,
+                operator="startup_config",
+                bound_at=_now(),
+            )
+            _save(workspace)
+        except (ValueError, OSError, HTTPException):
+            logger.warning("workspace created without trusted manifest: invalid startup authority")
     ws.append_ledger(
         workspace.workspace_id,
         {
@@ -327,9 +545,251 @@ def create_workspace(request: WorkspaceCreateRequest) -> WorkspaceView:
     return _view(workspace)
 
 
+@router.post("/workspace/{workspace_id}/manifest-binding", response_model=WorkspaceView)
+def bind_workspace_manifest(workspace_id: str, request: ManifestBindingRequest) -> WorkspaceView:
+    from backend.api.aic_routes import _resolve_manifest
+
+    workspace = _load(workspace_id)
+    _check_revision(workspace, request.revision, "binding manifest authority")
+    try:
+        binding = workspace_manifest.bind(
+            workspace_id=workspace_id,
+            round_id=request.round_id,
+            path=_resolve_manifest(request.manifest_path),
+            digest=request.manifest_sha256,
+            expected=request.expected_query_count,
+            operator=workspace.operator,
+            bound_at=_now(),
+        )
+    except (ValueError, OSError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    before = workspace.config_snapshot.get("manifest_binding")
+    workspace.config_snapshot["manifest_binding"] = binding
+    _invalidate_mutable_package(workspace)
+    _save(workspace)
+    ws.append_ledger(
+        workspace_id,
+        {
+            "kind": "manifest_binding",
+            "from": before,
+            "to": binding,
+            "source": "human",
+            "reason": "explicit authority confirmation",
+        },
+    )
+    return _view(workspace)
+
+
+@router.put("/workspace/{workspace_id}/query/{query_id}/review-notes", response_model=WorkspaceView)
+def set_query_review_notes(
+    workspace_id: str, query_id: str, request: QueryReviewNotesRequest
+) -> WorkspaceView:
+    workspace = _load(workspace_id)
+    _check_revision(workspace, request.revision, "saving source notes")
+    query = _query(workspace, query_id)
+    fields = ("source_note", "ambiguity_flag", "interpretation_note")
+    before = {key: getattr(query, key) for key in fields}
+    for key in fields:
+        setattr(query, key, getattr(request, key))
+    query.updated_at = _now()
+    _save(workspace)
+    ws.append_ledger(
+        workspace_id,
+        {
+            "kind": "query_review_notes",
+            "query_id": query_id,
+            "from": before,
+            "to": {key: getattr(query, key) for key in fields},
+            "source": "human",
+            "reason": "source interpretation; no search mutation",
+        },
+    )
+    return _view(workspace)
+
+
 @router.get("/workspace/{workspace_id}", response_model=WorkspaceView)
 def get_workspace(workspace_id: str) -> WorkspaceView:
     return _view(_load(workspace_id))
+
+
+@router.post("/workspace/{workspace_id}/frame-policy", response_model=WorkspaceView)
+def set_frame_policy(workspace_id: str, request: FramePolicyRequest) -> WorkspaceView:
+    """Persist an explicit policy choice and invalidate mutable freeze state."""
+    workspace = _load(workspace_id)
+    if request.revision is not None and request.revision != workspace.revision:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"this workspace has moved on (revision {workspace.revision}, you have "
+                f"{request.revision}) — reload before changing frame policy"
+            ),
+        )
+    before = workspace.submission_frame_policy
+    if request.policy == before:
+        return _view(workspace)
+    workspace.submission_frame_policy = request.policy
+    # A freeze records decisions under one policy.  Numbered attempts remain
+    # immutable evidence and are intentionally not touched.
+    workspace.freeze = None
+    workspace.submission = None
+    _save(workspace)
+    ws.append_ledger(
+        workspace_id,
+        {
+            "kind": "frame_policy",
+            "query_id": "",
+            "from": before,
+            "to": request.policy,
+            "source": "human",
+            "reason": request.reason,
+        },
+    )
+    return _view(workspace)
+
+
+@router.post("/workspace/{workspace_id}/submission-policy", response_model=WorkspaceView)
+def set_submission_policy(
+    workspace_id: str, request: GlobalSubmissionPolicyRequest
+) -> WorkspaceView:
+    """Set the global default without rewriting any query's machine ranking."""
+
+    workspace = _load(workspace_id)
+    _check_revision(workspace, request.revision, "changing submission policy")
+    before = dict(workspace.submission_policy)
+    after = request.policy.model_dump()
+    if after == before:
+        return _view(workspace)
+    workspace.submission_policy = after
+    _invalidate_mutable_package(workspace)
+    _save(workspace)
+    ws.append_ledger(
+        workspace_id,
+        {
+            "kind": "submission_policy",
+            "query_id": "",
+            "from": before,
+            "to": after,
+            "source": "human",
+            "reason": request.reason,
+        },
+    )
+    return _view(workspace)
+
+
+@router.post(
+    "/workspace/{workspace_id}/query/{query_id}/submission-policy",
+    response_model=WorkspaceView,
+)
+def set_query_submission_policy(
+    workspace_id: str,
+    query_id: str,
+    request: QuerySubmissionPolicyRequest,
+) -> WorkspaceView:
+    """Set or clear one clearly visible per-query override."""
+
+    workspace = _load(workspace_id)
+    _check_revision(workspace, request.revision, "changing query submission policy")
+    query = _query(workspace, query_id)
+    before = deepcopy(query.submission_policy_override)
+    after = request.policy.model_dump() if request.policy is not None else None
+    if after == before:
+        return _view(workspace)
+    query.submission_policy_override = after
+    query.submission_selection_explicit = True
+    query.updated_at = _now()
+    _invalidate_mutable_package(workspace)
+    _save(workspace)
+    ws.append_ledger(
+        workspace_id,
+        {
+            "kind": "submission_policy",
+            "query_id": query_id,
+            "from": before,
+            "to": after or "INHERIT_GLOBAL",
+            "source": "human",
+            "reason": request.reason,
+        },
+    )
+    return _view(workspace)
+
+
+@router.post(
+    "/workspace/{workspace_id}/query/{query_id}/submission-selection",
+    response_model=WorkspaceView,
+)
+def mutate_submission_selection(
+    workspace_id: str,
+    query_id: str,
+    request: SubmissionSelectionRequest,
+) -> WorkspaceView:
+    """Edit explicit membership/order while leaving review slots untouched."""
+
+    workspace = _load(workspace_id)
+    _check_revision(workspace, request.revision, "changing submission selection")
+    query = _query(workspace, query_id)
+    if not query.locked:
+        raise HTTPException(status_code=409, detail="submission selection requires Machine LOCK")
+    before = list(query.selected_for_submission)
+    selected = list(before)
+    rank = request.original_rank
+    action = request.action
+    if action in {"add", "remove", "move_up", "move_down", "move_first"} and rank is None:
+        raise HTTPException(status_code=422, detail=f"{action} requires original_rank")
+    if action == "add":
+        available = {
+            int(slot.get("originalRank", slot.get("rank", 0)))
+            for slot in query.slots
+            if not slot.get("removed")
+        }
+        if rank not in available:
+            raise HTTPException(
+                status_code=409,
+                detail=f"machine rank {rank} is missing or excluded from the candidate pool",
+            )
+        if rank not in selected:
+            selected.append(int(rank))
+    elif action == "remove":
+        selected = [value for value in selected if value != rank]
+    elif action in {"move_up", "move_down", "move_first"}:
+        if rank not in selected:
+            raise HTTPException(status_code=409, detail=f"machine rank {rank} is not selected")
+        index = selected.index(int(rank))
+        if action == "move_first":
+            selected.insert(0, selected.pop(index))
+        else:
+            target = index - 1 if action == "move_up" else index + 1
+            target = max(0, min(len(selected) - 1, target))
+            selected[index], selected[target] = selected[target], selected[index]
+    elif action == "restore_machine":
+        selected.sort()
+    elif action == "reorder":
+        ordered = list(request.ordered_original_ranks)
+        if len(ordered) != len(set(ordered)) or set(ordered) != set(selected):
+            raise HTTPException(
+                status_code=422,
+                detail="reorder must name every currently selected machine rank exactly once",
+            )
+        selected = ordered
+
+    if selected == before and query.submission_selection_explicit:
+        return _view(workspace)
+    query.selected_for_submission = selected
+    query.submission_selection_explicit = True
+    query.updated_at = _now()
+    _invalidate_mutable_package(workspace)
+    _save(workspace)
+    ws.append_ledger(
+        workspace_id,
+        {
+            "kind": "submission_selection",
+            "query_id": query_id,
+            "from": before,
+            "to": selected,
+            "source": "human",
+            "reason": request.reason or action,
+        },
+    )
+    return _view(workspace)
 
 
 # --------------------------------------------------------------------------
@@ -600,7 +1060,13 @@ def import_queries(workspace_id: str, request: ImportRequest) -> ImportResponse:
     from scripts.validate_submission import load_query_manifest
 
     try:
-        official_manifest = load_query_manifest(_official_manifest_path(), allow_unresolved=True)
+        binding = workspace.config_snapshot.get("manifest_binding")
+        manifest_path = Path(binding["manifest_path"]) if binding else _official_manifest_path()
+        if binding:
+            workspace_manifest.read_manifest(
+                manifest_path, binding["manifest_sha256"], binding["expected_query_count"]
+            )
+        official_manifest = load_query_manifest(manifest_path, allow_unresolved=True)
         parsed = [
             query_intake.apply_manifest_event_policy(query, official_manifest.get(query.query_id))
             for query in parsed
@@ -800,6 +1266,138 @@ def search_in_video(request: AicWithinVideoRequest) -> AicWithinVideoResponse:
     )
 
 
+def _official_frame_row(row: Any, *, center_time: float | None = None) -> dict[str, Any]:
+    image_url = keyframe_url(row.video_id, row.n)
+    return {
+        "video_id": row.video_id,
+        "n": row.n,
+        "frame_idx": row.frame_idx,
+        "pts_time": round(float(row.pts_time), 3),
+        "relative_seconds": (
+            round(float(row.pts_time) - center_time, 3) if center_time is not None else None
+        ),
+        "shot_id": row.shot_id,
+        "keyframe_path": btc_keyframe_path(row.video_id, row.n),
+        "keyframe_url": image_url,
+        "keyframe_available": bool(image_url),
+        "official_mapped": True,
+        "inspect_only": False,
+        "provenance": "official_corpus_keyframe",
+    }
+
+
+@router.get("/temporal-neighbors/{video_id}")
+def temporal_neighbors(
+    video_id: str,
+    center_frame_idx: int = Query(..., ge=0),
+    radius: float = Query(2.0, ge=0.1, le=15.0),
+    limit: int = Query(41, ge=3, le=81),
+) -> dict[str, Any]:
+    """Official keyframes in a true time window around one selected result."""
+
+    if not VIDEO_ID_RE.fullmatch(video_id):
+        raise HTTPException(status_code=422, detail=f"video_id {video_id!r} is not a video id")
+    from backend.api.aic_routes import get_service
+
+    service = get_service()
+    corpus_dir = service.default_corpus_dir()
+    rows = service.video_rows(corpus_dir).get(video_id)
+    if not rows:
+        raise HTTPException(status_code=404, detail=f"video {video_id!r} is not in the corpus")
+    center = next((row for row in rows if row.frame_idx == center_frame_idx), None)
+    if center is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"{video_id}:{center_frame_idx} is not an official mapped frame",
+        )
+    selected = [row for row in rows if abs(float(row.pts_time) - float(center.pts_time)) <= radius]
+    # Corpus identity is (video_id, n). Keep the closest copy if a malformed
+    # artifact ever repeats it, then order earlier -> center -> later.
+    unique: dict[tuple[str, int], Any] = {}
+    for row in selected:
+        unique.setdefault((row.video_id, row.n), row)
+    nearest = sorted(
+        unique.values(),
+        key=lambda row: (abs(float(row.pts_time) - float(center.pts_time)), row.n),
+    )[:limit]
+    ordered = sorted(nearest, key=lambda row: (row.pts_time, row.n, row.frame_idx))
+    return {
+        "source": "official_corpus_keyframes",
+        "corpus_dir": corpus_dir,
+        "video_id": video_id,
+        "radius_seconds": radius,
+        "center": _official_frame_row(center, center_time=float(center.pts_time)),
+        "items": [_official_frame_row(row, center_time=float(center.pts_time)) for row in ordered],
+    }
+
+
+@router.get("/keyframes")
+def browse_authorized_keyframes(
+    video_id: str = Query("", max_length=64),
+    video_query: str = Query("", max_length=64),
+    keyframe_n: int | None = Query(None, ge=1),
+    frame_idx: int | None = Query(None, ge=0),
+    pts_from: float | None = Query(None, ge=0, allow_inf_nan=False),
+    pts_to: float | None = Query(None, ge=0, allow_inf_nan=False),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(24, ge=1, le=60),
+    path: str | None = Query(None, max_length=512),
+) -> dict[str, Any]:
+    """Paginate the configured official keyframe authority, never the disk."""
+
+    if path is not None:
+        raise HTTPException(
+            status_code=422,
+            detail="arbitrary filesystem paths are not accepted; browse canonical video/frame ids",
+        )
+    if video_id and not VIDEO_ID_RE.fullmatch(video_id):
+        raise HTTPException(status_code=422, detail=f"video_id {video_id!r} is not a video id")
+    if video_query and not VIDEO_ID_RE.fullmatch(video_query):
+        raise HTTPException(status_code=422, detail="video_query contains unsupported characters")
+    if pts_from is not None and pts_to is not None and pts_from > pts_to:
+        raise HTTPException(status_code=422, detail="timestamp range must have pts_from <= pts_to")
+    from backend.api.aic_routes import get_service
+
+    service = get_service()
+    corpus_dir = service.default_corpus_dir()
+    by_video = service.video_rows(corpus_dir)
+    if video_id and video_id not in by_video:
+        raise HTTPException(status_code=404, detail=f"unknown video {video_id!r}")
+    needle = video_query.casefold()
+    candidates: list[Any] = []
+    video_ids = [video_id] if video_id else sorted(by_video)
+    for candidate_video in video_ids:
+        if needle and needle not in candidate_video.casefold():
+            continue
+        for row in by_video[candidate_video]:
+            if keyframe_n is not None and row.n != keyframe_n:
+                continue
+            if frame_idx is not None and row.frame_idx != frame_idx:
+                continue
+            if pts_from is not None and row.pts_time < pts_from:
+                continue
+            if pts_to is not None and row.pts_time > pts_to:
+                continue
+            candidates.append(row)
+    candidates.sort(key=lambda row: (row.video_id, row.pts_time, row.n))
+    total = len(candidates)
+    start = (page - 1) * page_size
+    window = candidates[start : start + page_size]
+    root = keyframes_root().resolve()
+    return {
+        "authorized_root": str(root),
+        "root_present": root.is_dir(),
+        "arbitrary_filesystem_access": False,
+        "corpus_dir": corpus_dir,
+        "video_id": video_id,
+        "video_query": video_query,
+        "page": page,
+        "page_size": page_size,
+        "total": total,
+        "items": [_official_frame_row(row) for row in window],
+    }
+
+
 @router.post("/workspace/{workspace_id}/query/{query_id}/search", response_model=WorkspaceView)
 def search_query(workspace_id: str, query_id: str, request: SearchQueryRequest) -> WorkspaceView:
     """Run the round's retrieval profile for one query and store what came back.
@@ -883,6 +1481,7 @@ def search_query(workspace_id: str, query_id: str, request: SearchQueryRequest) 
         trake_prior_weight=trake_prior_weight,
         trake_fusion=trake_fusion,
         max_slots_per_video=max_slots_per_video,
+        experimental_search_v2=request.experimental_search_v2,
     )
     try:
         response = aic_search(payload)
@@ -910,7 +1509,10 @@ def search_query(workspace_id: str, query_id: str, request: SearchQueryRequest) 
         _save(workspace)
         return _view(workspace)
 
-    results = [item.model_dump() for item in response.results]
+    results, machine_result_source, search_v2_fallback_warning = _operator_machine_results(
+        response,
+        experimental_search_v2=request.experimental_search_v2,
+    )
     ok_arms = [arm for arm in response.arms if arm.ok]
     if not results or not ok_arms:
         # Three ways to have no usable answer, and they are one state: the
@@ -938,7 +1540,8 @@ def search_query(workspace_id: str, query_id: str, request: SearchQueryRequest) 
         "degraded": response.degraded,
         "elapsed_ms": response.elapsed_ms,
         "arms": [arm.model_dump() for arm in response.arms],
-        "warnings": list(response.warnings),
+        "warnings": list(response.warnings)
+        + ([search_v2_fallback_warning] if search_v2_fallback_warning else []),
         "searched_at": _now(),
         "profile": profile,
         "profile_used": {
@@ -949,8 +1552,14 @@ def search_query(workspace_id: str, query_id: str, request: SearchQueryRequest) 
             "trake_prior_weight": trake_prior_weight,
             "trake_fusion": trake_fusion,
             "max_slots_per_video": max_slots_per_video,
+            "experimental_search_v2": request.experimental_search_v2,
         },
         "non_standard": non_standard,
+        "experimental_search_v2": request.experimental_search_v2,
+        "machine_result_source": machine_result_source,
+        "search_v2_final_slot_count": (
+            len(results) if machine_result_source == "search_v2_x3_final_slots" else 0
+        ),
         "results": results,
     }
     if response.ocr_provenance is not None:
@@ -968,7 +1577,104 @@ def search_query(workspace_id: str, query_id: str, request: SearchQueryRequest) 
             "snapshot_id": response.snapshot_id,
         },
     )
-    return _view(workspace)
+    if not request.auto_lock or query.search_state == ws.SEARCH_FAILED:
+        return _view(workspace)
+
+    # Search has already been persisted. Auto-LOCK is deliberately a call to
+    # the same route function and validator as the Machine LOCK button, not a
+    # second interpretation of what a lock means.
+    try:
+        return lock_query(
+            workspace_id,
+            query_id,
+            LockRequest(
+                use_stored_results=True,
+                reason="automatic after successful Search",
+            ),
+        )
+    except HTTPException as exc:
+        failed = _load(workspace_id)
+        failed_query = _query(failed, query_id)
+        failed_query.search_meta["auto_lock_error"] = {
+            "at": _now(),
+            "stage": "lock",
+            "category": "LOCK_REFUSED",
+            "message": str(exc.detail),
+        }
+        failed_query.updated_at = _now()
+        _save(failed)
+        ws.append_ledger(
+            workspace_id,
+            {
+                "kind": "auto_lock_failed",
+                "query_id": query_id,
+                "to": "SEARCHED_LOCK_FAILED",
+                "source": "machine",
+                "reason": str(exc.detail),
+            },
+        )
+        return _view(failed)
+    except Exception as exc:  # pragma: no cover - defensive boundary
+        logger.exception("workspace auto-lock failed for %s", query_id)
+        failed = _load(workspace_id)
+        failed_query = _query(failed, query_id)
+        failed_query.search_meta["auto_lock_error"] = {
+            "at": _now(),
+            "stage": "lock",
+            "category": type(exc).__name__,
+            "message": "Auto-LOCK failed; retry LOCK without rerunning Search.",
+        }
+        failed_query.updated_at = _now()
+        _save(failed)
+        return _view(failed)
+
+
+def _machine_slots_from_results(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The server-authored twin of ``loadMachineSlots`` for auto-LOCK.
+
+    This projection decides no ranking and approves no frame. It only carries
+    every stored result field into the review shape that the existing lock
+    validator checks rank-by-rank. A parity test holds it byte-for-byte against
+    the manual Machine LOCK shape.
+    """
+
+    slots: list[dict[str, Any]] = []
+    for result in results:
+        slot = deepcopy(result)
+        slot.update(
+            {
+                "originalRank": result.get("rank"),
+                "removed": False,
+                "machine": {
+                    "videoId": result.get("video_id", ""),
+                    "frameId": result.get("frame_id"),
+                    "frameIds": list(result.get("frame_ids") or []),
+                    "n": result.get("n"),
+                    "ptsTime": result.get("pts_time"),
+                    "keyframeUrl": result.get("keyframe_url", ""),
+                    "keyframePath": result.get("keyframe_path", ""),
+                    "keyframeAvailable": bool(result.get("keyframe_available")),
+                    "ocrEvidence": result.get("ocr_evidence"),
+                },
+                "centerSuggestedFrameId": result.get("center_suggested_frame_id"),
+                "centerSuggestedMeta": (
+                    {
+                        "n": result.get("center_suggested_n"),
+                        "ptsTime": result.get("center_suggested_pts_time"),
+                        "keyframeUrl": result.get("center_suggested_keyframe_url", ""),
+                        "keyframePath": result.get("center_suggested_keyframe_path", ""),
+                    }
+                    if result.get("center_suggested_frame_id") is not None
+                    else None
+                ),
+                "approvedFrameId": None,
+                "approvedVideoId": None,
+                "approvalSource": None,
+                "collisionGroupId": None,
+            }
+        )
+        slots.append(slot)
+    return slots
 
 
 def _machine_key(slot: dict[str, Any]) -> tuple:
@@ -994,7 +1700,11 @@ def _expected_machine_key(result: dict[str, Any]) -> tuple:
     )
 
 
-_MAPPED_HUMAN_SOURCES = {"manual_injection", "within_video_search"}
+_MAPPED_HUMAN_SOURCES = {
+    "manual_injection",
+    "manual_keyframe_import",
+    "within_video_search",
+}
 
 
 def _validate_mapped_human_slots(slots: list[dict[str, Any]]) -> None:
@@ -1029,6 +1739,74 @@ def _validate_mapped_human_slots(slots: list[dict[str, Any]]) -> None:
             )
 
 
+def _bind_video_backed_provenance(
+    workspace: ws.Workspace, query: ws.RoundQuery, slots: list[dict[str, Any]]
+) -> None:
+    """Replace client provenance with the server's exact decode attestation."""
+    from backend.aic.provenance import DECODE_LEDGER
+
+    for slot in slots:
+        slot.pop("videoBackedProvenance", None)
+        claimed = [int(value) for value in (slot.get("pickedFrameIds") or [])]
+        if slot.get("pickedFrame") and not claimed:
+            claimed = [ws.export_frame_id(slot)]
+        if not claimed:
+            continue
+        if query.query_type == "trake":
+            raise HTTPException(
+                status_code=422,
+                detail="TRAKE decoded-frame selection is not authorized; TRAKE remains mapped-only",
+            )
+        video_id = ws.export_video_id(slot)
+        active_frame = ws.export_frame_id(slot)
+        if claimed != [active_frame]:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"{query.query_id}: KIS/QA decoded provenance must name exactly the "
+                    f"submitted frame {active_frame}; got {claimed}"
+                ),
+            )
+        record = DECODE_LEDGER.metadata(video_id, active_frame)
+        if record is None:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"{query.query_id}: {video_id}:{active_frame} is not in this "
+                    "server's decode ledger — reopen the bounded filmstrip and pick it again"
+                ),
+            )
+        previous = next(
+            (old for old in query.slots if old.get("originalRank") == slot.get("originalRank")),
+            None,
+        )
+        anchor = (previous or {}).get("videoBackedProvenance", {}).get("parent_mapped_anchor")
+        if anchor is None and previous is not None:
+            anchor_slot = previous
+            if previous.get("approvalSource") == "decoded_manual":
+                machine = previous.get("machine") or {}
+                anchor_slot = {
+                    "video_id": machine.get("videoId"),
+                    "frame_id": machine.get("frameId"),
+                }
+            anchor = {
+                "video_id": ws.export_video_id(anchor_slot),
+                "frame_id": ws.export_frame_id(anchor_slot),
+                "rank": int(previous.get("originalRank") or previous.get("rank") or 0),
+            }
+        if not anchor or anchor["video_id"] != video_id:
+            raise HTTPException(
+                status_code=422, detail="decoded frame must retain its reviewed mapped anchor video"
+            )
+        record.update(
+            parent_mapped_anchor=deepcopy(anchor),
+            operator_action="Dùng frame này",
+            selected_at=_now(),
+            selected_by=workspace.operator,
+        )
+        slot["videoBackedProvenance"] = record
+
+
 @router.post("/workspace/{workspace_id}/query/{query_id}/lock", response_model=WorkspaceView)
 def lock_query(workspace_id: str, query_id: str, request: LockRequest) -> WorkspaceView:
     """Freeze the machine ranking into review slots.
@@ -1048,6 +1826,14 @@ def lock_query(workspace_id: str, query_id: str, request: LockRequest) -> Worksp
             status_code=409,
             detail=f"{query_id} has no machine result to lock — run Search first",
         )
+    if request.use_stored_results and request.slots:
+        raise HTTPException(
+            status_code=422,
+            detail="use_stored_results and client-provided slots are mutually exclusive",
+        )
+    slots = (
+        _machine_slots_from_results(list(stored)) if request.use_stored_results else request.slots
+    )
     degraded = bool(query.search_meta.get("degraded"))
     non_standard = bool(query.search_meta.get("non_standard"))
     if query.search_state == ws.SEARCH_FAILED:
@@ -1067,11 +1853,11 @@ def lock_query(workspace_id: str, query_id: str, request: LockRequest) -> Worksp
             ),
         )
 
-    if len(request.slots) != len(stored):
+    if len(slots) != len(stored):
         raise HTTPException(
             status_code=422,
             detail=(
-                f"{query_id}: lock carries {len(request.slots)} slot(s) but the search "
+                f"{query_id}: lock carries {len(slots)} slot(s) but the search "
                 f"returned {len(stored)}. The machine ranking is locked whole or not at all."
             ),
         )
@@ -1086,7 +1872,7 @@ def lock_query(workspace_id: str, query_id: str, request: LockRequest) -> Worksp
             detail=f"{query_id}: stored OCR provenance is invalid: {exc}",
         ) from exc
 
-    for index, (slot, result) in enumerate(zip(request.slots, stored)):
+    for index, (slot, result) in enumerate(zip(slots, stored)):
         if slot.get("machine") is None:
             raise HTTPException(
                 status_code=422,
@@ -1140,7 +1926,7 @@ def lock_query(workspace_id: str, query_id: str, request: LockRequest) -> Worksp
     query.locked = True
     try:
         machine_evidence_sha256 = ws.machine_evidence_digest(
-            request.slots,
+            slots,
             ocr_provenance=run_ocr_provenance,
         )
     except ws.WorkspaceError as exc:
@@ -1154,10 +1940,14 @@ def lock_query(workspace_id: str, query_id: str, request: LockRequest) -> Worksp
         "non_standard": marked_non_standard,
         "profile": query.search_meta.get("profile_used", {}),
         "operator": workspace.operator,
-        "slots": len(request.slots),
+        "slots": len(slots),
         "machine_evidence_sha256": machine_evidence_sha256,
     }
-    query.slots = list(request.slots)
+    query.slots = list(slots)
+    query.selected_for_submission = []
+    query.submission_policy_override = None
+    query.submission_selection_explicit = True
+    query.search_meta.pop("auto_lock_error", None)
     query.human_touched = False
     query.human_review_confirmed = False
     query.updated_at = _now()
@@ -1171,7 +1961,7 @@ def lock_query(workspace_id: str, query_id: str, request: LockRequest) -> Worksp
             "source": "machine",
             "reason": request.reason,
             "snapshot_id": query.lock["snapshot_id"],
-            "slots": len(request.slots),
+            "slots": len(slots),
         },
     )
     return _view(workspace)
@@ -1218,14 +2008,31 @@ def save_review(workspace_id: str, query_id: str, request: ReviewSaveRequest) ->
             ),
         )
     query = _query(workspace, query_id)
-    mapped_only, _ = _policy_flag()
-    before = ws.query_state(query, mapped_only=mapped_only)
-    _validate_mapped_human_slots(list(request.slots))
+    mapped_only, _ = _workspace_policy_flag(workspace)
+    before_composition = ws.compose_query_submission(workspace, query)
+    before = ws.query_state(
+        query, mapped_only=mapped_only, submission_rows=before_composition.slots
+    )
+    slots = list(request.slots)
+    _validate_mapped_human_slots(slots)
+    _bind_video_backed_provenance(workspace, query, slots)
+    if query.query_type != "trake":
+        from backend.api.aic_routes import get_service
+
+        for slot in slots:
+            if slot.get("approvedFrameId") is not None or slot.get("candidate_provenance"):
+                try:
+                    candidate_identity.materialize(slot, get_service())
+                except ValueError as exc:
+                    raise HTTPException(status_code=422, detail=str(exc)) from exc
     try:
-        ws.save_review(query, list(request.slots), touched=request.kind != "reset")
+        ws.save_review(query, slots, touched=request.kind != "reset")
     except ws.WorkspaceError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
-    after_blockers = ws.query_blockers(query, mapped_only=mapped_only)
+    after_composition = ws.compose_query_submission(workspace, query)
+    after_blockers = ws.query_blockers(
+        query, mapped_only=mapped_only, submission_rows=after_composition.slots
+    )
     if request.kind != "suggestion":
         ws.invalidate_review_confirmation(
             query, reason=f"{request.kind}: the reviewed ranking changed"
@@ -1234,6 +2041,8 @@ def save_review(workspace_id: str, query_id: str, request: ReviewSaveRequest) ->
         ws.invalidate_review_confirmation(
             query, reason=f"{after_blockers[0].code}: {after_blockers[0].message}"
         )
+    if _json_digest(before_composition.frozen()) != _json_digest(after_composition.frozen()):
+        _invalidate_mutable_package(workspace)
     _save(workspace)
     ws.append_ledger(
         workspace_id,
@@ -1246,7 +2055,129 @@ def save_review(workspace_id: str, query_id: str, request: ReviewSaveRequest) ->
             "source": request.source or "human",
             "reason": request.reason,
             "state_before": before,
-            "state_after": ws.query_state(query, mapped_only=mapped_only),
+            "state_after": ws.query_state(
+                query, mapped_only=mapped_only, submission_rows=after_composition.slots
+            ),
+        },
+    )
+    return _view(workspace)
+
+
+@router.post(
+    "/workspace/{workspace_id}/query/{query_id}/import-frame",
+    response_model=WorkspaceView,
+)
+def import_manual_frame(
+    workspace_id: str,
+    query_id: str,
+    request: ManualFrameImportRequest,
+) -> WorkspaceView:
+    """Replace the tail carrier with one canonical keyframe at an explicit rank."""
+
+    workspace = _load(workspace_id)
+    if request.revision is not None and request.revision != workspace.revision:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"this workspace has moved on (revision {workspace.revision}, you have "
+                f"{request.revision}) — reload before importing"
+            ),
+        )
+    query = _query(workspace, query_id)
+    if not query.locked or not query.slots:
+        raise HTTPException(status_code=409, detail="Import frame requires a Machine LOCK")
+    if query.query_type == "trake":
+        raise HTTPException(
+            status_code=409,
+            detail="TRAKE tuples use per-event frame editing; candidate insertion is KIS/Q&A only",
+        )
+    if request.destination_rank > len(query.slots):
+        raise HTTPException(
+            status_code=422,
+            detail=f"destination rank must be between 1 and {len(query.slots)}",
+        )
+    if not VIDEO_ID_RE.fullmatch(request.video_id):
+        raise HTTPException(status_code=422, detail="invalid canonical video_id")
+
+    for rank, slot in enumerate(query.slots, start=1):
+        if (
+            ws.export_video_id(slot) == request.video_id
+            and ws.export_frame_id(slot) == request.frame_idx
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail=f"Already in candidate list — rank {rank}",
+            )
+
+    from backend.api.aic_routes import get_service
+
+    service = get_service()
+    corpus_dir = service.default_corpus_dir()
+    row = service.frame_row(corpus_dir, request.video_id, request.frame_idx)
+    if row is None:
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                f"unknown official frame {request.video_id}:{request.frame_idx}; "
+                "the configured corpus is authoritative"
+            ),
+        )
+
+    carrier = deepcopy(query.slots[-1])
+    image_url = keyframe_url(row.video_id, row.n)
+    carrier.update(
+        {
+            "approvedFrameId": row.frame_idx,
+            "approvedVideoId": row.video_id,
+            "approvalSource": "manual_keyframe_import",
+            "removed": False,
+            "frame_id": row.frame_idx,
+            "frame_ids": [row.frame_idx],
+            "n": row.n,
+            "pts_time": round(float(row.pts_time), 3),
+            "shot_id": row.shot_id,
+            "keyframe_url": image_url,
+            "keyframe_path": btc_keyframe_path(row.video_id, row.n),
+            "keyframe_available": bool(image_url),
+        }
+    )
+    carrier.pop("pickedFrame", None)
+    carrier.pop("pickedFrameIds", None)
+    carrier.pop("videoBackedProvenance", None)
+    candidate_identity.materialize(carrier, service)
+    updated = list(query.slots[:-1])
+    updated.insert(request.destination_rank - 1, carrier)
+    _validate_mapped_human_slots(updated)
+    before_rows = ws.compose_query_submission(workspace, query).slots
+    before = ws.query_state(
+        query,
+        mapped_only=_workspace_policy_flag(workspace)[0],
+        submission_rows=before_rows,
+    )
+    try:
+        ws.save_review(query, updated, touched=True)
+    except ws.WorkspaceError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    ws.invalidate_review_confirmation(query, reason="manual keyframe import changed the ranking")
+    _invalidate_mutable_package(workspace)
+    after_rows = ws.compose_query_submission(workspace, query).slots
+    _save(workspace)
+    ws.append_ledger(
+        workspace_id,
+        {
+            "kind": "manual_injection",
+            "query_id": query_id,
+            "rank": request.destination_rank,
+            "from": "tail candidate",
+            "to": f"{row.video_id}:{row.frame_idx}",
+            "source": "manual_keyframe_import",
+            "reason": "explicit import from authorized keyframe browser",
+            "state_before": before,
+            "state_after": ws.query_state(
+                query,
+                mapped_only=_workspace_policy_flag(workspace)[0],
+                submission_rows=after_rows,
+            ),
         },
     )
     return _view(workspace)
@@ -1267,14 +2198,18 @@ def confirm_review(
     """
     workspace = _load(workspace_id)
     query = _query(workspace, query_id)
-    mapped_only, readable = _policy_flag()
+    mapped_only, readable = _workspace_policy_flag(workspace)
     if request.confirmed:
         if not query.locked:
             raise HTTPException(
                 status_code=409,
                 detail=f"{query_id} has no machine lock — there is nothing to have reviewed",
             )
-        blockers = ws.query_blockers(query, mapped_only=mapped_only)
+        composition = ws.compose_query_submission(workspace, query)
+        blockers = [
+            ws.Blocker(str(error["code"]).lower(), str(error["message"]))
+            for error in _selection_issues(composition)
+        ] + ws.query_blockers(query, mapped_only=mapped_only, submission_rows=composition.slots)
         if blockers:
             raise HTTPException(
                 status_code=409,
@@ -1315,8 +2250,20 @@ def set_answer(workspace_id: str, query_id: str, request: AnswerRequest) -> Work
         raise HTTPException(
             status_code=422, detail=f"{query_id} is {query.query_type}, not a Q&A query"
         )
-    mapped_only, _ = _policy_flag()
-    before = ws.qa_status(query)[0]
+    mapped_only, _ = _workspace_policy_flag(workspace)
+    _check_revision(workspace, request.revision, "confirming the Q&A answer")
+    composition = ws.compose_query_submission(workspace, query)
+    visual_digest = ws.qa_visual_digest(composition.slots)
+    if (
+        request.confirm
+        and request.expect_visual_sha256
+        and request.expect_visual_sha256 != visual_digest
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="QA review stale — visual selection changed; reload before confirming",
+        )
+    before = ws.qa_status(query, submission_rows=composition.slots)[0]
     if request.answer is not None:
         if len(request.answer) > MAX_ANSWER_CHARS:
             raise HTTPException(
@@ -1327,7 +2274,7 @@ def set_answer(workspace_id: str, query_id: str, request: AnswerRequest) -> Work
             query.answer = request.answer
             query.human_touched = True
     if request.confirm:
-        rows = ws.exportable_slots(query.slots)
+        rows = composition.slots
         if not query.locked or not rows:
             raise HTTPException(
                 status_code=409,
@@ -1345,12 +2292,15 @@ def set_answer(workspace_id: str, query_id: str, request: AnswerRequest) -> Work
             "video_id": ws.export_video_id(rank1),
             "frame_id": ws.export_frame_id(rank1),
             "snapshot_id": str((query.lock or {}).get("snapshot_id", "")),
+            "visual_selection_sha256": visual_digest,
             "confirmed_at": _now(),
         }
         query.human_touched = True
-    if ws.query_blockers(query, mapped_only=mapped_only):
+    composition = ws.compose_query_submission(workspace, query)
+    if ws.query_blockers(query, mapped_only=mapped_only, submission_rows=composition.slots):
         ws.invalidate_review_confirmation(query, reason="the Q&A answer changed")
     query.updated_at = _now()
+    _invalidate_mutable_package(workspace)
     _save(workspace)
     ws.append_ledger(
         workspace_id,
@@ -1358,7 +2308,7 @@ def set_answer(workspace_id: str, query_id: str, request: AnswerRequest) -> Work
             "kind": "answer",
             "query_id": query_id,
             "from": before,
-            "to": ws.qa_status(query)[0],
+            "to": ws.qa_status(query, submission_rows=composition.slots)[0],
             "source": "human",
             "reason": request.reason,
             "confirmation": query.answer_confirmation,
@@ -1371,7 +2321,7 @@ def set_answer(workspace_id: str, query_id: str, request: AnswerRequest) -> Work
 def set_pack(workspace_id: str, query_id: str, request: PackRequest) -> WorkspaceView:
     workspace = _load(workspace_id)
     query = _query(workspace, query_id)
-    mapped_only, _ = _policy_flag()
+    mapped_only, _ = _workspace_policy_flag(workspace)
     if request.in_pack:
         if not query.human_review_confirmed and not request.allow_unreviewed:
             raise HTTPException(
@@ -1386,7 +2336,11 @@ def set_pack(workspace_id: str, query_id: str, request: PackRequest) -> Workspac
                 status_code=409,
                 detail=f"{query_id} has no machine lock — there is no ranking to pack",
             )
-        blockers = ws.query_blockers(query, mapped_only=mapped_only)
+        composition = ws.compose_query_submission(workspace, query)
+        blockers = [
+            ws.Blocker(str(error["code"]).lower(), str(error["message"]))
+            for error in _selection_issues(composition)
+        ] + ws.query_blockers(query, mapped_only=mapped_only, submission_rows=composition.slots)
         if blockers:
             raise HTTPException(
                 status_code=409,
@@ -1398,6 +2352,7 @@ def set_pack(workspace_id: str, query_id: str, request: PackRequest) -> Workspac
         query.in_pack = False
         query.packed_at = ""
     query.updated_at = _now()
+    _invalidate_mutable_package(workspace)
     _save(workspace)
     ws.append_ledger(
         workspace_id,
@@ -1437,6 +2392,304 @@ def _pack_queries(workspace: ws.Workspace) -> list[ws.RoundQuery]:
     return [q for q in workspace.queries.values() if q.in_pack]
 
 
+_ATTEMPT_FILENAMES = {
+    1: "submission_01_MAP_BASELINE.zip",
+    2: "submission_02_INTERMEDIATE_PROBE.zip",
+    3: "submission_03_BEST_MIXED.zip",
+}
+_MAX_INTERMEDIATE_PROBE_QUERIES = 5
+
+
+def _assert_attempt_is_new(attempts: list[dict[str, Any]], attempt: int | None) -> None:
+    if attempt is not None and any(int(row.get("attempt", 0)) == attempt for row in attempts):
+        raise HTTPException(
+            status_code=409,
+            detail=f"attempt {attempt} already exists and is immutable",
+        )
+
+
+def _assert_final_frame_authority(policy: str, mode: str) -> None:
+    if (
+        mode == "final"
+        and policy == ws.VALIDATED_INTERMEDIATE_KIS_QA
+        and not ws.INTERMEDIATE_KIS_QA_FINAL_ALLOWED
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="intermediate KIS/QA does not currently have Final authority",
+        )
+
+
+def _candidate_snapshot(selection_snapshot: dict[str, Any]) -> dict[str, Any]:
+    """Canonical frozen selection used by attempt hashes and structural diffs."""
+
+    snapshot: dict[str, Any] = {}
+    for query_id, frozen_query in selection_snapshot.items():
+        rows = []
+        query_type = str(frozen_query["type"])
+        for frozen_row in frozen_query.get("rows") or []:
+            slot = dict(frozen_row["slot"])
+            frames = [int(value) for value in frozen_row["frame_ids"]]
+            rows.append(
+                {
+                    "rank": int(frozen_row["submission_rank"]),
+                    "machine_rank": int(frozen_row["machine_rank"]),
+                    "selection_source": str(frozen_row["selection_source"]),
+                    "video_id": str(frozen_row["video_id"]),
+                    "frame_ids": frames,
+                    "answer_text": str(frozen_query.get("answer") or "")
+                    if query_type == "qa"
+                    else "",
+                    "frame_kind": str(frozen_row["frame_kind"]),
+                    "has_intermediate_attestation": bool(slot.get("videoBackedProvenance")),
+                }
+            )
+        snapshot[query_id] = {
+            "type": query_type,
+            "selection": {
+                "mode": frozen_query["mode"],
+                "depth": frozen_query["depth"],
+                "fill_with_machine_fallback": frozen_query["fill_with_machine_fallback"],
+                "selected_for_submission": list(frozen_query.get("selected_for_submission") or []),
+            },
+            "rows": rows,
+        }
+    return snapshot
+
+
+def _json_digest(value: Any) -> str:
+    material = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(
+        "utf-8"
+    )
+    return hashlib.sha256(material).hexdigest()
+
+
+def _attempt_diff(baseline: dict[str, Any], current: dict[str, Any]) -> list[dict[str, Any]]:
+    """Allow only KIS/QA frame replacement; preserve video, answer and ranks."""
+    if list(baseline) != list(current):
+        raise HTTPException(
+            status_code=409,
+            detail="attempt 2/3 must keep the attempt-1 query set and query order",
+        )
+    changed: list[dict[str, Any]] = []
+    for query_id in baseline:
+        before = baseline[query_id]
+        after = current[query_id]
+        if before.get("type") != after.get("type"):
+            raise HTTPException(status_code=409, detail=f"{query_id}: query type changed")
+        before_rows = before.get("rows") or []
+        after_rows = after.get("rows") or []
+        if before.get("selection") != after.get("selection"):
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"{query_id}: selection mode, depth, fallback or membership changed "
+                    "from attempt 1"
+                ),
+            )
+        if len(before_rows) != len(after_rows):
+            raise HTTPException(
+                status_code=409, detail=f"{query_id}: rank structure changed from attempt 1"
+            )
+        for left, right in zip(before_rows, after_rows, strict=True):
+            if left == right:
+                continue
+            if before.get("type") not in {"kis", "qa"}:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"{query_id}: TRAKE must remain byte-equivalent to attempt 1",
+                )
+            stable_left = {
+                k: v
+                for k, v in left.items()
+                if k not in {"frame_ids", "frame_kind", "has_intermediate_attestation"}
+            }
+            stable_right = {
+                k: v
+                for k, v in right.items()
+                if k not in {"frame_ids", "frame_kind", "has_intermediate_attestation"}
+            }
+            if stable_left != stable_right:
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        f"{query_id} rank {left.get('rank')}: only frame_id may differ "
+                        "from attempt 1; video, answer and rank must stay fixed"
+                    ),
+                )
+            changed.append(
+                {
+                    "query_id": query_id,
+                    "query_type": before.get("type"),
+                    "rank": left.get("rank"),
+                    "video_id": left.get("video_id"),
+                    "from_frame_id": (left.get("frame_ids") or [None])[0],
+                    "to_frame_id": (right.get("frame_ids") or [None])[0],
+                }
+            )
+    return changed
+
+
+def _attempt_state_diff(baseline: dict[str, Any], current: dict[str, Any]) -> list[dict[str, Any]]:
+    """Describe every submission-relevant change from attempt 1.
+
+    Attempt 2 still passes through the stricter intermediate-probe validator
+    above. Attempt 3 is the reviewed mixed attempt, so its immutable manifest
+    needs a structural diff rather than assuming that only a frame can change.
+    Each entry names one dimension for straightforward audit/search.
+    """
+
+    if list(baseline) != list(current):
+        raise HTTPException(
+            status_code=409,
+            detail="attempt 2/3 must keep the attempt-1 query set and query order",
+        )
+
+    changed: list[dict[str, Any]] = []
+
+    def record(
+        query_id: str,
+        query_type: str,
+        change: str,
+        before: Any,
+        after: Any,
+        **detail: Any,
+    ) -> None:
+        changed.append(
+            {
+                "query_id": query_id,
+                "query_type": query_type,
+                "change": change,
+                "from": before,
+                "to": after,
+                **detail,
+            }
+        )
+
+    for query_id in baseline:
+        before = baseline[query_id]
+        after = current[query_id]
+        query_type = str(before.get("type") or "")
+        if query_type != str(after.get("type") or ""):
+            raise HTTPException(status_code=409, detail=f"{query_id}: query type changed")
+
+        before_selection = dict(before.get("selection") or {})
+        after_selection = dict(after.get("selection") or {})
+        for key, change in (
+            ("mode", "selection_mode"),
+            ("depth", "selection_depth"),
+            ("fill_with_machine_fallback", "machine_fallback"),
+        ):
+            if before_selection.get(key) != after_selection.get(key):
+                record(
+                    query_id,
+                    query_type,
+                    change,
+                    before_selection.get(key),
+                    after_selection.get(key),
+                )
+
+        before_selected = list(before_selection.get("selected_for_submission") or [])
+        after_selected = list(after_selection.get("selected_for_submission") or [])
+        if set(before_selected) != set(after_selected):
+            record(
+                query_id,
+                query_type,
+                "selection_membership",
+                before_selected,
+                after_selected,
+            )
+        elif before_selected != after_selected:
+            record(
+                query_id,
+                query_type,
+                "selection_order",
+                before_selected,
+                after_selected,
+            )
+
+        before_rows = list(before.get("rows") or [])
+        after_rows = list(after.get("rows") or [])
+        if len(before_rows) != len(after_rows):
+            record(
+                query_id,
+                query_type,
+                "row_count",
+                len(before_rows),
+                len(after_rows),
+            )
+
+        def identity(row: dict[str, Any]) -> tuple[str, tuple[int, ...]]:
+            return (
+                str(row.get("video_id") or ""),
+                tuple(int(value) for value in (row.get("frame_ids") or [])),
+            )
+
+        before_ranks = {identity(row): int(row.get("rank") or 0) for row in before_rows}
+        after_ranks = {identity(row): int(row.get("rank") or 0) for row in after_rows}
+        if set(before_ranks) != set(after_ranks):
+            record(
+                query_id,
+                query_type,
+                "row_membership",
+                [f"{video}:{','.join(map(str, frames))}" for video, frames in before_ranks],
+                [f"{video}:{','.join(map(str, frames))}" for video, frames in after_ranks],
+            )
+        for row_identity in before_ranks.keys() & after_ranks.keys():
+            if before_ranks[row_identity] != after_ranks[row_identity]:
+                record(
+                    query_id,
+                    query_type,
+                    "rank",
+                    before_ranks[row_identity],
+                    after_ranks[row_identity],
+                    identity=(f"{row_identity[0]}:{','.join(map(str, row_identity[1]))}"),
+                )
+
+        for rank in range(1, min(len(before_rows), len(after_rows)) + 1):
+            left = before_rows[rank - 1]
+            right = after_rows[rank - 1]
+            if left.get("video_id") != right.get("video_id"):
+                record(
+                    query_id,
+                    query_type,
+                    "video",
+                    left.get("video_id"),
+                    right.get("video_id"),
+                    rank=rank,
+                )
+            if list(left.get("frame_ids") or []) != list(right.get("frame_ids") or []):
+                record(
+                    query_id,
+                    query_type,
+                    "frame_identity",
+                    list(left.get("frame_ids") or []),
+                    list(right.get("frame_ids") or []),
+                    rank=rank,
+                )
+            if left.get("answer_text") != right.get("answer_text"):
+                record(
+                    query_id,
+                    query_type,
+                    "answer",
+                    left.get("answer_text"),
+                    right.get("answer_text"),
+                    rank=rank,
+                )
+    return changed
+
+
+def _assert_attempt_three_trake_stable(baseline: dict[str, Any], current: dict[str, Any]) -> None:
+    """The mixed KIS/QA attempt must not mutate TRAKE tuple semantics."""
+
+    for query_id, before in baseline.items():
+        if before.get("type") == "trake" and before != current.get(query_id):
+            raise HTTPException(
+                status_code=409,
+                detail=f"{query_id}: TRAKE must remain byte-equivalent to attempt 1",
+            )
+
+
 def _freeze_blockers(workspace: ws.Workspace, *, allow_incomplete: bool = False) -> list[str]:
     """Everything that stops this round being frozen. Re-derived, never trusted.
 
@@ -1447,7 +2700,7 @@ def _freeze_blockers(workspace: ws.Workspace, *, allow_incomplete: bool = False)
     single byte is written.
     """
     reasons: list[str] = []
-    mapped_only, readable = _policy_flag()
+    mapped_only, readable = _workspace_policy_flag(workspace)
     if not readable:
         reasons.append(
             "MANIFEST AUTHORITY UNKNOWN — the round policy could not be read, so nothing "
@@ -1456,7 +2709,10 @@ def _freeze_blockers(workspace: ws.Workspace, *, allow_incomplete: bool = False)
     packed = _pack_queries(workspace)
     if not packed:
         reasons.append("the pack is empty — nothing to freeze")
-    expected = int(workspace.config_snapshot.get("expected_queries") or 0)
+    authority = workspace_manifest.status(workspace)
+    expected = int(authority["expected_query_count"])
+    if not allow_incomplete:
+        reasons.extend(f"MANIFEST AUTHORITY: {error}" for error in authority["errors"])
     for query in packed:
         if not query.locked:
             reasons.append(f"{query.query_id}: in the pack but has no machine lock")
@@ -1468,7 +2724,12 @@ def _freeze_blockers(workspace: ws.Workspace, *, allow_incomplete: bool = False)
                 f"{query.query_id}: NON-STANDARD (degraded or non-baseline retrieval) — "
                 f"it can never enter an official pack"
             )
-        for blocker in ws.query_blockers(query, mapped_only=mapped_only):
+        composition = ws.compose_query_submission(workspace, query)
+        for error in _selection_issues(composition):
+            reasons.append(f"{query.query_id}: {error['message']}")
+        for blocker in ws.query_blockers(
+            query, mapped_only=mapped_only, submission_rows=composition.slots
+        ):
             reasons.append(f"{query.query_id}: {blocker.message}")
     # Queries that exist in the workspace but never made it into the pack are a
     # different sentence from "the manifest has queries you have not answered",
@@ -1488,9 +2749,8 @@ def _freeze_blockers(workspace: ws.Workspace, *, allow_incomplete: bool = False)
     return reasons
 
 
-def _answers_for(query: ws.RoundQuery) -> list[Any]:
+def _answers_for(query: ws.RoundQuery, rows: list[dict[str, Any]]) -> list[Any]:
     """The scoring-model answers for one reviewed query, in submission order."""
-    rows = ws.exportable_slots(query.slots)
     if query.query_type == "qa":
         return [QAAnswer(ws.export_video_id(s), ws.export_frame_id(s), query.answer) for s in rows]
     if query.query_type == "trake":
@@ -1499,6 +2759,31 @@ def _answers_for(query: ws.RoundQuery) -> list[Any]:
             for s in rows
         ]
     return [KISAnswer(ws.export_video_id(s), ws.export_frame_id(s)) for s in rows]
+
+
+def _freeze_selection_snapshot(
+    workspace: ws.Workspace, queries: list[ws.RoundQuery]
+) -> dict[str, Any]:
+    snapshot: dict[str, Any] = {}
+    for query in queries:
+        composition = ws.compose_query_submission(workspace, query)
+        frozen = composition.frozen()
+        frozen.update(
+            query_id=query.query_id,
+            type=query.query_type,
+            answer=query.answer,
+            snapshot_id=str((query.lock or {}).get("snapshot_id", "")),
+            source=query.source_filename or "workspace",
+            source_sha256=query.btc_source_sha256,
+            selected_for_submission=list(query.selected_for_submission),
+            selection_explicit=query.submission_selection_explicit,
+            policy_source=(
+                "query_override" if query.submission_policy_override is not None else "global"
+            ),
+            frame_policy=workspace.submission_frame_policy,
+        )
+        snapshot[query.query_id] = frozen
+    return snapshot
 
 
 @router.post("/workspace/{workspace_id}/freeze", response_model=WorkspaceView)
@@ -1526,7 +2811,14 @@ def freeze_workspace(workspace_id: str, request: FreezeRequest) -> WorkspaceView
         )
 
     packed = _pack_queries(workspace)
-    query_answers = {q.query_id: _answers_for(q) for q in packed}
+    selection_snapshot = _freeze_selection_snapshot(workspace, packed)
+    query_answers = {
+        q.query_id: _answers_for(
+            q,
+            [dict(row["slot"]) for row in selection_snapshot[q.query_id]["rows"]],
+        )
+        for q in packed
+    }
     freeze_dir = ws.workspace_dir(workspace_id) / "freeze"
     freeze_dir.mkdir(parents=True, exist_ok=True)
     ranked_csv = freeze_dir / "reviewed_ranked.csv"
@@ -1542,6 +2834,7 @@ def freeze_workspace(workspace_id: str, request: FreezeRequest) -> WorkspaceView
         live=[ws.ledger_path(workspace_id)],
         note=request.note or f"workspace {workspace_id} revision {workspace.revision}",
     )
+    record["manifest_authority"] = workspace_manifest.status(workspace)
     freeze_path = freeze_dir / "freeze.json"
     import json as _json
 
@@ -1552,6 +2845,7 @@ def freeze_workspace(workspace_id: str, request: FreezeRequest) -> WorkspaceView
         handle.write("\n")
 
     workspace.freeze = {
+        "manifest_binding": deepcopy(workspace.config_snapshot.get("manifest_binding")),
         "frozen_at": _now(),
         # The revision this freeze *will* carry once ``_save`` writes it, not
         # the one before. Recording the pre-save number made every freeze look
@@ -1563,6 +2857,11 @@ def freeze_workspace(workspace_id: str, request: FreezeRequest) -> WorkspaceView
         "freeze_json": str(freeze_path),
         "queries": sorted(query_answers),
         "rows": sum(len(v) for v in query_answers.values()),
+        "selection_snapshot": selection_snapshot,
+        "selection_sha256": _json_digest(selection_snapshot),
+        "per_query_selection_sha256": {
+            query_id: _json_digest(value) for query_id, value in selection_snapshot.items()
+        },
         "note": request.note,
         # Sticky: a pack built from an incomplete freeze is a rehearsal, and it
         # must say so on the card and in the record rather than only in the
@@ -1576,13 +2875,14 @@ def freeze_workspace(workspace_id: str, request: FreezeRequest) -> WorkspaceView
         # `upload_ready` and look exactly like the reviewed article.
         "incomplete": bool(request.allow_incomplete)
         and (
-            len(query_answers) < int(workspace.config_snapshot.get("expected_queries") or 0)
+            not workspace_manifest.status(workspace)["coverage_ok"]
             or any(not q.human_review_confirmed for q in packed)
         ),
         # Named separately from `incomplete` because the two say different
         # things to whoever reads the record later: one is "some queries are
         # missing", the other is "nobody has looked at these".
         "unreviewed": sorted(q.query_id for q in packed if not q.human_review_confirmed),
+        "rehearsal": request.allow_incomplete,
     }
     # A new freeze invalidates whatever the previous one packed: keeping the old
     # submission card on screen beside a newer freeze is how someone uploads the
@@ -1623,6 +2923,46 @@ def pack_workspace(workspace_id: str, request: PackSubmissionRequest) -> Workspa
         raise HTTPException(
             status_code=409, detail="nothing has been frozen yet — Freeze before Pack"
         )
+    mode = request.package_mode or (
+        "test" if request.debug_export or not request.require_complete else "final"
+    )
+    if request.attempt is not None and mode != "final":
+        raise HTTPException(status_code=422, detail="numbered attempts require package_mode=final")
+    _assert_attempt_is_new(workspace.submission_attempts, request.attempt)
+    if request.attempt == 1 and workspace.submission_frame_policy != ws.SAFE_MAPPED_ONLY:
+        raise HTTPException(
+            status_code=409,
+            detail="attempt 1 is the SAFE_MAPPED_ONLY baseline; switch policy before packing",
+        )
+    if request.attempt in {2, 3} and (
+        workspace.submission_frame_policy != ws.VALIDATED_INTERMEDIATE_KIS_QA
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail=f"attempt {request.attempt} requires VALIDATED_INTERMEDIATE_KIS_QA",
+        )
+    _assert_final_frame_authority(workspace.submission_frame_policy, mode)
+    rehearsal = bool(
+        freeze.get("rehearsal") or freeze.get("incomplete") or freeze.get("unreviewed")
+    )
+    if mode == "final" and rehearsal:
+        raise HTTPException(
+            status_code=409,
+            detail="Final ZIP requires a new fully REVIEWED, complete, non-rehearsal freeze",
+        )
+    if mode == "final" and (request.debug_export or not request.require_complete):
+        raise HTTPException(
+            status_code=422, detail="Final ZIP cannot waive coverage or use debug export"
+        )
+    if mode == "final" and freeze.get("manifest_binding") != workspace.config_snapshot.get(
+        "manifest_binding"
+    ):
+        raise HTTPException(status_code=409, detail="manifest binding changed since freeze")
+    if freeze.get("revision") != workspace.revision:
+        raise HTTPException(
+            status_code=409,
+            detail="workspace revision changed since the freeze — freeze the current rows again",
+        )
     if freeze["reviewed_sha256"] != request.expect_reviewed_sha256:
         raise HTTPException(
             status_code=409,
@@ -1654,7 +2994,7 @@ def pack_workspace(workspace_id: str, request: PackSubmissionRequest) -> Workspa
     # rehearsal freeze that already waived it must not be refused here for the
     # one thing it was allowed to be short of, or the switch does nothing and
     # the rehearsal path stays unreachable.
-    blockers = _freeze_blockers(workspace, allow_incomplete=bool(freeze.get("incomplete")))
+    blockers = _freeze_blockers(workspace, allow_incomplete=mode == "test")
     if blockers:
         raise HTTPException(
             status_code=409,
@@ -1662,49 +3002,216 @@ def pack_workspace(workspace_id: str, request: PackSubmissionRequest) -> Workspa
         )
 
     packed = _pack_queries(workspace)
+    frozen_selection = dict(freeze.get("selection_snapshot") or {})
+    live_selection = _freeze_selection_snapshot(workspace, packed)
+    if frozen_selection:
+        frozen_digest = str(freeze.get("selection_sha256") or _json_digest(frozen_selection))
+        if _json_digest(live_selection) != frozen_digest:
+            raise HTTPException(
+                status_code=409,
+                detail="submission selection changed since Freeze — freeze the current rows again",
+            )
+    else:
+        # A freeze written by the immediately preceding build did not yet carry
+        # the selection snapshot. Revision and ranked SHA still protect it; use
+        # live state for this one compatibility pack, then require a new Freeze.
+        frozen_selection = live_selection
+    candidate_snapshot = _candidate_snapshot(frozen_selection)
+    attempt_diff: list[dict[str, Any]] = []
+    if request.attempt in {2, 3}:
+        baseline = next(
+            (row for row in workspace.submission_attempts if int(row.get("attempt", 0)) == 1),
+            None,
+        )
+        if baseline is None:
+            raise HTTPException(
+                status_code=409, detail="attempt 1 must be frozen before attempt 2/3"
+            )
+        baseline_snapshot = dict(baseline.get("candidate_snapshot") or {})
+        attempt_diff = _attempt_state_diff(baseline_snapshot, candidate_snapshot)
+        if request.attempt == 2:
+            # Preserve the already-validated Attempt-2 contract: it is a small
+            # intermediate-frame probe, not a general policy experiment.
+            _attempt_diff(baseline_snapshot, candidate_snapshot)
+        else:
+            _assert_attempt_three_trake_stable(baseline_snapshot, candidate_snapshot)
+        changed_queries = {row["query_id"] for row in attempt_diff}
+        if request.attempt == 2 and not (
+            1 <= len(changed_queries) <= _MAX_INTERMEDIATE_PROBE_QUERIES
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "attempt 2 is a controlled probe: change 1–"
+                    f"{_MAX_INTERMEDIATE_PROBE_QUERIES} KIS/QA queries; got "
+                    f"{len(changed_queries)}"
+                ),
+            )
     export_request = AicExportRequest(
         queries=[
             {
-                "query_id": q.query_id,
-                "type": q.query_type,
-                "snapshot_id": str((q.lock or {}).get("snapshot_id", "")),
-                "source": q.source_filename or "workspace",
-                "source_sha256": q.btc_source_sha256,
+                "query_id": query_id,
+                "type": frozen_query["type"],
+                "snapshot_id": frozen_query["snapshot_id"],
+                "source": frozen_query["source"],
+                "source_sha256": frozen_query["source_sha256"],
                 "answers": [
                     {
-                        "video_id": ws.export_video_id(s),
-                        "frame_id": ws.export_frame_id(s),
-                        "frame_ids": [int(f) for f in (s.get("frame_ids") or [])],
-                        "answer_text": q.answer if q.query_type == "qa" else "",
-                        "picked_frame": bool(s.get("pickedFrame")),
-                        "picked_frame_ids": [int(f) for f in (s.get("pickedFrameIds") or [])],
+                        "video_id": row["video_id"],
+                        "frame_id": row["frame_id"] or 0,
+                        "frame_ids": [int(value) for value in row["frame_ids"]],
+                        "answer_text": frozen_query["answer"]
+                        if frozen_query["type"] == "qa"
+                        else "",
+                        "picked_frame": bool(row["slot"].get("pickedFrame")),
+                        "picked_frame_ids": [
+                            int(value) for value in (row["slot"].get("pickedFrameIds") or [])
+                        ],
                     }
-                    for s in ws.exportable_slots(q.slots)
+                    for row in frozen_query["rows"]
                 ],
             }
-            for q in packed
+            for query_id, frozen_query in frozen_selection.items()
         ],
         manifest_path=request.manifest_path
         or str(workspace.config_snapshot.get("official_manifest", "")),
-        require_complete=request.require_complete,
-        debug_export=request.debug_export,
-        label=f"ws_{workspace_id[-8:]}",
+        require_complete=mode == "final",
+        debug_export=mode == "test",
+        test_package=mode == "test",
+        label=f"{mode}_ws_{workspace_id[-8:]}",
+        submission_frame_policy=workspace.submission_frame_policy,
     )
-    result = aic_export(export_request)
+    binding_status = workspace_manifest.status(workspace)
+    binding = binding_status["binding"]
+    if mode == "final" and not binding_status["coverage_ok"]:
+        raise HTTPException(status_code=409, detail="; ".join(binding_status["errors"]))
+    if binding_status["authority_valid"]:
+        from backend.api.aic_routes import export_with_authority
+
+        if request.manifest_path and Path(request.manifest_path).resolve() != Path(
+            binding["manifest_path"]
+        ):
+            raise HTTPException(
+                status_code=422, detail="pack manifest differs from workspace binding"
+            )
+        export_request.manifest_path = binding["manifest_path"]
+        result = export_with_authority(
+            export_request,
+            authority=official.OfficialConfig(
+                Path(binding["manifest_path"]),
+                binding["expected_query_count"],
+                binding["manifest_sha256"],
+            ),
+            btc_query_files="",
+            manifest_filenames={
+                qid: Path(spec["source_filename"]).with_suffix(".csv").name
+                for qid, spec in workspace_manifest.read_manifest(
+                    Path(binding["manifest_path"]),
+                    binding["manifest_sha256"],
+                    binding["expected_query_count"],
+                ).items()
+                if spec.get("source_filename")
+            }
+            or None,
+        )
+    else:
+        result = aic_export(export_request)
+
+    # Portable local sidecar pins the same authority as this workspace/freeze.
+    from backend.aic.atomic_io import atomic_write_text
+
+    manifest_file = Path(result.out_dir) / "export_manifest.json"
+    export_meta = json.loads(manifest_file.read_text(encoding="utf-8"))
+    export_meta["workspace_manifest_authority"] = binding_status
+    with atomic_write_text(manifest_file, newline="\n") as handle:
+        json.dump(export_meta, handle, ensure_ascii=False, indent=2)
+        handle.write("\n")
 
     packed_result = result.model_dump()
-    if freeze.get("incomplete") and packed_result.get("upload_ready"):
-        # Belt and braces: `/export` already refuses on coverage when
-        # `require_complete` is set, but the promise "an incomplete freeze can
-        # never be upload_ready" must not depend on which checkbox was ticked
-        # two screens ago.
+    if mode == "test":
         packed_result["upload_ready"] = False
-        packed_result["coverage_ok"] = False
+        test_zip = Path(result.zip_path).with_name("submission_TEST_DO_NOT_UPLOAD.zip")
+        Path(result.zip_path).rename(test_zip)
+        packed_result["zip_path"] = str(test_zip)
+        # The filename, server record, and portable sidecar all say TEST.
+        from backend.aic.atomic_io import atomic_write_text
+
+        manifest_file = Path(result.out_dir) / "export_manifest.json"
+        export_meta = json.loads(manifest_file.read_text(encoding="utf-8"))
+        export_meta.update(
+            package_mode="test",
+            upload_ready=False,
+            unreviewed_queries=list(freeze.get("unreviewed") or []),
+            zip_path=str(test_zip),
+        )
+        with atomic_write_text(manifest_file, newline="\n") as handle:
+            json.dump(export_meta, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+
+    if request.attempt is not None and packed_result["upload_ready"]:
+        numbered_zip = Path(result.zip_path).with_name(_ATTEMPT_FILENAMES[request.attempt])
+        Path(result.zip_path).rename(numbered_zip)
+        packed_result["zip_path"] = str(numbered_zip)
+        manifest_file = Path(result.out_dir) / "export_manifest.json"
+        export_meta = json.loads(manifest_file.read_text(encoding="utf-8"))
+        export_meta.update(
+            attempt=request.attempt,
+            zip_path=str(numbered_zip),
+        )
+        from backend.aic.atomic_io import atomic_write_text
+
+        with atomic_write_text(manifest_file, newline="\n") as handle:
+            json.dump(export_meta, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+        per_query_hashes = {
+            query_id: _json_digest(value) for query_id, value in candidate_snapshot.items()
+        }
+        attempt_record = {
+            "attempt": request.attempt,
+            "created_at": _now(),
+            "zip_path": str(numbered_zip),
+            "zip_sha256": result.zip_sha256,
+            "workspace_revision": freeze["revision"],
+            "candidate_digest": _json_digest(candidate_snapshot),
+            "frame_policy": workspace.submission_frame_policy,
+            "per_query_hashes": per_query_hashes,
+            "candidate_snapshot": candidate_snapshot,
+            "changed_from_attempt_1": attempt_diff,
+        }
+        attempt_manifest = (
+            Path(result.out_dir) / f"submission_attempt_{request.attempt:02d}_manifest.json"
+        )
+        with atomic_write_text(attempt_manifest, newline="\n") as handle:
+            json.dump(attempt_record, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+        attempt_record["attempt_manifest"] = str(attempt_manifest)
+        if request.attempt in {2, 3}:
+            diff_path = (
+                Path(result.out_dir)
+                / f"submission_attempt_{request.attempt:02d}_diff_manifest.json"
+            )
+            with atomic_write_text(diff_path, newline="\n") as handle:
+                json.dump(
+                    {
+                        "against_attempt": 1,
+                        "attempt": request.attempt,
+                        "changed": attempt_diff,
+                    },
+                    handle,
+                    ensure_ascii=False,
+                    indent=2,
+                )
+                handle.write("\n")
+            attempt_record["diff_manifest"] = str(diff_path)
+        workspace.submission_attempts.append(attempt_record)
 
     workspace.submission = {
         "packed_at": _now(),
         "reviewed_sha256": freeze["reviewed_sha256"],
-        "debug_export": request.debug_export,
+        "debug_export": mode == "test",
+        "package_mode": mode,
+        "attempt": request.attempt,
+        "frame_policy": workspace.submission_frame_policy,
         "from_incomplete_freeze": bool(freeze.get("incomplete")),
         **packed_result,
     }
@@ -1714,10 +3221,11 @@ def pack_workspace(workspace_id: str, request: PackSubmissionRequest) -> Workspa
         {
             "kind": "validation",
             "query_id": "",
-            "to": "UPLOAD_READY" if result.upload_ready else "NOT_UPLOAD_READY",
+            "to": "UPLOAD_READY" if packed_result["upload_ready"] else "NOT_UPLOAD_READY",
             "source": "server",
             "reason": f"zip {result.zip_sha256[:12]}…, {result.total_rows} rows",
-            "upload_ready": result.upload_ready,
+            "upload_ready": packed_result["upload_ready"],
+            "package_mode": mode,
             "zip_sha256": result.zip_sha256,
         },
     )

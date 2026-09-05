@@ -1,0 +1,43 @@
+{
+  "query_count": 28,
+  "query_ids": [
+    "q1",
+    "q2",
+    "q3",
+    "q4",
+    "q5",
+    "q6",
+    "q7",
+    "q9",
+    "q10",
+    "q11",
+    "q12",
+    "q13",
+    "q14",
+    "q15",
+    "q16",
+    "q17",
+    "q18",
+    "q19",
+    "q20",
+    "q22",
+    "q23",
+    "q24",
+    "q25",
+    "q26",
+    "q27",
+    "q28",
+    "q29",
+    "q30"
+  ],
+  "rrf_k": 3,
+  "stage_ledger_sha256": "f43b52d10ab595e6de81aefb12061902835e239fe29f68ad9729bfb4d46e540b",
+  "stage_order": [
+    "X0_RAW_X3_OCCURRENCES",
+    "X1_EXACT_IDENTITY_DEDUP",
+    "X2_RRF_PRE_DIVERSITY_TOP100",
+    "X3_AUTHORITATIVE_SHOT_DIVERSITY",
+    "X4_FINAL_100_VALIDATION"
+  ],
+  "valid": true
+}

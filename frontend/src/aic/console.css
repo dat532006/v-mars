@@ -196,13 +196,26 @@
   flex-direction: column;
 }
 .aic-header {
-  height: 56px;
+  min-height: 56px;
   flex: none;
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 0 16px;
   background: var(--color-surface);
+}
+
+.aic-round-layout { display: flex; gap: 12px; align-items: flex-start; }
+.aic-workspace-switch { flex: none; }
+@media (max-width: 1200px) {
+  .aic-header { gap: 8px; flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px; }
+  .aic-brand { max-width: 200px; }
+  .aic-header-query { min-width: 120px; }
+  .aic-footer > span:last-of-type { display: none; }
+}
+@media (max-width: 960px) {
+  .aic-round-layout { flex-direction: column; align-items: stretch; }
+  .aic-content { padding: 10px; }
 }
 .aic-content {
   flex: 1;
@@ -421,6 +434,56 @@ textarea.aic-input {
   font-weight: 500;
   font-size: 13px;
 }
+
+.aic-muted {
+  color: var(--color-neutral-500);
+  font-size: 11px;
+}
+
+.aic-stage-heading,
+.aic-batch-actions,
+.aic-batch-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.aic-stage-heading {
+  justify-content: space-between;
+}
+
+.aic-batch-progress {
+  font-size: 11px;
+  color: var(--color-neutral-400);
+}
+
+.aic-details > summary {
+  color: var(--color-neutral-400);
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.aic-batch-list {
+  display: grid;
+  gap: 3px;
+  max-height: 260px;
+  margin-top: 6px;
+  overflow: auto;
+}
+
+.aic-batch-row {
+  display: grid;
+  grid-template-columns: minmax(145px, 1fr) 138px minmax(150px, 2fr);
+  gap: 8px;
+  padding: 5px 7px;
+  border: 1px solid var(--color-neutral-800);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-neutral-300);
+  text-align: left;
+  cursor: pointer;
+}
 .aic-kicker {
   font-size: 10px;
   letter-spacing: 0.1em;
@@ -564,27 +627,154 @@ textarea.aic-input {
 
 .aic-map {
   display: grid;
-  gap: 4px;
-  /* Cells stay at least 36px, so the grid reflows by column count rather than
-     shrinking below a clickable size. The number of queries is whatever the
-     round says it is; nothing here assumes 30 or 81. */
-  grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(81px, 1fr));
+  gap: 6px;
+}
+@media (max-width: 1320px) {
+  .aic-map {
+    grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  }
+}
+.aic-map-heading {
+  color: var(--color-neutral-300);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
 }
 .aic-map-cell {
-  aspect-ratio: 1;
+  position: relative;
+  min-width: 0;
+  min-height: 58px;
   border: 0;
   border-radius: var(--radius-sm);
   background: var(--color-neutral-800);
   color: var(--color-neutral-300);
-  font-family: var(--font-mono);
-  font-size: 10px;
+  font-family: var(--font-body);
   cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  gap: 5px;
+  padding: 8px 9px;
+  text-align: left;
+  transition:
+    background-color 120ms ease,
+    box-shadow 120ms ease,
+    transform 120ms ease;
+}
+.aic-map .aic-map-cell:hover {
+  background: color-mix(in srgb, var(--color-neutral-700) 82%, var(--color-accent));
+  box-shadow: inset 0 0 0 1px var(--color-accent-500);
+  transform: translateY(-1px);
+}
+.aic-map .aic-map-cell[data-selected="true"] {
+  background: color-mix(in srgb, var(--color-accent-900) 72%, var(--color-neutral-800));
+  box-shadow:
+    inset 0 0 0 2px var(--color-accent-300),
+    0 0 0 1px color-mix(in srgb, var(--color-accent) 24%, transparent);
+  color: var(--color-neutral-100);
+}
+.aic-map .aic-map-cell[data-selected="true"]:hover {
+  box-shadow:
+    inset 0 0 0 2px var(--color-accent-200),
+    0 0 0 2px color-mix(in srgb, var(--color-accent) 28%, transparent);
+}
+.aic-map-id {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-neutral-100);
+  font-family: var(--font-heading);
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  padding-right: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.aic-map-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--color-neutral-400);
+  line-height: 1;
+}
+.aic-map-type {
+  min-width: 31px;
+  padding: 3px 5px;
+  border-radius: 4px;
+  background: var(--color-neutral-900);
+  color: var(--color-neutral-300);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+}
+.aic-map-type[data-type="qa"] {
+  background: var(--color-accent-900);
+  color: var(--color-accent-200);
+}
+.aic-map-type[data-type="trake"] {
+  box-shadow: inset 0 0 0 1px var(--color-accent-600);
+  color: var(--color-accent-300);
+}
+.aic-map-state {
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  border-radius: 50%;
   display: grid;
   place-items: center;
-  padding: 0;
+  color: var(--color-neutral-400);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
 }
-.aic-map-cell:hover {
-  outline: 1px solid var(--color-accent);
+.aic-map-state-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.aic-map-state[data-state="not_searched"] {
+  box-shadow: inset 0 0 0 1px var(--color-neutral-600);
+  color: var(--color-neutral-600);
+}
+.aic-map-state[data-state="searching"] {
+  box-shadow: inset 0 0 0 1px var(--color-accent-600);
+  color: var(--color-accent-300);
+}
+.aic-map-state[data-state="machine_result"] {
+  background: var(--color-neutral-700);
+  color: var(--color-neutral-200);
+}
+.aic-map-state[data-state="machine_result_degraded"],
+.aic-map-state[data-state="search_failed"] {
+  background: var(--color-accent-900);
+  box-shadow: inset 0 0 0 1px var(--color-accent-500);
+  color: var(--color-accent-200);
+}
+.aic-map-state[data-state="needs_review"] {
+  box-shadow: inset 0 0 0 2px var(--color-accent-500);
+  color: var(--color-accent-300);
+}
+.aic-map-state[data-state="reviewed"] {
+  background: var(--color-accent-700);
+  color: var(--color-accent-100);
+}
+.aic-map-state[data-state="ready"] {
+  background: var(--color-accent-300);
+  color: var(--color-bg);
+}
+.aic-map-pack {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  color: var(--color-accent-300);
 }
 .aic-map-cell[data-state="needs_review"] {
   box-shadow: inset 0 0 0 1px var(--color-accent);
@@ -601,6 +791,15 @@ textarea.aic-input {
 .aic-map-cell[data-state="search_failed"] {
   background: var(--color-accent-900);
   color: var(--color-accent-200);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aic-map-cell {
+    transition: none;
+  }
+  .aic-map-cell:hover {
+    transform: none;
+  }
 }
 
 .aic-scroll {
@@ -650,6 +849,149 @@ textarea.aic-input {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Review has one authoritative, persistent copy of the complete question.
+   Two lines stay visible while scrolling; expansion never hides content. */
+.aic-review-query-panel {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-surface) 96%, transparent);
+  box-shadow: inset 0 0 0 1px var(--color-divider), var(--shadow-md);
+}
+.aic-review-query-text {
+  margin-top: 6px;
+  color: var(--color-neutral-200);
+  font-size: 13px;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: pre-wrap;
+}
+.aic-review-query-text[data-expanded="true"] {
+  display: block;
+  overflow: visible;
+}
+.aic-inline-details {
+  color: var(--color-neutral-500);
+  font-size: 11px;
+}
+.aic-inline-details summary {
+  cursor: pointer;
+  white-space: nowrap;
+}
+.aic-inline-details[open] {
+  flex-basis: 100%;
+}
+.aic-inline-gates {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+/* Official temporal and repository browsing surfaces. Thumbnails are
+   metadata-backed; a missing configured image is represented honestly. */
+.aic-neighbor-panel,
+.aic-keyframe-browser {
+  padding: 10px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  box-shadow: inset 0 0 0 1px var(--color-divider);
+}
+.aic-neighbor-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+  gap: 7px;
+  margin-top: 8px;
+}
+.aic-neighbor-card,
+.aic-keyframe-card {
+  min-width: 0;
+  padding: 6px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-divider);
+  font-size: 10px;
+}
+.aic-neighbor-card[data-center="true"] {
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+.aic-neighbor-card img,
+.aic-keyframe-card img,
+.aic-keyframe-placeholder {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  background: var(--color-neutral-900);
+}
+.aic-keyframe-placeholder {
+  display: grid;
+  place-items: center;
+  color: var(--color-neutral-600);
+  font-size: 9px;
+}
+.aic-browser-filters {
+  display: grid;
+  grid-template-columns: minmax(160px, 2fr) repeat(5, minmax(90px, 1fr)) auto;
+  align-items: end;
+  gap: 7px;
+  margin: 8px 0;
+}
+.aic-keyframe-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+  gap: 7px;
+}
+.aic-keyframe-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.aic-browser-pager {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.aic-export-flow { display: flex; flex-direction: column; gap: 12px; max-width: 1280px; margin: 0 auto; }
+.aic-policy-choice { display: flex; gap: 9px; align-items: flex-start; padding: 8px 0; }
+.aic-policy-choice small { color: var(--color-neutral-500); }
+.aic-policy-choice-compact { padding: 5px 8px; min-width: 150px; }
+.aic-submission-policy-controls, .aic-submission-mode { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.aic-submission-policy-controls { flex-direction: column; align-items: stretch; }
+.aic-custom-depth { display: inline-flex; flex-direction: row; align-items: center; gap: 5px; width: auto; }
+.aic-custom-depth .aic-input { width: 72px; min-height: 28px; padding: 3px 6px; }
+.aic-btn-selected { border-color: var(--color-accent-400); color: var(--color-accent-200); background: color-mix(in srgb, var(--color-accent-500) 14%, transparent); }
+.aic-submission-order, .aic-preview-order { margin: 0; padding-left: 24px; }
+.aic-submission-order > li { display: grid; grid-template-columns: minmax(230px, 1fr) auto auto; align-items: center; gap: 8px; padding: 4px 0; }
+.aic-coverage-cutoff { display: inline-block; margin-left: 8px; }
+.aic-attempt-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.aic-attempt-card { min-width: 0; padding: 10px; border: 1px solid var(--color-neutral-800); border-radius: var(--radius-sm); display: flex; flex-direction: column; gap: 7px; }
+.aic-video-provenance { padding: 7px; border: 1px solid var(--color-accent); border-radius: var(--radius-sm); color: var(--color-accent-100); overflow-wrap: anywhere; }
+@media (max-width: 900px) { .aic-attempt-grid { grid-template-columns: 1fr; } .aic-submission-order > li { grid-template-columns: 1fr; } }
+.aic-action-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.aic-export-summary { display: flex; flex-wrap: wrap; gap: 12px 28px; color: var(--color-neutral-400); }
+.aic-export-summary strong { color: var(--color-neutral-100); font-family: var(--font-mono); }
+.aic-package-result { padding: 12px; background: var(--color-bg); border-radius: var(--radius-md); display: flex; flex-direction: column; gap: 7px; }
+.aic-output-path { overflow-wrap: anywhere; font-size: 11px; }
+.aic-export-flow summary { cursor: pointer; color: var(--color-neutral-400); font-size: 12px; }
+
+@media (max-width: 900px) {
+  .aic-browser-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .aic-operator-input {
+    width: 110px;
+  }
 }
 .aic-operator-input {
   width: 150px;

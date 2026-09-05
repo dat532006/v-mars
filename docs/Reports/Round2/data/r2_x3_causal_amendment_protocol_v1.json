@@ -1,0 +1,96 @@
+{
+  "schema": "aic.r2.x3_causal_amendment_protocol.v1",
+  "frozen_before_silver_scoring": true,
+  "evaluation_mode": "RETROSPECTIVE_SILVER_REFERENCE_X3_PAIRED_ABLATION",
+  "primary_upstream_policy": {
+    "max_refinement_videos": 5,
+    "max_clues_per_video": 3,
+    "max_frames_per_clue": 1
+  },
+  "same_upstream_evidence": true,
+  "same_x3_input_occurrences": true,
+  "current_rrf_k": 3,
+  "current_top": 100,
+  "candidate_count": 2,
+  "a3_status": "NOT_JUSTIFIED_BY_PHASE_A",
+  "phase_a_dominant_mechanism": "SHOT_DIVERSITY_REORDER",
+  "phase_a_anchors": {
+    "q4": {"dedup_rank": 6, "rrf_rank": 4, "shot_diversity_rank": 100},
+    "q26": {"dedup_rank": 13, "rrf_rank": 13, "shot_diversity_rank": 96},
+    "q1": {"dedup_rank": 24, "rrf_rank": 24, "shot_diversity_rank": 92},
+    "q6": {"dedup_rank": 51, "rrf_rank": 51, "shot_diversity_rank": 95},
+    "q20": {"dedup_rank": 85, "rrf_rank": 85, "shot_diversity_rank": 97}
+  },
+  "policies": [
+    {
+      "policy_id": "A0_CURRENT_X3",
+      "best_source_prefix_k": null,
+      "preserve_protected_order_through_diversity": false,
+      "tail_policy": "CURRENT_X3_RRF_ORDER_WITH_SEEDED_SHOT_DIVERSITY",
+      "membership_policy": "CURRENT_X3_PRE_DIVERSITY_TOP100_UNCHANGED",
+      "policy_hash": "4c8d7a424f5458cfb9719df5f5b438b4f86e19512fe969316fe5b1e42bbf819d"
+    },
+    {
+      "policy_id": "A1_BEST_SOURCE_PREFIX_PROTECTION_K5",
+      "best_source_prefix_k": 5,
+      "preserve_protected_order_through_diversity": true,
+      "tail_policy": "CURRENT_X3_RRF_ORDER_WITH_SEEDED_SHOT_DIVERSITY",
+      "membership_policy": "CURRENT_X3_PRE_DIVERSITY_TOP100_UNCHANGED",
+      "protected_order": ["best_source_rank", "current_rrf_rank"],
+      "policy_hash": "2a212d4636655ff87fd1a144bc8d3c47031cc1544bf3b0448173d5849acd1bd0"
+    },
+    {
+      "policy_id": "A2_BEST_SOURCE_PREFIX_PROTECTION_K10",
+      "best_source_prefix_k": 10,
+      "preserve_protected_order_through_diversity": true,
+      "tail_policy": "CURRENT_X3_RRF_ORDER_WITH_SEEDED_SHOT_DIVERSITY",
+      "membership_policy": "CURRENT_X3_PRE_DIVERSITY_TOP100_UNCHANGED",
+      "protected_order": ["best_source_rank", "current_rrf_rank"],
+      "policy_hash": "a1df4c495c6ac7ce156e4c33f56e1624520d89181e3af55fb35ab1062931aae7"
+    }
+  ],
+  "diversity_behavior": {
+    "protected_prefix_membership_and_order_preserved": true,
+    "protected_shots_seed_tail_diversity": true,
+    "tail_uses_current_rrf_order": true,
+    "remaining_global_tier_capacities_used": true,
+    "shot_diversity_disabled": false
+  },
+  "metric_definitions": {
+    "exact_topk": [1, 5, 20, 50, 100],
+    "same_shot_topk": [1, 5, 20, 50, 100],
+    "nearest_frame": ["median_delta", "p90_delta"],
+    "rank_protection_thresholds": [5, 10, 20],
+    "rank_protection_demotion": "final_rank_or_101_minus_best_source_rank"
+  },
+  "severe_regression": [
+    "exact_present_to_absent",
+    "exact_rank_drop_at_least_10",
+    "exact_top5_to_outside_top20",
+    "exact_top20_to_outside_top50",
+    "exact_top50_to_outside_top100",
+    "same_shot_present_to_absent"
+  ],
+  "selection_rule": [
+    "materially_improve_high_source_rank_demotion",
+    "improve_q4_and_q26_as_intended",
+    "avoid_broad_topk_regression",
+    "avoid_material_same_shot_regression",
+    "zero_or_strongly_justified_severe_regressions",
+    "preserve_q11_and_q28",
+    "avoid_q24_style_regression",
+    "pass_determinism_boundedness_and_fallback",
+    "prefer_k5_if_nearly_equal"
+  ],
+  "production_x3_changed": false,
+  "current_x3_default_unchanged": true,
+  "code_sha256": {
+    "backend/aic/r2_x3_amendment.py": "76d900b676509053c412eec43c469964ddc48e1515f7f14a71864c8e13cc724a",
+    "tests/test_aic_r2_x3_amendment.py": "ab9e231b428f90ef0ee363d86f4114d677d17870f1f5287f46c7cb0c54fe4cd9"
+  },
+  "source_checkpoint_index": "runs/r2-retrospective-phase5-paired-closeout-28of28/neutral_checkpoint_index.json",
+  "source_checkpoint_index_sha256": "dd8ff2ecec2e416acee2ef78664711166bc345c0f30736464d5086ab4df5e885",
+  "source_silver_fixture": "tests/fixtures/aic_r2_silver_gt_v1.jsonl",
+  "source_silver_fixture_sha256": "b8bfd97e9e90bd370fb71a1c8b207e131ccecbe1b017ae7f70b7366db12216cd",
+  "source_shot_rows_sha256": "0604b3bf5d414860688dbee7a6396eef850b9182e2048fc6090a45aa3fc74532"
+}

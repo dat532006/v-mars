@@ -1,0 +1,19 @@
+{
+  "schema": "aic.r2.phase5_frozen_config.v1",
+  "ground_truth_class": "SILVER_GT",
+  "engineering_gt": true,
+  "official_gt": false,
+  "split_used_for_selection": "R2_DEV",
+  "holdout_open_count_at_freeze": 0,
+  "implementation_base_sha": "a4fc4489eb167e8be2a620b0ab28e8ef0bb559d6",
+  "dev_report": "runs/r2-silver-calibration/r2-silver-dev-phase5-stage1.json",
+  "dev_report_sha256": "b643331ce3e931d5bfaf8d8023b41672dd235730b20ebc5488a23cf49e5aa779",
+  "max_videos": 10,
+  "frames_per_clue": 1,
+  "shot_diverse": false,
+  "max_clues_per_video": 3,
+  "max_rows_scored": 9480,
+  "x3_policy": "CURRENT_X3_RRF",
+  "selection_rationale": "Smallest Stage-1 configuration near the best weighted frame MRR. It improved DEV Video@1, Video@5, and Frame@1 over the current 5x1 configuration while avoiding the large q16 and q23 regressions observed with 10x5. Multi-frame retention remains rejected for promotion.",
+  "frozen_before_holdout": true
+}

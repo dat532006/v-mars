@@ -22,7 +22,11 @@ import {
   exportVideoId,
 } from "./reviewFrame.ts";
 import type { ExportAnswer } from "./api";
-import type { AicQueryType, OperatorSlot } from "./types";
+import type {
+  AicQueryType,
+  OperatorSlot,
+  VideoBackedProvenance,
+} from "./types";
 
 /**
  * Replace one slot's frame with a frame the operator decoded and chose.
@@ -38,6 +42,7 @@ export function pickFrame(
   index: number,
   frameId: number,
   eventIndex = 0,
+  provenance?: VideoBackedProvenance,
 ): OperatorSlot[] {
   if (index < 0 || index >= slots.length) return slots;
   if (!Number.isInteger(frameId) || frameId < 0) return slots;
@@ -61,7 +66,12 @@ export function pickFrame(
       ),
       frameId,
     ];
-    next[index] = { ...picked, pickedFrameIds, pickedFrame: true };
+    next[index] = {
+      ...picked,
+      pickedFrameIds,
+      pickedFrame: true,
+      videoBackedProvenance: provenance,
+    };
     return next;
   }
   const isTrake = slot.frame_ids.length > 1;
@@ -96,6 +106,7 @@ export function pickFrame(
     keyframe_url: "",
     keyframe_available: false,
     pickedFrame: true,
+    videoBackedProvenance: provenance,
   };
   return next;
 }

@@ -72,12 +72,26 @@ export interface SearchMeta {
     trake_prior_weight?: number;
     trake_fusion?: "additive" | "rrf";
     max_slots_per_video?: number | null;
+    experimental_search_v2?: boolean;
   };
   /** The ranking came from something other than the round's baseline profile. */
   non_standard?: boolean;
+  /** Which server-owned machine ranking initialized `results`. */
+  machine_result_source?:
+    | "legacy"
+    | "search_v2_x3_final_slots"
+    | "legacy_search_v2_fallback";
+  experimental_search_v2?: boolean;
+  search_v2_final_slot_count?: number;
   failed_at?: string;
   /** Set when a mutation reopened a gate and dropped the review confirmation. */
   review_reopened?: string;
+  auto_lock_error?: {
+    at: string;
+    stage: "lock";
+    category: string;
+    message: string;
+  };
   /**
    * The engine's ranking, present only while the query is **unlocked**.
    *
@@ -141,11 +155,21 @@ export interface QueryView {
   review_confirmed_by: string;
   answer: string;
   answer_confirmation: AnswerConfirmation | null;
+  qa_visual_sha256?: string;
+  source_note?: string;
+  ambiguity_flag?: boolean;
+  interpretation_note?: string;
   qa_status: "ok" | "missing" | "stale" | "n/a";
   qa_message: string;
   trake_problems: string[];
   duplicate_slots: number;
   in_pack: boolean;
+  /** Immutable machine ranks in exact operator-controlled submission order. */
+  selected_for_submission: number[];
+  submission_policy_override: SubmissionPolicy | null;
+  submission_selection_explicit: boolean;
+  submission_policy_source: "global" | "query_override";
+  submission_preview: SubmissionPreview;
 }
 
 export interface RetrievalProfile {
@@ -159,6 +183,12 @@ export interface RetrievalProfile {
 
 export interface RoundPolicy {
   mapped_only?: boolean;
+  submission_frame_policy?: SubmissionFramePolicy;
+  default_submission_frame_policy?: SubmissionFramePolicy;
+  validated_intermediate_kis_qa_available?: boolean;
+  intermediate_trake?: boolean;
+  intermediate_kis_qa_final_authority?: string;
+  experimental_frame_serialization_rule?: string;
   /**
    * BTC's own query-file directory, when the round is configured with one.
    *
@@ -167,6 +197,53 @@ export interface RoundPolicy {
    * submission screen has to say before the operator tries.
    */
   btc_query_files?: string;
+}
+
+export type SubmissionFramePolicy =
+  | "SAFE_MAPPED_ONLY"
+  | "VALIDATED_INTERMEDIATE_KIS_QA";
+
+export type SubmissionMode =
+  | "SELECTED_ONLY"
+  | "TOP_N"
+  | "HUMAN_FIRST_WITH_OPTIONAL_MACHINE_TAIL";
+
+export interface SubmissionPolicy {
+  mode: SubmissionMode;
+  depth: number;
+  fill_with_machine_fallback: boolean;
+}
+
+export interface SubmissionPreviewRow {
+  submission_rank: number;
+  machine_rank: number;
+  selection_source: "human" | "machine";
+  video_id: string;
+  frame_id: number | null;
+  frame_ids: number[];
+  identity: string;
+  frame_kind: "MAP_KEYFRAME" | "VIDEO_BACKED_INTERMEDIATE";
+  approval_source: string;
+}
+
+export interface SubmissionPreviewIssue {
+  code: string;
+  message: string;
+  identity: string;
+  affected_ranks: number[];
+}
+
+export interface SubmissionPreview extends SubmissionPolicy {
+  selected_count: number;
+  human_selected_rows: number;
+  machine_fallback_rows: number;
+  final_rows: number;
+  mapped_rows: number;
+  intermediate_rows: number;
+  final_order: SubmissionPreviewRow[];
+  errors: SubmissionPreviewIssue[];
+  warnings: SubmissionPreviewIssue[];
+  ready: boolean;
 }
 
 export interface ConfigSnapshot {
@@ -190,10 +267,16 @@ export interface FreezeRecord {
   note: string;
   /** Frozen without covering the manifest — a rehearsal, never a submission. */
   incomplete?: boolean;
+  rehearsal?: boolean;
+  unreviewed?: string[];
+  selection_sha256?: string;
+  per_query_selection_sha256?: Record<string, string>;
+  selection_snapshot?: Record<string, unknown>;
 }
 
 /** `AicExportResponse` plus how the pack was reached. */
 export interface SubmissionRecord {
+  package_mode?: "test" | "final";
   packed_at: string;
   reviewed_sha256: string;
   out_dir: string;
@@ -252,10 +335,18 @@ export interface WorkspaceView {
   revision: number;
   operator: string;
   config_snapshot: ConfigSnapshot;
+  manifest_status?: {
+    authority_valid: boolean; coverage_ok: boolean; errors: string[];
+    expected_query_count: number; actual_imported_query_count: number;
+    binding: { round_id: string; manifest_path: string; manifest_sha256: string; expected_query_count: number } | null;
+  };
   queries: QueryView[];
   counts: RoundCounts;
   freeze: FreezeRecord | null;
   submission: SubmissionRecord | null;
+  submission_frame_policy: SubmissionFramePolicy;
+  submission_policy: SubmissionPolicy;
+  submission_attempts: SubmissionAttemptRecord[];
   round_policy: RoundPolicy;
   /**
    * False when the server could not read its own round policy. Not a warning:
@@ -263,6 +354,27 @@ export interface WorkspaceView {
    * unknown policy can never be rendered as a permitted one.
    */
   policy_readable: boolean;
+}
+
+export interface SubmissionAttemptRecord {
+  attempt: 1 | 2 | 3;
+  created_at: string;
+  zip_path: string;
+  zip_sha256: string;
+  workspace_revision: number;
+  candidate_digest: string;
+  frame_policy: SubmissionFramePolicy;
+  per_query_hashes: Record<string, string>;
+  attempt_manifest?: string;
+  diff_manifest?: string;
+  changed_from_attempt_1?: {
+    query_id: string;
+    query_type: "kis" | "qa";
+    rank: number;
+    video_id: string;
+    from_frame_id: number;
+    to_frame_id: number;
+  }[];
 }
 
 export interface WorkspaceSummary {
@@ -315,4 +427,41 @@ export interface LedgerResponse {
   workspace_id: string;
   entries: LedgerEntry[];
   total: number;
+}
+
+export interface OfficialKeyframeItem {
+  video_id: string;
+  n: number;
+  frame_idx: number;
+  pts_time: number;
+  relative_seconds: number | null;
+  shot_id: number | null;
+  keyframe_path: string;
+  keyframe_url: string;
+  keyframe_available: boolean;
+  official_mapped: true;
+  inspect_only: false;
+  provenance: "official_corpus_keyframe";
+}
+
+export interface TemporalNeighborsResponse {
+  source: "official_corpus_keyframes";
+  corpus_dir: string;
+  video_id: string;
+  radius_seconds: number;
+  center: OfficialKeyframeItem;
+  items: OfficialKeyframeItem[];
+}
+
+export interface KeyframeBrowserResponse {
+  authorized_root: string;
+  root_present: boolean;
+  arbitrary_filesystem_access: false;
+  corpus_dir: string;
+  video_id: string;
+  video_query: string;
+  page: number;
+  page_size: number;
+  total: number;
+  items: OfficialKeyframeItem[];
 }

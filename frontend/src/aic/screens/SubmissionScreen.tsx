@@ -1,445 +1,458 @@
-/**
- * 3h — Freeze, Pack, Validate: the last screen of the night.
- *
- * The order is the safety property. **Freeze** writes the reviewed rows to disk
- * and hashes them; **Pack** hands that hash back and refuses if the bytes moved;
- * **Validate** is not a separate button because `/api/aic/export` already runs
- * the official validator, the coverage check and the provenance check before it
- * answers — so what this screen shows is that server's verdict, not a second
- * opinion computed here.
- *
- * `upload_ready` is the only field an operator may act on, and it is the only
- * one drawn as a decision. Everything else on the six result cards is evidence
- * for it: a green validator with 97/100 coverage is not a submission, and the
- * card says which of the two failed rather than averaging them into a colour.
- */
-
 import { useState } from "react";
-import { Banner, BlockedButton, Icon, Num } from "../components/ConsoleBits";
-import { ICONS } from "../components/icons";
+import { Banner, BlockedButton } from "../components/ConsoleBits";
+import SubmissionPolicyControls from "../components/SubmissionPolicyControls";
+import ManifestBindingPanel from "../components/ManifestBindingPanel";
+import {
+  freezeBlockedReason,
+  packageBlockedReason,
+  testZipWarning,
+} from "../packageEligibility";
 import type { WorkspaceController } from "../useWorkspace";
-import type { SubmissionRecord } from "../workspaceTypes";
 
-function Card({
-  title,
-  ok,
-  na,
-  children,
+export default function SubmissionScreen({
+  ctrl,
 }: {
-  title: string;
-  ok: boolean;
-  na?: boolean;
-  children: React.ReactNode;
+  ctrl: WorkspaceController;
 }) {
-  return (
-    <div
-      className="aic-card"
-      style={{
-        flex: "1 1 260px",
-        minWidth: 240,
-        borderColor: na
-          ? "var(--color-neutral-800)"
-          : ok
-            ? "var(--color-accent-700)"
-            : "var(--color-accent-400)",
-      }}
-    >
-      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-        <span className={na ? "aic-chip aic-chip-na" : ok ? "aic-chip" : "aic-chip aic-chip-blocked"}>
-          {na ? "n/a" : ok ? "pass" : "fail"}
-        </span>
-        <span className="aic-card-title" style={{ margin: 0 }}>
-          {title}
-        </span>
-      </div>
-      <div style={{ fontSize: 11, color: "var(--color-neutral-400)", lineHeight: 1.6 }}>
-        {children}
-      </div>
-    </div>
-  );
-}
-
-function Results({ submission }: { submission: SubmissionRecord }) {
-  const coverage = `${submission.manifest_queries - submission.missing_queries.length}/${
-    submission.expected_queries || submission.manifest_queries
-  }`;
-  return (
-    <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-      <Card title="Manifest authority" ok={submission.manifest_is_official}>
-        {submission.manifest_is_official
-          ? "manifest official của BTC"
-          : "KHÔNG phải manifest official — bản pack này chỉ dùng để diễn tập"}
-        <div className="mono" style={{ marginTop: 4 }}>
-          {submission.manifest_sha256.slice(0, 16)}… · {submission.manifest_queries} query
-        </div>
-      </Card>
-
-      <Card title="Coverage" ok={submission.coverage_ok}>
-        {coverage} query có đáp án
-        {submission.missing_queries.length > 0 && (
-          <div className="mono" style={{ marginTop: 4, color: "var(--color-accent-200)" }}>
-            thiếu: {submission.missing_queries.slice(0, 8).join(", ")}
-            {submission.missing_queries.length > 8 &&
-              ` … +${submission.missing_queries.length - 8}`}
-          </div>
-        )}
-      </Card>
-
-      <Card title="Validator (submission)" ok={submission.validator_valid}>
-        {submission.validator_valid
-          ? `${submission.files} file · ${submission.total_rows} dòng, không lỗi`
-          : `${submission.validator_errors.length} lỗi`}
-        {submission.validator_errors.slice(0, 4).map((error, i) => (
-          <div key={i} className="mono" style={{ color: "var(--color-accent-200)" }}>
-            dòng {error.row} · {error.field}: {error.message}
-          </div>
-        ))}
-        {submission.validator_warnings.slice(0, 3).map((warning, i) => (
-          <div key={i} style={{ color: "var(--color-neutral-500)" }}>
-            {warning}
-          </div>
-        ))}
-      </Card>
-
-      <Card title="Validator (ranked CSV)" ok={submission.ranked_valid}>
-        {submission.ranked_valid
-          ? "reviewed_ranked.csv hợp lệ"
-          : `${submission.ranked_errors.length} lỗi trong ranked CSV`}
-        {submission.ranked_errors.slice(0, 4).map((error, i) => (
-          <div key={i} className="mono" style={{ color: "var(--color-accent-200)" }}>
-            dòng {error.row} · {error.field}: {error.message}
-          </div>
-        ))}
-      </Card>
-
-      <Card
-        title="Provenance"
-        ok={submission.provenance_valid !== false}
-        na={submission.provenance_valid === undefined}
-      >
-        {submission.provenance_valid === undefined
-          ? "không có kiểm tra provenance cho lần pack này"
-          : submission.provenance_valid
-            ? "mọi frame nộp đi đều truy được về nguồn"
-            : `${(submission.provenance_errors ?? []).length} lỗi provenance`}
-        <div className="mono" style={{ marginTop: 4 }}>
-          decoded {submission.decoded_frames_count ?? 0}
-          {(submission.decoded_frames_refused ?? []).length > 0 &&
-            ` · từ chối ${(submission.decoded_frames_refused ?? []).length}`}
-        </div>
-        {(submission.provenance_errors ?? []).slice(0, 3).map((error, i) => (
-          <div key={i} style={{ color: "var(--color-accent-200)" }}>
-            {error}
-          </div>
-        ))}
-      </Card>
-
-      <Card title="ZIP" ok={submission.upload_ready}>
-        <div className="mono" style={{ wordBreak: "break-all" }}>
-          {submission.zip_path}
-        </div>
-        <div className="mono" style={{ marginTop: 4 }}>
-          sha256 {submission.zip_sha256.slice(0, 24)}…
-        </div>
-        <div className="mono">
-          {submission.files} file · {submission.total_rows} dòng
-        </div>
-      </Card>
-    </div>
-  );
-}
-
-export default function SubmissionScreen({ ctrl }: { ctrl: WorkspaceController }) {
-  const { view } = ctrl;
   const [note, setNote] = useState("");
-  const [requireComplete, setRequireComplete] = useState(true);
-  const [allowIncomplete, setAllowIncomplete] = useState(false);
-  const [debugExport, setDebugExport] = useState(false);
-
+  const [needsReviewOnly, setNeedsReviewOnly] = useState(false);
+  const { view } = ctrl;
   if (!view) return null;
-
   const picked = view.queries.filter((query) => query.in_pack);
-  // Locked, so there is a ranking to pack; not packed, so the safety copy has
-  // something to add. Zero of these means the button has no work and is hidden.
-  const lockedUnpacked = view.queries.filter((query) => query.locked && !query.in_pack).length;
-  const btcQueryFiles = view.round_policy.btc_query_files ?? "";
-  const notReviewed = picked.filter((query) => !query.human_review_confirmed);
-  const blocked = picked.filter((query) => query.blockers.length > 0);
-  const freeze = view.freeze;
+  const unreviewed = picked.filter((query) => !query.human_review_confirmed);
+  const reviewed = view.queries.filter(
+    (query) => query.human_review_confirmed,
+  ).length;
+  const locked = view.queries.filter((query) => query.locked).length;
+  const eligible = view.queries.filter(
+    (query) => query.locked && !query.in_pack && !query.blockers.length,
+  );
+  const frozen = view.freeze;
   const submission = view.submission;
-  const staleFreeze = Boolean(freeze && freeze.revision !== view.revision);
-
-  const freezeBlocked =
-    picked.length === 0
-      ? "nothing is in the pack — pick the queries this submission answers first"
-      : notReviewed.length > 0
-        ? `${notReviewed.length} picked query(ies) are not REVIEWED: ${notReviewed
-            .map((q) => q.query_id)
-            .join(", ")}`
-        : blocked.length > 0
-          ? `${blocked.length} picked query(ies) still have open blockers: ${blocked
-              .map((q) => `${q.query_id} (${q.blockers.map((b) => b.code).join(", ")})`)
-              .join("; ")}`
-          : ctrl.mappedOnly === null
-            ? "the round policy could not be read — nothing can be called official until it can"
-            : "";
-
-  const packBlocked = !freeze
-    ? "freeze the reviewed rows first — a pack is built from a hash, not from the screen"
-    : staleFreeze
-      ? `the round moved after the freeze (revision ${freeze.revision} → ${view.revision}) — freeze again`
+  const policy = view.submission_frame_policy;
+  const attempt = (number: 1 | 2 | 3) =>
+    view.submission_attempts.find((item) => item.attempt === number);
+  const connectionBlock = ctrl.offline
+    ? "Backend mất kết nối"
+    : ctrl.busy
+      ? "Đang xử lý thao tác trước"
       : "";
+  const testBlock = connectionBlock || packageBlockedReason(view, "test");
+  const finalBlock =
+    connectionBlock ||
+    packageBlockedReason(view, "final") ||
+    freezeBlockedReason(view, ctrl.mappedOnly, false);
+  const rehearsal = Boolean(
+    frozen?.rehearsal || frozen?.incomplete || frozen?.unreviewed?.length,
+  );
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <div className="aic-card">
-        <div className="aic-card-title">Manifest authority</div>
-        <div style={{ fontSize: 12, color: "var(--color-neutral-400)", lineHeight: 1.7 }}>
-          <div className="mono">
-            {view.config_snapshot.official_manifest || "(server không đọc được manifest)"}
-          </div>
-          <div className="mono">
-            expected {view.config_snapshot.expected_queries ?? "?"} query · pin{" "}
-            {(view.config_snapshot.official_manifest_sha256_pin || "—").slice(0, 16)}…
-          </div>
-          <div>
-            round policy:{" "}
-            <span className="mono">
-              mapped_only ={" "}
-              {ctrl.mappedOnly === null ? "UNKNOWN" : ctrl.mappedOnly ? "true" : "false"}
-            </span>{" "}
-            — do backend quyết, frontend không có hằng số nào thay được.
-          </div>
+    <div className="aic-export-flow">
+      <ManifestBindingPanel key={view.workspace_id} ctrl={ctrl} />
+      <section className="aic-card">
+        <div className="aic-stage-heading">
+          <h2 className="aic-card-title">Global submission policy</h2>
+          <span className="mono aic-muted">default for queries without an override</span>
         </div>
-        {!view.config_snapshot.official_manifest && (
-          <Banner>
-            <strong>MANIFEST AUTHORITY UNKNOWN</strong> — không có manifest official trên máy này.
-            Vẫn pack được để diễn tập, nhưng kết quả là <strong>diagnostic</strong>, không phải bài
-            nộp.
-          </Banner>
-        )}
-      </div>
-
-      <div className="aic-card" style={{ padding: 0 }}>
-        <table className="aic-table">
-          <thead>
-            <tr>
-              <th style={{ width: 168 }}>Query trong pack</th>
-              <th style={{ width: 62 }}>Loại</th>
-              <th style={{ width: 54 }}>Slot</th>
-              <th style={{ width: 128 }}>Duyệt</th>
-              <th>Chặn</th>
-            </tr>
-          </thead>
-          <tbody>
-            {picked.map((query) => (
-              <tr key={query.query_id}>
-                <td className="mono">{query.query_id}</td>
-                <td className="mono">{query.query_type.toUpperCase()}</td>
-                <td className="mono">{query.slots.filter((s) => !s.removed).length}</td>
-                <td>
-                  {query.human_review_confirmed ? (
-                    <span className="aic-chip">REVIEWED</span>
-                  ) : (
-                    <span className="aic-chip aic-chip-blocked">
-                      <span className="aic-dot" /> chưa duyệt
-                    </span>
-                  )}
-                </td>
-                <td style={{ color: "var(--color-accent-200)" }}>
-                  {query.blockers.map((b) => b.code).join(", ") || "—"}
-                </td>
-              </tr>
-            ))}
-            {picked.length === 0 && (
-              <tr>
-                <td colSpan={5} style={{ color: "var(--color-neutral-500)" }}>
-                  Chưa có query nào được đưa vào pack.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="aic-card">
-        <div style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
-          <div className="aic-field" style={{ flex: 1, minWidth: 220 }}>
-            <label htmlFor="aic-freeze-note">Ghi chú freeze (vào freeze.json và ledger)</label>
-            <input
-              id="aic-freeze-note"
-              className="aic-input"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="vd: vòng 1, sau khi giải hết va chạm"
-            />
-          </div>
-          <BlockedButton
-            variant="primary"
-            blockedReason={freezeBlocked}
-            onClick={() => void ctrl.freeze(note, allowIncomplete)}
-            title="write the reviewed rows to disk and hash them"
-          >
-            <Icon path={ICONS.lock} size={13} /> Freeze {picked.length} query
-          </BlockedButton>
+        <SubmissionPolicyControls
+          policy={view.submission_policy}
+          disabled={Boolean(connectionBlock)}
+          onChange={(next) => void ctrl.setSubmissionPolicy(next)}
+        />
+        <Banner tone="quiet">
+          Per-query overrides remain visible and unchanged. Any policy or selection
+          change invalidates the mutable Freeze and package card.
+        </Banner>
+      </section>
+      <section className="aic-card">
+        <div className="aic-stage-heading">
+          <h2 className="aic-card-title">Frame policy</h2>
+          <span className="mono aic-muted">persisted · workspace rev {view.revision}</span>
         </div>
-
-        <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12 }}>
+        <label className="aic-policy-choice">
           <input
-            type="checkbox"
-            checked={allowIncomplete}
-            onChange={(e) => setAllowIncomplete(e.target.checked)}
+            type="radio"
+            name="frame-policy"
+            checked={policy === "SAFE_MAPPED_ONLY"}
+            disabled={Boolean(connectionBlock)}
+            onChange={() => void ctrl.setFramePolicy("SAFE_MAPPED_ONLY")}
           />
-          freeze khi chưa soi / chưa đủ coverage
-          <span style={{ color: "var(--color-neutral-500)" }}>
-            ({picked.length}/{view.config_snapshot.expected_queries ?? "?"} theo manifest) — waive
-            coverage <em>và</em> dấu REVIEWED. Mọi cổng còn lại vẫn giữ nguyên (Q&amp;A vẫn phải có
-            đáp án, TRAKE vẫn phải đủ n_events), và bản pack dựng từ freeze này
-            <strong> không bao giờ </strong>
-            được đánh dấu UPLOAD-READY
+          <span>
+            <strong>SAFE · Map keyframes only</strong>
+            <small> Mặc định và fallback. Non-map luôn bị chặn.</small>
           </span>
         </label>
-
-        {lockedUnpacked > 0 && (
-          <div
-            style={{
-              display: "flex",
-              gap: 10,
-              alignItems: "center",
-              padding: "8px 10px",
-              border: "1px solid var(--color-neutral-700)",
-              borderRadius: 6,
-            }}
+        <label className="aic-policy-choice">
+          <input
+            type="radio"
+            name="frame-policy"
+            checked={policy === "VALIDATED_INTERMEDIATE_KIS_QA"}
+            disabled={Boolean(connectionBlock)}
+            onChange={() =>
+              void ctrl.setFramePolicy("VALIDATED_INTERMEDIATE_KIS_QA")
+            }
+          />
+          <span>
+            <strong>EXPERIMENTAL · Video-backed frames (KIS/QA)</strong>
+            <small>
+              {" "}Chỉ frame thật do server decode; ordinal N; ambiguity ±1 được
+              bằng chứng tolerance BTC bao phủ. TRAKE vẫn mapped-only.
+            </small>
+          </span>
+        </label>
+        <Banner>
+          Đổi policy làm mất Freeze hiện tại, nhưng không xóa hoặc sửa các attempt
+          đã ghi. Không có upload tự động.
+        </Banner>
+      </section>
+      <section className="aic-card">
+        <div className="aic-stage-heading">
+          <h2 className="aic-card-title">1 · Coverage &amp; review</h2>
+          <span className="mono aic-muted">{view.name}</span>
+        </div>
+        <div className="aic-export-summary">
+          <span>
+            REVIEWED{" "}
+            <strong>
+              {reviewed}/{view.queries.length}
+            </strong>
+          </span>
+          <span>
+            LOCKED{" "}
+            <strong>
+              {locked}/{view.queries.length}
+            </strong>
+          </span>
+          <span>
+            Trong pack{" "}
+            <strong>
+              {picked.length}/
+              {view.manifest_status?.binding?.expected_query_count ?? view.queries.length}
+            </strong>
+          </span>
+        </div>
+        <div className="aic-action-row">
+          <BlockedButton
+            small
+            blockedReason={
+              connectionBlock ||
+              (!eligible.some((query) => query.human_review_confirmed)
+                ? "Không có query REVIEWED mới để thêm"
+                : "")
+            }
+            onClick={() => void ctrl.packEveryLockedQuery(false)}
           >
-            <button
-              type="button"
-              className="aic-btn"
-              onClick={() => void ctrl.packEveryLockedQuery()}
-              title="pack every locked query without a REVIEWED mark — the safety copy"
-            >
-              Gói an toàn · {lockedUnpacked} query chưa soi
-            </button>
-            <span style={{ fontSize: 11, color: "var(--color-neutral-500)" }}>
-              Bản bảo hiểm đầu buổi: đóng gói câu trả lời của máy khi chưa ai soi. Tick ô trên rồi
-              Freeze — kết quả mang dấu <strong>rehearsal</strong>, không thể UPLOAD-READY.
-            </span>
-          </div>
-        )}
-        {btcQueryFiles && (
-          <div style={{ fontSize: 11, color: "var(--color-accent-200)" }}>
-            Vòng này được cấu hình với thư mục file đề bài của BTC (
-            <span className="mono">{btcQueryFiles}</span>). Khi đó bước Pack đối chiếu danh sách
-            file BTC với các query đang được đóng gói và <strong>từ chối</strong> mọi file chưa có
-            đáp án — nên freeze thiếu coverage sẽ dừng ở Pack. Đó là đúng cho đêm nộp bài; muốn
-            diễn tập bước Pack thì trả lời đủ, hoặc chạy backend không đặt{" "}
-            <span className="mono">AIC_BTC_QUERY_FILES</span>.
-          </div>
-        )}
-
-        {freeze && (
-          <div
-            style={{
-              fontSize: 11,
-              color: "var(--color-neutral-400)",
-              lineHeight: 1.7,
-              borderTop: "1px solid var(--color-neutral-800)",
-              paddingTop: 8,
-            }}
+            Thêm query REVIEWED
+          </BlockedButton>
+          <BlockedButton
+            small
+            blockedReason={
+              connectionBlock ||
+              (!eligible.length
+                ? "Không có query LOCKED hợp lệ mới để thêm"
+                : "")
+            }
+            onClick={() => void ctrl.packEveryLockedQuery(true)}
           >
-            <div className="mono">
-              reviewed_sha256 {freeze.reviewed_sha256.slice(0, 32)}…
-            </div>
-            <div className="mono">
-              {freeze.ranked_csv} · {freeze.rows} dòng · {freeze.queries.length} query · revision{" "}
-              {freeze.revision} · {freeze.frozen_at.slice(0, 19).replace("T", " ")}
-            </div>
-            {freeze.incomplete && (
-              <span className="aic-tag aic-tag-outline">
-                FREEZE THIẾU COVERAGE — chỉ diễn tập
-              </span>
-            )}
-            {staleFreeze && (
-              <Banner>
-                Vòng đã đổi sau khi freeze (revision {freeze.revision} → {view.revision}). Hash này
-                không còn mô tả cái đang ở trên màn hình — freeze lại trước khi pack.
-              </Banner>
-            )}
-          </div>
+            Chuẩn bị Test pack · thêm {eligible.length} query hợp lệ
+          </BlockedButton>
+          <span className="aic-muted">
+            Không tự đánh dấu REVIEWED; Q&amp;A/TRAKE và identity vẫn phải hợp
+            lệ.
+          </span>
+        </div>
+        {unreviewed.length > 0 && (
+          <Banner>
+            {unreviewed.length}/{picked.length} query trong pack chưa REVIEWED —
+            chỉ được xuất Test ZIP.
+          </Banner>
         )}
-      </div>
-
-      <div className="aic-card">
-        <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
-          <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12 }}>
+        <details>
+          <summary>Danh sách query &amp; blocker</summary>
+          <label className="aic-action-row">
             <input
               type="checkbox"
-              checked={requireComplete}
-              onChange={(e) => setRequireComplete(e.target.checked)}
+              checked={needsReviewOnly}
+              onChange={(event) => setNeedsReviewOnly(event.target.checked)}
             />
-            require complete coverage
-            <span style={{ color: "var(--color-neutral-500)" }}>
-              (tắt = ZIP thiếu query, chỉ để diễn tập)
-            </span>
+            Chỉ hiện query cần review
           </label>
-          <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12 }}>
-            <input
-              type="checkbox"
-              checked={debugExport}
-              onChange={(e) => setDebugExport(e.target.checked)}
-            />
-            debug export
-            <span style={{ color: "var(--color-neutral-500)" }}>(gắn nhãn không phải bài nộp)</span>
-          </label>
+          <table className="aic-table">
+            <thead>
+              <tr>
+                <th>Query</th>
+                <th>Trạng thái</th>
+                <th>Pack</th>
+                <th>Selection policy</th>
+                <th>Selected</th>
+                <th>Final rows</th>
+                <th>Map / video</th>
+                <th>Blocker</th>
+              </tr>
+            </thead>
+            <tbody>
+              {view.queries
+                .filter(
+                  (query) => !needsReviewOnly || !query.human_review_confirmed,
+                )
+                .map((query) => (
+                  <tr key={query.query_id}>
+                    <td className="mono">{query.query_id}</td>
+                    <td>
+                      {query.human_review_confirmed
+                        ? "REVIEWED"
+                        : query.locked
+                          ? "NEEDS_REVIEW"
+                          : "Chưa LOCK"}
+                    </td>
+                    <td>{query.in_pack ? "✓" : "—"}</td>
+                    <td>
+                      <span className="mono">
+                        {query.submission_preview.mode}
+                        {query.submission_preview.mode === "SELECTED_ONLY"
+                          ? ""
+                          : ` ${query.submission_preview.depth}`}
+                      </span>{" "}
+                      {query.submission_policy_source === "query_override" && (
+                        <span className="aic-tag aic-tag-outline">override</span>
+                      )}
+                    </td>
+                    <td>{query.submission_preview.selected_count}</td>
+                    <td>{query.submission_preview.final_rows}</td>
+                    <td>
+                      {query.submission_preview.mapped_rows} /{" "}
+                      {query.submission_preview.intermediate_rows}
+                    </td>
+                    <td>
+                      {query.blockers
+                        .map((blocker) => blocker.code)
+                        .join(", ") || "—"}
+                    </td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </details>
+      </section>
+      <section className="aic-card">
+        <h2 className="aic-card-title">2 · Freeze</h2>
+        <div className="aic-field">
+          <label htmlFor="aic-freeze-note">Ghi chú (lưu vào ledger)</label>
+          <input
+            id="aic-freeze-note"
+            className="aic-input"
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            placeholder="Ghi chú cho lần freeze này"
+          />
+        </div>
+        <div className="aic-action-row">
+          <BlockedButton
+            blockedReason={
+              connectionBlock ||
+              freezeBlockedReason(view, ctrl.mappedOnly, true)
+            }
+            onClick={() => void ctrl.freeze(note, true)}
+          >
+            Rehearsal freeze · cho phép chưa review / thiếu coverage
+          </BlockedButton>
           <BlockedButton
             variant="primary"
-            blockedReason={packBlocked}
-            onClick={() => void ctrl.pack({ requireComplete, debugExport })}
-            title="build the official ZIP from the frozen rows, then validate it"
+            blockedReason={
+              connectionBlock ||
+              freezeBlockedReason(view, ctrl.mappedOnly, false)
+            }
+            onClick={() => void ctrl.freeze(note, false)}
           >
-            <Icon path={ICONS.package} size={13} /> Pack + Validate
+            Final freeze
           </BlockedButton>
-          {(!requireComplete || debugExport) && (
-            <span style={{ fontSize: 11, color: "var(--color-accent-200)" }}>
-              Bản pack này sẽ không được đánh dấu UPLOAD-READY.
-            </span>
-          )}
         </div>
-      </div>
-
-      {submission && (
-        <>
-          <div
-            className="aic-card"
-            style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
-          >
-            {submission.upload_ready ? (
-              <span className="aic-tag aic-tag-ready">UPLOAD-READY</span>
-            ) : (
-              <span className="aic-chip aic-chip-blocked">
-                <span className="aic-dot" /> CHƯA NỘP ĐƯỢC
+        <span className="aic-muted">
+          Rehearsal chỉ miễn REVIEWED và coverage. Mapped-only, provenance, đáp
+          án, tuple và selection 1..100 vẫn giữ nguyên.
+        </span>
+        {frozen && (
+          <div className="aic-action-row">
+            <span
+              className={rehearsal ? "aic-chip aic-chip-blocked" : "aic-chip"}
+            >
+              {rehearsal ? "REHEARSAL · KHÔNG NỘP" : "FINAL FREEZE"}
+            </span>
+            <span className="mono aic-muted">
+              {frozen.queries.length} query · {frozen.rows} dòng · rev{" "}
+              {frozen.revision}
+            </span>
+            {frozen.revision !== view.revision && (
+              <span className="aic-gate-error">
+                Workspace đã đổi; Freeze lại trước lần xuất tiếp theo.
               </span>
             )}
-            <span style={{ fontSize: 12, color: "var(--color-neutral-300)", flex: 1 }}>
-              {submission.upload_ready
-                ? "Server đã dựng ZIP, chạy validator official, kiểm tra coverage và provenance — tất cả đều pass."
-                : submission.from_incomplete_freeze
-                  ? "Bản pack này dựng từ một freeze chưa đủ coverage. ZIP có thật và validator có chạy thật, nhưng đây là bản diễn tập — không nộp."
-                  : "Một trong các thẻ dưới đây fail. Không có đường vòng nào từ UI: sửa nguyên nhân rồi Freeze + Pack lại."}
-            </span>
-            <span className="mono" style={{ fontSize: 11, color: "var(--color-neutral-500)" }}>
-              packed {submission.packed_at.slice(0, 19).replace("T", " ")}
-              {submission.debug_export && " · DEBUG EXPORT"}
-            </span>
           </div>
-          <Results submission={submission} />
-          <Banner tone="quiet">
-            ZIP nằm ở <span className="mono">{submission.out_dir}</span> trên máy chạy backend. UI
-            không tải file về — thao tác upload lên hệ thống BTC vẫn do người vận hành làm tay, và
-            đó là chủ ý: <Num value={submission.total_rows} /> dòng đã được server ký bằng
-            sha256 ở trên.
-          </Banner>
-        </>
-      )}
+        )}
+      </section>
+      <section className="aic-card">
+        <h2 className="aic-card-title">3 · Package</h2>
+        <div className="aic-action-row">
+          <BlockedButton
+            blockedReason={testBlock}
+            onClick={() => {
+              if (
+                window.confirm(testZipWarning(unreviewed.length, picked.length))
+              )
+                void ctrl.pack("test");
+            }}
+          >
+            Xuất Test ZIP · KHÔNG NỘP
+          </BlockedButton>
+        </div>
+        <span className="aic-muted">
+          Test ZIP luôn mang tên TEST_DO_NOT_UPLOAD. Chỉ Final vượt toàn bộ
+          validator mới được UPLOAD-READY.
+        </span>
+        {submission && (
+          <div className="aic-package-result">
+            <span
+              className={
+                submission.upload_ready
+                  ? "aic-tag aic-tag-ready"
+                  : "aic-chip aic-chip-blocked"
+              }
+            >
+              {submission.package_mode === "test"
+                ? "TEST ZIP · KHÔNG NỘP"
+                : submission.upload_ready
+                  ? "FINAL · UPLOAD-READY"
+                  : "FINAL CHƯA HỢP LỆ · KHÔNG NỘP"}
+            </span>
+            <div className="mono aic-output-path">{submission.zip_path}</div>
+            <div className="aic-muted">
+              {submission.files} file ·{" "}
+              {frozen?.reviewed_sha256 === submission.reviewed_sha256
+                ? frozen.rows
+                : submission.total_rows}{" "}
+              dòng đóng gói · SHA256{" "}
+              <span className="mono aic-output-path">
+                {submission.zip_sha256}
+              </span>
+            </div>
+            <div className="aic-muted">
+              ZIP nằm trên máy backend. Không có thao tác upload tự động.
+            </div>
+          </div>
+        )}
+        <div className="aic-attempt-grid">
+          {([1, 2, 3] as const).map((number) => {
+            const saved = attempt(number);
+            const policyBlock =
+              number === 1
+                ? policy === "SAFE_MAPPED_ONLY"
+                  ? ""
+                  : "Attempt 1 bắt buộc SAFE_MAPPED_ONLY"
+                : policy === "VALIDATED_INTERMEDIATE_KIS_QA"
+                  ? ""
+                  : `Attempt ${number} cần experimental KIS/QA`;
+            const baselineBlock =
+              number > 1 && !attempt(1) ? "Phải ghi Attempt 1 trước" : "";
+            return (
+              <article key={number} className="aic-attempt-card">
+                <strong>
+                  Attempt #{number} · {number === 1 ? "MAP BASELINE" : number === 2 ? "INTERMEDIATE PROBE" : "BEST MIXED"}
+                </strong>
+                <div className="aic-muted">
+                  {number === 1
+                    ? "Bản safe bất biến"
+                    : number === 2
+                      ? "Chỉ 1–5 query KIS/QA tự chọn bằng quan sát"
+                      : "Mapped/intermediate theo review; TRAKE giữ nguyên"}
+                </div>
+                <BlockedButton
+                  small
+                  variant="primary"
+                  blockedReason={
+                    connectionBlock ||
+                    (saved ? `Attempt ${number} đã tồn tại và bất biến` : "") ||
+                    policyBlock ||
+                    baselineBlock ||
+                    finalBlock
+                  }
+                  onClick={() => void ctrl.pack("final", number)}
+                >
+                  {saved ? "Đã ghi" : `Tạo submission_0${number}`}
+                </BlockedButton>
+                {saved && (
+                  <div className="mono aic-output-path">
+                    {saved.zip_path}
+                    <br />SHA256 {saved.zip_sha256}
+                    <br />candidate {saved.candidate_digest}
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      </section>
+      <details className="aic-card">
+        <summary>Chi tiết kỹ thuật · manifest / hash / validator</summary>
+        <div className="mono aic-muted aic-output-path">
+          Manifest: {view.manifest_status?.binding?.manifest_path || "UNKNOWN — chưa gắn manifest"}
+          <br />
+          Expected: {view.manifest_status?.binding?.expected_query_count ?? "?"} ·
+          frame policy: {policy} · mapped-only:{" "}
+          {ctrl.mappedOnly === null ? "UNKNOWN" : String(ctrl.mappedOnly)}
+          <br />
+          BTC files: {view.round_policy.btc_query_files || "không cấu hình"}
+          <br />
+          Frozen rows: {frozen?.ranked_csv || "—"}
+          <br />
+          Frozen SHA256: {frozen?.reviewed_sha256 || "—"}
+          <br />
+          Selection SHA256: {frozen?.selection_sha256 || "—"}
+        </div>
+        {submission && (
+          <>
+            <div className="aic-muted">
+              Validator official nhận diện {submission.total_rows} dòng theo
+              manifest hiện tại; Test ZIP có thể dùng bộ query chưa thuộc
+              authority này.
+            </div>
+            <div className="aic-export-summary">
+              <span>
+                Manifest:{" "}
+                {submission.manifest_is_official ? "official" : "diagnostic"}
+              </span>
+              <span>Coverage: {submission.coverage_ok ? "PASS" : "FAIL"}</span>
+              <span>CSV: {submission.ranked_valid ? "PASS" : "FAIL"}</span>
+              <span>ZIP: {submission.validator_valid ? "PASS" : "FAIL"}</span>
+              <span>
+                Provenance:{" "}
+                {submission.provenance_valid === true
+                  ? "PASS"
+                  : "FAIL / UNKNOWN"}
+              </span>
+            </div>
+            {submission.missing_queries.length > 0 && (
+              <div>Thiếu: {submission.missing_queries.join(", ")}</div>
+            )}
+            {[...submission.validator_errors, ...submission.ranked_errors].map(
+              (error, index) => (
+                <div key={index} className="aic-gate-error">
+                  dòng {error.row} · {error.field}: {error.message}
+                </div>
+              ),
+            )}
+            {submission.provenance_errors?.map((error, index) => (
+              <div key={index} className="aic-gate-error">
+                {typeof error === "string" ? error : JSON.stringify(error)}
+              </div>
+            ))}
+            {submission.validator_warnings.map((warning, index) => (
+              <div key={index} className="aic-muted">
+                {warning}
+              </div>
+            ))}
+          </>
+        )}
+      </details>
     </div>
   );
 }

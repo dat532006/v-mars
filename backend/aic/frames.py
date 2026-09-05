@@ -28,6 +28,7 @@ looked for and returns nothing, so a caller can never mistake "no video" for
 
 from __future__ import annotations
 
+import hashlib
 import os
 import threading
 from collections import OrderedDict
@@ -46,6 +47,12 @@ DEFAULT_VIDEO_ROOT = Path("data/videos")
 
 #: Containers BTC has shipped or might ship. Checked in this order.
 VIDEO_SUFFIXES = (".mp4", ".mkv", ".webm", ".avi")
+
+# VideoCapture is CPU/disk heavy and FastAPI executes these sync handlers in a
+# thread pool.  Bound it here so parallel UI clicks cannot turn into an
+# unbounded seek storm over the external video disk.
+MAX_CONCURRENT_DECODES = 2
+_DECODE_SEMAPHORE = threading.BoundedSemaphore(MAX_CONCURRENT_DECODES)
 
 #: Directory layouts seen in the BTC archives, most specific first. ``{vid}`` is
 #: the video id, ``{group}`` its ``L21``-style prefix.
@@ -99,19 +106,25 @@ def video_file(video_id: str, root: Path | str | None = None) -> Path | None:
     for layout in _LAYOUTS:
         stem = layout.format(vid=video_id, group=group)
         for suffix in VIDEO_SUFFIXES:
-            candidate = (base / f"{stem}{suffix}").resolve()
+            candidate = base / f"{stem}{suffix}"
             try:
-                candidate.relative_to(base)
-            except ValueError:
+                resolved = candidate.resolve(strict=True)
+                resolved.relative_to(base)
+            except (OSError, ValueError):
                 continue
-            if candidate.is_file():
-                return candidate
+            if resolved.is_file():
+                return resolved
     # BTC's own zips unpack to names we have not seen yet (``Videos_L21_a/``…).
     # One bounded walk beats guessing another five layouts.
     for suffix in VIDEO_SUFFIXES:
         for candidate in sorted(base.rglob(f"{video_id}{suffix}")):
-            if candidate.is_file():
-                return candidate.resolve()
+            try:
+                resolved = candidate.resolve(strict=True)
+                resolved.relative_to(base)
+            except (OSError, ValueError):
+                continue
+            if resolved.is_file():
+                return resolved
     return None
 
 
@@ -129,8 +142,15 @@ def index_videos(root: Path | str | None = None) -> dict[str, Path]:
     base = base.resolve()
     found: dict[str, Path] = {}
     for path in base.rglob("*"):
-        if path.suffix.lower() in VIDEO_SUFFIXES and path.is_file():
-            found.setdefault(path.stem, path)
+        if path.suffix.lower() not in VIDEO_SUFFIXES:
+            continue
+        try:
+            resolved = path.resolve(strict=True)
+            resolved.relative_to(base)
+        except (OSError, ValueError):
+            continue
+        if resolved.is_file():
+            found.setdefault(path.stem, resolved)
     return found
 
 
@@ -160,7 +180,7 @@ class DecodedFrame:
     image: object | None = None
 
 
-def decode_frames(
+def _decode_frames_unbounded(
     video_path: Path | str,
     indices: list[int],
     *,
@@ -225,6 +245,53 @@ def decode_frames(
         return out, seek_exact
     finally:
         cap.release()
+
+
+def decode_frames(
+    video_path: Path | str,
+    indices: list[int],
+    *,
+    fps: float,
+    with_images: bool = True,
+) -> tuple[list[DecodedFrame], bool]:
+    """Bounded wrapper around the exact-seek decoder."""
+    with _DECODE_SEMAPHORE:
+        return _decode_frames_unbounded(video_path, indices, fps=fps, with_images=with_images)
+
+
+def _attestation_metadata(path: Path, frame: DecodedFrame) -> dict:
+    """Cheap stable identity and pixel evidence for one real decoded frame."""
+    import cv2
+
+    try:
+        stat = path.stat()
+        video_size = stat.st_size
+        video_mtime = stat.st_mtime_ns
+    except FileNotFoundError:
+        # A mounted source disappearing after decode must not turn a real pixel
+        # into a crash.  It receives a weaker name-only identity and the next
+        # image request will fail closed when VideoCapture cannot reopen it.
+        video_size = 0
+        video_mtime = 0
+    identity_material = f"{path.name}:{video_size}:{video_mtime}".encode("utf-8")
+    image = frame.image
+    try:
+        pixel_bytes = image.tobytes() if image is not None else b""
+    except AttributeError:
+        pixel_bytes = b""
+    return {
+        "decoded_pts": frame.pts_time,
+        "decoded_pts_time": frame.pts_time,
+        "nominal_time": frame.nominal_time,
+        "source_video": path.stem,
+        "video_stable_identity": hashlib.sha256(identity_material).hexdigest(),
+        "video_size_bytes": video_size,
+        "video_mtime_ns": video_mtime,
+        "decoder_backend": "opencv-python",
+        "decoder_version": cv2.__version__,
+        "pixel_sha256": (hashlib.sha256(pixel_bytes).hexdigest() if pixel_bytes else ""),
+        "pixel_shape": list(getattr(image, "shape", ())),
+    }
 
 
 def window_indices(center: int, radius_frames: int, stride: int, *, limit: int = 0) -> list[int]:
@@ -405,7 +472,8 @@ def filmstrip(
         # line that just turned this video's bytes into pixels. Recorded here,
         # not at /export, because /export sees a request and a request can say
         # anything.
-        DECODE_LEDGER.attest(video_id, frame.frame_idx)
+        attestation = _attestation_metadata(Path(result["video_path"]), frame)
+        DECODE_LEDGER.attest(video_id, frame.frame_idx, attestation)
         rows.append(
             {
                 "frame_idx": frame.frame_idx,
@@ -413,6 +481,19 @@ def filmstrip(
                 "nominal_time": frame.nominal_time,
                 "image_url": f"/api/aic/videoframe/{video_id}/{frame.frame_idx}",
                 "is_center": frame.frame_idx == result["center_frame"],
+                "decoder_ordinal": frame.frame_idx,
+                "serialized_frame_id": frame.frame_idx,
+                "provenance": {
+                    key: attestation[key]
+                    for key in (
+                        "decoded_pts_time",
+                        "source_video",
+                        "video_stable_identity",
+                        "decoder_backend",
+                        "decoder_version",
+                        "pixel_sha256",
+                    )
+                },
             }
         )
     return {
@@ -457,7 +538,11 @@ def frame_jpeg(
             payload = encode_jpeg(frame.image, quality)
             store.put(video_id, frame_idx, payload)
             # See filmstrip(): provenance is attested at the decode, nowhere else.
-            DECODE_LEDGER.attest(video_id, frame_idx)
+            DECODE_LEDGER.attest(
+                video_id,
+                frame_idx,
+                _attestation_metadata(Path(result["video_path"]), frame),
+            )
             return payload
     raise FrameProbeError(f"{video_id}: could not decode frame {frame_idx}")
 

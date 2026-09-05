@@ -29,6 +29,9 @@ import {
 } from "../components/ConsoleBits";
 import { ICONS } from "../components/icons";
 import ReviewTable, { MachineTable } from "../components/ReviewTable";
+import QuerySubmissionPanel from "../components/QuerySubmissionPanel";
+import QueryReviewNotes from "../components/QueryReviewNotes";
+import { qaReviewFrame } from "../qaReviewFrame";
 import { exportFrameId, exportVideoId } from "../reviewFrame";
 import type { WorkspaceController } from "../useWorkspace";
 import type { QueryView } from "../workspaceTypes";
@@ -90,8 +93,7 @@ function QaPanel({
   query: QueryView;
 }) {
   const [draft, setDraft] = useState(query.answer);
-  const rows = query.slots.filter((s) => !s.removed);
-  const rank1 = rows[0];
+  const rank1 = qaReviewFrame(query);
   const identity = rank1
     ? `${exportVideoId(rank1)} / ${exportFrameId(rank1)}`
     : "chưa có rank 1";
@@ -102,15 +104,6 @@ function QaPanel({
       <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="aic-card-title">Đáp án</div>
-          <div
-            style={{
-              fontSize: 12,
-              color: "var(--color-neutral-400)",
-              marginBottom: 8,
-            }}
-          >
-            {query.btc_source_text}
-          </div>
           <div className="aic-field">
             <label htmlFor="aic-answer">
               Tối đa 100 ký tự ·{" "}
@@ -182,7 +175,7 @@ function QaPanel({
       {query.qa_status === "stale" && confirmation && (
         <Banner>
           <div>
-            <strong>Q&amp;A_STALE</strong> — {query.qa_message}
+            <strong>QA review stale — visual selection changed</strong> — {query.qa_message}
             <div
               style={{ marginTop: 4, color: "var(--color-neutral-400)" }}
               className="mono"
@@ -193,8 +186,9 @@ function QaPanel({
               hiện tại: {identity}
             </div>
             <div style={{ marginTop: 4, color: "var(--color-neutral-400)" }}>
-              Identity là <strong>cặp</strong> — hai video khác nhau vẫn có thể
-              cùng số frame, nên chỉ so frame_id sẽ coi đây là hợp lệ.
+              Xác nhận gắn với toàn bộ thứ tự visual trong Preview, gồm video,
+              frame và nguồn ảnh mapped/intermediate. Xem lại lựa chọn rồi xác nhận;
+              nội dung đáp án vẫn được giữ.
             </div>
           </div>
         </Banner>
@@ -257,6 +251,34 @@ function TrakePanel({ query }: { query: QueryView }) {
         </Banner>
       )}
     </div>
+  );
+}
+
+function ReviewQueryPanel({ query }: { query: QueryView }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <section className="aic-review-query-panel" aria-label="Query đang review">
+      <div className="aic-stage-heading">
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <span className="mono aic-tag aic-tag-neutral">{query.query_id}</span>
+          <span className="aic-tag aic-tag-accent">
+            {query.query_type.toUpperCase()}
+          </span>
+          <StateTag state={query.state} />
+        </div>
+        <button
+          type="button"
+          className="aic-btn aic-btn-sm"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((value) => !value)}
+        >
+          {expanded ? "Thu gọn" : "Xem đầy đủ"}
+        </button>
+      </div>
+      <div className="aic-review-query-text" data-expanded={expanded}>
+        {query.btc_source_text}
+      </div>
+    </section>
   );
 }
 
@@ -455,6 +477,7 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
     "additive",
   );
   const [maxSlotsPerVideo, setMaxSlotsPerVideo] = useState("");
+  const [searchV2, setSearchV2] = useState(false);
 
   if (!view) return null;
   if (!selected) {
@@ -466,6 +489,7 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
   }
 
   const query = selected;
+  const useSearchV2 = searchV2 && query.query_type !== "trake";
   const results = query.search_meta.results ?? [];
   const degraded = query.state === "machine_result_degraded";
   const duplicateSource = query.duplicate_of
@@ -478,6 +502,8 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
   if (!query.locked) {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <ReviewQueryPanel key={query.query_id} query={query} />
+      <QueryReviewNotes key={query.query_id + "-notes"} query={query} ctrl={ctrl} />
         <div className="aic-card">
           <div
             style={{
@@ -494,6 +520,10 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
               {query.query_type.toUpperCase()}
             </span>
             <StateTag state={query.state} />
+            {query.search_meta.machine_result_source ===
+              "search_v2_x3_final_slots" && (
+              <span className="aic-tag aic-tag-accent">Search V2 · X3</span>
+            )}
             <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
               {duplicateSource?.human_review_confirmed && (
                 <BlockedButton
@@ -513,12 +543,36 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
               <BlockedButton
                 variant={degraded ? "secondary" : "primary"}
                 blockedReason=""
-                onClick={() => void ctrl.search(query.query_id)}
+                onClick={() =>
+                  void ctrl.search(query.query_id, {
+                    experimentalSearchV2: useSearchV2,
+                  })
+                }
                 title="run the round's retrieval profile for this query"
               >
                 <Icon path={ICONS.search} size={13} />{" "}
                 {query.state === "not_searched" ? "Search" : "Search lại"}
               </BlockedButton>
+              {query.query_type !== "trake" && (
+                <label
+                  htmlFor="aic-search-v2"
+                  className="mono"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 5,
+                    fontSize: 11,
+                  }}
+                >
+                  <input
+                    id="aic-search-v2"
+                    type="checkbox"
+                    checked={searchV2}
+                    onChange={(event) => setSearchV2(event.target.checked)}
+                  />
+                  Search V2 · X3 final slots
+                </label>
+              )}
               <button
                 type="button"
                 className="aic-btn aic-btn-sm"
@@ -528,9 +582,6 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
                 Advanced / Debug…
               </button>
             </span>
-          </div>
-          <div style={{ fontSize: 12, color: "var(--color-neutral-300)" }}>
-            {query.btc_source_text}
           </div>
           {showAdvanced && (
             <div style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
@@ -600,16 +651,19 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
                 blockedReason=""
                 onClick={() =>
                   void ctrl.search(query.query_id, {
-                    k: advK,
-                    trakePriorWeight,
-                    trakeFusion,
-                    maxSlotsPerVideo:
-                      query.query_type !== "trake" && maxSlotsPerVideo
-                        ? Math.max(
-                            1,
-                            Math.min(100, Number(maxSlotsPerVideo) || 1),
-                          )
-                        : null,
+                    experimentalSearchV2: useSearchV2,
+                    advanced: {
+                      k: advK,
+                      trakePriorWeight,
+                      trakeFusion,
+                      maxSlotsPerVideo:
+                        query.query_type !== "trake" && maxSlotsPerVideo
+                          ? Math.max(
+                              1,
+                              Math.min(100, Number(maxSlotsPerVideo) || 1),
+                            )
+                          : null,
+                    },
                   })
                 }
                 title="the resulting ranking carries NON-STANDARD everywhere and can never enter an official pack"
@@ -632,6 +686,26 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
             <div>
               <strong>SEARCH_FAILED</strong> — {query.search_error}
             </div>
+          </Banner>
+        )}
+
+        {query.search_meta.auto_lock_error && (
+          <Banner>
+            <div>
+              <strong>SEARCHED_LOCK_FAILED</strong> — Search đã lưu kết quả,
+              nhưng LOCK chưa thành công:{" "}
+              {query.search_meta.auto_lock_error.message}
+              <div>
+                Retry LOCK dùng lại kết quả đã lưu, không chạy retrieval lại.
+              </div>
+            </div>
+            <BlockedButton
+              variant="primary"
+              blockedReason={ctrl.busy ? "Đang xử lý thao tác khác" : ""}
+              onClick={() => void ctrl.retryLock(query.query_id)}
+            >
+              Retry LOCK
+            </BlockedButton>
           </Banner>
         )}
 
@@ -660,7 +734,11 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
                   <BlockedButton
                     variant="primary"
                     blockedReason=""
-                    onClick={() => void ctrl.search(query.query_id)}
+                    onClick={() =>
+                      void ctrl.search(query.query_id, {
+                        experimentalSearchV2: useSearchV2,
+                      })
+                    }
                   >
                     Search lại
                   </BlockedButton>
@@ -712,6 +790,8 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
   // --- after the lock ------------------------------------------------------
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <ReviewQueryPanel key={query.query_id} query={query} />
+      <QueryReviewNotes key={query.query_id + "-notes"} query={query} ctrl={ctrl} />
       <div
         className="aic-card"
         style={{
@@ -721,43 +801,28 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
           flexWrap: "wrap",
         }}
       >
-        <span className="mono aic-tag aic-tag-neutral">{query.query_id}</span>
-        <span className="aic-tag aic-tag-accent">
-          {query.query_type.toUpperCase()}
-        </span>
-        <StateTag state={query.state} />
         {query.badges.map((badge) => (
           <Badge key={badge} label={badge} />
         ))}
-        <span
-          style={{
-            flex: 1,
-            minWidth: 200,
-            fontSize: 12,
-            color: "var(--color-neutral-300)",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-          }}
-          title={query.btc_source_text}
-        >
-          {query.btc_source_text}
+        <span className="mono aic-muted">
+          {ctrl.exportable.length} slot · {ctrl.approvals.approved} approved ·{" "}
+          {ctrl.imagesAvailable}/{ctrl.slots.length} ảnh
         </span>
-        <span
-          className="mono"
-          style={{ fontSize: 11, color: "var(--color-neutral-500)" }}
-        >
-          {ctrl.exportable.length} slot · sắp lại {ctrl.reorderedCount} ·
-          approved {ctrl.approvals.approved} (original{" "}
-          {ctrl.approvals.bySource.original} · centring{" "}
-          {ctrl.approvals.bySource.center_suggestion} · group{" "}
-          {ctrl.approvals.bySource.group_reassignment} · decoded{" "}
-          {ctrl.approvals.bySource.decoded_manual} · mapped{" "}
-          {ctrl.approvals.bySource.manual_injection +
-            ctrl.approvals.bySource.within_video_search}
-          ) · suggested {ctrl.approvals.suggested} · ảnh {ctrl.imagesAvailable}/
-          {ctrl.slots.length}
-        </span>
+        <details className="aic-inline-details">
+          <summary>Chi tiết trạng thái</summary>
+          <span className="mono aic-muted">
+            sắp lại {ctrl.reorderedCount} · original{" "}
+            {ctrl.approvals.bySource.original}
+            {" · "}centring {ctrl.approvals.bySource.center_suggestion}
+            {" · "}group {ctrl.approvals.bySource.group_reassignment}
+            {" · "}decoded {ctrl.approvals.bySource.decoded_manual}
+            {" · "}mapped
+            {ctrl.approvals.bySource.manual_injection +
+              ctrl.approvals.bySource.manual_keyframe_import +
+              ctrl.approvals.bySource.within_video_search}
+            {" · "}suggested {ctrl.approvals.suggested}
+          </span>
+        </details>
         {query.human_review_confirmed &&
           query.updated_at > query.review_confirmed_at && (
             <span
@@ -804,7 +869,7 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
         </BlockedButton>
         <BlockedButton
           blockedReason={
-            query.human_review_confirmed
+            query.in_pack || query.human_review_confirmed
               ? ""
               : "mark the query REVIEWED first — a pack is a list of answers somebody stands behind"
           }
@@ -841,7 +906,9 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
         </Banner>
       )}
 
-      {query.query_type === "qa" && <QaPanel ctrl={ctrl} query={query} />}
+      <QuerySubmissionPanel ctrl={ctrl} query={query} />
+
+      {query.query_type === "qa" && <QaPanel key={query.query_id} ctrl={ctrl} query={query} />}
       {query.query_type === "trake" && <TrakePanel query={query} />}
 
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -869,11 +936,13 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
         <ReviewTable
           workspaceId={view.workspace_id}
           queryId={query.query_id}
+          queryType={query.query_type}
           slots={ctrl.slots}
           focus={ctrl.focus}
           thumbWidth={ctrl.thumbWidth}
           groups={ctrl.groups}
           mappedOnly={ctrl.mappedOnly}
+          selectedOriginalRanks={query.selected_for_submission}
           onFocus={ctrl.setFocus}
           onMoveToRank={(index, rank) => ctrl.move(index, rank)}
           onToggleRemoved={ctrl.toggleRemoved}
@@ -884,13 +953,21 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
           onApproveGroupFrame={(index, frameId) =>
             ctrl.approve(index, "group_reassignment", frameId)
           }
-          onPickDecoded={(index, frameId, eventIndex) =>
-            ctrl.setSlotFrame(index, frameId, eventIndex)
+          onPickDecoded={(index, frame, eventIndex) =>
+            ctrl.setSlotFrame(index, frame, eventIndex)
           }
           onInjectMapped={ctrl.injectMapped}
           onApproveWithinVideo={ctrl.approveWithinVideo}
+          onImportKeyframe={ctrl.importKeyframe}
           onUnapprove={ctrl.unapproveSlot}
           onReason={setReason}
+          onSubmissionSelection={(action, originalRank) =>
+            void ctrl.mutateSubmissionSelection(
+              query.query_id,
+              action,
+              originalRank,
+            )
+          }
         />
       </div>
     </div>

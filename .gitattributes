@@ -173,3 +173,47 @@ data/eval/ocr_gate_q3_manual_authority_r3.json -text -whitespace
 # across Windows/Linux checkouts before these runs are first committed.
 runs/t32_ocr_baseline_20260824_80776_codex_r2/** -text -whitespace
 runs/t32_ocr_sweep_20260824_80776_*/**           -text -whitespace
+
+# Phase2-plus Pre-GO report consolidation. These nine files were audited and
+# classified by their original SHA-256 before being moved into the canonical
+# documentation tree. Preserve those exact source bytes across platforms and
+# do not reinterpret CRLF terminators or intentional Markdown hard breaks as
+# whitespace defects.
+docs/Competition/btc_queries_2026/R1_NEW.txt -text -whitespace
+docs/Reports/Phase0/Review/AIC_R2_R3_Research_Architecture_Report_v1.1_2026-08-24.md -text -whitespace
+docs/Reports/Phase0/Review/AIC_SearchV2_Implementation_Plan_Independent_Review_2026-08-24.md -text -whitespace
+docs/Reports/Round1/AIC_BTC_Round1_Postmortem_2026-08-21.md -text -whitespace
+docs/Reports/Round1/AIC_BTC_Round1_Query_Forensics_2026-08-21.csv -text -whitespace
+docs/Reports/Round1/AIC_BTC_Round1_Search_Regression_Set_2026-08-21.json -text -whitespace
+docs/Reports/Round1/AIC_CLI_E2E_Acceptance_2026-08-21.md -text -whitespace
+docs/Reports/Round1/AIC_LaneA_PreT32_Review_Fixes_2026-08-23.md -text -whitespace
+docs/Reports/Round1/AIC_UI_CLI_Round1_Operational_Audit_2026-08-20.md -text -whitespace
+
+# Pre-existing operator run inputs intentionally remain dirty and unstaged.
+# Preserve their current exact bytes; do not treat CRLF terminators as a reason
+# to rewrite user-owned working data during repository-wide diff checks.
+runs/d1/manifest.jsonl -text -whitespace
+runs/d1/queries.jsonl  -text -whitespace
+
+# Phase 2B.5 interface fixtures are byte-pinned. Four test modules hash the
+# raw bytes of these files against a sha256 written into the test itself, and
+# test_aic_search_v2_aggregation.py asserts outright that the fixture carries
+# no carriage return at all, so the LF terminator is part of the contract
+# rather than a formatting preference. A Windows clone with core.autocrlf=true
+# rewrites LF to CRLF on checkout and turns a correct tree into four failing
+# gate tests. Same reason as every -text entry above: the digest is taken
+# over bytes.
+tests/fixtures/** -text -whitespace
+
+# Round-2 retrospective paired Phase5 evidence. The q21 source is copied
+# byte-for-byte from the original CRLF authority (including its intentional
+# trailing byte), and the query table is a recorded Windows CSV output.
+# Preserve both across platforms and exclude those bytes from source-style
+# whitespace diagnostics, following the evidence conventions above.
+docs/Reports/Round2/data/r2_query_sources/query-p2-21-trake.txt -text -whitespace
+docs/Reports/Round2/data/r2_retrospective_paired_phase5_query_table_v2.csv -text -whitespace
+
+# Frozen X3 replay inputs are hashed as evidence and must remain identical in
+# Windows worktrees and Linux CI checkouts.
+runs/r2-retrospective-phase5-paired-closeout-28of28/** -text -whitespace
+runs/r2-silver-calibration/HOLDOUT_OPENED.json          -text -whitespace

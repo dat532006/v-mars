@@ -76,7 +76,11 @@ def keyframe_file(video_id: str, n: int, root: Path | None = None) -> Path | Non
     except ValueError:
         return None
     for pattern in _NAME_PATTERNS:
-        candidate = video_dir / pattern.format(n=n)
+        candidate = (video_dir / pattern.format(n=n)).resolve()
+        try:
+            candidate.relative_to(base)
+        except ValueError:
+            continue
         if candidate.is_file():
             return candidate
     return None

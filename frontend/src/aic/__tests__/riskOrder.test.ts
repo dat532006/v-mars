@@ -45,6 +45,25 @@ function query(
     trake_problems: [],
     duplicate_slots: 0,
     in_pack: false,
+    selected_for_submission: [],
+    submission_policy_override: null,
+    submission_selection_explicit: true,
+    submission_policy_source: "global",
+    submission_preview: {
+      mode: "TOP_N",
+      depth: 100,
+      fill_with_machine_fallback: true,
+      selected_count: 0,
+      human_selected_rows: 0,
+      machine_fallback_rows: 0,
+      final_rows: 0,
+      mapped_rows: 0,
+      intermediate_rows: 0,
+      final_order: [],
+      errors: [],
+      warnings: [],
+      ready: false,
+    },
   };
 }
 

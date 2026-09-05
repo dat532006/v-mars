@@ -21,6 +21,7 @@ import {
   Num,
   StateTag,
 } from "../components/ConsoleBits";
+import BatchSearchPanel from "../components/BatchSearchPanel";
 import { ICONS } from "../components/icons";
 import type { AicQueryType } from "../types";
 import type { WorkspaceController } from "../useWorkspace";
@@ -68,12 +69,14 @@ function shortState(query: QueryView): string {
  * A workspace that cannot be read is listed anyway, with its error. Hiding it
  * would present a round that exists on disk as one that never happened.
  */
-function WorkspaceChooser({
+export function WorkspaceChooser({
   ctrl,
   onBack,
+  onOpened,
 }: {
   ctrl: WorkspaceController;
   onBack?: () => void;
+  onOpened?: () => void;
 }) {
   const [name, setName] = useState("");
   const [rounds, setRounds] = useState<WorkspaceSummary[] | null>(null);
@@ -125,7 +128,9 @@ function WorkspaceChooser({
           <BlockedButton
             variant="primary"
             blockedReason=""
-            onClick={() => void ctrl.createWorkspace(name.trim() || "Round")}
+            onClick={async () => {
+              if (await ctrl.createWorkspace(name.trim() || "Round")) onOpened?.();
+            }}
           >
             Tạo round mới
           </BlockedButton>
@@ -183,7 +188,9 @@ function WorkspaceChooser({
                         ? ""
                         : "this workspace could not be read — it is listed so it is not silently lost, but it cannot be opened"
                     }
-                    onClick={() => void ctrl.openWorkspace(round.workspace_id)}
+                    onClick={async () => {
+                      if (await ctrl.openWorkspace(round.workspace_id)) onOpened?.();
+                    }}
                   >
                     Mở
                   </BlockedButton>
@@ -214,10 +221,12 @@ function WorkspaceChooser({
 export default function WorkspaceScreen({
   ctrl,
   onOpen,
+  onWorkspaceList,
 }: {
   ctrl: WorkspaceController;
   /** Selecting a query here is also how an operator gets to its review screen. */
   onOpen: (queryId: string) => void;
+  onWorkspaceList: () => void;
 }) {
   const { view } = ctrl;
   const [queryId, setQueryId] = useState("");
@@ -236,7 +245,6 @@ export default function WorkspaceScreen({
   >([]);
   const [importNote, setImportNote] = useState("");
   const fileRef = useRef<HTMLInputElement | null>(null);
-  const [switching, setSwitching] = useState(false);
 
   const profile = view?.config_snapshot.retrieval_profile;
   const events = useMemo(() => parseEventLines(eventsText), [eventsText]);
@@ -356,8 +364,6 @@ export default function WorkspaceScreen({
   );
 
   if (!view) return <WorkspaceChooser ctrl={ctrl} />;
-  if (switching)
-    return <WorkspaceChooser ctrl={ctrl} onBack={() => setSwitching(false)} />;
 
   const okCount = (importVerdicts ?? []).filter((v) => v.ok).length;
   const replaceable = (importVerdicts ?? [])
@@ -365,7 +371,7 @@ export default function WorkspaceScreen({
     .map((v) => v.query_id);
 
   return (
-    <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+    <div className="aic-round-layout">
       {/* left: intake */}
       <div
         style={{
@@ -648,6 +654,8 @@ export default function WorkspaceScreen({
           gap: 12,
         }}
       >
+        <BatchSearchPanel ctrl={ctrl} onOpen={onOpen} />
+
         <div className="aic-card">
           <Kicker>Retrieval profile</Kicker>
           <div
@@ -690,7 +698,7 @@ export default function WorkspaceScreen({
             <button
               type="button"
               className="aic-btn aic-btn-sm"
-              onClick={() => setSwitching(true)}
+              onClick={onWorkspaceList}
               title="open another round, or start one — this one stays on disk exactly as it is"
             >
               Round khác…
@@ -700,7 +708,7 @@ export default function WorkspaceScreen({
               style={{ fontSize: 11, color: "var(--color-neutral-500)" }}
             >
               {view.counts.total} /{" "}
-              {view.config_snapshot.expected_queries ?? "?"} theo manifest
+              {view.manifest_status?.binding?.expected_query_count ?? "?"} theo manifest
             </span>
           </div>
           <div style={{ maxHeight: "56vh", overflow: "auto" }}>

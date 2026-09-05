@@ -45,8 +45,13 @@ không nhất thiết là ngày viết nội dung.
 | 2026-08-18 | [Densify_1fps_Analysis_18_8_2026.md](Densify_1fps_Analysis_18_8_2026.md) — có nên trích lại frame ở 1 fps |
 | 2026-08-18 | [Round1_Baseline_Final_Rehearsal_2026-08-18.md](Round1_Baseline_Final_Rehearsal_2026-08-18.md) |
 | ~2026-08-19 | [CURRENT_SYSTEM_ARCHITECTURE.md](CURRENT_SYSTEM_ARCHITECTURE.md) — ảnh chụp kiến trúc thời Round 1 |
+| 2026-08-20 | [AIC_UI_CLI_Round1_Operational_Audit_2026-08-20.md](AIC_UI_CLI_Round1_Operational_Audit_2026-08-20.md) — audit vận hành UI ↔ CLI trước vòng thi; chốt `PRIMARY = CLI`, `FALLBACK = UI /aic` |
 | 2026-08-21 | [21-8-24GB_OCR_Rerank_Density.md](21-8-24GB_OCR_Rerank_Density.md) |
 | 2026-08-21 | [21-8-Dense1s_ChayLai_24GB.md](21-8-Dense1s_ChayLai_24GB.md) |
+| 2026-08-21 | [AIC_BTC_Round1_Postmortem_2026-08-21.md](AIC_BTC_Round1_Postmortem_2026-08-21.md) — nghiệm thu sau đêm thi thật; verdict `ROOT CAUSES PARTIALLY IDENTIFIED`, chưa lên được `READY FOR SEARCH IMPROVEMENT` vì thiếu ground truth per-query |
+| 2026-08-21 | [AIC_BTC_Round1_Query_Forensics_2026-08-21.csv](AIC_BTC_Round1_Query_Forensics_2026-08-21.csv) — phụ lục dữ liệu 25 câu của postmortem (1 dòng/query) |
+| 2026-08-21 | [AIC_BTC_Round1_Search_Regression_Set_2026-08-21.json](AIC_BTC_Round1_Search_Regression_Set_2026-08-21.json) — bộ case hồi quy rút từ đêm thi. `ground_truth_available: false` — **không** dùng làm oracle |
+| 2026-08-21 | [AIC_CLI_E2E_Acceptance_2026-08-21.md](AIC_CLI_E2E_Acceptance_2026-08-21.md) — nghiệm thu tuyến CLI trên gói thử nghiệm 24 câu; 0,8 điểm tăng đo vòng soi bằng mắt, không đo năng lực truy vấn |
 | 2026-08-21 | [AIC_Cleanup_PrePinnedUI_2026-08-21.md](AIC_Cleanup_PrePinnedUI_2026-08-21.md) |
 | 2026-08-21 | [AIC_UI_Only_EndToEnd_Implementation_2026-08-21.md](AIC_UI_Only_EndToEnd_Implementation_2026-08-21.md) |
 | 2026-08-21 | [BanGiao_SauThuNghiem_21_8_2026.md](BanGiao_SauThuNghiem_21_8_2026.md) |
@@ -55,6 +60,7 @@ không nhất thiết là ngày viết nội dung.
 | ~2026-08-22 | [Dot1fix.md](Dot1fix.md) — xác minh toàn bộ báo cáo lỗi Đợt 1 |
 | ~2026-08-22 | [PlanSauDot1.md](PlanSauDot1.md) — kế hoạch vá sau Đợt 1, hai làn song song |
 | 2026-08-23 | [AIC_LaneA_PreT32_Remediation_2026-08-23.md](AIC_LaneA_PreT32_Remediation_2026-08-23.md) |
+| 2026-08-23 | [AIC_LaneA_PreT32_Review_Fixes_2026-08-23.md](AIC_LaneA_PreT32_Review_Fixes_2026-08-23.md) — bản đối xứng Làn A của `AIC_LaneB_PreT32_Review_Fixes`; kết luận `ACCEPTANCE GATE INCOMPLETE — BLOCKING DESIGN DECISION` |
 | 2026-08-23 | [AIC_LaneB_24GB_Implementation_2026-08-23.md](AIC_LaneB_24GB_Implementation_2026-08-23.md) |
 | 2026-08-23 | [AIC_LaneB_PreT32_Remediation_2026-08-23.md](AIC_LaneB_PreT32_Remediation_2026-08-23.md) — chủ sở hữu trạng thái vá và hợp đồng byte-equality 18 câu giao cho Làn A |
 | 2026-08-23 | [AIC_LaneB_PreT32_Review_Fixes_2026-08-23.md](AIC_LaneB_PreT32_Review_Fixes_2026-08-23.md) |

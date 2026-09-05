@@ -281,6 +281,33 @@ export interface AicFilmstripFrame {
   nominal_time: number;
   image_url: string;
   is_center: boolean;
+  decoder_ordinal: number;
+  serialized_frame_id: number;
+  provenance: VideoBackedProvenance;
+}
+
+export interface VideoBackedProvenance {
+  video_id?: string;
+  serialized_frame_id?: number;
+  decoder_ordinal?: number;
+  decoded_pts?: number;
+  decoded_pts_time?: number;
+  nominal_time?: number;
+  source_video?: string;
+  video_stable_identity?: string;
+  video_size_bytes?: number;
+  video_mtime_ns?: number;
+  decoder_backend?: string;
+  decoder_version?: string;
+  pixel_sha256?: string;
+  pixel_shape?: number[];
+  serialization_rule?: "DECODER_ORDINAL_N";
+  numbering_evidence_class?: "VIDEO_BACKED_N_OR_N_PLUS_1";
+  decoded_at?: string;
+  selected_at?: string;
+  selected_by?: string;
+  operator_action?: string;
+  parent_mapped_anchor?: { video_id: string; frame_id: number; rank: number };
 }
 
 /**
@@ -323,6 +350,8 @@ export interface OperatorSlot extends AicResultItem {
    * decoded provenance to the three moments nobody had looked at (F-PROV-002).
    */
   pickedFrameIds?: number[];
+  /** Server-authored after save; client hints are discarded and rebuilt. */
+  videoBackedProvenance?: VideoBackedProvenance;
   /**
    * What retrieval said, frozen at pin time and never written again.
    *

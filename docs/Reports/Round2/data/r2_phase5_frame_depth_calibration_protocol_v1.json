@@ -1,0 +1,67 @@
+{
+  "schema": "aic.r2.phase5_frame_depth_calibration_protocol.v1",
+  "evaluation_mode": "RETROSPECTIVE_SILVER_REFERENCE_FRAME_DEPTH_CALIBRATION",
+  "policies": [
+    {
+      "policy_id": "BASELINE_5X1",
+      "max_refinement_videos": 5,
+      "max_frames_per_clue": 1,
+      "shot_diverse": false
+    },
+    {
+      "policy_id": "CANDIDATE_5X3",
+      "max_refinement_videos": 5,
+      "max_frames_per_clue": 3,
+      "shot_diverse": false
+    }
+  ],
+  "only_policy_difference": "max_frames_per_clue",
+  "max_clues_per_video": 3,
+  "max_rows_scored": 9480,
+  "maximum_experimental_localizations_per_query": 45,
+  "query_scope": {
+    "r2_total_query_count": 30,
+    "phase5_applicable_query_count": 28,
+    "trake_excluded_query_ids": ["q8", "q21"]
+  },
+  "shared_evidence": {
+    "source_manifest": "docs/Reports/Round2/data/r2_retrospective_paired_phase5_closeout_manifest_v3.json",
+    "source_manifest_sha256": "bbe096ab73409fa6513bd6f9cf8be71cb1f4a1a57a305ee4067fa9aaa5805cd7",
+    "source_checkpoint_index": "runs/r2-retrospective-phase5-paired-closeout-28of28/neutral_checkpoint_index.json",
+    "source_checkpoint_index_sha256": "dd8ff2ecec2e416acee2ef78664711166bc345c0f30736464d5086ab4df5e885",
+    "boundary_manifest": "runs/r2-boundary-x3-diagnostics-official-v4/manifest.json",
+    "source_silver_fixture": "tests/fixtures/aic_r2_silver_gt_v1.jsonl",
+    "source_silver_fixture_sha256": "b8bfd97e9e90bd370fb71a1c8b207e131ccecbe1b017ae7f70b7366db12216cd",
+    "source_shot_rows_sha256": "0604b3bf5d414860688dbee7a6396eef850b9182e2048fc6090a45aa3fc74532"
+  },
+  "winner_rule": [
+    "exact frame presence and lower final rank",
+    "authoritative same-shot presence and lower best final rank",
+    "lower nearest same-video frame delta and then lower nearest rank"
+  ],
+  "severe_regression_rule": [
+    "exact frame present becomes absent",
+    "exact rank worsens by at least 10",
+    "Top5 exact becomes outside Top20",
+    "Top20 exact becomes outside Top50",
+    "Top50 exact becomes outside Top100",
+    "authoritative same-shot present becomes absent"
+  ],
+  "recommend_5x3_rule": {
+    "minimum_candidate_wins": 2,
+    "candidate_wins_must_exceed_baseline_wins": true,
+    "maximum_severe_regressions": 0,
+    "require_primary_aggregate_improvement": true,
+    "require_extra_retained_evidence_to_reach_final": true,
+    "require_historical_regression_green": true
+  },
+  "silver_reference": true,
+  "engineering_reference": true,
+  "official_gt": false,
+  "silver_reference_source": "ORIGINAL_14_8_SUBMISSION",
+  "claims_not_allowed": [
+    "official BTC accuracy",
+    "unseen-query generalization proof",
+    "automatic production promotion"
+  ]
+}

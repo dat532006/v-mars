@@ -1,0 +1,29 @@
+query_id,query_type,reference_video,baseline_exact_final_rank,candidate_exact_final_rank,baseline_nearest_delta,candidate_nearest_delta,baseline_same_shot_rank,candidate_same_shot_rank,baseline_retained_exact,candidate_retained_exact,baseline_x3_input_exact_rank,candidate_x3_input_exact_rank,winner,regression_severity,causal_note
+q1,KIS,L24_V035,92,94,0,0,17,24,False,False,21,21,BASELINE_WIN,NONE,5x3 regressed final ordering
+q2,KIS,L21_V013,,,60,60,28,38,False,False,,,BASELINE_WIN,NONE,5x3 regressed final ordering
+q3,KIS,L24_V044,,,38,38,,,False,False,,,BASELINE_WIN,NONE,5x3 regressed final ordering
+q4,KIS,L30_V072,100,95,0,0,1,1,False,True,2,2,CANDIDATE_WIN,NONE,5x3 retained new exact evidence; exact final slot has localization contribution; 5x3 improved final ordering
+q5,KIS,L21_V022,43,48,0,0,43,48,False,False,46,46,BASELINE_WIN,NONE,5x3 regressed final ordering
+q6,KIS,L22_V024,95,97,0,0,12,16,False,False,49,49,BASELINE_WIN,NONE,5x3 regressed final ordering
+q7,QA,L21_V009,1,1,0,0,1,1,True,True,1,1,TIE,NONE,exact final slot has localization contribution; final output tied
+q9,QA,L26_V161,,,145,121,1,1,False,False,,,CANDIDATE_WIN,NONE,5x3 improved final ordering
+q10,KIS,L26_V120,,,128,128,,,False,False,,,BASELINE_WIN,NONE,5x3 regressed final ordering
+q11,KIS,L26_V392,25,8,0,0,25,8,False,True,26,7,CANDIDATE_WIN,NONE,5x3 retained new exact evidence; 5x3 retained new same-shot evidence; exact final slot has localization contribution; 5x3 improved final ordering
+q12,QA,L26_V192,,,94,94,,,False,False,,,BASELINE_WIN,NONE,5x3 regressed final ordering
+q13,KIS,L26_V422,,,13,13,,,False,False,,,TIE,NONE,final output tied
+q14,KIS,L23_V010,2,2,0,0,2,2,False,False,1,1,TIE,NONE,final output tied
+q15,KIS,L26_V074,,,,,,,False,False,,,TIE,NONE,final output tied
+q16,KIS,L29_V014,59,63,0,0,59,63,False,False,63,63,BASELINE_WIN,NONE,5x3 regressed final ordering
+q17,KIS,L30_V026,,,40,40,56,63,False,False,,,BASELINE_WIN,NONE,5x3 regressed final ordering
+q18,KIS,L23_V017,,,32,32,15,17,False,False,,,BASELINE_WIN,NONE,5x3 regressed final ordering
+q19,QA,L30_V043,,,422,75,,,False,False,,,CANDIDATE_WIN,NONE,5x3 improved final ordering
+q20,KIS,L25_V060,97,98,0,0,27,29,False,False,83,83,BASELINE_WIN,NONE,5x3 regressed final ordering
+q22,KIS,L26_V470,,,237,237,,,False,False,,,BASELINE_WIN,NONE,5x3 regressed final ordering
+q23,QA,L25_V012,20,21,0,0,20,21,False,False,17,17,BASELINE_WIN,NONE,5x3 regressed final ordering
+q24,KIS,L23_V013,,,352,1471,83,,False,False,,,BASELINE_WIN,SEVERE,5x3 regressed final ordering
+q25,KIS,L25_V045,2,2,0,0,2,2,False,False,1,1,TIE,NONE,final output tied
+q26,KIS,L25_V062,96,97,0,0,4,4,False,False,8,8,BASELINE_WIN,NONE,5x3 regressed final ordering
+q27,QA,L24_V026,,,744,744,,,False,False,,,BASELINE_WIN,NONE,5x3 regressed final ordering
+q28,QA,L26_V450,3,1,0,0,3,1,False,True,1,1,CANDIDATE_WIN,NONE,5x3 retained new exact evidence; 5x3 retained new same-shot evidence; exact final slot has localization contribution; 5x3 improved final ordering
+q29,QA,L26_V439,,,25,25,35,45,False,False,,,BASELINE_WIN,NONE,5x3 regressed final ordering
+q30,QA,L26_V254,,,560,560,,,False,False,,,BASELINE_WIN,NONE,5x3 regressed final ordering

@@ -10,12 +10,20 @@
  */
 
 import aicApi, { AIC_API_BASE_URL } from "./api";
+import {
+  workspaceSearchPayload,
+  type WorkspaceSearchOptions,
+} from "./searchRequest";
 import type { OperatorSlot } from "./types";
 import type {
   ImportResponse,
+  KeyframeBrowserResponse,
   LedgerResponse,
+  TemporalNeighborsResponse,
   WorkspaceSummary,
   WorkspaceView,
+  SubmissionFramePolicy,
+  SubmissionPolicy,
 } from "./workspaceTypes";
 
 const BASE = "/api/aic";
@@ -41,6 +49,79 @@ export async function getWorkspace(
 ): Promise<WorkspaceView> {
   const { data } = await aicApi.get<WorkspaceView>(
     `${BASE}/workspace/${workspaceId}`,
+  );
+  return data;
+}
+
+export async function setFramePolicy(
+  workspaceId: string,
+  policy: SubmissionFramePolicy,
+  revision: number,
+  reason = "",
+): Promise<WorkspaceView> {
+  const { data } = await aicApi.post<WorkspaceView>(
+    `${BASE}/workspace/${workspaceId}/frame-policy`,
+    { policy, revision, reason },
+  );
+  return data;
+}
+
+export async function setSubmissionPolicy(
+  workspaceId: string,
+  policy: SubmissionPolicy,
+  revision: number,
+  reason = "",
+): Promise<WorkspaceView> {
+  const { data } = await aicApi.post<WorkspaceView>(
+    `${BASE}/workspace/${workspaceId}/submission-policy`,
+    { policy, revision, reason },
+  );
+  return data;
+}
+
+export async function setQuerySubmissionPolicy(
+  workspaceId: string,
+  queryId: string,
+  policy: SubmissionPolicy | null,
+  revision: number,
+  reason = "",
+): Promise<WorkspaceView> {
+  const { data } = await aicApi.post<WorkspaceView>(
+    `${BASE}/workspace/${workspaceId}/query/${encodeURIComponent(queryId)}/submission-policy`,
+    { policy, revision, reason },
+  );
+  return data;
+}
+
+export type SubmissionSelectionAction =
+  | "add"
+  | "remove"
+  | "move_up"
+  | "move_down"
+  | "move_first"
+  | "reorder"
+  | "restore_machine";
+
+export async function mutateSubmissionSelection(
+  workspaceId: string,
+  queryId: string,
+  args: {
+    action: SubmissionSelectionAction;
+    originalRank?: number;
+    orderedOriginalRanks?: number[];
+    reason?: string;
+    revision: number;
+  },
+): Promise<WorkspaceView> {
+  const { data } = await aicApi.post<WorkspaceView>(
+    `${BASE}/workspace/${workspaceId}/query/${encodeURIComponent(queryId)}/submission-selection`,
+    {
+      action: args.action,
+      original_rank: args.originalRank ?? null,
+      ordered_original_ranks: args.orderedOriginalRanks ?? [],
+      reason: args.reason ?? "",
+      revision: args.revision,
+    },
   );
   return data;
 }
@@ -155,30 +236,11 @@ export async function importQueries(
 export async function searchQuery(
   workspaceId: string,
   queryId: string,
-  advanced?: {
-    arms?: string[];
-    k?: number;
-    top?: number;
-    allowNmt?: boolean;
-    trakePriorWeight?: number;
-    trakeFusion?: "additive" | "rrf";
-    maxSlotsPerVideo?: number | null;
-  },
+  options?: WorkspaceSearchOptions,
 ): Promise<WorkspaceView> {
   const { data } = await aicApi.post<WorkspaceView>(
     `${BASE}/workspace/${workspaceId}/query/${encodeURIComponent(queryId)}/search`,
-    advanced
-      ? {
-          advanced: true,
-          arms: advanced.arms ?? [],
-          k: advanced.k ?? null,
-          top: advanced.top ?? null,
-          allow_nmt: advanced.allowNmt ?? false,
-          trake_prior_weight: advanced.trakePriorWeight ?? 0,
-          trake_fusion: advanced.trakeFusion ?? "additive",
-          max_slots_per_video: advanced.maxSlotsPerVideo ?? null,
-        }
-      : { advanced: false },
+    workspaceSearchPayload(options),
   );
   return data;
 }
@@ -204,6 +266,84 @@ export async function lockQuery(
       slots,
       debug_lock: options?.debugLock ?? false,
       reason: options?.reason ?? "",
+    },
+  );
+  return data;
+}
+
+/** Retry only Machine LOCK against the already persisted search result. */
+export async function retryStoredLock(
+  workspaceId: string,
+  queryId: string,
+): Promise<WorkspaceView> {
+  const { data } = await aicApi.post<WorkspaceView>(
+    `${BASE}/workspace/${workspaceId}/query/${encodeURIComponent(queryId)}/lock`,
+    {
+      slots: [],
+      use_stored_results: true,
+      reason: "retry Auto-LOCK without rerunning Search",
+    },
+  );
+  return data;
+}
+
+export async function temporalNeighbors(
+  videoId: string,
+  centerFrameIdx: number,
+  radius: 2 | 5 | 15,
+): Promise<TemporalNeighborsResponse> {
+  const { data } = await aicApi.get<TemporalNeighborsResponse>(
+    `${BASE}/temporal-neighbors/${encodeURIComponent(videoId)}`,
+    { params: { center_frame_idx: centerFrameIdx, radius } },
+  );
+  return data;
+}
+
+export async function browseKeyframes(args: {
+  videoId?: string;
+  videoQuery?: string;
+  keyframeN?: number | null;
+  frameIdx?: number | null;
+  ptsFrom?: number | null;
+  ptsTo?: number | null;
+  page?: number;
+  pageSize?: number;
+}): Promise<KeyframeBrowserResponse> {
+  const { data } = await aicApi.get<KeyframeBrowserResponse>(
+    `${BASE}/keyframes`,
+    {
+      params: {
+        video_id: args.videoId ?? "",
+        video_query: args.videoQuery ?? "",
+        keyframe_n: args.keyframeN ?? undefined,
+        frame_idx: args.frameIdx ?? undefined,
+        pts_from: args.ptsFrom ?? undefined,
+        pts_to: args.ptsTo ?? undefined,
+        page: args.page ?? 1,
+        page_size: args.pageSize ?? 24,
+      },
+    },
+  );
+  return data;
+}
+
+export async function importKeyframe(
+  workspaceId: string,
+  queryId: string,
+  args: {
+    videoId: string;
+    frameIdx: number;
+    destinationRank: number;
+    revision: number;
+  },
+): Promise<WorkspaceView> {
+  const { data } = await aicApi.post<WorkspaceView>(
+    `${BASE}/workspace/${workspaceId}/query/${encodeURIComponent(queryId)}/import-frame`,
+    {
+      video_id: args.videoId,
+      frame_idx: args.frameIdx,
+      destination_rank: args.destinationRank,
+      revision: args.revision,
     },
   );
   return data;
@@ -278,14 +418,27 @@ export async function confirmReview(
   return data;
 }
 
+export interface ReviewNotesArgs { source_note: string; ambiguity_flag: boolean; interpretation_note: string }
+export interface ManifestBindingArgs { round_id: string; manifest_path: string; manifest_sha256: string; expected_query_count: number; confirmed: true }
+
+export async function updateReviewNotes(workspaceId: string, queryId: string, notes: ReviewNotesArgs, revision: number): Promise<WorkspaceView> {
+  return (await aicApi.put<WorkspaceView>(`${BASE}/workspace/${workspaceId}/query/${encodeURIComponent(queryId)}/review-notes`, { ...notes, revision })).data;
+}
+
+export async function bindManifest(workspaceId: string, binding: ManifestBindingArgs, revision: number): Promise<WorkspaceView> {
+  return (await aicApi.post<WorkspaceView>(`${BASE}/workspace/${workspaceId}/manifest-binding`, { ...binding, revision })).data;
+}
+
 export async function setAnswer(
   workspaceId: string,
   queryId: string,
-  args: { answer?: string; confirm?: boolean; reason?: string },
+  args: { answer?: string; confirm?: boolean; reason?: string; revision?: number; expect_visual_sha256?: string },
 ): Promise<WorkspaceView> {
   const { data } = await aicApi.post<WorkspaceView>(
     `${BASE}/workspace/${workspaceId}/query/${encodeURIComponent(queryId)}/answer`,
     {
+      revision: args.revision,
+      expect_visual_sha256: args.expect_visual_sha256,
       answer: args.answer ?? null,
       confirm: args.confirm ?? false,
       reason: args.reason ?? "",
@@ -354,6 +507,8 @@ export async function packWorkspace(
     manifestPath?: string;
     requireComplete?: boolean;
     debugExport?: boolean;
+    packageMode?: "test" | "final";
+    attempt?: 1 | 2 | 3;
   },
 ): Promise<WorkspaceView> {
   const { data } = await aicApi.post<WorkspaceView>(
@@ -363,6 +518,8 @@ export async function packWorkspace(
       manifest_path: args.manifestPath ?? "",
       require_complete: args.requireComplete ?? true,
       debug_export: args.debugExport ?? false,
+      package_mode: args.packageMode,
+      attempt: args.attempt,
     },
   );
   return data;
@@ -381,9 +538,9 @@ export function apiErrorMessage(err: unknown): string {
   }
   if (isOffline(err)) {
     return (
-      `không gọi được backend tại ${AIC_API_BASE_URL} — thao tác vừa rồi ` +
-      `KHÔNG được lưu. Round Workspace trên đĩa vẫn nguyên vẹn; bật lại backend ` +
-      `rồi thử lại.`
+      `Không nhận được phản hồi từ backend tại ${AIC_API_BASE_URL}. ` +
+      `Chưa xác định thao tác đã được lưu hay chưa. Mở lại workspace từ ` +
+      `“Tất cả workspace” để đọc trạng thái server trước khi thử lại.`
     );
   }
   const message = (err as Error)?.message;
@@ -391,13 +548,11 @@ export function apiErrorMessage(err: unknown): string {
 }
 
 /**
- * True when the request never reached the server.
+ * True when no response was received; a write may already have reached the server.
  *
  * Worth telling apart from a refusal: a 409 means the server looked and said
- * no, and the screen should show what it said. A dead socket means nobody
- * looked, the operator's last action did not happen, and the console must stop
- * pretending otherwise — the raw "Network Error" axios puts in `message` says
- * neither.
+ * no, and the screen should show what it said. A dead socket leaves the write
+ * outcome uncertain: reload server state before retrying a mutation.
  */
 export function isOffline(err: unknown): boolean {
   const e = err as { response?: unknown; code?: string; message?: string };

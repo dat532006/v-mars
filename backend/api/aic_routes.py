@@ -38,7 +38,13 @@ from backend.aic.keyframes import (
 )
 from backend.aic.provenance import DECODE_LEDGER, FRAME_DECODED, FRAME_MAPPED
 from backend.aic.scoring import KISAnswer, QAAnswer, TrakeAnswer
-from backend.aic.service import AicSearchService, TranslationUnavailable, official_corpus_dir
+from backend.aic.service import (
+    AicSearchService,
+    TranslationUnavailable,
+    configured_default_arms,
+    configured_media_info_dir,
+    official_corpus_dir,
+)
 from backend.aic.snapshot import matches_identity, snapshot_id
 from backend.aic.submission import (
     export_answers_aic_official,
@@ -110,7 +116,10 @@ def get_service() -> AicSearchService:
     if _service is None:
         with _service_lock:
             if _service is None:
-                _service = AicSearchService()
+                _service = AicSearchService(
+                    arms=configured_default_arms(),
+                    media_dir=configured_media_info_dir(),
+                )
     return _service
 
 
@@ -121,9 +130,18 @@ def set_service(service: AicSearchService | None) -> None:
 
 
 @router.get("/health")
-async def aic_health() -> dict:
-    """Liveness only — does not touch models, so it stays fast during a load."""
-    return {"success": True, "service": "aic-operator", "version": "1.0"}
+def aic_health() -> dict:
+    """Liveness plus cached contest readiness, checked without loading models."""
+    from backend.aic.corpus_health import official_corpus_health
+
+    corpus = official_corpus_health()
+    return {
+        "success": corpus["status"] == "READY",
+        "service": "aic-operator",
+        "version": "1.0",
+        "official_corpus": corpus,
+        "OFFICIAL_CORPUS": corpus["status"],
+    }
 
 
 @router.get("/status")
@@ -164,7 +182,7 @@ async def aic_config() -> AicConfigResponse:
 
 @router.post("/warmup")
 def aic_warmup(arms: list[str] | None = None) -> dict:
-    """Force the towers/corpora to load now instead of on the first query.
+    """Force visual towers/corpora and OCR to load before the first query.
 
     Plain ``def``, so Starlette runs it in the threadpool. As ``async def`` this
     held the event loop for the whole ~30 s so400m load, during which
@@ -528,6 +546,7 @@ def aic_search(request: AicSearchRequest) -> AicSearchResponse:
         warnings=outcome.warnings,
         ocr_provenance=outcome.ocr_provenance,
         search_v2=outcome.search_v2,
+        search_v2_phase3=outcome.search_v2_phase3,
     )
 
 
@@ -889,12 +908,26 @@ def _frame_provenance_verdict(
 
 @router.post("/export", response_model=AicExportResponse)
 def aic_export(request: AicExportRequest) -> AicExportResponse:
+    return export_with_authority(request)
+
+
+def export_with_authority(
+    request: AicExportRequest,
+    *,
+    authority: official.OfficialConfig | None = None,
+    btc_query_files: str | None = None,
+    manifest_filenames: dict[str, str] | None = None,
+) -> AicExportResponse:
     """Reviewed UI order → internal ranked CSV → official ZIP → validator.
 
     The UI never builds submission bytes itself. It hands over an ordered list;
     this route runs the same ``export_answers_aic_official`` + official
     validator the CLI runs, then applies the coverage gate the validator lacks.
     """
+    official_manifest = authority.manifest_path if authority else _official_manifest_path()
+    expected_query_count = authority.expected_queries if authority else EXPECTED_QUERY_COUNT
+    official_sha256_pin = authority.sha256_pin if authority else OFFICIAL_MANIFEST_SHA256_PIN
+    query_files_dir = BTC_QUERY_FILES_DIR if btc_query_files is None else btc_query_files
     # Import here: validate_submission lives in scripts/ and pulls the corpus
     # module, which is pointless work for every other route.
     import sys
@@ -914,6 +947,11 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
     # behind: a half-written runs/ui_export_* is exactly the kind of artifact
     # someone uploads at 2 a.m. because it looked like the newest one.
     manifest_path = _resolve_manifest(request.manifest_path) if request.manifest_path else None
+    if request.test_package and (not request.debug_export or request.require_complete):
+        raise HTTPException(
+            status_code=422,
+            detail="test_package requires debug_export=true and require_complete=false",
+        )
     if request.require_complete and manifest_path is None:
         # R3-01: the coverage gate is computed against the manifest, so with no
         # manifest `missing` is empty for arithmetic reasons and `coverage_ok`
@@ -965,9 +1003,9 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
     manifest_is_official = official.is_official_manifest(
         manifest_path,
         len(manifest_specs),
-        official_path=_official_manifest_path(),
-        expected_queries=EXPECTED_QUERY_COUNT,
-        sha256_pin=OFFICIAL_MANIFEST_SHA256_PIN,
+        official_path=official_manifest.resolve(),
+        expected_queries=expected_query_count,
+        sha256_pin=official_sha256_pin,
         manifest_sha256=manifest_sha,
     )
     if not manifest_is_official and not request.debug_export:
@@ -978,7 +1016,7 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
             status_code=422,
             detail=(
                 f"this pack is not being judged against the official manifest "
-                f"({OFFICIAL_MANIFEST.as_posix()}, {EXPECTED_QUERY_COUNT} queries): "
+                f"({official_manifest.as_posix()}, {expected_query_count} queries): "
                 f"got {manifest_path.as_posix() if manifest_path else '<none>'} with "
                 f"{len(manifest_specs)} queries. Coverage against a smaller manifest is "
                 f"not coverage — a one-query pack covers a one-query manifest completely. "
@@ -1090,15 +1128,28 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
     #
     # `refused` is reported back rather than dropped: an operator whose pick
     # silently failed to count would learn about it from a rejected submission.
-    claimed = {
+    all_claimed = {
         (a.video_id, frame_id)
         for entry in request.queries
         for a in entry.answers
         for frame_id in a.claimed_decoded_frames
     }
+    claimed = {
+        (a.video_id, frame_id)
+        for entry in request.queries
+        if request.submission_frame_policy == "VALIDATED_INTERMEDIATE_KIS_QA"
+        and entry.type in {"kis", "qa"}
+        for a in entry.answers
+        for frame_id in a.claimed_decoded_frames
+    }
     attested = {pair for pair in claimed if DECODE_LEDGER.was_decoded(*pair)}
-    refused = sorted(claimed - attested)
+    # Includes policy refusals (SAFE or TRAKE) as well as forged/stale ledger
+    # claims, so none can disappear into an apparently clean manifest.
+    refused = sorted(all_claimed - attested)
     decoded_frames = sorted(attested)
+    decoded_frame_metadata = [
+        DECODE_LEDGER.metadata(video_id, frame_id) or {} for video_id, frame_id in decoded_frames
+    ]
     if refused:
         logger.warning(
             "AIC export: %d claimed decoded frame(s) are not in this server's decode "
@@ -1116,17 +1167,31 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
     # parse (scripts/aic_pack_submission.py wires the two the same way).
     filenames: dict[str, str] | None = None
     btc_names: dict[str, str] | None = None
-    if BTC_QUERY_FILES_DIR:
+    if manifest_filenames:
+        filenames = {qid: manifest_filenames[qid] for qid in query_types}
+        btc_names = {
+            name: name.removesuffix(".csv") + ".txt" for name in manifest_filenames.values()
+        }
+    elif query_files_dir:
         from scripts.aic_pack_submission import btc_filenames
 
         try:
-            btc_names = load_btc_query_files(BTC_QUERY_FILES_DIR)
-            filenames = btc_filenames(BTC_QUERY_FILES_DIR, query_types)
+            btc_names = load_btc_query_files(query_files_dir)
+            filenames = btc_filenames(
+                query_files_dir,
+                query_types,
+                allow_partial=request.debug_export and not request.require_complete,
+            )
         except ValueError as exc:
             raise HTTPException(
                 status_code=422,
-                detail=f"AIC_BTC_QUERY_FILES={BTC_QUERY_FILES_DIR!r}: {exc}",
+                detail=f"AIC_BTC_QUERY_FILES={query_files_dir!r}: {exc}",
             ) from exc
+    elif request.test_package:
+        # These are explicitly diagnostic names, not an assertion that BTC
+        # accepts them. AicExportQuery already validates safe path components;
+        # the unchanged validators still report missing/wrong round authority.
+        filenames = {query_id: f"{query_id}.csv" for query_id in query_types}
     else:
         # No BTC-shipped names configured: every id must resolve through the
         # guessed query-<N>-<type> pattern. SAFE_QUERY_ID_RE (the edge check
@@ -1256,8 +1321,8 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
         if not manifest_is_official:
             reasons.append(
                 f"manifest is not the official one (got {manifest_path or '(none)'} with "
-                f"{len(manifest_specs)} queries; expected {OFFICIAL_MANIFEST.as_posix()} "
-                f"with {EXPECTED_QUERY_COUNT})"
+                f"{len(manifest_specs)} queries; expected {official_manifest.as_posix()} "
+                f"with {expected_query_count})"
             )
         if missing:
             reasons.append(f"{len(missing)} manifest query(ies) have no answers: {missing[:5]}")
@@ -1273,8 +1338,8 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
         (out_dir / official.SENTINEL_NAME).write_text(
             official.sentinel_text(
                 reasons,
-                official_path=OFFICIAL_MANIFEST,
-                expected_queries=EXPECTED_QUERY_COUNT,
+                official_path=official_manifest,
+                expected_queries=expected_query_count,
             ),
             encoding="utf-8",
         )
@@ -1305,11 +1370,13 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
                 "manifest_sha256": manifest_sha,
                 "manifest_queries": len(manifest_specs),
                 "manifest_is_official": manifest_is_official,
-                "expected_queries": EXPECTED_QUERY_COUNT,
-                "official_manifest": OFFICIAL_MANIFEST.as_posix(),
+                "expected_queries": expected_query_count,
+                "official_manifest": official_manifest.as_posix(),
                 "debug_export": request.debug_export,
                 "missing_queries": missing,
                 "require_complete": request.require_complete,
+                "submission_frame_policy": request.submission_frame_policy,
+                "experimental_frame_serialization_rule": "DECODER_ORDINAL_N",
                 "validator": verdict,
                 "ranked_validator": ranked,
                 # A4: pass this to validate_submission.py --decoded-frames-log
@@ -1319,6 +1386,7 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
                 # rather than having to notice a second file exists.
                 "decoded_frames_log": decoded_frames_log.name,
                 "decoded_frames_count": len(decoded_frames),
+                "decoded_frame_metadata": decoded_frame_metadata,
                 # F-PROV-002: claimed-but-not-attested picks. An operator whose
                 # pick did not count needs to read that here, not infer it from
                 # a rejected submission.
@@ -1354,7 +1422,7 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
         manifest_queries=len(manifest_specs),
         manifest_sha256=manifest_sha,
         manifest_is_official=manifest_is_official,
-        expected_queries=EXPECTED_QUERY_COUNT,
+        expected_queries=expected_query_count,
         debug_export=request.debug_export,
         missing_queries=missing,
         validator_valid=bool(verdict.get("valid")),

@@ -22,9 +22,11 @@ Two layers live here:
 from __future__ import annotations
 
 import csv
+import logging
 import os
 import threading
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -51,6 +53,7 @@ from backend.aic.encoder import (
     SiglipTextEncoder,
     make_text_encoder,
 )
+from backend.aic.frame_identity import AuthoritativeFrameResolver
 from backend.aic.fusion import DEFAULT_RRF_K, DEFAULT_TOP, FusedItem, rrf_detailed
 from backend.aic.keyframes import btc_keyframe_path, keyframe_url, keyframes_root
 from backend.aic.media_info import DEFAULT_MEDIA_INFO_DIR, MediaInfoStore
@@ -81,6 +84,12 @@ from backend.aic.retrieval import (
     retrieve_candidates,
 )
 from backend.aic.scoring import KISAnswer, QAAnswer
+from backend.aic.search_v2.interfaces import (
+    RAW_AUTHORITATIVE_STATUSES,
+    InterfaceLockError,
+    RetrievalBundleV1,
+    build_retrieval_bundle_v1,
+)
 
 CANDIDATE_POOL_SIZE = 3000  # generous recall pool fed into the slot builder (H4)
 DEFAULT_REVIEW_TOP = 30
@@ -601,6 +610,39 @@ DEFAULT_ARMS: tuple[ArmSpec, ...] = (
     ),
 )
 
+AIC_ARM_CORPUS_ROOT_ENV = {
+    "arm1": "AIC_ARM1_CORPUS_ROOT",
+    "arm2": "AIC_ARM2_CORPUS_ROOT",
+    "arm3": "AIC_ARM3_CORPUS_ROOT",
+}
+AIC_ARM1_OBJECTS_INDEX_ENV = "AIC_ARM1_OBJECTS_INDEX"
+AIC_MEDIA_INFO_ROOT_ENV = "AIC_MEDIA_INFO_ROOT"
+
+
+def configured_default_arms(environment: Mapping[str, str] | None = None) -> tuple[ArmSpec, ...]:
+    """Apply explicit runtime data-root overrides without changing defaults."""
+
+    values = os.environ if environment is None else environment
+    configured: list[ArmSpec] = []
+    for arm in DEFAULT_ARMS:
+        corpus_root = values.get(AIC_ARM_CORPUS_ROOT_ENV[arm.name], "").strip()
+        changes = {"corpus_dir": corpus_root} if corpus_root else {}
+        if arm.name == "arm1":
+            objects_index = values.get(AIC_ARM1_OBJECTS_INDEX_ENV, "").strip()
+            if not objects_index and corpus_root:
+                objects_index = str(Path(corpus_root) / "objects.jsonl")
+            if objects_index:
+                changes["objects_index"] = objects_index
+        configured.append(replace(arm, **changes) if changes else arm)
+    return tuple(configured)
+
+
+def configured_media_info_dir(environment: Mapping[str, str] | None = None) -> str:
+    """Return the explicit media-info root, or the unchanged repository default."""
+
+    values = os.environ if environment is None else environment
+    return values.get(AIC_MEDIA_INFO_ROOT_ENV, "").strip() or str(DEFAULT_MEDIA_INFO_DIR)
+
 
 #: Arm that ``trake_search`` runs when the caller names none.
 #:
@@ -662,6 +704,7 @@ class SearchOutcome:
     ocr_evidence: dict[tuple[str, int], dict] = field(default_factory=dict)
     supplemental_degraded: bool = False
     search_v2: dict | None = None
+    search_v2_phase3: dict | None = None
 
     @property
     def arms_ok(self) -> list[str]:
@@ -680,6 +723,16 @@ class SearchOutcome:
         looks exactly like a good run.
         """
         return bool(self.arms_failed) or self.supplemental_degraded
+
+
+@dataclass(frozen=True)
+class SearchV2SidecarOutcome:
+    """Internal Phase 3 seam over one approved Phase 2B sidecar execution."""
+
+    record: dict
+    bundle: RetrievalBundleV1 | None
+    clue_text_by_id: dict[str, str] = field(default_factory=dict)
+    resolver: object | None = None
 
 
 @dataclass
@@ -771,6 +824,7 @@ class AicSearchService:
         self._spans: dict[str, NeighborSpans] = {}
         self._video_rows: dict[str, dict[str, list]] = {}
         self._frame_rows: dict[str, dict[tuple[str, int], object]] = {}
+        self._frame_resolvers: dict[str, AuthoritativeFrameResolver] = {}
         self._objects: dict[str, ObjectIndex] = {}
         # OCR stays opt-in at the request boundary.  The configuration can be
         # swept in tests/benchmarks without changing DEFAULT_ARMS or loading
@@ -886,6 +940,15 @@ class AicSearchService:
         self.corpus(corpus_dir)
         return self._video_rows[corpus_dir]
 
+    def frame_resolver(self, corpus_dir: str) -> AuthoritativeFrameResolver:
+        """Authoritative ``(video_id, n)`` resolver cached with one corpus."""
+        with self._load_lock:
+            if corpus_dir not in self._frame_resolvers:
+                self._frame_resolvers[corpus_dir] = AuthoritativeFrameResolver(
+                    self.corpus(corpus_dir).rows
+                )
+            return self._frame_resolvers[corpus_dir]
+
     def frame_row(self, corpus_dir: str, video_id: str, frame_idx: int):
         """The corpus row for an exact ``(video_id, frame_idx)``, or ``None``."""
         self.corpus(corpus_dir)
@@ -938,11 +1001,12 @@ class AicSearchService:
         return self._encoder_locks[(arm.encoder, arm.corpus_dir)]
 
     def warmup(self, arm_names: list[str] | None = None) -> dict[str, str]:
-        """Eagerly load everything the named arms need; return per-arm errors.
+        """Eagerly load visual arms and the OCR index; return resource errors.
 
         Called at API startup so the first operator query does not pay the
-        ~29.7 s so400m load. Failures are recorded, not raised: one broken arm
-        must not stop the other two from serving.
+        ~29.7 s so400m load or OCR artifact/index construction. Failures are
+        recorded, not raised: one broken resource must not stop the others from
+        loading, and readiness callers receive every failure explicitly.
         """
         errors: dict[str, str] = {}
         names = arm_names if arm_names is not None else list(self.arms)
@@ -964,6 +1028,13 @@ class AicSearchService:
                     encoder.encode_one("warmup")
             except Exception as exc:  # noqa: BLE001 - reported, never swallowed
                 errors[name] = f"{type(exc).__name__}: {exc}"
+        try:
+            # The real Search V2 OCR channel calls this same cached loader.
+            # OcrIndex.load validates the sealed artifact, resolves official
+            # identities, and constructs BM25, so no hidden query is needed.
+            self.ocr_index()
+        except Exception as exc:  # noqa: BLE001 - reported, never swallowed
+            errors["ocr"] = f"{type(exc).__name__}: {exc}"
         self.load_errors = errors
         return errors
 
@@ -1030,6 +1101,7 @@ class AicSearchService:
             "ocr": {
                 "opt_in": True,
                 "loaded": self._ocr_index is not None,
+                "load_error": self.load_errors.get("ocr", ""),
                 "artifact_path": self.ocr_artifact_path,
                 "target_arm": self.ocr_config.target_arm,
                 "score_config": self.ocr_config.score_config,
@@ -1302,6 +1374,25 @@ class AicSearchService:
         source_text_sha256: str | None = None,
         embedding_cache: RequestEmbeddingCache | None = None,
     ) -> dict:
+        """Keep the approved public sidecar signature and record behavior unchanged."""
+
+        return self._search_v2_sidecar_outcome(
+            query_id=query_id,
+            query_type=query_type,
+            source_text=source_text,
+            source_text_sha256=source_text_sha256,
+            embedding_cache=embedding_cache,
+        ).record
+
+    def _search_v2_sidecar_outcome(
+        self,
+        *,
+        query_id: str,
+        query_type: str,
+        source_text: str,
+        source_text_sha256: str | None = None,
+        embedding_cache: RequestEmbeddingCache | None = None,
+    ) -> SearchV2SidecarOutcome:
         """Build and execute the experimental sidecar after one legacy baseline.
 
         ``embedding_cache`` is the caller's request-local cache when the legacy
@@ -1341,6 +1432,9 @@ class AicSearchService:
             query_type=query_type,
             source_text=source_text,
         )
+        clue_text_by_id = {
+            clue.clue_id: clue.clue_text for clue in pipeline.source_plan.semantic_clues
+        }
         try:
             with self._load_lock:
                 if self._search_v2_resolver is None:
@@ -1351,10 +1445,14 @@ class AicSearchService:
                     )
                 resolver = self._search_v2_resolver
         except PerClueEnglishAuthorityError:
-            return self._search_v2_failure_record(
-                pipeline,
-                status=STATUS_AUTHORITY_FAILURE,
-                reason=AUTHORITY_BINDING_FAILURE,
+            return SearchV2SidecarOutcome(
+                record=self._search_v2_failure_record(
+                    pipeline,
+                    status=STATUS_AUTHORITY_FAILURE,
+                    reason=AUTHORITY_BINDING_FAILURE,
+                ),
+                bundle=None,
+                clue_text_by_id=clue_text_by_id,
             )
         try:
             require_current_year_source_identity(
@@ -1364,29 +1462,61 @@ class AicSearchService:
                 source_sha256=pipeline.source_plan.base_plan.source_sha256,
             )
         except PerClueEnglishSourceIdentityMismatch:
-            return self._search_v2_failure_record(
-                pipeline,
-                status=STATUS_AUTHORITY_FAILURE,
-                reason=CANONICAL_SOURCE_IDENTITY_MISMATCH,
+            return SearchV2SidecarOutcome(
+                record=self._search_v2_failure_record(
+                    pipeline,
+                    status=STATUS_AUTHORITY_FAILURE,
+                    reason=CANONICAL_SOURCE_IDENTITY_MISMATCH,
+                ),
+                bundle=None,
+                clue_text_by_id=clue_text_by_id,
+                resolver=resolver,
             )
         try:
 
             def visual_runner(request):
                 return self._search_v2_visual_channel(request, embedding_cache=embedding_cache)
 
-            return execute_search_v2_runtime(
+            result = execute_search_v2_runtime(
                 query_id=query_id,
                 pipeline=pipeline,
                 resolver=resolver,
                 visual_runner=visual_runner,
                 ocr_runner=self._search_v2_ocr_channel,
                 raw_baseline_invocation_count=1,
-            ).to_record()
+            )
+            record = result.to_record()
+            if result.status in RAW_AUTHORITATIVE_STATUSES:
+                return SearchV2SidecarOutcome(
+                    record=record,
+                    bundle=None,
+                    clue_text_by_id=clue_text_by_id,
+                    resolver=resolver,
+                )
+            try:
+                bundle = build_retrieval_bundle_v1(pipeline=pipeline, result=result)
+            except InterfaceLockError:
+                logging.getLogger(__name__).warning(
+                    "Search V2 retrieval bundle failed Interface Lock validation",
+                    exc_info=True,
+                )
+                bundle = None
+            return SearchV2SidecarOutcome(
+                record=record,
+                bundle=bundle,
+                clue_text_by_id=clue_text_by_id,
+                resolver=resolver,
+            )
         except Exception:
-            return self._search_v2_failure_record(
-                pipeline,
-                status=STATUS_REFUSED,
-                reason=CHANNEL_FAILURE,
+            return SearchV2SidecarOutcome(
+                record=self._search_v2_failure_record(
+                    pipeline,
+                    status=STATUS_REFUSED,
+                    reason=CHANNEL_FAILURE,
+                ),
+                bundle=None,
+                clue_text_by_id=clue_text_by_id,
+                resolver=resolver,
             )
 
     def search(
@@ -1558,17 +1688,48 @@ class AicSearchService:
             ocr_evidence.update(result.ocr_evidence)
 
         search_v2 = None
+        search_v2_phase3 = None
         if enable_search_v2:
             search_v2_source_text = (
                 semantic_source_text if semantic_source_text is not None else legacy_source_text
             )
-            search_v2 = self.search_v2_sidecar(
+            sidecar_outcome = self._search_v2_sidecar_outcome(
                 query_id=query_id,
                 query_type=query_type,
                 source_text=search_v2_source_text,
                 source_text_sha256=semantic_source_sha256,
                 embedding_cache=embedding_cache,
             )
+            search_v2 = sidecar_outcome.record
+            if sidecar_outcome.bundle is not None and sidecar_outcome.resolver is not None:
+                try:
+                    from backend.aic.search_v2.localization import (
+                        phase3_plus_record,
+                        run_phase3_plus_contest_cut,
+                    )
+
+                    phase5_arm_name = "arm2" if "arm2" in self.arms else next(iter(self.arms))
+                    phase5_arm = self.arms[phase5_arm_name]
+                    phase3_plus = run_phase3_plus_contest_cut(
+                        self,
+                        source=sidecar_outcome.bundle,
+                        clue_text_by_id=sidecar_outcome.clue_text_by_id,
+                        resolver=sidecar_outcome.resolver,
+                        legacy_fused=fused,
+                        frame_resolver=self.frame_resolver(phase5_arm.corpus_dir),
+                        shot_map=self.shot_map(phase5_arm.corpus_dir),
+                        embedding_cache=embedding_cache,
+                        arm_name=phase5_arm_name,
+                    )
+                    search_v2_phase3 = phase3_plus_record(phase3_plus)
+                except Exception:
+                    logging.getLogger(__name__).warning(
+                        "Search V2 Phase 3+ contest cut failed; legacy result remains authoritative",
+                        exc_info=True,
+                    )
+                    warnings.append(
+                        "Search V2 Phase 3+ unavailable — legacy result remains authoritative"
+                    )
 
         return SearchOutcome(
             query_id=query_id,
@@ -1585,6 +1746,7 @@ class AicSearchService:
             ocr_evidence=ocr_evidence,
             supplemental_degraded=supplemental_degraded,
             search_v2=search_v2,
+            search_v2_phase3=search_v2_phase3,
         )
 
     def trake_search(
@@ -1730,6 +1892,7 @@ class AicSearchService:
         query_id: str = "q_ui",
         chunking_override: str | None = None,
         allow_nmt: bool = False,
+        embedding_cache: RequestEmbeddingCache | None = None,
     ) -> WithinVideoOutcome:
         """Score **all** official mapped keyframes of ``video_id`` semantically.
 
@@ -1791,7 +1954,15 @@ class AicSearchService:
             warnings.append(warning)
 
         with self._encoder_lock(arm):
-            vectors = encode_chunked_query(encoder, vector_text, mode=mode)
+            if embedding_cache is None:
+                vectors = encode_chunked_query(encoder, vector_text, mode=mode)
+            else:
+                vectors = embedding_cache.encode_chunked_query(
+                    encoder,
+                    vector_text,
+                    mode=mode,
+                    encode=encode_chunked_query,
+                )
         row_indexes = np.asarray([row.row for row in rows], dtype=np.int64)
         video_features = corpus.features[row_indexes]
         if isinstance(vectors, np.ndarray):

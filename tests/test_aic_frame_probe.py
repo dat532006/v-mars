@@ -123,6 +123,27 @@ def test_video_file_rejects_ids_that_are_not_video_ids(tmp_path: Path, bad: str)
     assert video_file(bad, tmp_path) is None
 
 
+@pytest.mark.parametrize("escape_kind", ["directory", "file"])
+def test_video_file_rejects_symlink_escape(tmp_path: Path, escape_kind: str) -> None:
+    root = tmp_path / "authorized"
+    root.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    secret = make_video(outside / "L21_V001.mp4")
+    try:
+        if escape_kind == "directory":
+            (root / "Videos_L21_a").symlink_to(outside, target_is_directory=True)
+        else:
+            nested = root / "Videos_L21_a" / "video" / "extra"
+            nested.mkdir(parents=True)
+            (nested / "L21_V001.mp4").symlink_to(secret)
+    except OSError as exc:
+        pytest.skip(f"host cannot create symbolic links: {exc}")
+
+    assert video_file("L21_V001", root) is None
+    assert "L21_V001" not in index_videos(root)
+
+
 def test_index_videos_walks_once_for_every_layout(tmp_path: Path) -> None:
     """The bulk lookup the env gate uses instead of one rglob per id."""
     root = tmp_path / "videos"

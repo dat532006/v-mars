@@ -34,6 +34,7 @@ export type ApprovalSource =
   | "group_reassignment"
   | "decoded_manual"
   | "manual_injection"
+  | "manual_keyframe_import"
   | "within_video_search";
 
 export const APPROVAL_SOURCES: ApprovalSource[] = [
@@ -42,12 +43,16 @@ export const APPROVAL_SOURCES: ApprovalSource[] = [
   "group_reassignment",
   "decoded_manual",
   "manual_injection",
+  "manual_keyframe_import",
   "within_video_search",
 ];
 
 /** The engine's answer for one slot, frozen at pin time. */
 export interface MachineFrame {
   videoId?: string;
+  title?: string;
+  youtubeUrl?: string;
+  thumbnailUrl?: string;
   frameId: number;
   frameIds: number[];
   n: number | null;
@@ -121,6 +126,9 @@ export function loadMachineSlots(results: AicResultItem[]): OperatorSlot[] {
     removed: false,
     machine: {
       videoId: r.video_id,
+      title: r.title,
+      youtubeUrl: r.youtube_url,
+      thumbnailUrl: r.thumbnail_url,
       frameId: r.frame_id,
       frameIds: [...r.frame_ids],
       n: r.n,
@@ -201,15 +209,25 @@ function withApproval(
 ): OperatorSlot {
   const approved = frameId;
   const active = approved ?? machine.frameId;
-  const isMachine = active === machine.frameId;
+  const activeVideo = approved == null ? (machine.videoId ?? slot.video_id) : (videoId ?? machine.videoId ?? slot.video_id);
+  const isMachine = active === machine.frameId && activeVideo === (machine.videoId ?? slot.video_id);
   const frameIds =
     machine.frameIds.length > 1
       ? [active, ...machine.frameIds.slice(1)]
       : [active];
   return {
     ...slot,
+    pickedFrame: source === "decoded_manual" ? slot.pickedFrame : undefined,
+    pickedFrameIds:
+      source === "decoded_manual" ? slot.pickedFrameIds : undefined,
+    videoBackedProvenance:
+      source === "decoded_manual" ? slot.videoBackedProvenance : undefined,
+    video_id: activeVideo,
+    title: isMachine ? (machine.title ?? (activeVideo === slot.video_id ? slot.title : "")) : (activeVideo === slot.video_id ? slot.title : ""),
+    youtube_url: isMachine ? (machine.youtubeUrl ?? "") : (activeVideo === slot.video_id ? slot.youtube_url : ""),
+    thumbnail_url: isMachine ? (machine.thumbnailUrl ?? "") : (activeVideo === slot.video_id ? slot.thumbnail_url : ""),
     approvedFrameId: approved,
-    approvedVideoId: approved == null ? null : (videoId ?? machine.videoId),
+    approvedVideoId: approved == null ? null : activeVideo,
     approvalSource: approved == null ? null : source,
     frame_id: active,
     frame_ids: frameIds,
@@ -295,7 +313,7 @@ export function approveDecodedFrame(
 ): OperatorSlot[] {
   if (!Number.isInteger(frameId) || frameId < 0) return slots;
   return replace(slots, index, (slot, machine) =>
-    withApproval(slot, machine, frameId, "decoded_manual"),
+    withApproval(slot, machine, frameId, "decoded_manual", undefined, exportVideoId(slot)),
   );
 }
 
@@ -306,7 +324,10 @@ export function approveMappedFrame(
   videoId: string,
   frameId: number,
   meta: FrameMeta,
-  source: "manual_injection" | "within_video_search",
+  source:
+    | "manual_injection"
+    | "manual_keyframe_import"
+    | "within_video_search",
 ): OperatorSlot[] {
   if (!videoId || !Number.isInteger(frameId) || frameId < 0) return slots;
   return replace(slots, index, (slot, machine) =>
@@ -362,6 +383,7 @@ export function approvalCounts(slots: OperatorSlot[]): {
     group_reassignment: 0,
     decoded_manual: 0,
     manual_injection: 0,
+    manual_keyframe_import: 0,
     within_video_search: 0,
   };
   let approved = 0;

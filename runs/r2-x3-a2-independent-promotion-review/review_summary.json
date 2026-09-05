@@ -1,0 +1,70 @@
+{
+  "schema": "aic.r2.x3_a2_independent_promotion_review.v1",
+  "review_date": "2026-09-03",
+  "review_type": "INDEPENDENT_PROCESS_PROMOTION_REVIEW",
+  "external_independent_r2_set_available": false,
+  "start_branch": "phase2-plus",
+  "start_head": "284f719cd18bc6c141a94df60821f84ddd9dbef7",
+  "review_branch": "codex/x3-a2-promotion-review-20260903",
+  "current_phase5_policy": "5x1",
+  "current_production_x3": "A0_CURRENT_X3",
+  "a2_policy": "BEST_SOURCE_PREFIX_PROTECTION_K10",
+  "integrity": {
+    "protocol_sha256": "09bf726689768119ca87563c55012c0dc911e3df5dad0362802473420221376b",
+    "a2_policy_sha256": "a1df4c495c6ac7ce156e4c33f56e1624520d89181e3af55fb35ab1062931aae7",
+    "experiment_module_sha256": "76d900b676509053c412eec43c469964ddc48e1515f7f14a71864c8e13cc724a",
+    "checkpoint_index_sha256": "dd8ff2ecec2e416acee2ef78664711166bc345c0f30736464d5086ab4df5e885",
+    "silver_fixture_sha256": "b8bfd97e9e90bd370fb71a1c8b207e131ccecbe1b017ae7f70b7366db12216cd",
+    "source_shot_rows_sha256": "0604b3bf5d414860688dbee7a6396eef850b9182e2048fc6090a45aa3fc74532",
+    "stage_ledger_sha256": "f43b52d10ab595e6de81aefb12061902835e239fe29f68ad9729bfb4d46e540b",
+    "replay_summary_sha256": "1f945f179b5ec1c088970a5b2ad5aea9ab1e8295ac91154a4b278e14227899c0",
+    "paired_result_sha256": "1fb7ef9b2d17eb5ee3440be38aadfeae33ec9d22a602a94882a3fa06c0a062a3",
+    "paired_query_table_sha256": "07ea18aa9f7aee6044ef2fd4801a08b8e403129a4c6c5c854ce2df9fce27b912",
+    "all_28_checkpoint_file_hashes_match": true,
+    "all_15_checkpoint_engine_hashes_match": true,
+    "source_engine_note": "The source checkpoint binds a two-line pre-existing TRAKE-only service.py edit. Exact bytes remain in the protected primary checkout; 14 other engine files match isolated HEAD. The edit is outside the KIS/QA X3 replay path."
+  },
+  "replay": {
+    "a0_review_replay_matches_frozen_a0": true,
+    "a2_review_replay_byte_identical": true,
+    "a2_review_replay_matches_original_study": true,
+    "all_a0_per_query_hashes_match_both_runs": true,
+    "all_a2_per_query_hashes_match_both_runs": true,
+    "retrieval_or_model_calls": 0,
+    "final_membership_changed": 0
+  },
+  "metrics": {
+    "a0": {"top1": 1, "top5": 4, "top20": 5, "top50": 7, "top100": 13, "same_shot_hit": 19, "median_same_shot_rank": 17, "median_delta": 13, "p90_delta": 422},
+    "a2": {"top1": 1, "top5": 5, "top20": 6, "top50": 9, "top100": 13, "same_shot_hit": 19, "median_same_shot_rank": 19, "median_delta": 13, "p90_delta": 422},
+    "paired": {"a2_wins": 3, "a0_wins": 7, "ties": 18, "severe_regressions": 0},
+    "le10_a0": {"case_count": 433, "mean_demotion": 6.561200923787529, "median": 3, "p90": 8, "demotion_ge10": 22, "outside_top20": 18, "outside_top50": 18, "outside_top100": 0},
+    "le10_a2": {"case_count": 433, "mean_demotion": 3.415704387990762, "median": 3, "p90": 7, "demotion_ge10": 2, "outside_top20": 0, "outside_top50": 0, "outside_top100": 0}
+  },
+  "anchors": {
+    "q4": {"best_source_rank": 2, "dedup_rank": 6, "rrf_rank": 4, "a0_final_rank": 100, "a2_protected": true, "a2_final_rank": 3},
+    "q26": {"best_source_rank": 8, "dedup_rank": 13, "rrf_rank": 13, "a0_final_rank": 96, "a2_protected": true, "a2_final_rank": 13}
+  },
+  "structure": {
+    "raw_occurrences": 3000,
+    "unique_candidates": 2914,
+    "a2_protected_positions": 433,
+    "a2_tail_positions": 2367,
+    "final_slots": 2800,
+    "distinct_final_shots_a0": 2566,
+    "distinct_final_shots_a2": 2566,
+    "identity_contract": "PASS",
+    "fallback_review": "PASS",
+    "boundedness_review": "PASS"
+  },
+  "validation": {
+    "focused_review": "31 passed in 85.45s",
+    "full_aic": "2120 passed, 9 skipped, 415 subtests passed in 323.24s",
+    "frontend": "NOT_RUN_NOT_TOUCHED"
+  },
+  "verdict": "PROMOTE_A2_RECOMMENDED",
+  "production_x3_changed": false,
+  "current_x3_default_unchanged": true,
+  "search_v2_default_unchanged": true,
+  "next_task": "EXPLICIT_HUMAN_APPROVED_A2_PRODUCTION_PROMOTION",
+  "pushed": false
+}

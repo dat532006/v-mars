@@ -21,7 +21,8 @@ from backend.aic import workspace as ws
 from backend.aic.corpus import Corpus, CorpusRow, save_corpus
 from backend.aic.ocr_provenance import ocr_provenance_digest
 from backend.aic.service import AicSearchService, ArmSpec
-from backend.api import aic_routes
+from backend.api import aic_routes, aic_workspace_routes
+from backend.api.aic_models import AicSearchV2Phase3
 from scripts.aic_import_btc_package import build_rows
 
 
@@ -30,6 +31,7 @@ def workspace_root(tmp_path, monkeypatch):
     """Every test gets its own tree. Nothing here touches ``runs/workspaces``."""
     root = tmp_path / "workspaces"
     monkeypatch.setenv(ws.WORKSPACE_ROOT_ENV, str(root))
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
     return root
 
 
@@ -71,6 +73,42 @@ def _slot(rank: int, video: str, frame: int, **extra) -> dict:
     }
     slot.update(extra)
     return slot
+
+
+def _slot_from_result(result: dict) -> dict:
+    """The exact shape ``loadMachineSlots`` creates from one API result."""
+
+    return {
+        **deepcopy(result),
+        "originalRank": result["rank"],
+        "removed": False,
+        "machine": {
+            "videoId": result["video_id"],
+            "frameId": result["frame_id"],
+            "frameIds": list(result["frame_ids"]),
+            "n": result["n"],
+            "ptsTime": result["pts_time"],
+            "keyframeUrl": result["keyframe_url"],
+            "keyframePath": result["keyframe_path"],
+            "keyframeAvailable": result["keyframe_available"],
+            "ocrEvidence": result.get("ocr_evidence"),
+        },
+        "centerSuggestedFrameId": result.get("center_suggested_frame_id"),
+        "centerSuggestedMeta": (
+            {
+                "n": result.get("center_suggested_n"),
+                "ptsTime": result.get("center_suggested_pts_time"),
+                "keyframeUrl": result.get("center_suggested_keyframe_url", ""),
+                "keyframePath": result.get("center_suggested_keyframe_path", ""),
+            }
+            if result.get("center_suggested_frame_id") is not None
+            else None
+        ),
+        "approvedFrameId": None,
+        "approvedVideoId": None,
+        "approvalSource": None,
+        "collisionGroupId": None,
+    }
 
 
 def _ocr_provenance() -> dict:
@@ -151,6 +189,23 @@ def test_a_saved_workspace_reloads_with_its_queries(workspace_root) -> None:
     assert reloaded.name == "round 1"
     assert reloaded.operator == "cuong"
     assert reloaded.queries["q1"].search_text_vi == "x"
+
+
+def test_workspace_list_and_switch_are_read_only_and_preserve_review_state(client) -> None:
+    first = _new_workspace(client)
+    _paste(client, first)
+    _search(client, first)
+    _lock(client, first)
+    before = ws.workspace_path(first).read_bytes()
+    second = _new_workspace(client)
+    _paste(client, second, query_id="q2")
+    second_before = ws.workspace_path(second).read_bytes()
+    listing = client.get("/api/aic/workspaces")
+    assert listing.status_code == 200
+    for workspace_id in (first, second, first):
+        assert client.get(f"/api/aic/workspace/{workspace_id}").status_code == 200
+    assert ws.workspace_path(first).read_bytes() == before
+    assert ws.workspace_path(second).read_bytes() == second_before
 
 
 def test_the_file_is_replaced_atomically_leaving_no_partial_state(workspace_root) -> None:
@@ -479,6 +534,7 @@ def _qa_query(video: str = "L21_V004", frame: int = 3010) -> ws.RoundQuery:
         "frame_id": frame,
         "snapshot_id": "snap-1",
         "confirmed_at": "2026-08-21T00:00:00+00:00",
+        "visual_selection_sha256": ws.qa_visual_digest(query.slots),
     }
     return query
 
@@ -783,6 +839,135 @@ def test_mapped_only_follows_the_environment_not_a_constant(client, monkeypatch)
     assert client.get("/api/aic/config").json()["round_policy"]["mapped_only"] is False
 
 
+def test_temporal_neighbors_are_centered_bounded_ordered_and_deduped(client) -> None:
+    service = aic_routes.get_service()
+    rows = service.video_rows(service.default_corpus_dir())["L21_V001"]
+    rows.append(rows[10])
+    result = client.get(
+        "/api/aic/temporal-neighbors/L21_V001",
+        params={"center_frame_idx": 1250, "radius": 2},
+    )
+    assert result.status_code == 200
+    body = result.json()
+    assert body["source"] == "official_corpus_keyframes"
+    assert body["center"]["frame_idx"] == 1250
+    assert [item["relative_seconds"] for item in body["items"]] == [-2, -1, 0, 1, 2]
+    assert len({(item["video_id"], item["n"]) for item in body["items"]}) == 5
+    assert all(item["official_mapped"] and not item["inspect_only"] for item in body["items"])
+    assert (
+        client.get(
+            "/api/aic/temporal-neighbors/L21_V001", params={"center_frame_idx": 1251}
+        ).status_code
+        == 404
+    )
+
+
+@pytest.mark.parametrize("unsafe", ["../secret", r"C:\Windows", "/etc/passwd"])
+def test_keyframe_browser_rejects_arbitrary_paths(client, unsafe) -> None:
+    assert client.get("/api/aic/keyframes", params={"path": unsafe}).status_code == 422
+    assert client.get("/api/aic/keyframes", params={"video_id": unsafe}).status_code == 422
+    assert client.get("/api/aic/keyframes", params={"video_query": unsafe}).status_code == 422
+
+
+def test_keyframe_browser_uses_configured_root_and_paginated_official_metadata(
+    client, tmp_path, monkeypatch
+) -> None:
+    root = tmp_path / "authorized"
+    video = root / "L21_V001"
+    video.mkdir(parents=True)
+    (video / "011.jpg").write_bytes(b"fixture image")
+    monkeypatch.setenv("AIC_KEYFRAME_DIR", str(root))
+    body = client.get(
+        "/api/aic/keyframes", params={"video_id": "L21_V001", "keyframe_n": 11}
+    ).json()
+    assert body["authorized_root"] == str(root.resolve())
+    assert body["arbitrary_filesystem_access"] is False
+    assert body["total"] == 1
+    assert body["items"][0]["frame_idx"] == 1250
+    assert body["items"][0]["keyframe_available"] is True
+    second = client.get("/api/aic/keyframes", params={"page": 2, "page_size": 24}).json()
+    assert second["total"] == 60 and len(second["items"]) == 24
+    assert client.get("/api/aic/keyframes", params={"video_id": "L99_V999"}).status_code == 404
+    assert client.get("/api/aic/keyframes", params={"frame_idx": 999999}).json()["items"] == []
+
+
+@pytest.mark.parametrize("escape_kind", ["directory", "file"])
+def test_keyframe_browser_rejects_symlink_escape(
+    client, tmp_path, monkeypatch, escape_kind
+) -> None:
+    root = tmp_path / "authorized"
+    root.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    secret = outside / "001.jpg"
+    secret.write_bytes(b"not authorized")
+    try:
+        if escape_kind == "directory":
+            (root / "L21_V001").symlink_to(outside, target_is_directory=True)
+        else:
+            (root / "L21_V001").mkdir()
+            (root / "L21_V001" / "001.jpg").symlink_to(secret)
+    except OSError as exc:
+        pytest.skip(f"host cannot create symbolic links: {exc}")
+    monkeypatch.setenv("AIC_KEYFRAME_DIR", str(root))
+    body = client.get("/api/aic/keyframes", params={"video_id": "L21_V001", "keyframe_n": 1}).json()
+    assert body["items"][0]["keyframe_available"] is False
+    assert body["items"][0]["keyframe_url"] == ""
+    assert client.get("/api/aic/keyframe/L21_V001/1").status_code == 404
+
+
+def test_keyframe_browser_filters_inclusive_timestamps_and_rejects_invalid_ranges(client) -> None:
+    service = aic_routes.get_service()
+    rows = service.video_rows(service.default_corpus_dir())["L21_V001"]
+    expected = [row.pts_time for row in rows[9:12]]
+    response = client.get(
+        "/api/aic/keyframes",
+        params={"video_id": "L21_V001", "pts_from": expected[0], "pts_to": expected[-1]},
+    )
+    assert response.status_code == 200
+    assert [item["pts_time"] for item in response.json()["items"]] == expected
+    for values in ({"pts_from": 52, "pts_to": 50}, {"pts_from": "nan"}, {"pts_to": "inf"}):
+        assert client.get("/api/aic/keyframes", params=values).status_code == 422
+
+
+def test_manual_keyframe_import_preserves_machine_capacity_and_provenance(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    base = f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis"
+    searched = client.post(base + "/search", json={"advanced": True, "top": 5, "auto_lock": True})
+    assert searched.status_code == 200
+    before = _query_of(searched.json(), "query-p1-2-kis")
+    assert before["locked"]
+    request = {"video_id": "L21_V002", "frame_idx": 1725, "destination_rank": 2}
+    result = client.post(base + "/import-frame", json=request)
+    assert result.status_code == 200, result.json()
+    query = _query_of(result.json(), "query-p1-2-kis")
+    assert len(query["slots"]) == len(before["slots"]) == 5
+    imported = query["slots"][1]
+    assert ws.export_video_id(imported) == "L21_V002"
+    assert ws.export_frame_id(imported) == 1725
+    assert imported["approvalSource"] == "manual_keyframe_import"
+    assert imported["machine"] == before["slots"][-1]["machine"]
+    assert query["human_touched"] is True
+    assert query["human_review_confirmed"] is False
+    assert query["search_meta"] == before["search_meta"]
+    assert query["lock"] == before["lock"]
+    duplicate = client.post(base + "/import-frame", json=request)
+    assert duplicate.status_code == 409
+    assert "Already in candidate list — rank 2" in duplicate.json()["detail"]
+    assert (
+        client.post(base + "/import-frame", json={**request, "frame_idx": 999999}).status_code
+        == 404
+    )
+    assert (
+        client.post(base + "/import-frame", json={**request, "destination_rank": 6}).status_code
+        == 422
+    )
+    assert client.post(base + "/import-frame", json={**request, "revision": 0}).status_code == 409
+    entries = client.get(f"/api/aic/workspace/{workspace_id}/ledger").json()["entries"]
+    assert entries[-1]["source"] == "manual_keyframe_import"
+
+
 def test_a_pasted_query_needs_no_file(client) -> None:
     workspace_id = _new_workspace(client)
     view = _paste(client, workspace_id)
@@ -1008,6 +1193,69 @@ def _search(client, workspace_id: str, query_id: str = "query-p1-2-kis") -> dict
     return client.post(f"/api/aic/workspace/{workspace_id}/query/{query_id}/search", json={}).json()
 
 
+def _x3_phase3(*, offset: int = 0) -> AicSearchV2Phase3:
+    slots = [
+        {
+            "rank": rank,
+            "video_id": "L21_V001" if rank % 2 else "L21_V002",
+            # Deliberately decreases as rank increases, so sorting by identity
+            # cannot accidentally pass the order assertion.
+            "frame_idx": offset + 900_000 + (100 - rank),
+            "score": float(rank),
+            "sources": ["phase5", "arm2" if rank % 2 else "arm3"],
+        }
+        for rank in range(1, 101)
+    ]
+    return AicSearchV2Phase3.model_validate(
+        {
+            "status": "complete",
+            "aggregation": {},
+            "temporal": {},
+            "refinement": {},
+            "rematch": {},
+            "localization": {},
+            "verifier_results": [],
+            "verifier_weights": {
+                "supported": 1.0,
+                "abstain": 1.0,
+                "contradicted": 1.0,
+                "unavailable": 1.0,
+            },
+            "final_slots": slots,
+            "usage": {
+                "phase2b_candidate_count": 100,
+                "phase3_video_count": 2,
+                "phase4_hypothesis_count": 0,
+                "phase5_target_count": 0,
+                "rows_scored": 100,
+                "localization_count": 0,
+                "verifier_result_count": 0,
+                "final_slot_count": 100,
+            },
+            "stop_reasons": [],
+            "fallback_used": False,
+            "legacy_baseline_used": True,
+            "global_retrieval_duplicated": False,
+        }
+    )
+
+
+def _install_workspace_search_v2(monkeypatch, phase3):
+    real_search = aic_routes.aic_search
+
+    def search_with_phase3(request):
+        # Keep the fixture independent from Search V2 authority files. The
+        # workspace seam under test receives the same validated X4 model the
+        # real route returns after the legacy call has run once.
+        legacy = real_search(request.model_copy(update={"experimental_search_v2": False}))
+        if not request.experimental_search_v2:
+            return legacy
+        selected = phase3(request) if callable(phase3) else phase3
+        return legacy.model_copy(update={"search_v2_phase3": selected})
+
+    monkeypatch.setattr(aic_routes, "aic_search", search_with_phase3)
+
+
 def test_duplicate_badge_and_copy_reuse_the_reviewed_order(client) -> None:
     workspace_id = _new_workspace(client)
     prompt = "cùng một mô tả  có khoảng trắng"
@@ -1076,6 +1324,291 @@ def test_search_stores_the_machine_result_on_the_query(client) -> None:
     locked = _query_of(_lock(client, workspace_id), "query-p1-2-kis")
     assert locked["locked"] is True
     assert "results" not in locked["search_meta"]
+
+
+def test_auto_lock_reuses_manual_machine_lock_shape_and_order(client) -> None:
+    _expand_temporary_corpus_past_global_top(aic_routes.get_service())
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _paste(
+        client,
+        workspace_id,
+        query_id="query-p1-4-kis",
+        btc_source_text="đàn hổ ở miền Nam",
+        search_text_vi="đàn hổ ở miền Nam",
+        search_text_en="tigers in southern Vietnam",
+    )
+
+    automatic = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/search",
+        json={"auto_lock": True},
+    )
+    assert automatic.status_code == 200, automatic.json()
+    automatic_query = _query_of(automatic.json(), "query-p1-2-kis")
+    assert automatic_query["locked"] is True
+    assert automatic_query["state"] == ws.NEEDS_REVIEW
+
+    searched = _search(client, workspace_id, "query-p1-4-kis")
+    results = _query_of(searched, "query-p1-4-kis")["search_meta"]["results"]
+    manual_slots = [_slot_from_result(result) for result in results]
+    manual = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-4-kis/lock",
+        json={"slots": manual_slots},
+    )
+    assert manual.status_code == 200, manual.json()
+    manual_query = _query_of(manual.json(), "query-p1-4-kis")
+
+    assert automatic_query["slots"] == manual_query["slots"]
+    assert len(automatic_query["slots"]) == 100
+    assert [
+        (slot["machine"]["videoId"], slot["machine"]["frameId"])
+        for slot in automatic_query["slots"]
+    ] == [(result["video_id"], result["frame_id"]) for result in results]
+
+
+def test_auto_lock_failure_is_persisted_and_retry_does_not_search_again(
+    client, monkeypatch
+) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    real_lock = aic_workspace_routes.lock_query
+
+    def refuse_once(workspace_id, query_id, request):
+        raise aic_workspace_routes.HTTPException(status_code=409, detail="fixture lock refusal")
+
+    monkeypatch.setattr(aic_workspace_routes, "lock_query", refuse_once)
+    searched = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/search",
+        json={"auto_lock": True},
+    )
+    assert searched.status_code == 200, searched.json()
+    query = _query_of(searched.json(), "query-p1-2-kis")
+    assert query["locked"] is False
+    assert query["search_meta"]["auto_lock_error"]["stage"] == "lock"
+    assert query["search_meta"]["auto_lock_error"]["category"] == "LOCK_REFUSED"
+
+    snapshot = query["search_meta"]["snapshot_id"]
+    monkeypatch.setattr(aic_workspace_routes, "lock_query", real_lock)
+    retried = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/lock",
+        json={"use_stored_results": True},
+    )
+    assert retried.status_code == 200, retried.json()
+    retried_query = _query_of(retried.json(), "query-p1-2-kis")
+    assert retried_query["locked"] is True
+    assert retried_query["lock"]["snapshot_id"] == snapshot
+    assert "auto_lock_error" not in retried_query["search_meta"]
+
+
+def test_search_auto_lock_browser_and_import_do_not_read_silver_files(client, monkeypatch) -> None:
+    import builtins
+
+    opened: list[str] = []
+    original_open = builtins.open
+    original_path_open = Path.open
+
+    def record(path) -> None:
+        name = str(path).casefold()
+        opened.append(name)
+        assert "silver" not in name and "14.8" not in name, f"forbidden label access: {name}"
+
+    def guarded_open(file, *args, **kwargs):
+        record(file)
+        return original_open(file, *args, **kwargs)
+
+    def guarded_path_open(path, *args, **kwargs):
+        record(path)
+        return original_path_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "open", guarded_open)
+    monkeypatch.setattr(Path, "open", guarded_path_open)
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    base = f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis"
+    assert (
+        client.post(
+            base + "/search", json={"auto_lock": True, "advanced": True, "top": 5}
+        ).status_code
+        == 200
+    )
+    assert client.get("/api/aic/keyframes", params={"video_id": "L21_V002"}).status_code == 200
+    assert (
+        client.post(
+            base + "/import-frame",
+            json={"video_id": "L21_V002", "frame_idx": 1725, "destination_rank": 1},
+        ).status_code
+        == 200
+    )
+    assert opened
+
+
+def test_saved_english_bypasses_translator_during_auto_lock_search(client, monkeypatch) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id, search_text_en="the saved English text")
+    service = aic_routes.get_service()
+    calls = 0
+
+    def forbidden_translate(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        raise AssertionError("translator must not run for saved query_en")
+
+    monkeypatch.setattr(service, "translate", forbidden_translate)
+    response = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/search",
+        json={"auto_lock": True},
+    )
+
+    assert response.status_code == 200, response.json()
+    query = _query_of(response.json(), "query-p1-2-kis")
+    assert query["locked"] is True
+    assert query["search_meta"]["query_en"] == "the saved English text"
+    assert calls == 0
+
+
+def test_workspace_search_v2_off_keeps_the_exact_legacy_machine_ranking(
+    client, monkeypatch
+) -> None:
+    _install_workspace_search_v2(monkeypatch, _x3_phase3())
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+
+    response = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/search",
+        json={"experimental_search_v2": False},
+    )
+
+    assert response.status_code == 200, response.json()
+    query = _query_of(response.json(), "query-p1-2-kis")
+    stored = ws.load(workspace_id).queries["query-p1-2-kis"].search_meta["results"]
+    assert query["search_meta"]["results"] == stored
+    assert query["search_meta"]["machine_result_source"] == "legacy"
+    assert query["search_meta"]["experimental_search_v2"] is False
+    assert all(result["frame_id"] < 900_000 for result in stored)
+
+
+def test_workspace_search_v2_on_uses_all_x3_slots_in_received_order_and_identity(
+    client, monkeypatch
+) -> None:
+    phase3 = _x3_phase3()
+    _install_workspace_search_v2(monkeypatch, phase3)
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+
+    response = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/search",
+        json={"experimental_search_v2": True},
+    )
+
+    assert response.status_code == 200, response.json()
+    query = _query_of(response.json(), "query-p1-2-kis")
+    stored = ws.load(workspace_id).queries["query-p1-2-kis"].search_meta["results"]
+    expected = [(slot.rank, slot.video_id, slot.frame_idx) for slot in phase3.final_slots]
+    actual = [(item["rank"], item["video_id"], item["frame_id"]) for item in stored]
+    assert len(stored) == 100
+    assert actual == expected
+    assert [item["score"] for item in stored] == [slot.score for slot in phase3.final_slots]
+    assert [item["arms"] for item in stored] == [slot.sources for slot in phase3.final_slots]
+    assert all(item["n"] is None and item["pts_time"] is None for item in stored)
+    assert query["search_meta"]["results"] == stored
+    assert query["search_meta"]["machine_result_source"] == "search_v2_x3_final_slots"
+    assert query["search_meta"]["search_v2_final_slot_count"] == 100
+
+
+@pytest.mark.parametrize("phase3", [None, {"status": "complete", "final_slots": "bad"}])
+def test_workspace_search_v2_missing_or_malformed_output_falls_back_to_legacy(
+    client, monkeypatch, phase3
+) -> None:
+    _install_workspace_search_v2(monkeypatch, phase3)
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+
+    response = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/search",
+        json={"experimental_search_v2": True},
+    )
+
+    assert response.status_code == 200, response.json()
+    query = _query_of(response.json(), "query-p1-2-kis")
+    results = query["search_meta"]["results"]
+    assert results
+    assert query["search_meta"]["machine_result_source"] == "legacy_search_v2_fallback"
+    assert all(result["frame_id"] < 900_000 for result in results)
+    assert any("using legacy slots" in warning for warning in query["search_meta"]["warnings"])
+
+
+def test_search_v2_slots_still_support_human_reorder_and_exclude(client, monkeypatch) -> None:
+    _install_workspace_search_v2(monkeypatch, _x3_phase3())
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    searched = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/search",
+        json={"experimental_search_v2": True},
+    ).json()
+    results = _query_of(searched, "query-p1-2-kis")["search_meta"]["results"]
+    slots = [_slot_from_result(result) for result in results]
+
+    locked = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/lock",
+        json={"slots": slots},
+    )
+    assert locked.status_code == 200, locked.json()
+    locked_query = _query_of(locked.json(), "query-p1-2-kis")
+    reordered = deepcopy(locked_query["slots"])
+    reordered[0], reordered[1] = reordered[1], reordered[0]
+    moved = client.put(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/review",
+        json={"slots": reordered, "kind": "rank", "revision": locked.json()["revision"]},
+    )
+    assert moved.status_code == 200, moved.json()
+    moved_query = _query_of(moved.json(), "query-p1-2-kis")
+    assert [slot["originalRank"] for slot in moved_query["slots"][:2]] == [2, 1]
+
+    excluded = deepcopy(moved_query["slots"])
+    excluded[0]["removed"] = True
+    saved = client.put(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/review",
+        json={"slots": excluded, "kind": "exclude", "revision": moved.json()["revision"]},
+    )
+    assert saved.status_code == 200, saved.json()
+    saved_query = _query_of(saved.json(), "query-p1-2-kis")
+    assert saved_query["slots"][0]["removed"] is True
+    assert saved_query["slots"][0]["machine"]["frameId"] == results[1]["frame_id"]
+
+
+def test_new_query_does_not_inherit_prior_search_v2_workspace_results(client, monkeypatch) -> None:
+    _install_workspace_search_v2(
+        monkeypatch,
+        lambda request: _x3_phase3(offset=0 if request.query_id == "query-p1-2-kis" else 10_000),
+    )
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _paste(
+        client,
+        workspace_id,
+        query_id="query-p1-4-kis",
+        btc_source_text="một truy vấn khác",
+        search_text_vi="một truy vấn khác",
+        search_text_en="a different query",
+    )
+
+    _search_v2 = {"experimental_search_v2": True}
+    first = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/search", json=_search_v2
+    )
+    second = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-4-kis/search", json=_search_v2
+    )
+
+    assert first.status_code == second.status_code == 200
+    view = second.json()
+    first_results = _query_of(view, "query-p1-2-kis")["search_meta"]["results"]
+    second_results = _query_of(view, "query-p1-4-kis")["search_meta"]["results"]
+    assert first_results[0]["frame_id"] == 900_099
+    assert second_results[0]["frame_id"] == 910_099
+    assert {(item["video_id"], item["frame_id"]) for item in first_results}.isdisjoint(
+        {(item["video_id"], item["frame_id"]) for item in second_results}
+    )
 
 
 def test_lock_is_refused_when_a_slot_claims_a_frame_the_engine_never_returned(client) -> None:
@@ -1636,10 +2169,17 @@ def one_query_round(tmp_path, monkeypatch):
     """
     path = tmp_path / "manifest.jsonl"
     path.write_text(
-        json.dumps({"query_id": "query-p1-2-kis", "type": "kis"}) + "\n", encoding="utf-8"
+        json.dumps(
+            {"query_id": "query-p1-2-kis", "type": "kis", "source_filename": "query-p1-2-kis.txt"}
+        )
+        + "\n",
+        encoding="utf-8",
     )
     monkeypatch.setattr(aic_routes, "REPO_ROOT", tmp_path.resolve())
     monkeypatch.setattr(aic_routes, "OFFICIAL_MANIFEST", path)
+    monkeypatch.setattr(
+        aic_routes, "OFFICIAL_MANIFEST_SHA256_PIN", aic_routes.official.sha256_file(path)
+    )
     monkeypatch.setattr(aic_routes, "EXPECTED_QUERY_COUNT", 1)
     monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
     return path
@@ -1652,7 +2192,7 @@ def test_freeze_is_refused_when_the_pack_is_short_of_the_manifest(client) -> Non
 
     response = client.post(f"/api/aic/workspace/{workspace_id}/freeze", json={})
     assert response.status_code == 409
-    assert "coverage is 1/100" in response.json()["detail"]
+    assert "No trusted manifest is bound" in response.json()["detail"]
 
 
 @pytest.fixture
@@ -1665,7 +2205,7 @@ def two_query_round(tmp_path, monkeypatch):
     path = tmp_path / "manifest2.jsonl"
     path.write_text(
         "".join(
-            json.dumps({"query_id": qid, "type": "kis"}) + chr(10)
+            json.dumps({"query_id": qid, "type": "kis", "source_filename": qid + ".txt"}) + chr(10)
             for qid in ("query-p1-2-kis", "query-p1-3-kis")
         ),
         encoding="utf-8",
@@ -1678,6 +2218,9 @@ def two_query_round(tmp_path, monkeypatch):
     (files / "query-p1-2-kis.txt").write_text("mô tả câu hỏi", encoding="utf-8")
     monkeypatch.setattr(aic_routes, "REPO_ROOT", tmp_path.resolve())
     monkeypatch.setattr(aic_routes, "OFFICIAL_MANIFEST", path)
+    monkeypatch.setattr(
+        aic_routes, "OFFICIAL_MANIFEST_SHA256_PIN", aic_routes.official.sha256_file(path)
+    )
     monkeypatch.setattr(aic_routes, "EXPECTED_QUERY_COUNT", 2)
     monkeypatch.setattr(aic_routes, "BTC_QUERY_FILES_DIR", str(files))
     return path
@@ -1690,6 +2233,9 @@ def one_query_pack_round(tmp_path, monkeypatch):
     path.write_text(json.dumps({"query_id": "q1", "type": "kis"}) + "\n", encoding="utf-8")
     monkeypatch.setattr(aic_routes, "REPO_ROOT", tmp_path.resolve())
     monkeypatch.setattr(aic_routes, "OFFICIAL_MANIFEST", path)
+    monkeypatch.setattr(
+        aic_routes, "OFFICIAL_MANIFEST_SHA256_PIN", aic_routes.official.sha256_file(path)
+    )
     monkeypatch.setattr(aic_routes, "EXPECTED_QUERY_COUNT", 1)
     monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
     return path
@@ -1852,6 +2398,113 @@ def test_the_waiver_does_not_touch_any_other_gate(client) -> None:
     assert "answer" in refused.json()["detail"].lower()
 
 
+def test_explicit_test_zip_allows_unreviewed_and_partial_btc_names_but_final_refuses(
+    two_query_round, client, tmp_path, monkeypatch
+) -> None:
+    # The real BTC directory contains unanswered queries too. A deliberate Test
+    # ZIP may omit those, but never invent an answer or an alternative filename.
+    files = Path(aic_routes.BTC_QUERY_FILES_DIR)
+    (files / "query-p1-3-kis.txt").write_text("unanswered fixture", encoding="utf-8")
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    _lock(client, workspace_id)
+    client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/pack",
+        json={"in_pack": True, "allow_unreviewed": True},
+    )
+    base = f"/api/aic/workspace/{workspace_id}"
+    freeze = client.post(base + "/freeze", json={"allow_incomplete": True}).json()["freeze"]
+    assert freeze["rehearsal"] is True
+    final = client.post(
+        base + "/pack",
+        json={
+            "expect_reviewed_sha256": freeze["reviewed_sha256"],
+            "package_mode": "final",
+        },
+    )
+    assert final.status_code == 409 and "REVIEWED" in final.json()["detail"]
+    result = client.post(
+        base + "/pack",
+        json={
+            "expect_reviewed_sha256": freeze["reviewed_sha256"],
+            "package_mode": "test",
+        },
+    )
+    assert result.status_code == 200, result.json()
+    submission = result.json()["submission"]
+    assert submission["package_mode"] == "test"
+    assert submission["upload_ready"] is False
+    assert Path(submission["zip_path"]).name == "submission_TEST_DO_NOT_UPLOAD.zip"
+    assert Path(submission["zip_path"]).is_file()
+    portable = json.loads(
+        (Path(submission["out_dir"]) / "export_manifest.json").read_text(encoding="utf-8")
+    )
+    assert portable["package_mode"] == "test" and portable["upload_ready"] is False
+    assert portable["unreviewed_queries"] == ["query-p1-2-kis"]
+    assert ws.read_ledger(workspace_id)[-1]["upload_ready"] is False
+
+
+def test_even_complete_reviewed_rehearsal_cannot_be_final(client, one_query_pack_round) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id, query_id="q1")
+    _expand_temporary_corpus_past_global_top(aic_routes.get_service())
+    _search(client, workspace_id, "q1")
+    _lock(client, workspace_id, "q1")
+    _finish_reviewed_pack(client, workspace_id, "q1")
+    base = f"/api/aic/workspace/{workspace_id}"
+    freeze = client.post(base + "/freeze", json={"allow_incomplete": True}).json()["freeze"]
+    assert freeze["rehearsal"] is True
+    assert freeze["incomplete"] is False
+    response = client.post(
+        base + "/pack",
+        json={
+            "expect_reviewed_sha256": freeze["reviewed_sha256"],
+            "package_mode": "final",
+        },
+    )
+    assert response.status_code == 409
+    final_freeze = client.post(base + "/freeze", json={}).json()["freeze"]
+    result = client.post(
+        base + "/pack",
+        json={
+            "expect_reviewed_sha256": final_freeze["reviewed_sha256"],
+            "package_mode": "final",
+        },
+    )
+    assert result.status_code == 200, result.json()
+    assert result.json()["submission"]["package_mode"] == "final"
+    assert result.json()["submission"]["upload_ready"] is True
+
+
+def test_test_zip_without_btc_names_is_diagnostic_and_uses_safe_query_ids(
+    client, tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id, query_id="query-p2-1-kis")
+    _search(client, workspace_id, "query-p2-1-kis")
+    _lock(client, workspace_id, "query-p2-1-kis")
+    base = f"/api/aic/workspace/{workspace_id}"
+    client.post(
+        base + "/query/query-p2-1-kis/pack", json={"in_pack": True, "allow_unreviewed": True}
+    )
+    freeze = client.post(base + "/freeze", json={"allow_incomplete": True}).json()["freeze"]
+    result = client.post(
+        base + "/pack",
+        json={"expect_reviewed_sha256": freeze["reviewed_sha256"], "package_mode": "test"},
+    )
+    assert result.status_code == 200, result.json()
+    submission = result.json()["submission"]
+    assert submission["upload_ready"] is False
+    assert submission["package_mode"] == "test"
+    from zipfile import ZipFile
+
+    with ZipFile(submission["zip_path"]) as archive:
+        assert "submission/query-p2-1-kis.csv" in archive.namelist()
+
+
 def test_freeze_is_refused_while_a_query_is_unreviewed(client) -> None:
     workspace_id = _new_workspace(client)
     _paste(client, workspace_id)
@@ -1978,6 +2631,9 @@ def test_normal_kis_import_translation_to_upload_ready_pack(client, tmp_path, mo
     )
     monkeypatch.setattr(aic_routes, "REPO_ROOT", tmp_path.resolve())
     monkeypatch.setattr(aic_routes, "OFFICIAL_MANIFEST", manifest)
+    monkeypatch.setattr(
+        aic_routes, "OFFICIAL_MANIFEST_SHA256_PIN", aic_routes.official.sha256_file(manifest)
+    )
     monkeypatch.setattr(aic_routes, "EXPECTED_QUERY_COUNT", 1)
     monkeypatch.setattr(aic_routes, "BTC_QUERY_FILES_DIR", str(source))
     monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
@@ -2181,3 +2837,243 @@ def test_a_new_freeze_clears_the_previous_submission_card(client, one_query_roun
     second = client.post(f"/api/aic/workspace/{workspace_id}/freeze", json={}).json()
     assert second["submission"] is None
     assert second["freeze"]["reviewed_sha256"] == first["freeze"]["reviewed_sha256"]
+
+
+def _selection_policy(mode: str, depth: int, fallback: bool = False) -> dict:
+    return {
+        "mode": mode,
+        "depth": depth,
+        "fill_with_machine_fallback": fallback,
+    }
+
+
+def _set_query_selection_policy(client, workspace_id: str, policy: dict | None) -> dict:
+    response = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/submission-policy",
+        json={"policy": policy},
+    )
+    assert response.status_code == 200, response.json()
+    return response.json()
+
+
+def _select_machine_rank(client, workspace_id: str, action: str, rank: int) -> dict:
+    response = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/submission-selection",
+        json={"action": action, "original_rank": rank},
+    )
+    assert response.status_code == 200, response.json()
+    return response.json()
+
+
+def test_submission_membership_actions_preserve_the_machine_pool(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    locked = _lock(client, workspace_id)
+    before = deepcopy(_query_of(locked, "query-p1-2-kis")["slots"])
+    _set_query_selection_policy(client, workspace_id, _selection_policy("SELECTED_ONLY", 100))
+
+    for rank in (17, 4, 1):
+        view = _select_machine_rank(client, workspace_id, "add", rank)
+    query = _query_of(view, "query-p1-2-kis")
+    assert query["selected_for_submission"] == [17, 4, 1]
+    assert [row["machine_rank"] for row in query["submission_preview"]["final_order"]] == [
+        17,
+        4,
+        1,
+    ]
+    assert query["human_review_confirmed"] is False
+    assert query["human_touched"] is False
+    assert query["slots"] == before
+
+    view = _select_machine_rank(client, workspace_id, "move_first", 1)
+    assert _query_of(view, "query-p1-2-kis")["selected_for_submission"] == [1, 17, 4]
+    view = _select_machine_rank(client, workspace_id, "move_down", 1)
+    assert _query_of(view, "query-p1-2-kis")["selected_for_submission"] == [17, 1, 4]
+    view = _select_machine_rank(client, workspace_id, "remove", 1)
+    assert _query_of(view, "query-p1-2-kis")["selected_for_submission"] == [17, 4]
+    response = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/submission-selection",
+        json={"action": "restore_machine"},
+    )
+    assert response.status_code == 200, response.json()
+    query = _query_of(response.json(), "query-p1-2-kis")
+    assert query["selected_for_submission"] == [4, 17]
+    assert query["slots"] == before
+
+
+def test_global_policy_and_visible_per_query_override_have_distinct_effects(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    locked = _lock(client, workspace_id)
+    global_response = client.post(
+        f"/api/aic/workspace/{workspace_id}/submission-policy",
+        json={
+            "policy": _selection_policy("TOP_N", 5, True),
+            "revision": locked["revision"],
+        },
+    )
+    assert global_response.status_code == 200, global_response.json()
+    query = _query_of(global_response.json(), "query-p1-2-kis")
+    assert query["submission_policy_source"] == "global"
+    assert query["submission_preview"]["final_rows"] == 5
+
+    override = _set_query_selection_policy(
+        client, workspace_id, _selection_policy("SELECTED_ONLY", 3)
+    )
+    query = _query_of(override, "query-p1-2-kis")
+    assert query["submission_policy_source"] == "query_override"
+    assert query["submission_preview"]["final_rows"] == 0
+    assert query["submission_preview"]["ready"] is False
+
+    inherited = _set_query_selection_policy(client, workspace_id, None)
+    query = _query_of(inherited, "query-p1-2-kis")
+    assert query["submission_policy_source"] == "global"
+    assert query["submission_preview"]["final_rows"] == 5
+
+
+def test_selection_changes_keep_immutable_freeze_evidence_but_mark_it_stale(
+    client, one_query_round
+) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    _lock(client, workspace_id)
+    _set_query_selection_policy(client, workspace_id, _selection_policy("SELECTED_ONLY", 100))
+    for rank in (1, 2):
+        _select_machine_rank(client, workspace_id, "add", rank)
+    client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/confirm-review",
+        json={"confirmed": True},
+    )
+    client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/pack",
+        json={"in_pack": True},
+    )
+    frozen = client.post(f"/api/aic/workspace/{workspace_id}/freeze", json={}).json()
+    frozen_revision = frozen["freeze"]["revision"]
+
+    changed = _select_machine_rank(client, workspace_id, "move_first", 2)
+    assert changed["freeze"]["revision"] == frozen_revision
+    assert changed["revision"] > frozen_revision
+    assert changed["submission"] is None
+    response = client.post(
+        f"/api/aic/workspace/{workspace_id}/pack",
+        json={
+            "expect_reviewed_sha256": frozen["freeze"]["reviewed_sha256"],
+            "package_mode": "final",
+        },
+    )
+    assert response.status_code == 409
+    assert "revision changed since the freeze" in response.json()["detail"]
+
+    fresh = client.post(f"/api/aic/workspace/{workspace_id}/freeze", json={}).json()
+    changed = _set_query_selection_policy(
+        client,
+        workspace_id,
+        _selection_policy("HUMAN_FIRST_WITH_OPTIONAL_MACHINE_TAIL", 5, True),
+    )
+    assert changed["freeze"]["revision"] == fresh["freeze"]["revision"]
+    assert changed["revision"] > changed["freeze"]["revision"]
+
+
+def test_preview_freeze_and_final_pack_have_exact_same_three_rows(
+    client, one_query_round, tmp_path, monkeypatch
+) -> None:
+    btc_files = tmp_path / "btc-selection"
+    btc_files.mkdir()
+    (btc_files / "query-p1-2-kis.txt").write_text("query", encoding="utf-8")
+    monkeypatch.setattr(aic_routes, "BTC_QUERY_FILES_DIR", str(btc_files))
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    _lock(client, workspace_id)
+    _set_query_selection_policy(client, workspace_id, _selection_policy("SELECTED_ONLY", 100))
+    for rank in (17, 4, 1):
+        view = _select_machine_rank(client, workspace_id, "add", rank)
+    preview = _query_of(view, "query-p1-2-kis")["submission_preview"]
+    assert preview["final_rows"] == 3
+    assert [row["submission_rank"] for row in preview["final_order"]] == [1, 2, 3]
+
+    client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/confirm-review",
+        json={"confirmed": True},
+    )
+    client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/pack",
+        json={"in_pack": True},
+    )
+    frozen = client.post(f"/api/aic/workspace/{workspace_id}/freeze", json={}).json()
+    freeze = frozen["freeze"]
+    assert freeze["rows"] == 3
+    frozen_rows = freeze["selection_snapshot"]["query-p1-2-kis"]["rows"]
+    assert [row["identity"] for row in frozen_rows] == [
+        row["identity"] for row in preview["final_order"]
+    ]
+
+    packed = client.post(
+        f"/api/aic/workspace/{workspace_id}/pack",
+        json={
+            "expect_reviewed_sha256": freeze["reviewed_sha256"],
+            "package_mode": "final",
+        },
+    )
+    assert packed.status_code == 200, packed.json()
+    submission = packed.json()["submission"]
+    assert submission["total_rows"] == 3
+    assert Path(freeze["ranked_csv"]).read_bytes() == Path(submission["ranked_csv"]).read_bytes()
+
+
+def test_test_and_final_zip_share_exact_selection_semantics(
+    client, one_query_round, tmp_path, monkeypatch
+) -> None:
+    btc_files = tmp_path / "btc-test-final-selection"
+    btc_files.mkdir()
+    (btc_files / "query-p1-2-kis.txt").write_text("query", encoding="utf-8")
+    monkeypatch.setattr(aic_routes, "BTC_QUERY_FILES_DIR", str(btc_files))
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    _lock(client, workspace_id)
+    _set_query_selection_policy(client, workspace_id, _selection_policy("SELECTED_ONLY", 100))
+    for rank in (17, 4, 1):
+        _select_machine_rank(client, workspace_id, "add", rank)
+    client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/confirm-review",
+        json={"confirmed": True},
+    )
+    client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/pack",
+        json={"in_pack": True},
+    )
+
+    test_freeze = client.post(f"/api/aic/workspace/{workspace_id}/freeze", json={}).json()["freeze"]
+    test_pack = client.post(
+        f"/api/aic/workspace/{workspace_id}/pack",
+        json={
+            "expect_reviewed_sha256": test_freeze["reviewed_sha256"],
+            "package_mode": "test",
+        },
+    )
+    assert test_pack.status_code == 200, test_pack.json()
+    test_submission = test_pack.json()["submission"]
+
+    final_freeze = client.post(f"/api/aic/workspace/{workspace_id}/freeze", json={}).json()[
+        "freeze"
+    ]
+    final_pack = client.post(
+        f"/api/aic/workspace/{workspace_id}/pack",
+        json={
+            "expect_reviewed_sha256": final_freeze["reviewed_sha256"],
+            "package_mode": "final",
+        },
+    )
+    assert final_pack.status_code == 200, final_pack.json()
+    final_submission = final_pack.json()["submission"]
+
+    assert test_submission["total_rows"] == final_submission["total_rows"] == 3
+    assert (
+        Path(test_submission["ranked_csv"]).read_bytes()
+        == Path(final_submission["ranked_csv"]).read_bytes()
+    )
