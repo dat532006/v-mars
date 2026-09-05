@@ -10,7 +10,8 @@ export function freezeBlockedReason(view: WorkspaceView, mappedOnly: boolean | n
   if (rehearsal) return "";
   const unreviewed = picked.filter((query) => !query.human_review_confirmed);
   if (unreviewed.length) return `${unreviewed.length}/${picked.length} query trong pack chưa REVIEWED.`;
-  const expected = view.config_snapshot.expected_queries ?? view.queries.length;
+  if (view.manifest_status && !view.manifest_status.coverage_ok) return `Manifest: ${view.manifest_status.errors.join("; ")}`;
+  const expected = view.manifest_status?.expected_query_count ?? view.config_snapshot.expected_queries ?? view.queries.length;
   if (picked.length < expected || picked.length < view.queries.length) return `Coverage ${picked.length}/${expected}; mọi query phải được đưa vào Final pack.`;
   return "";
 }

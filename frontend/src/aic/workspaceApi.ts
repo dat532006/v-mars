@@ -22,6 +22,8 @@ import type {
   TemporalNeighborsResponse,
   WorkspaceSummary,
   WorkspaceView,
+  SubmissionFramePolicy,
+  SubmissionPolicy,
 } from "./workspaceTypes";
 
 const BASE = "/api/aic";
@@ -47,6 +49,79 @@ export async function getWorkspace(
 ): Promise<WorkspaceView> {
   const { data } = await aicApi.get<WorkspaceView>(
     `${BASE}/workspace/${workspaceId}`,
+  );
+  return data;
+}
+
+export async function setFramePolicy(
+  workspaceId: string,
+  policy: SubmissionFramePolicy,
+  revision: number,
+  reason = "",
+): Promise<WorkspaceView> {
+  const { data } = await aicApi.post<WorkspaceView>(
+    `${BASE}/workspace/${workspaceId}/frame-policy`,
+    { policy, revision, reason },
+  );
+  return data;
+}
+
+export async function setSubmissionPolicy(
+  workspaceId: string,
+  policy: SubmissionPolicy,
+  revision: number,
+  reason = "",
+): Promise<WorkspaceView> {
+  const { data } = await aicApi.post<WorkspaceView>(
+    `${BASE}/workspace/${workspaceId}/submission-policy`,
+    { policy, revision, reason },
+  );
+  return data;
+}
+
+export async function setQuerySubmissionPolicy(
+  workspaceId: string,
+  queryId: string,
+  policy: SubmissionPolicy | null,
+  revision: number,
+  reason = "",
+): Promise<WorkspaceView> {
+  const { data } = await aicApi.post<WorkspaceView>(
+    `${BASE}/workspace/${workspaceId}/query/${encodeURIComponent(queryId)}/submission-policy`,
+    { policy, revision, reason },
+  );
+  return data;
+}
+
+export type SubmissionSelectionAction =
+  | "add"
+  | "remove"
+  | "move_up"
+  | "move_down"
+  | "move_first"
+  | "reorder"
+  | "restore_machine";
+
+export async function mutateSubmissionSelection(
+  workspaceId: string,
+  queryId: string,
+  args: {
+    action: SubmissionSelectionAction;
+    originalRank?: number;
+    orderedOriginalRanks?: number[];
+    reason?: string;
+    revision: number;
+  },
+): Promise<WorkspaceView> {
+  const { data } = await aicApi.post<WorkspaceView>(
+    `${BASE}/workspace/${workspaceId}/query/${encodeURIComponent(queryId)}/submission-selection`,
+    {
+      action: args.action,
+      original_rank: args.originalRank ?? null,
+      ordered_original_ranks: args.orderedOriginalRanks ?? [],
+      reason: args.reason ?? "",
+      revision: args.revision,
+    },
   );
   return data;
 }
@@ -343,14 +418,27 @@ export async function confirmReview(
   return data;
 }
 
+export interface ReviewNotesArgs { source_note: string; ambiguity_flag: boolean; interpretation_note: string }
+export interface ManifestBindingArgs { round_id: string; manifest_path: string; manifest_sha256: string; expected_query_count: number; confirmed: true }
+
+export async function updateReviewNotes(workspaceId: string, queryId: string, notes: ReviewNotesArgs, revision: number): Promise<WorkspaceView> {
+  return (await aicApi.put<WorkspaceView>(`${BASE}/workspace/${workspaceId}/query/${encodeURIComponent(queryId)}/review-notes`, { ...notes, revision })).data;
+}
+
+export async function bindManifest(workspaceId: string, binding: ManifestBindingArgs, revision: number): Promise<WorkspaceView> {
+  return (await aicApi.post<WorkspaceView>(`${BASE}/workspace/${workspaceId}/manifest-binding`, { ...binding, revision })).data;
+}
+
 export async function setAnswer(
   workspaceId: string,
   queryId: string,
-  args: { answer?: string; confirm?: boolean; reason?: string },
+  args: { answer?: string; confirm?: boolean; reason?: string; revision?: number; expect_visual_sha256?: string },
 ): Promise<WorkspaceView> {
   const { data } = await aicApi.post<WorkspaceView>(
     `${BASE}/workspace/${workspaceId}/query/${encodeURIComponent(queryId)}/answer`,
     {
+      revision: args.revision,
+      expect_visual_sha256: args.expect_visual_sha256,
       answer: args.answer ?? null,
       confirm: args.confirm ?? false,
       reason: args.reason ?? "",
@@ -420,6 +508,7 @@ export async function packWorkspace(
     requireComplete?: boolean;
     debugExport?: boolean;
     packageMode?: "test" | "final";
+    attempt?: 1 | 2 | 3;
   },
 ): Promise<WorkspaceView> {
   const { data } = await aicApi.post<WorkspaceView>(
@@ -430,6 +519,7 @@ export async function packWorkspace(
       require_complete: args.requireComplete ?? true,
       debug_export: args.debugExport ?? false,
       package_mode: args.packageMode,
+      attempt: args.attempt,
     },
   );
   return data;

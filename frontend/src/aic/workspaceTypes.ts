@@ -155,11 +155,21 @@ export interface QueryView {
   review_confirmed_by: string;
   answer: string;
   answer_confirmation: AnswerConfirmation | null;
+  qa_visual_sha256?: string;
+  source_note?: string;
+  ambiguity_flag?: boolean;
+  interpretation_note?: string;
   qa_status: "ok" | "missing" | "stale" | "n/a";
   qa_message: string;
   trake_problems: string[];
   duplicate_slots: number;
   in_pack: boolean;
+  /** Immutable machine ranks in exact operator-controlled submission order. */
+  selected_for_submission: number[];
+  submission_policy_override: SubmissionPolicy | null;
+  submission_selection_explicit: boolean;
+  submission_policy_source: "global" | "query_override";
+  submission_preview: SubmissionPreview;
 }
 
 export interface RetrievalProfile {
@@ -173,6 +183,12 @@ export interface RetrievalProfile {
 
 export interface RoundPolicy {
   mapped_only?: boolean;
+  submission_frame_policy?: SubmissionFramePolicy;
+  default_submission_frame_policy?: SubmissionFramePolicy;
+  validated_intermediate_kis_qa_available?: boolean;
+  intermediate_trake?: boolean;
+  intermediate_kis_qa_final_authority?: string;
+  experimental_frame_serialization_rule?: string;
   /**
    * BTC's own query-file directory, when the round is configured with one.
    *
@@ -181,6 +197,53 @@ export interface RoundPolicy {
    * submission screen has to say before the operator tries.
    */
   btc_query_files?: string;
+}
+
+export type SubmissionFramePolicy =
+  | "SAFE_MAPPED_ONLY"
+  | "VALIDATED_INTERMEDIATE_KIS_QA";
+
+export type SubmissionMode =
+  | "SELECTED_ONLY"
+  | "TOP_N"
+  | "HUMAN_FIRST_WITH_OPTIONAL_MACHINE_TAIL";
+
+export interface SubmissionPolicy {
+  mode: SubmissionMode;
+  depth: number;
+  fill_with_machine_fallback: boolean;
+}
+
+export interface SubmissionPreviewRow {
+  submission_rank: number;
+  machine_rank: number;
+  selection_source: "human" | "machine";
+  video_id: string;
+  frame_id: number | null;
+  frame_ids: number[];
+  identity: string;
+  frame_kind: "MAP_KEYFRAME" | "VIDEO_BACKED_INTERMEDIATE";
+  approval_source: string;
+}
+
+export interface SubmissionPreviewIssue {
+  code: string;
+  message: string;
+  identity: string;
+  affected_ranks: number[];
+}
+
+export interface SubmissionPreview extends SubmissionPolicy {
+  selected_count: number;
+  human_selected_rows: number;
+  machine_fallback_rows: number;
+  final_rows: number;
+  mapped_rows: number;
+  intermediate_rows: number;
+  final_order: SubmissionPreviewRow[];
+  errors: SubmissionPreviewIssue[];
+  warnings: SubmissionPreviewIssue[];
+  ready: boolean;
 }
 
 export interface ConfigSnapshot {
@@ -206,6 +269,9 @@ export interface FreezeRecord {
   incomplete?: boolean;
   rehearsal?: boolean;
   unreviewed?: string[];
+  selection_sha256?: string;
+  per_query_selection_sha256?: Record<string, string>;
+  selection_snapshot?: Record<string, unknown>;
 }
 
 /** `AicExportResponse` plus how the pack was reached. */
@@ -269,10 +335,18 @@ export interface WorkspaceView {
   revision: number;
   operator: string;
   config_snapshot: ConfigSnapshot;
+  manifest_status?: {
+    authority_valid: boolean; coverage_ok: boolean; errors: string[];
+    expected_query_count: number; actual_imported_query_count: number;
+    binding: { round_id: string; manifest_path: string; manifest_sha256: string; expected_query_count: number } | null;
+  };
   queries: QueryView[];
   counts: RoundCounts;
   freeze: FreezeRecord | null;
   submission: SubmissionRecord | null;
+  submission_frame_policy: SubmissionFramePolicy;
+  submission_policy: SubmissionPolicy;
+  submission_attempts: SubmissionAttemptRecord[];
   round_policy: RoundPolicy;
   /**
    * False when the server could not read its own round policy. Not a warning:
@@ -280,6 +354,27 @@ export interface WorkspaceView {
    * unknown policy can never be rendered as a permitted one.
    */
   policy_readable: boolean;
+}
+
+export interface SubmissionAttemptRecord {
+  attempt: 1 | 2 | 3;
+  created_at: string;
+  zip_path: string;
+  zip_sha256: string;
+  workspace_revision: number;
+  candidate_digest: string;
+  frame_policy: SubmissionFramePolicy;
+  per_query_hashes: Record<string, string>;
+  attempt_manifest?: string;
+  diff_manifest?: string;
+  changed_from_attempt_1?: {
+    query_id: string;
+    query_type: "kis" | "qa";
+    rank: number;
+    video_id: string;
+    from_frame_id: number;
+    to_frame_id: number;
+  }[];
 }
 
 export interface WorkspaceSummary {

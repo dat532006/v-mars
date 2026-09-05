@@ -20,7 +20,12 @@ import { Fragment, useState } from "react";
 import type { RoledGroup } from "../collisionRoles";
 import { exportFrameId, exportVideoId, type FrameMeta } from "../reviewFrame";
 import { reviewVideoTitle } from "../reviewTitle";
-import type { AicResultItem, OperatorSlot } from "../types";
+import type {
+  AicFilmstripFrame,
+  AicQueryType,
+  AicResultItem,
+  OperatorSlot,
+} from "../types";
 import FrameDrawer from "./FrameDrawer";
 import { Thumb } from "./ConsoleBits";
 
@@ -118,18 +123,24 @@ export function MachineTable({
 export interface ReviewTableProps {
   workspaceId: string;
   queryId: string;
+  queryType: AicQueryType;
   slots: OperatorSlot[];
   focus: number;
   thumbWidth: number;
   groups: RoledGroup[];
   mappedOnly: boolean | null;
+  selectedOriginalRanks: number[];
   onFocus: (index: number) => void;
   onMoveToRank: (index: number, rank: number) => void;
   onToggleRemoved: (index: number) => void;
   onApproveOriginal: (index: number) => void;
   onApproveSuggested: (index: number) => void;
   onApproveGroupFrame: (index: number, frameId: number) => void;
-  onPickDecoded: (index: number, frameId: number, eventIndex: number) => void;
+  onPickDecoded: (
+    index: number,
+    frame: AicFilmstripFrame,
+    eventIndex: number,
+  ) => void;
   onInjectMapped: (
     videoId: string,
     frameId: number,
@@ -150,16 +161,19 @@ export interface ReviewTableProps {
   ) => Promise<unknown>;
   onUnapprove: (index: number) => void;
   onReason: (reason: string) => void;
+  onSubmissionSelection: (action: "add" | "remove", originalRank: number) => void;
 }
 
 export default function ReviewTable({
   workspaceId,
   queryId,
+  queryType,
   slots,
   focus,
   thumbWidth,
   groups,
   mappedOnly,
+  selectedOriginalRanks,
   onFocus,
   onMoveToRank,
   onToggleRemoved,
@@ -172,6 +186,7 @@ export default function ReviewTable({
   onImportKeyframe,
   onUnapprove,
   onReason,
+  onSubmissionSelection,
 }: ReviewTableProps) {
   /**
    * Both of these belong to *the focused row*, so they are stamped with it and
@@ -226,6 +241,7 @@ export default function ReviewTable({
           <th style={{ width: 66 }}>Score</th>
           <th>Tiêu đề</th>
           <th style={{ width: 130 }}>Arms</th>
+          <th style={{ width: 145 }}>Submission</th>
           <th style={{ width: 60 }} />
         </tr>
       </thead>
@@ -236,8 +252,10 @@ export default function ReviewTable({
           const videoTitle = reviewVideoTitle(slot, slots);
           const role = roleOf(slot);
           const decoded = slot.approvalSource === "decoded_manual";
-          const manualImport = slot.approvalSource === "manual_keyframe_import";
+          const manualImport = ["manual_keyframe_import", "manual_injection", "within_video_search"].includes(slot.approvalSource ?? "");
+          const humanCandidate = manualImport || slot.approvalSource === "decoded_manual";
           const decodedBlocked = decoded && mappedOnly !== false;
+          const submittedPosition = selectedOriginalRanks.indexOf(slot.originalRank) + 1;
           return (
             <Fragment key={`${slot.originalRank}-${slot.video_id}`}>
               <tr
@@ -298,7 +316,7 @@ export default function ReviewTable({
                   <span className="aic-msa">
                     <span
                       className="aic-m"
-                      title="what retrieval chose — never changes"
+                      title={`Machine evidence: ${slot.machine?.videoId ?? "?"}:${slot.machine?.frameId ?? "?"} — immutable retrieval carrier`}
                     >
                       M {slot.machine?.frameId ?? "—"}
                     </span>
@@ -341,7 +359,7 @@ export default function ReviewTable({
                           : "a frame decoded from the video and looked at"
                       }
                     >
-                      decoded{decodedBlocked ? " · chặn" : ""}
+                      VIDEO FRAME{decodedBlocked ? " · chặn" : ""}
                     </span>
                   )}
                 </td>
@@ -379,12 +397,12 @@ export default function ReviewTable({
                 <td
                   className="mono"
                   title={
-                    manualImport
-                      ? "No retrieval score for a human-imported frame"
+                    humanCandidate
+                      ? "No retrieval score for this human-selected candidate; machine evidence is retained separately"
                       : undefined
                   }
                 >
-                  {manualImport ? "—" : slot.score.toFixed(4)}
+                  {humanCandidate ? "—" : slot.score.toFixed(4)}
                 </td>
                 <td
                   title={videoTitle || "Chưa có tiêu đề cho video này"}
@@ -402,7 +420,36 @@ export default function ReviewTable({
                   className="mono"
                   style={{ color: "var(--color-neutral-500)", fontSize: 10 }}
                 >
-                  {manualImport ? "human edit" : armSummary(slot)}
+                  {humanCandidate ? "human edit" : armSummary(slot)}
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    className={
+                      submittedPosition
+                        ? "aic-btn aic-btn-sm aic-btn-selected"
+                        : "aic-btn aic-btn-sm"
+                    }
+                    disabled={Boolean(slot.removed)}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onSubmissionSelection(
+                        submittedPosition ? "remove" : "add",
+                        slot.originalRank,
+                      );
+                    }}
+                    title={
+                      slot.removed
+                        ? "Restore this candidate before selecting it"
+                        : submittedPosition
+                          ? `Explicitly selected as submission #${submittedPosition}; REVIEWED is separate`
+                          : "Add this candidate to the explicit submission list"
+                    }
+                  >
+                    {submittedPosition
+                      ? `✓ Submitted #${submittedPosition}`
+                      : "Add to submission"}
+                  </button>
                 </td>
                 <td>
                   <button
@@ -424,10 +471,11 @@ export default function ReviewTable({
               </tr>
               {focused && (
                 <tr>
-                  <td colSpan={10} style={{ padding: "6px 16px 12px" }}>
+                   <td colSpan={11} style={{ padding: "6px 16px 12px" }}>
                     <FrameDrawer
                       workspaceId={workspaceId}
                       queryId={queryId}
+                      queryType={queryType}
                       slot={slot}
                       allSlots={slots}
                       index={index}

@@ -34,6 +34,7 @@ import SubmissionScreen from "./screens/SubmissionScreen";
 import WorkspaceScreen, { WorkspaceChooser } from "./screens/WorkspaceScreen";
 import { useWorkspace } from "./useWorkspace";
 import { AIC_API_BASE_URL } from "./api";
+import CorpusHealthBanner from "./components/CorpusHealthBanner";
 
 type ScreenId = "workspace" | "review" | "collision" | "overview" | "ledger" | "submission";
 
@@ -78,7 +79,7 @@ export default function AicOperatorApp() {
     () =>
       selected && view
         ? gateLights(selected, {
-            manifestAuthority: Boolean(view.config_snapshot.official_manifest),
+            manifestAuthority: view.manifest_status?.authority_valid === true,
             mappedOnly: ctrl.mappedOnly,
             exportableCount: ctrl.exportable.length,
           })
@@ -281,6 +282,7 @@ export default function AicOperatorApp() {
         </header>
 
         <div className="aic-gate">
+          <CorpusHealthBanner />
           <div className="aic-gate-row">
             {selected?.locked ? (
               <>

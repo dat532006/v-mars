@@ -62,6 +62,21 @@ describe("pickFrame", () => {
     assert.equal(after[0].keyframe_available, false);
   });
 
+  it("keeps the exact video-backed metadata until the server replaces it", () => {
+    const after = pickFrame([slot()], 0, 3017, 0, {
+      decoder_ordinal: 3017,
+      serialized_frame_id: 3017,
+      decoded_pts_time: 120.68,
+      source_video: "L21_V001",
+      pixel_sha256: "abc",
+      serialization_rule: "DECODER_ORDINAL_N",
+      numbering_evidence_class: "VIDEO_BACKED_N_OR_N_PLUS_1",
+    });
+    assert.equal(after[0].videoBackedProvenance?.decoder_ordinal, 3017);
+    assert.equal(after[0].videoBackedProvenance?.serialized_frame_id, 3017);
+    assert.equal(after[0].videoBackedProvenance?.pixel_sha256, "abc");
+  });
+
   it("replaces only the named TRAKE moment and keeps the tuple width", () => {
     const trake = slot({ frame_id: 100, frame_ids: [100, 200, 300, 400] });
     const after = pickFrame([trake], 0, 217, 1);

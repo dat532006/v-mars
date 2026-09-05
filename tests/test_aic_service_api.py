@@ -1254,10 +1254,11 @@ def test_the_heavy_routes_are_not_declared_on_the_event_loop() -> None:
         aic_routes.aic_export,
         aic_routes.aic_warmup,
         aic_routes.aic_frame,
+        aic_routes.aic_health,  # validates corpus bytes on a cache miss
     ):
         assert not inspect.iscoroutinefunction(fn), f"{fn.__name__} would block the event loop"
 
-    for fn in (aic_routes.aic_health, aic_routes.aic_status):
+    for fn in (aic_routes.aic_status,):
         assert inspect.iscoroutinefunction(fn), f"{fn.__name__} is cheap; keep it on the loop"
 
 
@@ -1415,6 +1416,7 @@ def test_export_writes_a_decoded_frames_log_for_server_attested_rows_only(
                 # Not picked: a keyframe id from the engine, same as any other row.
                 _export_query("q102", [{"video_id": "L21_V001", "frame_id": 1025}]),
             ],
+            "submission_frame_policy": "VALIDATED_INTERMEDIATE_KIS_QA",
             "manifest_path": str(manifest),
         },
     ).json()
@@ -1541,11 +1543,11 @@ def test_picking_one_trake_event_does_not_bless_the_rest_of_the_tuple(
     logged = json.loads(
         ranked_csv.with_name(ranked_csv.stem + ".decoded_frames.json").read_text(encoding="utf-8")
     )
-    assert logged["decoded_frames"] == [["L21_V001", 1326]], "only the picked moment"
-    # 1000/1050/1075 are real keyframes, so the tuple is still packable — the
-    # point is that they are mapped, not that they were laundered as decoded.
-    assert body["provenance_valid"] is True
-    assert body["provenance_counts"] == {"mapped": 3, "decoded": 1, "synthetic": 0}
+    # The current R3 contract keeps TRAKE mapped-only, even with a real decode.
+    assert logged["decoded_frames"] == []
+    assert body["provenance_valid"] is False
+    assert body["upload_ready"] is False
+    assert body["provenance_counts"] == {"mapped": 3, "decoded": 0, "synthetic": 1}
     DECODE_LEDGER.clear()
 
 

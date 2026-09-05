@@ -762,6 +762,11 @@ class AicExportRequest(BaseModel):
     #: filenames when a BTC filename authority has not been configured yet.
     test_package: bool = False
     label: str = Field("", max_length=MAX_QUERY_ID_CHARS)
+    #: Fail-closed by default.  Only the explicit experimental value can grant
+    #: server-attested non-map provenance, and only for KIS/Q&A.
+    submission_frame_policy: Literal[
+        "SAFE_MAPPED_ONLY", "VALIDATED_INTERMEDIATE_KIS_QA"
+    ] = "SAFE_MAPPED_ONLY"
 
     @field_validator("queries")
     @classmethod

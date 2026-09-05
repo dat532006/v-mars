@@ -963,6 +963,21 @@ textarea.aic-input {
 }
 
 .aic-export-flow { display: flex; flex-direction: column; gap: 12px; max-width: 1280px; margin: 0 auto; }
+.aic-policy-choice { display: flex; gap: 9px; align-items: flex-start; padding: 8px 0; }
+.aic-policy-choice small { color: var(--color-neutral-500); }
+.aic-policy-choice-compact { padding: 5px 8px; min-width: 150px; }
+.aic-submission-policy-controls, .aic-submission-mode { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.aic-submission-policy-controls { flex-direction: column; align-items: stretch; }
+.aic-custom-depth { display: inline-flex; flex-direction: row; align-items: center; gap: 5px; width: auto; }
+.aic-custom-depth .aic-input { width: 72px; min-height: 28px; padding: 3px 6px; }
+.aic-btn-selected { border-color: var(--color-accent-400); color: var(--color-accent-200); background: color-mix(in srgb, var(--color-accent-500) 14%, transparent); }
+.aic-submission-order, .aic-preview-order { margin: 0; padding-left: 24px; }
+.aic-submission-order > li { display: grid; grid-template-columns: minmax(230px, 1fr) auto auto; align-items: center; gap: 8px; padding: 4px 0; }
+.aic-coverage-cutoff { display: inline-block; margin-left: 8px; }
+.aic-attempt-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.aic-attempt-card { min-width: 0; padding: 10px; border: 1px solid var(--color-neutral-800); border-radius: var(--radius-sm); display: flex; flex-direction: column; gap: 7px; }
+.aic-video-provenance { padding: 7px; border: 1px solid var(--color-accent); border-radius: var(--radius-sm); color: var(--color-accent-100); overflow-wrap: anywhere; }
+@media (max-width: 900px) { .aic-attempt-grid { grid-template-columns: 1fr; } .aic-submission-order > li { grid-template-columns: 1fr; } }
 .aic-action-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .aic-export-summary { display: flex; flex-wrap: wrap; gap: 12px 28px; color: var(--color-neutral-400); }
 .aic-export-summary strong { color: var(--color-neutral-100); font-family: var(--font-mono); }

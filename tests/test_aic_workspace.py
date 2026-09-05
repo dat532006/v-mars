@@ -534,6 +534,7 @@ def _qa_query(video: str = "L21_V004", frame: int = 3010) -> ws.RoundQuery:
         "frame_id": frame,
         "snapshot_id": "snap-1",
         "confirmed_at": "2026-08-21T00:00:00+00:00",
+        "visual_selection_sha256": ws.qa_visual_digest(query.slots),
     }
     return query
 
@@ -853,12 +854,9 @@ def test_temporal_neighbors_are_centered_bounded_ordered_and_deduped(client) -> 
     assert [item["relative_seconds"] for item in body["items"]] == [-2, -1, 0, 1, 2]
     assert len({(item["video_id"], item["n"]) for item in body["items"]}) == 5
     assert all(item["official_mapped"] and not item["inspect_only"] for item in body["items"])
-    assert (
-        client.get(
-            "/api/aic/temporal-neighbors/L21_V001", params={"center_frame_idx": 1251}
-        ).status_code
-        == 404
-    )
+    assert client.get(
+        "/api/aic/temporal-neighbors/L21_V001", params={"center_frame_idx": 1251}
+    ).status_code == 404
 
 
 @pytest.mark.parametrize("unsafe", ["../secret", r"C:\Windows", "/etc/passwd"])
@@ -886,14 +884,16 @@ def test_keyframe_browser_uses_configured_root_and_paginated_official_metadata(
     assert body["items"][0]["keyframe_available"] is True
     second = client.get("/api/aic/keyframes", params={"page": 2, "page_size": 24}).json()
     assert second["total"] == 60 and len(second["items"]) == 24
-    assert client.get("/api/aic/keyframes", params={"video_id": "L99_V999"}).status_code == 404
-    assert client.get("/api/aic/keyframes", params={"frame_idx": 999999}).json()["items"] == []
+    assert client.get(
+        "/api/aic/keyframes", params={"video_id": "L99_V999"}
+    ).status_code == 404
+    assert client.get(
+        "/api/aic/keyframes", params={"frame_idx": 999999}
+    ).json()["items"] == []
 
 
 @pytest.mark.parametrize("escape_kind", ["directory", "file"])
-def test_keyframe_browser_rejects_symlink_escape(
-    client, tmp_path, monkeypatch, escape_kind
-) -> None:
+def test_keyframe_browser_rejects_symlink_escape(client, tmp_path, monkeypatch, escape_kind) -> None:
     root = tmp_path / "authorized"
     root.mkdir()
     outside = tmp_path / "outside"
@@ -909,7 +909,9 @@ def test_keyframe_browser_rejects_symlink_escape(
     except OSError as exc:
         pytest.skip(f"host cannot create symbolic links: {exc}")
     monkeypatch.setenv("AIC_KEYFRAME_DIR", str(root))
-    body = client.get("/api/aic/keyframes", params={"video_id": "L21_V001", "keyframe_n": 1}).json()
+    body = client.get(
+        "/api/aic/keyframes", params={"video_id": "L21_V001", "keyframe_n": 1}
+    ).json()
     assert body["items"][0]["keyframe_available"] is False
     assert body["items"][0]["keyframe_url"] == ""
     assert client.get("/api/aic/keyframe/L21_V001/1").status_code == 404
@@ -954,14 +956,8 @@ def test_manual_keyframe_import_preserves_machine_capacity_and_provenance(client
     duplicate = client.post(base + "/import-frame", json=request)
     assert duplicate.status_code == 409
     assert "Already in candidate list — rank 2" in duplicate.json()["detail"]
-    assert (
-        client.post(base + "/import-frame", json={**request, "frame_idx": 999999}).status_code
-        == 404
-    )
-    assert (
-        client.post(base + "/import-frame", json={**request, "destination_rank": 6}).status_code
-        == 422
-    )
+    assert client.post(base + "/import-frame", json={**request, "frame_idx": 999999}).status_code == 404
+    assert client.post(base + "/import-frame", json={**request, "destination_rank": 6}).status_code == 422
     assert client.post(base + "/import-frame", json={**request, "revision": 0}).status_code == 409
     entries = client.get(f"/api/aic/workspace/{workspace_id}/ledger").json()["entries"]
     assert entries[-1]["source"] == "manual_keyframe_import"
@@ -1362,7 +1358,10 @@ def test_auto_lock_reuses_manual_machine_lock_shape_and_order(client) -> None:
     assert [
         (slot["machine"]["videoId"], slot["machine"]["frameId"])
         for slot in automatic_query["slots"]
-    ] == [(result["video_id"], result["frame_id"]) for result in results]
+    ] == [
+        (result["video_id"], result["frame_id"])
+        for result in results
+    ]
 
 
 def test_auto_lock_failure_is_persisted_and_retry_does_not_search_again(
@@ -1424,20 +1423,9 @@ def test_search_auto_lock_browser_and_import_do_not_read_silver_files(client, mo
     workspace_id = _new_workspace(client)
     _paste(client, workspace_id)
     base = f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis"
-    assert (
-        client.post(
-            base + "/search", json={"auto_lock": True, "advanced": True, "top": 5}
-        ).status_code
-        == 200
-    )
+    assert client.post(base + "/search", json={"auto_lock": True, "advanced": True, "top": 5}).status_code == 200
     assert client.get("/api/aic/keyframes", params={"video_id": "L21_V002"}).status_code == 200
-    assert (
-        client.post(
-            base + "/import-frame",
-            json={"video_id": "L21_V002", "frame_idx": 1725, "destination_rank": 1},
-        ).status_code
-        == 200
-    )
+    assert client.post(base + "/import-frame", json={"video_id": "L21_V002", "frame_idx": 1725, "destination_rank": 1}).status_code == 200
     assert opened
 
 
@@ -2168,10 +2156,11 @@ def one_query_round(tmp_path, monkeypatch):
     """
     path = tmp_path / "manifest.jsonl"
     path.write_text(
-        json.dumps({"query_id": "query-p1-2-kis", "type": "kis"}) + "\n", encoding="utf-8"
+        json.dumps({"query_id": "query-p1-2-kis", "type": "kis", "source_filename": "query-p1-2-kis.txt"}) + "\n", encoding="utf-8"
     )
     monkeypatch.setattr(aic_routes, "REPO_ROOT", tmp_path.resolve())
     monkeypatch.setattr(aic_routes, "OFFICIAL_MANIFEST", path)
+    monkeypatch.setattr(aic_routes, "OFFICIAL_MANIFEST_SHA256_PIN", aic_routes.official.sha256_file(path))
     monkeypatch.setattr(aic_routes, "EXPECTED_QUERY_COUNT", 1)
     monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
     return path
@@ -2184,7 +2173,7 @@ def test_freeze_is_refused_when_the_pack_is_short_of_the_manifest(client) -> Non
 
     response = client.post(f"/api/aic/workspace/{workspace_id}/freeze", json={})
     assert response.status_code == 409
-    assert "coverage is 1/100" in response.json()["detail"]
+    assert "No trusted manifest is bound" in response.json()["detail"]
 
 
 @pytest.fixture
@@ -2197,7 +2186,7 @@ def two_query_round(tmp_path, monkeypatch):
     path = tmp_path / "manifest2.jsonl"
     path.write_text(
         "".join(
-            json.dumps({"query_id": qid, "type": "kis"}) + chr(10)
+            json.dumps({"query_id": qid, "type": "kis", "source_filename": qid + ".txt"}) + chr(10)
             for qid in ("query-p1-2-kis", "query-p1-3-kis")
         ),
         encoding="utf-8",
@@ -2210,6 +2199,7 @@ def two_query_round(tmp_path, monkeypatch):
     (files / "query-p1-2-kis.txt").write_text("mô tả câu hỏi", encoding="utf-8")
     monkeypatch.setattr(aic_routes, "REPO_ROOT", tmp_path.resolve())
     monkeypatch.setattr(aic_routes, "OFFICIAL_MANIFEST", path)
+    monkeypatch.setattr(aic_routes, "OFFICIAL_MANIFEST_SHA256_PIN", aic_routes.official.sha256_file(path))
     monkeypatch.setattr(aic_routes, "EXPECTED_QUERY_COUNT", 2)
     monkeypatch.setattr(aic_routes, "BTC_QUERY_FILES_DIR", str(files))
     return path
@@ -2222,6 +2212,7 @@ def one_query_pack_round(tmp_path, monkeypatch):
     path.write_text(json.dumps({"query_id": "q1", "type": "kis"}) + "\n", encoding="utf-8")
     monkeypatch.setattr(aic_routes, "REPO_ROOT", tmp_path.resolve())
     monkeypatch.setattr(aic_routes, "OFFICIAL_MANIFEST", path)
+    monkeypatch.setattr(aic_routes, "OFFICIAL_MANIFEST_SHA256_PIN", aic_routes.official.sha256_file(path))
     monkeypatch.setattr(aic_routes, "EXPECTED_QUERY_COUNT", 1)
     monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
     return path
@@ -2403,30 +2394,20 @@ def test_explicit_test_zip_allows_unreviewed_and_partial_btc_names_but_final_ref
     base = f"/api/aic/workspace/{workspace_id}"
     freeze = client.post(base + "/freeze", json={"allow_incomplete": True}).json()["freeze"]
     assert freeze["rehearsal"] is True
-    final = client.post(
-        base + "/pack",
-        json={
-            "expect_reviewed_sha256": freeze["reviewed_sha256"],
-            "package_mode": "final",
-        },
-    )
+    final = client.post(base + "/pack", json={
+        "expect_reviewed_sha256": freeze["reviewed_sha256"], "package_mode": "final",
+    })
     assert final.status_code == 409 and "REVIEWED" in final.json()["detail"]
-    result = client.post(
-        base + "/pack",
-        json={
-            "expect_reviewed_sha256": freeze["reviewed_sha256"],
-            "package_mode": "test",
-        },
-    )
+    result = client.post(base + "/pack", json={
+        "expect_reviewed_sha256": freeze["reviewed_sha256"], "package_mode": "test",
+    })
     assert result.status_code == 200, result.json()
     submission = result.json()["submission"]
     assert submission["package_mode"] == "test"
     assert submission["upload_ready"] is False
     assert Path(submission["zip_path"]).name == "submission_TEST_DO_NOT_UPLOAD.zip"
     assert Path(submission["zip_path"]).is_file()
-    portable = json.loads(
-        (Path(submission["out_dir"]) / "export_manifest.json").read_text(encoding="utf-8")
-    )
+    portable = json.loads((Path(submission["out_dir"]) / "export_manifest.json").read_text(encoding="utf-8"))
     assert portable["package_mode"] == "test" and portable["upload_ready"] is False
     assert portable["unreviewed_queries"] == ["query-p1-2-kis"]
     assert ws.read_ledger(workspace_id)[-1]["upload_ready"] is False
@@ -2443,22 +2424,14 @@ def test_even_complete_reviewed_rehearsal_cannot_be_final(client, one_query_pack
     freeze = client.post(base + "/freeze", json={"allow_incomplete": True}).json()["freeze"]
     assert freeze["rehearsal"] is True
     assert freeze["incomplete"] is False
-    response = client.post(
-        base + "/pack",
-        json={
-            "expect_reviewed_sha256": freeze["reviewed_sha256"],
-            "package_mode": "final",
-        },
-    )
+    response = client.post(base + "/pack", json={
+        "expect_reviewed_sha256": freeze["reviewed_sha256"], "package_mode": "final",
+    })
     assert response.status_code == 409
     final_freeze = client.post(base + "/freeze", json={}).json()["freeze"]
-    result = client.post(
-        base + "/pack",
-        json={
-            "expect_reviewed_sha256": final_freeze["reviewed_sha256"],
-            "package_mode": "final",
-        },
-    )
+    result = client.post(base + "/pack", json={
+        "expect_reviewed_sha256": final_freeze["reviewed_sha256"], "package_mode": "final",
+    })
     assert result.status_code == 200, result.json()
     assert result.json()["submission"]["package_mode"] == "final"
     assert result.json()["submission"]["upload_ready"] is True
@@ -2473,14 +2446,9 @@ def test_test_zip_without_btc_names_is_diagnostic_and_uses_safe_query_ids(
     _search(client, workspace_id, "query-p2-1-kis")
     _lock(client, workspace_id, "query-p2-1-kis")
     base = f"/api/aic/workspace/{workspace_id}"
-    client.post(
-        base + "/query/query-p2-1-kis/pack", json={"in_pack": True, "allow_unreviewed": True}
-    )
+    client.post(base + "/query/query-p2-1-kis/pack", json={"in_pack": True, "allow_unreviewed": True})
     freeze = client.post(base + "/freeze", json={"allow_incomplete": True}).json()["freeze"]
-    result = client.post(
-        base + "/pack",
-        json={"expect_reviewed_sha256": freeze["reviewed_sha256"], "package_mode": "test"},
-    )
+    result = client.post(base + "/pack", json={"expect_reviewed_sha256": freeze["reviewed_sha256"], "package_mode": "test"})
     assert result.status_code == 200, result.json()
     submission = result.json()["submission"]
     assert submission["upload_ready"] is False
@@ -2617,6 +2585,7 @@ def test_normal_kis_import_translation_to_upload_ready_pack(client, tmp_path, mo
     )
     monkeypatch.setattr(aic_routes, "REPO_ROOT", tmp_path.resolve())
     monkeypatch.setattr(aic_routes, "OFFICIAL_MANIFEST", manifest)
+    monkeypatch.setattr(aic_routes, "OFFICIAL_MANIFEST_SHA256_PIN", aic_routes.official.sha256_file(manifest))
     monkeypatch.setattr(aic_routes, "EXPECTED_QUERY_COUNT", 1)
     monkeypatch.setattr(aic_routes, "BTC_QUERY_FILES_DIR", str(source))
     monkeypatch.setattr(aic_routes, "EXPORT_ROOT", tmp_path / "exports")
@@ -2820,3 +2789,256 @@ def test_a_new_freeze_clears_the_previous_submission_card(client, one_query_roun
     second = client.post(f"/api/aic/workspace/{workspace_id}/freeze", json={}).json()
     assert second["submission"] is None
     assert second["freeze"]["reviewed_sha256"] == first["freeze"]["reviewed_sha256"]
+
+
+def _selection_policy(mode: str, depth: int, fallback: bool = False) -> dict:
+    return {
+        "mode": mode,
+        "depth": depth,
+        "fill_with_machine_fallback": fallback,
+    }
+
+
+def _set_query_selection_policy(
+    client, workspace_id: str, policy: dict | None
+) -> dict:
+    response = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/submission-policy",
+        json={"policy": policy},
+    )
+    assert response.status_code == 200, response.json()
+    return response.json()
+
+
+def _select_machine_rank(client, workspace_id: str, action: str, rank: int) -> dict:
+    response = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/submission-selection",
+        json={"action": action, "original_rank": rank},
+    )
+    assert response.status_code == 200, response.json()
+    return response.json()
+
+
+def test_submission_membership_actions_preserve_the_machine_pool(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    locked = _lock(client, workspace_id)
+    before = deepcopy(_query_of(locked, "query-p1-2-kis")["slots"])
+    _set_query_selection_policy(
+        client, workspace_id, _selection_policy("SELECTED_ONLY", 100)
+    )
+
+    for rank in (17, 4, 1):
+        view = _select_machine_rank(client, workspace_id, "add", rank)
+    query = _query_of(view, "query-p1-2-kis")
+    assert query["selected_for_submission"] == [17, 4, 1]
+    assert [row["machine_rank"] for row in query["submission_preview"]["final_order"]] == [
+        17,
+        4,
+        1,
+    ]
+    assert query["human_review_confirmed"] is False
+    assert query["human_touched"] is False
+    assert query["slots"] == before
+
+    view = _select_machine_rank(client, workspace_id, "move_first", 1)
+    assert _query_of(view, "query-p1-2-kis")["selected_for_submission"] == [1, 17, 4]
+    view = _select_machine_rank(client, workspace_id, "move_down", 1)
+    assert _query_of(view, "query-p1-2-kis")["selected_for_submission"] == [17, 1, 4]
+    view = _select_machine_rank(client, workspace_id, "remove", 1)
+    assert _query_of(view, "query-p1-2-kis")["selected_for_submission"] == [17, 4]
+    response = client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/submission-selection",
+        json={"action": "restore_machine"},
+    )
+    assert response.status_code == 200, response.json()
+    query = _query_of(response.json(), "query-p1-2-kis")
+    assert query["selected_for_submission"] == [4, 17]
+    assert query["slots"] == before
+
+
+def test_global_policy_and_visible_per_query_override_have_distinct_effects(client) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    locked = _lock(client, workspace_id)
+    global_response = client.post(
+        f"/api/aic/workspace/{workspace_id}/submission-policy",
+        json={
+            "policy": _selection_policy("TOP_N", 5, True),
+            "revision": locked["revision"],
+        },
+    )
+    assert global_response.status_code == 200, global_response.json()
+    query = _query_of(global_response.json(), "query-p1-2-kis")
+    assert query["submission_policy_source"] == "global"
+    assert query["submission_preview"]["final_rows"] == 5
+
+    override = _set_query_selection_policy(
+        client, workspace_id, _selection_policy("SELECTED_ONLY", 3)
+    )
+    query = _query_of(override, "query-p1-2-kis")
+    assert query["submission_policy_source"] == "query_override"
+    assert query["submission_preview"]["final_rows"] == 0
+    assert query["submission_preview"]["ready"] is False
+
+    inherited = _set_query_selection_policy(client, workspace_id, None)
+    query = _query_of(inherited, "query-p1-2-kis")
+    assert query["submission_policy_source"] == "global"
+    assert query["submission_preview"]["final_rows"] == 5
+
+
+def test_selection_changes_keep_immutable_freeze_evidence_but_mark_it_stale(
+    client, one_query_round
+) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    _lock(client, workspace_id)
+    _set_query_selection_policy(
+        client, workspace_id, _selection_policy("SELECTED_ONLY", 100)
+    )
+    for rank in (1, 2):
+        _select_machine_rank(client, workspace_id, "add", rank)
+    client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/confirm-review",
+        json={"confirmed": True},
+    )
+    client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/pack",
+        json={"in_pack": True},
+    )
+    frozen = client.post(f"/api/aic/workspace/{workspace_id}/freeze", json={}).json()
+    frozen_revision = frozen["freeze"]["revision"]
+
+    changed = _select_machine_rank(client, workspace_id, "move_first", 2)
+    assert changed["freeze"]["revision"] == frozen_revision
+    assert changed["revision"] > frozen_revision
+    assert changed["submission"] is None
+    response = client.post(
+        f"/api/aic/workspace/{workspace_id}/pack",
+        json={
+            "expect_reviewed_sha256": frozen["freeze"]["reviewed_sha256"],
+            "package_mode": "final",
+        },
+    )
+    assert response.status_code == 409
+    assert "revision changed since the freeze" in response.json()["detail"]
+
+    fresh = client.post(f"/api/aic/workspace/{workspace_id}/freeze", json={}).json()
+    changed = _set_query_selection_policy(
+        client,
+        workspace_id,
+        _selection_policy("HUMAN_FIRST_WITH_OPTIONAL_MACHINE_TAIL", 5, True),
+    )
+    assert changed["freeze"]["revision"] == fresh["freeze"]["revision"]
+    assert changed["revision"] > changed["freeze"]["revision"]
+
+
+def test_preview_freeze_and_final_pack_have_exact_same_three_rows(
+    client, one_query_round, tmp_path, monkeypatch
+) -> None:
+    btc_files = tmp_path / "btc-selection"
+    btc_files.mkdir()
+    (btc_files / "query-p1-2-kis.txt").write_text("query", encoding="utf-8")
+    monkeypatch.setattr(aic_routes, "BTC_QUERY_FILES_DIR", str(btc_files))
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    _lock(client, workspace_id)
+    _set_query_selection_policy(
+        client, workspace_id, _selection_policy("SELECTED_ONLY", 100)
+    )
+    for rank in (17, 4, 1):
+        view = _select_machine_rank(client, workspace_id, "add", rank)
+    preview = _query_of(view, "query-p1-2-kis")["submission_preview"]
+    assert preview["final_rows"] == 3
+    assert [row["submission_rank"] for row in preview["final_order"]] == [1, 2, 3]
+
+    client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/confirm-review",
+        json={"confirmed": True},
+    )
+    client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/pack",
+        json={"in_pack": True},
+    )
+    frozen = client.post(f"/api/aic/workspace/{workspace_id}/freeze", json={}).json()
+    freeze = frozen["freeze"]
+    assert freeze["rows"] == 3
+    frozen_rows = freeze["selection_snapshot"]["query-p1-2-kis"]["rows"]
+    assert [row["identity"] for row in frozen_rows] == [
+        row["identity"] for row in preview["final_order"]
+    ]
+
+    packed = client.post(
+        f"/api/aic/workspace/{workspace_id}/pack",
+        json={
+            "expect_reviewed_sha256": freeze["reviewed_sha256"],
+            "package_mode": "final",
+        },
+    )
+    assert packed.status_code == 200, packed.json()
+    submission = packed.json()["submission"]
+    assert submission["total_rows"] == 3
+    assert Path(freeze["ranked_csv"]).read_bytes() == Path(
+        submission["ranked_csv"]
+    ).read_bytes()
+
+
+def test_test_and_final_zip_share_exact_selection_semantics(
+    client, one_query_round, tmp_path, monkeypatch
+) -> None:
+    btc_files = tmp_path / "btc-test-final-selection"
+    btc_files.mkdir()
+    (btc_files / "query-p1-2-kis.txt").write_text("query", encoding="utf-8")
+    monkeypatch.setattr(aic_routes, "BTC_QUERY_FILES_DIR", str(btc_files))
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id)
+    _search(client, workspace_id)
+    _lock(client, workspace_id)
+    _set_query_selection_policy(
+        client, workspace_id, _selection_policy("SELECTED_ONLY", 100)
+    )
+    for rank in (17, 4, 1):
+        _select_machine_rank(client, workspace_id, "add", rank)
+    client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/confirm-review",
+        json={"confirmed": True},
+    )
+    client.post(
+        f"/api/aic/workspace/{workspace_id}/query/query-p1-2-kis/pack",
+        json={"in_pack": True},
+    )
+
+    test_freeze = client.post(
+        f"/api/aic/workspace/{workspace_id}/freeze", json={}
+    ).json()["freeze"]
+    test_pack = client.post(
+        f"/api/aic/workspace/{workspace_id}/pack",
+        json={
+            "expect_reviewed_sha256": test_freeze["reviewed_sha256"],
+            "package_mode": "test",
+        },
+    )
+    assert test_pack.status_code == 200, test_pack.json()
+    test_submission = test_pack.json()["submission"]
+
+    final_freeze = client.post(
+        f"/api/aic/workspace/{workspace_id}/freeze", json={}
+    ).json()["freeze"]
+    final_pack = client.post(
+        f"/api/aic/workspace/{workspace_id}/pack",
+        json={
+            "expect_reviewed_sha256": final_freeze["reviewed_sha256"],
+            "package_mode": "final",
+        },
+    )
+    assert final_pack.status_code == 200, final_pack.json()
+    final_submission = final_pack.json()["submission"]
+
+    assert test_submission["total_rows"] == final_submission["total_rows"] == 3
+    assert Path(test_submission["ranked_csv"]).read_bytes() == Path(
+        final_submission["ranked_csv"]
+    ).read_bytes()

@@ -29,6 +29,9 @@ import {
 } from "../components/ConsoleBits";
 import { ICONS } from "../components/icons";
 import ReviewTable, { MachineTable } from "../components/ReviewTable";
+import QuerySubmissionPanel from "../components/QuerySubmissionPanel";
+import QueryReviewNotes from "../components/QueryReviewNotes";
+import { qaReviewFrame } from "../qaReviewFrame";
 import { exportFrameId, exportVideoId } from "../reviewFrame";
 import type { WorkspaceController } from "../useWorkspace";
 import type { QueryView } from "../workspaceTypes";
@@ -90,8 +93,7 @@ function QaPanel({
   query: QueryView;
 }) {
   const [draft, setDraft] = useState(query.answer);
-  const rows = query.slots.filter((s) => !s.removed);
-  const rank1 = rows[0];
+  const rank1 = qaReviewFrame(query);
   const identity = rank1
     ? `${exportVideoId(rank1)} / ${exportFrameId(rank1)}`
     : "chưa có rank 1";
@@ -173,7 +175,7 @@ function QaPanel({
       {query.qa_status === "stale" && confirmation && (
         <Banner>
           <div>
-            <strong>Q&amp;A_STALE</strong> — {query.qa_message}
+            <strong>QA review stale — visual selection changed</strong> — {query.qa_message}
             <div
               style={{ marginTop: 4, color: "var(--color-neutral-400)" }}
               className="mono"
@@ -184,8 +186,9 @@ function QaPanel({
               hiện tại: {identity}
             </div>
             <div style={{ marginTop: 4, color: "var(--color-neutral-400)" }}>
-              Identity là <strong>cặp</strong> — hai video khác nhau vẫn có thể
-              cùng số frame, nên chỉ so frame_id sẽ coi đây là hợp lệ.
+              Xác nhận gắn với toàn bộ thứ tự visual trong Preview, gồm video,
+              frame và nguồn ảnh mapped/intermediate. Xem lại lựa chọn rồi xác nhận;
+              nội dung đáp án vẫn được giữ.
             </div>
           </div>
         </Banner>
@@ -500,6 +503,7 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <ReviewQueryPanel key={query.query_id} query={query} />
+      <QueryReviewNotes key={query.query_id + "-notes"} query={query} ctrl={ctrl} />
         <div className="aic-card">
           <div
             style={{
@@ -787,6 +791,7 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <ReviewQueryPanel key={query.query_id} query={query} />
+      <QueryReviewNotes key={query.query_id + "-notes"} query={query} ctrl={ctrl} />
       <div
         className="aic-card"
         style={{
@@ -901,7 +906,9 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
         </Banner>
       )}
 
-      {query.query_type === "qa" && <QaPanel ctrl={ctrl} query={query} />}
+      <QuerySubmissionPanel ctrl={ctrl} query={query} />
+
+      {query.query_type === "qa" && <QaPanel key={query.query_id} ctrl={ctrl} query={query} />}
       {query.query_type === "trake" && <TrakePanel query={query} />}
 
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -929,11 +936,13 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
         <ReviewTable
           workspaceId={view.workspace_id}
           queryId={query.query_id}
+          queryType={query.query_type}
           slots={ctrl.slots}
           focus={ctrl.focus}
           thumbWidth={ctrl.thumbWidth}
           groups={ctrl.groups}
           mappedOnly={ctrl.mappedOnly}
+          selectedOriginalRanks={query.selected_for_submission}
           onFocus={ctrl.setFocus}
           onMoveToRank={(index, rank) => ctrl.move(index, rank)}
           onToggleRemoved={ctrl.toggleRemoved}
@@ -944,14 +953,21 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
           onApproveGroupFrame={(index, frameId) =>
             ctrl.approve(index, "group_reassignment", frameId)
           }
-          onPickDecoded={(index, frameId, eventIndex) =>
-            ctrl.setSlotFrame(index, frameId, eventIndex)
+          onPickDecoded={(index, frame, eventIndex) =>
+            ctrl.setSlotFrame(index, frame, eventIndex)
           }
           onInjectMapped={ctrl.injectMapped}
           onApproveWithinVideo={ctrl.approveWithinVideo}
           onImportKeyframe={ctrl.importKeyframe}
           onUnapprove={ctrl.unapproveSlot}
           onReason={setReason}
+          onSubmissionSelection={(action, originalRank) =>
+            void ctrl.mutateSubmissionSelection(
+              query.query_id,
+              action,
+              originalRank,
+            )
+          }
         />
       </div>
     </div>

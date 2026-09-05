@@ -51,9 +51,17 @@ import {
   type BatchQueryItem,
   type BatchSearchState,
 } from "./batchSearch.ts";
-import type { AicQueryType, OperatorSlot } from "./types";
+import type {
+  AicFilmstripFrame,
+  AicQueryType,
+  OperatorSlot,
+} from "./types";
 import * as api from "./workspaceApi.ts";
-import type { QueryView, WorkspaceView } from "./workspaceTypes";
+import type {
+  QueryView,
+  SubmissionPolicy,
+  WorkspaceView,
+} from "./workspaceTypes";
 
 const LAST_WORKSPACE_KEY = "vmars.aic.workspace.last";
 const OPERATOR_KEY = "vmars.aic.operator";
@@ -382,9 +390,19 @@ export function useWorkspace() {
 
   /** A frame the operator decoded from the video and looked at (A4). */
   const setSlotFrame = useCallback(
-    (index: number, frameId: number, eventIndex = 0) => {
+    (index: number, frame: AicFilmstripFrame, eventIndex = 0) => {
       const slot = slots[index];
-      const next = pickFrame(slots, index, frameId, eventIndex);
+      const frameId = frame.serialized_frame_id;
+      const next = pickFrame(slots, index, frameId, eventIndex, {
+        ...frame.provenance,
+        decoder_ordinal: frame.decoder_ordinal,
+        serialized_frame_id: frame.serialized_frame_id,
+        decoded_pts: frame.pts_time,
+        decoded_pts_time: frame.pts_time,
+        nominal_time: frame.nominal_time,
+        serialization_rule: "DECODER_ORDINAL_N",
+        numbering_evidence_class: "VIDEO_BACKED_N_OR_N_PLUS_1",
+      });
       if (next === slots) return;
       void commit(next, {
         kind:
@@ -759,11 +777,24 @@ export function useWorkspace() {
     [view, mutate, operatorName],
   );
 
+  const updateReviewNotes = useCallback(async (queryId: string, notes: api.ReviewNotesArgs) => {
+    if (!view) return null;
+    return mutate("saving source notes", () => api.updateReviewNotes(view.workspace_id, queryId, notes, view.revision));
+  }, [view, mutate]);
+
+  const bindManifest = useCallback(async (binding: api.ManifestBindingArgs) => {
+    if (!view) return null;
+    return mutate("binding manifest", () => api.bindManifest(view.workspace_id, binding, view.revision));
+  }, [view, mutate]);
+
   const setAnswer = useCallback(
     async (queryId: string, args: { answer?: string; confirm?: boolean }) => {
       if (!view) return null;
       return mutate("saving answer", () =>
-        api.setAnswer(view.workspace_id, queryId, args),
+        api.setAnswer(view.workspace_id, queryId, {
+          ...args, revision: view.revision,
+          expect_visual_sha256: view.queries.find((q) => q.query_id === queryId)?.qa_visual_sha256,
+        }),
       );
     },
     [view, mutate],
@@ -828,8 +859,79 @@ export function useWorkspace() {
     [view, mutate],
   );
 
+  const setFramePolicy = useCallback(
+    async (
+      policy:
+        | "SAFE_MAPPED_ONLY"
+        | "VALIDATED_INTERMEDIATE_KIS_QA",
+    ) => {
+      if (!view) return null;
+      return mutate("changing frame policy", () =>
+        api.setFramePolicy(
+          view.workspace_id,
+          policy,
+          view.revision,
+          "explicit operator selection",
+        ),
+      );
+    },
+    [view, mutate],
+  );
+
+  const setSubmissionPolicy = useCallback(
+    async (policy: SubmissionPolicy) => {
+      if (!view) return null;
+      return mutate("changing global submission policy", () =>
+        api.setSubmissionPolicy(
+          view.workspace_id,
+          policy,
+          view.revision,
+          "explicit operator global default",
+        ),
+      );
+    },
+    [view, mutate],
+  );
+
+  const setQuerySubmissionPolicy = useCallback(
+    async (queryId: string, policy: SubmissionPolicy | null) => {
+      if (!view) return null;
+      return mutate("changing query submission policy", () =>
+        api.setQuerySubmissionPolicy(
+          view.workspace_id,
+          queryId,
+          policy,
+          view.revision,
+          policy ? "explicit per-query override" : "inherit global submission policy",
+        ),
+      );
+    },
+    [view, mutate],
+  );
+
+  const mutateSubmissionSelection = useCallback(
+    async (
+      queryId: string,
+      action: api.SubmissionSelectionAction,
+      originalRank?: number,
+      orderedOriginalRanks?: number[],
+    ) => {
+      if (!view) return null;
+      return mutate("updating submission selection", () =>
+        api.mutateSubmissionSelection(view.workspace_id, queryId, {
+          action,
+          originalRank,
+          orderedOriginalRanks,
+          revision: view.revision,
+          reason: action,
+        }),
+      );
+    },
+    [view, mutate],
+  );
+
   const pack = useCallback(
-    async (packageMode: "test" | "final") => {
+    async (packageMode: "test" | "final", attempt?: 1 | 2 | 3) => {
       if (!view?.freeze) return null;
       return mutate("packing", () =>
         api.packWorkspace(view.workspace_id, {
@@ -837,6 +939,7 @@ export function useWorkspace() {
           requireComplete: packageMode === "final",
           debugExport: packageMode === "test",
           packageMode,
+          attempt,
         }),
       );
     },
@@ -948,9 +1051,15 @@ export function useWorkspace() {
     discardLock,
     confirmReview,
     setAnswer,
+    updateReviewNotes,
+    bindManifest,
     setPack,
     packEveryLockedQuery,
     freeze,
+    setFramePolicy,
+    setSubmissionPolicy,
+    setQuerySubmissionPolicy,
+    mutateSubmissionSelection,
     pack,
     // review
     move,

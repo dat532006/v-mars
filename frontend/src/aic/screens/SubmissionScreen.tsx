@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Banner, BlockedButton } from "../components/ConsoleBits";
+import SubmissionPolicyControls from "../components/SubmissionPolicyControls";
+import ManifestBindingPanel from "../components/ManifestBindingPanel";
 import {
   freezeBlockedReason,
   packageBlockedReason,
@@ -27,6 +29,9 @@ export default function SubmissionScreen({
   );
   const frozen = view.freeze;
   const submission = view.submission;
+  const policy = view.submission_frame_policy;
+  const attempt = (number: 1 | 2 | 3) =>
+    view.submission_attempts.find((item) => item.attempt === number);
   const connectionBlock = ctrl.offline
     ? "Backend mất kết nối"
     : ctrl.busy
@@ -43,6 +48,63 @@ export default function SubmissionScreen({
 
   return (
     <div className="aic-export-flow">
+      <ManifestBindingPanel key={view.workspace_id} ctrl={ctrl} />
+      <section className="aic-card">
+        <div className="aic-stage-heading">
+          <h2 className="aic-card-title">Global submission policy</h2>
+          <span className="mono aic-muted">default for queries without an override</span>
+        </div>
+        <SubmissionPolicyControls
+          policy={view.submission_policy}
+          disabled={Boolean(connectionBlock)}
+          onChange={(next) => void ctrl.setSubmissionPolicy(next)}
+        />
+        <Banner tone="quiet">
+          Per-query overrides remain visible and unchanged. Any policy or selection
+          change invalidates the mutable Freeze and package card.
+        </Banner>
+      </section>
+      <section className="aic-card">
+        <div className="aic-stage-heading">
+          <h2 className="aic-card-title">Frame policy</h2>
+          <span className="mono aic-muted">persisted · workspace rev {view.revision}</span>
+        </div>
+        <label className="aic-policy-choice">
+          <input
+            type="radio"
+            name="frame-policy"
+            checked={policy === "SAFE_MAPPED_ONLY"}
+            disabled={Boolean(connectionBlock)}
+            onChange={() => void ctrl.setFramePolicy("SAFE_MAPPED_ONLY")}
+          />
+          <span>
+            <strong>SAFE · Map keyframes only</strong>
+            <small> Mặc định và fallback. Non-map luôn bị chặn.</small>
+          </span>
+        </label>
+        <label className="aic-policy-choice">
+          <input
+            type="radio"
+            name="frame-policy"
+            checked={policy === "VALIDATED_INTERMEDIATE_KIS_QA"}
+            disabled={Boolean(connectionBlock)}
+            onChange={() =>
+              void ctrl.setFramePolicy("VALIDATED_INTERMEDIATE_KIS_QA")
+            }
+          />
+          <span>
+            <strong>EXPERIMENTAL · Video-backed frames (KIS/QA)</strong>
+            <small>
+              {" "}Chỉ frame thật do server decode; ordinal N; ambiguity ±1 được
+              bằng chứng tolerance BTC bao phủ. TRAKE vẫn mapped-only.
+            </small>
+          </span>
+        </label>
+        <Banner>
+          Đổi policy làm mất Freeze hiện tại, nhưng không xóa hoặc sửa các attempt
+          đã ghi. Không có upload tự động.
+        </Banner>
+      </section>
       <section className="aic-card">
         <div className="aic-stage-heading">
           <h2 className="aic-card-title">1 · Coverage &amp; review</h2>
@@ -65,7 +127,7 @@ export default function SubmissionScreen({
             Trong pack{" "}
             <strong>
               {picked.length}/
-              {view.config_snapshot.expected_queries ?? view.queries.length}
+              {view.manifest_status?.binding?.expected_query_count ?? view.queries.length}
             </strong>
           </span>
         </div>
@@ -121,6 +183,10 @@ export default function SubmissionScreen({
                 <th>Query</th>
                 <th>Trạng thái</th>
                 <th>Pack</th>
+                <th>Selection policy</th>
+                <th>Selected</th>
+                <th>Final rows</th>
+                <th>Map / video</th>
                 <th>Blocker</th>
               </tr>
             </thead>
@@ -140,6 +206,23 @@ export default function SubmissionScreen({
                           : "Chưa LOCK"}
                     </td>
                     <td>{query.in_pack ? "✓" : "—"}</td>
+                    <td>
+                      <span className="mono">
+                        {query.submission_preview.mode}
+                        {query.submission_preview.mode === "SELECTED_ONLY"
+                          ? ""
+                          : ` ${query.submission_preview.depth}`}
+                      </span>{" "}
+                      {query.submission_policy_source === "query_override" && (
+                        <span className="aic-tag aic-tag-outline">override</span>
+                      )}
+                    </td>
+                    <td>{query.submission_preview.selected_count}</td>
+                    <td>{query.submission_preview.final_rows}</td>
+                    <td>
+                      {query.submission_preview.mapped_rows} /{" "}
+                      {query.submission_preview.intermediate_rows}
+                    </td>
                     <td>
                       {query.blockers
                         .map((blocker) => blocker.code)
@@ -186,7 +269,7 @@ export default function SubmissionScreen({
         </div>
         <span className="aic-muted">
           Rehearsal chỉ miễn REVIEWED và coverage. Mapped-only, provenance, đáp
-          án và tuple vẫn giữ nguyên.
+          án, tuple và selection 1..100 vẫn giữ nguyên.
         </span>
         {frozen && (
           <div className="aic-action-row">
@@ -220,13 +303,6 @@ export default function SubmissionScreen({
             }}
           >
             Xuất Test ZIP · KHÔNG NỘP
-          </BlockedButton>
-          <BlockedButton
-            variant="primary"
-            blockedReason={finalBlock}
-            onClick={() => void ctrl.pack("final")}
-          >
-            Final Pack + Validate
           </BlockedButton>
         </div>
         <span className="aic-muted">
@@ -264,14 +340,64 @@ export default function SubmissionScreen({
             </div>
           </div>
         )}
+        <div className="aic-attempt-grid">
+          {([1, 2, 3] as const).map((number) => {
+            const saved = attempt(number);
+            const policyBlock =
+              number === 1
+                ? policy === "SAFE_MAPPED_ONLY"
+                  ? ""
+                  : "Attempt 1 bắt buộc SAFE_MAPPED_ONLY"
+                : policy === "VALIDATED_INTERMEDIATE_KIS_QA"
+                  ? ""
+                  : `Attempt ${number} cần experimental KIS/QA`;
+            const baselineBlock =
+              number > 1 && !attempt(1) ? "Phải ghi Attempt 1 trước" : "";
+            return (
+              <article key={number} className="aic-attempt-card">
+                <strong>
+                  Attempt #{number} · {number === 1 ? "MAP BASELINE" : number === 2 ? "INTERMEDIATE PROBE" : "BEST MIXED"}
+                </strong>
+                <div className="aic-muted">
+                  {number === 1
+                    ? "Bản safe bất biến"
+                    : number === 2
+                      ? "Chỉ 1–5 query KIS/QA tự chọn bằng quan sát"
+                      : "Mapped/intermediate theo review; TRAKE giữ nguyên"}
+                </div>
+                <BlockedButton
+                  small
+                  variant="primary"
+                  blockedReason={
+                    connectionBlock ||
+                    (saved ? `Attempt ${number} đã tồn tại và bất biến` : "") ||
+                    policyBlock ||
+                    baselineBlock ||
+                    finalBlock
+                  }
+                  onClick={() => void ctrl.pack("final", number)}
+                >
+                  {saved ? "Đã ghi" : `Tạo submission_0${number}`}
+                </BlockedButton>
+                {saved && (
+                  <div className="mono aic-output-path">
+                    {saved.zip_path}
+                    <br />SHA256 {saved.zip_sha256}
+                    <br />candidate {saved.candidate_digest}
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </div>
       </section>
       <details className="aic-card">
         <summary>Chi tiết kỹ thuật · manifest / hash / validator</summary>
         <div className="mono aic-muted aic-output-path">
-          Manifest: {view.config_snapshot.official_manifest || "UNKNOWN"}
+          Manifest: {view.manifest_status?.binding?.manifest_path || "UNKNOWN — chưa gắn manifest"}
           <br />
-          Expected: {view.config_snapshot.expected_queries ?? "?"} ·
-          mapped-only:{" "}
+          Expected: {view.manifest_status?.binding?.expected_query_count ?? "?"} ·
+          frame policy: {policy} · mapped-only:{" "}
           {ctrl.mappedOnly === null ? "UNKNOWN" : String(ctrl.mappedOnly)}
           <br />
           BTC files: {view.round_policy.btc_query_files || "không cấu hình"}
@@ -279,6 +405,8 @@ export default function SubmissionScreen({
           Frozen rows: {frozen?.ranked_csv || "—"}
           <br />
           Frozen SHA256: {frozen?.reviewed_sha256 || "—"}
+          <br />
+          Selection SHA256: {frozen?.selection_sha256 || "—"}
         </div>
         {submission && (
           <>

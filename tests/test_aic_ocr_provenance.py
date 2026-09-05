@@ -186,6 +186,7 @@ def test_ocr_snapshot_change_uses_existing_qa_stale_and_reconfirmation_model() -
         "frame_id": 100,
         "snapshot_id": old_snapshot,
         "confirmed_at": "2026-08-23T00:00:00+00:00",
+        "visual_selection_sha256": ws.qa_visual_digest(query.slots),
     }
     assert ws.qa_status(query)[0] == "stale"
     query.answer_confirmation["snapshot_id"] = new_snapshot

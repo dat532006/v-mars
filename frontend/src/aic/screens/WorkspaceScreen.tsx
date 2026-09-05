@@ -708,7 +708,7 @@ export default function WorkspaceScreen({
               style={{ fontSize: 11, color: "var(--color-neutral-500)" }}
             >
               {view.counts.total} /{" "}
-              {view.config_snapshot.expected_queries ?? "?"} theo manifest
+              {view.manifest_status?.binding?.expected_query_count ?? "?"} theo manifest
             </span>
           </div>
           <div style={{ maxHeight: "56vh", overflow: "auto" }}>

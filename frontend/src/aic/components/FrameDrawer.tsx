@@ -35,8 +35,10 @@ import { exportFrameId, exportVideoId, type FrameMeta } from "../reviewFrame";
 import { temporalNeighbors } from "../workspaceApi";
 import type {
   AicFilmstrip,
+  AicFilmstripFrame,
   AicFrameContext,
   AicMappedPreview,
+  AicQueryType,
   AicWithinVideoResponse,
   OperatorSlot,
 } from "../types";
@@ -48,6 +50,7 @@ import KeyframeBrowser from "./KeyframeBrowser";
 export interface FrameDrawerProps {
   workspaceId: string;
   queryId: string;
+  queryType: AicQueryType;
   slot: OperatorSlot;
   allSlots: OperatorSlot[];
   index: number;
@@ -59,7 +62,11 @@ export interface FrameDrawerProps {
   onApproveOriginal: (index: number) => void;
   onApproveSuggested: (index: number) => void;
   onApproveGroupFrame: (index: number, frameId: number) => void;
-  onPickDecoded: (index: number, frameId: number, eventIndex: number) => void;
+  onPickDecoded: (
+    index: number,
+    frame: AicFilmstripFrame,
+    eventIndex: number,
+  ) => void;
   onInjectMapped: (
     videoId: string,
     frameId: number,
@@ -88,6 +95,7 @@ export interface FrameDrawerProps {
 export default function FrameDrawer({
   workspaceId,
   queryId,
+  queryType,
   slot,
   allSlots,
   index,
@@ -162,12 +170,14 @@ export default function FrameDrawer({
   const activeVideo = exportVideoId(slot);
   const key = `${activeVideo}:${slot.frame_id}`;
   const submitted = exportFrameId(slot);
-  const neighborKey = `${activeVideo}:${submitted}:${neighborRadius}`;
+  const mappedAnchor = slot.videoBackedProvenance?.parent_mapped_anchor;
+  const neighborFrame = mappedAnchor?.video_id === activeVideo ? mappedAnchor.frame_id : submitted;
+  const neighborKey = `${activeVideo}:${neighborFrame}:${neighborRadius}`;
 
   useEffect(() => {
     if (!activeVideo || slot.frame_ids.length > 1) return;
     let cancelled = false;
-    temporalNeighbors(activeVideo, submitted, neighborRadius)
+    temporalNeighbors(activeVideo, neighborFrame, neighborRadius)
       .then((data) => {
         if (!cancelled) setNeighbors({ key: neighborKey, data, error: "" });
       })
@@ -183,7 +193,7 @@ export default function FrameDrawer({
     return () => {
       cancelled = true;
     };
-  }, [activeVideo, neighborKey, neighborRadius, slot.frame_ids.length, submitted]);
+  }, [activeVideo, neighborKey, neighborRadius, slot.frame_ids.length, neighborFrame]);
 
   useEffect(() => {
     let cancelled = false;
@@ -293,12 +303,14 @@ export default function FrameDrawer({
 
   const machine = slot.machine;
   const suggested = slot.centerSuggestedFrameId;
-  const isTrake = slot.frame_ids.length > 1;
+  const isTrake = queryType === "trake";
   const neighborData = neighbors.key === neighborKey ? neighbors.data : null;
   const neighborError = neighbors.key === neighborKey ? neighbors.error : "";
 
   const decodedBlocked =
-    mappedOnly === null
+    isTrake
+      ? "TRAKE remains mapped-only; intermediate tolerance is KIS/QA-only"
+      : mappedOnly === null
       ? "the round policy could not be read — decoded frames are unavailable until /api/aic/config answers"
       : mappedOnly
         ? "this round is mapped-only: only BTC keyframes may be submitted"
@@ -367,7 +379,7 @@ export default function FrameDrawer({
           {slot.shot_id !== null && ` · shot ${slot.shot_id}`}
           {slot.n !== null && ` · n=${slot.n}`}
         </div>
-        {frameContext && !frameContext.exact_match && (
+        {frameContext && !frameContext.exact_match && !slot.videoBackedProvenance && (
           <div
             style={{
               fontSize: 10,
@@ -377,6 +389,23 @@ export default function FrameDrawer({
           >
             nearest mapped keyframe shown — {submitted} is not itself on the
             grid
+          </div>
+        )}
+        {slot.videoBackedProvenance && (
+          <div className="aic-video-provenance" style={{ fontSize: 10, marginTop: 7 }}>
+            <strong>VIDEO FRAME</strong>
+            <br />
+            frame_id candidate {slot.videoBackedProvenance.serialized_frame_id ?? submitted}
+            <br />
+            decoder ordinal {slot.videoBackedProvenance.decoder_ordinal ?? submitted}
+            <br />
+            PTS {slot.videoBackedProvenance.decoded_pts_time?.toFixed(3) ?? "—"}s
+            <br />
+            source {slot.videoBackedProvenance.source_video ?? activeVideo}
+            <br />
+            provenance {slot.videoBackedProvenance.pixel_sha256?.slice(0, 12) ?? "pending"}…
+            <br />
+            Video-backed frame · numbering ambiguity ±1 covered by BTC tolerance evidence
           </div>
         )}
       </div>
@@ -496,7 +525,7 @@ export default function FrameDrawer({
               <div>
                 <div className="aic-card-title">Frame lân cận thật</div>
                 <div className="aic-muted">
-                  Center {activeVideo}:{submitted} · official mapped keyframes
+                  Mapped anchor {activeVideo}:{neighborFrame} · official mapped keyframes
                 </div>
               </div>
               <div className="aic-seg" aria-label="Temporal neighbour radius">
@@ -956,7 +985,7 @@ export default function FrameDrawer({
                 type="button"
                 onClick={() =>
                   commitReason(() =>
-                    onPickDecoded(index, frame.frame_idx, eventIndex),
+                    onPickDecoded(index, frame, eventIndex),
                   )
                 }
                 disabled={decodedBlocked !== ""}
@@ -991,6 +1020,9 @@ export default function FrameDrawer({
                   style={{ fontSize: 9, color: "var(--color-neutral-500)" }}
                 >
                   {frame.frame_idx}
+                </span>
+                <span style={{ display: "block", fontSize: 9 }}>
+                  Dùng frame này
                 </span>
               </button>
             ))}

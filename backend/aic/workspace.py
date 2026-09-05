@@ -55,6 +55,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
+from backend.aic import submission_selection as selection
 from backend.aic.atomic_io import atomic_write_text
 from backend.aic.ocr_provenance import (
     OcrProvenanceError,
@@ -64,6 +65,18 @@ from backend.aic.ocr_provenance import (
 
 #: Bumped whenever a stored workspace's meaning changes. Never auto-migrated.
 SCHEMA_VERSION = 1
+
+# Submission-frame policy is workspace state, not a process-wide UI toggle.  A
+# stored workspace made before this gate has no field, so ``from_dict`` gives it
+# the safe value and remains byte/backward compatible at schema v1.
+SAFE_MAPPED_ONLY = "SAFE_MAPPED_ONLY"
+VALIDATED_INTERMEDIATE_KIS_QA = "VALIDATED_INTERMEDIATE_KIS_QA"
+FRAME_POLICIES = {SAFE_MAPPED_ONLY, VALIDATED_INTERMEDIATE_KIS_QA}
+DEFAULT_SUBMISSION_FRAME_POLICY = SAFE_MAPPED_ONLY
+INTERMEDIATE_KIS_QA_FINAL_AUTHORITY = "CONFIRMED_PRACTICALLY_SAFE_WITH_TOLERANCE"
+INTERMEDIATE_KIS_QA_FINAL_ALLOWED = (
+    INTERMEDIATE_KIS_QA_FINAL_AUTHORITY == "CONFIRMED_PRACTICALLY_SAFE_WITH_TOLERANCE"
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -141,6 +154,9 @@ class RoundQuery:
     btc_source_sha256: str = ""
     search_text_vi: str = ""
     search_text_en: str = ""
+    source_note: str = ""
+    ambiguity_flag: bool = False
+    interpretation_note: str = ""
     #: TRAKE only, in order. Empty for KIS/Q&A.
     events: list[str] = field(default_factory=list)
     #: Optional English vector variant, positionally aligned with ``events``.
@@ -183,6 +199,17 @@ class RoundQuery:
     # --- pack -------------------------------------------------------------
     in_pack: bool = False
     packed_at: str = ""
+    #: Explicit submission membership, stored as immutable machine ranks in
+    #: operator order.  The referenced reviewed slot supplies the current
+    #: mapped/intermediate identity and provenance; the machine record itself
+    #: never moves or changes.
+    selected_for_submission: list[int] = field(default_factory=list)
+    #: ``None`` inherits the workspace global policy.
+    submission_policy_override: dict[str, Any] | None = None
+    #: False only for a workspace loaded from the pre-selection schema shape.
+    #: It is evidence that the safe compatibility rule below supplied the
+    #: initial selection rather than an operator click.
+    submission_selection_explicit: bool = True
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -192,6 +219,9 @@ class RoundQuery:
             "btc_source_sha256": self.btc_source_sha256,
             "search_text_vi": self.search_text_vi,
             "search_text_en": self.search_text_en,
+            "source_note": self.source_note,
+            "ambiguity_flag": self.ambiguity_flag,
+            "interpretation_note": self.interpretation_note,
             "events": list(self.events),
             "events_en": list(self.events_en),
             "n_events": self.n_events,
@@ -214,6 +244,13 @@ class RoundQuery:
             ),
             "in_pack": self.in_pack,
             "packed_at": self.packed_at,
+            "selected_for_submission": list(self.selected_for_submission),
+            "submission_policy_override": (
+                dict(self.submission_policy_override)
+                if self.submission_policy_override is not None
+                else None
+            ),
+            "submission_selection_explicit": self.submission_selection_explicit,
         }
 
     @classmethod
@@ -227,6 +264,61 @@ class RoundQuery:
             raise WorkspaceCorrupt(f"a query entry is missing {exc}") from None
         if query_type not in ("kis", "qa", "trake"):
             raise WorkspaceCorrupt(f"{query_id}: unknown query type {query_type!r}")
+        slots = list(raw.get("slots") or [])
+        human_touched = bool(raw.get("human_touched", False))
+        human_review_confirmed = bool(raw.get("human_review_confirmed", False))
+        has_selection = "selected_for_submission" in raw
+        if has_selection:
+            try:
+                selected_for_submission = [
+                    int(rank) for rank in (raw.get("selected_for_submission") or [])
+                ]
+            except (TypeError, ValueError):
+                raise WorkspaceCorrupt(
+                    f"{query_id}: selected_for_submission is not a list of machine ranks"
+                ) from None
+            if len(selected_for_submission) > selection.MAX_ROWS_PER_QUERY:
+                raise WorkspaceCorrupt(
+                    f"{query_id}: selected_for_submission exceeds "
+                    f"{selection.MAX_ROWS_PER_QUERY} rows"
+                )
+            override_raw = raw.get("submission_policy_override")
+            try:
+                submission_policy_override = (
+                    selection.normalize_policy(dict(override_raw))
+                    if override_raw is not None
+                    else None
+                )
+            except (TypeError, selection.SelectionError) as exc:
+                raise WorkspaceCorrupt(f"{query_id}: invalid submission policy: {exc}") from None
+            submission_selection_explicit = bool(
+                raw.get("submission_selection_explicit", True)
+            )
+        else:
+            # Safe legacy migration.  A review mutation/confirmation is an
+            # explicit operator ordering, so preserve its exact non-removed
+            # rows as SELECTED_ONLY.  An untouched machine query retains the
+            # historical full output through the workspace Top-100 default.
+            selected_for_submission = (
+                [
+                    int(slot.get("originalRank", slot.get("rank", 0)))
+                    for slot in slots
+                    if not slot.get("removed")
+                ]
+                if human_touched or human_review_confirmed
+                else []
+            )
+            submission_policy_override = (
+                {
+                    "mode": selection.SELECTED_ONLY,
+                    "depth": max(1, min(selection.MAX_ROWS_PER_QUERY, len(selected_for_submission))),
+                    "fill_with_machine_fallback": False,
+                }
+                if selected_for_submission
+                else None
+            )
+            submission_selection_explicit = False
+
         return cls(
             query_id=query_id,
             query_type=query_type,
@@ -245,17 +337,23 @@ class RoundQuery:
             search_meta=dict(raw.get("search_meta") or {}),
             locked=bool(raw.get("locked", False)),
             lock=dict(raw["lock"]) if raw.get("lock") else None,
-            slots=list(raw.get("slots") or []),
-            human_touched=bool(raw.get("human_touched", False)),
-            human_review_confirmed=bool(raw.get("human_review_confirmed", False)),
+            slots=slots,
+            human_touched=human_touched,
+            human_review_confirmed=human_review_confirmed,
             review_confirmed_at=str(raw.get("review_confirmed_at", "")),
             review_confirmed_by=str(raw.get("review_confirmed_by", "")),
+            source_note=str(raw.get("source_note", "")),
+            ambiguity_flag=bool(raw.get("ambiguity_flag", False)),
+            interpretation_note=str(raw.get("interpretation_note", "")),
             answer=str(raw.get("answer", "")),
             answer_confirmation=(
                 dict(raw["answer_confirmation"]) if raw.get("answer_confirmation") else None
             ),
             in_pack=bool(raw.get("in_pack", False)),
             packed_at=str(raw.get("packed_at", "")),
+            selected_for_submission=selected_for_submission,
+            submission_policy_override=submission_policy_override,
+            submission_selection_explicit=submission_selection_explicit,
         )
 
 
@@ -277,6 +375,13 @@ class Workspace:
     queries: dict[str, RoundQuery] = field(default_factory=dict)
     freeze: dict[str, Any] | None = None
     submission: dict[str, Any] | None = None
+    submission_frame_policy: str = DEFAULT_SUBMISSION_FRAME_POLICY
+    #: Fast contest default. Individual queries may override it without
+    #: mutating candidate membership or machine evidence.
+    submission_policy: dict[str, Any] = field(default_factory=selection.default_policy)
+    #: Immutable records of numbered competition attempts.  ``submission``
+    #: remains the latest result for old clients.
+    submission_attempts: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -293,6 +398,9 @@ class Workspace:
             "queries": [q.to_dict() for q in self.queries.values()],
             "freeze": dict(self.freeze) if self.freeze else None,
             "submission": dict(self.submission) if self.submission else None,
+            "submission_frame_policy": self.submission_frame_policy,
+            "submission_policy": dict(self.submission_policy),
+            "submission_attempts": [dict(row) for row in self.submission_attempts],
         }
 
     @classmethod
@@ -312,7 +420,24 @@ class Workspace:
         queries: dict[str, RoundQuery] = {}
         for entry in entries:
             query = RoundQuery.from_dict(entry)
+            if query.query_id in queries:
+                raise WorkspaceCorrupt(f"duplicate query id in workspace: {query.query_id}")
             queries[query.query_id] = query
+        frame_policy = str(
+            raw.get("submission_frame_policy") or DEFAULT_SUBMISSION_FRAME_POLICY
+        )
+        if frame_policy not in FRAME_POLICIES:
+            raise WorkspaceCorrupt(
+                f"workspace submission_frame_policy is {frame_policy!r}; supported values "
+                f"are {sorted(FRAME_POLICIES)}"
+            )
+        attempts = raw.get("submission_attempts") or []
+        if not isinstance(attempts, list) or not all(isinstance(row, dict) for row in attempts):
+            raise WorkspaceCorrupt("workspace 'submission_attempts' is not a list of objects")
+        try:
+            submission_policy = selection.normalize_policy(raw.get("submission_policy"))
+        except (TypeError, selection.SelectionError) as exc:
+            raise WorkspaceCorrupt(f"workspace submission_policy is invalid: {exc}") from None
         return cls(
             workspace_id=str(raw.get("workspace_id", "")),
             name=str(raw.get("name", "")),
@@ -324,6 +449,9 @@ class Workspace:
             queries=queries,
             freeze=dict(raw["freeze"]) if raw.get("freeze") else None,
             submission=dict(raw["submission"]) if raw.get("submission") else None,
+            submission_frame_policy=frame_policy,
+            submission_policy=submission_policy,
+            submission_attempts=[dict(row) for row in attempts],
         )
 
 
@@ -369,6 +497,23 @@ def exportable_slots(slots: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     return [s for s in slots if not s.get("removed")]
 
 
+def effective_submission_policy(workspace: Workspace, query: RoundQuery) -> dict[str, Any]:
+    return selection.normalize_policy(query.submission_policy_override or workspace.submission_policy)
+
+
+def compose_query_submission(
+    workspace: Workspace, query: RoundQuery
+) -> selection.Composition:
+    """The sole preview/freeze/pack composition entry point."""
+
+    return selection.compose_submission(
+        query_type=query.query_type,
+        slots=query.slots,
+        selected_original_ranks=query.selected_for_submission,
+        policy=effective_submission_policy(workspace, query),
+    )
+
+
 def duplicate_slot_count(slots: Iterable[dict[str, Any]], query_type: str) -> int:
     """Wasted slots — ranks spending a guess on an identity already submitted.
 
@@ -395,7 +540,9 @@ def decoded_slot_count(slots: Iterable[dict[str, Any]]) -> int:
     return sum(1 for s in exportable_slots(slots) if s.get("approvalSource") == "decoded_manual")
 
 
-def trake_problems(query: RoundQuery) -> list[str]:
+def trake_problems(
+    query: RoundQuery, *, submission_rows: Iterable[dict[str, Any]] | None = None
+) -> list[str]:
     """Why this TRAKE query's tuples are not submittable yet.
 
     Two rules, both errors rather than warnings: a row whose frame count is not
@@ -410,7 +557,8 @@ def trake_problems(query: RoundQuery) -> list[str]:
         return ["this TRAKE query has no events — n_events is unknown"]
     wrong: list[str] = []
     unordered: list[str] = []
-    for slot in exportable_slots(query.slots):
+    rows = exportable_slots(query.slots) if submission_rows is None else list(submission_rows)
+    for slot in rows:
         frames = slot.get("frame_ids") or []
         rank = slot.get("originalRank", slot.get("rank", "?"))
         if len(frames) != width:
@@ -439,11 +587,32 @@ def trake_problems(query: RoundQuery) -> list[str]:
     return problems
 
 
-def qa_status(query: RoundQuery) -> tuple[str, str]:
+def qa_visual_digest(rows: Iterable[dict[str, Any]]) -> str:
+    """Bind the ordered final visuals: one answer is serialized on every QA row.
+
+    Score, carrier rank and decode timestamps are not visual identity. Frame kind,
+    video bytes, decoded pixels and PTS are; re-decoding equivalent evidence is safe.
+    """
+    visuals = []
+    for slot in rows:
+        provenance = slot.get("videoBackedProvenance") or {}
+        visuals.append({
+            "video_id": export_video_id(slot), "frame_id": export_frame_id(slot),
+            "kind": "VIDEO_BACKED_INTERMEDIATE" if slot.get("approvalSource") == "decoded_manual" else "MAP_KEYFRAME",
+            "provenance": {key: provenance.get(key) for key in
+                           ("video_stable_identity", "pixel_sha256", "decoded_pts_time")},
+        })
+    return hashlib.sha256(json.dumps(visuals, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def qa_status(
+    query: RoundQuery, *, submission_rows: Iterable[dict[str, Any]] | None = None
+) -> tuple[str, str]:
     """``(status, message)`` where status is ``ok`` / ``missing`` / ``stale``.
 
-    The confirmation binds to the **pair** ``(video_id, frame_id)`` of rank 1
-    plus the locked ``snapshot_id`` plus the answer text. Binding on
+    The confirmation binds the ordered final visual digest, rank 1 identity,
+    locked ``snapshot_id`` and answer text. Legacy confirmations without the
+    digest require reconfirmation. Binding on
     ``frame_id`` alone is the bug this exists to prevent: ``L21_V004/3010`` and
     ``L30_V017/3010`` are different pictures of different videos, and an answer
     confirmed for the first reads as still-valid for the second.
@@ -455,7 +624,7 @@ def qa_status(query: RoundQuery) -> tuple[str, str]:
     confirmation = query.answer_confirmation
     if not confirmation:
         return "missing", "the answer has not been confirmed against rank 1's identity"
-    rows = exportable_slots(query.slots)
+    rows = exportable_slots(query.slots) if submission_rows is None else list(submission_rows)
     if not rows:
         return "missing", "there is no rank 1 to bind the answer to"
     rank1 = rows[0]
@@ -463,6 +632,10 @@ def qa_status(query: RoundQuery) -> tuple[str, str]:
     current_frame = export_frame_id(rank1)
     locked_snapshot = str((query.lock or {}).get("snapshot_id", ""))
     reasons: list[str] = []
+    if confirmation.get("invalidated_at"):
+        reasons.append("visual selection changed; explicit reconfirmation required")
+    if confirmation.get("visual_selection_sha256") != qa_visual_digest(rows):
+        reasons.append("visual selection changed or legacy review has no visual digest")
     if str(confirmation.get("answer", "")) != query.answer:
         reasons.append("the answer text changed since it was confirmed")
     if str(confirmation.get("video_id", "")) != current_video:
@@ -478,7 +651,7 @@ def qa_status(query: RoundQuery) -> tuple[str, str]:
     if locked_snapshot and str(confirmation.get("snapshot_id", "")) != locked_snapshot:
         reasons.append("the machine lock was discarded and searched again")
     if reasons:
-        return "stale", "Q&A_STALE — " + "; ".join(reasons)
+        return "stale", "QA review stale — visual selection changed (Q&A_STALE): " + "; ".join(reasons)
     return "ok", ""
 
 
@@ -488,7 +661,12 @@ class Blocker:
     message: str
 
 
-def query_blockers(query: RoundQuery, *, mapped_only: bool | None) -> list[Blocker]:
+def query_blockers(
+    query: RoundQuery,
+    *,
+    mapped_only: bool | None,
+    submission_rows: Iterable[dict[str, Any]] | None = None,
+) -> list[Blocker]:
     """Everything standing between this query and ``REVIEWED``.
 
     ``mapped_only=None`` means the server could not tell us the round policy.
@@ -498,7 +676,7 @@ def query_blockers(query: RoundQuery, *, mapped_only: bool | None) -> list[Block
     out: list[Blocker] = []
     if not query.locked:
         return out
-    rows = exportable_slots(query.slots)
+    rows = exportable_slots(query.slots) if submission_rows is None else list(submission_rows)
     if not rows:
         out.append(Blocker("no_slots", "every slot is excluded — there is nothing to submit"))
     if (query.lock or {}).get("non_standard"):
@@ -509,7 +687,7 @@ def query_blockers(query: RoundQuery, *, mapped_only: bool | None) -> list[Block
                 "it can be reviewed, but it can never enter an official pack",
             )
         )
-    wasted = duplicate_slot_count(query.slots, query.query_type)
+    wasted = duplicate_slot_count(rows, query.query_type)
     if wasted:
         out.append(
             Blocker(
@@ -518,12 +696,12 @@ def query_blockers(query: RoundQuery, *, mapped_only: bool | None) -> list[Block
                 f"each one spends a guess on an identity that is already submitted",
             )
         )
-    status, message = qa_status(query)
+    status, message = qa_status(query, submission_rows=rows)
     if status in ("missing", "stale"):
         out.append(Blocker(f"qa_{status}", message))
-    for problem in trake_problems(query):
+    for problem in trake_problems(query, submission_rows=rows):
         out.append(Blocker("trake_invalid", problem))
-    decoded = decoded_slot_count(query.slots)
+    decoded = decoded_slot_count(rows)
     if decoded:
         if mapped_only is None:
             out.append(
@@ -541,14 +719,30 @@ def query_blockers(query: RoundQuery, *, mapped_only: bool | None) -> list[Block
                     f"mapped-only — only BTC keyframes may be submitted",
                 )
             )
+        elif query.query_type == "trake":
+            out.append(
+                Blocker(
+                    "intermediate_trake",
+                    f"{decoded} slot(s) hold a decoded frame, but the validated "
+                    "intermediate policy is KIS/QA-only — TRAKE remains mapped-only",
+                )
+            )
     return out
 
 
-def query_state(query: RoundQuery, *, mapped_only: bool | None) -> str:
+def query_state(
+    query: RoundQuery,
+    *,
+    mapped_only: bool | None,
+    submission_rows: Iterable[dict[str, Any]] | None = None,
+) -> str:
     """The one function every screen reads. Overview never counts for itself."""
     if not query.locked:
         return query.search_state
-    if query_blockers(query, mapped_only=mapped_only) or not query.human_review_confirmed:
+    if (
+        query_blockers(query, mapped_only=mapped_only, submission_rows=submission_rows)
+        or not query.human_review_confirmed
+    ):
         return NEEDS_REVIEW
     return READY if query.in_pack else REVIEWED
 
@@ -734,6 +928,8 @@ LEDGER_KINDS = (
     "within_video_search",
     "review_confirmed",
     "pack",
+    "submission_policy",
+    "submission_selection",
     "freeze",
     "validation",
 )
@@ -919,6 +1115,9 @@ def discard_lock(query: RoundQuery) -> None:
     query.answer_confirmation = None
     query.in_pack = False
     query.packed_at = ""
+    query.selected_for_submission = []
+    query.submission_policy_override = None
+    query.submission_selection_explicit = True
     query.updated_at = _now()
 
 
@@ -942,11 +1141,20 @@ def round_counts(workspace: Workspace, *, mapped_only: bool | None) -> dict[str,
         "in_pack": 0,
     }
     for query in workspace.queries.values():
-        state = query_state(query, mapped_only=mapped_only)
+        composition = compose_query_submission(workspace, query) if query.locked else None
+        rows = composition.slots if composition is not None else None
+        state = query_state(query, mapped_only=mapped_only, submission_rows=rows)
+        if composition is not None and composition.blocking_issues:
+            state = NEEDS_REVIEW
         counts[state] = counts.get(state, 0) + 1
         if query.locked and not query.human_review_confirmed:
             counts["locked_unreviewed"] += 1
-        counts["unresolved_collisions"] += duplicate_slot_count(query.slots, query.query_type)
+        counts["unresolved_collisions"] += duplicate_slot_count(
+            rows or [], query.query_type
+        ) + sum(
+            issue.get("code") == "DUPLICATE_CANDIDATE"
+            for issue in (composition.blocking_issues if composition is not None else [])
+        )
         # Only locked queries can carry these, because only they have an
         # identity to bind to. Counting an unsearched Q&A as "answer missing"
         # would put work on the Overview that nobody can do yet, and the number
@@ -954,10 +1162,10 @@ def round_counts(workspace: Workspace, *, mapped_only: bool | None) -> dict[str,
         if (
             query.locked
             and query.query_type == "qa"
-            and qa_status(query)[0] in ("missing", "stale")
+            and qa_status(query, submission_rows=rows)[0] in ("missing", "stale")
         ):
             counts["qa_missing_or_stale"] += 1
-        if query.locked and trake_problems(query):
+        if query.locked and trake_problems(query, submission_rows=rows):
             counts["trake_invalid"] += 1
         if (query.lock or {}).get("non_standard"):
             counts["non_standard"] += 1

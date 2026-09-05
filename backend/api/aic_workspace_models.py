@@ -21,6 +21,15 @@ from pydantic import BaseModel, Field, field_validator
 from backend.aic.submission import MAX_ANSWER_CHARS
 
 QueryType = Literal["kis", "qa", "trake"]
+SubmissionFramePolicy = Literal[
+    "SAFE_MAPPED_ONLY",
+    "VALIDATED_INTERMEDIATE_KIS_QA",
+]
+SubmissionMode = Literal[
+    "SELECTED_ONLY",
+    "TOP_N",
+    "HUMAN_FIRST_WITH_OPTIONAL_MACHINE_TAIL",
+]
 
 MAX_NAME_CHARS = 120
 MAX_TEXT_CHARS = 8000
@@ -34,6 +43,64 @@ MAX_IMPORT_FILES = 300
 class WorkspaceCreateRequest(BaseModel):
     name: str = Field("", max_length=MAX_NAME_CHARS)
     operator: str = Field("", max_length=MAX_NAME_CHARS)
+
+
+class ManifestBindingRequest(BaseModel):
+    round_id: str = Field(..., min_length=1, max_length=120)
+    manifest_path: str = Field(..., min_length=1, max_length=1000)
+    manifest_sha256: str = Field(..., pattern=r"^[a-fA-F0-9]{64}$")
+    expected_query_count: int = Field(..., ge=1, le=300)
+    confirmed: Literal[True]
+    revision: int
+
+
+class QueryReviewNotesRequest(BaseModel):
+    source_note: str = Field("", max_length=4000)
+    ambiguity_flag: bool = False
+    interpretation_note: str = Field("", max_length=4000)
+    revision: int
+
+
+class FramePolicyRequest(BaseModel):
+    """Explicit persisted opt-in; omission/new workspaces always stay safe."""
+
+    policy: SubmissionFramePolicy
+    reason: str = Field("", max_length=500)
+    revision: int | None = None
+
+
+class SubmissionPolicyModel(BaseModel):
+    mode: SubmissionMode
+    depth: int = Field(100, ge=1, le=100)
+    fill_with_machine_fallback: bool = False
+
+
+class GlobalSubmissionPolicyRequest(BaseModel):
+    policy: SubmissionPolicyModel
+    reason: str = Field("", max_length=500)
+    revision: int | None = None
+
+
+class QuerySubmissionPolicyRequest(BaseModel):
+    #: ``None`` removes the override and returns to the global policy.
+    policy: SubmissionPolicyModel | None = None
+    reason: str = Field("", max_length=500)
+    revision: int | None = None
+
+
+class SubmissionSelectionRequest(BaseModel):
+    action: Literal["add", "remove", "move_up", "move_down", "move_first", "reorder", "restore_machine"]
+    original_rank: int | None = Field(None, ge=1, le=100)
+    ordered_original_ranks: list[int] = Field(default_factory=list, max_length=100)
+    reason: str = Field("", max_length=500)
+    revision: int | None = None
+
+    @field_validator("ordered_original_ranks")
+    @classmethod
+    def _selection_ranks_are_bounded(cls, value: list[int]) -> list[int]:
+        if any(rank < 1 or rank > 100 for rank in value):
+            raise ValueError("selection machine ranks must be 1..100")
+        return value
 
 
 class QueryCreateRequest(BaseModel):
@@ -211,6 +278,8 @@ class AnswerRequest(BaseModel):
 
     answer: str | None = Field(None, max_length=MAX_ANSWER_CHARS)
     confirm: bool = False
+    revision: int | None = None
+    expect_visual_sha256: str = ""
     reason: str = Field("", max_length=500)
 
 
@@ -283,6 +352,9 @@ class PackSubmissionRequest(BaseModel):
     #: Explicit UI intent. Legacy callers retain their flags, but any rehearsal
     #: request is permanently test-only and cannot be promoted by flag changes.
     package_mode: Literal["test", "final"] | None = None
+    #: Optional immutable best-of-three slot.  Legacy/test callers may omit it;
+    #: numbered attempts are reserved for final competition packages.
+    attempt: Literal[1, 2, 3] | None = None
 
 
 class BlockerModel(BaseModel):
@@ -325,11 +397,20 @@ class QueryView(BaseModel):
     review_confirmed_by: str = ""
     answer: str
     answer_confirmation: dict[str, Any] | None
+    source_note: str = ""
+    ambiguity_flag: bool = False
+    interpretation_note: str = ""
+    qa_visual_sha256: str = ""
     qa_status: str
     qa_message: str
     trake_problems: list[str]
     duplicate_slots: int
     in_pack: bool
+    selected_for_submission: list[int] = Field(default_factory=list)
+    submission_policy_override: SubmissionPolicyModel | None = None
+    submission_selection_explicit: bool = True
+    submission_policy_source: Literal["global", "query_override"] = "global"
+    submission_preview: dict[str, Any] = Field(default_factory=dict)
 
 
 class WorkspaceView(BaseModel):
@@ -341,10 +422,18 @@ class WorkspaceView(BaseModel):
     revision: int
     operator: str
     config_snapshot: dict[str, Any]
+    manifest_status: dict[str, Any] = Field(default_factory=dict)
     queries: list[QueryView]
     counts: dict[str, int]
     freeze: dict[str, Any] | None
     submission: dict[str, Any] | None
+    submission_frame_policy: SubmissionFramePolicy = "SAFE_MAPPED_ONLY"
+    submission_policy: SubmissionPolicyModel = Field(
+        default_factory=lambda: SubmissionPolicyModel(
+            mode="TOP_N", depth=100, fill_with_machine_fallback=True
+        )
+    )
+    submission_attempts: list[dict[str, Any]] = Field(default_factory=list)
     #: What the *live* config says right now, versus the snapshot above. Drift
     #: between them is shown, not silently accepted.
     round_policy: dict[str, Any]

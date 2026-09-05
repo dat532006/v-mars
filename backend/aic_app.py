@@ -42,7 +42,13 @@ WARMUP_ON_STARTUP = os.getenv("AIC_WARMUP", "1") not in ("0", "false", "False")
 async def lifespan(app: FastAPI):
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     log = logging.getLogger("aic")
-    if WARMUP_ON_STARTUP:
+    from backend.aic.corpus_health import official_corpus_health
+
+    corpus = official_corpus_health()
+    log.info("%s", corpus["message"])
+    if corpus["status"] != "READY":
+        log.error("Contest search is not ready: correct AIC_OFFICIAL_CORPUS before Search All")
+    if WARMUP_ON_STARTUP and corpus["status"] == "READY":
         log.info("warming AIC resources (visual arms + OCR index) ...")
         errors = get_service().warmup()
         for name, message in errors.items():
@@ -50,7 +56,7 @@ async def lifespan(app: FastAPI):
         if not errors:
             log.info("all AIC resources hot")
     else:
-        log.info("AIC_WARMUP=0 — resources will load lazily on first query")
+        log.info("Warmup skipped (AIC_WARMUP disabled or official corpus invalid)")
     yield
 
 

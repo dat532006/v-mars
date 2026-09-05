@@ -54,6 +54,7 @@ import os
 import secrets
 import threading
 from collections import OrderedDict
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
@@ -146,14 +147,25 @@ class DecodeLedger:
 
     def __init__(self, capacity: int = 50_000) -> None:
         self.capacity = capacity
-        self._items: OrderedDict[tuple[str, int], None] = OrderedDict()
+        self._items: OrderedDict[tuple[str, int], dict[str, Any]] = OrderedDict()
         self._lock = threading.Lock()
 
-    def attest(self, video_id: str, frame_idx: int) -> None:
-        """Record that this process decoded this exact frame from the video."""
+    def attest(
+        self, video_id: str, frame_idx: int, metadata: Mapping[str, Any] | None = None
+    ) -> None:
+        """Record an exact decode plus server-authored reproducibility metadata."""
         with self._lock:
             key = (str(video_id), int(frame_idx))
-            self._items[key] = None
+            record = dict(metadata or {})
+            record.update(
+                video_id=key[0],
+                decoder_ordinal=key[1],
+                serialized_frame_id=key[1],
+                serialization_rule="DECODER_ORDINAL_N",
+                numbering_evidence_class="VIDEO_BACKED_N_OR_N_PLUS_1",
+            )
+            record.setdefault("decoded_at", datetime.now(timezone.utc).isoformat(timespec="seconds"))
+            self._items[key] = record
             self._items.move_to_end(key)
             while len(self._items) > self.capacity:
                 self._items.popitem(last=False)
@@ -165,6 +177,12 @@ class DecodeLedger:
     def snapshot(self) -> set[tuple[str, int]]:
         with self._lock:
             return set(self._items)
+
+    def metadata(self, video_id: str, frame_idx: int) -> dict[str, Any] | None:
+        """A copy of the trusted record, never the mutable ledger value."""
+        with self._lock:
+            value = self._items.get((str(video_id), int(frame_idx)))
+            return dict(value) if value is not None else None
 
     def clear(self) -> None:
         with self._lock:
