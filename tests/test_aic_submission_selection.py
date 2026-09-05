@@ -182,9 +182,10 @@ def test_safe_policy_checks_only_final_submission_rows() -> None:
     assert ws.query_blockers(query, mapped_only=True, submission_rows=composed.slots) == []
     query.selected_for_submission = [2]
     composed = ws.compose_query_submission(workspace, query)
-    assert [blocker.code for blocker in ws.query_blockers(
-        query, mapped_only=True, submission_rows=composed.slots
-    )] == ["mapped_only"]
+    assert [
+        blocker.code
+        for blocker in ws.query_blockers(query, mapped_only=True, submission_rows=composed.slots)
+    ] == ["mapped_only"]
 
 
 def test_trake_identity_is_the_whole_tuple_and_cardinality_is_preserved() -> None:

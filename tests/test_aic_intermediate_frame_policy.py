@@ -82,9 +82,7 @@ def test_kis_qa_decoded_frame_is_safe_blocked_and_experimental_allowed(kind: str
 
 def test_trake_non_map_is_blocked_even_under_experimental_policy() -> None:
     query = _query("trake")
-    assert "intermediate_trake" in [
-        b.code for b in ws.query_blockers(query, mapped_only=False)
-    ]
+    assert "intermediate_trake" in [b.code for b in ws.query_blockers(query, mapped_only=False)]
 
 
 def test_export_policy_is_fail_closed_and_explicit() -> None:
@@ -153,9 +151,7 @@ def _snapshot(frame: int, *, kind: str = "kis", video: str = "L21_V001") -> dict
     return {
         "q1": {
             "type": kind,
-            "rows": [
-                {"rank": 1, "video_id": video, "frame_ids": [frame], "answer_text": ""}
-            ],
+            "rows": [{"rank": 1, "video_id": video, "frame_ids": [frame], "answer_text": ""}],
         }
     }
 

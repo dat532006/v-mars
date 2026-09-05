@@ -291,9 +291,7 @@ class RoundQuery:
                 )
             except (TypeError, selection.SelectionError) as exc:
                 raise WorkspaceCorrupt(f"{query_id}: invalid submission policy: {exc}") from None
-            submission_selection_explicit = bool(
-                raw.get("submission_selection_explicit", True)
-            )
+            submission_selection_explicit = bool(raw.get("submission_selection_explicit", True))
         else:
             # Safe legacy migration.  A review mutation/confirmation is an
             # explicit operator ordering, so preserve its exact non-removed
@@ -311,7 +309,9 @@ class RoundQuery:
             submission_policy_override = (
                 {
                     "mode": selection.SELECTED_ONLY,
-                    "depth": max(1, min(selection.MAX_ROWS_PER_QUERY, len(selected_for_submission))),
+                    "depth": max(
+                        1, min(selection.MAX_ROWS_PER_QUERY, len(selected_for_submission))
+                    ),
                     "fill_with_machine_fallback": False,
                 }
                 if selected_for_submission
@@ -423,9 +423,7 @@ class Workspace:
             if query.query_id in queries:
                 raise WorkspaceCorrupt(f"duplicate query id in workspace: {query.query_id}")
             queries[query.query_id] = query
-        frame_policy = str(
-            raw.get("submission_frame_policy") or DEFAULT_SUBMISSION_FRAME_POLICY
-        )
+        frame_policy = str(raw.get("submission_frame_policy") or DEFAULT_SUBMISSION_FRAME_POLICY)
         if frame_policy not in FRAME_POLICIES:
             raise WorkspaceCorrupt(
                 f"workspace submission_frame_policy is {frame_policy!r}; supported values "
@@ -498,12 +496,12 @@ def exportable_slots(slots: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def effective_submission_policy(workspace: Workspace, query: RoundQuery) -> dict[str, Any]:
-    return selection.normalize_policy(query.submission_policy_override or workspace.submission_policy)
+    return selection.normalize_policy(
+        query.submission_policy_override or workspace.submission_policy
+    )
 
 
-def compose_query_submission(
-    workspace: Workspace, query: RoundQuery
-) -> selection.Composition:
+def compose_query_submission(workspace: Workspace, query: RoundQuery) -> selection.Composition:
     """The sole preview/freeze/pack composition entry point."""
 
     return selection.compose_submission(
@@ -596,13 +594,22 @@ def qa_visual_digest(rows: Iterable[dict[str, Any]]) -> str:
     visuals = []
     for slot in rows:
         provenance = slot.get("videoBackedProvenance") or {}
-        visuals.append({
-            "video_id": export_video_id(slot), "frame_id": export_frame_id(slot),
-            "kind": "VIDEO_BACKED_INTERMEDIATE" if slot.get("approvalSource") == "decoded_manual" else "MAP_KEYFRAME",
-            "provenance": {key: provenance.get(key) for key in
-                           ("video_stable_identity", "pixel_sha256", "decoded_pts_time")},
-        })
-    return hashlib.sha256(json.dumps(visuals, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        visuals.append(
+            {
+                "video_id": export_video_id(slot),
+                "frame_id": export_frame_id(slot),
+                "kind": "VIDEO_BACKED_INTERMEDIATE"
+                if slot.get("approvalSource") == "decoded_manual"
+                else "MAP_KEYFRAME",
+                "provenance": {
+                    key: provenance.get(key)
+                    for key in ("video_stable_identity", "pixel_sha256", "decoded_pts_time")
+                },
+            }
+        )
+    return hashlib.sha256(
+        json.dumps(visuals, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
 
 
 def qa_status(
@@ -651,7 +658,9 @@ def qa_status(
     if locked_snapshot and str(confirmation.get("snapshot_id", "")) != locked_snapshot:
         reasons.append("the machine lock was discarded and searched again")
     if reasons:
-        return "stale", "QA review stale — visual selection changed (Q&A_STALE): " + "; ".join(reasons)
+        return "stale", "QA review stale — visual selection changed (Q&A_STALE): " + "; ".join(
+            reasons
+        )
     return "ok", ""
 
 
@@ -1149,9 +1158,7 @@ def round_counts(workspace: Workspace, *, mapped_only: bool | None) -> dict[str,
         counts[state] = counts.get(state, 0) + 1
         if query.locked and not query.human_review_confirmed:
             counts["locked_unreviewed"] += 1
-        counts["unresolved_collisions"] += duplicate_slot_count(
-            rows or [], query.query_type
-        ) + sum(
+        counts["unresolved_collisions"] += duplicate_slot_count(rows or [], query.query_type) + sum(
             issue.get("code") == "DUPLICATE_CANDIDATE"
             for issue in (composition.blocking_issues if composition is not None else [])
         )

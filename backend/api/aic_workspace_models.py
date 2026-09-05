@@ -89,7 +89,9 @@ class QuerySubmissionPolicyRequest(BaseModel):
 
 
 class SubmissionSelectionRequest(BaseModel):
-    action: Literal["add", "remove", "move_up", "move_down", "move_first", "reorder", "restore_machine"]
+    action: Literal[
+        "add", "remove", "move_up", "move_down", "move_first", "reorder", "restore_machine"
+    ]
     original_rank: int | None = Field(None, ge=1, le=100)
     ordered_original_ranks: list[int] = Field(default_factory=list, max_length=100)
     reason: str = Field("", max_length=500)

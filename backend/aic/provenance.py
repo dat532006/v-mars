@@ -164,7 +164,9 @@ class DecodeLedger:
                 serialization_rule="DECODER_ORDINAL_N",
                 numbering_evidence_class="VIDEO_BACKED_N_OR_N_PLUS_1",
             )
-            record.setdefault("decoded_at", datetime.now(timezone.utc).isoformat(timespec="seconds"))
+            record.setdefault(
+                "decoded_at", datetime.now(timezone.utc).isoformat(timespec="seconds")
+            )
             self._items[key] = record
             self._items.move_to_end(key)
             while len(self._items) > self.capacity:

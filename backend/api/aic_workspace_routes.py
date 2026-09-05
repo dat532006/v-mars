@@ -309,9 +309,7 @@ def _query_view(
     ]
     blockers = selection_blockers + [
         BlockerModel(code=b.code, message=b.message)
-        for b in ws.query_blockers(
-            query, mapped_only=mapped_only, submission_rows=submission_rows
-        )
+        for b in ws.query_blockers(query, mapped_only=mapped_only, submission_rows=submission_rows)
     ]
     state = ws.query_state(query, mapped_only=mapped_only, submission_rows=submission_rows)
     if selection_blockers and query.locked:
@@ -450,10 +448,15 @@ def _save(workspace: ws.Workspace, *, expected_revision: int | None = None) -> w
     for query in workspace.queries.values():
         if query.query_type == "qa" and query.answer_confirmation:
             rows = ws.compose_query_submission(workspace, query).slots
-            if (ws.qa_status(query, submission_rows=rows)[0] == "stale"
-                    or query.answer_confirmation.get("visual_selection_sha256") != ws.qa_visual_digest(rows)):
+            if ws.qa_status(query, submission_rows=rows)[
+                0
+            ] == "stale" or query.answer_confirmation.get(
+                "visual_selection_sha256"
+            ) != ws.qa_visual_digest(rows):
                 query.answer_confirmation.setdefault("invalidated_at", _now())
-                ws.invalidate_review_confirmation(query, reason="QA review stale — visual selection changed")
+                ws.invalidate_review_confirmation(
+                    query, reason="QA review stale — visual selection changed"
+                )
     try:
         return ws.save(workspace, expected_revision=expected_revision)
     except ws.WorkspaceConflict as exc:
@@ -518,9 +521,13 @@ def create_workspace(request: WorkspaceCreateRequest) -> WorkspaceView:
 
         try:
             workspace.config_snapshot["manifest_binding"] = workspace_manifest.bind(
-                workspace_id=workspace.workspace_id, round_id=request.name or workspace.workspace_id,
-                path=_resolve_manifest(str(OFFICIAL_MANIFEST)), digest=OFFICIAL_MANIFEST_SHA256_PIN,
-                expected=EXPECTED_QUERY_COUNT, operator="startup_config", bound_at=_now(),
+                workspace_id=workspace.workspace_id,
+                round_id=request.name or workspace.workspace_id,
+                path=_resolve_manifest(str(OFFICIAL_MANIFEST)),
+                digest=OFFICIAL_MANIFEST_SHA256_PIN,
+                expected=EXPECTED_QUERY_COUNT,
+                operator="startup_config",
+                bound_at=_now(),
             )
             _save(workspace)
         except (ValueError, OSError, HTTPException):
@@ -546,9 +553,13 @@ def bind_workspace_manifest(workspace_id: str, request: ManifestBindingRequest) 
     _check_revision(workspace, request.revision, "binding manifest authority")
     try:
         binding = workspace_manifest.bind(
-            workspace_id=workspace_id, round_id=request.round_id,
-            path=_resolve_manifest(request.manifest_path), digest=request.manifest_sha256,
-            expected=request.expected_query_count, operator=workspace.operator, bound_at=_now(),
+            workspace_id=workspace_id,
+            round_id=request.round_id,
+            path=_resolve_manifest(request.manifest_path),
+            digest=request.manifest_sha256,
+            expected=request.expected_query_count,
+            operator=workspace.operator,
+            bound_at=_now(),
         )
     except (ValueError, OSError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -556,13 +567,23 @@ def bind_workspace_manifest(workspace_id: str, request: ManifestBindingRequest) 
     workspace.config_snapshot["manifest_binding"] = binding
     _invalidate_mutable_package(workspace)
     _save(workspace)
-    ws.append_ledger(workspace_id, {"kind": "manifest_binding", "from": before,
-                                  "to": binding, "source": "human", "reason": "explicit authority confirmation"})
+    ws.append_ledger(
+        workspace_id,
+        {
+            "kind": "manifest_binding",
+            "from": before,
+            "to": binding,
+            "source": "human",
+            "reason": "explicit authority confirmation",
+        },
+    )
     return _view(workspace)
 
 
 @router.put("/workspace/{workspace_id}/query/{query_id}/review-notes", response_model=WorkspaceView)
-def set_query_review_notes(workspace_id: str, query_id: str, request: QueryReviewNotesRequest) -> WorkspaceView:
+def set_query_review_notes(
+    workspace_id: str, query_id: str, request: QueryReviewNotesRequest
+) -> WorkspaceView:
     workspace = _load(workspace_id)
     _check_revision(workspace, request.revision, "saving source notes")
     query = _query(workspace, query_id)
@@ -572,9 +593,17 @@ def set_query_review_notes(workspace_id: str, query_id: str, request: QueryRevie
         setattr(query, key, getattr(request, key))
     query.updated_at = _now()
     _save(workspace)
-    ws.append_ledger(workspace_id, {"kind": "query_review_notes", "query_id": query_id,
-                                  "from": before, "to": {key: getattr(query, key) for key in fields},
-                                  "source": "human", "reason": "source interpretation; no search mutation"})
+    ws.append_ledger(
+        workspace_id,
+        {
+            "kind": "query_review_notes",
+            "query_id": query_id,
+            "from": before,
+            "to": {key: getattr(query, key) for key in fields},
+            "source": "human",
+            "reason": "source interpretation; no search mutation",
+        },
+    )
     return _view(workspace)
 
 
@@ -1034,7 +1063,9 @@ def import_queries(workspace_id: str, request: ImportRequest) -> ImportResponse:
         binding = workspace.config_snapshot.get("manifest_binding")
         manifest_path = Path(binding["manifest_path"]) if binding else _official_manifest_path()
         if binding:
-            workspace_manifest.read_manifest(manifest_path, binding["manifest_sha256"], binding["expected_query_count"])
+            workspace_manifest.read_manifest(
+                manifest_path, binding["manifest_sha256"], binding["expected_query_count"]
+            )
         official_manifest = load_query_manifest(manifest_path, allow_unresolved=True)
         parsed = [
             query_intake.apply_manifest_event_policy(query, official_manifest.get(query.query_id))
@@ -1296,9 +1327,7 @@ def temporal_neighbors(
         "video_id": video_id,
         "radius_seconds": radius,
         "center": _official_frame_row(center, center_time=float(center.pts_time)),
-        "items": [
-            _official_frame_row(row, center_time=float(center.pts_time)) for row in ordered
-        ],
+        "items": [_official_frame_row(row, center_time=float(center.pts_time)) for row in ordered],
     }
 
 
@@ -1756,14 +1785,19 @@ def _bind_video_backed_provenance(
             anchor_slot = previous
             if previous.get("approvalSource") == "decoded_manual":
                 machine = previous.get("machine") or {}
-                anchor_slot = {"video_id": machine.get("videoId"), "frame_id": machine.get("frameId")}
+                anchor_slot = {
+                    "video_id": machine.get("videoId"),
+                    "frame_id": machine.get("frameId"),
+                }
             anchor = {
                 "video_id": ws.export_video_id(anchor_slot),
                 "frame_id": ws.export_frame_id(anchor_slot),
                 "rank": int(previous.get("originalRank") or previous.get("rank") or 0),
             }
         if not anchor or anchor["video_id"] != video_id:
-            raise HTTPException(status_code=422, detail="decoded frame must retain its reviewed mapped anchor video")
+            raise HTTPException(
+                status_code=422, detail="decoded frame must retain its reviewed mapped anchor video"
+            )
         record.update(
             parent_mapped_anchor=deepcopy(anchor),
             operator_action="Dùng frame này",
@@ -1797,7 +1831,9 @@ def lock_query(workspace_id: str, query_id: str, request: LockRequest) -> Worksp
             status_code=422,
             detail="use_stored_results and client-provided slots are mutually exclusive",
         )
-    slots = _machine_slots_from_results(list(stored)) if request.use_stored_results else request.slots
+    slots = (
+        _machine_slots_from_results(list(stored)) if request.use_stored_results else request.slots
+    )
     degraded = bool(query.search_meta.get("degraded"))
     non_standard = bool(query.search_meta.get("non_standard"))
     if query.search_state == ws.SEARCH_FAILED:
@@ -2173,9 +2209,7 @@ def confirm_review(
         blockers = [
             ws.Blocker(str(error["code"]).lower(), str(error["message"]))
             for error in _selection_issues(composition)
-        ] + ws.query_blockers(
-            query, mapped_only=mapped_only, submission_rows=composition.slots
-        )
+        ] + ws.query_blockers(query, mapped_only=mapped_only, submission_rows=composition.slots)
         if blockers:
             raise HTTPException(
                 status_code=409,
@@ -2220,8 +2254,15 @@ def set_answer(workspace_id: str, query_id: str, request: AnswerRequest) -> Work
     _check_revision(workspace, request.revision, "confirming the Q&A answer")
     composition = ws.compose_query_submission(workspace, query)
     visual_digest = ws.qa_visual_digest(composition.slots)
-    if request.confirm and request.expect_visual_sha256 and request.expect_visual_sha256 != visual_digest:
-        raise HTTPException(status_code=409, detail="QA review stale — visual selection changed; reload before confirming")
+    if (
+        request.confirm
+        and request.expect_visual_sha256
+        and request.expect_visual_sha256 != visual_digest
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="QA review stale — visual selection changed; reload before confirming",
+        )
     before = ws.qa_status(query, submission_rows=composition.slots)[0]
     if request.answer is not None:
         if len(request.answer) > MAX_ANSWER_CHARS:
@@ -2256,9 +2297,7 @@ def set_answer(workspace_id: str, query_id: str, request: AnswerRequest) -> Work
         }
         query.human_touched = True
     composition = ws.compose_query_submission(workspace, query)
-    if ws.query_blockers(
-        query, mapped_only=mapped_only, submission_rows=composition.slots
-    ):
+    if ws.query_blockers(query, mapped_only=mapped_only, submission_rows=composition.slots):
         ws.invalidate_review_confirmation(query, reason="the Q&A answer changed")
     query.updated_at = _now()
     _invalidate_mutable_package(workspace)
@@ -2301,9 +2340,7 @@ def set_pack(workspace_id: str, query_id: str, request: PackRequest) -> Workspac
         blockers = [
             ws.Blocker(str(error["code"]).lower(), str(error["message"]))
             for error in _selection_issues(composition)
-        ] + ws.query_blockers(
-            query, mapped_only=mapped_only, submission_rows=composition.slots
-        )
+        ] + ws.query_blockers(query, mapped_only=mapped_only, submission_rows=composition.slots)
         if blockers:
             raise HTTPException(
                 status_code=409,
@@ -2364,9 +2401,7 @@ _MAX_INTERMEDIATE_PROBE_QUERIES = 5
 
 
 def _assert_attempt_is_new(attempts: list[dict[str, Any]], attempt: int | None) -> None:
-    if attempt is not None and any(
-        int(row.get("attempt", 0)) == attempt for row in attempts
-    ):
+    if attempt is not None and any(int(row.get("attempt", 0)) == attempt for row in attempts):
         raise HTTPException(
             status_code=409,
             detail=f"attempt {attempt} already exists and is immutable",
@@ -2414,12 +2449,8 @@ def _candidate_snapshot(selection_snapshot: dict[str, Any]) -> dict[str, Any]:
             "selection": {
                 "mode": frozen_query["mode"],
                 "depth": frozen_query["depth"],
-                "fill_with_machine_fallback": frozen_query[
-                    "fill_with_machine_fallback"
-                ],
-                "selected_for_submission": list(
-                    frozen_query.get("selected_for_submission") or []
-                ),
+                "fill_with_machine_fallback": frozen_query["fill_with_machine_fallback"],
+                "selected_for_submission": list(frozen_query.get("selected_for_submission") or []),
             },
             "rows": rows,
         }
@@ -2427,9 +2458,9 @@ def _candidate_snapshot(selection_snapshot: dict[str, Any]) -> dict[str, Any]:
 
 
 def _json_digest(value: Any) -> str:
-    material = json.dumps(
-        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False
-    ).encode("utf-8")
+    material = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(
+        "utf-8"
+    )
     return hashlib.sha256(material).hexdigest()
 
 
@@ -2499,9 +2530,7 @@ def _attempt_diff(baseline: dict[str, Any], current: dict[str, Any]) -> list[dic
     return changed
 
 
-def _attempt_state_diff(
-    baseline: dict[str, Any], current: dict[str, Any]
-) -> list[dict[str, Any]]:
+def _attempt_state_diff(baseline: dict[str, Any], current: dict[str, Any]) -> list[dict[str, Any]]:
     """Describe every submission-relevant change from attempt 1.
 
     Attempt 2 still passes through the stricter intermediate-probe validator
@@ -2614,9 +2643,7 @@ def _attempt_state_diff(
                     "rank",
                     before_ranks[row_identity],
                     after_ranks[row_identity],
-                    identity=(
-                        f"{row_identity[0]}:{','.join(map(str, row_identity[1]))}"
-                    ),
+                    identity=(f"{row_identity[0]}:{','.join(map(str, row_identity[1]))}"),
                 )
 
         for rank in range(1, min(len(before_rows), len(after_rows)) + 1):
@@ -2652,9 +2679,7 @@ def _attempt_state_diff(
     return changed
 
 
-def _assert_attempt_three_trake_stable(
-    baseline: dict[str, Any], current: dict[str, Any]
-) -> None:
+def _assert_attempt_three_trake_stable(baseline: dict[str, Any], current: dict[str, Any]) -> None:
     """The mixed KIS/QA attempt must not mutate TRAKE tuple semantics."""
 
     for query_id, before in baseline.items():
@@ -2917,15 +2942,21 @@ def pack_workspace(workspace_id: str, request: PackSubmissionRequest) -> Workspa
             detail=f"attempt {request.attempt} requires VALIDATED_INTERMEDIATE_KIS_QA",
         )
     _assert_final_frame_authority(workspace.submission_frame_policy, mode)
-    rehearsal = bool(freeze.get("rehearsal") or freeze.get("incomplete") or freeze.get("unreviewed"))
+    rehearsal = bool(
+        freeze.get("rehearsal") or freeze.get("incomplete") or freeze.get("unreviewed")
+    )
     if mode == "final" and rehearsal:
         raise HTTPException(
             status_code=409,
             detail="Final ZIP requires a new fully REVIEWED, complete, non-rehearsal freeze",
         )
     if mode == "final" and (request.debug_export or not request.require_complete):
-        raise HTTPException(status_code=422, detail="Final ZIP cannot waive coverage or use debug export")
-    if mode == "final" and freeze.get("manifest_binding") != workspace.config_snapshot.get("manifest_binding"):
+        raise HTTPException(
+            status_code=422, detail="Final ZIP cannot waive coverage or use debug export"
+        )
+    if mode == "final" and freeze.get("manifest_binding") != workspace.config_snapshot.get(
+        "manifest_binding"
+    ):
         raise HTTPException(status_code=409, detail="manifest binding changed since freeze")
     if freeze.get("revision") != workspace.revision:
         raise HTTPException(
@@ -2989,11 +3020,7 @@ def pack_workspace(workspace_id: str, request: PackSubmissionRequest) -> Workspa
     attempt_diff: list[dict[str, Any]] = []
     if request.attempt in {2, 3}:
         baseline = next(
-            (
-                row
-                for row in workspace.submission_attempts
-                if int(row.get("attempt", 0)) == 1
-            ),
+            (row for row in workspace.submission_attempts if int(row.get("attempt", 0)) == 1),
             None,
         )
         if baseline is None:
@@ -3009,7 +3036,9 @@ def pack_workspace(workspace_id: str, request: PackSubmissionRequest) -> Workspa
         else:
             _assert_attempt_three_trake_stable(baseline_snapshot, candidate_snapshot)
         changed_queries = {row["query_id"] for row in attempt_diff}
-        if request.attempt == 2 and not (1 <= len(changed_queries) <= _MAX_INTERMEDIATE_PROBE_QUERIES):
+        if request.attempt == 2 and not (
+            1 <= len(changed_queries) <= _MAX_INTERMEDIATE_PROBE_QUERIES
+        ):
             raise HTTPException(
                 status_code=409,
                 detail=(
@@ -3059,17 +3088,32 @@ def pack_workspace(workspace_id: str, request: PackSubmissionRequest) -> Workspa
     if binding_status["authority_valid"]:
         from backend.api.aic_routes import export_with_authority
 
-        if request.manifest_path and Path(request.manifest_path).resolve() != Path(binding["manifest_path"]):
-            raise HTTPException(status_code=422, detail="pack manifest differs from workspace binding")
+        if request.manifest_path and Path(request.manifest_path).resolve() != Path(
+            binding["manifest_path"]
+        ):
+            raise HTTPException(
+                status_code=422, detail="pack manifest differs from workspace binding"
+            )
         export_request.manifest_path = binding["manifest_path"]
-        result = export_with_authority(export_request, authority=official.OfficialConfig(
-            Path(binding["manifest_path"]), binding["expected_query_count"], binding["manifest_sha256"],
-        ), btc_query_files="", manifest_filenames={
-            qid: Path(spec["source_filename"]).with_suffix(".csv").name
-            for qid, spec in workspace_manifest.read_manifest(
-                Path(binding["manifest_path"]), binding["manifest_sha256"], binding["expected_query_count"]
-            ).items() if spec.get("source_filename")
-        } or None)
+        result = export_with_authority(
+            export_request,
+            authority=official.OfficialConfig(
+                Path(binding["manifest_path"]),
+                binding["expected_query_count"],
+                binding["manifest_sha256"],
+            ),
+            btc_query_files="",
+            manifest_filenames={
+                qid: Path(spec["source_filename"]).with_suffix(".csv").name
+                for qid, spec in workspace_manifest.read_manifest(
+                    Path(binding["manifest_path"]),
+                    binding["manifest_sha256"],
+                    binding["expected_query_count"],
+                ).items()
+                if spec.get("source_filename")
+            }
+            or None,
+        )
     else:
         result = aic_export(export_request)
 
@@ -3134,13 +3178,18 @@ def pack_workspace(workspace_id: str, request: PackSubmissionRequest) -> Workspa
             "candidate_snapshot": candidate_snapshot,
             "changed_from_attempt_1": attempt_diff,
         }
-        attempt_manifest = Path(result.out_dir) / f"submission_attempt_{request.attempt:02d}_manifest.json"
+        attempt_manifest = (
+            Path(result.out_dir) / f"submission_attempt_{request.attempt:02d}_manifest.json"
+        )
         with atomic_write_text(attempt_manifest, newline="\n") as handle:
             json.dump(attempt_record, handle, ensure_ascii=False, indent=2)
             handle.write("\n")
         attempt_record["attempt_manifest"] = str(attempt_manifest)
         if request.attempt in {2, 3}:
-            diff_path = Path(result.out_dir) / f"submission_attempt_{request.attempt:02d}_diff_manifest.json"
+            diff_path = (
+                Path(result.out_dir)
+                / f"submission_attempt_{request.attempt:02d}_diff_manifest.json"
+            )
             with atomic_write_text(diff_path, newline="\n") as handle:
                 json.dump(
                     {

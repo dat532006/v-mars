@@ -135,8 +135,13 @@ def aic_health() -> dict:
     from backend.aic.corpus_health import official_corpus_health
 
     corpus = official_corpus_health()
-    return {"success": corpus["status"] == "READY", "service": "aic-operator", "version": "1.0",
-            "official_corpus": corpus, "OFFICIAL_CORPUS": corpus["status"]}
+    return {
+        "success": corpus["status"] == "READY",
+        "service": "aic-operator",
+        "version": "1.0",
+        "official_corpus": corpus,
+        "OFFICIAL_CORPUS": corpus["status"],
+    }
 
 
 @router.get("/status")
@@ -907,7 +912,9 @@ def aic_export(request: AicExportRequest) -> AicExportResponse:
 
 
 def export_with_authority(
-    request: AicExportRequest, *, authority: official.OfficialConfig | None = None,
+    request: AicExportRequest,
+    *,
+    authority: official.OfficialConfig | None = None,
     btc_query_files: str | None = None,
     manifest_filenames: dict[str, str] | None = None,
 ) -> AicExportResponse:
@@ -1141,8 +1148,7 @@ def export_with_authority(
     refused = sorted(all_claimed - attested)
     decoded_frames = sorted(attested)
     decoded_frame_metadata = [
-        DECODE_LEDGER.metadata(video_id, frame_id) or {}
-        for video_id, frame_id in decoded_frames
+        DECODE_LEDGER.metadata(video_id, frame_id) or {} for video_id, frame_id in decoded_frames
     ]
     if refused:
         logger.warning(
@@ -1163,7 +1169,9 @@ def export_with_authority(
     btc_names: dict[str, str] | None = None
     if manifest_filenames:
         filenames = {qid: manifest_filenames[qid] for qid in query_types}
-        btc_names = {name: name.removesuffix(".csv") + ".txt" for name in manifest_filenames.values()}
+        btc_names = {
+            name: name.removesuffix(".csv") + ".txt" for name in manifest_filenames.values()
+        }
     elif query_files_dir:
         from scripts.aic_pack_submission import btc_filenames
 

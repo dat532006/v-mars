@@ -256,9 +256,7 @@ def decode_frames(
 ) -> tuple[list[DecodedFrame], bool]:
     """Bounded wrapper around the exact-seek decoder."""
     with _DECODE_SEMAPHORE:
-        return _decode_frames_unbounded(
-            video_path, indices, fps=fps, with_images=with_images
-        )
+        return _decode_frames_unbounded(video_path, indices, fps=fps, with_images=with_images)
 
 
 def _attestation_metadata(path: Path, frame: DecodedFrame) -> dict:
@@ -291,9 +289,7 @@ def _attestation_metadata(path: Path, frame: DecodedFrame) -> dict:
         "video_mtime_ns": video_mtime,
         "decoder_backend": "opencv-python",
         "decoder_version": cv2.__version__,
-        "pixel_sha256": (
-            hashlib.sha256(pixel_bytes).hexdigest() if pixel_bytes else ""
-        ),
+        "pixel_sha256": (hashlib.sha256(pixel_bytes).hexdigest() if pixel_bytes else ""),
         "pixel_shape": list(getattr(image, "shape", ())),
     }
 

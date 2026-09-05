@@ -147,9 +147,7 @@ class Composition:
         """Issues that keep preview/review/freeze from claiming readiness."""
 
         return self.errors + tuple(
-            warning
-            for warning in self.warnings
-            if warning.get("code") == "DUPLICATE_CANDIDATE"
+            warning for warning in self.warnings if warning.get("code") == "DUPLICATE_CANDIDATE"
         )
 
     def preview(self) -> dict[str, Any]:
@@ -171,8 +169,7 @@ class Composition:
             "errors": [dict(error) for error in self.errors],
             "warnings": [dict(warning) for warning in self.warnings],
             "ready": (
-                not self.blocking_issues
-                and MIN_ROWS_PER_QUERY <= len(final) <= MAX_ROWS_PER_QUERY
+                not self.blocking_issues and MIN_ROWS_PER_QUERY <= len(final) <= MAX_ROWS_PER_QUERY
             ),
         }
 

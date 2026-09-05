@@ -1,4 +1,5 @@
 """Cached filesystem readiness checks; no encoder, retrieval, or feature-matrix copy."""
+
 from __future__ import annotations
 
 import hashlib
@@ -33,10 +34,15 @@ def _validate(root: str, stamps: tuple) -> int:
         if not isinstance(row, dict):
             raise ValueError(f"corpus row {count} must be a JSON object")
         identity = (row["video_id"], row["n"])
-        if (row["row"] != count or identity in seen
-                or not re.fullmatch(r"L\d+_V\d+", row["video_id"])
-                or row["n"] < 1 or row["frame_idx"] < 0
-                or not math.isfinite(row["pts_time"]) or row["shot_id"] < 0):
+        if (
+            row["row"] != count
+            or identity in seen
+            or not re.fullmatch(r"L\d+_V\d+", row["video_id"])
+            or row["n"] < 1
+            or row["frame_idx"] < 0
+            or not math.isfinite(row["pts_time"])
+            or row["shot_id"] < 0
+        ):
             raise ValueError(f"invalid corpus row identity/structure at row {count}")
         seen.add(identity)
         count += 1
@@ -58,7 +64,9 @@ def official_corpus_health() -> dict:
     result = {"status": "INVALID", "corpus_dir": raw, "message": "", "rows": 0}
     try:
         if re.fullmatch(r"arm\d+", raw, re.IGNORECASE):
-            raise ValueError("AIC_OFFICIAL_CORPUS expects a filesystem corpus root, not an arm name")
+            raise ValueError(
+                "AIC_OFFICIAL_CORPUS expects a filesystem corpus root, not an arm name"
+            )
         path = Path(raw).resolve()
         stamps = []
         for name in ("rows.jsonl", "meta.json", "features.npy"):

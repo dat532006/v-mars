@@ -1,4 +1,5 @@
 """Explicit workspace manifest authority, independent of later process defaults."""
+
 from __future__ import annotations
 
 import hashlib
@@ -24,7 +25,13 @@ def read_manifest(path: Path, digest: str, expected: int) -> dict[str, dict[str,
         if qid in entries:
             raise ValueError(f"duplicate query in manifest: {qid}")
         filename = item.get("source_filename")
-        if filename and (not isinstance(filename, str) or "/" in filename or "\\" in filename or not filename.endswith(".txt") or Path(filename).stem != qid):
+        if filename and (
+            not isinstance(filename, str)
+            or "/" in filename
+            or "\\" in filename
+            or not filename.endswith(".txt")
+            or Path(filename).stem != qid
+        ):
             raise ValueError(f"unsafe or mismatched source filename for {qid}")
         entries[qid] = item
     if not entries or len(entries) != expected:
@@ -35,32 +42,53 @@ def read_manifest(path: Path, digest: str, expected: int) -> dict[str, dict[str,
     return entries
 
 
-def bind(*, workspace_id: str, round_id: str, path: Path, digest: str,
-         expected: int, operator: str, bound_at: str) -> dict[str, Any]:
+def bind(
+    *,
+    workspace_id: str,
+    round_id: str,
+    path: Path,
+    digest: str,
+    expected: int,
+    operator: str,
+    bound_at: str,
+) -> dict[str, Any]:
     entries = read_manifest(path, digest, expected)
     return {
-        "schema": "aic-workspace-manifest/v1", "workspace_id": workspace_id,
-        "round_id": round_id, "manifest_path": str(path.resolve()),
-        "manifest_sha256": digest.lower(), "expected_query_count": expected,
-        "query_ids": sorted(entries), "bound_by": operator, "bound_at": bound_at,
+        "schema": "aic-workspace-manifest/v1",
+        "workspace_id": workspace_id,
+        "round_id": round_id,
+        "manifest_path": str(path.resolve()),
+        "manifest_sha256": digest.lower(),
+        "expected_query_count": expected,
+        "query_ids": sorted(entries),
+        "bound_by": operator,
+        "bound_at": bound_at,
     }
 
 
 def status(workspace: Any) -> dict[str, Any]:
     binding = workspace.config_snapshot.get("manifest_binding")
     result: dict[str, Any] = {
-        "binding": binding, "authority_valid": False, "coverage_ok": False,
+        "binding": binding,
+        "authority_valid": False,
+        "coverage_ok": False,
         "expected_query_count": binding.get("expected_query_count", 0) if binding else 0,
-        "actual_imported_query_count": len(workspace.queries), "errors": [],
+        "actual_imported_query_count": len(workspace.queries),
+        "errors": [],
     }
     if not binding:
         result["errors"].append("No trusted manifest is bound to this workspace")
         return result
     try:
         if binding.get("workspace_id") != workspace.workspace_id or not binding.get("round_id"):
-            raise ValueError("manifest binding belongs to a different workspace or lacks round identity")
-        entries = read_manifest(Path(binding["manifest_path"]), binding["manifest_sha256"],
-                                binding["expected_query_count"])
+            raise ValueError(
+                "manifest binding belongs to a different workspace or lacks round identity"
+            )
+        entries = read_manifest(
+            Path(binding["manifest_path"]),
+            binding["manifest_sha256"],
+            binding["expected_query_count"],
+        )
         if sorted(entries) != binding["query_ids"]:
             raise ValueError("manifest query identities differ from the bound snapshot")
     except (OSError, ValueError, KeyError, TypeError) as exc:
