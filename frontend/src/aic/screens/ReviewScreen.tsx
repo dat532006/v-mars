@@ -31,6 +31,7 @@ import { ICONS } from "../components/icons";
 import ReviewTable, { MachineTable } from "../components/ReviewTable";
 import QuerySubmissionPanel from "../components/QuerySubmissionPanel";
 import QueryReviewNotes from "../components/QueryReviewNotes";
+import { armPresentation } from "../armPresentation";
 import { qaReviewFrame } from "../qaReviewFrame";
 import { exportFrameId, exportVideoId } from "../reviewFrame";
 import type { WorkspaceController } from "../useWorkspace";
@@ -49,21 +50,52 @@ function ArmStrip({ query }: { query: QueryView }) {
         flexWrap: "wrap",
       }}
     >
-      {arms.map((arm) => (
-        <span
-          key={arm.name}
-          className={arm.ok ? "aic-chip" : "aic-chip aic-chip-blocked"}
-          title={arm.error || `${arm.label} · ${arm.vector_lang}`}
-        >
-          {!arm.ok && <span className="aic-dot" />}
-          <span className="mono">{arm.name}</span>
-          <span style={{ color: "var(--color-neutral-500)" }}>
-            {arm.ok
-              ? `${arm.slots} slot · ${arm.elapsed_ms} ms`
-              : arm.error.slice(0, 60)}
+      {arms.map((arm) => {
+        const presentation = armPresentation(arm);
+        return (
+          <span
+            key={arm.name}
+            style={{ display: "inline-flex", alignItems: "center", gap: 5 }}
+          >
+            <span
+              className={arm.ok ? "aic-chip" : "aic-chip aic-chip-blocked"}
+              title={presentation.title}
+              style={
+                presentation.severity === "WARNING"
+                  ? { borderColor: "var(--color-warning, #d69e2e)" }
+                  : undefined
+              }
+            >
+              {!arm.ok && <span className="aic-dot" />}
+              <span className="mono">{arm.name}</span>
+              <span style={{ color: "var(--color-neutral-500)" }}>
+                {presentation.summary}
+              </span>
+            </span>
+            {presentation.warnings.length > 0 && (
+              <details
+                className="aic-inline-details"
+                title={presentation.title}
+                style={{ maxWidth: 420 }}
+              >
+                <summary>{arm.name} ⚠</summary>
+                <div
+                  role="note"
+                  style={{
+                    maxHeight: 112,
+                    overflow: "auto",
+                    overflowWrap: "anywhere",
+                  }}
+                >
+                  {presentation.warnings.map((warning, index) => (
+                    <div key={`${arm.name}-warning-${index}`}>{warning}</div>
+                  ))}
+                </div>
+              </details>
+            )}
           </span>
-        </span>
-      ))}
+        );
+      })}
       {degraded && (
         <span
           className="aic-chip aic-chip-blocked"
@@ -175,7 +207,8 @@ function QaPanel({
       {query.qa_status === "stale" && confirmation && (
         <Banner>
           <div>
-            <strong>QA review stale — visual selection changed</strong> — {query.qa_message}
+            <strong>QA review stale — visual selection changed</strong> —{" "}
+            {query.qa_message}
             <div
               style={{ marginTop: 4, color: "var(--color-neutral-400)" }}
               className="mono"
@@ -187,8 +220,8 @@ function QaPanel({
             </div>
             <div style={{ marginTop: 4, color: "var(--color-neutral-400)" }}>
               Xác nhận gắn với toàn bộ thứ tự visual trong Preview, gồm video,
-              frame và nguồn ảnh mapped/intermediate. Xem lại lựa chọn rồi xác nhận;
-              nội dung đáp án vẫn được giữ.
+              frame và nguồn ảnh mapped/intermediate. Xem lại lựa chọn rồi xác
+              nhận; nội dung đáp án vẫn được giữ.
             </div>
           </div>
         </Banner>
@@ -503,7 +536,11 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <ReviewQueryPanel key={query.query_id} query={query} />
-      <QueryReviewNotes key={query.query_id + "-notes"} query={query} ctrl={ctrl} />
+        <QueryReviewNotes
+          key={query.query_id + "-notes"}
+          query={query}
+          ctrl={ctrl}
+        />
         <div className="aic-card">
           <div
             style={{
@@ -791,7 +828,12 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <ReviewQueryPanel key={query.query_id} query={query} />
-      <QueryReviewNotes key={query.query_id + "-notes"} query={query} ctrl={ctrl} />
+      <QueryReviewNotes
+        key={query.query_id + "-notes"}
+        query={query}
+        ctrl={ctrl}
+      />
+      <ArmStrip query={query} />
       <div
         className="aic-card"
         style={{
@@ -908,7 +950,9 @@ export default function ReviewScreen({ ctrl }: { ctrl: WorkspaceController }) {
 
       <QuerySubmissionPanel ctrl={ctrl} query={query} />
 
-      {query.query_type === "qa" && <QaPanel key={query.query_id} ctrl={ctrl} query={query} />}
+      {query.query_type === "qa" && (
+        <QaPanel key={query.query_id} ctrl={ctrl} query={query} />
+      )}
       {query.query_type === "trake" && <TrakePanel query={query} />}
 
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>

@@ -53,6 +53,7 @@ from backend.aic.provenance import (  # noqa: E402
     classify_frame,
 )
 from backend.aic.submission import query_number  # noqa: E402
+from backend.aic.trake_validation import temporal_decrease_index  # noqa: E402
 
 # See console.ensure_utf8_console's docstring: error/warning messages here can
 # quote Vietnamese answer_text, which crashes a legacy-codepage console.
@@ -1226,14 +1227,7 @@ def validate_official_submission(
                 # DP path aic_trake.py builds is already strictly increasing, so
                 # this only ever fires on a hand-edited row, but a manual fix
                 # mid-round is exactly when it happens.
-                decreasing_at = next(
-                    (
-                        i
-                        for i in range(1, len(trake_frame_ids))
-                        if trake_frame_ids[i] < trake_frame_ids[i - 1]
-                    ),
-                    None,
-                )
+                decreasing_at = temporal_decrease_index(trake_frame_ids)
                 if decreasing_at is not None:
                     errors.append(
                         {

@@ -238,13 +238,19 @@ def compose_submission(
     mode = normalized["mode"]
     depth = normalized["depth"]
     fallback = normalized["fill_with_machine_fallback"]
+    # A human-selected carrier is already at the front.  Re-scanning that same
+    # machine rank as fallback is not a canonical-identity collision; it is the
+    # composer inserting one carrier twice.  Remove only those exact references
+    # up front.  Distinct carriers that resolve to the same effective identity
+    # still reach the collision guard below and remain blocking evidence.
+    machine_tail = [slot for slot in eligible if machine_rank(slot) not in seen_refs]
     if mode == SELECTED_ONLY:
         planned = list(selected)
     elif mode == TOP_N:
         if selected:
             planned = list(selected[:depth])
             if fallback:
-                planned.extend((slot, "machine") for slot in eligible)
+                planned.extend((slot, "machine") for slot in machine_tail)
         else:
             planned = [(slot, "machine") for slot in eligible]
     else:
@@ -258,7 +264,7 @@ def compose_submission(
             )
         planned = list(selected[:depth])
         if fallback:
-            planned.extend((slot, "machine") for slot in eligible)
+            planned.extend((slot, "machine") for slot in machine_tail)
 
     final: list[tuple[dict[str, Any], str, tuple[str, tuple[int, ...]]]] = []
     seen: dict[tuple[str, tuple[int, ...]], int] = {}

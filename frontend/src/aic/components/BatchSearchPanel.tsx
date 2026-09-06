@@ -33,7 +33,13 @@ export default function BatchSearchPanel({
         <div className="aic-batch-actions">
           <BlockedButton
             variant="primary"
-            blockedReason={running || ctrl.busy ? "Đang xử lý thao tác trước" : ctrl.offline ? "Backend mất kết nối" : ""}
+            blockedReason={
+              running || ctrl.busy
+                ? "Đang xử lý thao tác trước"
+                : ctrl.offline
+                  ? "Backend mất kết nối"
+                  : ""
+            }
             onClick={() => void ctrl.searchAll()}
           >
             Search tất cả
@@ -44,7 +50,9 @@ export default function BatchSearchPanel({
                 ? "Search tất cả đang chạy"
                 : failures.length === 0
                   ? "Không có query lỗi"
-                  : ctrl.offline ? "Backend mất kết nối" : ""
+                  : ctrl.offline
+                    ? "Backend mất kết nối"
+                    : ""
             }
             onClick={() => void ctrl.retryFailedSearches()}
           >
@@ -66,8 +74,8 @@ export default function BatchSearchPanel({
         <>
           <div className="aic-batch-progress" aria-live="polite">
             <strong>
-              <Num value={counts.complete} /> / <Num value={counts.total} /> hoàn
-              tất
+              <Num value={counts.complete} /> / <Num value={counts.total} />{" "}
+              hoàn tất
             </strong>
             <span>✓ {counts.success} thành công</span>
             <span>✕ {counts.failed} lỗi</span>
@@ -102,7 +110,11 @@ export default function BatchSearchPanel({
             Cần review <Num value={ctrl.view.counts.needs_review} />
           </span>
           <span>
-            Đã review <Num value={ctrl.view.counts.reviewed} /> /{" "}
+            Đã review <Num value={ctrl.view.counts.confirmed_review_count} /> /{" "}
+            <Num value={ctrl.view.counts.total} />
+          </span>
+          <span>
+            Ready <Num value={ctrl.view.counts.ready} /> /{" "}
             <Num value={ctrl.view.counts.total} />
           </span>
         </div>

@@ -25,12 +25,20 @@ import logging
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+from backend.aic.deployment import bootstrap_deployment
+from backend.aic.offline import install_offline_network_guard
 
-from backend.api.aic_routes import get_service
-from backend.api.aic_routes import router as aic_router
-from backend.api.aic_workspace_routes import router as aic_workspace_router
+# The deployment authority and dependency offline flags must exist before the
+# route/service imports below can initialise any model library.
+DEPLOYMENT_BOOTSTRAP = bootstrap_deployment()
+install_offline_network_guard()
+
+from fastapi import FastAPI  # noqa: E402
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+
+from backend.api.aic_routes import get_service  # noqa: E402
+from backend.api.aic_routes import router as aic_router  # noqa: E402
+from backend.api.aic_workspace_routes import router as aic_workspace_router  # noqa: E402
 
 #: Warm visual towers and OCR at startup unless explicitly disabled. Paying a
 #: cold load during boot is right; paying it on the operator's first query is
@@ -43,12 +51,23 @@ async def lifespan(app: FastAPI):
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     log = logging.getLogger("aic")
     from backend.aic.corpus_health import official_corpus_health
+    from backend.aic.preflight import contest_preflight
 
     corpus = official_corpus_health()
     log.info("%s", corpus["message"])
     if corpus["status"] != "READY":
-        log.error("Contest search is not ready: correct AIC_OFFICIAL_CORPUS before Search All")
-    if WARMUP_ON_STARTUP and corpus["status"] == "READY":
+        log.error("Official corpus health is invalid; see /api/aic/health")
+    preflight = contest_preflight()
+    log.info(
+        "AIC CONTEST PREFLIGHT: ready=%s deployment=%s digest=%s",
+        preflight["contest_ready"],
+        preflight.get("deployment_id", ""),
+        preflight.get("deployment_digest", "")[:12],
+    )
+    for check in preflight["checks"]:
+        if check["status"] != "READY":
+            log.warning("preflight %s: %s — %s", check["status"], check["name"], check["summary"])
+    if WARMUP_ON_STARTUP and preflight["contest_ready"]:
         log.info("warming AIC resources (visual arms + OCR index) ...")
         errors = get_service().warmup()
         for name, message in errors.items():
@@ -56,7 +75,7 @@ async def lifespan(app: FastAPI):
         if not errors:
             log.info("all AIC resources hot")
     else:
-        log.info("Warmup skipped (AIC_WARMUP disabled or official corpus invalid)")
+        log.info("Warmup skipped (AIC_WARMUP disabled or contest preflight invalid)")
     yield
 
 

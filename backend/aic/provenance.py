@@ -50,6 +50,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import math
 import os
 import secrets
 import threading
@@ -197,6 +198,83 @@ class DecodeLedger:
 
 #: Process-wide ledger. ``backend/aic/frames`` writes to it; ``/export`` reads it.
 DECODE_LEDGER = DecodeLedger()
+
+
+def persisted_attestation_contract_problem(
+    persisted: Mapping[str, Any] | None,
+    video_id: str,
+    frame_idx: int,
+) -> str:
+    """Return why a stored intermediate claim cannot name this exact frame."""
+
+    if not isinstance(persisted, Mapping) or not persisted:
+        return "persisted intermediate provenance is missing"
+    expected_video = str(video_id)
+    expected_frame = int(frame_idx)
+    if str(persisted.get("video_id") or "") != expected_video:
+        return "persisted attestation names the wrong video"
+    if str(persisted.get("source_video") or "") != expected_video:
+        return "persisted attestation source video does not match the submitted video"
+    for field in ("decoder_ordinal", "serialized_frame_id"):
+        try:
+            value = int(persisted.get(field))
+        except (TypeError, ValueError):
+            return f"persisted attestation has no valid {field}"
+        if value != expected_frame:
+            return f"persisted attestation {field} does not match frame {expected_frame}"
+    if persisted.get("serialization_rule") != "DECODER_ORDINAL_N":
+        return "persisted attestation has an unsupported serialization rule"
+    for field in ("video_stable_identity", "pixel_sha256"):
+        value = str(persisted.get(field) or "")
+        if len(value) != 64 or any(char not in "0123456789abcdefABCDEF" for char in value):
+            return f"persisted attestation has no valid {field}"
+    try:
+        pts = float(persisted.get("decoded_pts_time"))
+    except (TypeError, ValueError):
+        return "persisted attestation has no valid decoded_pts_time"
+    if not math.isfinite(pts) or pts < 0:
+        return "persisted attestation has an invalid decoded_pts_time"
+    shape = persisted.get("pixel_shape")
+    if not isinstance(shape, (list, tuple)) or not shape:
+        return "persisted attestation has no pixel_shape"
+    return ""
+
+
+def attestation_problem(
+    persisted: Mapping[str, Any] | None,
+    current: Mapping[str, Any] | None,
+    video_id: str,
+    frame_idx: int,
+) -> str:
+    """Compare stored immutable evidence with a current server decode record."""
+
+    problem = persisted_attestation_contract_problem(persisted, video_id, frame_idx)
+    if problem:
+        return problem
+    if not isinstance(current, Mapping) or not current:
+        return "the current server has not revalidated this intermediate frame"
+    assert persisted is not None
+    for field in (
+        "video_id",
+        "source_video",
+        "decoder_ordinal",
+        "serialized_frame_id",
+        "serialization_rule",
+        "video_stable_identity",
+        "pixel_sha256",
+    ):
+        if persisted.get(field) != current.get(field):
+            return f"revalidated {field} does not match persisted attestation"
+    if list(persisted.get("pixel_shape") or []) != list(current.get("pixel_shape") or []):
+        return "revalidated pixel_shape does not match persisted attestation"
+    try:
+        persisted_pts = float(persisted.get("decoded_pts_time"))
+        current_pts = float(current.get("decoded_pts_time"))
+    except (TypeError, ValueError):
+        return "revalidated decoded_pts_time is invalid"
+    if not math.isclose(persisted_pts, current_pts, rel_tol=0.0, abs_tol=1e-6):
+        return "revalidated decoded_pts_time does not match persisted attestation"
+    return ""
 
 
 # --------------------------------------------------------------------------- #

@@ -60,6 +60,7 @@ from backend.aic.scoring import KISAnswer, QAAnswer, TrakeAnswer
 from backend.aic.service import TranslationUnavailable
 from backend.aic.snapshot import snapshot_id
 from backend.aic.submission import MAX_ANSWER_CHARS, export_answers_aic_ranked_csv
+from backend.aic.trake_validation import temporal_decrease_index
 from backend.api.aic_models import (
     AicExportRequest,
     AicResultItem,
@@ -423,9 +424,46 @@ def _view(workspace: ws.Workspace) -> WorkspaceView:
     )
 
 
+def _revalidate_workspace_attestations(workspace: ws.Workspace) -> None:
+    """Best-effort rebuild of trusted decode evidence after process restart."""
+
+    from backend.aic.frames import revalidate_persisted_attestation
+
+    for query in workspace.queries.values():
+        if query.query_type not in {"kis", "qa"}:
+            continue
+        for slot in query.slots:
+            if slot.get("approvalSource") != "decoded_manual":
+                continue
+            video_id = ws.export_video_id(slot)
+            frame_id = ws.export_frame_id(slot)
+            persisted = slot.get("videoBackedProvenance") or {}
+            try:
+                _, problem = revalidate_persisted_attestation(
+                    video_id,
+                    frame_id,
+                    dict(persisted),
+                )
+            except Exception as exc:  # pragma: no cover - decoder-specific failures
+                # Loading the workspace remains available for repair, while
+                # the absent ledger entry makes READY/Freeze/Pack fail closed.
+                problem = f"unexpected attestation revalidation failure: {exc}"
+            if problem:
+                logger.warning(
+                    "workspace %s cannot revalidate %s %s:%s: %s",
+                    workspace.workspace_id,
+                    query.query_id,
+                    video_id,
+                    frame_id,
+                    problem,
+                )
+
+
 def _load(workspace_id: str) -> ws.Workspace:
     try:
-        return ws.load(workspace_id)
+        workspace = ws.load(workspace_id)
+        _revalidate_workspace_attestations(workspace)
+        return workspace
     except ws.WorkspaceCorrupt as exc:
         # 409, not 500: the request was well-formed and the server is healthy —
         # the *state* is unreadable, and the operator's next move is to restore
@@ -458,7 +496,8 @@ def _save(workspace: ws.Workspace, *, expected_revision: int | None = None) -> w
                     query, reason="QA review stale — visual selection changed"
                 )
     try:
-        return ws.save(workspace, expected_revision=expected_revision)
+        revision = workspace.revision if expected_revision is None else expected_revision
+        return ws.save(workspace, expected_revision=revision)
     except ws.WorkspaceConflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
     except ws.WorkspaceError as exc:
@@ -500,6 +539,7 @@ def list_workspaces() -> list[WorkspaceSummary]:
 
 @router.post("/workspaces", response_model=WorkspaceView)
 def create_workspace(request: WorkspaceCreateRequest) -> WorkspaceView:
+    from backend.aic.deployment import workspace_deployment_identity
     from backend.api.aic_routes import (
         EXPECTED_QUERY_COUNT,
         OFFICIAL_MANIFEST,
@@ -513,6 +553,7 @@ def create_workspace(request: WorkspaceCreateRequest) -> WorkspaceView:
         "round_policy": round_policy(),
         "retrieval_profile": retrieval_profile(),
         "captured_at": _now(),
+        **workspace_deployment_identity(),
     }
     workspace = ws.create(name=request.name, operator=request.operator, config_snapshot=snapshot)
     # Only an explicitly pinned startup authority may seed a new binding.
@@ -1398,6 +1439,54 @@ def browse_authorized_keyframes(
     }
 
 
+def _commit_search_update(
+    workspace_id: str,
+    query_id: str,
+    *,
+    source_query: dict[str, Any],
+    source_revision: int,
+    search_state: str,
+    search_error: str,
+    search_meta: dict[str, Any],
+    ledger_entry: dict[str, Any],
+) -> ws.Workspace:
+    """Patch one completed Search onto the latest compatible workspace.
+
+    The expensive retrieval call never holds the workspace lock.  Its commit is
+    a short serialized transaction: reload the newest revision, prove that the
+    exact source query has not changed, update only Search-owned fields, then
+    persist with CAS and append the matching ledger record.
+    """
+
+    with ws.workspace_write_lock(workspace_id):
+        latest = _load(workspace_id)
+        target = _query(latest, query_id)
+        if target.to_dict() != source_query:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"{query_id} changed while Search was running (started at workspace "
+                    f"revision {source_revision}, current revision {latest.revision}) — "
+                    "the Search result was not committed; reload and retry"
+                ),
+            )
+        target.search_state = search_state
+        target.search_error = search_error
+        target.search_meta = deepcopy(search_meta)
+        target.updated_at = _now()
+        try:
+            ws.save(latest, expected_revision=latest.revision)
+        except ws.WorkspaceConflict as exc:  # defensive: lock makes this process deterministic
+            raise HTTPException(status_code=409, detail=str(exc)) from None
+        except ws.WorkspaceError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        ws.append_ledger(
+            workspace_id,
+            {**ledger_entry, "revision": latest.revision},
+        )
+        return latest
+
+
 @router.post("/workspace/{workspace_id}/query/{query_id}/search", response_model=WorkspaceView)
 def search_query(workspace_id: str, query_id: str, request: SearchQueryRequest) -> WorkspaceView:
     """Run the round's retrieval profile for one query and store what came back.
@@ -1418,6 +1507,8 @@ def search_query(workspace_id: str, query_id: str, request: SearchQueryRequest) 
             detail=f"{query_id} is locked — searching again would replace a ranking "
             f"somebody may already have reviewed. Discard the lock first.",
         )
+    source_query = deepcopy(query.to_dict())
+    source_revision = workspace.revision
 
     profile = retrieval_profile()
     non_standard = False
@@ -1486,28 +1577,41 @@ def search_query(workspace_id: str, query_id: str, request: SearchQueryRequest) 
     try:
         response = aic_search(payload)
     except HTTPException as exc:
-        query.search_state = ws.SEARCH_FAILED
-        query.search_error = str(exc.detail)
-        query.search_meta = {"failed_at": _now(), "profile": profile}
-        query.updated_at = _now()
-        _save(workspace)
-        ws.append_ledger(
+        committed = _commit_search_update(
             workspace_id,
-            {
+            query_id,
+            source_query=source_query,
+            source_revision=source_revision,
+            search_state=ws.SEARCH_FAILED,
+            search_error=str(exc.detail),
+            search_meta={"failed_at": _now(), "profile": profile},
+            ledger_entry={
                 "kind": "search",
                 "query_id": query_id,
                 "to": "search_failed",
                 "reason": str(exc.detail),
             },
         )
-        return _view(workspace)
+        return _view(committed)
     except Exception as exc:  # pragma: no cover - engine faults are reported, not swallowed
         logger.exception("workspace search failed for %s", query_id)
-        query.search_state = ws.SEARCH_FAILED
-        query.search_error = f"{type(exc).__name__}: {exc}"
-        query.updated_at = _now()
-        _save(workspace)
-        return _view(workspace)
+        message = f"{type(exc).__name__}: {exc}"
+        committed = _commit_search_update(
+            workspace_id,
+            query_id,
+            source_query=source_query,
+            source_revision=source_revision,
+            search_state=ws.SEARCH_FAILED,
+            search_error=message,
+            search_meta={"failed_at": _now(), "profile": profile},
+            ledger_entry={
+                "kind": "search",
+                "query_id": query_id,
+                "to": "search_failed",
+                "reason": message,
+            },
+        )
+        return _view(committed)
 
     results, machine_result_source, search_v2_fallback_warning = _operator_machine_results(
         response,
@@ -1517,20 +1621,20 @@ def search_query(workspace_id: str, query_id: str, request: SearchQueryRequest) 
     if not results or not ok_arms:
         # Three ways to have no usable answer, and they are one state: the
         # request errored, no arm came back, or the fusion produced nothing.
-        query.search_state = ws.SEARCH_FAILED
-        query.search_error = (
+        search_state = ws.SEARCH_FAILED
+        search_error = (
             "no arm returned results"
             if not ok_arms
             else "retrieval returned an empty ranking for this query"
         )
     elif response.degraded:
-        query.search_state = ws.MACHINE_RESULT_DEGRADED
-        query.search_error = ""
+        search_state = ws.MACHINE_RESULT_DEGRADED
+        search_error = ""
     else:
-        query.search_state = ws.MACHINE_RESULT
-        query.search_error = ""
+        search_state = ws.MACHINE_RESULT
+        search_error = ""
 
-    query.search_meta = {
+    search_meta = {
         "snapshot_id": response.snapshot_id,
         "query_vi": response.query_vi,
         "query_en": response.query_en,
@@ -1563,22 +1667,26 @@ def search_query(workspace_id: str, query_id: str, request: SearchQueryRequest) 
         "results": results,
     }
     if response.ocr_provenance is not None:
-        query.search_meta["ocr_provenance"] = response.ocr_provenance.model_dump()
-    query.updated_at = _now()
-    _save(workspace)
-    ws.append_ledger(
+        search_meta["ocr_provenance"] = response.ocr_provenance.model_dump()
+    committed = _commit_search_update(
         workspace_id,
-        {
+        query_id,
+        source_query=source_query,
+        source_revision=source_revision,
+        search_state=search_state,
+        search_error=search_error,
+        search_meta=search_meta,
+        ledger_entry={
             "kind": "search",
             "query_id": query_id,
-            "to": query.search_state,
+            "to": search_state,
             "source": "advanced" if request.advanced else "profile",
             "reason": f"{len(results)} slot(s), {len(ok_arms)}/{len(response.arms)} arm(s) ok",
             "snapshot_id": response.snapshot_id,
         },
     )
-    if not request.auto_lock or query.search_state == ws.SEARCH_FAILED:
-        return _view(workspace)
+    if not request.auto_lock or search_state == ws.SEARCH_FAILED:
+        return _view(committed)
 
     # Search has already been persisted. Auto-LOCK is deliberately a call to
     # the same route function and validator as the Machine LOCK button, not a
@@ -1767,7 +1875,21 @@ def _bind_video_backed_provenance(
                     f"submitted frame {active_frame}; got {claimed}"
                 ),
             )
+        previous = next(
+            (old for old in query.slots if old.get("originalRank") == slot.get("originalRank")),
+            None,
+        )
+        persisted = (previous or {}).get("videoBackedProvenance") or {}
         record = DECODE_LEDGER.metadata(video_id, active_frame)
+        if previous is not None and previous.get("approvalSource") == "decoded_manual":
+            from backend.aic.provenance import attestation_problem
+
+            problem = attestation_problem(persisted, record, video_id, active_frame)
+            if problem:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"{query.query_id}: {video_id}:{active_frame} attestation invalid — {problem}",
+                )
         if record is None:
             raise HTTPException(
                 status_code=422,
@@ -1776,10 +1898,6 @@ def _bind_video_backed_provenance(
                     "server's decode ledger — reopen the bounded filmstrip and pick it again"
                 ),
             )
-        previous = next(
-            (old for old in query.slots if old.get("originalRank") == slot.get("originalRank")),
-            None,
-        )
         anchor = (previous or {}).get("videoBackedProvenance", {}).get("parent_mapped_anchor")
         if anchor is None and previous is not None:
             anchor_slot = previous
@@ -2397,7 +2515,6 @@ _ATTEMPT_FILENAMES = {
     2: "submission_02_INTERMEDIATE_PROBE.zip",
     3: "submission_03_BEST_MIXED.zip",
 }
-_MAX_INTERMEDIATE_PROBE_QUERIES = 5
 
 
 def _assert_attempt_is_new(attempts: list[dict[str, Any]], attempt: int | None) -> None:
@@ -2527,6 +2644,39 @@ def _attempt_diff(baseline: dict[str, Any], current: dict[str, Any]) -> list[dic
                     "to_frame_id": (right.get("frame_ids") or [None])[0],
                 }
             )
+    return changed
+
+
+def _assert_attempt_two_policy(
+    baseline: dict[str, Any], current: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Allow every individually valid operator-approved KIS/QA frame change."""
+
+    changed = _attempt_diff(baseline, current)
+    if not changed:
+        raise HTTPException(
+            status_code=409,
+            detail="attempt 2 must contain at least one reviewed KIS/QA frame improvement",
+        )
+    for query_id in {str(row["query_id"]) for row in changed}:
+        for row in current[query_id].get("rows") or []:
+            kind = str(row.get("frame_kind") or "")
+            attested = bool(row.get("has_intermediate_attestation"))
+            if kind not in {"MAP_KEYFRAME", "VIDEO_BACKED_INTERMEDIATE"}:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"{query_id}: attempt 2 row has invalid frame authority {kind!r}",
+                )
+            if kind == "VIDEO_BACKED_INTERMEDIATE" and not attested:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"{query_id}: attempt 2 intermediate row has no attestation",
+                )
+            if kind == "MAP_KEYFRAME" and attested:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"{query_id}: mapped row unexpectedly carries intermediate attestation",
+                )
     return changed
 
 
@@ -2679,15 +2829,79 @@ def _attempt_state_diff(baseline: dict[str, Any], current: dict[str, Any]) -> li
     return changed
 
 
-def _assert_attempt_three_trake_stable(baseline: dict[str, Any], current: dict[str, Any]) -> None:
-    """The mixed KIS/QA attempt must not mutate TRAKE tuple semantics."""
+def _assert_attempt_three_trake_valid(
+    baseline: dict[str, Any],
+    current: dict[str, Any],
+    *,
+    workspace: ws.Workspace | None = None,
+) -> None:
+    """Validate operator-directed Attempt-3 TRAKE tuples semantically."""
 
+    if list(baseline) != list(current):
+        raise HTTPException(
+            status_code=409,
+            detail="attempt 3 must keep the attempt-1 query identities and order",
+        )
+    service = None
+    corpus_dir = None
     for query_id, before in baseline.items():
-        if before.get("type") == "trake" and before != current.get(query_id):
+        after = current.get(query_id) or {}
+        if before.get("type") != after.get("type"):
+            raise HTTPException(status_code=409, detail=f"{query_id}: query type changed")
+        if before.get("type") != "trake":
+            continue
+        live = workspace.queries.get(query_id) if workspace is not None else None
+        if workspace is not None and (
+            live is None or not live.locked or not live.human_review_confirmed or not live.in_pack
+        ):
             raise HTTPException(
                 status_code=409,
-                detail=f"{query_id}: TRAKE must remain byte-equivalent to attempt 1",
+                detail=f"{query_id}: Attempt-3 TRAKE tuple must be locked, reviewed and selected",
             )
+        before_rows = list(before.get("rows") or [])
+        rows = list(after.get("rows") or [])
+        if not rows:
+            raise HTTPException(status_code=409, detail=f"{query_id}: TRAKE has no selected tuple")
+        baseline_widths = {
+            len(row.get("frame_ids") or []) for row in before_rows if row.get("frame_ids")
+        }
+        width = (
+            int(live.n_events or len(live.events))
+            if live is not None
+            else (next(iter(baseline_widths)) if len(baseline_widths) == 1 else 0)
+        )
+        if width <= 0:
+            raise HTTPException(status_code=409, detail=f"{query_id}: TRAKE event count is unknown")
+        for row in rows:
+            frames = [int(value) for value in (row.get("frame_ids") or [])]
+            if len(frames) != width:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"{query_id}: TRAKE tuple has {len(frames)}/{width} events",
+                )
+            if temporal_decrease_index(frames) is not None:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"{query_id}: TRAKE tuple {frames} is out of temporal order",
+                )
+            if row.get("frame_kind") != "MAP_KEYFRAME" or row.get("has_intermediate_attestation"):
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"{query_id}: Attempt-3 TRAKE remains mapped-only",
+                )
+            if workspace is not None and service is None:
+                from backend.api.aic_routes import get_service
+
+                service = get_service()
+                corpus_dir = service.default_corpus_dir()
+            if service is not None and any(
+                service.frame_row(corpus_dir, str(row.get("video_id") or ""), frame) is None
+                for frame in frames
+            ):
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"{query_id}: TRAKE tuple is not fully present in mapped authority",
+                )
 
 
 def _freeze_blockers(workspace: ws.Workspace, *, allow_incomplete: bool = False) -> list[str]:
@@ -3030,22 +3244,12 @@ def pack_workspace(workspace_id: str, request: PackSubmissionRequest) -> Workspa
         baseline_snapshot = dict(baseline.get("candidate_snapshot") or {})
         attempt_diff = _attempt_state_diff(baseline_snapshot, candidate_snapshot)
         if request.attempt == 2:
-            # Preserve the already-validated Attempt-2 contract: it is a small
-            # intermediate-frame probe, not a general policy experiment.
-            _attempt_diff(baseline_snapshot, candidate_snapshot)
+            _assert_attempt_two_policy(baseline_snapshot, candidate_snapshot)
         else:
-            _assert_attempt_three_trake_stable(baseline_snapshot, candidate_snapshot)
-        changed_queries = {row["query_id"] for row in attempt_diff}
-        if request.attempt == 2 and not (
-            1 <= len(changed_queries) <= _MAX_INTERMEDIATE_PROBE_QUERIES
-        ):
-            raise HTTPException(
-                status_code=409,
-                detail=(
-                    "attempt 2 is a controlled probe: change 1–"
-                    f"{_MAX_INTERMEDIATE_PROBE_QUERIES} KIS/QA queries; got "
-                    f"{len(changed_queries)}"
-                ),
+            _assert_attempt_three_trake_valid(
+                baseline_snapshot,
+                candidate_snapshot,
+                workspace=workspace,
             )
     export_request = AicExportRequest(
         queries=[

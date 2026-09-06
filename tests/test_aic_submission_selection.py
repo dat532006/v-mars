@@ -6,12 +6,15 @@ from copy import deepcopy
 from zipfile import ZipFile
 
 import pytest
+from fastapi import HTTPException
 
 from backend.aic import submission_selection as selection
 from backend.aic import workspace as ws
 from backend.aic.scoring import KISAnswer
 from backend.aic.submission import export_answers_aic_official
 from backend.api.aic_workspace_routes import (
+    _assert_attempt_three_trake_valid,
+    _assert_attempt_two_policy,
     _attempt_state_diff,
     _freeze_selection_snapshot,
 )
@@ -136,6 +139,27 @@ def test_machine_fallback_duplicate_is_skipped_but_not_silently_ready() -> None:
     ]
     assert composed.warnings[0]["code"] == "DUPLICATE_CANDIDATE"
     assert composed.preview()["ready"] is False
+
+
+@pytest.mark.parametrize(
+    "mode",
+    [selection.TOP_N, selection.HUMAN_FIRST_WITH_OPTIONAL_MACHINE_TAIL],
+)
+def test_selected_carrier_is_skipped_by_machine_fallback_without_self_collision(
+    mode: str,
+) -> None:
+    composed = _compose(
+        [_slot(rank) for rank in range(1, 101)],
+        [17],
+        mode,
+        100,
+        True,
+    )
+
+    assert len(composed.rows) == 100
+    assert [row.machine_rank for row in composed.rows].count(17) == 1
+    assert composed.preview()["ready"] is True
+    assert composed.blocking_issues == ()
 
 
 def test_mixed_mapped_and_intermediate_preserves_attestation_and_actual_frame() -> None:
@@ -350,6 +374,134 @@ def test_attempt_state_diff_detects_submission_rank_reorder() -> None:
     changes = _attempt_state_diff(baseline, current)
     assert any(entry["change"] == "selection_order" for entry in changes)
     assert sum(entry["change"] == "rank" for entry in changes) == 2
+
+
+def _attempt_two_snapshots(changed_queries: int, total: int | None = None) -> tuple[dict, dict]:
+    size = changed_queries if total is None else total
+    baseline: dict[str, dict] = {}
+    current: dict[str, dict] = {}
+    for index in range(size):
+        query_id = f"q{index}"
+        base_row = {
+            "rank": 1,
+            "machine_rank": 1,
+            "selection_source": "human",
+            "video_id": f"L21_V{index:03d}",
+            "frame_ids": [100],
+            "answer_text": "",
+            "frame_kind": "MAP_KEYFRAME",
+            "has_intermediate_attestation": False,
+        }
+        next_row = deepcopy(base_row)
+        if index < changed_queries:
+            next_row.update(
+                frame_ids=[101],
+                frame_kind="VIDEO_BACKED_INTERMEDIATE",
+                has_intermediate_attestation=True,
+            )
+        selection_state = {
+            "mode": selection.SELECTED_ONLY,
+            "depth": 100,
+            "fill_with_machine_fallback": False,
+            "selected_for_submission": [1],
+        }
+        baseline[query_id] = {
+            "type": "kis",
+            "selection": deepcopy(selection_state),
+            "rows": [base_row],
+        }
+        current[query_id] = {
+            "type": "kis",
+            "selection": deepcopy(selection_state),
+            "rows": [next_row],
+        }
+    return baseline, current
+
+
+@pytest.mark.parametrize("changed_queries", [1, 5, 6, 12])
+def test_attempt_two_has_no_fixed_maximum_for_valid_kis_qa_changes(
+    changed_queries: int,
+) -> None:
+    baseline, current = _attempt_two_snapshots(changed_queries)
+    assert len(_assert_attempt_two_policy(baseline, current)) == changed_queries
+
+
+def test_attempt_two_requires_at_least_one_improvement() -> None:
+    baseline, current = _attempt_two_snapshots(0, total=1)
+    with pytest.raises(HTTPException, match="at least one"):
+        _assert_attempt_two_policy(baseline, current)
+
+
+def test_attempt_two_blocks_an_unattested_intermediate() -> None:
+    baseline, current = _attempt_two_snapshots(1)
+    current["q0"]["rows"][0]["has_intermediate_attestation"] = False
+    with pytest.raises(HTTPException, match="no attestation"):
+        _assert_attempt_two_policy(baseline, current)
+
+
+def _trake_attempt(frame_ids: list[int], *, kind: str = "MAP_KEYFRAME") -> dict:
+    return {
+        "trake": {
+            "type": "trake",
+            "selection": {
+                "mode": selection.SELECTED_ONLY,
+                "depth": 100,
+                "fill_with_machine_fallback": False,
+                "selected_for_submission": [1],
+            },
+            "rows": [
+                {
+                    "rank": 1,
+                    "machine_rank": 1,
+                    "selection_source": "human",
+                    "video_id": "L21_V001",
+                    "frame_ids": frame_ids,
+                    "answer_text": "",
+                    "frame_kind": kind,
+                    "has_intermediate_attestation": kind != "MAP_KEYFRAME",
+                }
+            ],
+        }
+    }
+
+
+def test_attempt_three_allows_operator_directed_valid_mapped_trake_change() -> None:
+    _assert_attempt_three_trake_valid(_trake_attempt([1, 2, 3]), _trake_attempt([1, 2, 4]))
+
+
+@pytest.mark.parametrize(
+    ("frames", "message"),
+    [([3, 2, 1], "temporal order"), ([1, 2], "2/3 events")],
+)
+def test_attempt_three_blocks_invalid_trake_tuple(frames: list[int], message: str) -> None:
+    with pytest.raises(HTTPException, match=message):
+        _assert_attempt_three_trake_valid(_trake_attempt([1, 2, 3]), _trake_attempt(frames))
+
+
+def test_attempt_three_keeps_trake_mapped_only() -> None:
+    with pytest.raises(HTTPException, match="mapped-only"):
+        _assert_attempt_three_trake_valid(
+            _trake_attempt([1, 2, 3]),
+            _trake_attempt([1, 2, 4], kind="VIDEO_BACKED_INTERMEDIATE"),
+        )
+
+
+def test_attempt_three_requires_reviewed_selected_live_trake() -> None:
+    query = ws.RoundQuery(
+        query_id="trake",
+        query_type="trake",
+        locked=True,
+        human_review_confirmed=False,
+        in_pack=True,
+        n_events=3,
+    )
+    workspace = ws.Workspace(workspace_id="ws-attempt-3", queries={"trake": query})
+    with pytest.raises(HTTPException, match="locked, reviewed and selected"):
+        _assert_attempt_three_trake_valid(
+            _trake_attempt([1, 2, 3]),
+            _trake_attempt([1, 2, 4]),
+            workspace=workspace,
+        )
 
 
 def test_heterogeneous_official_zip_keeps_each_querys_exact_depth(tmp_path) -> None:

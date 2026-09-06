@@ -35,16 +35,53 @@ import WorkspaceScreen, { WorkspaceChooser } from "./screens/WorkspaceScreen";
 import { useWorkspace } from "./useWorkspace";
 import { AIC_API_BASE_URL } from "./api";
 import CorpusHealthBanner from "./components/CorpusHealthBanner";
+import ContestPreflightPanel from "./components/ContestPreflightPanel";
 
-type ScreenId = "workspace" | "review" | "collision" | "overview" | "ledger" | "submission";
+type ScreenId =
+  | "workspace"
+  | "review"
+  | "collision"
+  | "overview"
+  | "ledger"
+  | "submission";
 
 const SCREENS: { id: ScreenId; label: string; icon: string; hint: string }[] = [
-  { id: "workspace", label: "Round", icon: ICONS.list, hint: "1 — nhập / import query, vòng đời" },
-  { id: "review", label: "Review", icon: ICONS.search, hint: "2 — search, LOCK, duyệt frame" },
-  { id: "collision", label: "Va chạm", icon: ICONS.collision, hint: "3 — hai rank cùng một frame" },
-  { id: "overview", label: "Tổng quan", icon: ICONS.grid, hint: "4 — cả vòng, còn việc gì" },
-  { id: "ledger", label: "Sổ", icon: ICONS.ledger, hint: "5 — mọi quyết định đã ghi" },
-  { id: "submission", label: "Nộp bài", icon: ICONS.package, hint: "6 — freeze, pack, validate" },
+  {
+    id: "workspace",
+    label: "Round",
+    icon: ICONS.list,
+    hint: "1 — nhập / import query, vòng đời",
+  },
+  {
+    id: "review",
+    label: "Review",
+    icon: ICONS.search,
+    hint: "2 — search, LOCK, duyệt frame",
+  },
+  {
+    id: "collision",
+    label: "Va chạm",
+    icon: ICONS.collision,
+    hint: "3 — hai rank cùng một frame",
+  },
+  {
+    id: "overview",
+    label: "Tổng quan",
+    icon: ICONS.grid,
+    hint: "4 — cả vòng, còn việc gì",
+  },
+  {
+    id: "ledger",
+    label: "Sổ",
+    icon: ICONS.ledger,
+    hint: "5 — mọi quyết định đã ghi",
+  },
+  {
+    id: "submission",
+    label: "Nộp bài",
+    icon: ICONS.package,
+    hint: "6 — freeze, pack, validate",
+  },
 ];
 
 const HELP: [string, string][] = [
@@ -64,7 +101,9 @@ const HELP: [string, string][] = [
 function isTypingTarget(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   if (!el) return false;
-  return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable;
+  return (
+    el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable
+  );
 }
 
 export default function AicOperatorApp() {
@@ -100,8 +139,13 @@ export default function AicOperatorApp() {
   const stepQuery = useCallback(
     (delta: number) => {
       if (!view || view.queries.length === 0) return;
-      const index = view.queries.findIndex((q) => q.query_id === ctrl.selectedId);
-      const next = view.queries[(index + delta + view.queries.length) % view.queries.length];
+      const index = view.queries.findIndex(
+        (q) => q.query_id === ctrl.selectedId,
+      );
+      const next =
+        view.queries[
+          (index + delta + view.queries.length) % view.queries.length
+        ];
       if (next) ctrl.setSelectedId(next.query_id);
     },
     [view, ctrl],
@@ -138,7 +182,13 @@ export default function AicOperatorApp() {
 
       // Everything below acts on the focused row, which only exists once a
       // machine ranking has been locked into slots.
-      if (!selected?.locked || ctrl.slots.length === 0 || ctrl.busy || ctrl.batchSearch?.running) return;
+      if (
+        !selected?.locked ||
+        ctrl.slots.length === 0 ||
+        ctrl.busy ||
+        ctrl.batchSearch?.running
+      )
+        return;
       const last = ctrl.slots.length - 1;
 
       switch (event.key) {
@@ -209,7 +259,9 @@ export default function AicOperatorApp() {
             <span className="aic-rail-label">{item.label}</span>
             <span className="aic-rail-key mono">{index + 1}</span>
             {item.id === "collision" && ctrl.unresolvedCollisions > 0 && (
-              <span className="aic-rail-badge">{ctrl.unresolvedCollisions}</span>
+              <span className="aic-rail-badge">
+                {ctrl.unresolvedCollisions}
+              </span>
             )}
             {item.id === "overview" && counts && counts.needs_review > 0 && (
               <span className="aic-rail-badge">{counts.needs_review}</span>
@@ -229,23 +281,35 @@ export default function AicOperatorApp() {
           >
             ← Tất cả workspace
           </button>
-          <span className="aic-brand mono">AIC · {view?.name ?? "chưa mở round nào"}</span>
+          <span className="aic-brand mono">
+            AIC · {view?.name ?? "chưa mở round nào"}
+          </span>
           {selected ? (
             <>
-              <span className="mono aic-tag aic-tag-neutral">{selected.query_id}</span>
-              <span className="aic-tag aic-tag-accent">{selected.query_type.toUpperCase()}</span>
+              <span className="mono aic-tag aic-tag-neutral">
+                {selected.query_id}
+              </span>
+              <span className="aic-tag aic-tag-accent">
+                {selected.query_type.toUpperCase()}
+              </span>
               {screen === "review" ? (
                 <span className="aic-header-query aic-muted">
                   Query đầy đủ được ghim trong vùng Review
                 </span>
               ) : (
-                <span className="aic-header-query" title={selected.btc_source_text}>
+                <span
+                  className="aic-header-query"
+                  title={selected.btc_source_text}
+                >
                   {selected.btc_source_text}
                 </span>
               )}
             </>
           ) : (
-            <span className="aic-header-query" style={{ color: "var(--color-neutral-500)" }}>
+            <span
+              className="aic-header-query"
+              style={{ color: "var(--color-neutral-500)" }}
+            >
               Chưa chọn query — mở màn Round để dán hoặc import đề bài.
             </span>
           )}
@@ -282,28 +346,44 @@ export default function AicOperatorApp() {
         </header>
 
         <div className="aic-gate">
+          <ContestPreflightPanel />
           <CorpusHealthBanner />
           <div className="aic-gate-row">
             {selected?.locked ? (
               <>
                 <span className="aic-gate-label">Gate</span>
-                <span className="mono" style={{ fontSize: 12, color: "var(--color-accent-200)" }}>
+                <span
+                  className="mono"
+                  style={{ fontSize: 12, color: "var(--color-accent-200)" }}
+                >
                   {score.passed} / {score.applicable}
                 </span>
-                {lights.filter((light) => light.state !== "pass").map((light) => (
-                  <GateChip key={light.id} state={light.state} title={light.detail}>
-                    {light.label}
-                  </GateChip>
-                ))}
+                {lights
+                  .filter((light) => light.state !== "pass")
+                  .map((light) => (
+                    <GateChip
+                      key={light.id}
+                      state={light.state}
+                      title={light.detail}
+                    >
+                      {light.label}
+                    </GateChip>
+                  ))}
                 {lights.some((light) => light.state === "pass") && (
                   <details className="aic-inline-details">
                     <summary>Gate đã qua</summary>
                     <span className="aic-inline-gates">
-                      {lights.filter((light) => light.state === "pass").map((light) => (
-                        <GateChip key={light.id} state={light.state} title={light.detail}>
-                          {light.label}
-                        </GateChip>
-                      ))}
+                      {lights
+                        .filter((light) => light.state === "pass")
+                        .map((light) => (
+                          <GateChip
+                            key={light.id}
+                            state={light.state}
+                            title={light.detail}
+                          >
+                            {light.label}
+                          </GateChip>
+                        ))}
                     </span>
                   </details>
                 )}
@@ -316,23 +396,40 @@ export default function AicOperatorApp() {
                     <span className="aic-chip aic-chip-na">
                       <Num value={counts.total} /> query
                     </span>
-                    <span className={counts.not_searched ? "aic-chip aic-chip-blocked" : "aic-chip"}>
+                    <span
+                      className={
+                        counts.not_searched
+                          ? "aic-chip aic-chip-blocked"
+                          : "aic-chip"
+                      }
+                    >
                       chưa search <Num value={counts.not_searched} />
                     </span>
                     <span
-                      className={counts.locked_unreviewed ? "aic-chip aic-chip-blocked" : "aic-chip"}
+                      className={
+                        counts.locked_unreviewed
+                          ? "aic-chip aic-chip-blocked"
+                          : "aic-chip"
+                      }
                     >
                       LOCK chưa duyệt <Num value={counts.locked_unreviewed} />
                     </span>
                     <span className="aic-chip aic-chip-na">
-                      đã duyệt <Num value={counts.reviewed} />
+                      Đã review <Num value={counts.confirmed_review_count} />/{" "}
+                      <Num value={counts.total} />
+                    </span>
+                    <span className="aic-chip aic-chip-na">
+                      Ready <Num value={counts.ready} />/{" "}
+                      <Num value={counts.total} />
                     </span>
                     <span className="aic-chip aic-chip-na">
                       trong pack <Num value={counts.in_pack} />
                     </span>
                   </>
                 ) : (
-                  <span style={{ fontSize: 12, color: "var(--color-neutral-500)" }}>
+                  <span
+                    style={{ fontSize: 12, color: "var(--color-neutral-500)" }}
+                  >
                     Chưa mở Round Workspace nào.
                   </span>
                 )}
@@ -362,8 +459,9 @@ export default function AicOperatorApp() {
               </span>
             ) : ctrl.offline ? (
               <span className="aic-gate-error">
-                <span className="aic-dot" /> Mất kết nối backend ({AIC_API_BASE_URL}). Màn hình đang
-                ở chế độ chỉ đọc — không thao tác cho tới khi kết nối lại.
+                <span className="aic-dot" /> Mất kết nối backend (
+                {AIC_API_BASE_URL}). Màn hình đang ở chế độ chỉ đọc — không thao
+                tác cho tới khi kết nối lại.
                 <button
                   type="button"
                   className="aic-btn aic-btn-sm"
@@ -378,8 +476,9 @@ export default function AicOperatorApp() {
               </span>
             ) : (
               <span style={{ fontSize: 12, color: "var(--color-neutral-500)" }}>
-                Gate cuối cùng vẫn là server: <span className="mono">/api/aic/export</span> chạy
-                validator official, coverage và provenance trước khi trả lời.
+                Gate cuối cùng vẫn là server:{" "}
+                <span className="mono">/api/aic/export</span> chạy validator
+                official, coverage và provenance trước khi trả lời.
               </span>
             )}
           </div>
@@ -390,16 +489,29 @@ export default function AicOperatorApp() {
             <WorkspaceChooser
               ctrl={ctrl}
               onBack={() => setWorkspaceList(false)}
-              onOpened={() => { setWorkspaceList(false); setScreen("workspace"); }}
+              onOpened={() => {
+                setWorkspaceList(false);
+                setScreen("workspace");
+              }}
             />
-          ) : (<>
-          {screen === "workspace" && <WorkspaceScreen ctrl={ctrl} onOpen={openQuery} onWorkspaceList={() => setWorkspaceList(true)} />}
-          {screen === "review" && <ReviewScreen ctrl={ctrl} />}
-          {screen === "collision" && <CollisionScreen ctrl={ctrl} />}
-          {screen === "overview" && <OverviewScreen ctrl={ctrl} onOpen={openQuery} />}
-          {screen === "ledger" && <LedgerScreen ctrl={ctrl} />}
-          {screen === "submission" && <SubmissionScreen ctrl={ctrl} />}
-          </>)}
+          ) : (
+            <>
+              {screen === "workspace" && (
+                <WorkspaceScreen
+                  ctrl={ctrl}
+                  onOpen={openQuery}
+                  onWorkspaceList={() => setWorkspaceList(true)}
+                />
+              )}
+              {screen === "review" && <ReviewScreen ctrl={ctrl} />}
+              {screen === "collision" && <CollisionScreen ctrl={ctrl} />}
+              {screen === "overview" && (
+                <OverviewScreen ctrl={ctrl} onOpen={openQuery} />
+              )}
+              {screen === "ledger" && <LedgerScreen ctrl={ctrl} />}
+              {screen === "submission" && <SubmissionScreen ctrl={ctrl} />}
+            </>
+          )}
 
           {showHelp && (
             <div className="aic-card" style={{ marginTop: 12 }}>
@@ -411,7 +523,9 @@ export default function AicOperatorApp() {
                       <td className="mono" style={{ width: 160 }}>
                         {key}
                       </td>
-                      <td style={{ color: "var(--color-neutral-400)" }}>{what}</td>
+                      <td style={{ color: "var(--color-neutral-400)" }}>
+                        {what}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -425,10 +539,14 @@ export default function AicOperatorApp() {
           <span className="mono">rev {view?.revision ?? 0}</span>
           <span className="mono">{AIC_API_BASE_URL}</span>
           <span style={{ marginLeft: "auto" }}>
-            Round Workspace nằm trên đĩa ở phía server; trình duyệt chỉ giữ tuỳ chọn hiển thị và một
-            bản cache phòng khi mất kết nối.
+            Round Workspace nằm trên đĩa ở phía server; trình duyệt chỉ giữ tuỳ
+            chọn hiển thị và một bản cache phòng khi mất kết nối.
           </span>
-          <button type="button" className="aic-btn aic-btn-sm" onClick={() => setShowHelp((v) => !v)}>
+          <button
+            type="button"
+            className="aic-btn aic-btn-sm"
+            onClick={() => setShowHelp((v) => !v)}
+          >
             ? phím tắt
           </button>
         </footer>

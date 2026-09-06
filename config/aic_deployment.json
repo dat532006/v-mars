@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "deployment_id": "aic-2026-local-verified-20260906",
+  "created_at": "2026-09-06T00:00:00+07:00",
+  "authority_note": "Verified local AIC 2026 contest deployment; environment overrides are explicit and surfaced by /api/aic/preflight.",
+  "video_root": "D:\\aic_videos\\videos\\video",
+  "keyframe_root": "D:\\aic_keyframes\\keyframes",
+  "map_root": "C:\\Users\\Admin\\Code\\AI Challenge\\data\\map-keyframes-aic25-b1\\map-keyframes",
+  "official_corpus_root": "D:\\AIC_Authority_Archive\\SearchV2_Phase2B_LockedInputs_2026-08-27\\files\\data\\aic_corpus_so400m_reshot",
+  "arm1_corpus_root": "D:\\AIC_Authority_Archive\\SearchV2_Phase2B_LockedInputs_2026-08-27\\files\\data\\aic_corpus",
+  "arm2_corpus_root": "D:\\AIC_Authority_Archive\\SearchV2_Phase2B_LockedInputs_2026-08-27\\files\\data\\aic_corpus_so400m_reshot",
+  "arm3_corpus_root": "D:\\AIC_Authority_Archive\\SearchV2_Phase2B_LockedInputs_2026-08-27\\files\\data\\aic_corpus_so400m_reshot",
+  "objects_index": "D:\\AIC_Contest_Runtime_Staging_20260828\\arm1_objects\\objects.jsonl",
+  "media_info_root": "C:\\Users\\Admin\\AppData\\Local\\Temp\\aic_p2b_latency_gov_20260827\\recovery\\data\\media-info-aic25-b1\\media-info",
+  "ocr_artifact": "C:\\Users\\Admin\\Code\\AI Challenge\\runs\\ocr\\ocr_keyframes.jsonl",
+  "ocr_meta": "C:\\Users\\Admin\\Code\\AI Challenge\\runs\\ocr\\ocr_meta.json",
+  "workspace_root": "C:\\Users\\Admin\\Code\\AI Challenge\\runs\\workspaces",
+  "export_root": "C:\\Users\\Admin\\Code\\AI Challenge\\runs",
+  "cache_root": "D:\\hf-cache",
+  "expected_video_count": 873,
+  "expected_map_video_count": 873,
+  "expected_keyframe_rows": 177321,
+  "expected_media_video_count": 873,
+  "offline_mode": true,
+  "identities": {
+    "official_corpus": {
+      "schema_version": 2,
+      "n_rows": 177321,
+      "n_videos": 873,
+      "dim": 1152,
+      "model_name": "google/siglip2-so400m-patch14-384",
+      "embed_space": "siglip2-so400m-patch14-384",
+      "rows_sha256": "0604b3bf5d414860688dbee7a6396eef850b9182e2048fc6090a45aa3fc74532",
+      "features_sha256": "34c698e0ed4f9eb8374bd305a984e4661d6778134fe7e153d325c4cfcac9686f"
+    },
+    "arm1_corpus": {
+      "schema_version": 2,
+      "n_rows": 177321,
+      "n_videos": 873,
+      "dim": 512,
+      "rows_sha256": "debaed2ab0c2d30e2b59dee63bd9bc6a9d9373946ac1f17b711026dbf2170f4c",
+      "features_sha256": "b906a7ecf47c42ca3fb725bde5b4dfdc2f6d79140e90ba102c639c2fb17fb933"
+    },
+    "objects_index": {
+      "sha256": "67d17af839460bd75ff82e2ac879c3e11f05ab970ad84eea5d9940007feb28d5",
+      "n_rows": 168470,
+      "n_videos": 873
+    },
+    "ocr_index": {
+      "sha256": "afee009ca0b5c8014a1942025eda52101ab5e5bb88d1850285cbc836f92e0b24",
+      "n_rows": 177321,
+      "n_videos": 873
+    }
+  },
+  "models": [
+    {
+      "name": "OpenAI CLIP ViT-B/32 QuickGELU",
+      "repo_id": "timm/vit_base_patch32_clip_224.openai",
+      "revision": "a6f597a30f7b82c51704746581f9a4e41421e878",
+      "cache_dir": "models--timm--vit_base_patch32_clip_224.openai",
+      "required_files": ["config.json", "open_clip_config.json", "open_clip_model.safetensors"]
+    },
+    {
+      "name": "SigLIP2 so400m patch14 384",
+      "repo_id": "google/siglip2-so400m-patch14-384",
+      "revision": "e8e487298228002f3d8a82e0cd5c8ea9c567f57f",
+      "cache_dir": "models--google--siglip2-so400m-patch14-384",
+      "required_files": ["config.json", "model.safetensors", "preprocessor_config.json", "tokenizer.json"]
+    }
+  ],
+  "runtime": {
+    "ffmpeg": "ffmpeg",
+    "ffprobe": "ffprobe",
+    "minimum_free_gb_invalid": 2,
+    "minimum_free_gb_warning": 10,
+    "required_python_packages": ["numpy", "torch", "open-clip-torch", "transformers"]
+  }
+}
