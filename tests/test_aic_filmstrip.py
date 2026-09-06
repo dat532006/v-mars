@@ -55,9 +55,9 @@ def video_fixture(tmp_path: Path, monkeypatch):
     )
 
     monkeypatch.setenv(frame_probe.VIDEO_DIR_ENV, str(root))
-    # Resolved per call by ``map_keyframes_dir``, so patching the constant is
-    # enough — that is exactly why the default is not bound at import.
-    monkeypatch.setattr(frame_probe, "DEFAULT_MAP_KEYFRAMES_DIR", map_dir)
+    # Deployment bootstrap seeds the server-side map environment from the
+    # authority manifest, so a synthetic test is an explicit env override.
+    monkeypatch.setenv("AIC_MAP_KEYFRAMES_DIR", str(map_dir))
     frame_probe.FRAME_CACHE.clear()
     yield {"video_id": video_id, "root": root, "map_dir": map_dir}
     frame_probe.FRAME_CACHE.clear()

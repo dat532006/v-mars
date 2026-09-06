@@ -29,6 +29,7 @@ from fastapi.responses import FileResponse, Response
 
 from backend.aic import frames as frame_probe
 from backend.aic import official, provenance
+from backend.aic.deployment import DeploymentAuthorityError, effective_deployment
 from backend.aic.fusion import diversify_by_shot
 from backend.aic.keyframes import (
     VIDEO_ID_RE,
@@ -66,7 +67,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 #: Every export lands in a fresh directory under this root. Never client-supplied.
-EXPORT_ROOT = Path("runs")
+EXPORT_ROOT = Path(os.environ.get("AIC_EXPORT_ROOT", "").strip() or "runs")
 
 #: Re-apply one-frame-per-shot to the fused list. On by default — this is the
 #: measured configuration, and the CLI reaches it with ``aic_fuse --diversify``.
@@ -112,6 +113,10 @@ _service_lock = threading.Lock()
 
 def get_service() -> AicSearchService:
     """Process-wide service holding the hot towers and corpora."""
+    try:
+        effective_deployment()
+    except (DeploymentAuthorityError, ValueError) as exc:
+        raise RuntimeError(f"deployment authority is invalid; Search is disabled: {exc}") from exc
     global _service
     if _service is None:
         with _service_lock:
@@ -119,6 +124,10 @@ def get_service() -> AicSearchService:
                 _service = AicSearchService(
                     arms=configured_default_arms(),
                     media_dir=configured_media_info_dir(),
+                    ocr_artifact_path=os.environ.get("AIC_OCR_ARTIFACT", "").strip()
+                    or "runs/ocr/ocr_keyframes.jsonl",
+                    ocr_meta_path=os.environ.get("AIC_OCR_META", "").strip()
+                    or "runs/ocr/ocr_meta.json",
                 )
     return _service
 
@@ -131,7 +140,7 @@ def set_service(service: AicSearchService | None) -> None:
 
 @router.get("/health")
 def aic_health() -> dict:
-    """Liveness plus cached contest readiness, checked without loading models."""
+    """Service plus official-corpus health; not full contest readiness."""
     from backend.aic.corpus_health import official_corpus_health
 
     corpus = official_corpus_health()
@@ -142,6 +151,15 @@ def aic_health() -> dict:
         "official_corpus": corpus,
         "OFFICIAL_CORPUS": corpus["status"],
     }
+
+
+@router.get("/preflight")
+def aic_preflight() -> dict:
+    """Full deployment, asset, tool, storage and offline contest readiness."""
+
+    from backend.aic.preflight import contest_preflight
+
+    return contest_preflight()
 
 
 @router.get("/status")

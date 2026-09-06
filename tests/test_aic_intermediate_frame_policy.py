@@ -16,6 +16,7 @@ from backend.api.aic_workspace_routes import (
     _assert_final_frame_authority,
     _attempt_diff,
     _bind_video_backed_provenance,
+    _revalidate_workspace_attestations,
 )
 
 
@@ -40,13 +41,34 @@ def _decoded_slot(frame: int = 101) -> dict:
     }
 
 
+def _attestation(frame: int = 101, *, video: str = "L21_V001", **overrides) -> dict:
+    return {
+        "video_id": video,
+        "source_video": video,
+        "decoder_ordinal": frame,
+        "serialized_frame_id": frame,
+        "serialization_rule": "DECODER_ORDINAL_N",
+        "numbering_evidence_class": "VIDEO_BACKED_N_OR_N_PLUS_1",
+        "video_stable_identity": "a" * 64,
+        "pixel_sha256": "b" * 64,
+        "pixel_shape": [2, 2, 3],
+        "decoded_pts_time": 4.04,
+        "parent_mapped_anchor": {"video_id": video, "frame_id": 100, "rank": 1},
+        **overrides,
+    }
+
+
 def _query(kind: str, frame: int = 101) -> ws.RoundQuery:
+    slot = _decoded_slot(frame)
+    record = _attestation(frame)
+    slot["videoBackedProvenance"] = record
+    provenance.DECODE_LEDGER.attest("L21_V001", frame, record)
     return ws.RoundQuery(
         query_id=f"q-{kind}",
         query_type=kind,
         locked=True,
         lock={"snapshot_id": "s"},
-        slots=[_decoded_slot(frame)],
+        slots=[slot],
         human_review_confirmed=True,
         answer="answer" if kind == "qa" else "",
         answer_confirmation=(
@@ -55,7 +77,7 @@ def _query(kind: str, frame: int = 101) -> ws.RoundQuery:
                 "video_id": "L21_V001",
                 "frame_id": frame,
                 "snapshot_id": "s",
-                "visual_selection_sha256": ws.qa_visual_digest([_decoded_slot(frame)]),
+                "visual_selection_sha256": ws.qa_visual_digest([slot]),
             }
             if kind == "qa"
             else None
@@ -122,22 +144,100 @@ def test_decode_ledger_keeps_server_metadata_and_serializes_ordinal_n() -> None:
 
 def test_review_binds_trusted_human_provenance_and_parent_anchor() -> None:
     provenance.DECODE_LEDGER.clear()
-    provenance.DECODE_LEDGER.attest(
-        "L21_V001", 101, {"pixel_sha256": "trusted", "decoded_pts_time": 4.04}
-    )
+    trusted = _attestation(pixel_sha256="c" * 64)
+    provenance.DECODE_LEDGER.attest("L21_V001", 101, trusted)
     slot = _decoded_slot()
     slot["videoBackedProvenance"] = {"pixel_sha256": "forged"}
     workspace = ws.Workspace(workspace_id="ws-policy", operator="operator")
-    query = _query("kis")
+    previous = _decoded_slot()
+    previous["approvalSource"] = "original"
+    for field in ("approvedFrameId", "approvedVideoId", "pickedFrame", "pickedFrameIds"):
+        previous.pop(field, None)
+    query = ws.RoundQuery(
+        query_id="q-kis",
+        query_type="kis",
+        locked=True,
+        lock={"snapshot_id": "s"},
+        slots=[previous],
+    )
     _bind_video_backed_provenance(workspace, query, [slot])
     saved = slot["videoBackedProvenance"]
-    assert saved["pixel_sha256"] == "trusted"
+    assert saved["pixel_sha256"] == "c" * 64
     assert saved["parent_mapped_anchor"] == {
         "video_id": "L21_V001",
         "frame_id": 100,
         "rank": 1,
     }
     assert saved["operator_action"] == "Dùng frame này"
+
+
+def _mock_redecode(monkeypatch, tmp_path, record: dict) -> None:
+    source = tmp_path / "L21_V001.mp4"
+    source.touch()
+    monkeypatch.setattr(frames, "video_file", lambda video_id, root=None: source)
+    monkeypatch.setattr(frames, "video_fps", lambda video_id, map_dir=None: 25.0)
+    monkeypatch.setattr(
+        frames,
+        "decode_frames",
+        lambda path, indices, fps, with_images=True: (
+            [frames.DecodedFrame(101, 4.04, 4.04, object())],
+            True,
+        ),
+    )
+    monkeypatch.setattr(frames, "_attestation_metadata", lambda path, frame: dict(record))
+
+
+@pytest.mark.parametrize("kind", ["kis", "qa"])
+def test_persisted_intermediate_revalidates_after_process_ledger_loss(
+    kind: str, monkeypatch, tmp_path
+) -> None:
+    query = _query(kind)
+    record = dict(query.slots[0]["videoBackedProvenance"])
+    workspace = ws.Workspace(
+        workspace_id=f"ws-restart-{kind}",
+        submission_frame_policy=ws.VALIDATED_INTERMEDIATE_KIS_QA,
+        queries={query.query_id: query},
+    )
+    _mock_redecode(monkeypatch, tmp_path, record)
+    provenance.DECODE_LEDGER.clear()
+
+    _revalidate_workspace_attestations(workspace)
+
+    assert provenance.DECODE_LEDGER.was_decoded("L21_V001", 101)
+    assert ws.query_blockers(query, mapped_only=False) == []
+
+
+@pytest.mark.parametrize(
+    ("mutation", "message"),
+    [
+        ({"pixel_sha256": "f" * 64}, "pixel_sha256"),
+        ({"video_id": "L21_V002"}, "wrong video"),
+        ({"decoder_ordinal": 102}, "decoder_ordinal"),
+    ],
+)
+def test_tampered_persisted_attestation_fails_closed(
+    mutation: dict, message: str, monkeypatch, tmp_path
+) -> None:
+    persisted = _attestation(**mutation)
+    verified = _attestation()
+    _mock_redecode(monkeypatch, tmp_path, verified)
+    provenance.DECODE_LEDGER.clear()
+
+    rebuilt, problem = frames.revalidate_persisted_attestation("L21_V001", 101, persisted)
+
+    assert rebuilt is None
+    assert message in problem
+    assert not provenance.DECODE_LEDGER.was_decoded("L21_V001", 101)
+
+
+def test_missing_source_video_cannot_revalidate_persisted_attestation(monkeypatch) -> None:
+    provenance.DECODE_LEDGER.clear()
+    monkeypatch.setattr(frames, "video_file", lambda video_id, root=None: None)
+
+    rebuilt, problem = frames.revalidate_persisted_attestation("L21_V001", 101, _attestation())
+
+    assert rebuilt is None
+    assert "source video" in problem
 
 
 def test_trake_decode_binding_fails_closed() -> None:

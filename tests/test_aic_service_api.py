@@ -1180,7 +1180,9 @@ def keyframe_root(tmp_path, monkeypatch):
             + "ffc9000b080001000101011100ffcc000600101005ffda0008010100003f00d2cf20ffd9"
         )
     )
-    monkeypatch.setattr(keyframes, "KEYFRAMES_ROOT", root)
+    # Deployment bootstrap seeds this environment value from the authority
+    # manifest; the fixture must override the effective root explicitly.
+    monkeypatch.setenv("AIC_KEYFRAME_DIR", str(root))
     return root
 
 

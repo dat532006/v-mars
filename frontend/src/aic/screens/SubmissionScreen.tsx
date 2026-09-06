@@ -52,7 +52,9 @@ export default function SubmissionScreen({
       <section className="aic-card">
         <div className="aic-stage-heading">
           <h2 className="aic-card-title">Global submission policy</h2>
-          <span className="mono aic-muted">default for queries without an override</span>
+          <span className="mono aic-muted">
+            default for queries without an override
+          </span>
         </div>
         <SubmissionPolicyControls
           policy={view.submission_policy}
@@ -60,14 +62,16 @@ export default function SubmissionScreen({
           onChange={(next) => void ctrl.setSubmissionPolicy(next)}
         />
         <Banner tone="quiet">
-          Per-query overrides remain visible and unchanged. Any policy or selection
-          change invalidates the mutable Freeze and package card.
+          Per-query overrides remain visible and unchanged. Any policy or
+          selection change invalidates the mutable Freeze and package card.
         </Banner>
       </section>
       <section className="aic-card">
         <div className="aic-stage-heading">
           <h2 className="aic-card-title">Frame policy</h2>
-          <span className="mono aic-muted">persisted · workspace rev {view.revision}</span>
+          <span className="mono aic-muted">
+            persisted · workspace rev {view.revision}
+          </span>
         </div>
         <label className="aic-policy-choice">
           <input
@@ -95,14 +99,15 @@ export default function SubmissionScreen({
           <span>
             <strong>EXPERIMENTAL · Video-backed frames (KIS/QA)</strong>
             <small>
-              {" "}Chỉ frame thật do server decode; ordinal N; ambiguity ±1 được
-              bằng chứng tolerance BTC bao phủ. TRAKE vẫn mapped-only.
+              {" "}
+              Chỉ frame thật do server decode; ordinal N; ambiguity ±1 được bằng
+              chứng tolerance BTC bao phủ. TRAKE vẫn mapped-only.
             </small>
           </span>
         </label>
         <Banner>
-          Đổi policy làm mất Freeze hiện tại, nhưng không xóa hoặc sửa các attempt
-          đã ghi. Không có upload tự động.
+          Đổi policy làm mất Freeze hiện tại, nhưng không xóa hoặc sửa các
+          attempt đã ghi. Không có upload tự động.
         </Banner>
       </section>
       <section className="aic-card">
@@ -127,7 +132,8 @@ export default function SubmissionScreen({
             Trong pack{" "}
             <strong>
               {picked.length}/
-              {view.manifest_status?.binding?.expected_query_count ?? view.queries.length}
+              {view.manifest_status?.binding?.expected_query_count ??
+                view.queries.length}
             </strong>
           </span>
         </div>
@@ -214,7 +220,9 @@ export default function SubmissionScreen({
                           : ` ${query.submission_preview.depth}`}
                       </span>{" "}
                       {query.submission_policy_source === "query_override" && (
-                        <span className="aic-tag aic-tag-outline">override</span>
+                        <span className="aic-tag aic-tag-outline">
+                          override
+                        </span>
                       )}
                     </td>
                     <td>{query.submission_preview.selected_count}</td>
@@ -356,14 +364,19 @@ export default function SubmissionScreen({
             return (
               <article key={number} className="aic-attempt-card">
                 <strong>
-                  Attempt #{number} · {number === 1 ? "MAP BASELINE" : number === 2 ? "INTERMEDIATE PROBE" : "BEST MIXED"}
+                  Attempt #{number} ·{" "}
+                  {number === 1
+                    ? "MAP BASELINE"
+                    : number === 2
+                      ? "INTERMEDIATE PROBE"
+                      : "BEST MIXED"}
                 </strong>
                 <div className="aic-muted">
                   {number === 1
                     ? "Bản safe bất biến"
                     : number === 2
-                      ? "Chỉ 1–5 query KIS/QA tự chọn bằng quan sát"
-                      : "Mapped/intermediate theo review; TRAKE giữ nguyên"}
+                      ? "Mọi KIS/QA cải thiện đã review; không giới hạn số query cố định"
+                      : "Operator-directed; TRAKE được đổi tuple mapped hợp lệ đã review"}
                 </div>
                 <BlockedButton
                   small
@@ -382,8 +395,10 @@ export default function SubmissionScreen({
                 {saved && (
                   <div className="mono aic-output-path">
                     {saved.zip_path}
-                    <br />SHA256 {saved.zip_sha256}
-                    <br />candidate {saved.candidate_digest}
+                    <br />
+                    SHA256 {saved.zip_sha256}
+                    <br />
+                    candidate {saved.candidate_digest}
                   </div>
                 )}
               </article>
@@ -394,10 +409,13 @@ export default function SubmissionScreen({
       <details className="aic-card">
         <summary>Chi tiết kỹ thuật · manifest / hash / validator</summary>
         <div className="mono aic-muted aic-output-path">
-          Manifest: {view.manifest_status?.binding?.manifest_path || "UNKNOWN — chưa gắn manifest"}
+          Manifest:{" "}
+          {view.manifest_status?.binding?.manifest_path ||
+            "UNKNOWN — chưa gắn manifest"}
           <br />
-          Expected: {view.manifest_status?.binding?.expected_query_count ?? "?"} ·
-          frame policy: {policy} · mapped-only:{" "}
+          Expected: {view.manifest_status?.binding?.expected_query_count ??
+            "?"}{" "}
+          · frame policy: {policy} · mapped-only:{" "}
           {ctrl.mappedOnly === null ? "UNKNOWN" : String(ctrl.mappedOnly)}
           <br />
           BTC files: {view.round_policy.btc_query_files || "không cấu hình"}

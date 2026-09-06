@@ -35,6 +35,8 @@ from typing import ClassVar
 
 import numpy as np
 
+from backend.aic.offline import model_load_kwargs, offline_cache_failure, offline_requested
+
 # open_clip/torch (~800MB combined) are imported lazily inside
 # ClipTextEncoder._ensure_loaded()/encode(), not at module level, so that
 # importing this module just to read CLIP_MODEL_NAME/CLIP_PRETRAINED_TAG (as
@@ -119,11 +121,18 @@ class ClipTextEncoder:
         # constant ever regresses to the plain "ViT-B-32" name, fail loudly
         # at load time instead of silently returning a wrong-architecture
         # embedding space (see module docstring).
-        with warnings.catch_warnings():
-            warnings.filterwarnings("error", message=r".*QuickGELU mismatch.*")
-            model, _, _ = open_clip.create_model_and_transforms(
-                self.model_name, pretrained=self.pretrained, device=self.device
-            )
+        try:
+            with warnings.catch_warnings():
+                warnings.filterwarnings("error", message=r".*QuickGELU mismatch.*")
+                model, _, _ = open_clip.create_model_and_transforms(
+                    self.model_name, pretrained=self.pretrained, device=self.device
+                )
+        except Exception as exc:
+            if offline_requested():
+                raise offline_cache_failure(
+                    f"open_clip {self.model_name}/{self.pretrained}", exc
+                ) from exc
+            raise
         model.eval()
         self._model = model
         self._ensure_tokenizer()
@@ -192,7 +201,14 @@ class MultilingualClipTextEncoder:
             return
         from sentence_transformers import SentenceTransformer
 
-        self._model = SentenceTransformer(self.model_name, device=self.device)
+        try:
+            self._model = SentenceTransformer(
+                self.model_name, device=self.device, **model_load_kwargs()
+            )
+        except Exception as exc:
+            if offline_requested():
+                raise offline_cache_failure(self.model_name, exc) from exc
+            raise
 
     def encode(self, texts: list[str]) -> np.ndarray:
         """Encode a batch to L2-normalized float32 vectors (N, 512)."""
@@ -257,14 +273,26 @@ class SiglipTextEncoder:
             return
         from transformers import AutoProcessor
 
-        self._processor = AutoProcessor.from_pretrained(self.model_name)
+        try:
+            self._processor = AutoProcessor.from_pretrained(self.model_name, **model_load_kwargs())
+        except Exception as exc:
+            if offline_requested():
+                raise offline_cache_failure(self.model_name, exc) from exc
+            raise
 
     def _ensure_loaded(self) -> None:
         if self._model is not None:
             return
         from transformers import AutoModel
 
-        self._model = AutoModel.from_pretrained(self.model_name).to(self.device)
+        try:
+            self._model = AutoModel.from_pretrained(self.model_name, **model_load_kwargs()).to(
+                self.device
+            )
+        except Exception as exc:
+            if offline_requested():
+                raise offline_cache_failure(self.model_name, exc) from exc
+            raise
         self._model.eval()
         self._ensure_tokenizer()
 

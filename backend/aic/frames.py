@@ -33,8 +33,10 @@ import os
 import threading
 from collections import OrderedDict
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 
+from backend.aic import provenance
 from backend.aic.keyframe_map import DEFAULT_MAP_KEYFRAMES_DIR, parse_map_keyframes_csv
 from backend.aic.keyframes import VIDEO_ID_RE, keyframe_file
 from backend.aic.provenance import DECODE_LEDGER
@@ -43,6 +45,7 @@ from backend.aic.provenance import DECODE_LEDGER
 #: var: the drive letter differs on every machine in the team, and a hard-coded
 #: one is how a runbook stops being runnable on the machine that matters.
 VIDEO_DIR_ENV = "AIC_VIDEO_DIR"
+MAP_KEYFRAMES_DIR_ENV = "AIC_MAP_KEYFRAMES_DIR"
 DEFAULT_VIDEO_ROOT = Path("data/videos")
 
 #: Containers BTC has shipped or might ship. Checked in this order.
@@ -84,7 +87,10 @@ def map_keyframes_dir(map_dir: Path | str | None = None) -> Path:
     test, and not by a runbook that puts BTC's CSVs on the same drive as the
     videos. Every entry point here takes ``map_dir=None`` and asks this.
     """
-    return Path(map_dir) if map_dir is not None else DEFAULT_MAP_KEYFRAMES_DIR
+    if map_dir is not None:
+        return Path(map_dir)
+    env = os.environ.get(MAP_KEYFRAMES_DIR_ENV, "").strip()
+    return Path(env) if env else DEFAULT_MAP_KEYFRAMES_DIR
 
 
 def video_file(video_id: str, root: Path | str | None = None) -> Path | None:
@@ -292,6 +298,60 @@ def _attestation_metadata(path: Path, frame: DecodedFrame) -> dict:
         "pixel_sha256": (hashlib.sha256(pixel_bytes).hexdigest() if pixel_bytes else ""),
         "pixel_shape": list(getattr(image, "shape", ())),
     }
+
+
+def revalidate_persisted_attestation(
+    video_id: str,
+    frame_idx: int,
+    persisted: dict,
+    *,
+    root: Path | str | None = None,
+    map_dir: Path | str | None = None,
+) -> tuple[dict | None, str]:
+    """Re-decode one persisted intermediate and rebuild process evidence.
+
+    No request field can create an attestation.  The stored record only tells
+    the server which trusted source video and ordinal to reproduce; stable
+    video identity, decoder PTS, normalized pixel bytes and shape must all
+    match before the current process ledger is rebuilt.
+    """
+
+    static_problem = provenance.persisted_attestation_contract_problem(
+        persisted, video_id, frame_idx
+    )
+    if static_problem:
+        return None, static_problem
+    current = DECODE_LEDGER.metadata(video_id, frame_idx)
+    if not provenance.attestation_problem(persisted, current, video_id, frame_idx):
+        return current, ""
+    path = video_file(video_id, root)
+    if path is None:
+        return None, f"source video {video_id} is missing under {video_root(root)}"
+    try:
+        fps = video_fps(video_id, map_dir)
+        decoded, _ = decode_frames(path, [int(frame_idx)], fps=fps, with_images=True)
+    except (FrameProbeError, OSError) as exc:
+        return None, f"could not re-decode {video_id}:{frame_idx}: {exc}"
+    frame = next((item for item in decoded if item.frame_idx == int(frame_idx)), None)
+    if frame is None or frame.image is None:
+        return None, f"source video did not yield exact decoder ordinal {frame_idx}"
+    verified = _attestation_metadata(path, frame)
+    verified.update(
+        video_id=str(video_id),
+        decoder_ordinal=int(frame_idx),
+        serialized_frame_id=int(frame_idx),
+        serialization_rule="DECODER_ORDINAL_N",
+        numbering_evidence_class="VIDEO_BACKED_N_OR_N_PLUS_1",
+    )
+    problem = provenance.attestation_problem(persisted, verified, video_id, frame_idx)
+    if problem:
+        return None, problem
+    rebuilt = dict(persisted)
+    rebuilt.update(verified)
+    rebuilt["revalidated_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    rebuilt["revalidation_source"] = "official_source_video_exact_ordinal"
+    DECODE_LEDGER.attest(video_id, frame_idx, rebuilt)
+    return DECODE_LEDGER.metadata(video_id, frame_idx), ""
 
 
 def window_indices(center: int, radius_frames: int, stride: int, *, limit: int = 0) -> list[int]:

@@ -49,7 +49,9 @@ import hashlib
 import json
 import os
 import re
+import threading
 import unicodedata
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -62,6 +64,7 @@ from backend.aic.ocr_provenance import (
     ocr_evidence_fingerprint,
     ocr_provenance_digest,
 )
+from backend.aic.trake_validation import temporal_decrease_index
 
 #: Bumped whenever a stored workspace's meaning changes. Never auto-migrated.
 SCHEMA_VERSION = 1
@@ -111,6 +114,27 @@ class WorkspaceCorrupt(WorkspaceError):
 
 class WorkspaceConflict(WorkspaceError):
     """The caller's revision is behind the file's — someone else wrote first."""
+
+
+_WORKSPACE_LOCKS_GUARD = threading.Lock()
+_WORKSPACE_LOCKS: dict[str, threading.RLock] = {}
+
+
+@contextmanager
+def workspace_write_lock(workspace_id: str):
+    """Serialize one workspace's compare-and-swap/write/ledger transaction.
+
+    Inference deliberately runs outside this lock.  A short commit phase may
+    reload the latest file, verify the query it acted on, patch only that query,
+    and atomically advance the revision.  ``RLock`` keeps ``save`` and
+    ``append_ledger`` composable inside that transaction.
+    """
+
+    safe_id = _safe_id(workspace_id, what="workspace id")
+    with _WORKSPACE_LOCKS_GUARD:
+        lock = _WORKSPACE_LOCKS.setdefault(safe_id, threading.RLock())
+    with lock:
+        yield
 
 
 def _now() -> str:
@@ -565,13 +589,8 @@ def trake_problems(
                 f"rank {rank} has {len(frames)}/{width}" + (f" (−{missing})" if missing > 0 else "")
             )
             continue
-        times = slot.get("event_pts_times")
-        if isinstance(times, list) and len(times) == width:
-            numeric = [t for t in times if isinstance(t, (int, float))]
-            if len(numeric) == width and any(
-                numeric[i] >= numeric[i + 1] for i in range(width - 1)
-            ):
-                unordered.append(f"rank {rank}")
+        if temporal_decrease_index(frames) is not None:
+            unordered.append(f"rank {rank}")
     if wrong:
         problems.append(
             f"{len(wrong)} row(s) do not carry exactly {width} frame(s): "
@@ -736,6 +755,32 @@ def query_blockers(
                     "intermediate policy is KIS/QA-only — TRAKE remains mapped-only",
                 )
             )
+        else:
+            from backend.aic.provenance import DECODE_LEDGER, attestation_problem
+
+            invalid: list[str] = []
+            for slot in rows:
+                if slot.get("approvalSource") != "decoded_manual":
+                    continue
+                video_id = export_video_id(slot)
+                frame_id = export_frame_id(slot)
+                problem = attestation_problem(
+                    slot.get("videoBackedProvenance") or {},
+                    DECODE_LEDGER.metadata(video_id, frame_id),
+                    video_id,
+                    frame_id,
+                )
+                if problem:
+                    rank = slot.get("originalRank", slot.get("rank", "?"))
+                    invalid.append(f"rank {rank} {video_id}:{frame_id}: {problem}")
+            if invalid:
+                out.append(
+                    Blocker(
+                        "intermediate_attestation_invalid",
+                        f"{len(invalid)} intermediate attestation(s) are not currently "
+                        "server-verifiable — " + "; ".join(invalid[:3]),
+                    )
+                )
     return out
 
 
@@ -870,20 +915,21 @@ def save(workspace: Workspace, *, expected_revision: int | None = None) -> Works
     workspace is a normal accident, and the second write silently clobbering
     the first is exactly the "silent overwrite path" this build must not have.
     """
-    path = workspace_path(workspace.workspace_id)
-    if expected_revision is not None and path.exists():
-        current = load(workspace.workspace_id).revision
-        if current != expected_revision:
-            raise WorkspaceConflict(
-                f"this workspace has moved on (revision {current}, you have "
-                f"{expected_revision}) — reload before saving so you do not "
-                f"overwrite work you have not seen"
-            )
-    workspace.revision += 1
-    workspace.updated_at = _now()
-    with atomic_write_text(path, newline="\n") as handle:
-        json.dump(workspace.to_dict(), handle, ensure_ascii=False, indent=2)
-        handle.write("\n")
+    with workspace_write_lock(workspace.workspace_id):
+        path = workspace_path(workspace.workspace_id)
+        if expected_revision is not None and path.exists():
+            current = load(workspace.workspace_id).revision
+            if current != expected_revision:
+                raise WorkspaceConflict(
+                    f"this workspace has moved on (revision {current}, you have "
+                    f"{expected_revision}) — reload before saving so you do not "
+                    f"overwrite work you have not seen"
+                )
+        workspace.revision += 1
+        workspace.updated_at = _now()
+        with atomic_write_text(path, newline="\n") as handle:
+            json.dump(workspace.to_dict(), handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
     return workspace
 
 
@@ -953,10 +999,11 @@ def append_ledger(workspace_id: str, entry: dict[str, Any]) -> dict[str, Any]:
     is saved. This one is only ever opened with ``"a"``.
     """
     record = {"at": _now(), "workspace_id": workspace_id, **entry}
-    path = ledger_path(workspace_id)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8", newline="\n") as handle:
-        handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+    with workspace_write_lock(workspace_id):
+        path = ledger_path(workspace_id)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8", newline="\n") as handle:
+            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
     return record
 
 
@@ -1142,6 +1189,7 @@ def round_counts(workspace: Workspace, *, mapped_only: bool | None) -> dict[str,
         NEEDS_REVIEW: 0,
         REVIEWED: 0,
         READY: 0,
+        "confirmed_review_count": 0,
         "locked_unreviewed": 0,
         "unresolved_collisions": 0,
         "qa_missing_or_stale": 0,
@@ -1156,6 +1204,8 @@ def round_counts(workspace: Workspace, *, mapped_only: bool | None) -> dict[str,
         if composition is not None and composition.blocking_issues:
             state = NEEDS_REVIEW
         counts[state] = counts.get(state, 0) + 1
+        if query.human_review_confirmed:
+            counts["confirmed_review_count"] += 1
         if query.locked and not query.human_review_confirmed:
             counts["locked_unreviewed"] += 1
         counts["unresolved_collisions"] += duplicate_slot_count(rows or [], query.query_type) + sum(

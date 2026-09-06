@@ -10,6 +10,8 @@ never meets.
 from __future__ import annotations
 
 import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from pathlib import Path
 
@@ -17,6 +19,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.aic import provenance
 from backend.aic import workspace as ws
 from backend.aic.corpus import Corpus, CorpusRow, save_corpus
 from backend.aic.ocr_provenance import ocr_provenance_digest
@@ -616,7 +619,7 @@ def test_a_complete_trake_tuple_of_any_width_is_valid(n) -> None:
 
 def test_moments_out_of_time_order_are_reported() -> None:
     query = _trake_query(3, [3])
-    query.slots[0]["event_pts_times"] = [10.0, 5.0, 12.0]
+    query.slots[0]["frame_ids"] = [300, 200, 400]
     problems = ws.trake_problems(query)
     assert any("time order" in p for p in problems)
 
@@ -637,8 +640,30 @@ def test_a_decoded_slot_blocks_when_the_round_is_mapped_only() -> None:
 
 
 def test_the_same_slot_is_allowed_when_the_round_is_not_mapped_only() -> None:
+    record = {
+        "video_id": "V1",
+        "source_video": "V1",
+        "decoder_ordinal": 11,
+        "serialized_frame_id": 11,
+        "serialization_rule": "DECODER_ORDINAL_N",
+        "video_stable_identity": "a" * 64,
+        "pixel_sha256": "b" * 64,
+        "pixel_shape": [2, 2, 3],
+        "decoded_pts_time": 0.44,
+    }
+    provenance.DECODE_LEDGER.clear()
+    provenance.DECODE_LEDGER.attest("V1", 11, record)
     query = _locked_query(
-        slots=[_slot(1, "V1", 10, approvedFrameId=11, approvalSource="decoded_manual")]
+        slots=[
+            _slot(
+                1,
+                "V1",
+                10,
+                approvedFrameId=11,
+                approvalSource="decoded_manual",
+                videoBackedProvenance=record,
+            )
+        ]
     )
     assert ws.query_blockers(query, mapped_only=False) == []
 
@@ -768,6 +793,13 @@ class _StubEncoder:
 @pytest.fixture
 def client(tiny_corpus_dir, tmp_path, monkeypatch):
     monkeypatch.setenv("AIC_WARMUP", "0")
+    # Keep this workspace/CAS fixture isolated from the production authority
+    # corpus.  Shot diversification and centring have their own route tests;
+    # leaving them enabled here cold-loads the 177k-row deployment map before
+    # a tiny-corpus Search and makes the deterministic Event barrier depend on
+    # workstation I/O rather than workspace commit semantics.
+    monkeypatch.setenv("AIC_DIVERSIFY", "0")
+    monkeypatch.setenv("AIC_CENTER_MAX_RANK", "0")
     monkeypatch.setattr("backend.aic.service.build_encoder", lambda kind, corpus: _StubEncoder())
     media = tmp_path / "media-info"
     media.mkdir()
@@ -3077,3 +3109,216 @@ def test_test_and_final_zip_share_exact_selection_semantics(
         Path(test_submission["ranked_csv"]).read_bytes()
         == Path(final_submission["ranked_csv"]).read_bytes()
     )
+
+
+# --------------------------------------------------------------------------- #
+# R3 remaining-audit regressions: concurrency, counters and early TRAKE gates
+# --------------------------------------------------------------------------- #
+
+
+def _held_search(monkeypatch, query_ids: set[str]):
+    """Hold retrieval after each route loaded its workspace, without sleeping."""
+
+    original = aic_routes.aic_search
+    entered = {query_id: threading.Event() for query_id in query_ids}
+    release = threading.Event()
+
+    def held(request):
+        entered[request.query_id].set()
+        assert release.wait(timeout=10), "test did not release held retrieval"
+        return original(request)
+
+    monkeypatch.setattr(aic_routes, "aic_search", held)
+    return entered, release
+
+
+def _post_search(client, workspace_id: str, query_id: str):
+    return client.post(f"/api/aic/workspace/{workspace_id}/query/{query_id}/search", json={})
+
+
+def _prepare_two_queries(client) -> str:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id, query_id="query-a")
+    _paste(client, workspace_id, query_id="query-b")
+    return workspace_id
+
+
+def test_search_commit_preserves_query_created_while_inference_is_held(client, monkeypatch) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id, query_id="query-a")
+    entered, release = _held_search(monkeypatch, {"query-a"})
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(_post_search, client, workspace_id, "query-a")
+        assert entered["query-a"].wait(timeout=10)
+        created = _paste(client, workspace_id, query_id="query-b")
+        assert _query_of(created, "query-b")["query_id"] == "query-b"
+        release.set()
+        assert pending.result(timeout=10).status_code == 200
+
+    final = client.get(f"/api/aic/workspace/{workspace_id}").json()
+    assert _query_of(final, "query-a")["search_meta"]["results"]
+    assert _query_of(final, "query-b")["query_id"] == "query-b"
+
+
+def test_search_commit_preserves_other_query_review_while_inference_is_held(
+    client, monkeypatch
+) -> None:
+    workspace_id = _prepare_two_queries(client)
+    _search(client, workspace_id, "query-b")
+    locked = _lock(client, workspace_id, "query-b")
+    before = _query_of(locked, "query-b")
+    reviewed_slots = list(reversed(deepcopy(before["slots"])))
+    entered, release = _held_search(monkeypatch, {"query-a"})
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(_post_search, client, workspace_id, "query-a")
+        assert entered["query-a"].wait(timeout=10)
+        reviewed = client.put(
+            f"/api/aic/workspace/{workspace_id}/query/query-b/review",
+            json={"slots": reviewed_slots, "kind": "rank", "reason": "barrier regression"},
+        )
+        assert reviewed.status_code == 200, reviewed.json()
+        release.set()
+        assert pending.result(timeout=10).status_code == 200
+
+    final = client.get(f"/api/aic/workspace/{workspace_id}").json()
+    assert (
+        _query_of(final, "query-b")["slots"][0]["originalRank"] == reviewed_slots[0]["originalRank"]
+    )
+
+
+def test_search_commit_preserves_other_query_selection_while_inference_is_held(
+    client, monkeypatch
+) -> None:
+    workspace_id = _prepare_two_queries(client)
+    _search(client, workspace_id, "query-b")
+    _lock(client, workspace_id, "query-b")
+    entered, release = _held_search(monkeypatch, {"query-a"})
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(_post_search, client, workspace_id, "query-a")
+        assert entered["query-a"].wait(timeout=10)
+        selected = client.post(
+            f"/api/aic/workspace/{workspace_id}/query/query-b/submission-selection",
+            json={"action": "add", "original_rank": 17},
+        )
+        assert selected.status_code == 200, selected.json()
+        release.set()
+        assert pending.result(timeout=10).status_code == 200
+
+    final = client.get(f"/api/aic/workspace/{workspace_id}").json()
+    assert _query_of(final, "query-b")["selected_for_submission"] == [17]
+
+
+def test_overlapping_search_commits_preserve_both_results(client, monkeypatch) -> None:
+    workspace_id = _prepare_two_queries(client)
+    entered, release = _held_search(monkeypatch, {"query-a", "query-b"})
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(_post_search, client, workspace_id, "query-a")
+        second = pool.submit(_post_search, client, workspace_id, "query-b")
+        assert entered["query-a"].wait(timeout=10)
+        assert entered["query-b"].wait(timeout=10)
+        release.set()
+        assert first.result(timeout=10).status_code == 200
+        assert second.result(timeout=10).status_code == 200
+
+    final = client.get(f"/api/aic/workspace/{workspace_id}").json()
+    assert _query_of(final, "query-a")["search_meta"]["results"]
+    assert _query_of(final, "query-b")["search_meta"]["results"]
+
+
+def test_search_conflicts_when_its_own_query_changes_during_inference(client, monkeypatch) -> None:
+    workspace_id = _new_workspace(client)
+    _paste(client, workspace_id, query_id="query-a")
+    entered, release = _held_search(monkeypatch, {"query-a"})
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(_post_search, client, workspace_id, "query-a")
+        assert entered["query-a"].wait(timeout=10)
+        changed = client.patch(
+            f"/api/aic/workspace/{workspace_id}/query/query-a",
+            json={"search_text_en": "operator changed this while search was running"},
+        )
+        assert changed.status_code == 200, changed.json()
+        release.set()
+        conflict = pending.result(timeout=10)
+
+    assert conflict.status_code == 409
+    final = client.get(f"/api/aic/workspace/{workspace_id}").json()
+    assert _query_of(final, "query-a")["search_text_en"] == (
+        "operator changed this while search was running"
+    )
+
+
+def test_round_counts_separate_confirmed_review_progress_from_ready_state() -> None:
+    workspace = ws.Workspace(workspace_id="ws-counts")
+    reviewed = _locked_query(slots=[_slot(1, "V1", 10)])
+    reviewed.query_id = "reviewed"
+    reviewed.human_review_confirmed = True
+    ready = _locked_query(slots=[_slot(1, "V2", 20)])
+    ready.query_id = "ready"
+    ready.human_review_confirmed = True
+    ready.in_pack = True
+    not_reviewed = _locked_query(slots=[_slot(1, "V3", 30)])
+    not_reviewed.query_id = "not-reviewed"
+    workspace.queries = {q.query_id: q for q in (reviewed, ready, not_reviewed)}
+
+    counts = ws.round_counts(workspace, mapped_only=True)
+
+    assert counts["confirmed_review_count"] == 2
+    assert counts[ws.REVIEWED] == 1
+    assert counts[ws.READY] == 1
+
+
+def test_round_counts_report_all_twelve_ready_queries_as_human_reviewed() -> None:
+    workspace = ws.Workspace(workspace_id="ws-counts-twelve")
+    for index in range(12):
+        ready = _locked_query(slots=[_slot(1, f"V{index + 1}", 100 + index)])
+        ready.query_id = f"q{index + 1}"
+        ready.human_review_confirmed = True
+        ready.in_pack = True
+        workspace.queries[ready.query_id] = ready
+
+    counts = ws.round_counts(workspace, mapped_only=True)
+
+    assert counts["confirmed_review_count"] == 12
+    assert counts[ws.READY] == 12
+    assert counts[ws.REVIEWED] == 0
+
+
+def test_trake_reverse_frame_tuple_is_invalid_without_optional_pts_times() -> None:
+    query = _trake_query(3, [3])
+    query.slots[0]["frame_ids"] = [300, 200, 100]
+    query.slots[0].pop("event_pts_times", None)
+
+    assert any("out of time order" in problem for problem in ws.trake_problems(query))
+
+
+def test_reversed_trake_is_explicitly_invalid_and_cannot_confirm_or_freeze(client) -> None:
+    workspace = ws.create(name="trake-order", operator="op")
+    query = _trake_query(3, [3])
+    query.query_id = "query-trake"
+    query.in_pack = True
+    workspace.queries[query.query_id] = query
+    ws.save(workspace)
+    reversed_slots = deepcopy(query.slots)
+    reversed_slots[0]["frame_ids"] = [300, 200, 100]
+
+    reviewed = client.put(
+        f"/api/aic/workspace/{workspace.workspace_id}/query/{query.query_id}/review",
+        json={"slots": reversed_slots, "kind": "trake_event"},
+    )
+    assert reviewed.status_code == 200, reviewed.json()
+    invalid = _query_of(reviewed.json(), query.query_id)
+    assert invalid["state"] == ws.NEEDS_REVIEW
+    assert any(blocker["code"] == "trake_invalid" for blocker in invalid["blockers"])
+
+    confirmed = client.post(
+        f"/api/aic/workspace/{workspace.workspace_id}/query/{query.query_id}/confirm-review",
+        json={"confirmed": True},
+    )
+    assert confirmed.status_code == 409
+    frozen = client.post(f"/api/aic/workspace/{workspace.workspace_id}/freeze", json={})
+    assert frozen.status_code == 409

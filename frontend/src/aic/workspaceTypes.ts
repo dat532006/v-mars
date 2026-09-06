@@ -317,6 +317,8 @@ export interface RoundCounts {
   needs_review: number;
   reviewed: number;
   ready: number;
+  /** All explicit human confirmations, including queries already READY. */
+  confirmed_review_count: number;
   /** Has a machine result nobody has reviewed — not the same as "reviewed". */
   locked_unreviewed: number;
   unresolved_collisions: number;
@@ -336,9 +338,17 @@ export interface WorkspaceView {
   operator: string;
   config_snapshot: ConfigSnapshot;
   manifest_status?: {
-    authority_valid: boolean; coverage_ok: boolean; errors: string[];
-    expected_query_count: number; actual_imported_query_count: number;
-    binding: { round_id: string; manifest_path: string; manifest_sha256: string; expected_query_count: number } | null;
+    authority_valid: boolean;
+    coverage_ok: boolean;
+    errors: string[];
+    expected_query_count: number;
+    actual_imported_query_count: number;
+    binding: {
+      round_id: string;
+      manifest_path: string;
+      manifest_sha256: string;
+      expected_query_count: number;
+    } | null;
   };
   queries: QueryView[];
   counts: RoundCounts;

@@ -90,6 +90,20 @@ def _review_pack(client, base):
         assert response.status_code == 200, response.json()
 
 
+def _attest_fixture(video_id: str, frame_id: int) -> None:
+    provenance.DECODE_LEDGER.attest(
+        video_id,
+        frame_id,
+        {
+            "source_video": video_id,
+            "decoded_pts_time": 0.04,
+            "pixel_sha256": "1" * 64,
+            "pixel_shape": [2, 2, 3],
+            "video_stable_identity": "2" * 64,
+        },
+    )
+
+
 def _pack(client, base, mode="final"):
     response = client.post(base + "/freeze", json={"allow_incomplete": mode == "test"})
     assert response.status_code == 200, response.json()
@@ -168,15 +182,7 @@ def test_qa_visual_changes_stale_keep_draft_reconfirm(client, tmp_path, monkeypa
             pickedFrame=True,
             pickedFrameIds=[1001],
         )
-        provenance.DECODE_LEDGER.attest(
-            "L21_V001",
-            1001,
-            {
-                "decoded_pts_time": 0.04,
-                "pixel_sha256": "fixture",
-                "video_stable_identity": "fixture-video",
-            },
-        )
+        _attest_fixture("L21_V001", 1001)
         response = client.put(qb + "/review", json={"slots": slots, "kind": "approval"})
         assert response.status_code == 200, response.json()
     response = client.post(qb + "/answer", json={"answer": "Giữ nguyên đáp án", "confirm": True})
@@ -217,15 +223,7 @@ def test_qa_visual_changes_stale_keep_draft_reconfirm(client, tmp_path, monkeypa
             pickedFrame=True,
             pickedFrameIds=[1001],
         )
-        provenance.DECODE_LEDGER.attest(
-            "L21_V001",
-            1001,
-            {
-                "decoded_pts_time": 0.04,
-                "pixel_sha256": "fixture",
-                "video_stable_identity": "fixture-video",
-            },
-        )
+        _attest_fixture("L21_V001", 1001)
         response = client.put(qb + "/review", json={"slots": slots, "kind": "approval"})
     else:
         payload = {"action": action, "original_rank": 2}

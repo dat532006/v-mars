@@ -23,6 +23,12 @@ import os
 import re
 from pathlib import Path
 
+from backend.aic.offline import (
+    model_load_kwargs,
+    offline_cache_failure,
+    offline_requested,
+)
+
 VINAI = "vinai/vinai-translate-vi2en-v2"
 NLLB = "facebook/nllb-200-distilled-600M"
 SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+")
@@ -63,7 +69,7 @@ class VinaiTranslator:
         self.device = resolve_device(device)
         self.beams = beams
         self.model_source = os.fspath(model_source)
-        self.local_files_only = local_files_only
+        self.local_files_only = local_files_only or offline_requested()
         self._tokenizer = None
         self._model = None
         self._start_id: int | None = None
@@ -76,19 +82,24 @@ class VinaiTranslator:
         # Loading the mBART tokenizer needs sentencepiece AND protobuf installed;
         # without them transformers>=5 silently falls back to a TikToken extractor
         # and dies with a confusing "`tiktoken` is required" error.
-        tokenizer = AutoTokenizer.from_pretrained(
-            self.model_source,
-            src_lang="vi_VN",
-            local_files_only=self.local_files_only,
-        )
-        model = (
-            AutoModelForSeq2SeqLM.from_pretrained(
+        try:
+            tokenizer = AutoTokenizer.from_pretrained(
                 self.model_source,
+                src_lang="vi_VN",
                 local_files_only=self.local_files_only,
             )
-            .to(self.device)
-            .eval()
-        )
+            model = (
+                AutoModelForSeq2SeqLM.from_pretrained(
+                    self.model_source,
+                    local_files_only=self.local_files_only,
+                )
+                .to(self.device)
+                .eval()
+            )
+        except Exception as exc:
+            if offline_requested():
+                raise offline_cache_failure(self.model_source, exc) from exc
+            raise
         start_id = tokenizer.convert_tokens_to_ids("en_XX")
         if start_id is None or start_id == tokenizer.unk_token_id:
             start_id = tokenizer.lang_code_to_id["en_XX"]  # transformers < 5
@@ -133,8 +144,13 @@ def translate_nllb(texts: list[str], device: str, beams: int) -> list[str]:
     import torch
     from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
-    tokenizer = AutoTokenizer.from_pretrained(NLLB, src_lang="vie_Latn")
-    model = AutoModelForSeq2SeqLM.from_pretrained(NLLB).to(device).eval()
+    try:
+        tokenizer = AutoTokenizer.from_pretrained(NLLB, src_lang="vie_Latn", **model_load_kwargs())
+        model = AutoModelForSeq2SeqLM.from_pretrained(NLLB, **model_load_kwargs()).to(device).eval()
+    except Exception as exc:
+        if offline_requested():
+            raise offline_cache_failure(NLLB, exc) from exc
+        raise
     eng_id = tokenizer.convert_tokens_to_ids("eng_Latn")
 
     out: list[str] = []
